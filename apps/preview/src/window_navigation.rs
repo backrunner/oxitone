@@ -40,7 +40,7 @@ impl View {
             Self::Automation => "Automation",
             Self::Plugins => "Plugins",
             Self::Browser => "Browser",
-            Self::Source => "Source code",
+            Self::Source => "Code editor",
             Self::About => "About Oxitone",
         }
     }
@@ -109,7 +109,10 @@ impl Preview {
                 self.document.windows.focus(WindowId::Patterns);
             }
             View::About => self.show_about = true,
-            View::Source => self.document.show_code = !self.document.show_code,
+            View::Source => {
+                self.document.show_code = !self.document.show_code;
+                self.code.focus_pending = self.document.show_code;
+            }
             View::Automation => {
                 self.document.automation.open = true;
                 self.document.windows.focus(WindowId::Automation);
@@ -142,39 +145,55 @@ impl Preview {
     pub fn header_tools(&self, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
         let button = self.view_menu.button.clone();
-        div().flex().items_center().gap_1().flex_shrink_0().child(
-            t.icon_tool(
-                "view-menu-button",
-                Icon::Split,
-                "Views",
-                self.view_menu.selected.is_some(),
-            )
-            .w(px(44.))
-            .gap(px(2.))
-            .relative()
-            .child(icon(Icon::ChevronDown, t.muted))
-            .child(
-                canvas(move |bounds, _, _| button.set(bounds), |_, _, _, _| {})
-                    .absolute()
-                    .size_full(),
-            )
-            .on_click(cx.listener(|this, _, window, cx| {
-                this.view_menu.selected = if this.view_menu.selected.is_some() {
-                    None
-                } else {
-                    Some(
-                        this.view_options()
-                            .iter()
-                            .position(|v| v.active(this))
-                            .unwrap_or(0),
+        div()
+            .flex()
+            .items_center()
+            .gap_1()
+            .flex_shrink_0()
+            .when(self.document.view.is_some(), |d| {
+                d.child(
+                    t.icon_tool(
+                        "code-toggle",
+                        Icon::Code,
+                        "Code editor · ⌘E",
+                        self.document.show_code,
                     )
-                };
-                this.piano.snap_menu = None;
-                this.pattern_picker.selected = None;
-                crate::pointer_capture::cancel(this);
-                this.workspace_focus.focus(window);
-                cx.notify();
-            })),
-        )
+                    .on_click(cx.listener(|this, _, window, cx| this.toggle_code(window, cx))),
+                )
+            })
+            .child(
+                t.icon_tool(
+                    "view-menu-button",
+                    Icon::Split,
+                    "Views",
+                    self.view_menu.selected.is_some(),
+                )
+                .w(px(44.))
+                .gap(px(2.))
+                .relative()
+                .child(icon(Icon::ChevronDown, t.muted))
+                .child(
+                    canvas(move |bounds, _, _| button.set(bounds), |_, _, _, _| {})
+                        .absolute()
+                        .size_full(),
+                )
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.view_menu.selected = if this.view_menu.selected.is_some() {
+                        None
+                    } else {
+                        Some(
+                            this.view_options()
+                                .iter()
+                                .position(|v| v.active(this))
+                                .unwrap_or(0),
+                        )
+                    };
+                    this.piano.snap_menu = None;
+                    this.pattern_picker.selected = None;
+                    crate::pointer_capture::cancel(this);
+                    this.workspace_focus.focus(window);
+                    cx.notify();
+                })),
+            )
     }
 }

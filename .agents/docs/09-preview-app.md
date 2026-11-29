@@ -18,7 +18,7 @@ Engine 1.6 insertRoutes 投影为 Mixer 的输入/输出连接，标签包含当
 ## 定位与边界
 
 README 原生截图可通过 `OXITONE_PREVIEW_CAPTURE_LAYOUT=readme` 选择第二个 Pattern、
-关闭 Patterns 浮窗并打开 Piano/Mixer dock。该 opt-in capture 只改变视图偏好，使用
+关闭 Patterns 浮窗并打开 Piano/Mixer dock；`status` 仅打开底栏会话卡片。该 opt-in capture 只改变视图偏好，使用
 模拟 sink、保持停止状态，不提交文档事务或修改源码/音频数据。
 
 Preview app 是 Oxitone 工程的可视化呈现器：**代码是音乐的唯一事实来源，viewer 只读**。用户可以 play/pause/stop/seek/loop，可以调整 viewer 自身的显示偏好（缩放、主题、scope 开关），但任何操作都不会反向修改代码或 authoring 数据。viewer 内不提供任何编辑能力（无拖拽音符、无画 automation、无推子写回）。
@@ -79,7 +79,7 @@ diagnostic、status、transport、query、shutdown；所有帧含 protocolVersio
 - revision 单调递增；viewer 忽略乱序或重复 revision。
 - snapshot 与独立 pluginUis 内容 hash 不变时不发送新版本（runner 负责 diff）。
   仅 UI 变动时 viewer 复用相同音乐源的 graph/telemetry/音频实例，只发布新呈现；详细校验与回退见 `11-plugin-ui.md`。
-- 编译/校验失败：保持当前可播放图（引擎既有语义），viewer 显示结构化诊断 overlay，包含稳定错误码和 JSON path。
+- 编译/校验失败：保持当前可播放图（引擎既有语义），viewer 在标题栏下显示结构化诊断卡片：按稳定错误码给出可读标题（`ui_notice::diagnostic_title`），正文默认最多三行可展开，错误码与 JSON path 以等宽 chip 保留，并可复制完整诊断。
 - 换图在 block 边界完成；正在播放时换图不中断 transport，seek/loop 状态保留。
 
 ## 视图
@@ -97,16 +97,19 @@ Engine 1.4 的乐器辅助输出也进入 Mixer 的 Routing/Signal Flow 和目�
 普通 `preview` 是只读音乐投影；`daw` 接入 Document Service 后提供 [18](18-project-daw.md)
 的语义编辑、撤销和保存。两种入口共用窗口、导航和 transport。
 
-- **Playlist/arrangement**：固定 Track 侧栏与小节标尺，PatternClip 的彩色标题与真实 note 缩略图；缩略图遵循 Track tempo、clip 重复和截断。首次打开适配工程长度，markers 独立导航。未命名 Pattern 按全局首次出现顺序编号，同一 Pattern 的多个 clip 共用名称，派生标签按 snapshot 缓存。
+- **Playlist/arrangement**：固定 Track 侧栏与小节标尺，PatternClip 的彩色标题与真实 note 缩略图；标尺与 lane 网格按已编译拍号图逐小节生成（`timeline_grid`），小节号按 1/2/4/8… 步长避免重叠，相邻小节组交替浅色分带，最后一个 Track 下方空白区延续淡化网格并叠加斜线纹理（无 Track 时提示在代码中 `project.addTrack()`），歌曲结束之后的标尺与 lane 使用与钢琴窗相同的范围外处理（加暗、斜线纹理与 2 px 结束线）；Marker 以旗标绘制在标尺中并可点击定位，循环区为标尺中的 accent 区段，cue 与播放头为标尺底部的小三角，播放头使用独立 playhead 色；缩略图遵循 Track tempo、clip 重复和截断。首次打开适配工程长度，markers 独立导航。未命名 Pattern 按全局首次出现顺序编号，同一 Pattern 的多个 clip 共用名称，派生标签按 snapshot 缓存。
+- Canonical snapshot 按 ID 升序，而生成 ID 的序号超过一位 base-36 后不再保持创建顺序；DAW 拿到文档
+  arrangementOrder 后，Track 行、行间移动/粘贴、Track 颜色以及 Mixer 通道条顺序/编号统一按源码 builder 顺序
+  （`display_order`），只读 preview 没有该顺序时仍按 snapshot 顺序。
 - 编排区按 Track 展示；Track 是乐曲时间线容器，可以叠放多个 PatternClip、SampleClip 和 Automation 片段。Channel 负责乐器与 Mixer 绑定，Pattern 声部选择各自的 Channel。资源浏览器以紧凑行提供可拖入 Playlist 的 Pattern、Sample 与 Automation；拖放、移动和删除通过 Node Document Service 的单一语义事务写回源码。Browser 只保留资源名称与长度，不常驻显示 placements 详情或操作教程。Automation 片段显示参数归属和原生求值的本地曲线缩略图。
-- **Piano roll**：完整 128 MIDI 音高范围，固定琴键、局部 Pattern 拍标尺和 velocity lane；自动适配选中音符，播放头及 native note-on/off 高亮。音符与琴键可滚动、缩放；DAW 的音符手势通过 Document Service 回写。
-- **Mixer**：紧凑通道条、固定 Master、通道颜色、level/pan/mute/solo、分段 peak/RMS 表（两列不是 L/R）；DAW 控件通过 [23](23-daw-controls.md) 写回，preview 保持只读。独立可收起的效果器/路由 inspector 展示完整名称、bypass、send 和 Master scope true-peak。
-- Mixer 详情采用 Chain/Routing 标签：紧凑插件行提供打开、替换、删除，底部添加效果器；mix/bypass 位于实例配置。路由卡片显示直接输出、独立 Master 比例、aux/sidechain sends 和输入来源，含比例/dB、实际 pre/post tap 和自动化标识。Channel 只拥有直达 bus 的输出；其下游 send 标为 “Sends via …”，不冒充 Channel 自己的 send。侧链遵循引擎固定 post-insert/pre-fader detector tap，不进入目标音频求和。
+- **Piano roll**：完整 128 MIDI 音高范围，固定琴键、局部 Pattern bar.beat 标尺和 velocity lane；琴键按真实钢琴比例绘制（白键跨相邻黑键半行、短黑键、C 键标注八度），悬停行与发声键高亮；网格按小节分带并区分小节/拍/细分线，超出 Pattern 长度的网格、标尺与 velocity 区加暗并叠加斜线纹理、标出 2 px 结束线（仍可编辑并延长）；空 Pattern 在网格中央显示可编辑/只读对应的提示；音符与力度柄使用所在 Track 颜色，选中色向文本色提升；自动适配选中音符，播放头及 native note-on/off 高亮。音符与琴键可滚动、缩放；DAW 的音符手势通过 Document Service 回写。
+- **Mixer**：紧凑通道条、固定 Master、通道颜色、level/pan/mute/solo、分段 peak/RMS 表（两列不是 L/R）；推子槽以通道色填充当前电平，pan 旋钮显示自中心的数值弧，dB 读数位于凹陷显示框，选中通道以自身颜色轻度染色；通道条自上而下为编号/名称、按剩余高度适配的 rack（Source 块、“FX”insert 井与 SENDS 分区，名称放不下时换为两行）、主输出路由 chip、pan、推子/电平表、dB 与 M/S。insert 槽单击打开实例面板，按住拖动在本链内重排，电源灯切换 host bypass（与面板相同的配置事务），右键或悬停 ⌄ 打开槽位菜单（打开、替换、旁通、上移/下移、删除），“+ Add FX”添加，也可从 Library 拖入效果器追加或替换槽位；放不下时折叠为“+N more”并打开 Chain inspector。Sends 行显示目的地、比例条与 PRE/SC 标记，单击跟随连接，仍由源码编辑；DAW 控件通过 [23](23-daw-controls.md) 写回，preview 保持只读。独立可收起的效果器/路由 inspector 展示完整名称、bypass、send 和 Master scope true-peak。
+- Mixer 详情采用 Chain/Routing 标签：Chain 以 SOURCE/INSERTS 卡片按信号顺序显示乐器与编号 insert 行（电源灯、名称、可自动化的 wet/dry 旋钮、槽位菜单）和末尾添加行，支持拖动重排；交互与事务见 [23](23-daw-controls.md)。路由卡片显示直接输出、独立 Master 比例、aux/sidechain sends 和输入来源，含比例/dB、实际 pre/post tap 和自动化标识。Channel 只拥有直达 bus 的输出；其下游 send 标为 “Sends via …”，不冒充 Channel 自己的 send。侧链遵循引擎固定 post-insert/pre-fader detector tap，不进入目标音频求和。
 - 通道条显示输出目标与 send 数；选择连接跳转并显示目标通道，关联输入/输出标为 IN/OUT。Inspector 按宽度适配，Mixer 可展开到整个编辑区并恢复 Split。所有导航仅改变视图；路由模型随已接受快照缓存，换图更新，拒绝换图保持上次合法连接。
 - **插件详情窗口**：Mixer 的音源入口、Channel/Mixer/Master 的每个效果器实例均可独立打开。窗口按稳定实例身份复用；不同实例可并排查看。插件参数绑定使用 EffectRef.instanceId；重排后详情仍跟随原实例，替换或删除后显示未挂载状态，不自动控制新占位插件。无实例身份的只读投影保留槽位寻址。
 - 详情来自已接受快照与控制线程复制的权威 descriptor，包含参数显式值/默认值、物理范围/单位、平滑/rate/mapping、自动化绑定、效果器 mix/bypass、音源资源/structured state、布局/复音/capabilities、内置或动态库来源及已验证 hash。参数是 source 初始配置，不能冒充自动化/平滑后的实时有效值；不创建第二个 DSP 实例、不调用插件 process/getter、不持有动态库或 DSP 指针。
 - **Scopes**：波形（各 bus 峰值 ring）、频谱（FFT）、相位空间 XY/vectorscope（M/S 分解）。
-- **Transport**：标题栏提供 play/pause/stop、当前 bar.beat.tick 和 tempo（含 tempo lane 烘焙结果）；seek 使用时间轴和快捷键，循环开关位于 Playback 菜单与 L 快捷键。
+- **Transport**：标题栏传输组提供 play/pause/stop 与循环开关（同 Playback 菜单与 L 快捷键），凹陷显示框给出当前 bar.beat.tick，窗口宽度 ≥ 1240 px 时追加 m:ss.mmm 时间；tempo 显示框含 BPM（含 tempo lane 烘焙结果）与当前拍号；seek 使用时间轴和快捷键。
 
 ## 分析数据路径（实时纪律）
 
@@ -129,7 +132,7 @@ Engine 1.4 的乐器辅助输出也进入 Mixer 的 Routing/Signal Flow 和目�
   节拍器默认关闭，控制线程经有界原生命令队列在 block boundary 生效，不修改工程源码；
   曲速沿用文档事务，支持 Undo/Save，复杂 tempo map/automation 仍只读。
 - 标题区右上角使用单个 Views 图标下拉入口，不常驻帮助按钮。菜单提供
-  Arrange / Piano / Mixer / Patterns、Browser、DAW 的 Automation / Plugins / Source code 和 About Oxitone，勾选当前视图；
+  Arrange / Piano / Mixer / Patterns、Browser、DAW 的 Automation / Plugins / Code editor 和 About Oxitone，勾选当前视图；
   点击恢复或聚焦已有视图，Arrange 隐藏内部窗口。方向键选择、Enter 确认，Escape、Tab
   或点击菜单外关闭；菜单打开时隔离底层编辑与播放操作，F5/F7/F9 保留原有快捷键语义。
   Pattern 下拉及前后按钮仅切换选中资源、对应 placement 和编辑视图，不启动播放或改写源码。
@@ -139,7 +142,16 @@ Engine 1.4 的乐器辅助输出也进入 Mixer 的 Routing/Signal Flow 和目�
   快捷键帮助保留在 Help 菜单和 ?，About/帮助/关闭确认隔离底层键盘与指针。
   插件面板只显示一条固定的声音分页导航，参数检查、资源及插件信息收于 Inspect 入口。
 - 外观始终跟随当前窗口的系统 Light/Dark（含 Vibrant）appearance，启动时读取并
-  订阅运行中的变化，无须重启。轨道、钢琴窗、Mixer、Scopes、诊断、按钮 hover/active
+  订阅运行中的变化，无须重启。界面使用系统 UI 字体（macOS 为 SF Pro），计数/读数使用等宽数字
+  （`tnum`），源码视图保留 Menlo。表面分 bg/panel/raised/inset 四层；文本分 text/muted/faint 三级
+  （faint 为刻度、序号等三级标注，≥3:1 且弱于 muted）；Track 调色板 8 色，Mute 蓝、
+  Solo 黄，彩色填充上的文字由 `on_color` 在纯黑/白中按对比度选择（任意填充都 ≥4.5:1），音符标签按
+  力度混合后的实际填充选色；`theme_tests` 校验 4.5:1 文本与 3:1 信号对比度。
+  非颜色设计令牌位于 `ui_tokens`：字号阶梯 8/9/10/11/12/13/15/21/34 px（NANO→HERO）、圆角 2/4/6/8/10 px、
+  间距 2–24 px、控件高度（Chip 18、紧凑行 22、控件 26、显示框 32、面板标题 34、工具行 38、标题栏 44、
+  状态栏 28）与 Floating/Window/Modal 三级阴影；新界面选用最近的令牌而非一次性数值。Arrangement、
+  Piano roll、Mixer 共用 `ui_panel` 面板标题（中性图标、粗体标题、分隔线后的上下文与 Track 色块），
+  对话框共用 Modal 外壳与标题字号，空编辑器使用统一空状态，“范围外”统一为加暗 + 斜线纹理。轨道、钢琴窗、Mixer、Scopes、诊断、按钮 hover/active
   和编辑控件 focus 共用语义配色；主题不进入 ProjectSnapshot，不触发编译或音频命令。
 - viewer 的 transport 操作走引擎同一 command queue；生效延迟 = ring horizon（见 `03`），UI 据此做预期反馈（按钮立即响应，播放头按 horizon 对齐）。
 - seek 目标支持 bar/beat/marker/timecode 与时间轴点击；点击位置按当前有效 tempo map（含烘焙的 tempo lane）换算。
@@ -192,7 +204,7 @@ Engine 1.4 的乐器辅助输出也进入 Mixer 的 Routing/Signal Flow 和目�
   手势即时投影参数/图形，释放后经 Document Service 提交一次实例配置，支持 Undo/Redo 和源码保存。
   图形基于 source/default，缓存在 UI 侧，不访问 DSP 实例；具体图形语义和第三方覆盖见 [11](11-plugin-ui.md)。
   Inspect 的紧凑行表显示全部参数，Specs 展开 ID、mapping/rate/smoothing 和完整自动化绑定。
-  钢琴标题/编辑工具分两行，窄面板工具可横向滚动；正常宽度分屏保留 Piano ≥360 px、Mixer ≥340 px，
+  DAW 钢琴标题/编辑工具分两行，窄面板工具可横向滚动；只读 preview 无编辑工具时缩放组并入标题行；正常宽度分屏保留 Piano ≥360 px、Mixer ≥340 px，
   极窄窗口按比例夹紧。界面使用中性色分层、克制边界与选中状态。
   插件库统一为 30 px 列表行：名称与 Instrument/Effect，直接 All/Instruments/Effects 筛选及搜索。
   同名条目补充 vendor/version 以区分；不可用插件保留异常提示。单击/方向键只选择，
@@ -206,10 +218,20 @@ Engine 1.4 的乐器辅助输出也进入 Mixer 的 Routing/Signal Flow 和目�
   钢琴/曲线底部仅显示音乐数据，不常驻操作教程，所有快捷操作集中于 ? 面板。
   Pattern 作用范围和 Detach 位于钢琴工具栏，全局文档操作位于菜单和快捷键。
   编排/钢琴标题不重复统计数量；插件面板仅在非同步状态显示诊断标签，Copy JSON 归入 Info。
-  Mixer 隐藏 0 FX 与静止的负无穷 peak；Automation 移除内嵌卡片边框和重复插值标签。
-  28 px 底栏显示保存状态、CPU 和必要引擎告警，采样率/延迟/revision/xrun/fault 点击展开。
+  Mixer 不再以“N FX”文字概括效果器，改由 rack 槽位直接呈现，并隐藏静止的负无穷 peak；Automation 移除内嵌卡片边框和重复插值标签。
+  28 px 底栏显示保存状态、CPU 和必要引擎告警；点击后在右下角弹出只读会话卡片，分 Document（source/accepted/saved/graph revision）
+  与 Audio engine（采样率、输出延迟、负载条、xrun、插件 fault 及故障节点）两组。
   布局参考 FL Studio 的编辑器工具栏、Live 的上下编排/详情层级与 REAPER 的停靠 Mixer；
   不增加未实现的录音或资源导入入口；已接入的 Mixer 控件见 [23](23-daw-controls.md)。
+
+- **Code editor**（仅 DAW）：标题栏 `</>` 按钮、⌘E 或 Views → Code editor 在工作区右侧打开可调宽度的代码面板，
+  与编排/钢琴/Mixer 并排；默认打开选中 Pattern 所在文件，否则打开 DocumentView `entry`，文件页签按入口、当前文件、
+  其余顺序排列并显示相对路径。编辑器为 tree-sitter TypeScript 高亮、行号、搜索与软换行，配色来自当前主题。
+  编辑经 350 ms 防抖作为 Document `code` 操作提交（GUI 不写文件），DocumentView 回传草稿；以共同 baseline 区分本地输入、
+  DAW 修改与冲突：仅 DAW 改变时以最小 UTF-16 差异写回缓冲区（保留滚动），双方都改变时显示 Keep mine / Use DAW version。
+  编辑器获得焦点时其按键不触发播放/编排快捷键，⌘S 先提交未同步文本再保存，⌘E 关闭；关闭窗口与 Save & close
+  把未同步文本视为未完成操作。`OXITONE_PREVIEW_CAPTURE_CODE=1` 以真实 GPUI 按键验证输入隔离、code→Document、
+  DAW tempo→编辑器与 ⌘S 保存，`OXITONE_PREVIEW_CAPTURE_LAYOUT=code` 只打开该视图偏好。
 
 ## 打包与启动
 
@@ -232,6 +254,11 @@ Channel Volume、Bus Balance、send 目的地、插件 descriptor 名称和 host
   bin 目录不在 PATH 时提示用户添加，而不是修改无关 shell 配置。
 - viewer 以平台二进制分发：`@oxitone/preview-darwin-arm64`（x64 同规则），npm 安装，规则同 native 包；不允许运行时下载。
 - GPUI 依赖 pin 到具体 git rev，升级必须过 viewer 的 smoke test；GPUI 的 UI 线程模型不得反向约束音频线程。
+  内嵌代码编辑器使用 `gpui-component =0.5.1`（Apache-2.0，tree-sitter 编辑器），根 `Cargo.toml` 以
+  `[patch.crates-io]` 把其依赖的 crates.io `gpui 0.2.2` 指向同一 pin（源码与该 rev 一致），保证只有一份 GPUI；
+  不启用其全部语法特性，只在 `code_theme` 注册 TypeScript（tree-sitter-typescript + javascript 高亮查询）。
+  窗口根为 `gpui_component::Root`（输入焦点跟踪所需），并把 Root 上下文的 Tab/Shift-Tab 绑定为 NoAction，
+  保留菜单与 transport 的既有 Tab 语义；编辑器在更深的 Input 上下文保留自己的 Tab 缩进。
 
 当前源码入口和 unsigned 开发 app bundle 已提供，`pnpm build:preview` 构建后
 `pnpm preview <entry.ts>` 默认 watch；`--viewer` 可指定二进制或 `.app`，`--no-watch`
@@ -268,7 +295,11 @@ Mixer、Track/BPM、片段复制/长度/启停/删除和插件实例选择的当
   每次在临时工程编辑后重新打开验证源码。DAW 始终使用 simulated sink。
   Studio 场景还检查标题栏播放/暂停/停止的真实命中、停止回 cue、最小窗口的控件边界、
   循环菜单与 About/输入框隔离；DAW 基线通过 native action 分发验证菜单 Save/Undo/Redo，
-  Views 场景包含 Source code 入口。菜单分发不替代物理鼠标操作系统菜单的验收。
+  Views 场景包含 Code editor 入口。菜单分发不替代物理鼠标操作系统菜单的验收。
+  Inserts 场景（`OXITONE_PREVIEW_CAPTURE_INSERTS=1`，Keys 预置三个 insert）以真实指针在 Chain 中
+  拖动重排、右键菜单旁通、从 Library 行拖到通道条追加及拖到 Chain insert 替换、旋钮纵向拖动和
+  Create automation clip（编辑器打开新 lane），首个 insert 为长名称以检查换行，并保留打开的槽位菜单供截图审查；Controls 场景覆盖通道条 rack 的拖动、
+  右键删除与单击打开。
 - `OXITONE_PREVIEW_CAPTURE_UI_REVIEW=1` 配合 `scripts/smoke-daw.mjs` 验证弹层输入隔离、
   插件 Edit configuration 的真实按钮命中、错误代码恢复、AppKit 关闭拦截、保存锁失败后保留草稿，
   最后保存关闭并重开核对。`OXITONE_PREVIEW_CAPTURE_OUTPUT` 可指定该脚本的 PNG 路径与相邻 `.log`。

@@ -94,6 +94,7 @@ mod tests {
             start: 0.,
             duration: 1.,
             velocity: 0.5,
+            ..Default::default()
         };
         let mut second = note.clone();
         second.pitch = 64;

@@ -1,3 +1,4 @@
+use crate::ui_tokens::{font, radius};
 use crate::{plugin_details::ParameterDetail, plugin_layout::Control, theme::Theme};
 use gpui::{prelude::*, *};
 use oxitone_core::wire::{ParameterMapping, ParameterUnit};
@@ -13,7 +14,7 @@ pub fn control_view(control: &Control, parameter: &ParameterDetail, theme: Theme
             .w_full()
             .truncate()
             .text_center()
-            .text_size(px(10.))
+            .text_size(px(font::CAPTION))
             .text_color(rgb(theme.text))
             .child(label.to_owned()),
     );
@@ -64,7 +65,7 @@ pub fn control_view(control: &Control, parameter: &ParameterDetail, theme: Theme
                             .py_2()
                             .rounded_md()
                             .bg(rgb(theme.button))
-                            .text_size(px(11.))
+                            .text_size(px(font::SMALL))
                             .child(text.clone()),
                     ),
             );
@@ -76,7 +77,7 @@ pub fn control_view(control: &Control, parameter: &ParameterDetail, theme: Theme
                     .h(px(58.))
                     .flex()
                     .items_center()
-                    .text_size(px(21.))
+                    .text_size(px(font::HEADING))
                     .child(text.clone()),
             );
             text = String::new();
@@ -86,9 +87,9 @@ pub fn control_view(control: &Control, parameter: &ParameterDetail, theme: Theme
         div()
             .px_2()
             .py(px(2.))
-            .rounded(px(4.))
+            .rounded(px(radius::SM))
             .bg(rgb(theme.scope))
-            .text_size(px(11.))
+            .text_size(px(font::SMALL))
             .font_weight(FontWeight::MEDIUM)
             .text_color(rgb(if parameter.automation.is_empty() {
                 theme.text
@@ -155,7 +156,7 @@ fn fader(label: &str, parameter: &ParameterDetail, t: Theme) -> Div {
             div()
                 .flex()
                 .justify_between()
-                .text_size(px(10.))
+                .text_size(px(font::CAPTION))
                 .child(div().text_color(rgb(t.muted)).child(label.to_owned()))
                 .child(
                     div()
@@ -191,7 +192,7 @@ fn fader(label: &str, parameter: &ParameterDetail, t: Theme) -> Div {
                         .top(px(-3.))
                         .w(px(6.))
                         .h(px(10.))
-                        .rounded(px(2.))
+                        .rounded(px(radius::XS))
                         .bg(rgb(t.text)),
                 ),
         )

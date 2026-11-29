@@ -1,4 +1,5 @@
 //! Compact enum picker. Only the open picker reveals alternatives and waveform previews.
+use crate::ui_tokens::{font, radius};
 use crate::{
     plugin_details::ParameterDetail,
     plugin_layout::{Choice, Control},
@@ -33,11 +34,11 @@ pub fn view(
         .gap_2()
         .justify_start()
         .bg(rgb(t.bg))
-        .rounded(px(5.))
+        .rounded(px(radius::MD))
         .child(
             div()
                 .text_color(rgb(t.muted))
-                .text_size(px(10.))
+                .text_size(px(font::CAPTION))
                 .child(control.label().unwrap_or(&parameter.spec.label).to_owned()),
         );
     button = button.child(div().flex_1());
@@ -72,7 +73,7 @@ pub fn view(
         .flex()
         .flex_wrap()
         .gap_1()
-        .rounded(px(5.))
+        .rounded(px(radius::MD))
         .bg(rgb(t.bg));
     for option in options {
         let p = parameter.clone();

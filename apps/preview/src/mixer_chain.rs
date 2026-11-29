@@ -1,129 +1,90 @@
-//! Compact editable signal chain; detailed parameters belong to the instance editor.
+//! Chain panel for the selected strip in signal order: a SOURCE card with the instrument,
+//! then an INSERTS card of numbered effects ending in an add row. Rows share one grid.
 use crate::{
-    mixer_model::Strip, plugin_details::DetailTarget, plugin_picker::Slot, ui::Preview,
-    ui_icons::Icon,
+    mixer_model::Strip,
+    mixer_slot_controls::label,
+    ui::Preview,
+    ui_icons::{icon, Icon},
 };
 use gpui::{prelude::*, *};
 
-pub fn view(this: &Preview, strip: &Strip, cx: &Context<Preview>) -> Div {
+pub fn view(this: &Preview, strip: &Strip, width: f32, cx: &Context<Preview>) -> Div {
     let t = this.theme;
-    let mut rows = div().p_2().flex().flex_col().gap_1();
+    let editable = this.document.view.is_some();
+    let mut panel = div().p(px(10.)).flex().flex_col();
     if strip.instrument {
-        let slot = Slot {
-            owner: strip.id.clone(),
-            target: "instrument".into(),
-            instance: None,
-            label: format!("{} · Instrument", strip.name),
-        };
-        rows = rows.child(row(
+        panel = panel
+            .child(label(t, "SOURCE", None, 18.))
+            .child(card(t).child(crate::mixer_chain_row::source(this, strip, cx)))
+            .child(div().h(px(14.)));
+    }
+    let mut inserts = card(t);
+    for index in 0..strip.effects.len() {
+        inserts = inserts.child(crate::mixer_chain_row::insert(
             this,
-            &strip.kind,
-            DetailTarget::Instrument(strip.id.clone()),
-            slot,
-            "Instrument",
+            strip,
+            index,
+            width >= 250.,
             cx,
         ));
     }
-    for (index, effect) in strip.effects.iter().enumerate() {
-        let slot = Slot {
-            owner: strip.id.clone(),
-            target: if strip.instrument {
-                "channelInsert"
-            } else {
-                "busInsert"
-            }
-            .into(),
-            instance: effect.instance.clone(),
-            label: format!("{} · Insert {}", strip.name, index + 1),
-        };
-        let target = if strip.instrument {
-            DetailTarget::ChannelInsert(strip.id.clone(), index)
-        } else {
-            DetailTarget::BusInsert(strip.id.clone(), index)
-        };
-        rows = rows.child(row(
-            this,
-            &effect.name,
-            target,
-            slot,
-            if effect.bypass { "Bypassed" } else { "Effect" },
-            cx,
-        ));
+    if editable {
+        inserts = inserts.child(add(this, strip, cx));
+    } else if strip.effects.is_empty() {
+        inserts = inserts.child(
+            crate::mixer_chain_row::row("chain-empty".into(), true, t)
+                .text_size(px(10.5))
+                .text_color(rgb(t.muted))
+                .child("No effects · the signal goes straight to the fader"),
+        );
     }
-    let slot = Slot {
-        owner: strip.id.clone(),
-        target: if strip.instrument {
-            "channelInsert"
-        } else {
-            "busInsert"
-        }
-        .into(),
-        instance: None,
-        label: format!("{} · Add effect", strip.name),
-    };
-    rows.when(this.document.view.is_some(), |rows| {
-        rows.child(
-            t.ghost("chain-add-effect", "+ Add effect")
-                .opacity(if this.document_ready() { 1. } else { 0.4 })
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.choose_plugin(slot.clone(), window);
-                    cx.notify();
-                })),
-        )
-    })
+    panel = panel
+        .child(label(t, "INSERTS", Some(strip.effects.len()), 18.))
+        .child(inserts);
+    if editable && !strip.effects.is_empty() {
+        panel = panel.child(
+            div()
+                .pt(px(8.))
+                .px(px(2.))
+                .text_size(px(9.5))
+                .text_color(rgb(t.muted))
+                .child("Drag to reorder · Right-click a slot or knob for more"),
+        );
+    }
+    panel
 }
-fn row(
-    this: &Preview,
-    name: &str,
-    target: DetailTarget,
-    slot: Slot,
-    kind: &str,
-    cx: &Context<Preview>,
-) -> Div {
-    let t = this.theme;
-    let replace = slot.clone();
-    let key = slot.instance.clone().unwrap_or_else(|| slot.owner.clone());
+
+fn card(t: crate::theme::Theme) -> Div {
     div()
-        .h(px(38.))
         .flex()
-        .items_center()
-        .gap_1()
-        .border_b_1()
+        .flex_col()
+        .rounded(px(6.))
+        .border_1()
         .border_color(rgb(t.border))
+        .bg(rgb(t.panel))
+        .overflow_hidden()
+}
+
+/// Last INSERTS row: the add command placed on the name column of the shared grid.
+fn add(this: &Preview, strip: &Strip, cx: &Context<Preview>) -> Stateful<Div> {
+    let t = this.theme;
+    let slot = strip.add_slot();
+    crate::mixer_chain_row::row("chain-add-effect".into(), strip.effects.is_empty(), t)
+        .rounded_b(px(5.))
+        .text_color(rgb(t.muted))
+        .opacity(if this.document_ready() { 1. } else { 0.45 })
+        .hover(move |s| s.bg(rgb(t.button_hover)).text_color(rgb(t.text)))
         .child(
             div()
-                .id(SharedString::from(format!("chain-open-{key}")))
-                .flex_1()
-                .min_w_0()
-                .px_1()
-                .cursor_pointer()
-                .child(div().text_size(px(11.)).truncate().child(name.to_owned()))
-                .child(
-                    div()
-                        .text_size(px(9.))
-                        .text_color(rgb(t.muted))
-                        .child(kind.to_owned()),
-                )
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.open_plugin(target.clone(), cx);
-                })),
+                .w(px(18. + 6. + 14.))
+                .flex_shrink_0()
+                .flex()
+                .justify_center()
+                .child(icon(Icon::Plus, t.muted)),
         )
-        .when(this.document.view.is_some(), |row| {
-            row.child(
-                t.icon_button(format!("chain-replace-{key}"), Icon::Loop, "Replace plugin")
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.choose_plugin(replace.clone(), window);
-                        cx.notify();
-                    })),
-            )
-            .when(!slot.instrument(), |row| {
-                row.child(
-                    t.icon_button(format!("chain-remove-{key}"), Icon::Close, "Remove effect")
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.remove_plugin_slot(&slot);
-                            cx.notify();
-                        })),
-                )
-            })
-        })
+        .child("Add effect")
+        .on_click(cx.listener(move |this, _, window, cx| {
+            this.choose_plugin(slot.clone(), window);
+            cx.notify();
+        }))
 }

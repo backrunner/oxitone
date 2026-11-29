@@ -1,4 +1,5 @@
 //! Static project tempo input. Automation and tempo-map edits keep their own authoring semantics.
+use crate::ui_tokens::font;
 use crate::{document_wire::DocumentOperation, project_edit::ProjectEdit, ui::Preview};
 use gpui::{prelude::*, *};
 #[derive(Default)]
@@ -62,40 +63,64 @@ pub fn view(this: &Preview, bpm: f64, cx: &Context<Preview>) -> impl IntoElement
     let t = this.theme;
     let editable = this.document_ready() && this.static_tempo();
     let bounds = this.document.tempo.bounds.clone();
-    div()
+    let editing = this.document.tempo.input.is_some();
+    let meter = this.project.as_ref().map(|p| {
+        let beat = oxitone_core::Beat::from_f64(p.beat(this.position_frame()))
+            .unwrap_or(oxitone_core::Beat::ZERO);
+        p.plan.time_signatures.signature_at(beat)
+    });
+    t.display()
         .id("project-tempo")
         .relative()
-        .flex()
-        .items_baseline()
-        .gap_1()
-        .px_1()
-        .border_b_1()
+        .h(px(32.))
+        .px_2()
+        .gap(px(6.))
         .child(
             canvas(move |area, _, _| bounds.set(area), |_, _, _, _| {})
                 .absolute()
                 .size_full(),
         )
-        .border_color(rgb(if this.document.tempo.input.is_some() {
-            t.accent
-        } else {
-            t.panel
-        }))
-        .when(editable, |d| d.cursor(CursorStyle::IBeam))
-        .child(
-            div().text_size(px(13.)).child(
-                this.document
-                    .tempo
-                    .input
-                    .clone()
-                    .unwrap_or_else(|| format!("{bpm:.1}")),
-            ),
-        )
+        .when(editing, |d| d.border_color(rgb(t.accent)))
+        .when(editable, |d| {
+            d.cursor(CursorStyle::IBeam)
+                .hover(move |s| s.border_color(rgb(t.muted)))
+        })
         .child(
             div()
-                .text_size(px(9.))
-                .text_color(rgb(t.muted))
-                .child("BPM"),
+                .flex()
+                .items_baseline()
+                .gap(px(3.))
+                .child(
+                    div()
+                        .min_w(px(36.))
+                        .font(crate::theme::numeric_font(FontWeight::SEMIBOLD))
+                        .text_size(px(font::TITLE))
+                        .text_color(rgb(if editing { t.accent } else { t.text }))
+                        .child(
+                            this.document
+                                .tempo
+                                .input
+                                .clone()
+                                .unwrap_or_else(|| format!("{bpm:.1}")),
+                        ),
+                )
+                .child(
+                    div()
+                        .text_size(px(font::MICRO))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(rgb(t.muted))
+                        .child("BPM"),
+                ),
         )
+        .when_some(meter, |d, [numerator, denominator]| {
+            d.child(t.separator().h(px(14.))).child(
+                div()
+                    .font(crate::theme::numeric_font(FontWeight::MEDIUM))
+                    .text_size(px(font::BODY))
+                    .text_color(rgb(t.muted))
+                    .child(format!("{numerator}/{denominator}")),
+            )
+        })
         .on_click(cx.listener(move |this, _, window, cx| {
             if editable {
                 this.document.configuration.input = None;

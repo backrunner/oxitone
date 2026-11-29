@@ -53,6 +53,14 @@ try {
           "const motion = createAutomationNamespace().sine({ periodBeats: 4 });\nkeys.automate('level', motion); keys.automate('pan', motion);\nexport default project;",
         ),
     );
+  if (process.env.OXITONE_PREVIEW_CAPTURE_INSERTS)
+    await writeFile(
+      entry,
+      (await readFile(entry, "utf8")).replace(
+        "instrument: wavetable({ oscA: { wave: 'triangle' } })",
+        "instrument: wavetable({ oscA: { wave: 'triangle' } }), effectChain: [{ pluginId: 'oxitone.multiband-dynamics', pluginVersion: '1.0.0', parameters: {} }, { pluginId: 'oxitone.delay', pluginVersion: '1.0.0', parameters: {}, mix: 0.35 }, { pluginId: 'oxitone.reverb', pluginVersion: '1.0.0', parameters: {}, mix: 0.6, bypass: true }]",
+      ),
+    );
   const checkPluginFiles = configuration ? await dawPluginFixture(root, entry) : undefined;
   if (process.env.OXITONE_PREVIEW_CAPTURE_SAMPLES) await dawSampleFixture(root, entry);
   const result = await promisify(execFile)(
@@ -63,7 +71,8 @@ try {
       timeout:
         process.env.OXITONE_PREVIEW_CAPTURE_EDITING ||
         process.env.OXITONE_PREVIEW_CAPTURE_UI_REVIEW ||
-        process.env.OXITONE_PREVIEW_CAPTURE_SAMPLES
+        process.env.OXITONE_PREVIEW_CAPTURE_SAMPLES ||
+        process.env.OXITONE_PREVIEW_CAPTURE_CODE
           ? 150_000
           : 45_000,
       maxBuffer: 1024 * 1024,
@@ -100,14 +109,23 @@ try {
     throw new Error(result.stderr);
   if (process.env.OXITONE_PREVIEW_CAPTURE_CONTROLS && !result.stderr.includes("Controls smoke passed:"))
     throw new Error(result.stderr);
+  if (process.env.OXITONE_PREVIEW_CAPTURE_INSERTS && !result.stderr.includes("Insert rack smoke passed:"))
+    throw new Error(result.stderr);
   if (process.env.OXITONE_PREVIEW_CAPTURE_VIEW_MENU && !result.stderr.includes("View menu smoke passed:"))
     throw new Error(result.stderr);
   if (process.env.OXITONE_PREVIEW_CAPTURE_STUDIO && !result.stderr.includes("Studio chrome smoke passed:"))
+    throw new Error(result.stderr);
+  if (process.env.OXITONE_PREVIEW_CAPTURE_CODE && !result.stderr.includes("Code editor smoke passed:"))
     throw new Error(result.stderr);
   await checkPluginFiles?.();
   if (process.env.OXITONE_PREVIEW_CAPTURE_SAMPLES && !result.stderr.includes("Sample browser smoke passed:"))
     throw new Error(result.stderr);
   const saved = await readFile(entry, "utf8");
+  if (
+    process.env.OXITONE_PREVIEW_CAPTURE_CODE &&
+    (!saved.includes("// typed in the DAW editor") || !saved.includes("133"))
+  )
+    throw new Error("Embedded editor text and DAW tempo were not saved together");
   if (process.env.OXITONE_PREVIEW_CAPTURE_UI_REVIEW && !saved.includes("// UI close review"))
     throw new Error("Save & close did not publish the latest draft");
   if (!saved.includes(".edit(") || saved.includes("__oxitone_project_") || /requestId|sessionId/.test(saved))

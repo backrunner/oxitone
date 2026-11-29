@@ -21,10 +21,10 @@ pub fn scroll_details(scroll: &ScrollHandle, key: &str) -> bool {
 
 impl Preview {
     pub fn mixer_key(&mut self, key: &str) -> bool {
-        let Some(project) = &self.project else {
+        if self.project.is_none() {
             return false;
-        };
-        let mut strips: Vec<_> = mixer_model::strips(project).iter().collect();
+        }
+        let mut strips = self.ordered_strips();
         strips.sort_by_key(|s| s.id != "mix_master");
         let current = strips
             .iter()
@@ -58,21 +58,19 @@ impl Preview {
 
     pub fn select_mixer(&mut self, id: &str) {
         self.document.playlist.focused = false;
-        let Some(project) = &self.project else {
+        let ids: Vec<String> = self
+            .ordered_strips()
+            .iter()
+            .filter(|s| s.id != "mix_master")
+            .map(|s| s.id.clone())
+            .collect();
+        if id != "mix_master" && !ids.iter().any(|s| s == id) {
             return;
-        };
-        let strips = mixer_model::strips(project);
-        let Some(selected) = strips.iter().find(|s| s.id == id) else {
-            return;
-        };
-        self.selected_scope = selected.id.clone();
+        }
+        self.selected_scope = id.to_owned();
         self.workspace.inspector.set_offset(point(px(0.), px(0.)));
         if id != "mix_master" {
-            let index = strips
-                .iter()
-                .filter(|s| s.id != "mix_master")
-                .position(|s| s.id == id)
-                .unwrap();
+            let index = ids.iter().position(|s| s == id).unwrap();
             let scroll = &self.workspace.mixer;
             let left = px(index as f32 * mixer_model::STRIP_WIDTH);
             let visible_left = -scroll.offset().x;

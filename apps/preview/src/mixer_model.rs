@@ -4,12 +4,15 @@ use crate::{
 };
 use oxitone_core::wire::EffectRef;
 
-pub const STRIP_WIDTH: f32 = 92.;
+pub const STRIP_WIDTH: f32 = 100.;
 #[derive(Clone)]
 pub struct EffectSlot {
     pub instance: Option<String>,
     pub name: String,
     pub bypass: bool,
+    pub mix: f64,
+    /// Lanes automating this insert's host mix (typed instance or `insert.N.mix` path).
+    pub mix_lanes: Vec<String>,
 }
 pub struct Strip {
     pub id: String,
@@ -49,10 +52,12 @@ pub fn strips(project: &ViewProject) -> &[Strip] {
 fn build(project: &ViewProject) -> Vec<Strip> {
     let s = &project.snapshot;
     let routes = mixer_routes::connections(s);
-    let effects = |chain: &[EffectRef]| {
+    let effects = |owner: &str, chain: &[EffectRef]| {
         chain
             .iter()
-            .map(|e| EffectSlot {
+            .enumerate()
+            .map(|(slot, e)| EffectSlot {
+                mix_lanes: mix_lanes(s, owner, slot, e.instance_id.as_deref()),
                 instance: e.instance_id.clone(),
                 name: crate::plugin_catalog::display_name(
                     &project.plugins,
@@ -60,6 +65,7 @@ fn build(project: &ViewProject) -> Vec<Strip> {
                     &e.plugin_version,
                 ),
                 bypass: e.bypass.unwrap_or(false),
+                mix: e.mix.unwrap_or(1.),
             })
             .collect()
     };
@@ -89,7 +95,7 @@ fn build(project: &ViewProject) -> Vec<Strip> {
             pan: c.pan,
             mute: c.mute.unwrap_or(false),
             solo: c.solo.unwrap_or(false),
-            effects: effects(&c.effect_chain),
+            effects: effects(&c.id, &c.effect_chain),
             outputs: vec![],
             inputs: vec![],
         })
@@ -111,7 +117,7 @@ fn build(project: &ViewProject) -> Vec<Strip> {
             pan: b.balance,
             mute: b.mute.unwrap_or(false),
             solo: b.solo.unwrap_or(false),
-            effects: effects(&b.inserts),
+            effects: effects(&b.id, &b.inserts),
             outputs: vec![],
             inputs: vec![],
         });
@@ -146,6 +152,26 @@ fn build(project: &ViewProject) -> Vec<Strip> {
             .collect();
     }
     result
+}
+fn mix_lanes(
+    s: &oxitone_core::wire::ProjectSnapshot,
+    owner: &str,
+    slot: usize,
+    instance: Option<&str>,
+) -> Vec<String> {
+    use oxitone_core::wire::ParameterScope;
+    let path = format!("insert.{slot}.mix");
+    s.automation
+        .iter()
+        .filter(|lane| {
+            let t = &lane.target;
+            let typed = Some(t.entity_id.as_str()) == instance
+                && t.parameter_id == "mix"
+                && t.scope == Some(ParameterScope::EffectHost);
+            typed || (t.entity_id == owner && t.parameter_id == path)
+        })
+        .map(|lane| lane.id.clone())
+        .collect()
 }
 pub fn plugin_name(id: &str) -> String {
     if id == "oxitone.eq" {

@@ -2,13 +2,23 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+/// Source note attributes; optional fields round-trip so copies keep the original's
+/// release velocity, chance, chord voice and tags.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SourceNote {
     pub pitch: u8,
     pub start: f64,
     pub duration: f64,
     pub velocity: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub off_velocity: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chance: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tags: Option<Vec<String>>,
 }
 #[derive(Clone, Debug, Deserialize)]
 pub struct SourceOutput {
@@ -88,6 +98,8 @@ pub struct MaterializationReview {
 #[serde(rename_all = "camelCase")]
 pub struct DocumentView {
     pub project_root: String,
+    #[serde(default)]
+    pub entry: Option<String>,
     pub arrangement_order: Option<crate::playlist_edit::Order>,
     pub session_id: String,
     pub revision: u64,
@@ -180,6 +192,9 @@ pub enum DocumentOperation {
     },
     Vst3 {
         command: crate::vst3_model::Command,
+    },
+    AutomateParameter {
+        edit: crate::mixer_automation::ParameterAutomation,
     },
     AssignPlugin {
         plugin: String,

@@ -1,4 +1,5 @@
 use crate::{
+    mixer_insert::{Surface, Zone},
     mixer_model::Strip,
     ui::{alpha, Preview},
     ui_icons::{icon, Icon},
@@ -18,11 +19,7 @@ pub fn view(
     cx: &mut Context<Preview>,
 ) -> impl IntoElement {
     let theme = this.theme;
-    let tint = if strip.id == "mix_master" {
-        theme.gold
-    } else {
-        theme.track(strip.color_index)
-    };
+    let tint = this.strip_tint(strip);
     let mut tabs = div()
         .flex()
         .px_3()
@@ -53,9 +50,11 @@ pub fn view(
                 })),
         );
     }
+    let chain = this.workspace.inspector_tab == InspectorTab::Chain;
+    let target = chain && this.plugin_drop_target(Surface::Chain, &strip.id, None);
     let content = match this.workspace.inspector_tab {
         InspectorTab::Routing => crate::mixer_routing_view::view(this, strip, cx),
-        InspectorTab::Chain => crate::mixer_chain::view(this, strip, cx),
+        InspectorTab::Chain => crate::mixer_chain::view(this, strip, width, cx),
     };
     div()
         .id("mixer-detail-panel")
@@ -154,12 +153,22 @@ pub fn view(
                 .child(
                     div()
                         .id("mixer-inspector-scroll")
+                        .relative()
                         .flex_1()
                         .min_w_0()
                         .h_full()
                         .overflow_y_scroll()
                         .track_scroll(&this.workspace.inspector)
-                        .child(content),
+                        .child(content)
+                        .when(chain, |d| {
+                            d.child(crate::mixer_slot_controls::probe(
+                                this.document.mixer.insert.bounds.clone(),
+                                (Surface::Chain, strip.id.clone(), Zone::Strip),
+                            ))
+                        })
+                        .when(target, |d| {
+                            d.child(crate::mixer_plugin_drop::highlight(theme))
+                        }),
                 )
                 .child(crate::scrollbar::view(
                     "inspector-scrollbar",

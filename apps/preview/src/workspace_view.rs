@@ -28,24 +28,11 @@ impl Render for Preview {
             .flex_col()
             .bg(rgb(theme.bg))
             .text_color(rgb(theme.text))
-            .font_family("Helvetica Neue")
+            .font_family(crate::theme::UI_FONT)
             .child(crate::pointer_capture::view(cx))
             .child(self.header(window, cx));
         if let Some(diagnostic) = self.active_diagnostic() {
-            root = root.child(
-                div()
-                    .px_5()
-                    .py_2()
-                    .bg(rgb(theme.diagnostic_bg))
-                    .text_sm()
-                    .text_color(rgb(theme.diagnostic_text))
-                    .child(format!(
-                        "{} · {}  {}",
-                        diagnostic.code,
-                        diagnostic.message,
-                        diagnostic.path.as_deref().unwrap_or("")
-                    )),
-            );
+            root = root.child(crate::diagnostic_banner::view(self, diagnostic, cx));
         }
         if self.project.is_some() {
             let desktop = self.document.windows.desktop.clone();
@@ -63,25 +50,37 @@ impl Render for Preview {
                     ),
                 );
             }
-            root = root.child(
-                row.child(
-                    div()
-                        .relative()
-                        .flex_1()
-                        .min_w_0()
-                        .min_h_0()
-                        .flex()
-                        .flex_col()
-                        .overflow_hidden()
-                        .child(
-                            canvas(move |area, _, _| desktop.set(area), |_, _, _, _| {})
-                                .absolute()
-                                .size_full(),
-                        )
-                        .child(crate::workspace::panels(self, window, cx))
-                        .child(crate::internal_windows::overlay(self, cx)),
-                ),
+            row = row.child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_w_0()
+                    .min_h_0()
+                    .flex()
+                    .flex_col()
+                    .overflow_hidden()
+                    .child(
+                        canvas(move |area, _, _| desktop.set(area), |_, _, _, _| {})
+                            .absolute()
+                            .size_full(),
+                    )
+                    .child(crate::workspace::panels(self, window, cx))
+                    .child(crate::internal_windows::overlay(self, cx)),
             );
+            if self.code_open() {
+                row = row
+                    .child(crate::workspace_resize::divider(
+                        "code-width-divider",
+                        crate::workspace::Axis::Horizontal,
+                        crate::workspace_resize::Resize::Code {
+                            width: self.code.width,
+                        },
+                        self,
+                        cx,
+                    ))
+                    .child(crate::code_panel::view(self, window, cx));
+            }
+            root = root.child(row);
         } else {
             root = root.child(
                 div()
@@ -102,9 +101,10 @@ impl Render for Preview {
         }
         root.child(crate::playlist_brush::marquee(self))
             .child(crate::sample_drop::ghost(self))
+            .child(crate::mixer_plugin_drop::ghost(self))
             .child(self.document_review(cx))
-            .when(self.document.show_code, |d| d.child(self.source_panel(cx)))
             .child(self.footer(cx))
+            .when(self.status_details, |d| d.child(self.status_panel(cx)))
             .when(
                 self.piano.snap_menu.is_some()
                     && !self.document.manager.open
@@ -113,6 +113,9 @@ impl Render for Preview {
             )
             .when(self.view_menu.selected.is_some(), |d| {
                 d.child(crate::view_menu::menu(self, cx))
+            })
+            .when(self.document.mixer.insert.menu.is_some(), |d| {
+                d.child(crate::mixer_insert_menu_view::menu(self, cx))
             })
             .when(self.pattern_picker.selected.is_some(), |d| {
                 d.child(crate::pattern_picker::menu(self, cx))

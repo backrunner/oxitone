@@ -1,4 +1,5 @@
 //! Branded About dialog and application/help actions.
+use crate::ui_tokens::font;
 use crate::{ui::Preview, ui_icons::Icon};
 use gpui::{prelude::*, *};
 use std::borrow::Cow;
@@ -84,14 +85,14 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
         .child(
             div()
                 .mt_2()
-                .text_size(px(34.))
+                .text_size(px(font::HERO))
                 .font_weight(FontWeight::SEMIBOLD)
                 .child("oxitone"),
         )
         .child(
             div()
                 .mt_2()
-                .text_size(px(15.))
+                .text_size(px(font::DISPLAY))
                 .text_color(rgb(t.muted))
                 .child("Code your sound."),
         )
@@ -102,7 +103,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                 .py_1()
                 .rounded_full()
                 .bg(rgb(t.raised))
-                .text_size(px(11.))
+                .text_size(px(font::SMALL))
                 .child(format!(
                     "Version {} · {}",
                     env!("CARGO_PKG_VERSION"),
@@ -112,7 +113,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
         .child(
             div()
                 .mt_5()
-                .text_size(px(12.))
+                .text_size(px(font::BODY))
                 .text_color(rgb(t.muted))
                 .text_center()
                 .child("Compose in TypeScript. Shape every sound."),
@@ -120,7 +121,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
         .child(
             div()
                 .mt_1()
-                .text_size(px(12.))
+                .text_size(px(font::BODY))
                 .text_color(rgb(t.muted))
                 .text_center()
                 .child("A native workspace for patterns, instruments and audio."),
@@ -133,7 +134,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
         .py_3()
         .flex()
         .justify_between()
-        .text_size(px(10.))
+        .text_size(px(font::CAPTION))
         .text_color(rgb(t.muted))
         .child("Built with Rust, TypeScript & GPUI")
         .child("Open source");
@@ -147,7 +148,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
         .items_center()
         .justify_center()
         .child(
-            t.surface()
+            t.dialog()
                 .w(px(480.))
                 .overflow_hidden()
                 .flex()

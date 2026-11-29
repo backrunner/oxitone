@@ -1,4 +1,5 @@
 //! Contextual musical values and cursors; shortcuts live in tooltips and help.
+use crate::ui_tokens::font;
 use crate::{note_transform::NoteAction, piano_layout::*, ui::Preview, workspace::Gesture};
 use gpui::{prelude::*, *};
 
@@ -105,7 +106,7 @@ pub fn status(this: &Preview, total: usize) -> Div {
         .items_center()
         .gap_3()
         .bg(rgb(t.panel))
-        .text_size(px(10.))
+        .text_size(px(font::CAPTION))
         .text_color(rgb(t.muted))
         .child(label)
         .child(div().flex_1().min_w_0().truncate().child(values))

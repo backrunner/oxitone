@@ -1,5 +1,6 @@
 //! Native title drag area stays separate from navigation and project actions.
 use crate::ui::Preview;
+use crate::ui_tokens::font;
 use gpui::{prelude::*, *};
 
 impl Preview {
@@ -11,13 +12,14 @@ impl Preview {
             .and_then(|p| p.snapshot.name.clone())
             .filter(|name| !name.trim().is_empty())
             .unwrap_or_else(|| "Untitled".into());
+        let wide = window.viewport_size().width >= px(1240.);
         let title = div()
-            .h(px(44.))
+            .h(px(crate::ui_tokens::size::TITLEBAR))
             .flex_shrink_0()
             .flex()
             .items_center()
-            .pr_4()
-            .gap_3()
+            .pr_3()
+            .gap(px(10.))
             .bg(rgb(theme.panel))
             .border_b_1()
             .border_color(rgb(theme.border))
@@ -50,18 +52,26 @@ impl Preview {
                     .child(
                         div().min_w_0().child(
                             div()
-                                .text_size(px(12.))
-                                .font_weight(FontWeight::MEDIUM)
+                                .text_size(px(font::TITLE))
+                                .font_weight(FontWeight::SEMIBOLD)
                                 .truncate()
                                 .child(name),
                         ),
                     )
                     .when(
                         self.document.view.as_ref().is_some_and(|v| v.modified),
-                        |d| d.child(div().size(px(5.)).rounded_full().bg(rgb(theme.muted))),
+                        |d| {
+                            d.child(
+                                div()
+                                    .size(px(6.))
+                                    .flex_shrink_0()
+                                    .rounded_full()
+                                    .bg(rgb(theme.gold)),
+                            )
+                        },
                     ),
             )
-            .child(self.title_transport(cx))
+            .child(self.title_transport(wide, cx))
             .child(crate::header_workflow::view(self, cx))
             .child(crate::master_monitor::view(self))
             .child(self.header_tools(cx));

@@ -40,7 +40,7 @@ generating platform icon containers is separate from this asset delivery.
 | Cloud      | `#F4F6F9` | Light presentation background                        |
 | Light text | `#E9EBEF` | Wordmark on dark backgrounds                         |
 
-These colors match `apps/preview/src/theme.rs`. Use deep green on light surfaces
+Mint and deep green are the dark/light accents in `apps/preview/src/theme.rs`. Use deep green on light surfaces
 and mint on graphite. For print or one-color use, render the complete logo in a
 single dark ink or reversed white.
 

@@ -1,11 +1,8 @@
 //! Playlist with pinned track headers/ruler and note thumbnails inside clips.
-use crate::{
-    ui::{alpha, Preview},
-    workspace::Axis,
-};
+use crate::{ui::Preview, workspace::Axis};
 use gpui::{prelude::*, *};
 
-const SIDEBAR: f32 = 176.;
+pub const SIDEBAR: f32 = 200.;
 pub fn view(this: &mut Preview, window_width: f32, cx: &mut Context<Preview>) -> impl IntoElement {
     let theme = this.theme;
     let drop_viewport = this.document.playlist.viewport.clone();
@@ -20,70 +17,16 @@ pub fn view(this: &mut Preview, window_width: f32, cx: &mut Context<Preview>) ->
     let width = (timeline_end as f32 * zoom).max(viewport);
     let cursor = project.beat(this.position_frame()) as f32 * zoom;
     let offset = this.workspace.arrangement.offset();
-    let mut ruler = div().relative().h(px(30.)).w(px(width));
-    let mut grid_ticks = Vec::new();
-    let step = ((20. / zoom).ceil() as usize).max(1);
-    let first = ((-f32::from(offset.x) / zoom).max(0.) as usize / step) * step;
-    let last = (((-f32::from(offset.x) + viewport) / zoom).ceil() as usize + step)
-        .min(timeline_end.ceil() as usize);
-    for beat in (first..last).step_by(step) {
-        let (bar, within) = project
-            .plan
-            .time_signatures
-            .beat_to_bar_beat(oxitone_core::Beat::new(beat as i64, 1).unwrap());
-        let downbeat = within == oxitone_core::Beat::ZERO;
-        grid_ticks.push((beat as f32 * zoom, downbeat));
-        ruler = ruler.child(
-            div()
-                .id(("beat", beat))
-                .absolute()
-                .left(px(beat as f32 * zoom))
-                .top_0()
-                .w(px(zoom * step as f32))
-                .h_full()
-                .border_l_1()
-                .border_color(alpha(theme.border, if downbeat { 1. } else { 0.4 }))
-                .px_1()
-                .text_size(px(10.))
-                .text_color(rgb(theme.muted))
-                .child(if downbeat {
-                    format!("{bar}")
-                } else {
-                    "·".into()
-                }),
-        );
-    }
-    let (lanes, headers) = crate::playlist_lane::rows(this, width, cursor, &grid_ticks, cx);
-    let mut markers = div()
-        .id("marker-navigation")
-        .flex_1()
-        .min_w_0()
-        .flex()
-        .gap_2()
-        .overflow_x_scroll();
-    for (index, marker) in project.snapshot.markers.iter().enumerate() {
-        let beat = marker.start_beat.to_f64();
-        markers = markers.child(
-            theme
-                .button(
-                    format!("marker-{index}"),
-                    marker
-                        .name
-                        .clone()
-                        .unwrap_or_else(|| format!("Marker {}", index + 1)),
-                )
-                .text_size(px(10.))
-                .flex_shrink_0()
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |this, event, window, cx| {
-                        this.workspace_focus.focus(window);
-                        this.timeline_click(beat, event);
-                        cx.notify();
-                    }),
-                ),
-        );
-    }
+    let left = -f32::from(offset.x);
+    let grid = std::rc::Rc::new(crate::timeline_grid::timeline(
+        &project.plan.time_signatures,
+        zoom,
+        left - zoom * 4.,
+        left + viewport + zoom * 8.,
+        timeline_end,
+    ));
+    let ruler = crate::playlist_ruler::view(this, grid.clone(), width, cursor, cx);
+    let (lanes, headers) = crate::playlist_lane::rows(this, width, cursor, grid, cx);
     div()
         .flex_1()
         .min_h(px(120.))
@@ -91,42 +34,37 @@ pub fn view(this: &mut Preview, window_width: f32, cx: &mut Context<Preview>) ->
         .flex_col()
         .overflow_hidden()
         .child(
-            div()
-                .h(px(34.))
-                .flex_shrink_0()
-                .px_3()
-                .flex()
-                .items_center()
+            theme
+                .panel_bar()
                 .gap_3()
-                .bg(rgb(theme.panel))
-                .border_b_1()
-                .border_color(rgb(theme.border))
                 .child(
-                    div()
-                        .w(px(SIDEBAR - 24.))
-                        .text_xs()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child("Arrangement"),
+                    theme
+                        .panel_title(crate::ui_icons::Icon::Arrange, "Arrangement")
+                        .w(px(SIDEBAR - 24.)),
                 )
                 .child(crate::playlist_tools::view(this, cx))
-                .child(markers)
+                .child(div().flex_1())
                 .child(crate::workspace_panels::dock_tabs(this, cx))
                 .child(this.playlist_zoom(cx)),
         )
         .child(
             div()
-                .h(px(30.))
+                .h(px(crate::playlist_ruler::HEIGHT))
                 .flex_shrink_0()
                 .flex()
-                .bg(rgb(theme.bg))
+                .bg(rgb(theme.panel))
                 .child(
                     div()
                         .w(px(SIDEBAR))
+                        .h_full()
                         .flex_shrink_0()
                         .px_3()
-                        .text_size(px(9.))
-                        .text_color(rgb(theme.muted))
-                        .child("Tracks"),
+                        .flex()
+                        .items_center()
+                        .border_r_1()
+                        .border_b_1()
+                        .border_color(rgb(theme.border))
+                        .child(theme.overline("Tracks")),
                 )
                 .child(
                     div()

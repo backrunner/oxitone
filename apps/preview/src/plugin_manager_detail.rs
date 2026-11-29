@@ -1,4 +1,5 @@
 //! On-demand maintenance, separate from browsing and instance parameters.
+use crate::ui_tokens::font;
 use crate::{
     document_wire::DocumentOperation,
     plugin_manager::{CatalogEntry, LibrarySection},
@@ -53,7 +54,7 @@ impl Preview {
             panel = panel.child(
                 div()
                     .flex_shrink_0()
-                    .text_size(px(11.))
+                    .text_size(px(font::SMALL))
                     .text_color(rgb(t.danger))
                     .child(error.clone()),
             );

@@ -1,4 +1,5 @@
 use crate::plugin_window::{ParameterFilter, PluginWindow};
+use crate::ui_tokens::font;
 use gpui::{prelude::*, *};
 pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
     let theme = this.theme;
@@ -54,7 +55,7 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
             d.child(
                 div()
                     .p_4()
-                    .text_sm()
+                    .text_size(px(font::TITLE))
                     .text_color(rgb(theme.muted))
                     .child("No parameters in this view"),
             )

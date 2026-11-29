@@ -20,22 +20,18 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
         details.info.descriptor.plugin_version.clone(),
     );
     if let Some(error) = this.project.panels.error(&key) {
-        content = content.child(
-            div()
-                .px_2()
-                .py_1()
-                .text_size(px(10.))
-                .bg(rgb(theme.diagnostic_bg))
-                .text_color(rgb(theme.diagnostic_text))
-                .child(format!(
-                    "{error} · {}",
-                    if this.project.panels.layouts.contains_key(&key) {
-                        "Last valid layout"
-                    } else {
-                        "Default layout"
-                    }
-                )),
-        );
+        let fallback = if this.project.panels.layouts.contains_key(&key) {
+            "Showing the last valid layout"
+        } else {
+            "Showing the default layout"
+        };
+        content = content.child(theme.notice(
+            crate::ui_notice::Tone::Warning,
+            "Custom panel layout was rejected",
+            &format!("{error}\n{fallback}"),
+            4,
+            &[],
+        ));
     }
     let Some(page) = layout
         .pages

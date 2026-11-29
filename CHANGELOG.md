@@ -8,6 +8,12 @@ conventional commits (`type(scope): description`).
 
 ### Added
 
+- DAW code editor docked beside the arrangement (⌘E, titlebar `</>`): gpui-component's
+  tree-sitter editor with TypeScript highlighting themed from the app palette. Typing is
+  submitted as Document `code` drafts and DAW edits flow back as minimal buffer edits,
+  with an explicit keep-mine/use-DAW conflict choice; ⌘S saves once local text is
+  accepted. DocumentView now reports the project `entry` file.
+
 - Rework the melodic dubstep build/drop into 36 tracks: layered kick/snare bodies
   and attacks, sustained snare tail/claps, ride/shaker/tom/crash/reverse parts,
   accelerating tuned rolls and rising build textures. Add pulse/edge chord timbres,
@@ -235,8 +241,61 @@ blockSize))`), dedicated time-constraint render worker (FTZ/DAZ, no
 - M4: `Session.outputLatency()`/`Session.diagnostics()` in `@oxitone/core`;
   `EngineDiagnostics` wire schema in `@oxitone/protocol`.
 
+### Changed
+
+- Preview design system: `ui_tokens` defines the type scale, radii, spacing, control
+  heights and three elevation levels, and the hand-written UI now uses them instead of
+  18 font sizes and 9 radii. A tertiary `faint` text level was added. Arrangement,
+  Piano roll and Mixer share one panel title bar; dialogs share a modal shell.
+
+- Piano notes get a solid onset mark, a top highlight in dark mode and labels whose ink
+  follows the velocity-blended fill. Out-of-range time (past the Pattern length, after the
+  song end, below the last track) is dimmed and hatched, and empty Patterns show a hint.
+  `on_color` ink is pure black, so text on any colored fill reaches 4.5:1.
+
+- Preview/DAW visual refresh: layered graphite/cloud surfaces, SF Pro with tabular
+  figures, an 8-color Track palette, a grouped titlebar transport with loop toggle,
+  bar.beat.tick/time display and tempo/meter readout. The Playlist ruler follows the
+  meter map with bar banding, marker flags, loop brace and cue/playhead heads; clips use
+  solid contrast-checked headers. The piano roll draws a proportional keyboard, Track-
+  colored notes, bar.beat ruler, out-of-Pattern shading and a matching velocity lane;
+  Mixer strips gain filled fader slots, value-arc pan knobs and blue/yellow mute/solo.
+- Mixer strips carry a height-fitted rack: instrument and insert slots that open, bypass,
+  replace, remove and add effects through the existing Document transactions, plus
+  navigable sends and an output route chip. Diagnostics show a plain-language title,
+  readable message, code/path chips and copy; the status bar opens a session popover
+  with document revisions and audio-engine health.
+- Mixer insert management follows FL Studio's slot panel and Ableton's device chain:
+  Chain shows the instrument source and numbered inserts with power, wet/dry and a slot
+  menu (Open, Replace, Bypass, Move up/down, Remove), shared with the strip rack. Inserts
+  reorder by drag within their chain as one `effectOrder` edit; right-click no longer
+  replaces immediately and the hover × is replaced by the menu.
+- Insert wet/dry is a knob (vertical drag, Shift fine, double-click 100%) whose menu can
+  **Create automation clip**: one `automateParameter` edit adds a Track, a typed
+  `host.param("mix")` Playlist lane with a flat curve and its clip, written as editable
+  builders, then opens the Automation editor. Automated knobs are gold. Strips separate the
+  instrument source, an FX well and sends, are 100 px wide, and wrap long effect names onto
+  two lines; Chain uses SOURCE/INSERTS cards on one aligned column grid.
+- Drag plugins from the Library onto the Mixer: an effect appends to the strip or Chain
+  it is dropped on, or replaces the insert under the pointer; an instrument replaces a
+  channel's source. Each drop is one `assignPlugin` edit, the same as the picker.
+
 ### Fixed
 
+- DAW note copies (Shift-drag, ⌘D, paste) keep release velocity, chance, chord voice
+  and tags; edits of existing notes only restate optional attributes that changed.
+- Track rows, row moves, Track colors and Mixer strip order follow the source builder
+  order in DAW mode instead of the canonical ID order, which diverged once projects
+  passed 35 generated entities.
+- Typed plugin parameter and insert-mix values are clamped to the control range on
+  Enter, matching the step buttons.
+
+- DAW source sync: Playlist/project transactions that allocate several clips, tracks or
+  lanes match new identities by builder order instead of canonical ID order, so long brush
+  strokes and batch duplicates are no longer rejected as out-of-scope. Repeated automation
+  drawing on the Free (1/960) grid reduces to one `replaceRange` wrapper by comparing wire
+  rationals. A schema-invalid GUI document request now receives a correlated rejection
+  instead of closing the viewer connection and discarding unsaved drafts.
 - Sampler/Slicer seek resets the envelope as well as the sample reader, so replay
   starts with the same attack and produces identical samples without allocating.
 - Instrument parameter staging covers the complete descriptor, coalesces same-frame

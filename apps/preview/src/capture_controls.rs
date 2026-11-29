@@ -1,4 +1,6 @@
 //! Real pointer and keyboard smoke for source-backed mixing, Playlist and plugin assignment.
+#[path = "capture_controls_inserts.rs"]
+mod inserts;
 #[path = "capture_controls_plugins.rs"]
 mod plugins;
 use crate::{
@@ -19,6 +21,7 @@ pub struct Smoke {
     at: Point<Pixels>,
     clips: usize,
     instance: String,
+    inserts: inserts::Smoke,
     track_drag: crate::capture_track_drag::Smoke,
 }
 impl Smoke {
@@ -200,7 +203,7 @@ impl Smoke {
                 }
             }
             26 => {
-                eprintln!("Controls smoke passed: fader/pan/mute hit testing, Escape, Playlist copy/Undo, plugin add/replace/remove, tempo and Save");
+                eprintln!("Controls smoke passed: fader/pan/mute hit testing, Escape, Playlist copy/Undo, plugin add/replace/drag-reorder/menu remove, tempo and Save");
             }
             _ => {}
         }

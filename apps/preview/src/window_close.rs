@@ -7,7 +7,11 @@ use gpui::{prelude::*, *};
 
 impl Preview {
     pub fn request_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.code_open() && self.code.dirty {
+            self.flush_code(cx);
+        }
         let unfinished = self.close.saving()
+            || (self.code_open() && self.code.dirty)
             || self.document.pending.is_some()
             || self
                 .document
@@ -40,6 +44,7 @@ impl Preview {
     }
     pub fn close_busy(&self) -> bool {
         self.close.saving()
+            || (self.code_open() && self.code.dirty)
             || self.document.pending.is_some()
             || self
                 .document
@@ -111,23 +116,19 @@ impl Preview {
             .justify_center()
             .occlude()
             .child(
-                div()
+                t.dialog()
                     .w(px(500.))
                     .p_5()
-                    .rounded_lg()
-                    .bg(rgb(t.panel))
-                    .border_1()
-                    .border_color(rgb(t.border))
                     .flex()
                     .flex_col()
                     .gap_4()
+                    .child(t.dialog_title("Save changes before closing?"))
                     .child(
                         div()
-                            .text_lg()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child("Save changes before closing?"),
+                            .text_size(px(crate::ui_tokens::font::TITLE))
+                            .text_color(rgb(t.muted))
+                            .child(message),
                     )
-                    .child(div().text_sm().text_color(rgb(t.muted)).child(message))
                     .child(
                         div()
                             .flex()

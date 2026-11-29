@@ -22,6 +22,8 @@ pub struct ConfigurationInput {
     pub host: bool,
     pub text: String,
     pub select_all: bool,
+    /// Inclusive control range; typed values are clamped like the step buttons.
+    pub range: (f64, f64),
 }
 impl Preview {
     pub fn configuration_site(&self) -> Option<&ConfigurationSite> {
@@ -77,16 +79,12 @@ impl Preview {
             self.document.configuration.input = None;
         } else if key.key == "enter" {
             let input = self.document.configuration.input.take().unwrap();
-            if let Ok(value) = input.text.parse::<f64>() {
-                if value.is_finite() {
-                    self.document_request(DocumentOperation::Configuration {
-                        site: input.site,
-                        usage: input.usage,
-                        edit: value_edit(input.parameter, input.host, value),
-                    });
-                } else {
-                    self.document.configuration.input = Some(input);
-                }
+            if let Some(value) = committed_value(&input.text, input.range) {
+                self.document_request(DocumentOperation::Configuration {
+                    site: input.site,
+                    usage: input.usage,
+                    edit: value_edit(input.parameter, input.host, value),
+                });
             } else {
                 self.document.configuration.input = Some(input);
             }
@@ -128,6 +126,14 @@ impl Preview {
         true
     }
 }
+/// A finite typed value clamped to the control range; invalid text keeps editing.
+pub fn committed_value(text: &str, (min, max): (f64, f64)) -> Option<f64> {
+    let value = text.trim().parse::<f64>().ok()?;
+    value
+        .is_finite()
+        .then(|| value.clamp(min.min(max), max.max(min)))
+}
+
 fn value_edit(parameter: String, host: bool, value: f64) -> ConfigurationEdit {
     if host {
         ConfigurationEdit::Host {
@@ -140,5 +146,21 @@ fn value_edit(parameter: String, host: bool, value: f64) -> ConfigurationEdit {
         ConfigurationEdit::Parameters {
             values: BTreeMap::from([(parameter, value)]),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::committed_value;
+
+    #[test]
+    fn typed_values_are_clamped_to_the_control_range() {
+        assert_eq!(committed_value("0.25", (0., 1.)), Some(0.25));
+        assert_eq!(committed_value("50", (0., 1.)), Some(1.));
+        assert_eq!(committed_value("-3", (0., 1.)), Some(0.));
+        assert_eq!(committed_value(" 1e-2 ", (0., 1.)), Some(0.01));
+        assert_eq!(committed_value("inf", (0., 1.)), None);
+        assert_eq!(committed_value("", (0., 1.)), None);
+        assert_eq!(committed_value("1.", (-24., 24.)), Some(1.));
     }
 }

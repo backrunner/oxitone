@@ -72,6 +72,7 @@ mod tests {
             pitch,
             duration,
             velocity: 0.7,
+            ..Default::default()
         }
     }
     #[test]

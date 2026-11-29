@@ -2,36 +2,32 @@ use crate::{document_wire::DocumentOperation, plugin_manager::CatalogEntry, ui::
 use gpui::{prelude::*, *};
 
 impl Preview {
-    pub(super) fn effect_order_operation(
+    /// Swap one insert with its neighbour; used by the Library detail and mixer menus.
+    pub fn effect_order_operation(
         &self,
         owner: &str,
         instance: &str,
         direction: isize,
     ) -> Option<DocumentOperation> {
-        let view = self.document.view.as_ref()?;
-        let builder_order = view.arrangement_order.as_ref()?;
-        let snapshot = &self.project.as_ref()?.snapshot;
-        let effects = snapshot
-            .channels
+        let from = self
+            .effect_chain(owner)?
             .iter()
-            .find(|channel| channel.id == owner)
-            .map(|channel| &channel.effect_chain)
-            .or_else(|| {
-                snapshot
-                    .mixer_channels
-                    .iter()
-                    .find(|bus| bus.id == owner)
-                    .map(|bus| &bus.inserts)
-            })?;
-        let mut order: Vec<_> = effects
-            .iter()
-            .map(|effect| effect.instance_id.clone())
-            .collect::<Option<_>>()?;
-        let index = order.iter().position(|id| id == instance)?;
-        let destination = index
-            .checked_add_signed(direction)
-            .filter(|destination| *destination < order.len())?;
-        order.swap(index, destination);
+            .position(|e| e.instance_id.as_deref() == Some(instance))?;
+        self.effect_move_operation(owner, from, from.checked_add_signed(direction)?)
+    }
+    /// Move the insert at `from` to final index `to` as one builder-order permutation.
+    pub fn effect_move_operation(
+        &self,
+        owner: &str,
+        from: usize,
+        to: usize,
+    ) -> Option<DocumentOperation> {
+        let builder_order = self.document.view.as_ref()?.arrangement_order.as_ref()?;
+        let effects = self.effect_chain(owner)?;
+        // Ordering is addressed by stable instances; legacy chains stay read-only.
+        if from == to || to >= effects.len() || effects.iter().any(|e| e.instance_id.is_none()) {
+            return None;
+        }
         let channel = builder_order.channels.iter().position(|id| id == owner);
         let owner_index = channel.or_else(|| {
             builder_order
@@ -39,22 +35,28 @@ impl Preview {
                 .iter()
                 .position(|id| id == owner)
         })?;
-        let order = order
-            .iter()
-            .map(|id| {
-                effects
-                    .iter()
-                    .position(|e| e.instance_id.as_ref() == Some(id))
-                    .unwrap()
-            })
-            .collect();
         Some(DocumentOperation::Project {
             edit: crate::project_edit::ProjectEdit::EffectOrder {
                 owner: if channel.is_some() { "channel" } else { "bus" }.into(),
                 index: owner_index,
-                order,
+                order: moved(effects.len(), from, to),
             },
         })
+    }
+    fn effect_chain(&self, owner: &str) -> Option<&[oxitone_core::wire::EffectRef]> {
+        let snapshot = &self.project.as_ref()?.snapshot;
+        snapshot
+            .channels
+            .iter()
+            .find(|channel| channel.id == owner)
+            .map(|channel| channel.effect_chain.as_slice())
+            .or_else(|| {
+                snapshot
+                    .mixer_channels
+                    .iter()
+                    .find(|bus| bus.id == owner)
+                    .map(|bus| bus.inserts.as_slice())
+            })
     }
     pub(super) fn effect_order_controls(
         &self,
@@ -89,5 +91,26 @@ impl Preview {
             }
         }
         row
+    }
+}
+
+/// Builder positions in their new order after moving `from` to final index `to`.
+pub fn moved(len: usize, from: usize, to: usize) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..len).collect();
+    let item = order.remove(from);
+    order.insert(to, item);
+    order
+}
+
+#[cfg(test)]
+mod tests {
+    use super::moved;
+
+    #[test]
+    fn moves_keep_every_builder_position_once() {
+        assert_eq!(moved(4, 0, 2), [1, 2, 0, 3]);
+        assert_eq!(moved(4, 3, 0), [3, 0, 1, 2]);
+        assert_eq!(moved(3, 1, 2), [0, 2, 1]);
+        assert_eq!(moved(2, 1, 0), [1, 0]);
     }
 }

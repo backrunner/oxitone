@@ -1,11 +1,26 @@
 //! Piano rendering is clipped to the viewport; keys/ruler/velocity stay pinned.
-use crate::{piano_layout::*, theme::Theme, ui::alpha};
+//! Layers: grid, notes and playhead; keyboard; ruler; velocity lane; scrollbars.
+use crate::{piano_layout::*, theme::Theme, ui::alpha, ui_tokens::font};
 use gpui::*;
+
+/// Colors and musical context shared by all piano layers.
+#[derive(Clone, Copy)]
+pub struct PianoStyle {
+    pub theme: Theme,
+    /// Track color of the edited clip; notes and velocity stems use it.
+    pub tint: u32,
+    /// Quarter-note beats per bar at the clip start.
+    pub bar_beats: f64,
+    /// Pitch row under the pointer.
+    pub hover: Option<u8>,
+    /// Whether gestures can write notes; selects the empty-Pattern hint.
+    pub editable: bool,
+}
 
 pub(crate) struct Painter<'a> {
     pub origin: Point<Pixels>,
     pub window: &'a mut Window,
-    cx: &'a mut App,
+    pub cx: &'a mut App,
 }
 impl Painter<'_> {
     pub fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, color: Rgba) {
@@ -16,29 +31,71 @@ impl Painter<'_> {
             ));
         }
     }
-    pub fn text(
+    pub fn rounded(&mut self, x: f32, y: f32, w: f32, h: f32, radius: f32, color: Rgba) {
+        if w > 0. && h > 0. {
+            self.window.paint_quad(
+                fill(
+                    Bounds::new(self.origin + point(px(x), px(y)), size(px(w), px(h))),
+                    color,
+                )
+                .corner_radii(px(radius.min(w * 0.5).min(h * 0.5))),
+            );
+        }
+    }
+    /// Time past the edited range: a dimming wash plus a hatch, shared with the Playlist.
+    pub fn out_of_range(&mut self, x: f32, y: f32, w: f32, h: f32, theme: Theme) {
+        if w > 0. && h > 0. {
+            let area = Bounds::new(self.origin + point(px(x), px(y)), size(px(w), px(h)));
+            self.window.paint_quad(fill(area, theme.out_of_range()));
+            self.window.paint_quad(fill(area, theme.hatch()));
+        }
+    }
+    /// Label with explicit font size; `right` aligns its trailing edge to `x`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn label(
         &mut self,
         x: f32,
         y: f32,
         label: impl Into<SharedString>,
         color: u32,
+        font_size: f32,
         height: f32,
+        right: bool,
     ) {
         let label = label.into();
         let run = TextRun {
             len: label.len(),
-            font: font("Helvetica Neue"),
+            font: crate::theme::numeric_font(FontWeight::MEDIUM),
             color: rgb(color).into(),
             background_color: None,
             underline: None,
             strikethrough: None,
         };
-        let line = self.window.text_system().shape_line(
-            label,
-            px((height - 2.).clamp(7., 11.)),
-            &[run],
-            None,
-        );
+        let line = self
+            .window
+            .text_system()
+            .shape_line(label, px(font_size), &[run], None);
+        let x = if right { x - f32::from(line.width) } else { x };
+        self.paint_line(line, x, y, height);
+    }
+    /// Label horizontally centered on `x`, for canvas hints and empty states.
+    pub fn centered(&mut self, x: f32, y: f32, label: &'static str, color: u32, font_size: f32) {
+        let run = TextRun {
+            len: label.len(),
+            font: crate::theme::numeric_font(FontWeight::MEDIUM),
+            color: rgb(color).into(),
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        };
+        let line = self
+            .window
+            .text_system()
+            .shape_line(label.into(), px(font_size), &[run], None);
+        let x = x - f32::from(line.width) * 0.5;
+        self.paint_line(line, x, y, font_size + 6.);
+    }
+    fn paint_line(&mut self, line: ShapedLine, x: f32, y: f32, height: f32) {
         let _ = line.paint(
             self.origin + point(px(x), px(y)),
             px(height),
@@ -48,10 +105,11 @@ impl Painter<'_> {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn paint(
     bounds: Bounds<Pixels>,
     l: PianoLayout,
-    theme: Theme,
+    style: PianoStyle,
     notes: &[crate::piano_note_paint::PaintedNote],
     sounding: &[bool; 128],
     phase: Option<f64>,
@@ -59,6 +117,7 @@ pub fn paint(
     window: &mut Window,
     cx: &mut App,
 ) {
+    let theme = style.theme;
     let grid = Bounds::new(
         bounds.origin + point(px(KEY_WIDTH), px(RULER)),
         size(px(l.grid_width), px(l.grid_height)),
@@ -69,49 +128,13 @@ pub fn paint(
             window,
             cx,
         };
-        for pitch in l.visible_keys() {
-            let black = [1, 3, 6, 8, 10].contains(&(pitch % 12));
-            let y = l.y(pitch);
-            p.rect(
-                KEY_WIDTH,
-                y,
-                l.grid_width,
-                l.key_height,
-                rgb(theme.piano_rows[usize::from(black)]),
-            );
-            p.rect(
-                KEY_WIDTH,
-                y + l.key_height - 1.,
-                l.grid_width,
-                1.,
-                alpha(theme.border, if pitch % 12 == 0 { 1. } else { 0.4 }),
-            );
+        crate::piano_grid::rows_and_columns(&mut p, l, style, snap);
+        crate::piano_note_paint::paint_notes(&mut p, l, style, notes, sounding, phase);
+        if notes.is_empty() {
+            empty_hint(&mut p, l, style);
         }
-        let step = l.grid_step().max(snap.step());
-        let first = (l.beat(KEY_WIDTH) / step).floor() as usize;
-        let last = (l.beat(KEY_WIDTH + l.grid_width) / step).ceil() as usize;
-        for tick in first..=last {
-            let beat = tick as f64 * step;
-            p.rect(
-                l.x(beat),
-                RULER,
-                1.,
-                l.grid_height,
-                alpha(
-                    theme.border,
-                    if beat.rem_euclid(4.) == 0. {
-                        1.
-                    } else if beat.fract() == 0. {
-                        0.65
-                    } else {
-                        0.28
-                    },
-                ),
-            );
-        }
-        crate::piano_note_paint::paint_notes(&mut p, l, theme, notes, sounding, phase);
         if let Some(phase) = phase {
-            p.rect(l.x(phase), RULER, 2., l.grid_height, rgb(theme.gold));
+            p.rect(l.x(phase), RULER, 1.5, l.grid_height, rgb(theme.playhead));
         }
     });
     let keys = Bounds::new(
@@ -124,138 +147,60 @@ pub fn paint(
             window,
             cx,
         };
-        p.rect(0., RULER, KEY_WIDTH, l.grid_height, rgb(theme.keys[0]));
-        for pitch in l.visible_keys() {
-            let y = l.y(pitch);
-            let black = [1, 3, 6, 8, 10].contains(&(pitch % 12));
-            let on = sounding[usize::from(pitch)];
-            let width = if black { KEY_WIDTH * 0.72 } else { KEY_WIDTH };
-            p.rect(
-                0.,
-                y,
-                width,
-                l.key_height - 1.,
-                rgb(if on {
-                    theme.accent
-                } else {
-                    theme.keys[usize::from(black)]
-                }),
-            );
-            if l.key_height >= 8. && (pitch % 12 == 0 || on) {
-                p.text(
-                    8.,
-                    y,
-                    note_name(pitch),
-                    if on {
-                        theme.on_accent
-                    } else {
-                        theme.key_text[usize::from(black)]
-                    },
-                    l.key_height,
-                );
-            }
-        }
+        crate::piano_keys::paint(&mut p, l, style, sounding);
     });
     let mut p = Painter {
         origin: bounds.origin,
         window,
         cx,
     };
-    let velocity_y = RULER + l.grid_height;
-    p.rect(0., 0., l.width, RULER, rgb(theme.panel));
-    p.rect(0., velocity_y, l.width, l.velocity_height, rgb(theme.panel));
-    p.rect(0., velocity_y, l.width, 1., rgb(theme.border));
-    p.text(9., 0., "Notes", theme.muted, RULER);
-    p.text(8., velocity_y + 5., "Velocity", theme.muted, 18.);
-    let mask = Bounds::new(
-        bounds.origin + point(px(KEY_WIDTH), px(0.)),
-        size(px(l.grid_width), px(velocity_y + l.velocity_height)),
-    );
-    p.window
-        .with_content_mask(Some(ContentMask { bounds: mask }), |window| {
-            let mut p = Painter {
-                origin: bounds.origin,
-                window,
-                cx: p.cx,
-            };
-            for value in [0., 0.25, 0.5, 0.75, 1.] {
-                let y = velocity_y + l.velocity_height - 5. - value * (l.velocity_height - 12.);
-                p.rect(KEY_WIDTH, y, l.grid_width, 1., alpha(theme.border, 0.35));
-            }
-            let step = l.grid_step().max(1.);
-            let first = (l.beat(KEY_WIDTH) / step).floor() as usize;
-            let last = (l.beat(KEY_WIDTH + l.grid_width) / step).ceil() as usize;
-            for tick in first..=last {
-                let beat = tick as f64 * step;
-                p.text(
-                    l.x(beat) + 5.,
-                    0.,
-                    format!("{}", beat as usize + 1),
-                    theme.muted,
-                    RULER,
-                );
-                p.rect(l.x(beat), RULER - 5., 1., 5., rgb(theme.border));
-            }
-            for item in notes {
-                let note = &item.note;
-                let x = l.x(note.start);
-                if x < KEY_WIDTH - 7. || x > KEY_WIDTH + l.grid_width {
-                    continue;
-                }
-                let h = (note.velocity as f32 * (l.velocity_height - 12.)).max(2.);
-                let color = if item.selected {
-                    theme.gold
-                } else {
-                    theme.accent
-                };
-                p.rect(
-                    x + 2.,
-                    velocity_y + l.velocity_height - 5. - h,
-                    2.,
-                    h,
-                    alpha(color, 0.7),
-                );
-                p.window.paint_quad(quad(
-                    Bounds::new(
-                        p.origin + point(px(x), px(velocity_y + l.velocity_height - 7. - h)),
-                        size(px(6.), px(5.)),
-                    ),
-                    px(2.),
-                    rgb(color),
-                    px(0.),
-                    rgb(color),
-                    BorderStyle::default(),
-                ));
-            }
-            if let Some(phase) = phase {
-                p.rect(l.x(phase), 0., 2., RULER, rgb(theme.gold));
-            }
-        });
-    let mut p = Painter {
-        origin: bounds.origin,
-        window,
-        cx,
+    crate::piano_grid::ruler(&mut p, bounds, l, style, phase);
+    crate::piano_velocity_paint::paint(&mut p, bounds, l, style, notes, phase);
+    scrollbars(&mut p, l, theme);
+}
+
+/// Centered guidance over an empty Pattern, kept inside the visible grid.
+fn empty_hint(p: &mut Painter<'_>, l: PianoLayout, s: PianoStyle) {
+    let t = s.theme;
+    let x = KEY_WIDTH + l.grid_width * 0.5;
+    let y = RULER + l.grid_height * 0.5 - 16.;
+    p.centered(x, y, "This Pattern has no notes", t.muted, font::SMALL);
+    let hint = if s.editable {
+        "Click to draw · P draw · B paint · E select"
+    } else {
+        "Notes written in code appear here"
     };
+    p.centered(x, y + 18., hint, t.faint, font::CAPTION);
+}
+
+fn scrollbars(p: &mut Painter<'_>, l: PianoLayout, t: Theme) {
+    let thumb = alpha(t.muted, 0.55);
     p.rect(
         l.width - SCROLLBAR,
         RULER,
         SCROLLBAR,
         l.grid_height,
-        rgb(theme.bg),
+        rgb(t.panel),
     );
     let (top, vertical) =
         crate::workspace::thumb(l.grid_height, l.grid_height, l.max_y, -l.scroll_y);
-    let y = RULER + top;
-    p.rect(l.width - 7., y, 4., vertical, rgb(theme.muted));
-    p.rect(
-        KEY_WIDTH,
-        l.height - SCROLLBAR,
-        l.grid_width,
-        SCROLLBAR,
-        rgb(theme.bg),
+    p.rounded(
+        l.width - 7.5,
+        RULER + top + 1.,
+        5.,
+        vertical - 2.,
+        2.5,
+        thumb,
     );
+    p.rect(0., l.height - SCROLLBAR, l.width, SCROLLBAR, rgb(t.panel));
     let (left, horizontal) =
         crate::workspace::thumb(l.grid_width, l.grid_width, l.max_x, -l.scroll_x);
-    let x = KEY_WIDTH + left;
-    p.rect(x, l.height - 7., horizontal, 4., rgb(theme.muted));
+    p.rounded(
+        KEY_WIDTH + left + 1.,
+        l.height - 7.5,
+        horizontal - 2.,
+        5.,
+        2.5,
+        thumb,
+    );
 }

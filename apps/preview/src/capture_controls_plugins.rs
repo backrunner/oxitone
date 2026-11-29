@@ -106,24 +106,22 @@ impl Smoke {
                 window.dispatch_keystroke(Keystroke::parse("enter").unwrap(), cx);
             }
             17 => {
-                let effects =
-                    &view.read(cx).project.as_ref().unwrap().snapshot.channels[0].effect_chain;
-                assert_eq!(effects.len(), 1);
-                assert_eq!(effects[0].plugin_id, "oxitone.reverb");
-                assert_ne!(
-                    effects[0].instance_id.as_deref(),
-                    Some(self.instance.as_str())
-                );
-                self.instance = effects[0].instance_id.clone().unwrap();
-                view.update(cx, |s, cx| {
-                    s.remove_plugin_slot(&Slot {
-                        owner: self.owner.clone(),
-                        target: "channelInsert".into(),
-                        instance: Some(self.instance.clone()),
-                        label: "".into(),
-                    });
-                    cx.notify();
-                });
+                if self.inserts.stage == 0 {
+                    let effects =
+                        &view.read(cx).project.as_ref().unwrap().snapshot.channels[0].effect_chain;
+                    assert_eq!(effects.len(), 1);
+                    assert_eq!(effects[0].plugin_id, "oxitone.reverb");
+                    assert_ne!(
+                        effects[0].instance_id.as_deref(),
+                        Some(self.instance.as_str())
+                    );
+                    self.instance = effects[0].instance_id.clone().unwrap();
+                }
+                let owner = self.owner.clone();
+                let reverb = self.instance.clone();
+                if !self.inserts.step(&owner, &reverb, view, window, cx) {
+                    return false;
+                }
             }
             18 => {
                 assert!(view.read(cx).project.as_ref().unwrap().snapshot.channels[0]

@@ -1,4 +1,5 @@
 //! The resource Browser can float independently or dock to the left of the desktop.
+use crate::ui_tokens::{font, radius};
 use crate::{ui::Preview, ui_icons::Icon, window_manager::WindowId};
 use gpui::{prelude::*, *};
 
@@ -42,14 +43,14 @@ pub fn view(this: &mut Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                 .child(
                     div()
                         .flex_1()
-                        .text_size(px(11.))
+                        .text_size(px(font::SMALL))
                         .font_weight(FontWeight::SEMIBOLD)
                         .child("Browser"),
                 )
                 .child(
                     t.icon_button("browser-float", Icon::Restore, "Float Browser")
                         .size(px(24.))
-                        .rounded(px(5.))
+                        .rounded(px(radius::MD))
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.float_browser();
                             cx.notify();
@@ -58,7 +59,7 @@ pub fn view(this: &mut Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                 .child(
                     t.icon_button("browser-hide", Icon::Close, "Hide Browser")
                         .size(px(24.))
-                        .rounded(px(5.))
+                        .rounded(px(radius::MD))
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.document.browser_open = false;
                             cx.notify();

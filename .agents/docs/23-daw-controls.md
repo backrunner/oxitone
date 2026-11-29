@@ -28,7 +28,8 @@ GPUI 重排通过当前 builder 顺序调用工程事务，也覆盖在最终 Pr
 
 候选在创建顺序中从 accepted snapshot 恢复并计算完整 expected snapshot；真实代码重新求值、
 原生 compile、全工程等价比较和依赖读集复核全部通过后接受。只有新分配的 clip/plugin instance
-身份可建立别名；已有身份、自动化绑定、其他轨道和工程设置必须一致。Save、Undo/Redo、外部
+身份可建立别名；已有身份、自动化绑定、其他轨道和工程设置必须一致。新身份按两侧 builder 创建顺序
+（arrangementOrder）逐一对应，不按 canonical ID 排序猜测，批量刷子/复制跨越生成 ID 位数时仍可接受。Save、Undo/Redo、外部
 编辑器未保存同步沿用同一文档，不直接设置音频线程或另存工程状态。
 
 ## Mixer 与标题栏
@@ -38,7 +39,8 @@ Mixer 音量推子／声像可拖动，Shift 精调，双击恢复 0 dB／中央
 pending 由对应 response 清除。静态值受自动化覆盖时仍遵循原生 automation combine 语义；
 本增量不增加参数试听或 automation touch/latch 模式。
 
-Track 名称单独一行，第二行提供 M/S 快捷按钮，色条切换 enabled。Track mute/solo 是
+Track 编号与名称单独一行，第二行提供 M/S 快捷按钮（激活时 Mute 蓝、Solo 黄，与 Mixer 一致）及
+与 Track 名称不同的 Channel 名称，满高色条切换 enabled。Track mute/solo 是
 Engine 1.2 的可选 boolean，默认 false；只过滤本 Track 的 Pattern、Sample 和 Playlist
 automation placements，不改写共享 Channel。Mute 优先于 Solo；多个 enabled Solo Track
 共同播放。disabled Solo 不压制其他 Track；只剩被 mute 的 Solo Track 时播放静音。
@@ -134,21 +136,51 @@ npm 输出改动仍在当前项目，materialize 同时保存长度，不修改�
 为起点，⌘ShiftV 保持原位置。每次剪切/粘贴也是一次 Notes 事务，接受后选中新插入音符。
 ⌘D、Shift 拖动、P/B/E、Q、方向键及 Shift 方向键与既有绘制、时长和力度逻辑共用。
 
-Velocity 区左键直接按绝对高度设值；横向拖动在鼠标事件间插值，扫过的同起点音符
+Velocity 区左键直接按绝对高度设值（绘制与 `note_velocity::velocity_at` 共用基线和行程）；横向拖动在鼠标事件间插值，扫过的同起点音符
 一起改变。有选择时只绘制选中的音符，接受后保持选择；无选择时后续笔画仍可覆盖全部。
 每组同起点竖线共享 24 px 的横向目标，随相邻起点缩窄，不受组内音符时长差异影响。全程投影实际音符／力度柄，释放
 只提交一次，Escape 取消，外部 revision 取消活动手势，等待接受时保留最终图形。
-力度从底部 0 到顶部 1，音符填充不透明度为 0.22 + velocity × 0.73，零力度仍可识别和
-选中，选中颜色同样使用该透明度。右键力度区不会删除音符。
+力度从底部 0 到顶部 1，音符填充不透明度为 0.22 + velocity × 0.73（`note_opacity`），零力度仍可识别和
+选中，选中颜色同样使用该透明度。音符与力度柄使用所在 Track 颜色，并保留完整不透明边框；起点处有
+2 px 不透明起音标记，暗色主题加 1 px 顶部高光；音名标签按与琴行底色混合后的实际填充选择黑/白。
+选中音符混向文本色并加 1.5 px 文本色边框，因此在任何 Track 颜色上都可区分。右键力度区不会删除音符。
 
 全部内部浮窗共用 8 px 圆角壳体、7 px 标题栏内圆角。GPUI 当前仅支持矩形内容 mask，
 因此内容在底部保留 7 px 壳体边距，避免 Canvas 或滚动背景覆盖圆角；八方向缩放保持。
 
 ## 插件选择与实例
 
-Mixer Chain 使用紧凑行：点击名称打开实例面板，替换按钮打开 Library picker，删除按钮移除效果；
-底部 Add effect 添加 insert。Library 仍只展示名称／类型，选择目标时仅显示匹配类型，Enter 或
-Add/Replace 提交 `assignPlugin`，成功后返回 Mixer；失败保留选择与诊断。资源依赖或复杂状态
+Mixer 效果器管理参考 FL Studio 的槽位面板与 Ableton Live 的设备链，通道条 rack 与 Chain 面板共用
+同一套槽位语义，Source 与效果器分区呈现。Chain 以 SOURCE、INSERTS 两张卡片按信号顺序列出 Channel
+乐器与编号 insert，INSERTS 末行为“Add effect”；两张卡片共用一套列网格：编号、电源灯（host bypass）、
+名称、host wet/dry 旋钮与读数、⌄ 菜单按钮，名称过长时换行而不截断。通道条（100 px）rack 自上而下为
+带通道色的 Source 块、“FX n”标签下的分隔线 insert 井（末行“+ Add FX”）和“SENDS”区；名称按实测宽度
+放不下时该行增高为两行，悬停 ⌄ 覆盖在行内不占名称宽度，完整名称见提示。rack 提供同样的单击打开、
+拖动重排、电源灯与右键／⌄ 菜单；放不下时井末行折叠为“+N more”并打开 Chain。
+
+- 按下 insert 后移动超过 4 px 进入重排，插入线指示落点，释放提交一次 `effectOrder`，实例和 automation
+  绑定保持；未移动的单击打开实例面板。拖动限于同一 owner 与同一表面，不跨通道移动实例。含无实例
+  引用的旧链不提供重排。
+- 右键或 ⌄ 打开槽位菜单：Open editor、Replace…、Bypass（勾选表示已旁通）、Move up/down、Remove；
+  Channel 乐器只提供 Open／Replace。首尾槽位禁用对应移动；菜单和拖动按索引寻址，新 revision、会话变化
+  或 Escape 均关闭它们。
+- wet/dry 旋钮纵向拖动为一次 host mix 配置事务（向上增大），Shift 精调，双击恢复 100%；拖动与 pending
+  期间显示本地值。电源灯、Bypass 和旋钮与插件面板 host 行写回同一配置。旋钮右键菜单提供
+  Reset to 100%、Create automation clip 和 Edit automation；已有 typed（实例 `mix`/effectHost）或旧
+  `insert.N.mix` lane 时旋钮与读数以金色标示。
+- Create automation clip 提交一次 `automateParameter`：以 builder 顺序 owner/slot 与插件 id/version
+  守卫目标，新建名为“<效果器> mix”的 Track（存在 solo 组时一并 solo），添加当前值的平坦 curve、
+  playlist/replace、优先级递增的 lane，并在 0 拍放置覆盖内容长度（至少 4 拍）的片段。源码以捕获的
+  `AutomationSource`/`host.param("mix").automate(...)`/`createAutomationClip` builder 写回，lane 保持
+  可编辑；接受后 Automation 编辑器打开新 lane。被绑定的 insert 须先移除 lane 才能替换或删除。
+- Library 行按下即选中（双击展开用法），移动超过 4 px 后可拖到 Mixer：效果器落在通道条或 Chain 空白处
+  追加到链尾，落在带实例引用的 insert 上只替换该实例；乐器只能落在 Channel 条并替换其乐器，Bus 拒收。
+  目标以强调色框标出，指针标签说明结果（Add effect／Replace …），松开提交一次 `assignPlugin`，
+  与 picker 相同的校验与注册；Library 保持打开以便连续添加。只有按下后重新绘制的可见区域可接收，
+  其他浮窗（含 Library 自身）遮挡 Mixer 时不落下；Escape、新 revision 或会话变化取消拖动。
+
+未就绪文档时写操作不提交，Open editor 仍可用。Library 仍只展示名称／类型，选择目标时仅显示匹配类型，Enter 或
+Add/Replace 提交 `assignPlugin`（新增追加到链尾），成功后返回 Mixer；失败保留选择与诊断。资源依赖或复杂状态
 尚未提供完整创建向导，原生 compile 拒绝缺失资源，不能作为成功添加处理。
 
 选择以 owner 和可选旧 instance 引用寻址；回写仅使用 builder index/slot。替换产生新实例，其他

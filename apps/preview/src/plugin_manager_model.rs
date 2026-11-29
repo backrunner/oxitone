@@ -76,6 +76,8 @@ pub struct ManagerUi {
     pub section: Option<LibrarySection>,
     pub select_all: bool,
     pub filter_bounds: std::rc::Rc<std::cell::Cell<[Bounds<Pixels>; 3]>>,
+    /// Measured rows by handle, for pointer smokes that drag a plugin out of the list.
+    pub rows: std::rc::Rc<std::cell::RefCell<std::collections::HashMap<String, Bounds<Pixels>>>>,
 }
 impl CatalogEntry {
     pub(super) fn matches(&self, category: usize, query: &str) -> bool {

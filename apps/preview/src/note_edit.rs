@@ -140,6 +140,7 @@ impl Preview {
                 start,
                 duration: self.piano.note_length,
                 velocity: 0.7,
+                ..Default::default()
             };
             self.document.gesture = Some(NoteGesture {
                 select_after: true,

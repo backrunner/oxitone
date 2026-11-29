@@ -1,3 +1,4 @@
+use crate::ui_tokens::{font, radius};
 use crate::{
     browser_tree::{BrowserTree, Entry},
     sample_drop::{SampleDrag, SampleSource},
@@ -69,14 +70,14 @@ pub fn view(this: &mut Preview, cx: &mut Context<Preview>) -> Div {
             .child(
                 div()
                     .flex_1()
-                    .text_size(px(10.))
+                    .text_size(px(font::CAPTION))
                     .text_color(rgb(t.muted))
                     .child("SAMPLE FOLDERS"),
             )
             .child(
                 t.icon_button("sample-folder-add", Icon::Plus, "Add sample folder")
                     .size(px(24.))
-                    .rounded(px(5.))
+                    .rounded(px(radius::MD))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.add_sample_folder(cx);
                     })),
@@ -154,10 +155,12 @@ pub fn view(this: &mut Preview, cx: &mut Context<Preview>) -> Div {
                         .min_w_0()
                         .flex_1()
                         .truncate()
-                        .text_size(px(11.))
+                        .text_size(px(font::SMALL))
                         .child(name.clone()),
                 )
-                .when(loading, |d| d.child(div().text_xs().child("…")))
+                .when(loading, |d| {
+                    d.child(div().text_size(px(font::BODY)).child("…"))
+                })
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, event: &MouseDownEvent, window, cx| {
@@ -186,7 +189,7 @@ pub fn view(this: &mut Preview, cx: &mut Context<Preview>) -> Div {
                     div()
                         .pl(child_label_inset(depth))
                         .pr_2()
-                        .text_size(px(10.))
+                        .text_size(px(font::CAPTION))
                         .text_color(rgb(t.muted))
                         .child(error),
                 );
@@ -199,7 +202,7 @@ pub fn view(this: &mut Preview, cx: &mut Context<Preview>) -> Div {
                     div()
                         .pl(child_label_inset(depth))
                         .pr_2()
-                        .text_size(px(10.))
+                        .text_size(px(font::CAPTION))
                         .text_color(rgb(t.muted))
                         .child("No audio files"),
                 );

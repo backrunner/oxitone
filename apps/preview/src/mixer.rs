@@ -1,8 +1,7 @@
 //! Scrollable mixer bank, pinned master and a separate insert/routing inspector.
 use crate::{
-    mixer_model::{self, STRIP_WIDTH},
+    mixer_model::STRIP_WIDTH,
     ui::{alpha, Preview},
-    ui_icons::{icon, Icon},
     workspace::Axis,
 };
 use gpui::{prelude::*, *};
@@ -14,13 +13,14 @@ pub fn view(
     cx: &mut Context<Preview>,
 ) -> impl IntoElement {
     let theme = this.theme;
-    let strips = mixer_model::strips(this.project.as_ref().unwrap());
-    let master = strips.iter().find(|s| s.id == "mix_master").unwrap();
+    let strips = this.ordered_strips();
+    let master = *strips.iter().find(|s| s.id == "mix_master").unwrap();
     let selected = strips
         .iter()
+        .copied()
         .find(|s| s.id == this.selected_scope)
         .unwrap_or(master);
-    let strip_height = (height - 52.).max(356.);
+    let strip_height = (height - 54.).max(356.);
     let inspector_width = this
         .workspace
         .inspector_width
@@ -42,6 +42,7 @@ pub fn view(
             this,
             strip,
             selected.relation(&strip.id),
+            strip_height,
             cx,
         ));
     }
@@ -74,6 +75,7 @@ pub fn view(
                             this,
                             master,
                             selected.relation(&master.id),
+                            strip_height,
                             cx,
                         )),
                 ),
@@ -183,124 +185,6 @@ pub fn view(
         .flex()
         .flex_col()
         .bg(rgb(theme.bg))
-        .child(
-            div()
-                .h(px(32.))
-                .flex_shrink_0()
-                .px_3()
-                .flex()
-                .items_center()
-                .gap_2()
-                .border_b_1()
-                .border_color(rgb(theme.border))
-                .child(icon(Icon::Effect, theme.accent))
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(if this.document.windows.mixer_open {
-                            ""
-                        } else {
-                            "Mixer"
-                        }),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .text_size(px(10.))
-                        .text_color(rgb(theme.muted))
-                        .min_w_0()
-                        .truncate()
-                        .child(selected.name.clone()),
-                )
-                .child(
-                    theme
-                        .icon_button("mixer-prev", Icon::Left, "Previous channels")
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            nudge(&this.workspace.mixer, STRIP_WIDTH * 2.);
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    theme
-                        .icon_button("mixer-next", Icon::Right, "Next channels")
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            nudge(&this.workspace.mixer, -STRIP_WIDTH * 2.);
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    theme
-                        .icon_tool(
-                            "mixer-inspector",
-                            Icon::Route,
-                            "Channel details",
-                            this.workspace.inspector_open,
-                        )
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.workspace.inspector_open = !this.workspace.inspector_open;
-                            cx.notify();
-                        })),
-                )
-                .when(width > 700., |d| {
-                    d.child(
-                        theme
-                            .tool(
-                                "mixer-routing-map",
-                                "Routing map",
-                                this.workspace.mixer_flow_open,
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.workspace.mixer_flow_open = !this.workspace.mixer_flow_open;
-                                cx.notify();
-                            })),
-                    )
-                })
-                .when(!this.document.windows.mixer_open, |d| {
-                    d.child(
-                        theme
-                            .icon_button("mixer-float", Icon::Restore, "Float / dock mixer")
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                if this.document.windows.mixer_open {
-                                    this.dock_editor(
-                                        crate::window_manager::WindowId::Mixer,
-                                        window,
-                                    );
-                                } else {
-                                    this.float_editor(crate::workspace_layout::EditorMode::Mixer);
-                                }
-                                cx.notify();
-                            })),
-                    )
-                })
-                .when(!this.document.windows.mixer_open, |d| {
-                    d.child(
-                        theme
-                            .icon_button(
-                                "mixer-expand",
-                                if this.workspace.mode == crate::workspace_layout::EditorMode::Mixer
-                                {
-                                    Icon::Restore
-                                } else {
-                                    Icon::Maximize
-                                },
-                                "Maximize / restore · F9",
-                            )
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.toggle_editor(
-                                    crate::workspace_layout::EditorMode::Mixer,
-                                    window,
-                                );
-                                cx.notify();
-                            })),
-                    )
-                }),
-        )
+        .child(crate::mixer_header::view(this, selected, width, cx))
         .child(body)
-}
-fn nudge(scroll: &ScrollHandle, amount: f32) {
-    scroll.set_offset(point(
-        (scroll.offset().x + px(amount)).clamp(-scroll.max_offset().width, px(0.)),
-        scroll.offset().y,
-    ));
 }

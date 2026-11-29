@@ -1,20 +1,24 @@
-//! Shared native controls; semantic palette stays in theme.rs.
-use crate::theme::Theme;
+//! Shared native controls; semantic palette stays in theme.rs, metrics in ui_tokens.rs.
+use crate::{
+    theme::Theme,
+    ui::alpha,
+    ui_tokens::{elevation, font, radius, size, Elevation},
+};
 use gpui::{prelude::*, *};
 impl Theme {
     fn control(self, id: impl Into<SharedString>, label: impl Into<SharedString>) -> Stateful<Div> {
         div()
             .id(ElementId::Name(id.into()))
             .px(px(10.))
-            .h(px(26.))
+            .h(px(size::CONTROL))
             .flex()
             .items_center()
             .justify_center()
             .flex_shrink_0()
-            .rounded(px(4.))
+            .rounded(px(radius::MD))
             .bg(rgb(self.button))
             .text_color(rgb(self.text))
-            .text_size(px(11.))
+            .text_size(px(font::SMALL))
             .font_weight(FontWeight::MEDIUM)
             .cursor_pointer()
             .child(label.into())
@@ -35,7 +39,7 @@ impl Theme {
         id: impl Into<SharedString>,
         label: impl Into<SharedString>,
     ) -> Stateful<Div> {
-        self.button(id, label).bg(crate::ui::alpha(self.bg, 0.))
+        self.button(id, label).bg(alpha(self.bg, 0.))
     }
 
     pub fn primary(
@@ -46,8 +50,9 @@ impl Theme {
         self.control(id, label)
             .bg(rgb(self.accent))
             .text_color(rgb(self.on_accent))
-            .hover(move |s| s.bg(crate::ui::alpha(self.accent, 0.85)))
-            .active(move |s| s.bg(crate::ui::alpha(self.accent, 0.7)))
+            .font_weight(FontWeight::SEMIBOLD)
+            .hover(move |s| s.bg(alpha(self.accent, 0.85)))
+            .active(move |s| s.bg(alpha(self.accent, 0.7)))
     }
 
     pub fn icon_button(
@@ -58,15 +63,9 @@ impl Theme {
     ) -> Stateful<Div> {
         self.ghost(id, "")
             .px_0()
-            .w(px(28.))
+            .w(px(size::ICON_BUTTON))
             .child(crate::ui_icons::icon(kind, self.muted))
-            .tooltip(move |_, cx| {
-                cx.new(|_| ButtonTip {
-                    text: tip.into(),
-                    theme: self,
-                })
-                .into()
-            })
+            .tooltip(move |_, cx| tip_view(self, tip, cx))
     }
 
     pub fn icon_tool(
@@ -78,43 +77,56 @@ impl Theme {
     ) -> Stateful<Div> {
         self.tool(id, "", selected)
             .px_0()
-            .w(px(28.))
+            .w(px(size::ICON_BUTTON))
             .child(crate::ui_icons::icon(
                 kind,
                 if selected { self.accent } else { self.muted },
             ))
-            .tooltip(move |_, cx| {
-                cx.new(|_| ButtonTip {
-                    text: tip.into(),
-                    theme: self,
-                })
-                .into()
-            })
+            .tooltip(move |_, cx| tip_view(self, tip, cx))
     }
 
+    /// Recessed well grouping related tools, like a segmented control.
     pub fn tool_group(self) -> Div {
         div()
             .flex()
             .items_center()
             .gap(px(2.))
             .p(px(2.))
-            .rounded(px(5.))
-            .bg(rgb(self.bg))
+            .rounded(px(radius::LG))
+            .bg(rgb(self.inset))
+            .border_1()
+            .border_color(alpha(self.border, 0.8))
             .flex_shrink_0()
+    }
+
+    /// Recessed display used by counters, tempo and meters.
+    pub fn display(self) -> Div {
+        div()
+            .flex()
+            .items_center()
+            .flex_shrink_0()
+            .rounded(px(radius::LG))
+            .bg(rgb(self.inset))
+            .border_1()
+            .border_color(alpha(self.border_strong, 0.7))
+    }
+
+    /// Hairline separating toolbar groups.
+    pub fn separator(self) -> Div {
+        div()
+            .w(px(1.))
+            .h(px(18.))
+            .flex_shrink_0()
+            .bg(rgb(self.border))
     }
 
     pub fn surface(self) -> Div {
         div()
             .bg(rgb(self.panel))
-            .rounded_lg()
+            .rounded(px(radius::XL))
             .border_1()
-            .border_color(rgb(self.border))
-            .shadow(vec![BoxShadow {
-                color: crate::ui::alpha(0x000000, 0.10).into(),
-                offset: point(px(0.), px(3.)),
-                blur_radius: px(12.),
-                spread_radius: px(0.),
-            }])
+            .border_color(rgb(self.border_strong))
+            .shadow(elevation(self, Elevation::Floating))
     }
 
     pub fn tool(
@@ -124,13 +136,45 @@ impl Theme {
         selected: bool,
     ) -> Stateful<Div> {
         self.ghost(id, label).when(selected, |d| {
-            d.bg(rgb(self.raised)).text_color(rgb(self.accent))
+            d.bg(rgb(self.selected)).text_color(rgb(self.accent))
         })
+    }
+
+    /// Compact latching toggle (mute, solo) filled with its semantic color when active.
+    pub fn toggle_chip(
+        self,
+        id: impl Into<SharedString>,
+        label: &'static str,
+        active: bool,
+        color: u32,
+    ) -> Stateful<Div> {
+        div()
+            .id(ElementId::Name(id.into()))
+            .w(px(22.))
+            .h(px(size::CHIP))
+            .flex()
+            .items_center()
+            .justify_center()
+            .flex_shrink_0()
+            .rounded(px(radius::SM))
+            .text_size(px(font::CAPTION))
+            .font_weight(FontWeight::BOLD)
+            .cursor_pointer()
+            .map(|d| {
+                if active {
+                    d.bg(rgb(color)).text_color(rgb(self.on_color(color)))
+                } else {
+                    d.bg(rgb(self.button))
+                        .text_color(rgb(self.muted))
+                        .hover(move |s| s.bg(rgb(self.button_hover)).text_color(rgb(self.text)))
+                }
+            })
+            .child(label)
     }
 
     pub fn label(self, text: impl Into<SharedString>) -> Div {
         div()
-            .text_xs()
+            .text_size(px(font::BODY))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(rgb(self.muted))
             .child(text.into())
@@ -147,15 +191,28 @@ impl Theme {
             .border_color(if selected {
                 rgb(self.accent)
             } else {
-                crate::ui::alpha(self.border, 0.)
+                alpha(self.border, 0.)
             })
-            .text_size(px(11.))
+            .text_size(px(font::SMALL))
             .font_weight(FontWeight::MEDIUM)
             .text_color(rgb(if selected { self.text } else { self.muted }))
             .cursor_pointer()
             .hover(move |s| s.text_color(rgb(self.text)))
             .child(label)
     }
+}
+
+fn tip_view(theme: Theme, text: &'static str, cx: &mut App) -> AnyView {
+    tip(theme, text, cx)
+}
+
+/// Themed tooltip view for any element.
+pub fn tip(theme: Theme, text: impl Into<SharedString>, cx: &mut App) -> AnyView {
+    cx.new(|_| ButtonTip {
+        text: text.into(),
+        theme,
+    })
+    .into()
 }
 
 struct ButtonTip {
@@ -166,9 +223,11 @@ impl Render for ButtonTip {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         self.theme
             .surface()
+            .rounded(px(radius::MD))
             .px_2()
             .py_1()
-            .text_size(px(11.))
+            .font_family(crate::theme::UI_FONT)
+            .text_size(px(font::SMALL))
             .text_color(rgb(self.theme.text))
             .child(self.text.clone())
     }

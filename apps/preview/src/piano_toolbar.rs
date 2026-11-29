@@ -5,34 +5,17 @@ pub fn view(
     this: &Preview,
     width: f32,
     name: String,
+    tint: u32,
     clip: (f64, f64),
     cx: &mut Context<Preview>,
 ) -> impl IntoElement {
     let t = this.theme;
     let expanded = this.workspace.mode == EditorMode::Piano;
-    let header = div()
-        .h(px(32.))
-        .flex_shrink_0()
-        .px_3()
-        .flex()
-        .items_center()
-        .gap_2()
-        .child(crate::ui_icons::icon(Icon::Piano, t.muted))
-        .child(
-            div()
-                .text_size(px(11.))
-                .font_weight(FontWeight::SEMIBOLD)
-                .child("Piano roll"),
-        )
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .text_size(px(11.))
-                .text_color(rgb(t.muted))
-                .child(name),
-        )
+    let editable = this.document.view.is_some();
+    let header = t
+        .panel_header(Icon::Piano, "Piano roll")
+        .when(editable, |d| d.border_b_0())
+        .child(t.panel_context(Some(tint), name).flex_1())
         .child(
             t.icon_button("loop-selection", Icon::Loop, "Loop clip")
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -74,7 +57,7 @@ pub fn view(
         );
     let mut tools = div()
         .id("piano-tools")
-        .h(px(36.))
+        .h(px(crate::ui_tokens::size::TOOLBAR))
         .flex_shrink_0()
         .px_2()
         .flex()
@@ -82,7 +65,7 @@ pub fn view(
         .gap_2()
         .overflow_x_scroll()
         .border_b_1()
-        .border_color(crate::ui::alpha(t.border, 0.6));
+        .border_color(crate::ui::alpha(t.border, 0.8));
     if this.document.view.is_some() {
         let mut group = t.tool_group();
         for (id, icon, tip, tool) in [
@@ -99,42 +82,45 @@ pub fn view(
                     })),
             );
         }
-        tools = tools
-            .child(group)
-            .child(
-                t.icon_tool(
-                    "note-magnet",
-                    Icon::Magnet,
-                    if this.piano.magnet {
-                        "Magnet on · grid snap"
-                    } else {
-                        "Magnet off · free note placement"
-                    },
-                    this.piano.magnet,
+        tools = tools.child(group).child(
+            t.tool_group()
+                .child(
+                    t.icon_tool(
+                        "note-magnet",
+                        Icon::Magnet,
+                        if this.piano.magnet {
+                            "Magnet on · grid snap"
+                        } else {
+                            "Magnet off · free note placement"
+                        },
+                        this.piano.magnet,
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.piano.magnet = !this.piano.magnet;
+                        this.piano_focus.focus(window);
+                        cx.notify();
+                    })),
                 )
-                .on_click(cx.listener(|this, _, window, cx| {
-                    this.piano.magnet = !this.piano.magnet;
-                    this.piano_focus.focus(window);
-                    cx.notify();
-                })),
-            )
-            .child(
-                t.ghost(
-                    "note-snap",
-                    if this.piano.magnet {
-                        this.piano.snap.label()
-                    } else {
-                        "Free"
-                    },
-                )
-                .child(crate::ui_icons::icon(Icon::ChevronDown, t.muted))
-                .gap_1()
-                .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
-                    this.piano.snap_menu = Some(event.position() + point(px(0.), px(16.)));
-                    this.piano_focus.focus(window);
-                    cx.notify();
-                })),
-            );
+                .child(
+                    t.ghost(
+                        "note-snap",
+                        if this.piano.magnet {
+                            this.piano.snap.label()
+                        } else {
+                            "Free"
+                        },
+                    )
+                    .child(crate::ui_icons::icon(Icon::ChevronDown, t.muted))
+                    .gap_1()
+                    .on_click(cx.listener(
+                        |this, event: &ClickEvent, window, cx| {
+                            this.piano.snap_menu = Some(event.position() + point(px(0.), px(16.)));
+                            this.piano_focus.focus(window);
+                            cx.notify();
+                        },
+                    )),
+                ),
+        );
     }
     if this.document.view.is_some() {
         tools = tools.child(this.pattern_controls(cx));
@@ -170,6 +156,15 @@ pub fn view(
                 cx.notify();
             },
         )));
+    }
+    if !editable && !this.document.windows.piano_open {
+        return div()
+            .w(px(width))
+            .flex_shrink_0()
+            .flex()
+            .flex_col()
+            .bg(rgb(t.panel))
+            .child(header.child(t.separator()).child(zoom));
     }
     div()
         .w(px(width))

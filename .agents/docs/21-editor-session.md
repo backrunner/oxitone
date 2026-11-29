@@ -68,3 +68,13 @@ FileSystemProvider Save/auto save、共享 Undo/Redo、后台 tab、同 socket �
 launch command → CLI → headless simulated GPUI；不打开音频。
 跨 npm 的完整 TS language service、编辑器侧自动行级 merge、新目录/资产 Save 与大工程增量性能
 仍是独立门禁。基于 schema 的语法着色不等于完整 IDE。
+
+## GPUI 内嵌编辑器
+
+DAW 内的代码面板是同一 Document Service 的第三个编辑器客户端，不经 Unix editor bridge：它读取 DocumentView
+`files`（以及可选的 `entry`），把本地缓冲区作为 `code` 操作提交，并与上文相同地维护共同 baseline。规则由
+`code_sync` 的纯函数实现并有单元测试：远端等于本地即收敛；远端等于已提交文本表示该次提交被接受（之后的
+按键继续排队）；仅远端改变时采用远端；双方改变时冲突，用户选择保留本地（下一次提交覆盖）或采用 DAW 版本。
+被拒绝的提交在下一次 flush 重试；冲突期间不提交。远端写回缓冲区使用最小 UTF-16 区间替换，不拆分代理对或
+CRLF，因而保留滚动位置；该替换产生的 Change 事件按 baseline 比较，不误判为本地修改。Save 与关闭先等待本地
+文本被接受。编辑器内的普通文本 Undo 是新的 code 事务，项目 Undo/Redo 仍走 Document history。

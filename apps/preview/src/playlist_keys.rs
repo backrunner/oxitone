@@ -115,86 +115,79 @@ impl Preview {
             let Some((clip, resource, track)) = self.placement_address(&c) else {
                 return true;
             };
-            let edit =
-                if (command && k.key == "x") || matches!(k.key.as_str(), "delete" | "backspace") {
-                    ArrangementEdit::Remove {
+            let edit = if (command && k.key == "x")
+                || matches!(k.key.as_str(), "delete" | "backspace")
+            {
+                ArrangementEdit::Remove {
+                    kind: c.kind,
+                    resource,
+                    clip,
+                }
+            } else if k.key == "m" {
+                c.enabled = !c.enabled;
+                ArrangementEdit::Enable {
+                    kind: c.kind,
+                    resource,
+                    clip,
+                    enabled: c.enabled,
+                }
+            } else if command && k.key == "d" {
+                c.start += delta;
+                ArrangementEdit::Duplicate {
+                    kind: c.kind,
+                    resource,
+                    clip,
+                    track,
+                    start_beat: c.start,
+                }
+            } else if k.modifiers.shift && matches!(k.key.as_str(), "left" | "right") {
+                c.length = (c.length + resize_delta).max(1. / 960.);
+                if c.kind == ResourceKind::Sample {
+                    ArrangementEdit::FitSample {
                         kind: c.kind,
                         resource,
                         clip,
-                    }
-                } else if k.key == "m" {
-                    c.enabled = !c.enabled;
-                    ArrangementEdit::Enable {
-                        kind: c.kind,
-                        resource,
-                        clip,
-                        enabled: c.enabled,
-                    }
-                } else if command && k.key == "d" {
-                    c.start += delta;
-                    ArrangementEdit::Duplicate {
-                        kind: c.kind,
-                        resource,
-                        clip,
-                        track,
-                        start_beat: c.start,
-                    }
-                } else if k.modifiers.shift && matches!(k.key.as_str(), "left" | "right") {
-                    c.length = (c.length + resize_delta).max(1. / 960.);
-                    if c.kind == ResourceKind::Sample {
-                        ArrangementEdit::FitSample {
-                            kind: c.kind,
-                            resource,
-                            clip,
-                            duration_beats: c.length,
-                        }
-                    } else {
-                        ArrangementEdit::Resize {
-                            kind: c.kind,
-                            resource,
-                            clip,
-                            duration_beats: c.length,
-                        }
+                        duration_beats: c.length,
                     }
                 } else {
-                    let tracks: Vec<_> = self
-                        .project
-                        .as_ref()
-                        .unwrap()
-                        .snapshot
-                        .tracks
-                        .iter()
-                        .map(|t| t.id.clone())
-                        .collect();
-                    let row = tracks.iter().position(|id| id == &c.track).unwrap_or(0);
-                    let next = if k.key == "up" {
-                        row.checked_sub(1)
-                    } else if k.key == "down" {
-                        (row + 1 < tracks.len()).then_some(row + 1)
-                    } else {
-                        Some(row)
-                    };
-                    let Some(next) = next else {
-                        return true;
-                    };
-                    c.track = tracks[next].clone();
-                    c.start += delta;
-                    let o = self
-                        .document
-                        .view
-                        .as_ref()
-                        .unwrap()
-                        .arrangement_order
-                        .as_ref()
-                        .unwrap();
-                    ArrangementEdit::Move {
+                    ArrangementEdit::Resize {
                         kind: c.kind,
                         resource,
                         clip,
-                        track: o.tracks.iter().position(|id| id == &c.track).unwrap(),
-                        start_beat: c.start,
+                        duration_beats: c.length,
                     }
+                }
+            } else {
+                let tracks: Vec<_> = self.ordered_tracks().iter().map(|t| t.id.clone()).collect();
+                let row = tracks.iter().position(|id| id == &c.track).unwrap_or(0);
+                let next = if k.key == "up" {
+                    row.checked_sub(1)
+                } else if k.key == "down" {
+                    (row + 1 < tracks.len()).then_some(row + 1)
+                } else {
+                    Some(row)
                 };
+                let Some(next) = next else {
+                    return true;
+                };
+                c.track = tracks[next].clone();
+                c.start += delta;
+                let o = self
+                    .document
+                    .view
+                    .as_ref()
+                    .unwrap()
+                    .arrangement_order
+                    .as_ref()
+                    .unwrap();
+                ArrangementEdit::Move {
+                    kind: c.kind,
+                    resource,
+                    clip,
+                    track: o.tracks.iter().position(|id| id == &c.track).unwrap(),
+                    start_beat: c.start,
+                }
+            };
             if !matches!(edit, ArrangementEdit::Remove { .. }) {
                 expected.push(c);
             }
@@ -217,15 +210,7 @@ impl Preview {
         } else {
             self.document.playlist.cursor - first
         };
-        let tracks: Vec<_> = self
-            .project
-            .as_ref()
-            .unwrap()
-            .snapshot
-            .tracks
-            .iter()
-            .map(|t| t.id.clone())
-            .collect();
+        let tracks: Vec<_> = self.ordered_tracks().iter().map(|t| t.id.clone()).collect();
         let first_row = copied
             .iter()
             .filter_map(|c| tracks.iter().position(|id| id == &c.clip.track))

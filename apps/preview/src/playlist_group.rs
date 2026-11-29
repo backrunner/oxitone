@@ -30,7 +30,7 @@ fn targets(this: &Preview, drag: &Drag) -> Option<Vec<Clip>> {
     let id = &drag.clip.as_ref()?.0;
     let original = group.iter().find(|c| &c.id == id)?;
     let (target, start) = drag.target.as_ref()?;
-    let tracks = &this.project.as_ref()?.snapshot.tracks;
+    let tracks = this.ordered_tracks();
     let row = |id: &str| tracks.iter().position(|t| t.id == id);
     let row_delta = row(target)? as isize - row(&original.track)? as isize;
     let first = group.iter().map(|c| c.start).fold(f64::INFINITY, f64::min);

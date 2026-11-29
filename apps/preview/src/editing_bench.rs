@@ -37,6 +37,7 @@ fn benchmark_editing_gestures() {
                 start: index as f64 * 0.25,
                 duration: 0.5,
                 velocity: 0.7,
+                ..Default::default()
             })
             .collect();
         measure(&format!("note-group-{count}"), || {

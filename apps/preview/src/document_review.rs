@@ -1,3 +1,4 @@
+use crate::ui_tokens::font;
 use crate::{document_wire::DocumentOperation, ui::Preview};
 use gpui::{prelude::*, *};
 
@@ -15,7 +16,7 @@ pub(super) fn text_pane(id: &'static str, label: &str, text: &str) -> impl IntoE
                 .overflow_y_scroll()
                 .h(px(190.))
                 .font_family("Menlo")
-                .text_size(px(11.))
+                .text_size(px(font::SMALL))
                 .child(text.to_owned()),
         )
 }

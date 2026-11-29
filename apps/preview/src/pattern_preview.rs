@@ -39,6 +39,8 @@ pub fn thumbnail(project: Arc<ViewProject>, clip: Clip, tint: u32) -> impl IntoE
             let repeats = ((local_end - local_start) / length).ceil().max(0.) as usize;
             let width = f32::from(bounds.size.width);
             let height = f32::from(bounds.size.height);
+            let span = f32::from((high - low).max(12));
+            let bar = ((height - 2.) / (span + 1.)).clamp(2., 4.);
             window.with_content_mask(Some(ContentMask { bounds }), |window| {
                 for repeat in 0..repeats.min(4096) {
                     for note in &notes {
@@ -53,13 +55,18 @@ pub fn thumbnail(project: Arc<ViewProject>, clip: Clip, tint: u32) -> impl IntoE
                         );
                         let x = ((a - start) / (end - start).max(1e-9)) as f32 * width;
                         let w = (((b - a) / (end - start).max(1e-9)) as f32 * width).max(1.5);
-                        let y = 3.
-                            + f32::from(high - note.pitch) / f32::from((high - low).max(12))
-                                * (height - 7.).max(1.);
-                        window.paint_quad(fill(
-                            Bounds::new(bounds.origin + point(px(x), px(y)), size(px(w), px(2.))),
-                            rgb(tint),
-                        ));
+                        let y =
+                            1. + f32::from(high - note.pitch) / span * (height - bar - 2.).max(1.);
+                        window.paint_quad(
+                            fill(
+                                Bounds::new(
+                                    bounds.origin + point(px(x), px(y)),
+                                    size(px((w - 0.5).max(1.5)), px(bar)),
+                                ),
+                                rgb(tint),
+                            )
+                            .corner_radii(px(1.)),
+                        );
                     }
                 }
             });

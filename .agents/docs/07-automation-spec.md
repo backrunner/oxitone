@@ -151,7 +151,8 @@ lane/timeline 范围编辑。base 的编译 seed path 透传，添加/叠加范�
 
 默认 hard；fadeBeats > 0 在区间两端以线性权重混合 base/replacement，每端 fade 不超过
 范围一半。未要求 crossfade 时不改变边界。后加的覆盖作用于前一个 source，遵循显式顺序；
-相同范围的 hard replacement 可归约为一个节点，含 fade 的叠加不能套用此归约。
+相同范围的 hard replacement 可归约为一个节点（start/end 按规范化 BeatWire rational 比较，不比较 JS
+浮点商），含 fade 的叠加不能套用此归约。
 原生 value_at/has_edge 不分配，区间/渐变边界参与离线分段和 sample-accurate edge 检查。
 两棵子树都计入 depth/node 预算；tempo validator 递归检查二者，不能借覆盖隐藏 chance。
 

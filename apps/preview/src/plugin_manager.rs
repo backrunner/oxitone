@@ -1,5 +1,6 @@
 //! Compact library; choosing a plugin never opens its parameter reference.
 pub use crate::plugin_manager_model::{CatalogEntry, LibrarySection, ManagerUi};
+use crate::ui_tokens::font;
 use crate::{document_wire::DocumentOperation, ui::Preview, ui_icons::Icon};
 use gpui::{prelude::*, *};
 
@@ -72,7 +73,7 @@ impl Preview {
                     div()
                         .px_3()
                         .py_2()
-                        .text_size(px(11.))
+                        .text_size(px(font::SMALL))
                         .text_color(rgb(t.danger))
                         .child(error.clone()),
                 )

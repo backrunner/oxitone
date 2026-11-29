@@ -59,6 +59,7 @@ impl Preview {
                     self.document.error = None;
                     self.document.playlist.drag = None;
                     self.document.mixer.gesture = None;
+                    self.document.mixer.insert.reset();
                     self.document.tempo.input = None;
                     self.document.notes.clear();
                     self.document.gesture = None;
@@ -94,8 +95,12 @@ impl Preview {
                     .is_some_and(|view| view.session_id == session_id)
                     && self.document.pending.as_deref() == Some(&request_id)
                 {
+                    self.observe_code_response(&request_id, accepted);
                     self.document.pending = None;
                     self.document.mixer.pending = None;
+                    if !accepted {
+                        self.document.mixer.insert.reveal = None;
+                    }
                     if self.document.manager.assignment_pending {
                         self.document.manager.assignment_pending = false;
                         if accepted {

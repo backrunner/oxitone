@@ -1,4 +1,5 @@
 //! Native editor actions are document requests; the UI never obtains a DSP control handle.
+use crate::ui_tokens::font;
 use crate::{
     plugin_window::PluginWindow,
     vst3_model::{Command, LiveAction},
@@ -61,7 +62,7 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
         );
     }
     div().flex().flex_col().gap_2().child(row).child(
-        div().text_size(px(11.)).text_color(rgb(this.theme.muted))
+        div().text_size(px(font::SMALL)).text_color(rgb(this.theme.muted))
             .child("Native editor changes are temporary until applied to code. Apply captures parameters and preset state; save the project to keep them.")
     )
 }

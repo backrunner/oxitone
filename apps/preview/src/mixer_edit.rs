@@ -25,6 +25,7 @@ pub struct MixerUi {
     pub gesture: Option<Gesture>,
     pub pending: Option<Gesture>,
     pub bounds: std::rc::Rc<std::cell::RefCell<std::collections::HashMap<String, Bounds<Pixels>>>>,
+    pub insert: crate::mixer_insert::InsertUi,
 }
 
 fn adjust(control: Control, value: f64, delta: f64) -> f64 {

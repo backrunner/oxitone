@@ -1,4 +1,5 @@
 //! Paths are built on the GPUI thread from bounded native analysis rings.
+use crate::ui_tokens::font;
 use crate::{theme::Theme, ui::Preview};
 use gpui::{prelude::*, *};
 
@@ -113,7 +114,7 @@ fn panel(theme: Theme, title: String, content: impl IntoElement) -> impl IntoEle
         .border_color(rgb(theme.border))
         .child(
             div()
-                .text_size(px(10.))
+                .text_size(px(font::CAPTION))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(rgb(theme.muted))
                 .truncate()

@@ -1,11 +1,19 @@
-//! Opt-in README framing of the real workspace; only view preferences change.
+//! Opt-in README/code framing of the real workspace; only view preferences change.
 use crate::{ui::Preview, workspace_layout::DockMode};
 use gpui::*;
 
 pub fn prepare(view: &mut Preview, cx: &mut Context<Preview>) {
-    if std::env::var("OXITONE_PREVIEW_CAPTURE_LAYOUT").as_deref() != Ok("readme") {
+    let layout = std::env::var("OXITONE_PREVIEW_CAPTURE_LAYOUT").unwrap_or_default();
+    if layout == "status" {
+        view.status_details = true;
+        cx.notify();
         return;
     }
+    if layout != "readme" && layout != "code" {
+        return;
+    }
+    // `code` frames the README workspace with the code editor docked beside it.
+    view.document.show_code = layout == "code";
     let pattern = view.project.as_ref().and_then(|project| {
         crate::pattern_navigation::patterns(project)
             .get(1)

@@ -2,6 +2,7 @@
 use crate::{
     playlist_edit::{DragMode, ResourceKind},
     ui::{alpha, Preview},
+    ui_tokens::{font, radius},
 };
 use gpui::{prelude::*, *};
 use oxitone_core::wire::TrackSpec;
@@ -44,20 +45,40 @@ pub fn view(
         } else {
             tint
         };
+        let header = if clip.enabled {
+            theme.clip_header(color)
+        } else {
+            crate::theme::mix(theme.clip_header(color), theme.lanes[0], 0.6)
+        };
+        let content = theme.clip_content(color);
+        let height = crate::playlist_lane::ROW - 8.;
         let mut item = div()
             .id(SharedString::from(clip.id.clone()))
             .absolute()
             .left(px(clip.start as f32 * this.zoom))
-            .top(px(4.))
-            .w(px((clip.length as f32 * this.zoom - 2.).max(2.)))
-            .h(px(43.))
-            .rounded_sm()
+            .top(px(3.))
+            .w(px((clip.length as f32 * this.zoom - 1.).max(2.)))
+            .h(px(height))
+            .rounded(px(radius::SM))
             .overflow_hidden()
             .border_1()
-            .border_color(rgb(if selected { theme.text } else { color }))
+            .border_color(if selected {
+                rgb(theme.text)
+            } else {
+                alpha(color, if clip.enabled { 0.85 } else { 0.35 })
+            })
+            // Selection adds an outer ring so it reads at any zoom and on any track hue.
+            .when(selected, |d| {
+                d.shadow(vec![BoxShadow {
+                    color: alpha(theme.text, 0.35).into(),
+                    offset: point(px(0.), px(0.)),
+                    blur_radius: px(0.),
+                    spread_radius: px(1.),
+                }])
+            })
             .bg(alpha(
                 color,
-                theme.clip_opacity * if clip.enabled { 1. } else { 0.35 },
+                theme.clip_opacity * if clip.enabled { 1. } else { 0.4 },
             ))
             .hover(move |style| style.border_color(rgb(theme.text)))
             .cursor_pointer();
@@ -77,63 +98,76 @@ pub fn view(
                 .find(|s| s.id == clip.resource)
                 .map_or_else(|| "Automation".into(), |s| project.automation_label(s)),
         };
+        let badge = (clip.kind == ResourceKind::Sample).then(|| {
+            let source_id = clip.id.strip_prefix("playlist-copy-").unwrap_or(&clip.id);
+            let sync = project
+                .snapshot
+                .sample_clips
+                .iter()
+                .find(|s| s.id == source_id)
+                .and_then(|s| s.tempo_sync);
+            match sync {
+                Some(oxitone_core::wire::TempoSync::Stretch) => "STRETCH",
+                Some(oxitone_core::wire::TempoSync::Repitch) => "REPITCH",
+                _ => "AUDIO",
+            }
+        });
+        let ink = if clip.enabled {
+            theme.on_color(header)
+        } else {
+            theme.muted
+        };
         item = item.child(
             div()
-                .px_1()
-                .h(px(17.))
+                .h(px(15.))
+                .flex_shrink_0()
+                .px(px(5.))
+                .flex()
+                .items_center()
+                .gap_1()
                 .overflow_hidden()
-                .bg(alpha(color, 0.08))
-                .text_size(px(9.))
-                .text_color(rgb(color))
-                .child(div().truncate().child(title)),
+                .bg(rgb(header))
+                .text_size(px(font::CAPTION))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(rgb(ink))
+                .child(div().flex_1().min_w_0().truncate().child(title))
+                .when_some(badge, |d, badge| {
+                    d.child(
+                        div()
+                            .flex_shrink_0()
+                            .text_size(px(font::NANO))
+                            .font_weight(FontWeight::BOLD)
+                            .opacity(0.75)
+                            .child(badge),
+                    )
+                }),
         );
+        let body = div()
+            .relative()
+            .h(px(height - 17.))
+            .px(px(3.))
+            .py(px(2.))
+            // Disabled clips sit under the "no content" hatch; their notes stay on top.
+            .when(!clip.enabled, |d| {
+                d.child(div().absolute().size_full().bg(theme.hatch()))
+            });
         match clip.kind {
             ResourceKind::Pattern => {
-                item = item.child(
-                    div()
-                        .h(px(24.))
-                        .px_1()
-                        .child(crate::pattern_preview::thumbnail(
-                            project.clone(),
-                            clip.clone(),
-                            color,
-                        )),
-                )
+                item = item.child(body.child(crate::pattern_preview::thumbnail(
+                    project.clone(),
+                    clip.clone(),
+                    content,
+                )))
             }
             ResourceKind::Automation => {
-                item = item.child(
-                    div()
-                        .h(px(24.))
-                        .px_1()
-                        .child(crate::automation_thumbnail::view(
-                            project,
-                            &clip.resource,
-                            clip.length,
-                            color,
-                        )),
-                )
+                item = item.child(body.child(crate::automation_thumbnail::view(
+                    project,
+                    &clip.resource,
+                    clip.length,
+                    content,
+                )))
             }
-            ResourceKind::Sample => {
-                let source_id = clip.id.strip_prefix("playlist-copy-").unwrap_or(&clip.id);
-                let sync = project
-                    .snapshot
-                    .sample_clips
-                    .iter()
-                    .find(|s| s.id == source_id)
-                    .and_then(|s| s.tempo_sync);
-                let label = match sync {
-                    Some(oxitone_core::wire::TempoSync::Stretch) => "STRETCH",
-                    Some(oxitone_core::wire::TempoSync::Repitch) => "REPITCH",
-                    _ => "AUDIO",
-                };
-                item = item.child(
-                    div()
-                        .px_1()
-                        .text_size(px(9.))
-                        .text_color(rgb(theme.muted))
-                        .child(label),
-                );
-            }
+            ResourceKind::Sample => {}
         }
         lane = lane.child(
             item.child(crate::playlist_actions::edge(this, clip.clone(), cx))

@@ -1,4 +1,5 @@
 //! Instance navigation is revealed only when requested from the library.
+use crate::ui_tokens::font;
 use crate::{plugin_manager::CatalogEntry, ui::Preview};
 use gpui::{prelude::*, *};
 
@@ -19,13 +20,13 @@ pub fn view(this: &Preview, entry: &CatalogEntry, cx: &mut Context<Preview>) -> 
                         .flex_1()
                         .min_w_0()
                         .truncate()
-                        .text_size(px(12.))
+                        .text_size(px(font::BODY))
                         .child(usage.label.clone()),
                 )
                 .when(usage.kind != "instrument", |d| {
                     d.child(
                         div()
-                            .text_size(px(10.))
+                            .text_size(px(font::CAPTION))
                             .text_color(rgb(t.muted))
                             .child(format!("Insert {}", usage.index + 1)),
                     )
@@ -49,7 +50,7 @@ pub fn view(this: &Preview, entry: &CatalogEntry, cx: &mut Context<Preview>) -> 
         list = list.child(
             div()
                 .py_2()
-                .text_size(px(12.))
+                .text_size(px(font::BODY))
                 .text_color(rgb(t.muted))
                 .child("Not used in this project"),
         );

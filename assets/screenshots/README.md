@@ -2,7 +2,7 @@
 
 `preview-dark.png` and `preview-light.png` show the real GPUI window running
 [Midnight Circuit](../../examples/drum-machine), with titlebar transport, arrangement,
-chord piano roll and mixer. Captured from the current native app on 2026-10-08.
+chord piano roll and mixer. Captured from the current native app on 2026-11-29.
 The README selects the matching image for the reader's color scheme.
 
 Recreate them from the repository root after `pnpm install --frozen-lockfile`,

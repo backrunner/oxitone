@@ -10,6 +10,8 @@ pub fn cancel(this: &mut Preview) {
     this.document.browser.drag = None;
     this.document.playlist.brush = None;
     this.document.mixer.gesture = None;
+    this.document.mixer.insert.drag = None;
+    this.document.mixer.insert.library = None;
     this.document.automation.gesture = None;
     if let Some(crate::workspace::Gesture::Resize { region, .. }) = this.workspace.gesture.take() {
         crate::workspace_resize::apply(this, region, point(px(0.), px(0.)));
@@ -38,6 +40,7 @@ pub fn view(cx: &Context<Preview>) -> impl IntoElement {
                         && this.document.windows.hit(event.position).is_none();
                     if this.view_menu.selected.is_some()
                         || this.pattern_picker.selected.is_some()
+                        || this.document.mixer.insert.menu.is_some()
                         || this.show_about
                     {
                         return;
@@ -70,6 +73,7 @@ pub fn view(cx: &Context<Preview>) -> impl IntoElement {
                         || this.show_about
                         || this.view_menu.selected.is_some()
                         || this.pattern_picker.selected.is_some()
+                        || this.document.mixer.insert.menu.is_some()
                     {
                         return;
                     }
@@ -80,6 +84,8 @@ pub fn view(cx: &Context<Preview>) -> impl IntoElement {
                         || this.document.windows.drag.is_some()
                         || this.document.playlist.drag.is_some()
                         || this.document.mixer.gesture.is_some()
+                        || this.document.mixer.insert.drag.is_some()
+                        || this.document.mixer.insert.library.is_some()
                         || this.document.gesture.is_some()
                         || this.document.notes.marquee.is_some()
                         || this.document.automation.gesture.is_some();
@@ -92,6 +98,8 @@ pub fn view(cx: &Context<Preview>) -> impl IntoElement {
                         this.move_playlist_tool(event);
                         this.move_sample(event, cx);
                         this.move_mix(event);
+                        this.move_insert_drag(event.position);
+                        this.move_plugin_drop(event.position);
                         if event.pressed_button == Some(MouseButton::Left) {
                             this.move_plugin_parameter(event);
                         }
@@ -126,6 +134,7 @@ pub fn view(cx: &Context<Preview>) -> impl IntoElement {
                         || this.show_about
                         || this.view_menu.selected.is_some()
                         || this.pattern_picker.selected.is_some()
+                        || this.document.mixer.insert.menu.is_some()
                     {
                         return;
                     }
@@ -136,6 +145,8 @@ pub fn view(cx: &Context<Preview>) -> impl IntoElement {
                         || this.document.windows.drag.is_some()
                         || this.document.playlist.drag.is_some()
                         || this.document.mixer.gesture.is_some()
+                        || this.document.mixer.insert.drag.is_some()
+                        || this.document.mixer.insert.library.is_some()
                         || this.document.gesture.is_some()
                         || this.document.notes.marquee.is_some()
                         || this.document.automation.gesture.is_some()
@@ -178,6 +189,12 @@ pub fn view(cx: &Context<Preview>) -> impl IntoElement {
                             ..Default::default()
                         });
                         this.finish_mix();
+                        if event.button == MouseButton::Left {
+                            this.move_insert_drag(event.position);
+                            this.finish_insert_drag(cx);
+                            this.move_plugin_drop(event.position);
+                            this.finish_plugin_drop();
+                        }
                         this.move_note(&MouseMoveEvent {
                             position: event.position,
                             modifiers: event.modifiers,

@@ -60,6 +60,8 @@ Free（1/960 beat），默认 ¼；工具栏磁铁按钮控制是否吸附，关
 相对间距。⌘滚轮以指针为中心缩放。Draw/Paint/Erase 的完整手势松手后只提交一条事务，
 音符起点保持在显式 Pattern 长度内；复制超出范围时提示扩展源码长度，不偷偷改变其他
 placements 的循环长度。音符尾部继续遵循既有截断语义。
+GPUI `SourceNote` 完整往返 offVelocity/chance/voice/tags：复制、⌘D、粘贴的 insert 保留原音符属性；
+对已有音符的 set 补丁始终包含音高/起点/时值/力度，可选属性仅在改变时写出，`expect` 仍携带完整原值。
 中键或 ⌘/Ctrl+Alt 拖动平移，⌘/Ctrl+Shift 滚轮以指针为中心缩放音高行高。
 音符移动、时值边缘、velocity 与平移显示对应光标；框选 overlay 限制在音符网格内。
 Escape 取消；手势期间只改变本地预览，只有相关 response 结束 pending，接受后重新
@@ -101,6 +103,9 @@ DocumentRequest 含 documentProtocolVersion/sessionId/requestId/baseRevision 和
 提交队列 64，另保留一个即时 VST3 cancel 槽；单帧 64 MiB，超预算显式失败。
 保留 256 个已完成结果及有界队列内的未完成请求，乱序取消应答不能淘汰运行中 render 的幂等记录。
 DocumentEvent 与 correlated response 独立。
+native 应答外层仍严格校验；其中的反向请求逐条交给 Document Service 校验。含合法 sessionId/requestId
+但不符合 schema 的请求不执行，返回 correlated rejection（InvalidProject，版本不符为
+ProtocolVersionUnsupported），清除 GPUI pending，不断开 viewer 或丢失未保存草稿；无法关联的请求仍为诊断。
 
 GPUI 反向队列随 Node 每 50 ms query 的 native response 返回；本地 transport/query 不
 消耗它。Node 保留所有事务应答，只合并呈现/query。旧 Viewer 没有 Document 2.0 声明时
@@ -151,7 +156,7 @@ Playlist 音轨，支持 Undo/Redo/Save/重开。VST3 processor 不可 Assign �
 刷新失效、取消队列、签名/hash/state、UI 参数和准确能力边界见
 [24-vst3-sdk.md](24-vst3-sdk.md)。
 
-独立实例配置窗口提供初始参数数值输入、增减/默认值、效果器 mix/bypass 和局部/共享配置范围，
+独立实例配置窗口提供初始参数数值输入（Enter 时按控件范围夹紧，与增减按钮一致）、增减/默认值、效果器 mix/bypass 和局部/共享配置范围，
 以及串联 chain 拆散 review；源码派生、真实 C 插件与 npm 边界见
 [19](19-plugin-configuration-source.md)。普通参数编辑与本地化都走 Document 事务。
 实例与 typed automation、GPUI 重排及源码保存见 [20](20-plugin-instances.md)。
@@ -236,7 +241,8 @@ Project automation store 分模块实现；工程规范见 [22](22-engineering.m
 所有 24 个 source builder 返回不可变 `AutomationSource`，支持 `.replaceRange({start,end,fadeBeats?}, sourceOrPoints)`。
 Document 自动捕获已绑定 source 对象，source 范围编辑默认只派生选中 lane 的本地引用，
 Shared source 显式改变共享定义。全工程等价比较同时核对其他 lanes、note/插件/路由不变。
-重复相同 hard range 绘制合并 wrapper；fade 的叠加保留既有混合语义。
+重复相同 hard range 绘制合并 wrapper，范围按 wire rational 比较（Free 吸附的 k·(1/960) 与 k/960 视为同一边界）；
+fade 的叠加保留既有混合语义。
 
 GPUI Automation 面板用原生 CompiledAutomation 绘曲线，按文档 revision/来源缓存。
 提供 Points、Draw、Line 工具，可调吸附，指针中心缩放、横向滚动、Linear/Smooth/Step
@@ -252,8 +258,10 @@ response 清除，Escape 取消未提交手势。源文本立即同步，Save/Un
 ## 验证与剩余门禁
 
 CLI 覆盖多文件共享/局部 edit、真实 npm 工厂拆散及副作用、import 遮蔽、确认过期、
-依赖 drift、无效草稿、冲突版本、保存重开和 IPC 幂等。目录测试通过真实 C 动态库 helper
-验证成功/坏 hash/缺库/越界路径，并证明发现不执行包入口。
+依赖 drift、无效草稿、冲突版本、保存重开和 IPC 幂等。
+`schemas/fixtures/document-requests.json` 固定 GPUI serde 发出的每种 DocumentOperation 与 Playlist action
+形状（f64 保留小数位），协议测试逐条解析且不得丢字段；Rust viewer 应以同一 fixture 做反序列化/序列化往返。
+目录测试通过真实 C 动态库 helper 验证成功/坏 hash/缺库/越界路径，并证明发现不执行包入口。
 `scripts/smoke-daw.mjs` 启动真实 GPUI，执行音符控制器、Save/Undo/Redo，随后新进程重开；
 强制 simulated sink，不打开系统输出。聚焦 source-daw benchmark 测完整工程操作。
 

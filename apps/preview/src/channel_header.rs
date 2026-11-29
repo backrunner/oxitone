@@ -3,6 +3,7 @@ use crate::{
     document_wire::DocumentOperation,
     project_edit::ProjectEdit,
     ui::{alpha, Preview},
+    ui_tokens::font,
 };
 use gpui::{prelude::*, *};
 use oxitone_core::wire::TrackSpec;
@@ -23,14 +24,15 @@ pub fn view(
 ) -> Div {
     let theme = this.theme;
     let enabled = track.enabled != Some(false);
-    let mut controls = div().flex().items_center().gap_1();
-    for (control, key, label, active, tip) in [
+    let mut controls = div().flex().items_center().gap_1().flex_shrink_0();
+    for (control, key, label, active, tip, color) in [
         (
             Control::Mute,
             "mute",
             "M",
             track.mute == Some(true),
             "Mute track",
+            theme.mute,
         ),
         (
             Control::Solo,
@@ -38,6 +40,7 @@ pub fn view(
             "S",
             track.solo == Some(true),
             "Solo track",
+            theme.solo,
         ),
     ] {
         let id = track.id.clone();
@@ -46,11 +49,8 @@ pub fn view(
         let measure = key.clone();
         controls = controls.child(
             theme
-                .tool(key, label, active)
+                .toggle_chip(key, label, active, color)
                 .relative()
-                .px_0()
-                .w(px(26.))
-                .h(px(20.))
                 .opacity(if this.document_ready() { 1. } else { 0.45 })
                 .child(
                     canvas(
@@ -62,7 +62,7 @@ pub fn view(
                     .absolute()
                     .size_full(),
                 )
-                .tooltip(move |_, cx| cx.new(|_| TrackTip(tip)).into())
+                .tooltip(move |_, cx| crate::ui_controls::tip(theme, tip, cx))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.workspace_focus.focus(window);
                     toggle(this, &id, control, !active);
@@ -71,24 +71,45 @@ pub fn view(
                 })),
         );
     }
+    let channels: Vec<_> = this
+        .project
+        .as_ref()
+        .map(|p| {
+            track
+                .channel_ids
+                .iter()
+                .filter_map(|id| p.snapshot.channels.iter().find(|c| &c.id == id))
+                .filter_map(|c| c.name.clone())
+                .filter(|name| Some(name) != track.name.as_ref())
+                .collect()
+        })
+        .unwrap_or_default();
+    // Activity follows the Track's Channels' existing analysis; no extra telemetry readers.
+    let peak = track
+        .channel_ids
+        .iter()
+        .filter_map(|id| this.analysis.get(id))
+        .map(|a| a.peak)
+        .fold(0_f32, f32::max);
+    let activity = ((20. * peak.max(1e-6).log10() + 60.) / 60.).clamp(0., 1.);
     let id = track.id.clone();
     div()
-        .h(px(52.))
+        .h(px(crate::playlist_lane::ROW))
         .flex_shrink_0()
-        .px_2()
         .flex()
-        .items_center()
-        .gap_2()
+        .bg(rgb(theme.panel))
         .border_b_1()
+        .border_r_1()
         .border_color(rgb(theme.border))
         .child(
             div()
                 .id(SharedString::from(format!("track-enable-{id}")))
                 .w(px(5.))
-                .h(px(34.))
+                .h_full()
                 .flex_shrink_0()
-                .bg(alpha(tint, if enabled { 1. } else { 0.2 }))
-                .tooltip(|_, cx| cx.new(|_| TrackTip("Enable track")).into())
+                .cursor_pointer()
+                .bg(alpha(tint, if enabled { 1. } else { 0.22 }))
+                .tooltip(move |_, cx| crate::ui_controls::tip(theme, "Enable track", cx))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.workspace_focus.focus(window);
                     toggle(this, &id, Control::Enabled, !enabled);
@@ -100,18 +121,73 @@ pub fn view(
             div()
                 .flex_1()
                 .min_w_0()
+                .pl(px(9.))
+                .pr(px(8.))
+                .py(px(8.))
                 .flex()
                 .flex_col()
-                .gap_1()
+                .justify_between()
                 .child(
-                    div().text_size(px(11.)).truncate().child(
-                        track
-                            .name
-                            .clone()
-                            .unwrap_or_else(|| format!("Track {}", index + 1)),
-                    ),
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .child(
+                            div()
+                                .flex_shrink_0()
+                                .font(crate::theme::numeric_font(FontWeight::SEMIBOLD))
+                                .text_size(px(font::CAPTION))
+                                .text_color(rgb(theme.faint))
+                                .child(format!("{:02}", index + 1)),
+                        )
+                        .child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .text_size(px(font::BODY))
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(rgb(if enabled { theme.text } else { theme.muted }))
+                                .child(
+                                    track
+                                        .name
+                                        .clone()
+                                        .unwrap_or_else(|| format!("Track {}", index + 1)),
+                                ),
+                        ),
                 )
-                .child(controls),
+                .child(div().flex().items_center().gap_2().child(controls).when(
+                    !channels.is_empty(),
+                    |d| {
+                        d.child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .text_size(px(font::CAPTION))
+                                .text_color(rgb(theme.muted))
+                                .child(channels.join(", ")),
+                        )
+                    },
+                )),
+        )
+        .child(
+            div().py(px(9.)).pr(px(7.)).flex_shrink_0().child(
+                div()
+                    .w(px(3.))
+                    .h_full()
+                    .flex()
+                    .flex_col()
+                    .justify_end()
+                    .rounded_full()
+                    .overflow_hidden()
+                    .bg(rgb(theme.inset))
+                    .child(
+                        div()
+                            .w_full()
+                            .h(relative(activity))
+                            .rounded_full()
+                            .bg(rgb(if peak >= 1. { theme.danger } else { tint })),
+                    ),
+            ),
         )
 }
 fn toggle(this: &mut Preview, id: &str, control: Control, value: bool) {
@@ -132,10 +208,4 @@ fn toggle(this: &mut Preview, id: &str, control: Control, value: bool) {
             solo: matches!(control, Control::Solo).then_some(value),
         },
     });
-}
-struct TrackTip(&'static str);
-impl Render for TrackTip {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().px_2().py_1().text_size(px(11.)).child(self.0)
-    }
 }

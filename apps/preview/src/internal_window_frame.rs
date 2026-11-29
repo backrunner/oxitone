@@ -1,4 +1,5 @@
 //! Common titlebar, pointer isolation and eight resize handles.
+use crate::ui_tokens::{font, radius};
 use crate::{
     ui::Preview,
     ui_icons::Icon,
@@ -22,7 +23,7 @@ pub fn view(
         .flex()
         .items_center()
         .px_1()
-        .bg(rgb(t.raised))
+        .bg(rgb(t.panel))
         .rounded_t(px(7.))
         .border_b_1()
         .border_color(rgb(t.border))
@@ -35,8 +36,8 @@ pub fn view(
                 .px_2()
                 .flex()
                 .items_center()
-                .text_size(px(11.))
-                .font_weight(FontWeight::MEDIUM)
+                .text_size(px(font::SMALL))
+                .font_weight(FontWeight::SEMIBOLD)
                 .child(div().truncate().child(title))
                 .on_mouse_down(
                     MouseButton::Left,
@@ -105,15 +106,18 @@ pub fn view(
         .flex()
         .flex_col()
         .overflow_hidden()
-        .rounded(px(8.))
+        .rounded(px(radius::LG))
         .bg(rgb(t.bg))
         .border_1()
-        .border_color(rgb(if state.z == this.document.windows.next_z {
-            t.accent
+        .border_color(if state.z == this.document.windows.next_z {
+            crate::ui::alpha(t.accent, 0.75)
         } else {
-            t.border
-        }))
-        .shadow_lg()
+            rgb(t.border_strong)
+        })
+        .shadow(crate::ui_tokens::elevation(
+            t,
+            crate::ui_tokens::Elevation::Window,
+        ))
         .occlude()
         .on_mouse_down(
             MouseButton::Left,

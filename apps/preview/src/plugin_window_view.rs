@@ -1,3 +1,4 @@
+use crate::ui_tokens::font;
 use crate::{
     plugin_window::{DetailTab, PluginWindow},
     theme::Theme,
@@ -12,9 +13,13 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
             .p_5()
             .child(theme.label("This slot is no longer attached"))
             .child(
-                div().mt_3().text_sm().text_color(rgb(theme.muted)).child(
-                    "The window will update if this slot returns in a successful code build.",
-                ),
+                div()
+                    .mt_3()
+                    .text_size(px(font::TITLE))
+                    .text_color(rgb(theme.muted))
+                    .child(
+                        "The window will update if this slot returns in a successful code build.",
+                    ),
             );
     };
     let descriptor = &details.info.descriptor;
@@ -90,7 +95,7 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
                 div()
                     .px_4()
                     .py_1()
-                    .text_size(px(10.))
+                    .text_size(px(font::CAPTION))
                     .text_color(rgb(theme.muted))
                     .child(this.sync_status.clone()),
             )
@@ -128,9 +133,15 @@ pub fn field(theme: Theme, label: &str, value: String) -> Div {
             div()
                 .w(px(118.))
                 .flex_shrink_0()
-                .text_size(px(11.))
+                .text_size(px(font::SMALL))
                 .text_color(rgb(theme.muted))
                 .child(label.to_owned()),
         )
-        .child(div().flex_1().min_w_0().text_size(px(11.)).child(value))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .text_size(px(font::SMALL))
+                .child(value),
+        )
 }

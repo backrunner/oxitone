@@ -1,4 +1,5 @@
 //! Drag payloads contain source addresses; only the document service imports and writes audio.
+use crate::ui_tokens::font;
 use crate::{
     document_wire::DocumentOperation, plugin_details::DetailTarget, ui::Preview,
     window_manager::WindowId,
@@ -165,7 +166,7 @@ pub fn ghost(this: &Preview) -> Div {
             } else {
                 this.theme.muted
             }))
-            .text_size(px(11.))
+            .text_size(px(font::SMALL))
             .child(format!(
                 "{} · {}",
                 drag.name,

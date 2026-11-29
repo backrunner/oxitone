@@ -1,4 +1,5 @@
 //! Pattern-focused channel rack; the asset Browser remains a separate view.
+use crate::ui_tokens::font;
 use crate::{
     ui::Preview,
     ui_icons::{icon, Icon},
@@ -16,7 +17,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
         return rack.child(
             div()
                 .p_4()
-                .text_sm()
+                .text_size(px(font::TITLE))
                 .text_color(rgb(t.muted))
                 .child("No patterns in this project."),
         );
@@ -35,7 +36,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .text_sm()
+                    .text_size(px(font::TITLE))
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(project.pattern_label(&pattern.id)),
             )
@@ -129,10 +130,10 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                     .flex()
                     .flex_col()
                     .gap_1()
-                    .child(div().text_size(px(12.)).truncate().child(label))
+                    .child(div().text_size(px(font::BODY)).truncate().child(label))
                     .child(
                         div()
-                            .text_size(px(9.))
+                            .text_size(px(font::MICRO))
                             .text_color(rgb(t.muted))
                             .truncate()
                             .child(plugin),
@@ -189,7 +190,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
             )
             .child(
                 div()
-                    .text_size(px(9.))
+                    .text_size(px(font::MICRO))
                     .text_color(rgb(t.muted))
                     .child(format!("{notes}")),
             );

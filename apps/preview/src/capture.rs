@@ -62,11 +62,15 @@ pub fn schedule(window: &Window, cx: &mut Context<Preview>) {
         let mut studio_smoke = crate::capture_studio::Smoke::default();
         let mut sample_smoke = crate::capture_samples::Smoke::default();
         let mut clipboard_smoke = crate::capture_note_clipboard::Smoke::default();
+        let mut code_smoke = crate::capture_code::Smoke::default();
         let mut builtin_smoke = crate::capture_builtin::Smoke::default();
         let mut watch_state = String::new();
         let mut settled_frames = 0;
+        // Long multi-stage document round trips share the budget smoke-daw.mjs allows them.
         for _ in 0..if std::env::var_os("OXITONE_PREVIEW_CAPTURE_EDITING").is_some()
             || std::env::var_os("OXITONE_PREVIEW_CAPTURE_UI_REVIEW").is_some()
+            || std::env::var_os("OXITONE_PREVIEW_CAPTURE_SAMPLES").is_some()
+            || std::env::var_os("OXITONE_PREVIEW_CAPTURE_CODE").is_some()
             || !builtin.is_empty()
         {
             900
@@ -218,6 +222,11 @@ pub fn schedule(window: &Window, cx: &mut Context<Preview>) {
                     if let Some(view) = this.upgrade() { clipboard_smoke.step(&view, window, cx); }
                 }).unwrap();
             }
+            if daw && daw_smoke.complete() && clipboard_smoke.complete() && !code_smoke.complete() {
+                cx.update_window(window_handle, |_, window, cx| {
+                    if let Some(view) = this.upgrade() { code_smoke.step(&view, window, cx); }
+                }).unwrap();
+            }
             if ready_frames >= if transport { 36 } else { 14 }
                 && current.is_some_and(|v| v >= revision)
                 && (!daw || daw_smoke.complete())
@@ -225,6 +234,7 @@ pub fn schedule(window: &Window, cx: &mut Context<Preview>) {
                 && studio_smoke.complete()
                 && sample_smoke.complete()
                 && clipboard_smoke.complete()
+                && code_smoke.complete()
                 && (builtin.is_empty() || builtin_smoke.complete())
             {
                 // Let the final workspace transition reach the native surface before capture.

@@ -25,7 +25,10 @@ pub fn view(this: &mut Preview, width: f32, cx: &mut Context<Preview>) -> impl I
         .iter()
         .find(|c| Some(&c.id) == this.selected_clip.as_ref())
     else {
-        return root.child(div().p_4().child(theme.label("No clip selected")));
+        return root.child(theme.empty_state(
+            "No clip selected",
+            "Select a Pattern clip in the Arrangement to edit its notes",
+        ));
     };
     let pattern = this.piano_pattern().unwrap().clone();
     if let Some(selector) = crate::pattern_parts::selector(this, cx) {
@@ -34,10 +37,12 @@ pub fn view(this: &mut Preview, width: f32, cx: &mut Context<Preview>) -> impl I
     let (start, end) = project.clip_bounds(clip);
     let name = project.pattern_label(&pattern.id);
     let local_length = this.piano_period().unwrap();
+    let tint = this.track_tint(&clip.track_id).unwrap_or(theme.accent);
     root = root.child(crate::piano_toolbar::view(
         this,
         width,
         name,
+        tint,
         (start, end),
         cx,
     ));
@@ -79,7 +84,13 @@ pub fn view(this: &mut Preview, width: f32, cx: &mut Context<Preview>) -> impl I
         (project.global_to_local(&clip.track_id, global) - clip.start_beat.to_f64())
             .rem_euclid(local_length)
     });
+    let [numerator, denominator] = project
+        .plan
+        .time_signatures
+        .signature_at(oxitone_core::Beat::from_f64(start).unwrap_or(oxitone_core::Beat::ZERO));
+    let bar_beats = f64::from(numerator) * 4. / f64::from(denominator.max(1));
     let state = this.piano.clone();
+    let editable = this.document.view.is_some();
     let pattern_id = pattern.id.clone();
     let source = project.clone();
     let site = this.pattern_site();
@@ -118,6 +129,7 @@ pub fn view(this: &mut Preview, width: f32, cx: &mut Context<Preview>) -> impl I
                 start: n.start.to_f64(),
                 duration: n.duration.to_f64(),
                 velocity: n.velocity,
+                ..Default::default()
             })
             .collect()
     };
@@ -135,9 +147,31 @@ pub fn view(this: &mut Preview, width: f32, cx: &mut Context<Preview>) -> impl I
                 .find(|p| p.id == pattern_id)
                 .unwrap();
             let layout = state.layout(local_length, pattern.notes.iter().map(|n| n.pitch));
+            let hover = state.pointer.and_then(|pointer| {
+                let at = pointer - bounds.origin;
+                let (x, y) = (f32::from(at.x), f32::from(at.y));
+                (x >= 0.
+                    && x < crate::piano_layout::KEY_WIDTH + layout.grid_width
+                    && y >= crate::piano_layout::RULER
+                    && y < crate::piano_layout::RULER + layout.grid_height)
+                    .then(|| {
+                        (127.
+                            - ((y - crate::piano_layout::RULER + layout.scroll_y)
+                                / layout.key_height)
+                                .floor())
+                        .clamp(0., 127.) as u8
+                    })
+            });
+            let style = crate::piano_paint::PianoStyle {
+                theme,
+                tint,
+                bar_beats,
+                hover,
+                editable,
+            };
             window.with_content_mask(Some(ContentMask { bounds }), |window| {
                 crate::piano_paint::paint(
-                    bounds, layout, theme, &painted, &sounding, phase, state.snap, window, cx,
+                    bounds, layout, style, &painted, &sounding, phase, state.snap, window, cx,
                 );
                 if let Some(marquee) = &marquee {
                     let left = layout.x(marquee.start.0.min(marquee.end.0)).clamp(

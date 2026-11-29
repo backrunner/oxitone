@@ -18,6 +18,7 @@ fn outputs() -> Vec<SourceOutput> {
                 pitch: 60 + i as u8,
                 duration: 0.5,
                 velocity: 0.7,
+                ..Default::default()
             },
             select: serde_json::json!({ "step": i }),
         })

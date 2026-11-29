@@ -1,3 +1,4 @@
+use crate::ui_tokens::font;
 use crate::{plugin_manager::CatalogEntry, theme::Theme};
 use gpui::{prelude::*, *};
 
@@ -38,7 +39,7 @@ pub fn information(theme: Theme, entry: &CatalogEntry) -> Div {
             div()
                 .flex()
                 .gap_3()
-                .text_size(px(11.))
+                .text_size(px(font::SMALL))
                 .child(
                     div()
                         .w(px(80.))

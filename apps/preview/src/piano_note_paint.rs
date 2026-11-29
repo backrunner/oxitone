@@ -1,6 +1,12 @@
 use crate::{
-    document_wire::SourceNote, note_edit::NoteGesture, note_transform::NoteAction, piano_layout::*,
-    piano_paint::Painter, theme::Theme, ui::alpha,
+    document_wire::SourceNote,
+    note_edit::NoteGesture,
+    note_transform::NoteAction,
+    piano_layout::*,
+    piano_paint::{Painter, PianoStyle},
+    theme::mix,
+    ui::alpha,
+    ui_tokens::{font, radius},
 };
 use gpui::*;
 use std::collections::BTreeSet;
@@ -48,10 +54,25 @@ pub fn visible_notes(
     }
     notes
 }
+/// Notes use the clip's track color; selection lifts toward the text color so it
+/// stays distinct on every track hue. Opacity still encodes velocity.
+pub fn note_color(s: PianoStyle, selected: bool) -> u32 {
+    if selected {
+        mix(s.tint, s.theme.text, 0.55)
+    } else {
+        s.tint
+    }
+}
+
+/// Fill opacity for a velocity in 0..=1; zero velocity stays visible and selectable.
+pub fn note_opacity(velocity: f64) -> f32 {
+    0.22 + velocity.clamp(0., 1.) as f32 * 0.73
+}
+
 pub fn paint_notes(
     p: &mut Painter<'_>,
     l: PianoLayout,
-    theme: Theme,
+    s: PianoStyle,
     notes: &[PaintedNote],
     sounding: &[bool; 128],
     phase: Option<f64>,
@@ -71,47 +92,101 @@ pub fn paint_notes(
         }
         let active = sounding[usize::from(note.pitch)]
             && phase.is_some_and(|beat| beat >= note.start && beat < note.start + note.duration);
-        let color = if item.selected {
-            theme.gold
-        } else {
-            theme.accent
-        };
-        let area = Bounds::new(
-            p.origin + point(px(x), px(y + 1.5)),
-            size(px(width), px((l.key_height - 3.).max(4.))),
+        paint_note(p, l, s, item, x, y, width, active);
+    }
+}
+
+/// One note: velocity-weighted body, opaque edge, attack mark at the onset and a
+/// label whose ink is chosen against the blended fill rather than the raw tint.
+#[allow(clippy::too_many_arguments)]
+fn paint_note(
+    p: &mut Painter<'_>,
+    l: PianoLayout,
+    s: PianoStyle,
+    item: &PaintedNote,
+    x: f32,
+    y: f32,
+    width: f32,
+    active: bool,
+) {
+    let theme = s.theme;
+    let note = &item.note;
+    let color = note_color(s, item.selected);
+    let opacity = note_opacity(note.velocity);
+    let height = (l.key_height - 2.).max(4.);
+    let radius = (height * 0.25).clamp(1.5, radius::XS + 1.);
+    let top = y + 1.;
+    if active {
+        p.rounded(
+            x - 1.5,
+            top - 1.5,
+            width + 3.,
+            height + 3.,
+            radius + 1.5,
+            alpha(color, 0.4),
         );
-        p.window.paint_quad(quad(
-            area,
-            px(2.),
-            alpha(color, 0.22 + note.velocity as f32 * 0.73),
-            px(if item.selected { 1. } else { 0.5 }),
-            alpha(if item.selected { theme.text } else { color }, 0.8),
-            BorderStyle::default(),
-        ));
-        if active {
-            p.rect(x, y + 1.5, width, 2., rgb(theme.text));
-        }
-        if width >= 38. && l.key_height >= 15. {
-            p.text(
-                x + 5.,
-                y,
-                note_name(note.pitch),
-                if note.velocity < 0.45 {
-                    theme.text
-                } else {
-                    theme.on_accent
-                },
-                l.key_height,
-            );
-        }
-        if item.selected && width > 18. {
-            p.rect(
-                x + width - 4.,
-                y + 4.,
-                1.,
-                (l.key_height - 8.).max(2.),
-                alpha(theme.on_accent, 0.55),
-            );
-        }
+    }
+    let edge = if item.selected {
+        rgb(theme.text)
+    } else if theme.dark {
+        rgb(mix(color, 0xffffff, 0.12))
+    } else {
+        rgb(mix(color, 0x000000, 0.22))
+    };
+    p.window.paint_quad(quad(
+        Bounds::new(
+            p.origin + point(px(x), px(top)),
+            size(px(width), px(height)),
+        ),
+        px(radius),
+        alpha(color, opacity),
+        px(if item.selected { 1.5 } else { 1. }),
+        edge,
+        BorderStyle::default(),
+    ));
+    // The onset mark keeps soft (low-velocity) notes crisp where they start.
+    if width >= 8. && height >= 6. {
+        p.rounded(
+            x + 1.,
+            top + 1.,
+            2.,
+            height - 2.,
+            1.,
+            alpha(if item.selected { theme.text } else { color }, 0.95),
+        );
+    }
+    if height >= 9. && theme.dark {
+        p.rect(
+            x + radius,
+            top + 1.,
+            (width - radius * 2.).max(0.),
+            1.,
+            alpha(0xffffff, 0.08 + opacity * 0.1),
+        );
+    }
+    if width >= 28. && l.key_height >= 12. {
+        let row = theme.piano_rows[usize::from(crate::piano_keys::is_black(note.pitch))];
+        let fill = mix(row, color, opacity);
+        let ink = theme.on_color(fill);
+        let size = if l.key_height >= 16. {
+            font::CAPTION
+        } else {
+            font::MICRO
+        };
+        p.label(x + 6., top, note_name(note.pitch), ink, size, height, false);
+    }
+    if item.selected && width > 18. && height >= 8. {
+        // Resize grip at the tail of a selected note.
+        p.rounded(
+            x + width - 5.,
+            top + 3.,
+            2.,
+            (height - 6.).max(2.),
+            1.,
+            alpha(
+                theme.on_color(mix(theme.piano_rows[0], color, opacity)),
+                0.6,
+            ),
+        );
     }
 }

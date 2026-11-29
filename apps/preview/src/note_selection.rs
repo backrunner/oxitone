@@ -231,7 +231,7 @@ impl Preview {
                     edits.push(json!({ "insert": after }));
                 } else if output.note != *after {
                     edits.push(
-                        json!({ "select": output.select, "expect": output.note, "set": after }),
+                        json!({ "select": output.select, "expect": output.note, "set": crate::note_gesture::set_patch(&output.note, after) }),
                     );
                 }
             }

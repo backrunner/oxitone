@@ -1,4 +1,5 @@
 //! Large response surfaces with calibrated axes and direct parameter handles.
+use crate::ui_tokens::font;
 use crate::{plugin_window::PluginWindow, ui::alpha};
 use gpui::{prelude::*, *};
 
@@ -32,7 +33,7 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
                     )
                     .child(
                         div()
-                            .text_size(px(10.))
+                            .text_size(px(font::CAPTION))
                             .text_color(rgb(theme.muted))
                             .child(trace.label.clone()),
                     ),
@@ -80,13 +81,13 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
                         .gap_2()
                         .child(
                             div()
-                                .text_size(px(14.))
+                                .text_size(px(font::TITLE))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .child(plot.title.clone()),
                         )
                         .child(
                             div()
-                                .text_size(px(9.))
+                                .text_size(px(font::MICRO))
                                 .text_color(rgb(theme.muted))
                                 .child("SOURCE VIEW"),
                         ),
@@ -95,7 +96,7 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
                     div()
                         .px_4()
                         .pt_1()
-                        .text_size(px(10.))
+                        .text_size(px(font::CAPTION))
                         .text_color(rgb(theme.muted))
                         .child(plot.detail.clone()),
                 )
@@ -118,7 +119,7 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
                         .when(editable && !plot.handles.is_empty(), |d| {
                             d.child(
                                 div()
-                                    .text_size(px(9.))
+                                    .text_size(px(font::MICRO))
                                     .text_color(rgb(theme.muted))
                                     .child(if plot.handles.iter().any(|h| h.auxiliary.is_some()) {
                                         if plot.handles.iter().any(|h| h.auxiliary.as_ref().is_some_and(|a| a.parameter == "kneeDb")) {

@@ -1,3 +1,4 @@
+use crate::ui_tokens::font;
 use crate::{
     configuration_edit::ConfigurationInput,
     configuration_wire::{ConfigurationEdit, HostEdit},
@@ -52,7 +53,7 @@ impl Preview {
             panel = panel.child(
                 div()
                     .mb_2()
-                    .text_size(px(11.))
+                    .text_size(px(font::SMALL))
                     .text_color(rgb(theme.gold))
                     .child(format!("Editing {} uses", site.usages.len())),
             );
@@ -223,6 +224,7 @@ impl Preview {
                         host,
                         text: value.to_string(),
                         select_all: true,
+                        range: (min, max),
                     });
                     this.workspace_focus.focus(window);
                     cx.notify();

@@ -1,3 +1,4 @@
+use crate::ui_tokens::font;
 use crate::{
     ui::Preview,
     workspace::Axis,
@@ -13,6 +14,11 @@ pub fn panels(this: &mut Preview, window: &Window, cx: &mut Context<Preview>) ->
     let width = f32::from(window.viewport_size().width)
         - if this.document.browser_open && this.workspace.browser_docked {
             this.workspace.browser_width + crate::workspace_layout::DIVIDER
+        } else {
+            0.
+        }
+        - if this.code_open() {
+            this.code.width + crate::workspace_layout::DIVIDER
         } else {
             0.
         };
@@ -151,7 +157,7 @@ pub fn panels(this: &mut Preview, window: &Window, cx: &mut Context<Preview>) ->
                     .border_t_1()
                     .border_color(rgb(t.border))
                     .bg(rgb(t.panel))
-                    .text_size(px(10.))
+                    .text_size(px(font::CAPTION))
                     .text_color(rgb(t.muted))
                     .cursor_pointer()
                     .child(if this.show_scopes { "⌄" } else { "›" })

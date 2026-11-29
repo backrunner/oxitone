@@ -73,3 +73,20 @@ fn gui_document_requests_survive_local_transport_and_are_correlated_separately()
     drop(stream);
     drop(backend);
 }
+
+/// The shared fixture is also parsed strictly by `@oxitone/protocol`; a Rust round trip
+/// must reproduce each GUI request exactly, so neither side can drop or rename a field.
+#[test]
+fn every_fixture_request_round_trips_through_the_gui_wire_types() {
+    let fixture: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../schemas/fixtures/document-requests.json"
+    ))
+    .unwrap();
+    let requests = fixture["requests"].as_array().unwrap();
+    assert!(requests.len() > 10);
+    for request in requests {
+        let parsed: DocumentRequest = serde_json::from_value(request.clone())
+            .unwrap_or_else(|error| panic!("{error}: {request}"));
+        assert_eq!(&serde_json::to_value(&parsed).unwrap(), request);
+    }
+}

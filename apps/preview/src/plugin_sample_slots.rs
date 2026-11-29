@@ -1,5 +1,6 @@
 //! Explicit resource drop targets also work for multi-resource instruments.
 use crate::plugin_window::PluginWindow;
+use crate::ui_tokens::font;
 use gpui::{prelude::*, *};
 
 pub fn view(this: &PluginWindow) -> Div {
@@ -41,7 +42,7 @@ pub fn view(this: &PluginWindow) -> Div {
                 .bg(rgb(t.panel))
                 .border_1()
                 .border_color(rgb(t.border))
-                .text_size(px(10.))
+                .text_size(px(font::CAPTION))
                 .text_color(rgb(t.muted))
                 .child(label)
                 .child(

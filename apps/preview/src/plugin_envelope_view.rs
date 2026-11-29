@@ -1,4 +1,5 @@
 //! Editable source ADSR schematic; the sustain duration is an illustrative hold.
+use crate::ui_tokens::font;
 use crate::{
     plugin_envelope_geometry::TimeAxis,
     plugin_graph_handle::{Axis, Handle},
@@ -89,7 +90,7 @@ pub fn view(
             div()
                 .flex()
                 .gap_1()
-                .text_size(px(10.))
+                .text_size(px(font::CAPTION))
                 .child(div().text_color(rgb(theme.accent)).child(label))
                 .child(crate::plugin_controls::value(p)),
         );

@@ -1,4 +1,5 @@
 //! The library doubles as an explicit instrument/insert picker, addressed by instance identity.
+use crate::ui_tokens::font;
 use crate::{document_wire::DocumentOperation, ui::Preview, window_manager::WindowId};
 use gpui::{prelude::*, *};
 
@@ -139,7 +140,7 @@ pub fn bar(this: &Preview, cx: &Context<Preview>) -> Div {
         .gap_2()
         .border_b_1()
         .border_color(rgb(t.border))
-        .text_size(px(11.))
+        .text_size(px(font::SMALL))
         .child(
             div()
                 .flex_1()

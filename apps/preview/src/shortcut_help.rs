@@ -1,15 +1,13 @@
 use crate::ui::{alpha, Preview};
+use crate::ui_tokens::font;
 use gpui::{prelude::*, *};
 
 pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
     let t = this.theme;
-    let mut panel = div()
+    let mut panel = t
+        .dialog()
         .w(px(600.))
         .p_5()
-        .rounded_lg()
-        .bg(rgb(t.panel))
-        .border_1()
-        .border_color(rgb(t.border))
         .flex()
         .flex_col()
         .gap_3()
@@ -19,12 +17,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                 .flex()
                 .items_center()
                 .justify_between()
-                .child(
-                    div()
-                        .text_lg()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child("Keyboard & gestures"),
-                )
+                .child(t.dialog_title("Keyboard & gestures"))
                 .child(
                     t.icon_button(
                         "close-shortcuts",
@@ -58,7 +51,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
             div()
                 .flex()
                 .gap_4()
-                .text_size(px(11.))
+                .text_size(px(font::SMALL))
                 .child(
                     div()
                         .w(px(205.))
@@ -111,7 +104,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                 "Bend a curve · Shift for fine point movement",
             ),
             ("Escape · ⌘ Z / Shift Z", "Cancel gesture · undo / redo"),
-            ("⌘ S · Views → Source code", "Save project · inspect source"),
+            ("⌘ S · ⌘ E", "Save project · open / close the code editor"),
             (
                 "Playlist: Shift drag / ⌘ D",
                 "Copy clips / repeat selection after its end",
@@ -139,7 +132,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                 div()
                     .flex()
                     .gap_4()
-                    .text_size(px(11.))
+                    .text_size(px(font::SMALL))
                     .child(
                         div()
                             .w(px(205.))
@@ -151,7 +144,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
             );
         }
     }
-    panel = panel.child(div().pt_3().border_t_1().border_color(rgb(t.border)).text_size(px(10.))
+    panel = panel.child(div().pt_3().border_t_1().border_color(rgb(t.border)).text_size(px(font::CAPTION))
         .text_color(rgb(t.muted)).child("⌥ = Option / Alt · ⌘ = Command / Ctrl. Playback keys also work in plugin windows. Locating outside a loop turns it off."));
     let panel = panel
         .id("shortcut-list")

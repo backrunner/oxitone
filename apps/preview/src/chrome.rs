@@ -1,13 +1,12 @@
-use crate::{ui::*, ui_icons::Icon};
+use crate::ui_tokens::font;
+use crate::{theme::numeric_font, ui::*, ui_icons::Icon};
 use gpui::{prelude::*, *};
 
 impl Preview {
-    pub(crate) fn title_transport(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(crate) fn title_transport(&self, wide: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let t = self.theme;
-        let beat = self
-            .project
-            .as_ref()
-            .map_or(0., |p| p.beat(self.position_frame()));
+        let frame = self.position_frame();
+        let beat = self.project.as_ref().map_or(0., |p| p.beat(frame));
         let (bar, within) = self
             .project
             .as_ref()
@@ -17,7 +16,39 @@ impl Preview {
                     .beat_to_bar_beat(oxitone_core::Beat::from_f64(beat).unwrap())
             })
             .unwrap_or((1, oxitone_core::Beat::ZERO));
+        let seconds = self.project.as_ref().map_or(0., |p| {
+            frame as f64 / f64::from(p.snapshot.sample_rate.max(1))
+        });
+        let playing = self.is_playing();
         let bounds = self.transport_bounds.clone();
+        let mut display = t.display().h(px(32.)).px_3().gap_3().child(
+            div()
+                .min_w(px(84.))
+                .font(numeric_font(FontWeight::SEMIBOLD))
+                .text_size(px(font::DISPLAY))
+                .text_color(rgb(if playing { t.accent } else { t.text }))
+                .child(format!(
+                    "{:03}.{:02}.{:03}",
+                    bar,
+                    within.to_f64().floor() as u32 + 1,
+                    (within.to_f64().fract() * 960.) as u32
+                )),
+        );
+        if wide {
+            display = display.child(t.separator()).child(
+                div()
+                    .min_w(px(58.))
+                    .font(numeric_font(FontWeight::MEDIUM))
+                    .text_size(px(font::SMALL))
+                    .text_color(rgb(t.muted))
+                    .child(format!(
+                        "{}:{:02}.{:03}",
+                        (seconds / 60.).floor() as u64,
+                        (seconds % 60.).floor() as u64,
+                        ((seconds.fract()) * 1000.).floor() as u64
+                    )),
+            );
+        }
         div()
             .id("transport-controls")
             .relative()
@@ -31,22 +62,16 @@ impl Preview {
                     .size_full(),
             )
             .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_1()
+                t.tool_group()
+                    .h(px(32.))
                     .child(
                         t.icon_tool(
                             "play",
-                            if self.is_playing() {
-                                Icon::Pause
-                            } else {
-                                Icon::Play
-                            },
+                            if playing { Icon::Pause } else { Icon::Play },
                             "Play / pause · Space",
-                            self.is_playing(),
+                            playing,
                         )
-                        .size(px(28.))
+                        .h(px(26.))
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.workspace_focus.focus(window);
                             this.toggle_playback();
@@ -55,33 +80,27 @@ impl Preview {
                     )
                     .child(
                         t.icon_button("stop", Icon::Stop, "Stop · Shift Space")
-                            .size(px(28.))
+                            .h(px(26.))
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.workspace_focus.focus(window);
                                 this.stop_at_cue();
                                 cx.notify();
                             })),
+                    )
+                    .child(
+                        t.icon_tool("loop", Icon::Loop, "Loop · L", self.loop_enabled)
+                            .h(px(26.))
+                            .opacity(if self.project.is_some() { 1. } else { 0.4 })
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.workspace_focus.focus(window);
+                                if this.project.is_some() {
+                                    this.toggle_loop();
+                                }
+                                cx.notify();
+                            })),
                     ),
             )
-            .child(
-                div()
-                    .px_2()
-                    .min_w(px(108.))
-                    .h(px(28.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(px(4.))
-                    .bg(rgb(t.bg))
-                    .font_family("Menlo")
-                    .text_size(px(14.))
-                    .child(format!(
-                        "{:03}.{:02}.{:03}",
-                        bar,
-                        within.to_f64().floor() as u32 + 1,
-                        (within.to_f64().fract() * 960.) as u32
-                    )),
-            )
+            .child(display)
     }
 
     pub(crate) fn playlist_zoom(&self, cx: &mut Context<Self>) -> Div {
@@ -89,14 +108,16 @@ impl Preview {
         div()
             .flex()
             .items_center()
-            .gap_1()
+            .gap(px(4.))
             .flex_shrink_0()
             .child(
                 t.icon_button("playlist-fit", Icon::Fit, "Fit arrangement")
                     .size(px(24.))
                     .on_click(cx.listener(|this, _, window, cx| {
                         if let Some(project) = &this.project {
-                            this.zoom = ((f32::from(window.viewport_size().width) - 190.)
+                            this.zoom = ((f32::from(window.viewport_size().width)
+                                - crate::arrangement::SIDEBAR
+                                - 14.)
                                 / project.end() as f32)
                                 .clamp(0.01, 120.);
                             this.workspace.arrangement.set_offset(point(px(0.), px(0.)));

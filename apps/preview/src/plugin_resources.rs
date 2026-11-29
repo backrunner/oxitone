@@ -1,3 +1,4 @@
+use crate::ui_tokens::font;
 use crate::{plugin_window::PluginWindow, plugin_window_view::field};
 use gpui::{prelude::*, *};
 
@@ -8,7 +9,7 @@ pub fn view(this: &PluginWindow) -> Div {
     if details.resources.is_empty() {
         root = root.child(
             div()
-                .text_sm()
+                .text_size(px(font::TITLE))
                 .text_color(rgb(theme.muted))
                 .child("No sample resources"),
         );
@@ -22,7 +23,7 @@ pub fn view(this: &PluginWindow) -> Div {
             .border_color(rgb(theme.border))
             .child(
                 div()
-                    .text_sm()
+                    .text_size(px(font::TITLE))
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(key.clone()),
             )
@@ -53,7 +54,7 @@ pub fn view(this: &PluginWindow) -> Div {
     root = root.child(
         div()
             .mt_2()
-            .text_sm()
+            .text_size(px(font::TITLE))
             .font_weight(FontWeight::SEMIBOLD)
             .child("Structured state"),
     );
@@ -65,12 +66,17 @@ pub fn view(this: &PluginWindow) -> Div {
                 .p_3()
                 .rounded_md()
                 .bg(rgb(theme.panel))
-                .text_xs()
+                .text_size(px(font::BODY))
                 .font_family("Menlo")
                 .children(json.lines().map(|line| div().child(line.to_owned()))),
         );
     } else {
-        root = root.child(div().text_sm().text_color(rgb(theme.muted)).child("None"));
+        root = root.child(
+            div()
+                .text_size(px(font::TITLE))
+                .text_color(rgb(theme.muted))
+                .child("None"),
+        );
     }
     root
 }

@@ -21,12 +21,14 @@ mod browser_tree_tests;
 mod browser_tree_view;
 mod capture;
 mod capture_builtin;
+mod capture_code;
 mod capture_controls;
 mod capture_daw;
 mod capture_editing;
 mod capture_envelope;
 mod capture_graph;
 mod capture_graph_aux;
+mod capture_inserts;
 mod capture_library;
 mod capture_mixer;
 mod capture_navigation;
@@ -54,6 +56,13 @@ mod chrome;
 mod close_state;
 #[cfg(test)]
 mod close_state_tests;
+mod code_actions;
+mod code_editor;
+mod code_panel;
+mod code_sync;
+mod code_theme;
+mod diagnostic_banner;
+mod display_order;
 mod document_controls;
 mod document_review;
 #[cfg(test)]
@@ -71,17 +80,32 @@ mod internal_windows;
 mod master_monitor;
 mod mixer;
 mod mixer_actions;
+mod mixer_automation;
 mod mixer_chain;
+mod mixer_chain_mix;
+mod mixer_chain_row;
 mod mixer_control;
 mod mixer_edit;
 mod mixer_flow;
+mod mixer_header;
+mod mixer_insert;
+mod mixer_insert_drag;
+mod mixer_insert_menu;
+mod mixer_insert_menu_view;
 mod mixer_inspector;
+mod mixer_knob;
 mod mixer_meter;
 mod mixer_model;
+mod mixer_plugin_drop;
+mod mixer_rack;
+mod mixer_rack_plan;
 mod mixer_routes;
 #[cfg(test)]
 mod mixer_routes_tests;
 mod mixer_routing_view;
+mod mixer_sends;
+mod mixer_slot_controls;
+mod mixer_slots;
 mod mixer_strip;
 mod model;
 mod native_menu;
@@ -107,6 +131,8 @@ mod piano;
 mod piano_actions;
 mod piano_divider;
 mod piano_feedback;
+mod piano_grid;
+mod piano_keys;
 mod piano_layout;
 #[cfg(test)]
 mod piano_layout_tests;
@@ -115,6 +141,7 @@ mod piano_paint;
 mod piano_snap;
 mod piano_state;
 mod piano_toolbar;
+mod piano_velocity_paint;
 mod playback_controls;
 #[cfg(test)]
 mod playback_tests;
@@ -127,6 +154,7 @@ mod playlist_group;
 mod playlist_keys;
 mod playlist_lane;
 mod playlist_projection;
+mod playlist_ruler;
 mod playlist_tools;
 mod plugin_builtin_controls;
 mod plugin_capture;
@@ -202,16 +230,21 @@ mod scrollbar;
 mod shortcut_help;
 mod shortcuts;
 mod status_bar;
+mod status_panel;
 mod tempo_edit;
 #[cfg(test)]
 mod tests;
 mod theme;
 #[cfg(test)]
 mod theme_tests;
+mod timeline_grid;
 mod timeline_input;
 mod ui;
 mod ui_controls;
 mod ui_icons;
+mod ui_notice;
+mod ui_panel;
+mod ui_tokens;
 mod view_menu;
 mod vst3_controls;
 mod vst3_files;
@@ -278,6 +311,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 !cx.text_system().all_font_names().is_empty(),
                 "Preview requires GPUI's native font-kit backend"
             );
+            gpui_component::init(cx);
+            // Root's focus-cycling Tab would pre-empt menu and transport key handling;
+            // editors keep their own Tab binding in the deeper Input context.
+            cx.bind_keys([
+                KeyBinding::new("tab", NoAction, Some("Root")),
+                KeyBinding::new("shift-tab", NoAction, Some("Root")),
+            ]);
+            code_theme::register_language();
             let bounds = Bounds::centered(None, capture::window_size(), cx);
             cx.open_window(
                 WindowOptions {
@@ -292,7 +333,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     window_min_size: Some(size(px(1060.), px(720.))),
                     ..Default::default()
                 },
-                |window, cx| cx.new(|cx| ui::Preview::new(backend, window, cx)),
+                |window, cx| {
+                    let view = cx.new(|cx| ui::Preview::new(backend, window, cx));
+                    // gpui-component inputs track focus through a Root window layer.
+                    cx.new(|cx| gpui_component::Root::new(view, window, cx))
+                },
             )
             .expect("open preview window");
             native_menu::install(cx);

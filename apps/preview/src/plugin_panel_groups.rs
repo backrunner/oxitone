@@ -1,4 +1,5 @@
 //! Responsive panel cards and progressive disclosure, separate from panel navigation.
+use crate::ui_tokens::{font, radius};
 use crate::{
     plugin_layout::{Control, Group},
     plugin_synth_visibility as synth,
@@ -142,7 +143,7 @@ pub fn view(
                         .w(px(group_width))
                         .min_w_0()
                 })
-                .rounded(px(7.))
+                .rounded(px(radius::LG))
                 .bg(rgb(t.panel))
                 .border_1()
                 .border_color(crate::ui::alpha(t.border, 0.65))
@@ -153,7 +154,7 @@ pub fn view(
                         .flex()
                         .items_center()
                         .gap_2()
-                        .text_size(px(11.))
+                        .text_size(px(font::SMALL))
                         .font_weight(FontWeight::SEMIBOLD)
                         .child(
                             div()

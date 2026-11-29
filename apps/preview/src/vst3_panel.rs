@@ -1,4 +1,5 @@
 //! Local VST3 offline tools, using the existing internal Plugin Library window.
+use crate::ui_tokens::font;
 use crate::vst3_controls::field;
 use crate::{
     document_wire::DocumentOperation,
@@ -34,7 +35,13 @@ fn frame(this: &Preview, title: String, cx: &Context<Preview>) -> Div {
                             cx.notify();
                         })),
                 )
-                .child(div().flex_1().truncate().text_size(px(12.)).child(title)),
+                .child(
+                    div()
+                        .flex_1()
+                        .truncate()
+                        .text_size(px(font::BODY))
+                        .child(title),
+                ),
         )
 }
 fn errors(this: &Preview) -> Div {
@@ -46,7 +53,7 @@ fn errors(this: &Preview) -> Div {
         .clone()
         .or_else(|| this.document.error.as_ref().map(|e| e.message.clone()));
     div()
-        .text_size(px(11.))
+        .text_size(px(font::SMALL))
         .text_color(rgb(this.theme.danger))
         .children(error)
 }
@@ -65,7 +72,7 @@ pub fn add(this: &Preview, cx: &Context<Preview>) -> AnyElement {
                 .gap_2()
                 .child(field(this, "Bundle path", Field::Bundle, state.bundle.clone(), cx))
                 .child(field(this, "Class ID (optional)", Field::Class, state.class_id.clone(), cx))
-                .child(div().text_size(px(11.)).text_color(rgb(this.theme.muted))
+                .child(div().text_size(px(font::SMALL)).text_color(rgb(this.theme.muted))
                     .child("Leave Class ID empty to discover the plugins in this bundle. Discovery loads the bundle in an isolated process."))
                 .child(errors(this))
                 .child(
@@ -79,7 +86,7 @@ pub fn add(this: &Preview, cx: &Context<Preview>) -> AnyElement {
                         })),
                 )
                 .child(crate::vst3_scan::view(this, cx))
-                .child(div().mt_3().text_size(px(12.)).child("Open a saved preset"))
+                .child(div().mt_3().text_size(px(font::BODY)).child("Open a saved preset"))
                 .child(crate::vst3_files::load(this, cx)),
         )
         .into_any_element()
@@ -101,11 +108,16 @@ pub fn workbench(this: &Preview, entry: &CatalogEntry, cx: &Context<Preview>) ->
         .flex()
         .flex_col()
         .gap_2()
-        .child(div().text_size(px(11.)).text_color(rgb(t.muted)).child(
-            "Offline WAV · 48 kHz · 128 frames · 4/4 · Parameters use normalized values (0–1).",
-        ))
+        .child(
+            div()
+                .text_size(px(font::SMALL))
+                .text_color(rgb(t.muted))
+                .child(
+                "Offline WAV · 48 kHz · 128 frames · 4/4 · Parameters use normalized values (0–1).",
+            ),
+        )
         .when(verified, |d| {
-            d.child(div().text_size(px(11.)).child(format!(
+            d.child(div().text_size(px(font::SMALL)).child(format!(
                 "{} input / {} output channels",
                 catalog.input_channels.unwrap_or(0),
                 catalog.output_channels.unwrap_or(0)
@@ -165,7 +177,7 @@ pub fn workbench(this: &Preview, entry: &CatalogEntry, cx: &Context<Preview>) ->
     if let Some(report) = &catalog.render {
         body = body.child(
             div()
-                .text_size(px(11.))
+                .text_size(px(font::SMALL))
                 .child(format!("Wrote {} · peak {:.5}", report.path, report.peak)),
         );
     }

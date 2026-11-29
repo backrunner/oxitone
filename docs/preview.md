@@ -155,6 +155,10 @@ navigation stays independent of the drag area, and fullscreen removes the button
 All panels follow the system's light or dark appearance, including changes while
 the viewer is open. Notes, meters, diagnostics and control states use matching
 palettes. Appearance changes are display-only and do not rebuild the music.
+Panels share one type scale, corner radii and control heights. Time without content
+(past a Pattern's length, after the song end and below the last track) is dimmed
+and hatched; the Pattern area stays editable there. An empty Pattern shows a
+drawing hint in the piano roll.
 Plugin detail panels show **Initial settings**. In DAW mode, **Edit configuration**
 opens a separate settings window for that instance. Its title identifies the owner,
 plugin and insert slot. These inputs update TypeScript; the detail-panel knobs do not yet
@@ -165,9 +169,24 @@ Select a row with a click or the arrow keys; ⌘/Ctrl+F searches. **Used in proj
 opens instance shortcuts, and **Details** reveals package information and maintenance
 actions. Enter toggles usage shortcuts and Escape closes the drawer. Browsing the
 library does not change an open settings editor. Add package remains in the toolbar;
-the library does not show parameter tables. Use **Add effect** or **Replace plugin**
-in Mixer Chain to open a picker for that slot. Select a compatible plugin and press
-Enter or Add/Replace. Built-in and verified npm plugins use the same workflow;
+the library does not show parameter tables. Use **+ Add FX** on a strip, **+ Add effect**
+in Mixer Chain, or **Replace…** in a slot menu to open a picker for that slot. Select a
+compatible plugin and press Enter or Add/Replace.
+
+Mixer effects are managed like a hardware insert rack. Chain lists the instrument source,
+then numbered inserts in signal order, in separate SOURCE and INSERTS cards. Click a slot
+to open its panel, or press and drag it within the same chain to reorder it; one release is
+one undoable edit. The power light bypasses an insert. Drag its wet/dry knob up or down to
+set the mix (Shift for fine steps, double-click for 100%). Right-click the knob to reset it,
+**Create automation clip** (a new Track with a flat clip at the current value that opens in
+the Automation editor) or **Edit automation**; automated knobs are drawn in gold. Right-click
+a slot, or use its ⌄ button, for Open editor, Replace…, Bypass, Move up/down and Remove.
+Strip slots offer the same gestures: each strip shows its instrument, an FX well and sends
+as separate areas, and long effect names wrap onto a second line instead of being cut.
+You can also drag a plugin out of the Library: drop an effect on a strip or empty Chain
+space to append it, or onto an insert to replace that one; drop an instrument on a
+channel strip to replace its instrument. The highlighted target and pointer label show
+what will happen, and the Library stays open for the next plugin. Built-in and verified npm plugins use the same workflow;
 registration is saved in the current project, and musical edits leave npm package files intact.
 
 - The Playlist has pinned Track headers and a bar ruler. A Track is an arrangement
@@ -191,7 +210,9 @@ registration is saved in the current project, and musical edits leave npm packag
   The clip and its contents follow the pointer directly, including cross-track moves,
   copies, browser insertion and resizing. The final position stays visible while code accepts the edit.
 - Click a pattern clip to inspect its notes. The piano roll fits the phrase and keeps
-  its keyboard, local beat ruler and velocity lane pinned. Scroll to reach all 128
+  its keyboard, local bar.beat ruler and velocity lane pinned. Notes and velocity stems
+  use the clip's Track color; the grid past the Pattern's length is shaded and editing
+  there still extends the Pattern. Scroll to reach all 128
   MIDI keys; Shift-scroll moves through time and ⌘/Ctrl-scroll zooms time. The key-height
   icons or ⌘/Ctrl-Shift-scroll change row height. Middle-drag pans the grid.
   After clicking the grid, use arrows, Page Up/Down and Home/End
@@ -201,13 +222,18 @@ registration is saved in the current project, and musical edits leave npm packag
   Double-click or Option/Alt-click there (or a marker) to play from that position.
   Piano positions follow the current clip repetition and Track tempo, clamped to a
   truncated clip's end; outside the clip they use its first repetition.
-- Clicking the timeline, piano ruler or a marker sets the **cue**, marked at the top of the Playlist lanes.
+- Clicking the timeline, piano ruler or a marker flag in the Playlist ruler sets the **cue**,
+  shown as a small accent head in the ruler beside the orange playhead.
   Double-click or Option/Alt-click plays from that position. Enter replays from the cue and Stop returns to it.
-- Loop toggles the current range; **Loop clip** uses the selected clip's range.
+- The loop button in the titlebar transport (or **L**) toggles the current range, shown
+  as an accent brace in the ruler; **Loop clip** uses the selected clip's range.
   Locating outside an enabled loop turns it off. Enabling a loop while outside it
   moves to the loop start. The **?** button in the transport bar opens the shortcut guide.
 - Click a Channel or bus strip to select the waveform, Hann-512 spectrum and Mid/Side
-  stereo scope. In DAW mode, drag level/pan, hold Shift for fine adjustment, or
+  stereo scope. Each strip's rack lists its instrument and insert slots: click a slot to
+  open its panel, click the dot to bypass it, right-click to replace it, hover and click ×
+  to remove it, or use **+ Add FX**. Sends show their destination and level and, like the
+  output chip, jump to the destination strip when clicked. In DAW mode, drag level/pan, hold Shift for fine adjustment, or
   double-click to reset. M/S toggles mute/solo. Release commits one undoable source
   edit; Escape cancels. Routing remains a source readout. Peak/RMS and note-gate
   highlights come from native playback telemetry.
@@ -233,8 +259,16 @@ registration is saved in the current project, and musical edits leave npm packag
 - Double-click an instrument strip or click its instrument name under **Chain**;
   click an effect slot to open that instrument/effect in an independent, live-updating
   detail window. See [plugin windows and custom layouts](plugin-ui.md).
-- The footer shows native load, estimated output/graph latency, xruns and dynamic
-  plugin faults. Error diagnostics include code/path where available.
+- In DAW mode, the `</>` titlebar button, **⌘E** or Views → Code editor opens the code
+  editor beside the arrangement, piano roll and mixer. It highlights TypeScript, opens the
+  selected Pattern's file (or the project entry) and syncs as you type: edits become
+  ordinary draft changes that the DAW re-evaluates, and DAW edits appear in the editor.
+  If both change the same file, choose **Keep mine** or **Use DAW version**. **⌘S**
+  saves after your latest text is accepted; the editor never writes files itself.
+- The footer shows the document state and native load; click either to open the session
+  card with revisions, sample rate, output latency, xruns and plugin faults. Errors appear
+  below the titlebar with a plain-language title, the message, the stable code and JSON
+  path, and a copy button.
 
 | Shortcut                      | Action                                           |
 | ----------------------------- | ------------------------------------------------ |
@@ -267,9 +301,9 @@ and physical-device endurance are tracked separately from the current preview.
 
 ## Developer visual smoke
 
-`node scripts/smoke-ui.mjs` checks thirteen native-window scenarios across dark/light
+`node scripts/smoke-ui.mjs` checks fourteen native-window scenarios across dark/light
 appearance and standard/minimum sizes, including editing, internal windows, plugin
-configuration, plugin assignment, mixer controls, library navigation and failed-save recovery. Captures, per-scenario logs and the current
+configuration, plugin assignment, mixer controls, mixer insert reordering/slot menus, library navigation and failed-save recovery. Captures, per-scenario logs and the current
 run status are in `target/ui-review/`. Every scenario uses a disposable project and a
 simulated audio sink, then reopens the saved TypeScript. It does not certify physical
 input devices, IME, VoiceOver or native fullscreen behavior.

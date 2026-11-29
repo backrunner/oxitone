@@ -60,7 +60,9 @@ impl Preview {
     }
 
     pub fn save_project_action(&mut self, _: &SaveProject, _: &mut Window, cx: &mut Context<Self>) {
-        self.menu_document_operation(DocumentOperation::Save, cx);
+        if self.menu_command_available() {
+            self.save_with_code(cx);
+        }
     }
 
     pub fn undo_edit_action(&mut self, _: &UndoEdit, _: &mut Window, cx: &mut Context<Self>) {

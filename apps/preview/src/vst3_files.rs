@@ -1,4 +1,5 @@
 //! Preset files and frozen audio placement. All writes use Document Service commands.
+use crate::ui_tokens::font;
 use crate::{
     document_wire::DocumentOperation,
     plugin_manager::CatalogEntry,
@@ -128,14 +129,14 @@ pub fn panel(this: &Preview, entry: &CatalogEntry, cx: &Context<Preview>) -> Div
         ))
         .child(
             div()
-                .text_size(px(11.))
+                .text_size(px(font::SMALL))
                 .text_color(rgb(this.theme.muted))
                 .child("Saves plugin state and parameter values. Inspect a loaded preset before rendering. Choose a new path to save."),
         );
     if let Some(path) = &catalog.preset_path {
         body = body.child(
             div()
-                .text_size(px(11.))
+                .text_size(px(font::SMALL))
                 .truncate()
                 .child(format!("Preset: {path}")),
         );
@@ -143,7 +144,7 @@ pub fn panel(this: &Preview, entry: &CatalogEntry, cx: &Context<Preview>) -> Div
     body.child(
         div()
             .mt_3()
-            .text_size(px(12.))
+            .text_size(px(font::BODY))
             .child("Add last render to Playlist"),
     )
     .child(field(
@@ -166,7 +167,7 @@ pub fn panel(this: &Preview, entry: &CatalogEntry, cx: &Context<Preview>) -> Div
     ))
     .child(
         div()
-            .text_size(px(11.))
+            .text_size(px(font::SMALL))
             .text_color(rgb(this.theme.muted))
             .child("Creates a new audio track from the last completed WAV, including its tail. Use Save to keep it, or Undo to remove it."),
     )

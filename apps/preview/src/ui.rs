@@ -26,6 +26,7 @@ pub struct Preview {
     pub workflow_bounds: std::rc::Rc<std::cell::Cell<Bounds<Pixels>>>,
     pub transport_bounds: std::rc::Rc<std::cell::Cell<Bounds<Pixels>>>,
     pub status_details: bool,
+    pub diagnostic_expanded: bool,
     pub close: crate::close_state::CloseState,
     pub analysis: AnalysisMap,
     pub selected_clip: Option<String>,
@@ -43,6 +44,7 @@ pub struct Preview {
     pub mixer_focus: FocusHandle,
     pub inspector_focus: FocusHandle,
     pub workspace_focus: FocusHandle,
+    pub code: crate::code_editor::CodeEditor,
     pub plugin_windows:
         std::collections::HashMap<String, Entity<crate::plugin_window::PluginWindow>>,
 }
@@ -58,8 +60,10 @@ impl Preview {
         let workspace_focus = cx.focus_handle();
         workspace_focus.focus(window);
         crate::capture::schedule(window, cx);
+        crate::code_theme::apply(Theme::from_appearance(window.appearance()), cx);
         cx.observe_window_appearance(window, |this, window, cx| {
             this.theme = Theme::from_appearance(window.appearance());
+            crate::code_theme::apply(this.theme, cx);
             cx.notify();
         })
         .detach();
@@ -96,6 +100,7 @@ impl Preview {
             workflow_bounds: Default::default(),
             transport_bounds: Default::default(),
             status_details: false,
+            diagnostic_expanded: false,
             close: Default::default(),
             analysis: AnalysisMap::new(),
             selected_clip: None,
@@ -113,6 +118,7 @@ impl Preview {
             mixer_focus: cx.focus_handle(),
             inspector_focus: cx.focus_handle(),
             workspace_focus,
+            code: Default::default(),
             plugin_windows: Default::default(),
         }
     }
@@ -149,6 +155,7 @@ impl Preview {
                     }
                     self.project = Some(project);
                     self.reconcile_pattern_selection();
+                    self.reveal_new_automation();
                     self.settle_presentation();
                     self.diagnostic = None;
                     self.status = "Code up to date".into();

@@ -1,4 +1,5 @@
 //! Compact resource picker. Playlist and editors remain visible while dragging.
+use crate::ui_tokens::font;
 use crate::{
     playlist_edit::{Drag, ResourceKind},
     ui::Preview,
@@ -87,7 +88,7 @@ pub fn view(this: &mut Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                 .h(px(26.))
                 .flex()
                 .items_center()
-                .text_size(px(10.))
+                .text_size(px(font::CAPTION))
                 .text_color(rgb(t.muted))
                 .child(label),
         );
@@ -138,7 +139,7 @@ pub fn view(this: &mut Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                         div()
                             .flex_1()
                             .min_w_0()
-                            .text_size(px(11.))
+                            .text_size(px(font::SMALL))
                             .child(
                                 div().truncate().child(
                                     automation
@@ -150,19 +151,22 @@ pub fn view(this: &mut Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                                 d.child(
                                     div()
                                         .truncate()
-                                        .text_size(px(10.))
+                                        .text_size(px(font::CAPTION))
                                         .text_color(rgb(t.muted))
                                         .child(label.context()),
                                 )
                             }),
                     )
-                    .child(div().text_size(px(9.)).text_color(rgb(t.muted)).child(
-                        if kind == ResourceKind::Sample {
-                            format!("{length:.2}s")
-                        } else {
-                            format!("{length}")
-                        },
-                    ))
+                    .child(
+                        div()
+                            .text_size(px(font::MICRO))
+                            .text_color(rgb(t.muted))
+                            .child(if kind == ResourceKind::Sample {
+                                format!("{length:.2}s")
+                            } else {
+                                format!("{length}")
+                            }),
+                    )
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, event: &MouseDownEvent, window, cx| {

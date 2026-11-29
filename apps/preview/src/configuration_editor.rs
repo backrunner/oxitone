@@ -1,4 +1,5 @@
 //! Instance settings are a separate editor; library selection cannot retarget an open edit.
+use crate::ui_tokens::font;
 use crate::{plugin_manager::CatalogEntry, ui::Preview};
 use gpui::{prelude::*, *};
 
@@ -47,7 +48,7 @@ impl Preview {
             .track_scroll(&self.document.configuration.scroll)
             .p_3()
             .bg(rgb(t.panel))
-            .text_size(px(12.));
+            .text_size(px(font::BODY));
         if let Some(entry) = self.configuration_entry() {
             body = body.child(self.configuration_panel(entry, cx));
         } else {

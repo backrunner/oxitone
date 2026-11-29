@@ -1,4 +1,5 @@
 //! Direct graph manipulation; a handle can edit two parameters in one source transaction.
+use crate::ui_tokens::font;
 use crate::{
     plugin_parameter_drag::{Binding, Range},
     plugin_window::PluginWindow,
@@ -108,7 +109,7 @@ pub fn overlay(handles: &[Handle], this: &PluginWindow, cx: &mut Context<PluginW
                 .bg(rgb(this.theme.scope))
                 .when(active, |d| d.bg(crate::ui::alpha(color, 0.22)))
                 .text_color(rgb(color))
-                .text_size(px(10.))
+                .text_size(px(font::CAPTION))
                 .font_weight(FontWeight::BOLD)
                 .flex()
                 .items_center()

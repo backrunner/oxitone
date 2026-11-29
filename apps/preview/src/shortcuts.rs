@@ -110,6 +110,24 @@ impl Preview {
         cx: &mut Context<Self>,
     ) {
         let key = &event.keystroke;
+        // The code editor owns its keystrokes; only Save stays a project command there.
+        let command = key.modifiers.platform || key.modifiers.control;
+        if command && key.key == "e" && !key.modifiers.alt && !key.modifiers.shift {
+            if !event.is_held {
+                self.toggle_code(window, cx);
+            }
+            cx.stop_propagation();
+            return;
+        }
+        if self.code_focused(window, cx) {
+            if command && key.key == "s" {
+                if !event.is_held {
+                    self.save_with_code(cx);
+                }
+                cx.stop_propagation();
+            }
+            return;
+        }
         if key.key == "escape" && self.document.plugin.gesture.is_some() {
             self.document.plugin.cancel();
             cx.stop_propagation();
@@ -126,6 +144,16 @@ impl Preview {
                 cx.notify();
                 return;
             }
+        }
+        if key.key == "escape"
+            && (self.document.mixer.insert.menu.is_some()
+                || self.document.mixer.insert.drag.is_some()
+                || self.document.mixer.insert.library.is_some())
+        {
+            self.document.mixer.insert.reset();
+            cx.stop_propagation();
+            cx.notify();
+            return;
         }
         if key.key == "escape" && self.document.windows.drag.is_some() {
             self.document.windows.cancel();
@@ -183,7 +211,11 @@ impl Preview {
             };
             if let Some(operation) = operation {
                 if !event.is_held {
-                    self.document_request(operation);
+                    if matches!(operation, crate::document_wire::DocumentOperation::Save) {
+                        self.save_with_code(cx);
+                    } else {
+                        self.document_request(operation);
+                    }
                 }
                 cx.stop_propagation();
                 cx.notify();

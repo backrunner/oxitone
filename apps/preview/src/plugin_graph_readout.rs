@@ -1,4 +1,5 @@
 //! Selected graph values share the exact source parameter model used by the auxiliary knobs.
+use crate::ui_tokens::font;
 use crate::{plugin_graph_handle::Handle, plugin_window::PluginWindow};
 use gpui::{prelude::*, *};
 
@@ -9,7 +10,7 @@ pub fn view(handles: &[Handle], this: &PluginWindow, editable: bool) -> Div {
         .find(|h| Some(h.key().as_str()) == this.graph_selected.as_deref())
     else {
         return row
-            .text_size(px(10.))
+            .text_size(px(font::CAPTION))
             .text_color(rgb(this.theme.muted))
             .child(if editable {
                 "Drag the graph to select and adjust a node"
@@ -51,5 +52,5 @@ pub fn view(handles: &[Handle], this: &PluginWindow, editable: bool) -> Div {
             }
         }
     }
-    row.text_size(px(11.))
+    row.text_size(px(font::SMALL))
 }

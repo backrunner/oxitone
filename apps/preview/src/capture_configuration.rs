@@ -115,6 +115,7 @@ impl Smoke {
                         host: false,
                         text: "0.9".into(),
                         select_all: false,
+                        range: (f64::MIN, f64::MAX),
                     });
                     state.workspace_focus.focus(window);
                     cx.notify();

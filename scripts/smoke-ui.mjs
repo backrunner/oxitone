@@ -17,6 +17,8 @@ const scenarios = [
   ["views-light-small", "1060x720", "light", { VIEW_MENU: "1" }, "View menu smoke passed:"],
   ["controls-dark", "1440x920", "dark", { CONTROLS: "1" }, "Controls smoke passed:"],
   ["controls-light-small", "1060x720", "light", { CONTROLS: "1" }, "Controls smoke passed:"],
+  ["inserts-dark", "1440x920", "dark", { INSERTS: "1" }, "Insert rack smoke passed:"],
+  ["inserts-light-small", "1060x720", "light", { INSERTS: "1" }, "Insert rack smoke passed:"],
   ["library-dark", "1440x920", "dark", { MANAGER: "1", LIBRARY: "1" }, "Plugin library smoke passed:"],
   ["library-light-small", "1060x720", "light", { MANAGER: "1", LIBRARY: "1" }, "Plugin library smoke passed:"],
   [
@@ -29,6 +31,8 @@ const scenarios = [
   ["windows-dark", "1440x920", "dark", { PATTERNS: "1", WINDOWS: "1" }, "Internal windows smoke passed:"],
   ["windows-light-small", "1060x720", "light", { PATTERNS: "1", WINDOWS: "1" }, "Internal windows smoke passed:"],
   ["piano-dark", "1440x920", "dark", { EDITING: "1", WORKSPACE: "piano" }, "Workspace smoke passed:"],
+  ["code-dark", "1440x920", "dark", { CODE: "1" }, "Code editor smoke passed:"],
+  ["code-light-small", "1060x720", "light", { CODE: "1" }, "Code editor smoke passed:"],
   ["automation-light-small", "1060x720", "light", { AUTOMATION: "1", EDITING: "1" }, "Editing smoke passed:"],
   ["effects-light-small", "1060x720", "light", { CONFIGURATION: "1" }, "Configuration smoke passed:"],
   ["effects-dark", "1440x920", "dark", { CONFIGURATION: "1" }, "Configuration smoke passed:"],

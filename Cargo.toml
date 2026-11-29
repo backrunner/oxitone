@@ -39,3 +39,8 @@ panic = "unwind"
 
 [profile.bench]
 debug = true
+
+# gpui-component depends on crates.io gpui 0.2.2, whose source is identical to the pinned
+# Zed revision; patch it so the app and the component share one GPUI.
+[patch.crates-io]
+gpui = { git = "https://github.com/zed-industries/zed", rev = "69e2130295c2649963eb639fc70b4f2ee8ea1624" }

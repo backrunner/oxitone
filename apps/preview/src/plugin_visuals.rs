@@ -1,4 +1,5 @@
 //! Source-parameter displays. Drawing and response analysis stay on the UI thread.
+use crate::ui_tokens::font;
 use crate::{plugin_details::PluginDetails, plugin_layout::Control, theme::Theme, ui::alpha};
 use gpui::{prelude::*, *};
 
@@ -77,7 +78,12 @@ pub fn view(
                         } else {
                             theme.border
                         })))
-                        .child(div().flex_1().text_size(px(11.)).child(route.label.clone()))
+                        .child(
+                            div()
+                                .flex_1()
+                                .text_size(px(font::SMALL))
+                                .child(route.label.clone()),
+                        )
                         .child(
                             div()
                                 .relative()
@@ -108,7 +114,7 @@ pub fn view(
                             div()
                                 .w(px(80.))
                                 .text_right()
-                                .text_size(px(11.))
+                                .text_size(px(font::SMALL))
                                 .text_color(rgb(if strength > 0. {
                                     theme.accent
                                 } else {
@@ -131,7 +137,7 @@ pub fn caption(left: String, right: String, theme: Theme) -> Div {
         .flex()
         .items_center()
         .justify_between()
-        .text_size(px(10.))
+        .text_size(px(font::CAPTION))
         .child(div().text_color(rgb(theme.text)).child(left))
         .child(div().text_color(rgb(theme.muted)).child(right))
 }

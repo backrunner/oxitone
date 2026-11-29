@@ -15,7 +15,7 @@ impl Render for PluginWindow {
             .size_full()
             .flex()
             .flex_col()
-            .font_family("Helvetica Neue")
+            .font_family(crate::theme::UI_FONT)
             .bg(rgb(theme.bg))
             .text_color(rgb(theme.text))
             .track_focus(&self.focus)

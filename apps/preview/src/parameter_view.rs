@@ -1,3 +1,4 @@
+use crate::ui_tokens::font;
 use crate::{parameter_format::number, plugin_details::ParameterDetail, theme::Theme};
 use gpui::{prelude::*, *};
 
@@ -16,20 +17,23 @@ pub fn row(parameter: &ParameterDetail, theme: Theme, specs: bool) -> impl IntoE
                     div()
                         .flex_1()
                         .min_w_0()
-                        .text_size(px(11.))
+                        .text_size(px(font::SMALL))
                         .child(spec.label.clone()),
                 )
-                .child(div().text_size(px(9.)).text_color(rgb(theme.muted)).child(
-                    if parameter.explicit {
-                        "Source"
-                    } else {
-                        "Default"
-                    },
-                ))
+                .child(
+                    div()
+                        .text_size(px(font::MICRO))
+                        .text_color(rgb(theme.muted))
+                        .child(if parameter.explicit {
+                            "Source"
+                        } else {
+                            "Default"
+                        }),
+                )
                 .when(!parameter.automation.is_empty(), |d| {
                     d.child(
                         div()
-                            .text_size(px(9.))
+                            .text_size(px(font::MICRO))
                             .text_color(rgb(theme.gold))
                             .child("Auto"),
                     )
@@ -38,7 +42,7 @@ pub fn row(parameter: &ParameterDetail, theme: Theme, specs: bool) -> impl IntoE
                     div()
                         .min_w(px(78.))
                         .text_right()
-                        .text_size(px(12.))
+                        .text_size(px(font::BODY))
                         .text_color(rgb(theme.accent))
                         .child(crate::plugin_controls::value(parameter)),
                 ),
@@ -47,7 +51,7 @@ pub fn row(parameter: &ParameterDetail, theme: Theme, specs: bool) -> impl IntoE
             d.child(
                 div()
                     .mt_1()
-                    .text_size(px(9.))
+                    .text_size(px(font::MICRO))
                     .text_color(rgb(theme.muted))
                     .child(format!(
                         "{}{} · {}…{} · Default {} · {:?} / {:?} / {:?}",

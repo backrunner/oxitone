@@ -1,5 +1,6 @@
 //! A bounded display of the existing post-limiter Master telemetry; no second ring reader.
 use crate::ui::Preview;
+use crate::ui_tokens::font;
 use gpui::{prelude::*, *};
 
 pub fn view(this: &Preview) -> impl IntoElement {
@@ -17,16 +18,11 @@ pub fn view(this: &Preview) -> impl IntoElement {
     } else {
         format!("{:.1}", 20. * peak.log10())
     };
-    div()
-        .w(px(208.))
-        .h(px(34.))
-        .flex_shrink_0()
-        .flex()
-        .items_center()
+    t.display()
+        .w(px(200.))
+        .h(px(32.))
         .gap_2()
         .px_2()
-        .rounded_md()
-        .bg(rgb(t.scope))
         .child(
             div()
                 .flex()
@@ -37,10 +33,15 @@ pub fn view(this: &Preview) -> impl IntoElement {
                     div()
                         .flex()
                         .justify_between()
-                        .text_size(px(8.))
+                        .text_size(px(font::NANO))
+                        .font_weight(FontWeight::SEMIBOLD)
                         .text_color(rgb(t.muted))
                         .child("MASTER")
-                        .child(format!("{db} dB")),
+                        .child(
+                            div()
+                                .font(crate::theme::numeric_font(FontWeight::MEDIUM))
+                                .child(format!("{db} dB")),
+                        ),
                 )
                 .child(
                     canvas(
@@ -92,25 +93,26 @@ pub fn view(this: &Preview) -> impl IntoElement {
                             .child(
                                 div()
                                     .w(px(22.))
-                                    .text_size(px(7.))
+                                    .text_size(px(font::NANO))
                                     .text_color(rgb(t.muted))
                                     .child(label),
                             )
                             .child(
                                 div()
                                     .flex_1()
-                                    .h(px(5.))
-                                    .rounded_sm()
-                                    .bg(rgb(t.meter))
-                                    .child(div().w(relative(level)).h_full().rounded_sm().bg(rgb(
-                                        if value >= 1. {
+                                    .h(px(4.))
+                                    .rounded_full()
+                                    .overflow_hidden()
+                                    .bg(rgb(t.border))
+                                    .child(div().w(relative(level)).h_full().rounded_full().bg(
+                                        rgb(if value >= 1. {
                                             t.danger
                                         } else if value >= 0.5 {
                                             t.gold
                                         } else {
                                             t.accent
-                                        },
-                                    ))),
+                                        }),
+                                    )),
                             )
                     }),
             ),

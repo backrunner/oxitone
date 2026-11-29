@@ -68,6 +68,7 @@ fn notes_move_in_source_order_with_duplicate_resize_velocity_and_erase() {
         start,
         duration: 1.,
         velocity: 0.6,
+        ..Default::default()
     };
     let source = vec![note(72, 2.), note(60, 0.), note(60, 0.)];
     let mut g = NoteGesture {
@@ -85,6 +86,7 @@ fn notes_move_in_source_order_with_duplicate_resize_velocity_and_erase() {
                 start: 3.,
                 duration: 2.,
                 velocity: 0.8,
+                ..Default::default()
             },
             selector: serde_json::Value::Null,
         }],

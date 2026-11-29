@@ -1,15 +1,22 @@
 //! Interactive wrappers around mixer readouts and measured control bounds.
 use crate::{mixer_model::Strip, ui::Preview};
 use gpui::{prelude::*, *};
-fn badge(label: &'static str, active: bool, theme: crate::theme::Theme) -> Div {
+fn badge(label: &'static str, active: bool, color: u32, theme: crate::theme::Theme) -> Div {
     div()
-        .w(px(19.))
-        .h(px(17.))
-        .rounded_sm()
-        .text_center()
-        .text_size(px(9.))
-        .bg(rgb(if active { theme.gold } else { theme.button }))
-        .text_color(rgb(if active { theme.bg } else { theme.muted }))
+        .w(px(22.))
+        .h(px(18.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(4.))
+        .text_size(px(10.))
+        .font_weight(FontWeight::BOLD)
+        .bg(rgb(if active { color } else { theme.button }))
+        .text_color(rgb(if active {
+            theme.on_color(color)
+        } else {
+            theme.muted
+        }))
         .child(label)
 }
 pub fn control(
@@ -69,30 +76,36 @@ pub fn toggle(this: &Preview, strip: &Strip, solo: bool, cx: &Context<Preview>) 
     let active = if solo { strip.solo } else { strip.mute };
     let bounds = this.document.mixer.bounds.clone();
     let key = format!("{}-{}", id, if solo { "solo" } else { "mute" });
-    badge(if solo { "S" } else { "M" }, active, this.theme)
-        .relative()
-        .child(
-            canvas(
-                move |area, _, _| {
-                    bounds.borrow_mut().insert(key.clone(), area);
-                },
-                |_, _, _, _| {},
-            )
-            .absolute()
-            .inset_0()
-            .size_full(),
+    let theme = this.theme;
+    badge(
+        if solo { "S" } else { "M" },
+        active,
+        if solo { theme.solo } else { theme.mute },
+        theme,
+    )
+    .relative()
+    .child(
+        canvas(
+            move |area, _, _| {
+                bounds.borrow_mut().insert(key.clone(), area);
+            },
+            |_, _, _, _| {},
         )
-        .id(SharedString::from(format!("mix-toggle-{id}-{solo}")))
-        .when(this.document_ready(), |div| div.cursor_pointer())
-        .on_click(cx.listener(move |this, _, _, cx| {
-            let mut values = crate::project_edit::MixValues::default();
-            if solo {
-                values.solo = Some(!active);
-            } else {
-                values.mute = Some(!active);
-            }
-            this.commit_mix(&id, instrument, values);
-            cx.stop_propagation();
-            cx.notify();
-        }))
+        .absolute()
+        .inset_0()
+        .size_full(),
+    )
+    .id(SharedString::from(format!("mix-toggle-{id}-{solo}")))
+    .when(this.document_ready(), |div| div.cursor_pointer())
+    .on_click(cx.listener(move |this, _, _, cx| {
+        let mut values = crate::project_edit::MixValues::default();
+        if solo {
+            values.solo = Some(!active);
+        } else {
+            values.mute = Some(!active);
+        }
+        this.commit_mix(&id, instrument, values);
+        cx.stop_propagation();
+        cx.notify();
+    }))
 }

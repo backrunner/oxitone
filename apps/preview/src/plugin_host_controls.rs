@@ -1,5 +1,6 @@
 //! Persistent host mix/bypass controls, separate from the plugin parameter namespace.
 use crate::plugin_window::PluginWindow;
+use crate::ui_tokens::font;
 use gpui::{prelude::*, *};
 
 pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
@@ -80,13 +81,13 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
         ))
         .child(
             div()
-                .text_size(px(10.))
+                .text_size(px(font::CAPTION))
                 .text_color(rgb(t.muted))
                 .child("Mix"),
         )
         .child(
             div()
-                .text_size(px(12.))
+                .text_size(px(font::BODY))
                 .w(px(42.))
                 .child(format!("{:.0}%", mix.value * 100.)),
         )

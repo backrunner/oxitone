@@ -180,9 +180,11 @@ pub fn list(this: &Preview, entries: &[&CatalogEntry], cx: &mut Context<Preview>
         let handle = entry.handle.clone();
         let selected = this.document.manager.selected.as_ref() == Some(&handle);
         let unavailable = entry.availability != "available";
+        let (rows, key) = (this.document.manager.rows.clone(), handle.clone());
         list = list.child(
             div()
                 .id(SharedString::from(handle.clone()))
+                .relative()
                 .h(px(30.))
                 .flex_shrink_0()
                 .px_3()
@@ -192,6 +194,17 @@ pub fn list(this: &Preview, entries: &[&CatalogEntry], cx: &mut Context<Preview>
                 .cursor_pointer()
                 .bg(rgb(if selected { t.selected } else { t.panel }))
                 .hover(move |d| d.bg(rgb(if selected { t.selected } else { t.button })))
+                .child(
+                    canvas(
+                        move |area, _, _| {
+                            rows.borrow_mut().insert(key.clone(), area);
+                        },
+                        |_, _, _, _| {},
+                    )
+                    .absolute()
+                    .inset_0()
+                    .size_full(),
+                )
                 .child(
                     div()
                         .flex_1()
@@ -229,14 +242,15 @@ pub fn list(this: &Preview, entries: &[&CatalogEntry], cx: &mut Context<Preview>
                             "Effect"
                         }),
                 )
-                .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                    this.select_library_plugin(handle.clone());
-                    if event.click_count() == 2 {
-                        this.toggle_library_section(crate::plugin_manager::LibrarySection::Uses);
-                    }
-                    this.workspace_focus.focus(window);
-                    cx.notify();
-                })),
+                // Press selects (double press opens usages) and arms a drag onto the mixer.
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                        this.press_library_row(handle.clone(), event, window);
+                        cx.stop_propagation();
+                        cx.notify();
+                    }),
+                ),
         );
     }
     if entries.is_empty() {

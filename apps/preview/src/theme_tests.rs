@@ -1,69 +1,104 @@
 //! Readability checks cover both palettes without coupling tests to exact colors.
-use crate::theme::Theme;
+use crate::theme::{contrast, mix, Theme};
 use gpui::WindowAppearance;
 
-fn luminance(color: u32) -> f64 {
-    [16, 8, 0]
-        .into_iter()
-        .zip([0.2126, 0.7152, 0.0722])
-        .map(|(shift, weight)| {
-            let c = f64::from((color >> shift) & 255) / 255.;
-            weight
-                * if c <= 0.04045 {
-                    c / 12.92
-                } else {
-                    ((c + 0.055) / 1.055).powf(2.4)
-                }
-        })
-        .sum()
-}
-
-fn readable(foreground: u32, background: u32, minimum: f64) {
-    let a = luminance(foreground);
-    let b = luminance(background);
-    let contrast = (a.max(b) + 0.05) / (a.min(b) + 0.05);
+fn readable(foreground: u32, background: u32, minimum: f32) {
+    let ratio = contrast(foreground, background);
     assert!(
-        contrast >= minimum,
-        "{foreground:06x} on {background:06x}: {contrast:.2} < {minimum}"
+        ratio >= minimum,
+        "{foreground:06x} on {background:06x}: {ratio:.2} < {minimum}"
     );
 }
 
-fn composite(foreground: u32, background: u32, opacity: f32) -> u32 {
-    [16, 8, 0].into_iter().fold(0, |result, shift| {
-        let fg = ((foreground >> shift) & 255) as f32;
-        let bg = ((background >> shift) & 255) as f32;
-        result | (((fg * opacity + bg * (1. - opacity)).round() as u32) << shift)
-    })
+fn themes() -> [Theme; 2] {
+    [
+        Theme::from_appearance(WindowAppearance::Light),
+        Theme::from_appearance(WindowAppearance::Dark),
+    ]
 }
 
 #[test]
 fn text_remains_readable_on_both_system_themes() {
-    for appearance in [WindowAppearance::Light, WindowAppearance::Dark] {
-        let t = Theme::from_appearance(appearance);
-        for surface in [t.bg, t.panel, t.selected, t.scope, t.button, t.button_hover] {
+    for t in themes() {
+        for surface in [
+            t.bg,
+            t.panel,
+            t.raised,
+            t.inset,
+            t.selected,
+            t.scope,
+            t.button,
+            t.button_hover,
+        ] {
             readable(t.text, surface, 4.5);
+            readable(t.muted, surface, 4.5);
         }
         for surface in [t.bg, t.panel, t.selected] {
-            readable(t.muted, surface, 4.5);
             readable(t.accent, surface, 4.5);
             readable(t.gold, surface, 4.5);
         }
-        readable(t.diagnostic_text, t.diagnostic_bg, 4.5);
         readable(t.on_accent, t.accent, 4.5);
         for key in 0..2 {
             readable(t.key_text[key], t.keys[key], 4.5);
         }
-        for lane in t.lanes {
-            for tint in t.tracks {
-                let fill = composite(tint, lane, t.clip_opacity);
-                readable(tint, fill, 4.5);
-                readable(t.muted, fill, 4.5);
-                readable(tint, composite(tint, fill, 0.08), 4.5);
+        for color in [t.mute, t.solo] {
+            readable(t.on_color(color), color, 4.5);
+        }
+    }
+}
+
+#[test]
+fn tertiary_text_marks_stay_distinguishable() {
+    for t in themes() {
+        for surface in [t.bg, t.panel, t.raised, t.lanes[0], t.lanes[1]] {
+            readable(t.faint, surface, 3.);
+        }
+        // Tertiary must stay quieter than secondary text on the main surfaces.
+        assert!(contrast(t.faint, t.panel) < contrast(t.muted, t.panel));
+    }
+}
+
+#[test]
+fn note_labels_follow_the_blended_fill() {
+    for t in themes() {
+        for tint in t.tracks {
+            for row in t.piano_rows {
+                for velocity in [0., 0.5, 1.] {
+                    let opacity = crate::piano_note_paint::note_opacity(velocity);
+                    let fill = mix(row, tint, opacity);
+                    readable(t.on_color(fill), fill, 4.5);
+                }
             }
         }
+    }
+}
+
+#[test]
+fn clip_headers_and_contents_stay_legible() {
+    for t in themes() {
+        for tint in t.tracks {
+            let header = t.clip_header(tint);
+            readable(t.on_color(header), header, 4.5);
+            for lane in t.lanes {
+                let body = mix(lane, tint, t.clip_opacity);
+                readable(t.clip_content(tint), body, 3.);
+                readable(tint, lane, 3.);
+            }
+        }
+    }
+}
+
+#[test]
+fn signals_read_against_lanes_scopes_and_meters() {
+    for t in themes() {
         for signal in [t.accent, t.secondary, t.gold, t.danger] {
             readable(signal, t.scope, 3.);
             readable(signal, t.meter, 3.);
+        }
+        for signal in [t.accent, t.playhead, t.mute, t.secondary] {
+            for lane in t.lanes.into_iter().chain(t.piano_rows) {
+                readable(signal, lane, 3.);
+            }
         }
     }
 }

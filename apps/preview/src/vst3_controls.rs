@@ -1,4 +1,5 @@
 //! Reusable text fields and paged normalized VST3 parameter controls.
+use crate::ui_tokens::font;
 use crate::{plugin_manager::CatalogEntry, ui::Preview, vst3_model::Field};
 use gpui::{prelude::*, *};
 
@@ -36,7 +37,7 @@ pub fn field(this: &Preview, label: &str, id: Field, value: String, cx: &Context
             div()
                 .w(px(90.))
                 .flex_shrink_0()
-                .text_size(px(11.))
+                .text_size(px(font::SMALL))
                 .text_color(rgb(t.muted))
                 .child(label.to_owned()),
         )
@@ -53,7 +54,7 @@ pub fn field(this: &Preview, label: &str, id: Field, value: String, cx: &Context
                 .border_b_1()
                 .border_color(rgb(if active.is_some() { t.accent } else { t.border }))
                 .cursor(CursorStyle::IBeam)
-                .text_size(px(12.))
+                .text_size(px(font::BODY))
                 .child(div().truncate().child(text))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.start_vst3_field(id, value.clone());
@@ -76,7 +77,7 @@ pub fn parameters(this: &Preview, entry: &CatalogEntry, cx: &Context<Preview>) -
         .flex()
         .items_center()
         .gap_2()
-        .text_size(px(11.))
+        .text_size(px(font::SMALL))
         .child(format!(
             "Parameters · {} · page {}/{}",
             catalog.parameters.len(),
@@ -108,7 +109,7 @@ pub fn parameters(this: &Preview, entry: &CatalogEntry, cx: &Context<Preview>) -
             row = row.child(
                 div()
                     .flex_1()
-                    .text_size(px(11.))
+                    .text_size(px(font::SMALL))
                     .child(format!("{label}: {value:.5} · read-only")),
             );
         } else {
@@ -146,21 +147,19 @@ pub fn parameters(this: &Preview, entry: &CatalogEntry, cx: &Context<Preview>) -
         } else {
             "continuous".into()
         };
-        body = body
-            .child(row)
-            .child(
-                div()
-                    .text_size(px(10.))
-                    .text_color(rgb(t.muted))
-                    .child(format!(
-                        "{detail}{}",
-                        if parameter.can_automate {
-                            " · automatable"
-                        } else {
-                            ""
-                        }
-                    )),
-            );
+        body = body.child(row).child(
+            div()
+                .text_size(px(font::CAPTION))
+                .text_color(rgb(t.muted))
+                .child(format!(
+                    "{detail}{}",
+                    if parameter.can_automate {
+                        " · automatable"
+                    } else {
+                        ""
+                    }
+                )),
+        );
     }
 
     body

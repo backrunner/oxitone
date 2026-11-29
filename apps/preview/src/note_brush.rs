@@ -149,6 +149,7 @@ impl Preview {
                     start,
                     duration: self.piano.note_length,
                     velocity: 0.7,
+                    ..Default::default()
                 };
                 gesture.changes.push(NoteChange {
                     index: None,

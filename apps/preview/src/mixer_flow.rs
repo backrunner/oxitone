@@ -21,7 +21,7 @@ pub fn view(
         &strip.outputs
     };
     let shown = routes.len().min(3);
-    let tint = theme.track(strip.color_index);
+    let tint = this.strip_tint(strip);
     let mut graph = div().relative().mt_4().h(px(236.)).w_full().child(
         canvas(
             |_, _, _| {},

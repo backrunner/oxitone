@@ -1,24 +1,33 @@
 //! Meter/fader readouts: native canvas painting, no musical gestures or setters.
-use crate::{theme::Theme, ui::alpha};
+//! The fader scale (130 px for 66 dB) is shared with `mixer_edit::adjust`.
+use crate::{
+    theme::{mix, Theme},
+    ui::alpha,
+};
 use gpui::{prelude::*, *};
 
+const TRAVEL: f32 = 130.;
+fn scale(db: f32) -> f32 {
+    (1. - (db + 60.) / 66.).clamp(0., 1.) * TRAVEL
+}
+
 pub fn meter(level: f32, peak: f32, rms: f32, tint: u32, theme: Theme) -> impl IntoElement {
-    let scale = |db: f32| (1. - (db + 60.) / 66.).clamp(0., 1.) * 130.;
     let mut root = div()
         .relative()
         .w_full()
         .h(px(160.))
         .flex_shrink_0()
-        .rounded_md()
-        .bg(rgb(theme.scope))
+        .rounded(px(6.))
+        .bg(rgb(theme.inset))
         .border_1()
-        .border_color(alpha(theme.border, 0.55));
+        .border_color(alpha(theme.border, 0.8));
     for v in [0., -12., -24., -48.] {
         root = root.child(
             div()
                 .absolute()
                 .left(px(4.))
                 .top(px(14. + scale(v)))
+                .font(crate::theme::numeric_font(FontWeight::MEDIUM))
                 .text_size(px(8.))
                 .text_color(rgb(theme.muted))
                 .child(format!("{v:.0}")),
@@ -30,6 +39,7 @@ pub fn meter(level: f32, peak: f32, rms: f32, tint: u32, theme: Theme) -> impl I
             .top(px(2.))
             .right(px(5.))
             .text_size(px(7.))
+            .font_weight(FontWeight::SEMIBOLD)
             .text_color(rgb(theme.muted))
             .child("P  RMS"),
     )
@@ -46,15 +56,26 @@ pub fn meter(level: f32, peak: f32, rms: f32, tint: u32, theme: Theme) -> impl I
                         .corner_radii(px(round)),
                     );
                 };
+                let cap = 12. + scale(20. * level.max(1e-6).log10());
+                // Fader slot with the current level filled below the cap.
                 draw(window, 32., 17., 3., 132., rgb(theme.border), 1.5);
+                draw(
+                    window,
+                    32.,
+                    cap + 6.,
+                    3.,
+                    (149. - cap - 6.).max(0.),
+                    alpha(tint, 0.8),
+                    1.5,
+                );
                 for v in [6., 0., -12., -24., -36., -48., -60.] {
                     draw(
                         window,
-                        27.,
+                        26.,
                         17. + scale(v),
-                        13.,
+                        4.,
                         1.,
-                        alpha(theme.muted, 0.45),
+                        alpha(theme.muted, 0.5),
                         0.,
                     );
                 }
@@ -76,16 +97,29 @@ pub fn meter(level: f32, peak: f32, rms: f32, tint: u32, theme: Theme) -> impl I
                             145. - i as f32 * 4.,
                             6.,
                             3.,
-                            alpha(tone, if db >= tick { 1. } else { 0.12 }),
+                            alpha(tone, if db >= tick { 1. } else { 0.1 }),
                             0.6,
                         );
                     }
                 }
-                let y = 12. + scale(20. * level.max(1e-6).log10());
-                draw(window, 23., y + 2., 23., 13., alpha(theme.bg, 0.9), 3.);
-                draw(window, 22., y, 23., 13., rgb(theme.muted), 3.);
-                draw(window, 23., y + 1., 21., 10., rgb(theme.button_hover), 2.);
-                draw(window, 25., y + 6., 17., 1., rgb(tint), 0.);
+                // Fader cap: soft shadow, body and a tinted index line.
+                let body = if theme.dark {
+                    0xd3d7de
+                } else {
+                    mix(theme.text, 0xffffff, 0.15)
+                };
+                draw(window, 20., cap + 2., 27., 14., alpha(0x000000, 0.35), 4.);
+                draw(window, 20., cap, 27., 13., rgb(body), 4.);
+                draw(
+                    window,
+                    21.,
+                    cap + 1.,
+                    25.,
+                    5.,
+                    alpha(0xffffff, if theme.dark { 0.35 } else { 0.12 }),
+                    3.,
+                );
+                draw(window, 22., cap + 5.5, 23., 2., rgb(tint), 1.);
             },
         )
         .size_full(),
@@ -99,39 +133,18 @@ pub fn pan(value: f32, tint: u32, theme: Theme) -> impl IntoElement {
         .justify_center()
         .gap_2()
         .h(px(31.))
-        .child(
-            canvas(
-                |_, _, _| {},
-                move |at, _, window, _| {
-                    let center = at.origin + point(px(12.), px(12.));
-                    let mut arc = PathBuilder::stroke(px(2.));
-                    for i in 0..=32 {
-                        let angle = (-225. + i as f32 * 270. / 32.).to_radians();
-                        let p = center + point(px(angle.cos() * 9.), px(angle.sin() * 9.));
-                        if i == 0 {
-                            arc.move_to(p);
-                        } else {
-                            arc.line_to(p);
-                        }
-                    }
-                    if let Ok(path) = arc.build() {
-                        window.paint_path(path, rgb(theme.border));
-                    }
-                    let angle = (-90. + value * 135.).to_radians();
-                    let mut needle = PathBuilder::stroke(px(2.));
-                    needle.move_to(center + point(px(angle.cos() * 3.), px(angle.sin() * 3.)));
-                    needle.line_to(center + point(px(angle.cos() * 9.), px(angle.sin() * 9.)));
-                    if let Ok(path) = needle.build() {
-                        window.paint_path(path, rgb(tint));
-                    }
-                },
-            )
-            .size(px(24.)),
-        )
+        .child(crate::mixer_knob::knob(
+            (value + 1.) / 2.,
+            true,
+            rgb(tint),
+            theme,
+            24.,
+        ))
         .child(
             div()
-                .w(px(28.))
-                .text_size(px(9.))
+                .w(px(30.))
+                .font(crate::theme::numeric_font(FontWeight::MEDIUM))
+                .text_size(px(9.5))
                 .text_color(rgb(theme.muted))
                 .child(if value.abs() < 0.005 {
                     "C".into()

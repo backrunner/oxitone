@@ -136,7 +136,7 @@ pub fn text(
 ) {
     let run = TextRun {
         len: label.len(),
-        font: font("Helvetica Neue"),
+        font: font(crate::theme::UI_FONT),
         color: rgb(color).into(),
         background_color: None,
         underline: None,

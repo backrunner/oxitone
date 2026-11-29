@@ -1,4 +1,5 @@
 //! System directory discovery lists paths only. Selecting a bundle loads its factory on request.
+use crate::ui_tokens::font;
 use crate::{document_wire::DocumentOperation, ui::Preview, vst3_model::Command};
 use gpui::{prelude::*, *};
 
@@ -33,7 +34,7 @@ pub fn view(this: &Preview, cx: &Context<Preview>) -> Div {
     let Some(paths) = paths else {
         return body;
     };
-    body = body.child(div().text_size(px(11.)).text_color(rgb(this.theme.muted)).child(
+    body = body.child(div().text_size(px(font::SMALL)).text_color(rgb(this.theme.muted)).child(
         format!("{} bundles in user and system VST3 folders. Select one to fill its path, then discover its plugins.", paths.len()),
     ));
     let mut list = div()
@@ -58,10 +59,10 @@ pub fn view(this: &Preview, cx: &Context<Preview>) -> Div {
                 .flex_col()
                 .cursor_pointer()
                 .hover(move |s| s.bg(rgb(theme.panel)))
-                .child(div().text_size(px(12.)).truncate().child(name))
+                .child(div().text_size(px(font::BODY)).truncate().child(name))
                 .child(
                     div()
-                        .text_size(px(10.))
+                        .text_size(px(font::CAPTION))
                         .text_color(rgb(this.theme.muted))
                         .truncate()
                         .child(path.clone()),

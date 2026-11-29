@@ -18,6 +18,7 @@ pub struct Smoke {
     review: crate::capture_ui_review::Smoke,
     library: crate::capture_library::Smoke,
     controls: crate::capture_controls::Smoke,
+    inserts: crate::capture_inserts::Smoke,
     vst3: crate::capture_vst3::Smoke,
 }
 impl Smoke {
@@ -30,6 +31,7 @@ impl Smoke {
             && self.review.complete()
             && self.library.complete()
             && self.controls.complete()
+            && self.inserts.complete()
             && self.vst3.complete()
     }
     pub fn step(
@@ -80,6 +82,10 @@ impl Smoke {
             }
             self.controls.step(view, window, cx);
             if !self.controls.complete() {
+                return;
+            }
+            self.inserts.step(view, window, cx);
+            if !self.inserts.complete() {
                 return;
             }
             self.vst3.step(view, window, cx);
