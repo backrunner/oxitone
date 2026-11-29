@@ -18,6 +18,7 @@ import type { AutomationSource } from "../automation/source.js";
 import { ProjectAutomation } from "./automation.js";
 import { registerPattern } from "../patterns/registration.js";
 import { recordAutomation } from "./recording.js";
+import { automateParameter } from "./parameter-automation.js";
 import type { Pattern } from "../patterns/pattern.js";
 import { PatternClip } from "../arrangement/pattern-clip.js";
 import { ProjectTimeline } from "./timeline.js";
@@ -121,6 +122,11 @@ export class Project extends ProjectTimeline {
   /** Accept a recorded Project-beat take as editable Playlist automation clips. */
   recordAutomation(edit: import("@oxitone/protocol").AutomationRecordingEdit): this {
     recordAutomation(this, edit);
+    return this;
+  }
+  /** Create an editable Playlist automation clip for an insert's host parameter. */
+  automateParameter(edit: import("@oxitone/protocol").ParameterAutomationEdit): this {
+    automateParameter(this, edit);
     return this;
   }
   /** Add a frozen audio resource on a new Playlist track; runtime decoding remains native. */

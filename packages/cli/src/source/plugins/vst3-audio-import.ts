@@ -3,7 +3,7 @@ import { join, relative, resolve } from "node:path";
 import { cacheSample } from "@oxitone/native";
 import { ErrorCode, OxitoneError, type PluginCatalogEntry, type ProjectAudioImport } from "@oxitone/protocol";
 import type { ProjectEvaluation } from "../eval/project-evaluation.js";
-import { appendProjectEdit, restoreProject } from "../editing/project-edit-writer.js";
+import { appendProjectEdit, expectProject, restoreProject } from "../editing/project-edit-writer.js";
 
 /** Freeze a verified render into owned content-addressed assets before a source transaction. */
 export async function prepareVst3AudioImport(
@@ -60,5 +60,5 @@ export async function prepareVst3AudioImport(
   };
   const project = restoreProject(before);
   project.importAudio(edit);
-  return { files: appendProjectEdit(before, files, "importAudio", edit).files, expected: project.snapshot() };
+  return { files: appendProjectEdit(before, files, "importAudio", edit).files, expected: expectProject(project) };
 }

@@ -147,3 +147,45 @@ it("edits a unique playlist automation clip in clip-local time and rejects share
     await rm(root, { recursive: true, force: true });
   }
 });
+
+it("reduces repeated fine-grid drawing whose float beats are not exact wire rationals", async () => {
+  const root = await mkdtemp(join(tmpdir(), "oxitone-automation-fine-document-"));
+  let document: ProjectDocument | undefined;
+  try {
+    await mkdir(join(root, "node_modules/@oxitone"), { recursive: true });
+    await symlink(
+      fileURLToPath(new URL("../../core", import.meta.url)),
+      join(root, "node_modules/@oxitone/core"),
+      "dir",
+    );
+    const entry = join(root, "song.ts");
+    await writeFile(
+      entry,
+      "import { Project, createAutomationNamespace } from '@oxitone/core';\nconst project = new Project(); const a = createAutomationNamespace(); const first = project.addChannel(); first.automate('level', a.sine({ periodBeats: 4 })); export default project;\n",
+    );
+    document = await ProjectDocument.open({ entry });
+    expect(document.view.status, document.view.diagnostic?.message).toBe("ready");
+    // The GPUI Free snap sends k * (1 / 960); 23/960 is the stored rational but not the same double.
+    const start = 23 * (1 / 960),
+      end = start + 1;
+    for (const value of [0.2, 0.6]) {
+      const site = document.view.automationSites.find((item) => item.scope === "reference")!;
+      await document.editAutomationRange(
+        document.view.revision,
+        site.handle,
+        { start, end, points: [{ beat: 0, value }] },
+        site.lanes[0],
+      );
+    }
+    expect(document.frame!.snapshot.automation[0]!.source).toMatchObject({
+      kind: "replaceRange",
+      base: { kind: "wave" },
+      startBeat: { numerator: 23, denominator: 960 },
+      replacement: { points: [{ value: 0.6 }] },
+    });
+    expect(document.view.files.find((file) => file.path === entry)!.text.match(/replaceRange\(/g)).toHaveLength(1);
+  } finally {
+    document?.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});

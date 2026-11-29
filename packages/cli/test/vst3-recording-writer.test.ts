@@ -64,7 +64,7 @@ export default song();
         const candidate = writeVst3Recording(before, new Map([[entry, text]]), site, take);
         text = candidate.files.get(entry)!;
         const after = await evaluate(text);
-        assertArrangement(before.frame.snapshot, candidate.expected, after.frame.snapshot);
+        assertArrangement(before.frame.snapshot, candidate.expected, after);
         expect(after.frame.snapshot.tracks.length - before.frame.snapshot.tracks.length).toBe(2);
         expect(
           after.frame.snapshot.automationClips!.length - (before.frame.snapshot.automationClips?.length ?? 0),

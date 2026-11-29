@@ -1,6 +1,6 @@
 import ts from "typescript";
 import { AutomationSource } from "@oxitone/core";
-import { canonicalEncode, ErrorCode, OxitoneError, type AutomationRangeEdit } from "@oxitone/protocol";
+import { beatToWire, canonicalEncode, ErrorCode, OxitoneError, type AutomationRangeEdit } from "@oxitone/protocol";
 import { sourceHash, sourceProgram, expressionAt } from "../syntax/program.js";
 import { formatSourceExpression, reindentEmitted } from "../syntax/format.js";
 import { readLiteral, literal, hasComments } from "../syntax/literals.js";
@@ -40,9 +40,11 @@ export function writeAutomationRange(
       const previousRange = readLiteral(expression.arguments[0]!) as { start: number; end: number; fadeBeats?: number };
       const previousPoints = readLiteral(expression.arguments[1]!) as { beat: number; value: number }[];
       const previous = new AutomationSource(site.source.base).replaceRange(previousRange, previousPoints).toSpec();
+      // The same rule as AutomationSource.replaceRange: identical wire rationals, not float literals.
+      const same = (a: number, b: number) => canonicalEncode(beatToWire(a)) === canonicalEncode(beatToWire(b));
       if (
-        previousRange.start === range.start &&
-        previousRange.end === range.end &&
+        same(previousRange.start, range.start) &&
+        same(previousRange.end, range.end) &&
         canonicalEncode(previous) === canonicalEncode(site.source)
       ) {
         base = expression.expression.expression;

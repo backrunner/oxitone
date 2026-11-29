@@ -10,6 +10,7 @@ import {
   projectEditSchema,
   type ArrangementEdit,
   type ProjectEdit,
+  type ProjectSnapshot,
   type RegisterPluginOptions,
   type RegisterVst3Options,
 } from "@oxitone/protocol";
@@ -17,6 +18,31 @@ import type { ProjectEvaluation } from "../eval/project-evaluation.js";
 import { formatSourceExpression, reindentEmitted } from "../syntax/format.js";
 import { hasComments, readLiteral } from "../syntax/literals.js";
 import { expressionAt, sourceHash, sourceProgram } from "../syntax/program.js";
+
+export type BuilderOrder = ProjectEvaluation["arrangementOrder"];
+/** A candidate's canonical snapshot plus the builder order its re-evaluated source must reproduce. */
+export interface ExpectedProject {
+  snapshot: ProjectSnapshot;
+  order: BuilderOrder;
+}
+/** Mirrors the evaluation worker's projection; canonical snapshots sort IDs, builders keep creation order. */
+export function expectProject(project: Project): ExpectedProject {
+  const ids = (items: readonly { id: string }[]) => items.map((item) => item.id);
+  return {
+    snapshot: project.snapshot(),
+    order: {
+      patterns: ids(project.patterns),
+      tracks: ids(project.tracks),
+      channels: ids(project.channels),
+      mixerChannels: ids(project.mixerChannels),
+      samples: ids(project.samples),
+      automation: ids(project.automationLanes),
+      patternClips: ids(project.tracks.flatMap((track) => track.clips)),
+      sampleClips: ids(project.sampleClips),
+      automationClips: ids(project.automationClips),
+    },
+  };
+}
 
 /** Restore authoring order, which can differ from the canonical snapshot's ID order. */
 export function restoreProject(before: ProjectEvaluation): Project {
@@ -152,7 +178,8 @@ export function writeProjectEdit(before: ProjectEvaluation, files: ReadonlyMap<s
   const project = restoreProject(before);
   const original = project.snapshot();
   project.configure(edit);
-  const expected = project.snapshot();
-  if (canonicalEncode({ ...original, revision: 0 }) === canonicalEncode({ ...expected, revision: 0 })) return undefined;
+  const expected = expectProject(project);
+  if (canonicalEncode({ ...original, revision: 0 }) === canonicalEncode({ ...expected.snapshot, revision: 0 }))
+    return undefined;
   return { files: appendProjectEdit(before, files, "configure", edit).files, expected };
 }

@@ -172,7 +172,7 @@ export class DocumentVst3Recording {
         try {
           await this.owner.transact(task.before, candidate.files, (evaluated) => {
             if (task.cancelled || this.task !== task) throw conflict("Recording acceptance was cancelled");
-            assertArrangement(task.before.frame.snapshot, candidate.expected, evaluated.frame.snapshot);
+            assertArrangement(task.before.frame.snapshot, candidate.expected, evaluated);
           });
         } finally {
           this.applying = false;

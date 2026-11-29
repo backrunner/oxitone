@@ -6,42 +6,50 @@ import {
   type ProjectSnapshot,
 } from "@oxitone/protocol";
 import type { ProjectEvaluation } from "../eval/project-evaluation.js";
-import { appendProjectEdit, restoreProject } from "./project-edit-writer.js";
+import { appendProjectEdit, expectProject, restoreProject, type ExpectedProject } from "./project-edit-writer.js";
 
 /** Patch the captured final Project value, never an inferred identifier or source ordinal. */
 export function writeArrangement(before: ProjectEvaluation, files: ReadonlyMap<string, string>, edit: ArrangementEdit) {
   const project = restoreProject(before);
   const original = project.snapshot();
   project.arrange(edit);
-  const expected = project.snapshot();
-  if (canonicalEncode({ ...original, revision: 0 }) === canonicalEncode({ ...expected, revision: 0 })) return undefined;
+  const expected = expectProject(project);
+  if (canonicalEncode({ ...original, revision: 0 }) === canonicalEncode({ ...expected.snapshot, revision: 0 }))
+    return undefined;
   return { files: appendProjectEdit(before, files, "arrange", edit).files, expected };
 }
 
+const ALLOCATED = [
+  "tracks",
+  "samples",
+  "channels",
+  "automation",
+  "patternClips",
+  "sampleClips",
+  "automationClips",
+] as const;
+
 /** Newly allocated identities may differ on restore; every existing entity and all music must match. */
-export function assertArrangement(before: ProjectSnapshot, expected: ProjectSnapshot, actual: ProjectSnapshot): void {
+export function assertArrangement(
+  before: ProjectSnapshot,
+  expected: ExpectedProject,
+  actual: Pick<ProjectEvaluation, "frame" | "arrangementOrder">,
+): void {
+  const result = actual.frame.snapshot;
   const aliases = new Map<string, string>();
-  for (const key of [
-    "tracks",
-    "samples",
-    "channels",
-    "automation",
-    "patternClips",
-    "sampleClips",
-    "automationClips",
-  ] as const) {
+  for (const key of ALLOCATED) {
+    // Both builders run the same edit after the same existing entities, so new identities correspond
+    // by creation order. Canonical snapshots sort generated IDs, whose order is unrelated across builders.
     const old = new Set((before[key] ?? []).map((item) => item.id));
-    const a = (expected[key] ?? []).filter((item) => !old.has(item.id));
-    const b = (actual[key] ?? []).filter((item) => !old.has(item.id));
+    const a = expected.order[key].filter((id) => !old.has(id));
+    const b = actual.arrangementOrder[key].filter((id) => !old.has(id));
     if (a.length !== b.length) fail();
-    a.forEach((item, i) => {
-      aliases.set(item.id, b[i]!.id);
-      if ("instrument" in item && "instrument" in b[i]!) {
-        const other = b[i] as typeof item;
-        if (item.instrument.instanceId && other.instrument.instanceId)
-          aliases.set(item.instrument.instanceId, other.instrument.instanceId);
-      }
-    });
+    a.forEach((id, i) => aliases.set(id, b[i]!));
+  }
+  for (const channel of expected.snapshot.channels) {
+    const other = result.channels.find((item) => item.id === aliases.get(channel.id));
+    if (other && channel.instrument.instanceId && other.instrument.instanceId)
+      aliases.set(channel.instrument.instanceId, other.instrument.instanceId);
   }
   const instances = (snapshot: ProjectSnapshot) => [
     ...snapshot.channels.flatMap((c) => [c.instrument, ...(c.effectChain ?? [])]),
@@ -49,8 +57,8 @@ export function assertArrangement(before: ProjectSnapshot, expected: ProjectSnap
   ];
   const oldInstances = new Set(instances(before).map((ref) => ref.instanceId));
   for (const key of ["channels", "mixerChannels"] as const) {
-    for (const owner of expected[key]) {
-      const other = actual[key].find((item) => item.id === (aliases.get(owner.id) ?? owner.id));
+    for (const owner of expected.snapshot[key]) {
+      const other = result[key].find((item) => item.id === (aliases.get(owner.id) ?? owner.id));
       if (!other) fail();
       const refs = (item: typeof owner) =>
         "instrument" in item ? [item.instrument, ...(item.effectChain ?? [])] : (item.inserts ?? []);
@@ -64,21 +72,12 @@ export function assertArrangement(before: ProjectSnapshot, expected: ProjectSnap
       });
     }
   }
-  const translated = JSON.parse(JSON.stringify(expected), (_key, value: unknown) =>
+  const translated = JSON.parse(JSON.stringify(expected.snapshot), (_key, value: unknown) =>
     typeof value === "string" ? (aliases.get(value) ?? value) : value,
   ) as ProjectSnapshot;
-  translated.revision = actual.revision;
-  for (const key of [
-    "tracks",
-    "samples",
-    "channels",
-    "automation",
-    "patternClips",
-    "sampleClips",
-    "automationClips",
-  ] as const)
-    translated[key]?.sort((a, b) => a.id.localeCompare(b.id));
-  if (canonicalEncode(translated) !== canonicalEncode(actual)) fail();
+  translated.revision = result.revision;
+  for (const key of ALLOCATED) translated[key]?.sort((a, b) => a.id.localeCompare(b.id));
+  if (canonicalEncode(translated) !== canonicalEncode(result)) fail();
 }
 function fail(): never {
   throw new OxitoneError(ErrorCode.EditScopeConflict, "Project transaction changed data outside the requested edit");

@@ -3,7 +3,7 @@ import { basename, join, relative, resolve } from "node:path";
 import { cacheSample } from "@oxitone/native";
 import { ErrorCode, OxitoneError, sampleDropSchema, type SampleDrop, type SampleUse } from "@oxitone/protocol";
 import type { ProjectEvaluation } from "../eval/project-evaluation.js";
-import { appendProjectEdit, restoreProject } from "./project-edit-writer.js";
+import { appendProjectEdit, expectProject, restoreProject } from "./project-edit-writer.js";
 
 /** Decode with Rust, freeze an owned asset, then stage one reversible source edit. */
 export async function prepareSampleDrop(
@@ -51,5 +51,5 @@ export async function prepareSampleDrop(
   const edit: SampleUse = { sample, destination: drop.destination };
   const project = restoreProject(before);
   project.useSample(edit);
-  return { files: appendProjectEdit(before, files, "useSample", edit).files, expected: project.snapshot() };
+  return { files: appendProjectEdit(before, files, "useSample", edit).files, expected: expectProject(project) };
 }

@@ -4,6 +4,7 @@ import {
   ErrorCode,
   OxitoneError,
   type AutomationSourceSpec,
+  type BeatWire,
   type Curve,
   type CurveKind,
 } from "@oxitone/protocol";
@@ -57,19 +58,23 @@ export class AutomationSource {
     checkBeat(fade, "range.fadeBeats");
     if (fade > (range.end - range.start) / 2)
       fail("AutomationRange", "fade must fit within both ends of the interval", "range.fadeBeats");
+    const startBeat = beatToWire(range.start),
+      endBeat = beatToWire(range.end);
+    // Compare exact wire rationals: a non-dyadic grid beat need not survive numerator/denominator division.
+    const same = (a: BeatWire, b: BeatWire) => a.numerator === b.numerator && a.denominator === b.denominator;
     const base =
       fade === 0 &&
       this.spec.kind === "replaceRange" &&
-      this.spec.startBeat.numerator / this.spec.startBeat.denominator === range.start &&
-      this.spec.endBeat.numerator / this.spec.endBeat.denominator === range.end
+      same(this.spec.startBeat, startBeat) &&
+      same(this.spec.endBeat, endBeat)
         ? this.spec.base
         : this.spec;
     return new AutomationSource({
       kind: "replaceRange",
       base,
       replacement: replacement.toSpec(),
-      startBeat: beatToWire(range.start),
-      endBeat: beatToWire(range.end),
+      startBeat,
+      endBeat,
       ...(fade ? { fadeBeats: beatToWire(fade) } : {}),
     });
   }

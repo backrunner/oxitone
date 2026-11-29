@@ -1,4 +1,4 @@
-import type { DocumentRequest, PreviewFrame } from "@oxitone/protocol";
+import type { PreviewFrame } from "@oxitone/protocol";
 import { ProjectDocument } from "../source/document/project-document.js";
 import { DocumentDispatcher } from "../source/document/document-dispatch.js";
 import { watchProjectDocument } from "../source/document/document-watch.js";
@@ -54,7 +54,8 @@ export class DawRunner {
     // Reverse requests ride correlated native replies. Presentation events never count as command responses.
     this.poll = setInterval(() => this.send({ protocolVersion: "1.0", type: "query" }), 50);
   }
-  receive(requests: readonly DocumentRequest[]): void {
+  /** Raw reverse requests: the dispatcher validates each one and rejects malformed commands by correlation. */
+  receive(requests: readonly unknown[]): void {
     if (this.closed) return;
     for (const request of requests)
       void Promise.resolve()

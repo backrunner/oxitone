@@ -211,4 +211,5 @@ export * from "./document/configuration-source.js";
 export { vst3TransportSchema, type Vst3Transport } from "./plugins/vst3-transport.js";
 export * from "./plugins/vst3-buses.js";
 export * from "./authoring/automation-recording.js";
+export * from "./authoring/parameter-automation.js";
 export * from "./document/vst3-recording.js";

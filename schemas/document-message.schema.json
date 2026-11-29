@@ -19,6 +19,10 @@
               "type": "string",
               "minLength": 1
             },
+            "entry": {
+              "type": "string",
+              "minLength": 1
+            },
             "arrangementOrder": {
               "type": "object",
               "properties": {

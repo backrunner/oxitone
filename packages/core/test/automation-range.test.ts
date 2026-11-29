@@ -70,6 +70,13 @@ it("matches shared golden sources, reduces repeated hard edits, and retains fade
   let edited = base;
   for (let i = 0; i < 300; i++) edited = edited.replaceRange({ start: 2, end: 4 }, a.constant(i % 2));
   expect(edited.toSpec()).toMatchObject({ kind: "replaceRange", base: base.toSpec() });
+  // A 1/960 grid beat such as 23 * (1 / 960) is stored as 23/960, whose quotient differs by one ulp.
+  const free = 23 * (1 / 960);
+  expect(free).not.toBe(23 / 960);
+  const fine = base
+    .replaceRange({ start: free, end: free + 1 }, a.constant(0.1))
+    .replaceRange({ start: free, end: free + 1 }, a.constant(0.9));
+  expect(fine.toSpec()).toMatchObject({ kind: "replaceRange", base: base.toSpec(), replacement: { value: 0.9 } });
   expect(edited.replaceRange({ start: 2, end: 4, fadeBeats: 0.5 }, replacement).toSpec()).toMatchObject({
     base: edited.toSpec(),
   });

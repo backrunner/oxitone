@@ -6,8 +6,9 @@ import { connect, type Socket } from "node:net";
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
-import { previewResponseSchema, type PreviewFrame, type DocumentRequest } from "@oxitone/protocol";
+import type { PreviewFrame } from "@oxitone/protocol";
 import { FrameDecoder, encodeFrame } from "./framing.js";
+import { parsePreviewResponse } from "./response.js";
 import { PreviewRunner, type RunnerOptions } from "./runner.js";
 import { DawRunner } from "./daw-runner.js";
 import { PreviewVst3Client } from "./vst3-client.js";
@@ -101,7 +102,7 @@ export class PreviewConnection {
   constructor(
     private readonly socket: Socket,
     private readonly rejected: (revision: string) => void = () => {},
-    private readonly documentRequests: (requests: readonly DocumentRequest[]) => void = () => {},
+    private readonly documentRequests: (requests: readonly unknown[]) => void = () => {},
     private readonly requireDocumentProtocol = false,
   ) {
     socket.on("end", () => this.close());
@@ -109,12 +110,11 @@ export class PreviewConnection {
     socket.on("data", (chunk: Buffer) => {
       try {
         for (const value of this.decoder.push(chunk)) {
-          const response = previewResponseSchema.parse(value);
+          const { response, documentRequests } = parsePreviewResponse(value);
           if (this.requireDocumentProtocol && response.type === "state" && response.documentProtocolVersion !== "2.0") {
             throw new Error("DAW requires a viewer supporting document protocol 2.0; rebuild oxitone-preview");
           }
-          if ("documentRequests" in response && response.documentRequests?.length)
-            this.documentRequests(response.documentRequests);
+          if (documentRequests.length) this.documentRequests(documentRequests);
           if (response.type === "rejected") {
             console.error(`[${response.code}] ${response.message}`);
             if (this.inFlight?.type === "snapshot") this.rejected(this.inFlight.snapshot.revision);

@@ -2284,6 +2284,139 @@
                     "properties": {
                       "kind": {
                         "type": "string",
+                        "const": "automateParameter"
+                      },
+                      "edit": {
+                        "type": "object",
+                        "properties": {
+                          "target": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "channelInsert"
+                                  },
+                                  "index": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "slot": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "pluginId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 512
+                                  },
+                                  "pluginVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "index",
+                                  "slot",
+                                  "pluginId",
+                                  "pluginVersion"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "busInsert"
+                                  },
+                                  "index": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "slot": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "pluginId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 512
+                                  },
+                                  "pluginVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "index",
+                                  "slot",
+                                  "pluginId",
+                                  "pluginVersion"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "scope": {
+                            "type": "string",
+                            "const": "effectHost"
+                          },
+                          "parameter": {
+                            "type": "string",
+                            "const": "mix"
+                          },
+                          "value": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "startBeat": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "durationBeats": {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          "trackName": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 256
+                          }
+                        },
+                        "required": [
+                          "target",
+                          "scope",
+                          "parameter",
+                          "value",
+                          "startBeat",
+                          "durationBeats",
+                          "trackName"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "edit"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
                         "const": "assignPlugin"
                       },
                       "plugin": {
@@ -6058,6 +6191,139 @@
                             "additionalProperties": false
                           }
                         ]
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "edit"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "automateParameter"
+                      },
+                      "edit": {
+                        "type": "object",
+                        "properties": {
+                          "target": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "channelInsert"
+                                  },
+                                  "index": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "slot": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "pluginId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 512
+                                  },
+                                  "pluginVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "index",
+                                  "slot",
+                                  "pluginId",
+                                  "pluginVersion"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "busInsert"
+                                  },
+                                  "index": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "slot": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "pluginId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 512
+                                  },
+                                  "pluginVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "index",
+                                  "slot",
+                                  "pluginId",
+                                  "pluginVersion"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "scope": {
+                            "type": "string",
+                            "const": "effectHost"
+                          },
+                          "parameter": {
+                            "type": "string",
+                            "const": "mix"
+                          },
+                          "value": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "startBeat": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "durationBeats": {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          "trackName": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 256
+                          }
+                        },
+                        "required": [
+                          "target",
+                          "scope",
+                          "parameter",
+                          "value",
+                          "startBeat",
+                          "durationBeats",
+                          "trackName"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [

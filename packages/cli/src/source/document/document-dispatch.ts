@@ -9,6 +9,13 @@ import type { ProjectDocument } from "./project-document.js";
 import { DocumentRequestHistory } from "./document-request-history.js";
 
 type Response = Extract<DocumentMessage, { type: "response" }>;
+function correlationOf(input: unknown): Pick<DocumentRequest, "sessionId" | "requestId"> | undefined {
+  if (typeof input !== "object" || input === null) return undefined;
+  const { sessionId, requestId } = input as Record<string, unknown>;
+  const valid = (value: unknown): value is string =>
+    typeof value === "string" && value.length > 0 && value.length <= 256;
+  return valid(sessionId) && valid(requestId) ? { sessionId, requestId } : undefined;
+}
 /** Ordered commit queue with request identity independent of document events or native snapshot acknowledgements. */
 export class DocumentDispatcher {
   private queue: Promise<unknown> = Promise.resolve();
@@ -17,7 +24,22 @@ export class DocumentDispatcher {
   private readonly requests = new DocumentRequestHistory();
   constructor(private readonly document: ProjectDocument) {}
   submit(input: unknown): Promise<Response> {
-    const request = documentRequestSchema.parse(input);
+    const parsed = documentRequestSchema.safeParse(input);
+    if (!parsed.success) {
+      // A correlatable malformed command still settles that client's pending request; it never executes.
+      const correlation = correlationOf(input);
+      if (!correlation) throw parsed.error;
+      const version = (input as { documentProtocolVersion?: unknown }).documentProtocolVersion;
+      const issue = parsed.error.issues[0];
+      return Promise.resolve(
+        this.reject(
+          correlation,
+          version === "2.0" ? ErrorCode.InvalidProject : ErrorCode.ProtocolVersionUnsupported,
+          `invalid document request${issue ? ` at ${issue.path.join(".") || "request"}: ${issue.message}` : ""}`,
+        ),
+      );
+    }
+    const request = parsed.data;
     const fingerprint = this.requests.fingerprint(request);
     const previous = this.requests.get(request.requestId);
     if (previous)
@@ -71,7 +93,7 @@ export class DocumentDispatcher {
     if (!cancel) this.queue = result;
     return result;
   }
-  private reject(request: DocumentRequest, code: string, message: string): Response {
+  private reject(request: Pick<DocumentRequest, "sessionId" | "requestId">, code: string, message: string): Response {
     return {
       documentProtocolVersion: "2.0",
       type: "response",
@@ -94,6 +116,9 @@ export class DocumentDispatcher {
         break;
       case "project":
         await this.document.configure(revision, operation.edit);
+        break;
+      case "automateParameter":
+        await this.document.automateParameter(revision, operation.edit);
         break;
       case "assignPlugin":
         await this.document.assignPlugin(revision, operation);

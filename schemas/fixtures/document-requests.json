@@ -1,0 +1,1043 @@
+{
+  "description": "One DocumentRequest per operation shape emitted by the GPUI viewer (apps/preview document_wire.rs serde). f64 fields keep a fraction so a Rust Deserialize/Serialize round trip is value-identical.",
+  "requests": [
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/1",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "sampleDrop",
+        "drop": {
+          "source": {
+            "kind": "file",
+            "path": "/music/kick.wav"
+          },
+          "destination": {
+            "kind": "arrangement",
+            "track": 1,
+            "startBeat": 2.5
+          }
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/2",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "sampleDrop",
+        "drop": {
+          "source": {
+            "kind": "project",
+            "index": 0
+          },
+          "destination": {
+            "kind": "arrangement",
+            "startBeat": 0.0
+          }
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/3",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "sampleDrop",
+        "drop": {
+          "source": {
+            "kind": "file",
+            "path": "/music/ir.wav"
+          },
+          "destination": {
+            "kind": "plugin",
+            "owner": "bus",
+            "index": 1,
+            "slot": 0,
+            "resource": "impulse"
+          }
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/4",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "vst3",
+        "command": {
+          "kind": "scan"
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/5",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "vst3",
+        "command": {
+          "kind": "add",
+          "source": {
+            "bundlePath": "/Library/Audio/Plug-Ins/VST3/Synth.vst3",
+            "classId": "0123456789ABCDEF0123456789ABCDEF"
+          }
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/6",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "vst3",
+        "command": {
+          "kind": "addBundle",
+          "bundlePath": "/Library/Audio/Plug-Ins/VST3/Synth.vst3"
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/7",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "vst3",
+        "command": {
+          "kind": "remove",
+          "plugin": "vst3:synth"
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/8",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "vst3",
+        "command": {
+          "kind": "edit",
+          "plugin": "vst3:synth",
+          "parameters": {
+            "0": 0.25,
+            "9": 1.0
+          }
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/9",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "vst3",
+        "command": {
+          "kind": "controlInstance",
+          "site": "site-a",
+          "usage": "usage-a",
+          "action": "openEditor"
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/10",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "vst3",
+        "command": {
+          "kind": "captureInstance",
+          "site": "site-a"
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/11",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "vst3",
+        "command": {
+          "kind": "startRecording",
+          "site": "site-a",
+          "mode": "touch",
+          "parameterIds": [
+            0,
+            9
+          ]
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/12",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "vst3",
+        "command": {
+          "kind": "stopRecording",
+          "recordingId": "recording-a"
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/13",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "vst3",
+        "command": {
+          "kind": "cancelRecording",
+          "recordingId": "recording-a"
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/14",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "vst3",
+        "command": {
+          "kind": "render",
+          "plugin": "vst3:synth",
+          "options": {
+            "path": "/tmp/render.wav",
+            "frames": 48000,
+            "tailFrames": 0,
+            "sampleRate": 48000,
+            "blockSize": 128,
+            "tempo": 120.0,
+            "timeSignature": [
+              4,
+              4
+            ],
+            "parameters": {},
+            "events": []
+          }
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/15",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "vst3",
+        "command": {
+          "kind": "cancel"
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/16",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "vst3",
+        "command": {
+          "kind": "loadPreset",
+          "path": "/music/synth.vstpreset"
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/17",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "vst3",
+        "command": {
+          "kind": "savePreset",
+          "plugin": "vst3:synth",
+          "path": "/music/synth.vstpreset",
+          "parameters": {
+            "0": 0.5
+          }
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/18",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "vst3",
+        "command": {
+          "kind": "attachRender",
+          "plugin": "vst3:synth",
+          "name": "Synth render",
+          "startBeat": 4.0
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/19",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "assignPlugin",
+        "plugin": "builtin:oxitone.delay",
+        "owner": "chn_1",
+        "target": "channelInsert",
+        "instance": "ins_1"
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/20",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "assignPlugin",
+        "plugin": "builtin:oxitone.sampler",
+        "owner": "chn_1",
+        "target": "instrument"
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/21",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "project",
+        "edit": {
+          "kind": "channel",
+          "index": 0,
+          "values": {
+            "level": 2.0
+          }
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/22",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "project",
+        "edit": {
+          "kind": "bus",
+          "index": 0,
+          "values": {
+            "pan": -1.0
+          }
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/23",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "project",
+        "edit": {
+          "kind": "track",
+          "index": 1,
+          "solo": true
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/24",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "project",
+        "edit": {
+          "kind": "tempo",
+          "bpm": 128.5
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/25",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "project",
+        "edit": {
+          "kind": "effectOrder",
+          "owner": "bus",
+          "index": 0,
+          "order": [
+            1,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/26",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "project",
+        "edit": {
+          "kind": "effect",
+          "owner": "channel",
+          "index": 2,
+          "slot": 0
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/56",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "automateParameter",
+        "edit": {
+          "target": {
+            "kind": "busInsert",
+            "index": 1,
+            "slot": 0,
+            "pluginId": "oxitone.delay",
+            "pluginVersion": "1.0.0"
+          },
+          "scope": "effectHost",
+          "parameter": "mix",
+          "value": 0.35,
+          "startBeat": 0.5,
+          "durationBeats": 15.5,
+          "trackName": "Delay mix"
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/27",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "arrangement",
+        "edit": {
+          "action": "place",
+          "kind": "sample",
+          "resource": 0,
+          "track": 1,
+          "startBeat": 0.25,
+          "durationBeats": 3.5
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/28",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "arrangement",
+        "edit": {
+          "action": "move",
+          "kind": "pattern",
+          "resource": 0,
+          "clip": 2,
+          "track": 0,
+          "startBeat": 8.0
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/29",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "arrangement",
+        "edit": {
+          "action": "duplicate",
+          "kind": "automation",
+          "resource": 0,
+          "clip": 0,
+          "track": 2,
+          "startBeat": 12.0
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/30",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "arrangement",
+        "edit": {
+          "action": "resize",
+          "kind": "pattern",
+          "resource": 0,
+          "clip": 1,
+          "durationBeats": 0.0010416666666666667
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/31",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "arrangement",
+        "edit": {
+          "action": "fitSample",
+          "kind": "sample",
+          "resource": 0,
+          "clip": 0,
+          "durationBeats": 6.0
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/32",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "arrangement",
+        "edit": {
+          "action": "batch",
+          "edits": [
+            {
+              "action": "remove",
+              "kind": "sample",
+              "resource": 0,
+              "clip": 0
+            },
+            {
+              "action": "enable",
+              "kind": "pattern",
+              "resource": 1,
+              "clip": 3,
+              "enabled": false
+            },
+            {
+              "action": "duplicate",
+              "kind": "pattern",
+              "resource": 1,
+              "clip": 3,
+              "track": 0,
+              "startBeat": 16.0
+            },
+            {
+              "action": "move",
+              "kind": "automation",
+              "resource": 0,
+              "clip": 1,
+              "track": 1,
+              "startBeat": 0.0
+            },
+            {
+              "action": "resize",
+              "kind": "automation",
+              "resource": 0,
+              "clip": 1,
+              "durationBeats": 2.25
+            },
+            {
+              "action": "fitSample",
+              "kind": "sample",
+              "resource": 0,
+              "clip": 1,
+              "durationBeats": 1.5
+            },
+            {
+              "action": "place",
+              "kind": "pattern",
+              "resource": 1,
+              "track": 0,
+              "startBeat": 20.0,
+              "durationBeats": 4.0
+            },
+            {
+              "action": "paste",
+              "kind": "pattern",
+              "resource": 1,
+              "track": 0,
+              "startBeat": 24.0,
+              "settings": {
+                "startBeat": {
+                  "numerator": 4,
+                  "denominator": 1
+                },
+                "lastBeat": {
+                  "numerator": 31,
+                  "denominator": 4
+                },
+                "transpose": -2,
+                "velocityScale": 0.8,
+                "probability": 1.0,
+                "enabled": true
+              },
+              "channels": [
+                0,
+                1
+              ]
+            },
+            {
+              "action": "paste",
+              "kind": "sample",
+              "resource": 0,
+              "track": 1,
+              "startBeat": 2.0,
+              "settings": {
+                "startBeat": {
+                  "numerator": 1,
+                  "denominator": 2
+                },
+                "durationBeats": {
+                  "numerator": 3,
+                  "denominator": 1
+                },
+                "gain": 0.9,
+                "pan": -0.25,
+                "rate": 1.5,
+                "loop": {
+                  "lengthBeats": {
+                    "numerator": 1,
+                    "denominator": 1
+                  },
+                  "count": 2
+                },
+                "tempoSync": "stretch",
+                "stretchAlgorithm": "rubberband",
+                "enabled": false
+              },
+              "channels": []
+            },
+            {
+              "action": "paste",
+              "kind": "automation",
+              "resource": 0,
+              "track": 1,
+              "startBeat": 4.0,
+              "settings": {
+                "startBeat": {
+                  "numerator": 0,
+                  "denominator": 1
+                },
+                "durationBeats": {
+                  "numerator": 4,
+                  "denominator": 1
+                }
+              },
+              "channels": [
+                1
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/33",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "effectOrder",
+        "site": "site-b",
+        "owner": "chn_1",
+        "order": [
+          "ins_2",
+          "ins_1"
+        ]
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/34",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "planMaterializeRack",
+        "site": "site-b",
+        "owner": "chn_1"
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/35",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "configuration",
+        "site": "site-c",
+        "usage": "usage-c",
+        "edit": {
+          "kind": "parameters",
+          "values": {
+            "cutoff": 1200.0,
+            "resonance": 0.3
+          }
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/36",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "configuration",
+        "site": "site-c",
+        "edit": {
+          "kind": "host",
+          "values": {
+            "mix": 0.5
+          }
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/37",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "configuration",
+        "site": "site-c",
+        "edit": {
+          "kind": "host",
+          "values": {
+            "bypass": true
+          }
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/38",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "automationRange",
+        "site": "site-d",
+        "lane": "aut_1",
+        "edit": {
+          "start": 0.0239583333333333,
+          "end": 1.0239583333333333,
+          "points": [
+            {
+              "beat": 0.0,
+              "value": 0.2,
+              "curve": {
+                "kind": "linear"
+              }
+            },
+            {
+              "beat": 0.5,
+              "value": 1.0,
+              "curve": {
+                "kind": "bezier",
+                "out": [
+                  0.25,
+                  0.4
+                ],
+                "in": [
+                  0.75,
+                  0.9
+                ]
+              }
+            },
+            {
+              "beat": 0.75,
+              "value": 0.0,
+              "curve": {
+                "kind": "step"
+              }
+            },
+            {
+              "beat": 1.0,
+              "value": 0.5,
+              "curve": {
+                "kind": "smooth"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/39",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "notes",
+        "site": "site-e",
+        "placement": "pcl_1",
+        "edits": [
+          {
+            "select": {
+              "segment": 1,
+              "note": {
+                "degree": 2
+              }
+            },
+            "expect": {
+              "pitch": 64,
+              "start": 0.0,
+              "duration": 1.0,
+              "velocity": 0.7
+            },
+            "set": {
+              "pitch": 65,
+              "start": 0.25,
+              "duration": 1.0,
+              "velocity": 0.7
+            }
+          },
+          {
+            "select": {
+              "iteration": 1,
+              "note": {
+                "step": 3
+              }
+            },
+            "expect": {
+              "pitch": 60,
+              "start": 1.0,
+              "duration": 0.5,
+              "velocity": 0.5
+            },
+            "remove": true
+          },
+          {
+            "select": {
+              "at": {
+                "start": 2.0,
+                "pitch": 67
+              },
+              "occurrence": 1
+            },
+            "expect": {
+              "pitch": 67,
+              "start": 2.0,
+              "duration": 1.0,
+              "velocity": 0.9
+            },
+            "set": {
+              "pitch": 67,
+              "start": 2.0,
+              "duration": 1.0,
+              "velocity": 0.35
+            }
+          },
+          {
+            "insert": {
+              "pitch": 72,
+              "start": 3.0,
+              "duration": 0.25,
+              "velocity": 0.7
+            }
+          }
+        ]
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/40",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "planMaterialize",
+        "site": "site-e",
+        "edits": [
+          {
+            "select": {
+              "inserted": 0
+            },
+            "expect": {
+              "pitch": 72,
+              "start": 3.0,
+              "duration": 0.25,
+              "velocity": 0.7
+            },
+            "set": {
+              "pitch": 72,
+              "start": 3.0,
+              "duration": 0.5,
+              "velocity": 0.7
+            }
+          }
+        ]
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/41",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "confirmMaterialize",
+        "planId": "plan-a"
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/42",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "cancelMaterialize",
+        "planId": "plan-a"
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/43",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "resolveConflict",
+        "fileName": "/music/song.ts",
+        "diskHash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "resolution": "merge"
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/44",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "code",
+        "fileName": "/music/song.ts",
+        "text": "export default 1;\n"
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/45",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "createFile",
+        "fileName": "parts/bass.ts",
+        "text": ""
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/46",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "undo"
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/47",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "redo"
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/48",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "save"
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/49",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "query"
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/50",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "refreshPlugins"
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/51",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "verifyPlugin",
+        "plugin": "npm:acme-synth"
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/52",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "installPlugin",
+        "packageName": "@acme/synth",
+        "version": "1.2.3"
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/53",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "upgradePlugin",
+        "packageName": "@acme/synth"
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/54",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "uninstallPlugin",
+        "packageName": "@acme/synth"
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/55",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "repairPlugin",
+        "packageName": "@acme/synth"
+      }
+    }
+  ]
+}

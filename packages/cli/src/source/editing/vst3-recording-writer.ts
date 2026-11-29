@@ -1,7 +1,7 @@
 import type { Vst3AutomationTake } from "@oxitone/core";
 import { ErrorCode, OxitoneError, type AutomationRecordingEdit } from "@oxitone/protocol";
 import type { EvaluatedConfigurationSite, ProjectEvaluation } from "../eval/project-evaluation.js";
-import { restoreProject } from "./project-edit-writer.js";
+import { expectProject, restoreProject } from "./project-edit-writer.js";
 import { recordingExpression } from "./recording-expression.js";
 
 /** A single transaction adds editable recording sources; execution IDs never enter source. */
@@ -39,5 +39,5 @@ export function writeVst3Recording(
   };
   const project = restoreProject(before);
   project.recordAutomation(edit);
-  return { files: recordingExpression(before, files, project, edit.target), expected: project.snapshot() };
+  return { files: recordingExpression(before, files, project, edit.target), expected: expectProject(project) };
 }

@@ -7,7 +7,7 @@ import {
 } from "@oxitone/protocol";
 import type { ProjectEvaluation } from "../eval/project-evaluation.js";
 import type { ProjectPluginCatalog } from "./project-plugins.js";
-import { appendProjectEdit, restoreProject } from "../editing/project-edit-writer.js";
+import { appendProjectEdit, expectProject, restoreProject } from "../editing/project-edit-writer.js";
 import { resolveVst3Host } from "@oxitone/vst3";
 
 export interface PluginAssignment {
@@ -102,7 +102,7 @@ export async function preparePluginAssignment(
   };
   return {
     before: { ...before, reads: [...before.reads, ...selected.reads] },
-    expected: project.snapshot(),
+    expected: expectProject(project),
     expectedFrame,
     files: written.files,
   };

@@ -3,6 +3,7 @@ import { vst3WorkbenchCommandSchema } from "./vst3-workbench.js";
 import { vst3DocumentRecordingSchema } from "./vst3-recording.js";
 import { arrangementEditSchema } from "./arrangement.js";
 import { projectEditSchema } from "./project-edit.js";
+import { parameterAutomationEditSchema } from "../authoring/parameter-automation.js";
 import { sampleDropSchema } from "./sample-use.js";
 import { noteEditSchema, noteSelectorSchema, sourceNoteSchema } from "../authoring/pattern-source.js";
 import { pluginCatalogEntrySchema } from "../plugins/plugin-catalog.js";
@@ -95,6 +96,8 @@ export const materializationReviewSchema = z.object({
 export type MaterializationReview = z.infer<typeof materializationReviewSchema>;
 export const documentViewSchema = z.object({
   projectRoot: z.string().min(1),
+  /** Entry source file, opened first by embedded editors. */
+  entry: z.string().min(1).optional(),
   arrangementOrder: arrangementOrderSchema.optional(),
   sessionId: handle,
   revision,
@@ -131,6 +134,7 @@ export const documentRequestSchema = z.object({
   operation: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("vst3"), command: vst3WorkbenchCommandSchema }),
     z.object({ kind: z.literal("project"), edit: projectEditSchema }),
+    z.object({ kind: z.literal("automateParameter"), edit: parameterAutomationEditSchema }),
     z.object({
       kind: z.literal("assignPlugin"),
       plugin: z.string(),

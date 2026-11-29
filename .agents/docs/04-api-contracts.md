@@ -15,6 +15,9 @@ Engine 1.5 新增 AutomationLaneSpec.priority（可选 u32，缺省 0），按�
 顺序组合；同一目标同一优先级有多条 lane 时仍须显式 combine。携带该字段的旧 minor
 拒绝读取。Project.recordAutomation(edit) 接受守卫目标、最多 32 个参数和 32768 个
 Project-beat 区间，先验证全量再追加最多 1024 个 Playlist 片段；完整规范见 07、24。
+Project.automateParameter(edit) 为 insert host `mix` 新建 Track、平坦 curve 的 playlist/replace lane
+（优先级递增）和一个 Playlist 片段；目标按 owner/slot 与插件 id/version 守卫，分配前完成全部校验。
+Document `automateParameter` 请求以可编辑 builder 源码写回，交互见 23。
 
 VST3 instance control 1 提供 Session.vst3Instances 和异步 Session.controlVst3Instance，
 用独立 graphGeneration 与 instanceId 寻址已接受的播放图。控制只修改当前实例，捕获后需

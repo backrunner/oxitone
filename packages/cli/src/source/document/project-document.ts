@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { writeArrangement, assertArrangement } from "../editing/arrangement-writer.js";
 import { writeProjectEdit } from "../editing/project-edit-writer.js";
+import { writeParameterAutomation } from "../editing/parameter-automation-writer.js";
 import { preparePluginAssignment, type PluginAssignment } from "../plugins/plugin-assignment.js";
 import { prepareVst3AudioImport } from "../plugins/vst3-audio-import.js";
 import { prepareSampleDrop } from "../editing/sample-drop-writer.js";
@@ -141,6 +142,7 @@ export class ProjectDocument {
     return structuredClone({
       sessionId: this.sessionId,
       projectRoot: this.options.projectRoot!,
+      entry: this.options.entry,
       revision: this.revision,
       acceptedRevision: this.acceptedRevision,
       savedRevision: this.savedRevision,
@@ -547,7 +549,7 @@ export class ProjectDocument {
       candidate = writeArrangement(before, this.files, edit);
     if (!candidate) return this.view;
     return this.transact(before, candidate.files, (evaluated) =>
-      assertArrangement(before.frame.snapshot, candidate.expected, evaluated.frame.snapshot),
+      assertArrangement(before.frame.snapshot, candidate.expected, evaluated),
     );
   }
   async sampleDrop(revision: number, drop: import("@oxitone/protocol").SampleDrop): Promise<DocumentView> {
@@ -558,7 +560,7 @@ export class ProjectDocument {
       this.ready(revision);
     });
     return this.transact(before, candidate.files, (evaluated) =>
-      assertArrangement(before.frame.snapshot, candidate.expected, evaluated.frame.snapshot),
+      assertArrangement(before.frame.snapshot, candidate.expected, evaluated),
     );
   }
   async configure(revision: number, edit: import("@oxitone/protocol").ProjectEdit): Promise<DocumentView> {
@@ -566,7 +568,18 @@ export class ProjectDocument {
       candidate = writeProjectEdit(before, this.files, edit);
     if (!candidate) return this.view;
     return this.transact(before, candidate.files, (evaluated) =>
-      assertArrangement(before.frame.snapshot, candidate.expected, evaluated.frame.snapshot),
+      assertArrangement(before.frame.snapshot, candidate.expected, evaluated),
+    );
+  }
+  /** One transaction adds a Track, a host-parameter lane and its Playlist clip. */
+  async automateParameter(
+    revision: number,
+    edit: import("@oxitone/protocol").ParameterAutomationEdit,
+  ): Promise<DocumentView> {
+    const before = this.ready(revision),
+      candidate = writeParameterAutomation(before, this.files, edit);
+    return this.transact(before, candidate.files, (evaluated) =>
+      assertArrangement(before.frame.snapshot, candidate.expected, evaluated),
     );
   }
   async assignPlugin(revision: number, input: PluginAssignment): Promise<DocumentView> {
@@ -582,7 +595,7 @@ export class ProjectDocument {
     return this.transact(
       candidate.before,
       candidate.files,
-      (evaluated) => assertArrangement(before.frame.snapshot, candidate.expected, evaluated.frame.snapshot),
+      (evaluated) => assertArrangement(before.frame.snapshot, candidate.expected, evaluated),
       undefined,
       candidate.expectedFrame,
     );
@@ -900,7 +913,7 @@ export class ProjectDocument {
       this.check(generation);
       this.ready(revision);
       await this.transact(before, candidate.files, (evaluated) =>
-        assertArrangement(before.frame.snapshot, candidate.expected, evaluated.frame.snapshot),
+        assertArrangement(before.frame.snapshot, candidate.expected, evaluated),
       );
       return;
     }
