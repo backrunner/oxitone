@@ -1,8 +1,18 @@
+import { existsSync } from "node:fs";
 import { isBuiltin } from "node:module";
 import { readFile, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, extname, isAbsolute, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { build, context, transform, type BuildOptions, type BuildResult, type Loader, type Plugin } from "esbuild";
+
+const workspaceFallbackDirs = [
+  fileURLToPath(new URL("../../sdk", import.meta.url)),
+  fileURLToPath(new URL("..", import.meta.url)),
+];
+
+function isOxitoneSpecifier(specifier: string): boolean {
+  return specifier === "oxitone" || specifier.startsWith("oxitone/") || specifier.startsWith("@oxitone/");
+}
 
 /** Inline local modules, preserving each module's source-relative asset URLs. */
 export interface ProjectSourceLoader {
@@ -35,12 +45,27 @@ export function projectBuildOptions(entry: string, sourceLoader?: ProjectSourceL
         if (args.pluginData?.resolved || args.kind === "entry-point" || isAbsolute(args.path)) return;
         if (isBuiltin(args.path) || args.path.startsWith("file:")) return { path: args.path, external: true };
         // Resolve in the author's package scope, using esbuild's ESM export conditions.
-        const found = await api.resolve(args.path, {
+        let found = await api.resolve(args.path, {
           importer: args.importer,
           resolveDir: args.resolveDir,
           kind: args.kind,
           pluginData: { resolved: true },
         });
+        // Standalone projects outside a checkout can use the globally installed CLI's SDK.
+        if (found.errors.length && isOxitoneSpecifier(args.path)) {
+          for (const resolveDir of workspaceFallbackDirs) {
+            if (!existsSync(resolveDir)) continue;
+            const fallback = await api.resolve(args.path, {
+              resolveDir,
+              kind: args.kind,
+              pluginData: { resolved: true },
+            });
+            if (!fallback.errors.length && fallback.path) {
+              found = fallback;
+              break;
+            }
+          }
+        }
         if (found.errors.length) return { errors: found.errors };
         if (!found.path) return { errors: [{ text: `Cannot resolve ${args.path}` }] };
         // Package imports (#aliases) remain project code. Installed npm dependencies stay external.

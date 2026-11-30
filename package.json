@@ -27,7 +27,8 @@
     "example:songs:prepare": "pnpm --filter @oxitone/example-drums songs:prepare",
     "example:songs": "pnpm --filter @oxitone/example-drums songs:render",
     "build:preview": "node scripts/build-preview.mjs",
-    "install:cli": "pnpm --filter @oxitone/cli... build && node scripts/install-cli.mjs",
+    "install:cli": "pnpm --filter @oxitone/cli... --filter oxitone... build && node scripts/install-cli.mjs",
+    "daw": "node packages/cli/dist/index.js daw",
     "preview": "node packages/cli/dist/index.js preview"
   },
   "devDependencies": {

@@ -41,9 +41,13 @@ export function parsePreviewArgs(args: string[]): { entry: string; options: Prev
   return { entry: resolve(entry), options };
 }
 
-async function viewerPath(explicit?: string, headless = false, editing = false): Promise<string> {
+function viewerExecutable(path: string): string {
+  return path.endsWith(".app") ? join(path, "Contents", "MacOS", "oxitone-preview") : path;
+}
+
+export async function resolveViewerPath(explicit?: string, headless = false): Promise<string> {
   if (explicit) {
-    await access(explicit, constants.X_OK);
+    await access(viewerExecutable(explicit), constants.X_OK);
     return explicit;
   }
   const require = createRequire(import.meta.url);
@@ -53,20 +57,20 @@ async function viewerPath(explicit?: string, headless = false, editing = false):
   } catch {
     /* Local development fallback. */
   }
-  for (const profile of editing ? ["debug", "release"] : ["release", "debug"]) {
-    if (!headless && !editing)
+  for (const profile of ["release", "debug"]) {
+    if (!headless)
       candidates.push(fileURLToPath(new URL(`../../../../target/${profile}/Oxitone Preview.app`, import.meta.url)));
     candidates.push(fileURLToPath(new URL(`../../../../target/${profile}/oxitone-preview`, import.meta.url)));
   }
   for (const path of candidates) {
     try {
-      await access(path, constants.X_OK);
+      await access(viewerExecutable(path), constants.X_OK);
       return path;
     } catch {
       /* Try next installed binary. */
     }
   }
-  throw new Error("Preview binary unavailable. Run cargo build --release -p oxitone-preview, or pass --viewer <path>.");
+  throw new Error("Preview binary unavailable. Run pnpm build:preview, or pass --viewer <path>.");
 }
 
 async function openSocket(path: string, child: ChildProcess): Promise<Socket> {
@@ -167,16 +171,15 @@ export class PreviewConnection {
 }
 
 export async function launchPreview(entry: string, options: PreviewOptions = {}): Promise<void> {
-  const binary = await viewerPath(options.viewer, options.headless, options.edit);
+  const binary = await resolveViewerPath(options.viewer, options.headless);
   // Darwin's sockaddr_un is limited to 104 bytes; TMPDIR may already exceed it.
   const directory = await mkdtemp("/tmp/oxitone-preview-");
   await chmod(directory, 0o700);
   const path = join(directory, "ipc");
   const args = ["--socket", path, ...(options.headless ? ["--headless"] : [])];
-  const bundle = binary.endsWith(".app");
   // Spawn the bundle's executable directly to retain the actual viewer PID.
   // `open -W` owns a separate process and cannot guarantee paired shutdown.
-  const viewer = spawn(bundle ? join(binary, "Contents", "MacOS", "oxitone-preview") : binary, args, {
+  const viewer = spawn(viewerExecutable(binary), args, {
     stdio: "inherit",
   });
   let spawnError: Error | undefined;

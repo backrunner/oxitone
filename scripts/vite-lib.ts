@@ -1,5 +1,5 @@
 import { builtinModules } from "node:module";
-import { existsSync, globSync, readFileSync } from "node:fs";
+import { chmodSync, existsSync, globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { defineConfig, type UserConfig } from "vite";
 import dts from "vite-plugin-dts";
@@ -50,6 +50,13 @@ export function libConfig(options: LibBuildOptions): UserConfig {
       .map((name) => [name, join(srcRoot, `${name}.ts`)]),
   );
 
+  const binEntries: string[] =
+    typeof manifest.bin === "string"
+      ? [manifest.bin]
+      : manifest.bin && typeof manifest.bin === "object"
+        ? Object.values(manifest.bin).filter((entry: unknown): entry is string => typeof entry === "string")
+        : [];
+
   return defineConfig({
     root: packageDir,
     build: {
@@ -91,6 +98,19 @@ export function libConfig(options: LibBuildOptions): UserConfig {
         entryRoot: srcRoot,
         outDir,
       }),
+      ...(binEntries.length > 0
+        ? [
+            {
+              name: "oxitone-chmod-bin",
+              closeBundle() {
+                for (const relative of binEntries) {
+                  const target = join(packageDir, relative);
+                  if (existsSync(target)) chmodSync(target, 0o755);
+                }
+              },
+            },
+          ]
+        : []),
     ],
   });
 }

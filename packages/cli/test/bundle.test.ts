@@ -1,10 +1,12 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, it } from "vitest";
 import type { PreviewFrame } from "@oxitone/protocol";
 import { bundleProject } from "../src/bundle.js";
 import { PreviewRunner } from "../src/preview/runner.js";
+import { ProjectDocument } from "../src/source/document/project-document.js";
 import { until } from "./preview-helpers.js";
 
 it("bundles nested TS/JSON and literal dynamic imports into one executable file with original asset URLs", async () => {
@@ -70,6 +72,35 @@ it("retains the previous bundle after a broken build and rejects source overwrit
     await expect(bundleProject(entry, out)).rejects.toThrow();
     expect(await readFile(out, "utf8")).toBe(before);
   } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+it("resolves oxitone and @oxitone/* from the installed CLI checkout for standalone external projects", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "oxitone-external-"));
+  let document: ProjectDocument | undefined;
+  try {
+    const entry = join(dir, "song.ts");
+    const out = join(dir, "song.mjs");
+    await writeFile(
+      entry,
+      `import { Pattern, Project, wavetable } from "oxitone";
+export default function createProject() {
+  const project = new Project({ name: "Standalone Global", seed: 7 });
+  const keys = project.addChannel({ name: "Keys", instrument: wavetable() });
+  project.addTrack("Lead").use(keys).add(new Pattern({ lengthBeats: 4, notes: [{ pitch: 60, start: 0, duration: 1, velocity: 0.8 }] })).at({ bar: 1 });
+  return project;
+}\n`,
+    );
+    await bundleProject(entry, out);
+    const loaded = await import(pathToFileURL(out).href);
+    expect(loaded.default().snapshot().name).toBe("Standalone Global");
+
+    document = await ProjectDocument.open({ entry });
+    expect(document.view.status).toBe("ready");
+    expect(document.frame?.snapshot.name).toBe("Standalone Global");
+  } finally {
+    document?.close();
     await rm(dir, { recursive: true, force: true });
   }
 });

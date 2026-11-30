@@ -248,10 +248,10 @@ Automation 编辑器按目标分组后选择参数；同一目标只显示一次
 直接当作按钮标题。Browser 使用参数名称与归属两行，Playlist 使用参数优先的简短标签，
 Channel Volume、Bus Balance、send 目的地、插件 descriptor 名称和 host Dry / wet 分别解析。
 
-- `oxitone preview <entry.ts>`：CLI 启动 runner，并拉起/连接 viewer。
-- `pnpm install:cli` 构建 CLI 及 workspace 依赖，将命令链接到 `~/.local/bin/oxitone`；
+- `oxitone preview <entry.ts>` / `oxitone daw <entry.ts>`：CLI 启动 runner，并拉起/连接 viewer（非 headless 均优先 release `Oxitone Preview.app`，缺省回退 debug，并校验 bundle 内可执行文件）。
+- `pnpm install:cli` 构建 `@oxitone/cli`、`oxitone` SDK 及 workspace 依赖，将命令链接到 `~/.local/bin/oxitone`（`vite-lib` 在每次构建后保持 `bin` 入口 `0755`），并报告本地 DAW viewer 状态；
   可通过 `node scripts/install-cli.mjs <bin-directory>` 选择目录。不覆盖其他安装；
-  bin 目录不在 PATH 时提示用户添加，而不是修改无关 shell 配置。
+  bin 目录不在 PATH 时提示用户添加，而不是修改无关 shell 配置。外部独立工程未本地安装 `oxitone`/`@oxitone/*` 时，bundler 在工程自身解析失败后回退到该 checkout 的构建产物（工程自身依赖始终优先）。
 - viewer 以平台二进制分发：`@oxitone/preview-darwin-arm64`（x64 同规则），npm 安装，规则同 native 包；不允许运行时下载。
 - GPUI 依赖 pin 到具体 git rev，升级必须过 viewer 的 smoke test；GPUI 的 UI 线程模型不得反向约束音频线程。
   内嵌代码编辑器使用 `gpui-component =0.5.1`（Apache-2.0，tree-sitter 编辑器），根 `Cargo.toml` 以

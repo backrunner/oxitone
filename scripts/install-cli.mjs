@@ -20,6 +20,27 @@ try {
   await symlink(entry, executable);
 }
 console.log(`Installed ${executable} -> ${entry}`);
+const viewers = [
+  fileURLToPath(new URL("../target/release/Oxitone Preview.app/Contents/MacOS/oxitone-preview", import.meta.url)),
+  fileURLToPath(new URL("../target/release/oxitone-preview", import.meta.url)),
+  fileURLToPath(new URL("../target/debug/Oxitone Preview.app/Contents/MacOS/oxitone-preview", import.meta.url)),
+  fileURLToPath(new URL("../target/debug/oxitone-preview", import.meta.url)),
+];
+let viewer;
+for (const candidate of viewers) {
+  try {
+    await access(candidate, constants.X_OK);
+    viewer = candidate;
+    break;
+  } catch {
+    /* Try next built viewer. */
+  }
+}
+if (viewer) {
+  console.log(`DAW viewer ready: ${viewer}`);
+} else {
+  console.log("DAW viewer not built yet; run `pnpm build:preview` to enable `oxitone daw` and `oxitone preview`.");
+}
 if (!(process.env.PATH ?? "").split(delimiter).includes(directory)) {
   console.log(`Add this directory to your shell PATH: ${directory}`);
 } else console.log("Ready: oxitone --help");

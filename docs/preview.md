@@ -36,11 +36,15 @@ release gates.
 Rebuilding replaces the bundle executable atomically with a fresh inode, avoiding
 macOS code-signature cache failures after overwriting a previously launched binary.
 
-`pnpm install:cli` links this checkout's built CLI to `~/.local/bin/oxitone`. Put
-`~/.local/bin` on your shell PATH if it is not there already. The command then works
-from any directory; rebuilding this checkout updates it. Existing installations at
-that path are not overwritten. Use `node scripts/install-cli.mjs <bin-directory>`
-for a different directory. The checkout and installed workspace dependencies must remain.
+`pnpm install:cli` builds the CLI and `oxitone` SDK, keeps the CLI entry executable across
+workspace rebuilds, links `~/.local/bin/oxitone`, and reports whether `Oxitone Preview.app` is
+ready. Put `~/.local/bin` on your shell PATH if it is not there already. Both `oxitone daw` and
+`oxitone preview` then work from any directory and prefer the release `Oxitone Preview.app` bundle
+(falling back to debug). Standalone projects outside this checkout that import `oxitone` or
+`@oxitone/*` without local `node_modules` fall back to this checkout's built packages, while
+project-local installations still take precedence. Existing installations at the bin path are not
+overwritten. Use `node scripts/install-cli.mjs <bin-directory>` for a different directory. The
+checkout and installed workspace dependencies must remain.
 
 For the full melodic dubstep project, from the repository root:
 
