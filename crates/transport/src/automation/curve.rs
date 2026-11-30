@@ -136,17 +136,22 @@ impl CurveData {
         }
     }
 
+    /// Whether a control point lies in `(start, end]`. Points strictly
+    /// increase, so this is a binary search rather than a scan.
     pub fn has_edge(&self, start: f64, end: f64) -> bool {
-        self.points.iter().any(|p| p.beat > start && p.beat <= end)
+        let next = self.points.partition_point(|p| p.beat <= start);
+        self.points.get(next).is_some_and(|p| p.beat <= end)
     }
 
     /// Control point beats inside `[start, end)` (compile-time use).
     pub fn discontinuities(&self, start: f64, end: f64, out: &mut Vec<f64>) {
-        for point in &self.points {
-            if point.beat >= start && point.beat < end {
-                out.push(point.beat);
-            }
-        }
+        let first = self.points.partition_point(|p| p.beat < start);
+        out.extend(
+            self.points[first..]
+                .iter()
+                .take_while(|p| p.beat < end)
+                .map(|p| p.beat),
+        );
     }
 }
 

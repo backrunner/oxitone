@@ -211,6 +211,20 @@ impl CompiledTempoMap {
         self.seconds_to_beat(frame as f64 / f64::from(self.sample_rate))
     }
 
+    /// [`CompiledTempoMap::frame_to_beat`] as an `f64`, without building the
+    /// exact rational on the way. For per-sample evaluation (automation).
+    pub fn frame_to_beat_f64(&self, frame: u64) -> f64 {
+        let seconds = frame as f64 / f64::from(self.sample_rate);
+        if !seconds.is_finite() || seconds <= 0.0 {
+            return 0.0;
+        }
+        let idx = self
+            .segments
+            .partition_point(|s| s.start_seconds <= seconds);
+        let seg = &self.segments[idx.saturating_sub(1)];
+        local_beat(seg, seconds - seg.start_seconds).max(0.0)
+    }
+
     /// BPM at a beat, evaluated in closed form inside the covering segment.
     /// Beats past the last segment use the last (step) BPM. Used by the
     /// render graph for tempo-following playback (`tempoSync`), beat-unit

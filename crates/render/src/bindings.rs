@@ -105,11 +105,25 @@ pub(crate) fn resolve_bindings(graph: &RenderGraph) -> Vec<RtBinding> {
 }
 
 pub(crate) fn binding_due(graph: &RenderGraph, binding: &RtBinding, frame: u64) -> bool {
-    if binding.spec.rate == oxitone_core::wire::ParameterRate::Audio || frame == 0 {
+    if frame == 0 {
         return true;
     }
-    let previous = graph.plan.tempo.frame_to_beat(frame - 1).to_f64();
-    let beat = graph.plan.tempo.frame_to_beat(frame).to_f64();
+    let previous = graph.plan.tempo.frame_to_beat_f64(frame - 1);
+    let beat = graph.plan.tempo.frame_to_beat_f64(frame);
+    binding_due_between(graph, binding, previous, beat)
+}
+
+/// Whether `binding` has an automation edge in `(previous, beat]`, the beats
+/// of two neighbouring frames (frame 0 is always due; see `binding_due`).
+pub(crate) fn binding_due_between(
+    graph: &RenderGraph,
+    binding: &RtBinding,
+    previous: f64,
+    beat: f64,
+) -> bool {
+    if binding.spec.rate == oxitone_core::wire::ParameterRate::Audio {
+        return true;
+    }
     graph.plan.bindings[binding.plan_binding]
         .lanes
         .iter()

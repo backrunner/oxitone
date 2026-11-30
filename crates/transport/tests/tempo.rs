@@ -185,3 +185,21 @@ fn validation_errors() {
     .unwrap_err();
     assert_eq!(err.code, codes::TEMPO_MAP_ORDER);
 }
+
+#[test]
+fn f64_frame_to_beat_matches_the_exact_path() {
+    let segments = [
+        seg(0, 1, 96.0, Some(TempoCurve::Linear)),
+        seg(8, 1, 140.0, Some(TempoCurve::Exponential)),
+        seg(16, 1, 112.0, None),
+    ];
+    let map = TempoMap::compile(&segments, SR).unwrap();
+    for frame in (0..2_000_000u64).step_by(7_919) {
+        let exact = map.frame_to_beat(frame).to_f64();
+        let fast = map.frame_to_beat_f64(frame);
+        assert!(
+            (exact - fast).abs() < 1e-12,
+            "frame {frame}: {exact} vs {fast}"
+        );
+    }
+}

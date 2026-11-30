@@ -82,14 +82,14 @@ impl CompiledAutomation {
     ) {
         assert!(out.len() >= frames, "output slice smaller than frame count");
         for (index, slot) in out.iter_mut().enumerate().take(frames) {
-            let beat = tempo.frame_to_beat(frame_start + index as u64).to_f64();
+            let beat = tempo.frame_to_beat_f64(frame_start + index as u64);
             *slot = self.value_at(beat, ctx) as f32;
         }
     }
 
     /// Control-rate evaluation at a sample frame (one value per block start).
     pub fn value_at_frame(&self, frame: u64, tempo: &CompiledTempoMap, ctx: &EvalContext) -> f32 {
-        self.value_at(tempo.frame_to_beat(frame).to_f64(), ctx) as f32
+        self.value_at(tempo.frame_to_beat_f64(frame), ctx) as f32
     }
 
     /// Whether an edge occurs in (start, end]; bounded, allocation-free.

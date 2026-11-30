@@ -87,14 +87,19 @@ impl RenderGraph {
             if let Some(event) = self.param_queue.iter().find(|e| e.frame > cur) {
                 count = count.min(event.frame.saturating_sub(cur).min(count as u64) as usize);
             }
-            for n in 1..count {
-                if self
-                    .rt_bindings
-                    .iter()
-                    .any(|b| crate::bindings::binding_due(self, b, cur + n as u64))
-                {
-                    count = n;
-                    break;
+            if !self.rt_bindings.is_empty() {
+                let mut previous = self.plan.tempo.frame_to_beat_f64(cur);
+                for n in 1..count {
+                    let beat = self.plan.tempo.frame_to_beat_f64(cur + n as u64);
+                    if self
+                        .rt_bindings
+                        .iter()
+                        .any(|b| crate::bindings::binding_due_between(self, b, previous, beat))
+                    {
+                        count = n;
+                        break;
+                    }
+                    previous = beat;
                 }
             }
             self.process_segment::<E>(
