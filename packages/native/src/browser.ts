@@ -12,6 +12,7 @@ export function getProtocolVersion(): string {
 export const resolveBeatDuration: typeof import("./index.js").resolveBeatDuration = unavailable;
 export const inspectSample: typeof import("./index.js").inspectSample = unavailable;
 export const cacheSample: typeof import("./index.js").cacheSample = unavailable;
+export const encodeOggVorbis: typeof import("./index.js").encodeOggVorbis = unavailable;
 export const createEngine: typeof import("./index.js").createEngine = unavailable;
 export const registerPlugin: typeof import("./index.js").registerPlugin = unavailable;
 export const registerVst3: typeof import("./index.js").registerVst3 = unavailable;

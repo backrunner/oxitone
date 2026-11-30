@@ -1,4 +1,4 @@
-//! Offline decode of compressed assets (FLAC, MP3, MP4/M4A audio tracks) via
+//! Offline decode of compressed assets (FLAC, MP3, MP4/M4A audio tracks, Ogg Vorbis) via
 //! symphonia. This is the "import → cached PCM" path of
 //! `06-format-and-export.md` §Sample 导入策略; the realtime engine never sees
 //! compressed bytes.
@@ -26,14 +26,23 @@ fn corrupt(message: impl Into<String>) -> OxitoneError {
     asset_err(codes::ASSET_UNAVAILABLE, message)
 }
 
-pub(crate) fn decode_compressed(bytes: &[u8]) -> Result<DecodedSample, OxitoneError> {
+/// `gapless` honours the container's start and end trim (an Ogg stream's
+/// granule positions), so the decoded length is the encoded length. It is
+/// only asked for Ogg, so MP3/AAC imports keep their established lengths.
+pub(crate) fn decode_compressed(
+    bytes: &[u8],
+    gapless: bool,
+) -> Result<DecodedSample, OxitoneError> {
     let source = Cursor::new(bytes.to_vec());
     let mss = MediaSourceStream::new(Box::new(source), Default::default());
     let probed = symphonia::default::get_probe()
         .format(
             &Hint::new(),
             mss,
-            &FormatOptions::default(),
+            &FormatOptions {
+                enable_gapless: gapless,
+                ..FormatOptions::default()
+            },
             &MetadataOptions::default(),
         )
         .map_err(|e| unsupported(format!("unrecognized compressed audio container: {e}")))?;
@@ -87,6 +96,17 @@ pub(crate) fn decode_compressed(bytes: &[u8]) -> Result<DecodedSample, OxitoneEr
     if channels == 0 {
         return Err(corrupt("compressed asset decoded to zero frames"));
     }
+    if gapless {
+        // An Ogg stream's last granule position is its exact length; the
+        // demuxer misses the end trim when the stream is a single page.
+        if let Some(total) = ogg_final_granule(bytes) {
+            interleaved.truncate(
+                (total as usize)
+                    .saturating_mul(channels)
+                    .min(interleaved.len()),
+            );
+        }
+    }
     Ok(DecodedSample {
         channels: deinterleave(&interleaved, channels),
         sample_rate,
@@ -101,4 +121,17 @@ pub(crate) fn decode_compressed(bytes: &[u8]) -> Result<DecodedSample, OxitoneEr
             decoder: Some(format!("symphonia {SYMPHONIA_VERSION}/{decoder_name}")),
         },
     })
+}
+
+/// The absolute granule position of the last Ogg page (`OggS`, version 0),
+/// which for Vorbis is the number of PCM frames in the stream.
+fn ogg_final_granule(bytes: &[u8]) -> Option<u64> {
+    let mut at = bytes.len().checked_sub(27)?;
+    loop {
+        if &bytes[at..at + 4] == b"OggS" && bytes[at + 4] == 0 {
+            let granule = i64::from_le_bytes(bytes[at + 6..at + 14].try_into().ok()?);
+            return u64::try_from(granule).ok();
+        }
+        at = at.checked_sub(1)?;
+    }
 }

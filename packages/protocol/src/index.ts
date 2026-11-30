@@ -25,12 +25,16 @@ export {
   sampleInfoSchema,
   cacheSampleRequestSchema,
   cachedSampleInfoSchema,
+  encodeOggVorbisRequestSchema,
+  encodedAudioInfoSchema,
 } from "./authoring/sample-info.js";
 export type {
   InspectSampleRequest,
   SampleInfo,
   CacheSampleRequest,
   CachedSampleInfo,
+  EncodeOggVorbisRequest,
+  EncodedAudioInfo,
 } from "./authoring/sample-info.js";
 export { sampleProvenanceSchema } from "./authoring/sample-provenance.js";
 export type { SampleProvenance } from "./authoring/sample-provenance.js";

@@ -78,9 +78,11 @@ fn decode_impl(bytes: &[u8], format: SampleFormat) -> Result<DecodedSample, Oxit
     let mut decoded = match format {
         SampleFormat::Wav => wav::decode_wav(bytes)?,
         SampleFormat::Aiff => aiff::decode_aiff(bytes)?,
-        SampleFormat::Flac | SampleFormat::Mp3 | SampleFormat::Mp4 | SampleFormat::M4a => {
-            compressed::decode_compressed(bytes)?
-        }
+        SampleFormat::Flac
+        | SampleFormat::Mp3
+        | SampleFormat::Mp4
+        | SampleFormat::M4a
+        | SampleFormat::Ogg => compressed::decode_compressed(bytes, format == SampleFormat::Ogg)?,
     };
     decoded.metadata.sha256 = sha256_hex(bytes);
     decoded.metadata.format = format;

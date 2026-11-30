@@ -24,6 +24,8 @@ import {
   sampleInfoSchema,
   cacheSampleRequestSchema,
   cachedSampleInfoSchema,
+  encodeOggVorbisRequestSchema,
+  encodedAudioInfoSchema,
   checkProtocolVersion,
   PROTOCOL_VERSION,
   beatDurationQuerySchema,
@@ -31,6 +33,7 @@ import {
   beatToWire,
   type SampleInfo,
   type CachedSampleInfo,
+  type EncodedAudioInfo,
   type RegisterPluginOptions,
   type RegisteredPlugin,
   type PluginDiagnostics,
@@ -114,6 +117,43 @@ export function cacheSample(path: string, cacheDir: string): CachedSampleInfo {
   }
   const response = call((binding) => binding.cacheSample(JSON.stringify(request.data)));
   const info = cachedSampleInfoSchema.parse(JSON.parse(response));
+  checkProtocolVersion(info.protocolVersion);
+  return info;
+}
+
+/** Where and how `encodeOggVorbis` writes; frames count from the input's first frame. */
+export interface EncodeOggVorbisOptions {
+  /** Any file the sample importer decodes (WAV, AIFF, FLAC, MP3, MP4/M4A, Ogg). */
+  path: string;
+  output: string;
+  /** Vorbis VBR quality, -0.2..1 (default 0.4). */
+  quality?: number;
+  startFrame?: bigint | number;
+  frames?: bigint | number;
+}
+
+/**
+ * Encode a file, or a frame range of it, to Ogg Vorbis (aoTuV libvorbis,
+ * quality VBR) and publish it atomically. Control thread; no PCM crosses
+ * into JavaScript; the same input gives the same bytes.
+ */
+export function encodeOggVorbis(options: EncodeOggVorbisOptions): EncodedAudioInfo {
+  const frame = (value: bigint | number | undefined) => (value === undefined ? undefined : BigInt(value).toString());
+  const request = encodeOggVorbisRequestSchema.safeParse({
+    protocolVersion: PROTOCOL_VERSION,
+    path: options.path,
+    output: options.output,
+    quality: options.quality,
+    startFrame: frame(options.startFrame),
+    frames: frame(options.frames),
+  });
+  if (!request.success) {
+    throw new OxitoneError(ErrorCode.InvalidProject, "invalid ogg vorbis export request", {
+      details: { path: String(request.error.issues[0]?.path[0] ?? "path") },
+    });
+  }
+  const response = call((binding) => binding.encodeOggVorbis(JSON.stringify(request.data)));
+  const info = encodedAudioInfoSchema.parse(JSON.parse(response));
   checkProtocolVersion(info.protocolVersion);
   return info;
 }

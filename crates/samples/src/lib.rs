@@ -5,7 +5,7 @@
 //! §Sample 导入策略); nothing here is reachable from the audio callback.
 //!
 //! Pipeline: [`decode_asset`] verifies the content hash and decodes bytes to
-//! non-interleaved `f32` (WAV/AIFF natively, FLAC/MP3/MP4/M4A via symphonia),
+//! non-interleaved `f32` (WAV/AIFF natively, FLAC/MP3/MP4/M4A/Ogg Vorbis via symphonia),
 //! [`prepare`] bakes the [`SampleEditSpec`](oxitone_core::wire::SampleEditSpec)
 //! (trim, level, normalize, fades) and converts to the engine sample rate,
 //! and [`SampleCache`] memoizes prepared segments by
@@ -16,10 +16,14 @@ mod cache_file;
 mod cache_wav;
 mod decode;
 mod edit;
+#[cfg(feature = "ogg-encode")]
+mod encode;
 mod import;
 mod inspect;
 pub mod resample;
 mod types;
+#[cfg(feature = "ogg-encode")]
+pub use encode::encode_ogg_vorbis;
 pub use import::cache_sample;
 pub use inspect::inspect_sample;
 

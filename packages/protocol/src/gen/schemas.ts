@@ -23,6 +23,8 @@ import {
   inspectSampleRequestSchema,
   sampleInfoSchema,
   cacheSampleRequestSchema,
+  encodeOggVorbisRequestSchema,
+  encodedAudioInfoSchema,
   cachedSampleInfoSchema,
   slicerStateSchema,
   beatDurationQuerySchema,
@@ -81,6 +83,8 @@ export function generateSchemas(): void {
   writeSchema("schemas/inspect-sample-request.schema.json", inspectSampleRequestSchema);
   writeSchema("schemas/sample-info.schema.json", sampleInfoSchema);
   writeSchema("schemas/cache-sample-request.schema.json", cacheSampleRequestSchema);
+  writeSchema("schemas/encode-ogg-vorbis-request.schema.json", encodeOggVorbisRequestSchema);
+  writeSchema("schemas/encoded-audio-info.schema.json", encodedAudioInfoSchema);
   writeSchema("schemas/cached-sample-info.schema.json", cachedSampleInfoSchema);
   writeSchema("schemas/slicer-state.schema.json", slicerStateSchema);
   writeSchema("schemas/beat-duration-query.schema.json", beatDurationQuerySchema);

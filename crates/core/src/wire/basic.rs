@@ -262,6 +262,7 @@ pub enum SampleFormat {
     Mp3,
     Mp4,
     M4a,
+    Ogg,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

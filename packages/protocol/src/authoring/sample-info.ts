@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { frameWireSchema } from "../base/primitives.js";
 import { sampleRefSchema } from "./refs.js";
 import { sampleProvenanceSchema } from "./sample-provenance.js";
 
@@ -50,3 +51,31 @@ export const cachedSampleInfoSchema = sampleInfoSchema
     provenance: sampleProvenanceSchema,
   });
 export type CachedSampleInfo = z.infer<typeof cachedSampleInfoSchema>;
+
+/**
+ * Explicit Ogg Vorbis export of a decodable file, or of a frame range of it
+ * (`startFrame` and `frames`, decimal strings). Quality is Vorbis VBR,
+ * -0.2..1 (default 0.4). Independent of any engine; no PCM crosses into JS.
+ */
+export const encodeOggVorbisRequestSchema = inspectSampleRequestSchema.extend({
+  output: inspectSampleRequestSchema.shape.path,
+  quality: z.number().finite().min(-0.2).max(1).optional(),
+  startFrame: frameWireSchema.optional(),
+  frames: frameWireSchema.optional(),
+});
+export type EncodeOggVorbisRequest = z.infer<typeof encodeOggVorbisRequestSchema>;
+
+export const encodedAudioInfoSchema = sampleInfoSchema
+  .pick({
+    protocolVersion: true,
+    sha256: true,
+    sampleRate: true,
+    channels: true,
+    frames: true,
+  })
+  .extend({
+    path: inspectSampleRequestSchema.shape.path,
+    format: z.literal("ogg"),
+    encoder: z.string().min(1),
+  });
+export type EncodedAudioInfo = z.infer<typeof encodedAudioInfoSchema>;

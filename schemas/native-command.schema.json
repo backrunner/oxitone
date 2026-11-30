@@ -717,7 +717,8 @@
                       "flac",
                       "mp3",
                       "mp4",
-                      "m4a"
+                      "m4a",
+                      "ogg"
                     ]
                   },
                   "sampleRate": {
@@ -875,7 +876,8 @@
                           "flac",
                           "mp3",
                           "mp4",
-                          "m4a"
+                          "m4a",
+                          "ogg"
                         ]
                       },
                       "sourceSampleRate": {

@@ -59,14 +59,15 @@ CLI render/export-midi 同时接受这个工程目录或标准文件名 `oxitone
 
 ## Sample 导入策略
 
-导入阶段识别 WAV、AIFF、FLAC 和 MP3/MP4 音频轨。压缩格式解码成规范化缓存 WAV：PCM source、sample rate、channel layout、decoder name/version、original hash 都写入 sample metadata。不能静默覆盖用户原文件；失败时给出 asset path、format 和稳定错误码：容器/编码/位深/声道布局无法表示时报 `SampleFormatUnsupported`，content hash 不匹配或资产不可读时报 `AssetUnavailable`。
+导入阶段识别 WAV、AIFF、FLAC、MP3/MP4 音频轨和 Ogg Vorbis。压缩格式解码成规范化缓存 WAV：PCM source、sample rate、channel layout、decoder name/version、original hash 都写入 sample metadata。不能静默覆盖用户原文件；失败时给出 asset path、format 和稳定错误码：容器/编码/位深/声道布局无法表示时报 `SampleFormatUnsupported`，content hash 不匹配或资产不可读时报 `AssetUnavailable`。
 
 编辑只写 `SampleEditSpec`，保持原始资源不可变。`normalize`、fade、crossfade、trim 等在 prepare/offline cache 阶段应用；实时播放引用已经准备好的 PCM segment。
 
 `@oxitone/samples#importSample` 默认调用 Rust `inspectSample` 进行只读导入，
-按文件签名识别 WAV/AIFF/FLAC/MP3/MP4/M4A，完整解码后报告源文件 SHA-256、解码维度、
+按文件签名识别 WAV/AIFF/FLAC/MP3/MP4/M4A/Ogg（`OggS`），完整解码后报告源文件 SHA-256、解码维度、
 decoder 名称及声道转换。PCM 的采样率保持原值，SRC/trim 在 prepare 应用；大于 2 个
-声道按既有降混规则输出 stereo，帧数表示解码结果（压缩格式可包含 codec padding）。
+声道按既有降混规则输出 stereo，帧数表示解码结果（压缩格式可包含 codec padding；Ogg
+按 granule position 裁去首尾 padding，帧数等于编码时的帧数，MP3/AAC 行为不变）。
 WAV/AIFF decoder 标识为 `oxitone-wav-v1`/`oxitone-aiff-v1`，压缩格式沿用
 `symphonia 0.5/<codec>`。文件系统路径支持 Unicode 和空格。
 
@@ -98,6 +99,20 @@ prepare 资源查找。缓存导入后可删除源文件，保存/移动/恢复�
 - **Stem 导出**：`stems: 'mixer-channels'|'tracks'` 时 `path` 是输出目录，master 文件始终附带。Mixer stems 使用同一 RenderGraph、seed 和 transport 区间，在各 bus 送入 Master 前、完成 PDC 后 tap；包含该 bus 实例直接送往 Master 的辅助输出，其余输出计入最终送入 Master 的目标 bus。求和重建的是这些 bus 对 Master 入口的贡献，不包含 Master inserts/fader 和最终 limiter；不能与经过非线性 Master 处理的文件直接逐样本相加比较。Track stems 分别关闭其他 Track 后通过完整图导出，保留辅助输入输出、侧链和效果路由；非线性/跨 Track 处理不承诺分轨求和等于总混音。
 - **Render report**：每次导出返回每个文件的 `durationSeconds`、`peakDbfs`、4x oversampled `truePeakDbfs`、EBU R128 `integratedLufs`，以及图内部总延迟 `graphLatencyFrames`。loudness 计算与导出共用同一遍渲染，不允许二次渲染引入差异。
 - Metronome 默认不进导出，`includeMetronome: true` 时混入 master 与所有 stem。
+
+## Ogg Vorbis 导出
+
+`encodeOggVorbis({ path, output, quality?, startFrame?, frames? })`（`@oxitone/native`，
+由 `oxitone` 与 `@oxitone/samples` 重新导出）在控制线程把任意可导入文件或其帧区间
+`[startFrame, startFrame + frames)` 编码为 Ogg Vorbis：aoTuV libvorbis（`vorbis_rs`，
+随包编译 C 源码），quality VBR，范围 -0.2..1，默认 0.4。输入经与导入相同的解码器读取；
+PCM 不进入 JavaScript。样本先夹到 [-1, 1]。输出写入同目录临时文件、fsync 后 rename
+覆盖目标，失败不留下半写文件。Ogg stream serial 由输入 SHA-256 与区间派生，相同输入
+产生相同字节。返回 `{ path, sha256, format: 'ogg', sampleRate, channels, frames, encoder }`；
+区间越界、空区间或 quality 越界报 `InvalidProject`，编码或写入失败报 `AssetUnavailable`。
+导出后由导入器读回得到相同帧数。渲染与编码分开：典型用法是 `renderWav` 写 float32
+WAV，再从其中截取所需帧编码。编码器仅在原生宿主（`oxitone-samples` 的 `ogg-encode`
+feature，由 napi 开启）；Wasm 与浏览器入口不提供该函数（browser 入口抛 unavailable）。
 
 ## MIDI 导出
 

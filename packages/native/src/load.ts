@@ -9,6 +9,7 @@ export interface NativeBinding {
   resolveBeatDuration: typeof generated.resolveBeatDuration;
   inspectSample: typeof generated.inspectSample;
   cacheSample: typeof generated.cacheSample;
+  encodeOggVorbis: typeof generated.encodeOggVorbis;
   createEngine: typeof generated.createEngine;
   compile: typeof generated.compile;
   registerPlugin: typeof generated.registerPlugin;

@@ -15,7 +15,7 @@ serde.workspace = true
 serde_json.workspace = true
 oxitone-core = { path = "../core" }
 oxitone-render = { path = "../render" }
-oxitone-samples = { path = "../samples" }
+oxitone-samples = { path = "../samples", features = ["ogg-encode"] }
 oxitone-io-macos = { path = "../io-macos" }
 
 [build-dependencies]

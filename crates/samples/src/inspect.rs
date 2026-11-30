@@ -106,6 +106,8 @@ fn detect_format(bytes: &[u8], path: &Path) -> Option<SampleFormat> {
         Some(SampleFormat::Aiff)
     } else if bytes.starts_with(b"fLaC") {
         Some(SampleFormat::Flac)
+    } else if bytes.starts_with(b"OggS") {
+        Some(SampleFormat::Ogg)
     } else if bytes.get(4..8) == Some(b"ftyp") {
         let m4a = path
             .extension()

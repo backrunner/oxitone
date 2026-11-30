@@ -8,8 +8,9 @@ import {
 } from "@oxitone/protocol";
 import { cacheSample, inspectSample } from "@oxitone/native";
 
-export { inspectSample, cacheSample } from "@oxitone/native";
-export type { SampleInfo, CachedSampleInfo, SampleProvenance } from "@oxitone/protocol";
+export { inspectSample, cacheSample, encodeOggVorbis } from "@oxitone/native";
+export type { EncodeOggVorbisOptions } from "@oxitone/native";
+export type { SampleInfo, CachedSampleInfo, EncodedAudioInfo, SampleProvenance } from "@oxitone/protocol";
 
 export interface ImportSampleOptions {
   /** Resolve input against this directory and emit an asset URI relative to it. */

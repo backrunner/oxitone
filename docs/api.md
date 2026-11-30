@@ -165,6 +165,21 @@ returns `{snapshot, assetBaseDir}`; `saveProject` accepts a snapshot directly.
 Missing or changed assets fail with `AssetUnavailable`; incompatible major versions
 fail with `ProtocolVersionUnsupported`. Preset files are still a planned feature.
 
+### Ogg Vorbis export
+
+```ts
+import { encodeOggVorbis } from "oxitone";
+
+const report = renderWav(engine, snapshot, { path: "mix.wav" });
+const info = encodeOggVorbis({ path: "mix.wav", output: "mix.ogg", quality: 0.4 });
+// or a frame range of it: { startFrame: 44_100n, frames: 441_000n }
+```
+
+`encodeOggVorbis` encodes any importable file (or a frame range of it) to Ogg Vorbis with
+aoTuV libvorbis in quality VBR (-0.2..1, default 0.4) and publishes it atomically. The
+same input gives the same bytes, and the importer reads the file back at exactly its
+encoded length. Native hosts only. The importer also reads Ogg Vorbis files now.
+
 ## Automation and live changes
 
 `createAutomationNamespace()` supplies constant, line, curve/polyline, gate, wave,
