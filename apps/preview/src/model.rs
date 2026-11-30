@@ -18,6 +18,7 @@ pub struct ViewProject {
     pub plugins: crate::plugin_catalog::Catalog,
     pub panels: crate::plugin_layout_registry::Panels,
     pub mixer_strips: OnceLock<Vec<crate::mixer_model::Strip>>,
+    pub playlist: crate::playlist_cache::PlaylistCache,
 }
 
 #[derive(Clone)]
@@ -102,6 +103,9 @@ impl ViewProject {
         self.plan.tempo.frame_to_beat(frame).to_f64()
     }
     pub fn end(&self) -> f64 {
+        *self.playlist.end.get_or_init(|| self.content_end())
+    }
+    fn content_end(&self) -> f64 {
         // Disabled clips remain visible even though they do not extend playback.
         self.snapshot
             .pattern_clips
@@ -135,28 +139,42 @@ impl ViewProject {
         )
     }
     pub fn local_to_global(&self, track: &str, beat: f64) -> f64 {
-        match self
-            .snapshot
-            .tracks
-            .iter()
-            .find(|t| t.id == track)
-            .and_then(|t| t.tempo)
-        {
-            Some(bpm) => self.plan.tempo.seconds_to_beat(beat * 60.0 / bpm).to_f64(),
+        self.track_clock(track).to_global(beat)
+    }
+    pub fn global_to_local(&self, track: &str, beat: f64) -> f64 {
+        self.track_clock(track).to_local(beat)
+    }
+    /// Beat conversions for one Track, resolved once instead of per converted beat.
+    pub fn track_clock(&self, track: &str) -> TrackClock<'_> {
+        TrackClock {
+            tempo: &self.plan.tempo,
+            bpm: self
+                .snapshot
+                .tracks
+                .iter()
+                .find(|t| t.id == track)
+                .and_then(|t| t.tempo),
+        }
+    }
+}
+
+/// A Track's own beats; without a Track tempo they are the global timeline's beats.
+#[derive(Clone, Copy)]
+pub struct TrackClock<'a> {
+    tempo: &'a CompiledTempoMap,
+    bpm: Option<f64>,
+}
+impl TrackClock<'_> {
+    pub fn to_global(self, beat: f64) -> f64 {
+        match self.bpm {
+            Some(bpm) => self.tempo.seconds_to_beat(beat * 60.0 / bpm).to_f64(),
             None => beat,
         }
     }
-    pub fn global_to_local(&self, track: &str, beat: f64) -> f64 {
-        match self
-            .snapshot
-            .tracks
-            .iter()
-            .find(|t| t.id == track)
-            .and_then(|t| t.tempo)
-        {
+    pub fn to_local(self, beat: f64) -> f64 {
+        match self.bpm {
             Some(bpm) => {
-                self.plan
-                    .tempo
+                self.tempo
                     .beat_to_seconds(Beat::from_f64(beat.max(0.0)).unwrap_or(Beat::ZERO))
                     * bpm
                     / 60.0

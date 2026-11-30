@@ -3,9 +3,57 @@ use crate::{
     model::ViewProject,
     playlist_actions::Clip,
     playlist_edit::{Drag, DragMode, ResourceKind},
+    playlist_visible::Visible,
+    ui::Preview,
 };
+use std::collections::HashMap;
 
 pub fn placements(project: &ViewProject) -> Vec<Clip> {
+    cached(project).to_vec()
+}
+
+fn cached(project: &ViewProject) -> &[Clip] {
+    project.playlist.placements.get_or_init(|| collect(project))
+}
+
+/// Items each Track lane paints this frame, keyed by Track. Culling follows the drag and
+/// brush projection so moved and copied items keep their source identity; without one, only
+/// visible placements are copied out of the revision cache.
+pub fn visible_by_track(this: &Preview, visible: Visible) -> HashMap<String, Vec<Clip>> {
+    let view = this.project.as_ref().unwrap();
+    let zoom = this.zoom;
+    let shown = |c: &Clip| {
+        let start = c.start as f32 * zoom;
+        visible.spans(start, start + c.length as f32 * zoom)
+    };
+    let drag = this.document.playlist.drag.as_ref().or_else(|| {
+        this.document
+            .playlist
+            .pending
+            .as_ref()
+            .filter(|_| this.presentation_active())
+    });
+    let clips: Vec<Clip> =
+        if drag.is_some_and(|d| d.moved) || this.document.playlist.brush.is_some() {
+            let original = placements(view);
+            let moved = drag
+                .filter(|d| d.moved)
+                .and_then(|d| crate::playlist_group::project(this, original.clone(), d))
+                .unwrap_or_else(|| project(original, drag));
+            let mut clips = crate::playlist_brush::project(this, moved);
+            clips.retain(shown);
+            clips
+        } else {
+            cached(view).iter().filter(|c| shown(c)).cloned().collect()
+        };
+    let mut by_track: HashMap<String, Vec<Clip>> = HashMap::new();
+    for clip in clips {
+        by_track.entry(clip.track.clone()).or_default().push(clip);
+    }
+    by_track
+}
+
+fn collect(project: &ViewProject) -> Vec<Clip> {
     let mut clips: Vec<_> = project
         .snapshot
         .pattern_clips

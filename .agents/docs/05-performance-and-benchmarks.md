@@ -240,6 +240,15 @@ I/O 耗时；不测 callback 或 xrun，不用于实时验收。
 预热 20 次、测量 100 次，归档 median/p95/p99 和原始样本。包括 TS schema、归属校验、
 builder 恢复与快照生成；不含 native compile、素材 I/O、设备或 DSP，不作为 callback 验收。
 
+`node benchmarks/playlist-scroll.mjs [--debug]` 测 Preview 编排区滚动帧耗时：32 Tracks、
+4 Channels、1348 个 PatternClip（28 条 Track 各 48 个两小节循环，4 条各一个 96 小节循环，
+每 Pattern 16 notes），1440×920 窗口；`--long` 改为 16 Tracks、76 个 clip：1 小节 Pattern 循环 256 次、
+64 小节 2048 notes 的 Pattern 循环 4 次、单个 256 小节 4096 notes 的 Pattern 与 16 小节 clip，覆盖长 Pattern 与长循环。先编译对应 profile 的 viewer bundle 与 CLI；
+`OXITONE_PREVIEW_CAPTURE_SCROLL=1` 在适配缩放和 16 px/beat 下各预热 4 帧、测 120 帧，随后在停靠钢琴窗
+中以 48 px/beat 横向扫过音符最多的 Pattern 再测 120 帧（`view=piano`），
+每帧设置滚动位置后计时一次同步 NSView 重绘（含 render/layout/paint/Metal 提交），帧间等待
+12 ms。归档 mean/p50/p95/p99/max；使用 simulated sink，不测 callback 或 xrun。
+
 主分支保存每个场景的 JSON baseline。p95/p99 超过 baseline 10%、peak memory 超过 15%、render ratio 下降超过 10% 或出现任何 xrun 时 CI 失败；硬件噪声较大时允许人工批准并记录原因。golden WAV 使用 SHA-256 加上 peak/RMS/true-peak 摘要，浮点比较需声明容差。
 
 ## 诊断

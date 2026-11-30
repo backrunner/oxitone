@@ -3,7 +3,12 @@ use crate::{ui::Preview, workspace::Axis};
 use gpui::{prelude::*, *};
 
 pub const SIDEBAR: f32 = 200.;
-pub fn view(this: &mut Preview, window_width: f32, cx: &mut Context<Preview>) -> impl IntoElement {
+pub fn view(
+    this: &mut Preview,
+    window_width: f32,
+    window: &Window,
+    cx: &mut Context<Preview>,
+) -> impl IntoElement {
     let theme = this.theme;
     let drop_viewport = this.document.playlist.viewport.clone();
     let project = this.project.as_ref().unwrap();
@@ -26,7 +31,14 @@ pub fn view(this: &mut Preview, window_width: f32, cx: &mut Context<Preview>) ->
         timeline_end,
     ));
     let ruler = crate::playlist_ruler::view(this, grid.clone(), width, cursor, cx);
-    let (lanes, headers) = crate::playlist_lane::rows(this, width, cursor, grid, cx);
+    // Culling must cover this frame's lane viewport, which the last measurement can lag
+    // during a resize or dock change; the panel width and window height bound it now.
+    let visible = crate::playlist_visible::Visible::new(
+        offset,
+        viewport.max(f32::from(drop_viewport.get().size.width)),
+        f32::from(window.viewport_size().height),
+    );
+    let (lanes, headers) = crate::playlist_lane::rows(this, width, cursor, grid, visible, cx);
     div()
         .flex_1()
         .min_h(px(120.))

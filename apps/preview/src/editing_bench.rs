@@ -51,7 +51,7 @@ fn benchmark_editing_gestures() {
         });
         measure(&format!("note-content-projection-{count}"), || {
             black_box(crate::piano_note_paint::visible_notes(
-                black_box(&notes),
+                black_box(&notes).clone(),
                 &Default::default(),
                 None,
             ));

@@ -199,7 +199,7 @@ impl Smoke {
                     .map(|o| o.note.clone())
                     .collect();
                 let painted = crate::piano_note_paint::visible_notes(
-                    &notes,
+                    notes.clone(),
                     &s.document.notes.indices,
                     Some(g),
                 );

@@ -46,27 +46,37 @@ impl ViewProject {
             .get(id)
             .cloned()
     }
+    /// Normalized curve values at `count + 1` evenly spaced points across a clip.
+    fn curve_samples(&self, id: &str, length: f64, count: usize) -> Option<Arc<[f32]>> {
+        let source = self.curve_preview(id)?;
+        let key = (id.to_string(), length.to_bits(), count);
+        Some(self.playlist.curves.get(key, || {
+            (0..=count)
+                .map(|i| {
+                    let beat = lane_beat(&source, i as f64 / count as f64 * length);
+                    source.automation.value_at(beat, &EvalContext::default()) as f32
+                })
+                .collect()
+        }))
+    }
 }
-pub fn view(project: &ViewProject, lane: &str, length: f64, color: u32) -> impl IntoElement {
-    let source = project.curve_preview(lane);
+pub fn view(project: Arc<ViewProject>, lane: &str, length: f64, color: u32) -> impl IntoElement {
+    let lane = lane.to_string();
     canvas(
         |_, _, _| {},
         move |bounds, _, window, _| {
-            let Some(source) = &source else { return };
             let width = f32::from(bounds.size.width);
             let height = f32::from(bounds.size.height);
             let count = (width.ceil() as usize).clamp(2, 1024);
+            let Some(values) = project.curve_samples(&lane, length, count) else {
+                return;
+            };
             let mut path = PathBuilder::stroke(px(1.5));
-            for i in 0..=count {
-                let fraction = i as f64 / count as f64;
-                let value = source.automation.value_at(
-                    lane_beat(source, fraction * length),
-                    &EvalContext::default(),
-                );
+            for (i, value) in values.iter().enumerate() {
                 let p = bounds.origin
                     + point(
-                        px(fraction as f32 * width),
-                        px(2. + (1. - value as f32) * (height - 4.).max(0.)),
+                        px(i as f32 / count as f32 * width),
+                        px(2. + (1. - value) * (height - 4.).max(0.)),
                     );
                 if i == 0 {
                     path.move_to(p);

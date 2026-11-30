@@ -158,6 +158,7 @@ impl Engine {
                     pattern_labels: previous.pattern_labels.clone(),
                     automation_previews: previous.automation_previews.clone(),
                     mixer_strips: Default::default(),
+                    playlist: Default::default(),
                 });
                 self.current = Some(project.clone());
                 let _ = self.events.send(UiEvent::Accepted(project));
@@ -199,6 +200,7 @@ impl Engine {
             ),
             plugins: catalog,
             mixer_strips: Default::default(),
+            playlist: Default::default(),
             snapshot,
             plan: graph.plan().into(),
             graph_latency: graph.graph_latency_frames(),

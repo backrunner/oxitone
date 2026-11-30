@@ -1,0 +1,233 @@
+{
+  "schema": "oxitone.playlist-scroll-benchmark.v1",
+  "date": "2026-11-29",
+  "command": "node benchmarks/playlist-scroll.mjs [--long] [--debug]",
+  "machine": {
+    "cpu": "Apple M5 Max",
+    "osRelease": "27.2.0",
+    "arch": "arm64",
+    "node": "v26.12.1"
+  },
+  "config": {
+    "window": "1440x920",
+    "zooms": [
+      "fitted (dense 3.2, long 1.2 px/beat)",
+      "16 px/beat"
+    ],
+    "warmupFrames": 4,
+    "measuredFrames": 120,
+    "sweep": "40 steps each: horizontal, vertical, diagonal round trips",
+    "frame": "set scroll offset, then one synchronous NSView redraw (render, layout, prepaint, paint, Metal commit); 12 ms between frames",
+    "scenarios": {
+      "dense": "32 Tracks, 1348 PatternClips: 28 Tracks of 48 two-bar loops of a 1-bar 16-note Pattern, 4 Tracks with one 96-bar loop",
+      "long": "16 Tracks, 76 PatternClips: a 1-bar Pattern looped 256 times, 64-bar Patterns (2048 notes) looped 4 times, single 256-bar Patterns (4096 notes), 16-bar clips"
+    },
+    "pianoPhase": "long scenario: piano roll docked on the 4096-note Pattern at 48 px/beat, 120 frames sweeping horizontally"
+  },
+  "baseline": {
+    "commit": "d7f0d70",
+    "release": [
+      {
+        "zoom": 3.2,
+        "meanMs": 67.58,
+        "p50Ms": 67.16,
+        "p95Ms": 71.8,
+        "p99Ms": 73.31,
+        "maxMs": 76.49
+      },
+      {
+        "zoom": 16,
+        "meanMs": 30.38,
+        "p50Ms": 30.04,
+        "p95Ms": 32.77,
+        "p99Ms": 33.53,
+        "maxMs": 33.77
+      }
+    ],
+    "debug": [
+      {
+        "zoom": 3.2,
+        "meanMs": 724.35,
+        "p50Ms": 724.18,
+        "p95Ms": 764.45,
+        "p99Ms": 781.78,
+        "maxMs": 782.19
+      },
+      {
+        "zoom": 16,
+        "meanMs": 251.51,
+        "p50Ms": 250.45,
+        "p95Ms": 262.03,
+        "p99Ms": 271.11,
+        "maxMs": 271.2
+      }
+    ]
+  },
+  "optimized": {
+    "release": [
+      {
+        "zoom": 3.2,
+        "meanMs": 16.92,
+        "p50Ms": 16.77,
+        "p95Ms": 18.77,
+        "p99Ms": 19,
+        "maxMs": 19.34
+      },
+      {
+        "zoom": 16,
+        "meanMs": 6.39,
+        "p50Ms": 6.44,
+        "p95Ms": 7.26,
+        "p99Ms": 7.55,
+        "maxMs": 7.67
+      }
+    ],
+    "debug": [
+      {
+        "zoom": 3.2,
+        "meanMs": 129.74,
+        "p50Ms": 129.8,
+        "p95Ms": 139.7,
+        "p99Ms": 145,
+        "maxMs": 148.32
+      },
+      {
+        "zoom": 16,
+        "meanMs": 42.14,
+        "p50Ms": 41.49,
+        "p95Ms": 47.79,
+        "p99Ms": 49.14,
+        "maxMs": 49.21
+      }
+    ]
+  },
+  "callbackP95Ns": null,
+  "callbackP99Ns": null,
+  "xruns": null,
+  "notes": [
+    "UI-thread frame time with the simulated sink; no audio device, callback or xrun measurement.",
+    "Baseline profile: the main thread was dominated by GPUI BoundsTree::find_max_ordering (per-primitive draw-order search) for note thumbnails, lane grids and clip quads.",
+    "A 2-track/8-clip project measured about 2.5 ms per redraw in release, the approximate floor for the rest of the window.",
+    "'long' compares the first optimization (per-placement note bars expanded over every repeat) with shared per-Pattern previews walked only over visible repeats.",
+    "Unarchived stress fixture (8 Tracks: 512-bar Patterns of 16384 notes placed once, and a 1-beat 16-note Pattern looped 2048 times): debug 16 px/beat 65.7 -> 14.3 ms mean, fitted 42.4 -> 43.0 ms; release 3.8 -> 3.0 ms and 5.1 -> 5.7 ms (all notes visible when fitted, so work is output-bound either way).",
+    "Piano roll with the unarchived stress fixture's 16384-note Pattern after the change: release 4.5 ms, debug 22.1 ms mean, about the same as 4096 notes. The editing smoke's piano screenshot stayed pixel-identical.",
+    "Screenshots at both zooms and two scroll positions matched the baseline except anti-aliasing on the ruler playhead marker, pointer-dependent hover/selection rings and sub-24/255 rounding on the long scenario; clip titles now slide to stay on screen and looped clips show repeat markers, which intentionally change those views.",
+    "Host had other desktop workload; numbers are an initial baseline, not regression acceptance."
+  ],
+  "long": {
+    "previousPerPlacementThumbnails": {
+      "release": [
+        {
+          "zoom": 1.2,
+          "meanMs": 7.9,
+          "p50Ms": 7.88,
+          "p95Ms": 8.55,
+          "p99Ms": 8.81,
+          "maxMs": 8.81
+        },
+        {
+          "zoom": 16,
+          "meanMs": 3.6,
+          "p50Ms": 3.61,
+          "p95Ms": 4.08,
+          "p99Ms": 4.27,
+          "maxMs": 4.28
+        }
+      ],
+      "debug": [
+        {
+          "zoom": 1.2,
+          "meanMs": 61.82,
+          "p50Ms": 61.61,
+          "p95Ms": 64.85,
+          "p99Ms": 66.06,
+          "maxMs": 66.18
+        },
+        {
+          "zoom": 16,
+          "meanMs": 38.03,
+          "p50Ms": 37.78,
+          "p95Ms": 40.43,
+          "p99Ms": 41.54,
+          "maxMs": 41.62
+        }
+      ]
+    },
+    "sharedPatternPreviews": {
+      "release": [
+        {
+          "zoom": 1.2,
+          "meanMs": 8.33,
+          "p50Ms": 8.35,
+          "p95Ms": 8.9,
+          "p99Ms": 9.11,
+          "maxMs": 9.19
+        },
+        {
+          "zoom": 16,
+          "meanMs": 3.87,
+          "p50Ms": 3.89,
+          "p95Ms": 4.47,
+          "p99Ms": 4.79,
+          "maxMs": 4.82
+        }
+      ],
+      "debug": [
+        {
+          "zoom": 1.2,
+          "meanMs": 63.63,
+          "p50Ms": 63.71,
+          "p95Ms": 66.42,
+          "p99Ms": 67.24,
+          "maxMs": 68.36
+        },
+        {
+          "zoom": 16,
+          "meanMs": 20.45,
+          "p50Ms": 20.58,
+          "p95Ms": 21.16,
+          "p99Ms": 21.36,
+          "maxMs": 21.42
+        }
+      ]
+    }
+  },
+  "piano": {
+    "before": {
+      "release": {
+        "notes": 4096,
+        "meanMs": 4.77,
+        "p50Ms": 4.83,
+        "p95Ms": 5.24,
+        "p99Ms": 5.68,
+        "maxMs": 6.13
+      },
+      "debug": {
+        "notes": 4096,
+        "meanMs": 27.33,
+        "p50Ms": 27.19,
+        "p95Ms": 29.16,
+        "p99Ms": 29.78,
+        "maxMs": 30.17
+      }
+    },
+    "after": {
+      "release": {
+        "notes": 4096,
+        "meanMs": 3.91,
+        "p50Ms": 3.91,
+        "p95Ms": 4.23,
+        "p99Ms": 4.41,
+        "maxMs": 4.48
+      },
+      "debug": {
+        "notes": 4096,
+        "meanMs": 23.64,
+        "p50Ms": 23.51,
+        "p95Ms": 24.86,
+        "p99Ms": 25.91,
+        "maxMs": 26.26
+      }
+    }
+  }
+}

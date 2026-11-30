@@ -27,7 +27,7 @@
   运行已有针对性测试；行为变化补回归测试，并完成仓库规定的 lint/typecheck/Rust 检查和基准。
 
 Preview 主题颜色位于 `theme.rs`，字号/圆角/间距/控件高度/阴影令牌位于 `ui_tokens.rs`，控件位于 `ui_controls.rs`，面板标题、对话框外壳与空状态位于 `ui_panel.rs`；手写 UI 使用令牌而非一次性字号与圆角；标题栏、原生窗口拖动、播放控件、
-菜单命令分别独立。编排/停靠区组合与尺寸算法分离；编排小节网格（`timeline_grid`）与标尺绘制（`playlist_ruler`）分离。
+菜单命令分别独立。编排/停靠区组合与尺寸算法分离；编排小节网格（`timeline_grid`）与标尺绘制（`playlist_ruler`）分离；视口裁剪（`playlist_visible`）、按 revision 的 Playlist 几何缓存（`playlist_cache`）、Pattern 预览几何（`pattern_preview`）与 clip 缩略图绘制（`pattern_thumbnail`）、通用 paint layer 包装（`paint_layer`）各自独立。
 钢琴窗的工具、反馈、音符变换分别维护，绘制再分为网格/标尺（`piano_grid`）、琴键（`piano_keys`）、
 音符（`piano_note_paint`）与力度区（`piano_velocity_paint`），由 `piano_paint` 组合图层。
 Mixer 通道条（`mixer_strip`）只组合区域；rack 组合（`mixer_rack`）、纯高度规划（`mixer_rack_plan`）、

@@ -243,6 +243,11 @@ blockSize))`), dedicated time-constraint render worker (FTZ/DAZ, no
 
 ### Changed
 
+- Playlist clip titles slide along a clip whose start is scrolled out of view, like
+  FL Studio's "Keep labels on screen", so long Pattern clips stay identifiable.
+- Looped Pattern clips mark each Pattern repeat with a faint line under the notes once a
+  repeat is at least 16 px wide.
+
 - Preview design system: `ui_tokens` defines the type scale, radii, spacing, control
   heights and three elevation levels, and the hand-written UI now uses them instead of
   18 font sizes and 9 radii. A tertiary `faint` text level was added. Arrangement,
@@ -320,6 +325,22 @@ blockSize))`), dedicated time-constraint render worker (FTZ/DAZ, no
   `fitToContent` uses trimmed frames when no musical length is declared.
 
 ### Performance
+
+- Smoother Preview arrangement scrolling. The Playlist only builds rows, track headers and
+  clips near the viewport (offscreen rows become same-height spacers; row bounds for drag,
+  marquee and drops are still registered for every Track), caches placements, the project
+  end and automation curve samples per accepted revision, and paints the lane grid, ruler
+  and each clip inside one GPUI paint layer so primitives skip the per-quad overlap search.
+  Pattern clips draw from one cached preview per Pattern (per-pitch intervals with coarser
+  levels for zoomed-out views) and walk only the repeats inside the visible part of the
+  clip, so long Patterns and long loops cost their visible pixels and moving or resizing a
+  clip rebuilds nothing. New `benchmarks/playlist-scroll.mjs [--long]` (Apple M5 Max):
+  32 Tracks/1348 clips release redraw mean 67.6 → 16.9 ms fitted and 30.4 → 6.4 ms at
+  16 px/beat (debug 724 → 130 ms, 252 → 42 ms); long Patterns at 16 px/beat in debug
+  38 → 20 ms. The piano roll paints its grid, velocity lane and each note inside GPUI
+  paint layers and moves each frame's notes into paint instead of cloning them twice: a
+  4096-note Pattern scrolls at 4.77 → 3.91 ms (debug 27.3 → 23.6 ms), and 16384 notes cost
+  about the same (4.5 ms). Results in `benchmarks/results/2026-11-29-playlist-scroll.json`.
 
 - Added a focused file inspection benchmark (read/hash/decode/disposal): 48 kHz stereo
   PCM16 1 s and float32 10 s. Apple M4 measurements and limitations are archived in

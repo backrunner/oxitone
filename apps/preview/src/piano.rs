@@ -133,7 +133,7 @@ pub fn view(this: &mut Preview, width: f32, cx: &mut Context<Preview>) -> impl I
             })
             .collect()
     };
-    let painted = crate::piano_note_paint::visible_notes(&source_notes, &selected, gesture);
+    let painted = crate::piano_note_paint::visible_notes(source_notes, &selected, gesture);
     let marquee = this.document.notes.marquee.clone();
     let surface = canvas(
         |_, _, _| {},

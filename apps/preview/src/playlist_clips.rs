@@ -5,14 +5,16 @@ use crate::{
     ui_tokens::{font, radius},
 };
 use gpui::{prelude::*, *};
-use oxitone_core::wire::TrackSpec;
 
+/// Header width a sliding title keeps inside its clip.
+const LABEL: f32 = 64.;
+
+/// `clips` are the lane's visible items in paint order.
 pub fn view(
     this: &Preview,
     mut lane: Div,
-    track: &TrackSpec,
     tint: u32,
-    clips: &[crate::playlist_actions::Clip],
+    clips: Vec<crate::playlist_actions::Clip>,
     cx: &mut Context<Preview>,
 ) -> Div {
     let project = this.project.as_ref().unwrap();
@@ -24,7 +26,7 @@ pub fn view(
             .as_ref()
             .filter(|_| this.presentation_active())
     });
-    for clip in clips.iter().filter(|c| c.track == track.id).cloned() {
+    for clip in clips {
         let selected = this.document.playlist.selection.contains(&clip.id)
             || this
                 .document
@@ -52,12 +54,18 @@ pub fn view(
         };
         let content = theme.clip_content(color);
         let height = crate::playlist_lane::ROW - 8.;
+        let left = clip.start as f32 * this.zoom;
+        let width = (clip.length as f32 * this.zoom - 1.).max(2.);
+        // Like FL Studio's "Keep labels on screen": the title slides along a clip whose start
+        // is scrolled out of view, stopping where it would leave the clip.
+        let label = (-f32::from(this.workspace.arrangement.offset().x) - left)
+            .clamp(0., (width - LABEL).max(0.));
         let mut item = div()
             .id(SharedString::from(clip.id.clone()))
             .absolute()
-            .left(px(clip.start as f32 * this.zoom))
+            .left(px(left))
             .top(px(3.))
-            .w(px((clip.length as f32 * this.zoom - 1.).max(2.)))
+            .w(px(width))
             .h(px(height))
             .rounded(px(radius::SM))
             .overflow_hidden()
@@ -121,7 +129,8 @@ pub fn view(
             div()
                 .h(px(15.))
                 .flex_shrink_0()
-                .px(px(5.))
+                .pl(px(5. + label))
+                .pr(px(5.))
                 .flex()
                 .items_center()
                 .gap_1()
@@ -153,7 +162,7 @@ pub fn view(
             });
         match clip.kind {
             ResourceKind::Pattern => {
-                item = item.child(body.child(crate::pattern_preview::thumbnail(
+                item = item.child(body.child(crate::pattern_thumbnail::view(
                     project.clone(),
                     clip.clone(),
                     content,
@@ -161,7 +170,7 @@ pub fn view(
             }
             ResourceKind::Automation => {
                 item = item.child(body.child(crate::automation_thumbnail::view(
-                    project,
+                    project.clone(),
                     &clip.resource,
                     clip.length,
                     content,
@@ -169,45 +178,48 @@ pub fn view(
             }
             ResourceKind::Sample => {}
         }
-        lane = lane.child(
-            item.child(crate::playlist_actions::edge(this, clip.clone(), cx))
-                .on_mouse_down(
-                    MouseButton::Right,
-                    cx.listener(|this, event, window, cx| {
-                        this.workspace_focus.focus(window);
-                        this.start_playlist_tool(event);
-                        cx.stop_propagation();
-                        cx.notify();
-                    }),
-                )
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                        this.begin_clip(
-                            &clip,
-                            if event.modifiers.shift {
-                                DragMode::Copy
-                            } else {
-                                DragMode::Move
-                            },
-                            event,
-                            window,
-                        );
-                        if clip.kind == ResourceKind::Automation {
-                            this.document.automation.selected = Some(clip.resource.clone());
-                            if event.click_count == 2 {
-                                this.document.playlist.drag = None;
-                                this.document.automation.open = true;
-                                this.document
-                                    .windows
-                                    .focus(crate::window_manager::WindowId::Automation);
-                            }
+        // One layer per clip keeps its quads, title and nested thumbnail in their usual
+        // order, and later (overlapping) clips still draw above it; the outset covers the
+        // selection ring.
+        let item = item
+            .child(crate::playlist_actions::edge(this, clip.clone(), cx))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|this, event, window, cx| {
+                    this.workspace_focus.focus(window);
+                    this.start_playlist_tool(event);
+                    cx.stop_propagation();
+                    cx.notify();
+                }),
+            )
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    this.begin_clip(
+                        &clip,
+                        if event.modifiers.shift {
+                            DragMode::Copy
+                        } else {
+                            DragMode::Move
+                        },
+                        event,
+                        window,
+                    );
+                    if clip.kind == ResourceKind::Automation {
+                        this.document.automation.selected = Some(clip.resource.clone());
+                        if event.click_count == 2 {
+                            this.document.playlist.drag = None;
+                            this.document.automation.open = true;
+                            this.document
+                                .windows
+                                .focus(crate::window_manager::WindowId::Automation);
                         }
-                        cx.stop_propagation();
-                        cx.notify();
-                    }),
-                ),
-        );
+                    }
+                    cx.stop_propagation();
+                    cx.notify();
+                }),
+            );
+        lane = lane.child(crate::paint_layer::layer(item, px(1.)));
     }
     lane
 }

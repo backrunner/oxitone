@@ -49,7 +49,7 @@ pub fn panels(this: &mut Preview, window: &Window, cx: &mut Context<Preview>) ->
         );
     match mode {
         EditorMode::Split => {
-            content = content.child(crate::arrangement::view(this, width, cx));
+            content = content.child(crate::arrangement::view(this, width, window, cx));
             let piano = !this.document.windows.piano_open && this.workspace.dock != DockMode::Mixer;
             let mixer = !this.document.windows.mixer_open && this.workspace.dock != DockMode::Piano;
             if this.workspace.dock_open && (piano || mixer) {

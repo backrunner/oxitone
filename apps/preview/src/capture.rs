@@ -97,6 +97,11 @@ pub fn schedule(window: &Window, cx: &mut Context<Preview>) {
             if ready_frames == 1 {
                 this.update(cx, crate::capture_presentation::prepare).unwrap();
             }
+            if ready_frames >= 4 && crate::capture_scroll::enabled() {
+                crate::capture_scroll::run(&surface, window_handle, &this, cx).await;
+                surface.close();
+                return;
+            }
             if ready_frames == 1 && (daw || navigation || transport) {
                 this.update(cx, |this, cx| {
                     assert!(!this.workspace.dock_open && this.document.patterns_open);

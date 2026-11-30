@@ -29,50 +29,53 @@ pub fn view(
     let mut ruler = div().relative().h(px(HEIGHT)).w(px(width)).child(
         canvas(
             |_, _, _| {},
+            // One layer: quads keep paint order and the heads (paths) still draw above them.
             move |bounds, _, window, _| {
-                let at = |x: f32, y: f32| bounds.origin + point(px(x), px(y));
-                for band in &paint_grid.bands {
+                window.paint_layer(bounds, |window| {
+                    let at = |x: f32, y: f32| bounds.origin + point(px(x), px(y));
+                    for band in &paint_grid.bands {
+                        window.paint_quad(fill(
+                            Bounds::new(at(band.x, 0.), size(px(band.width), px(HEIGHT))),
+                            alpha(t.text, if t.dark { 0.025 } else { 0.03 }),
+                        ));
+                    }
+                    let past = width - song_end;
+                    if past > 0. {
+                        let area = Bounds::new(at(song_end, 0.), size(px(past), px(HEIGHT)));
+                        window.paint_quad(fill(area, t.out_of_range()));
+                        window.paint_quad(fill(area, t.hatch()));
+                        window.paint_quad(fill(
+                            Bounds::new(at(song_end - 0.5, 0.), size(px(2.), px(HEIGHT))),
+                            alpha(t.muted, 0.7),
+                        ));
+                    }
+                    if let Some((start, end)) = looped {
+                        let area =
+                            Bounds::new(at(start, 0.), size(px((end - start).max(0.)), px(HEIGHT)));
+                        window.paint_quad(fill(area, alpha(t.accent, 0.16)));
+                        window.paint_quad(fill(
+                            Bounds::new(at(start, 0.), size(px((end - start).max(0.)), px(3.))),
+                            rgb(t.accent),
+                        ));
+                    }
+                    for line in &paint_grid.lines {
+                        let (top, color) = match line.line {
+                            Line::Bar { labeled: true, .. } => (0., alpha(t.border_strong, 1.)),
+                            Line::Bar { .. } => (HEIGHT - 9., alpha(t.border_strong, 0.8)),
+                            Line::Beat => (HEIGHT - 5., alpha(t.border_strong, 0.7)),
+                        };
+                        window.paint_quad(fill(
+                            Bounds::new(at(line.x, top), size(px(1.), px(HEIGHT - top))),
+                            color,
+                        ));
+                    }
                     window.paint_quad(fill(
-                        Bounds::new(at(band.x, 0.), size(px(band.width), px(HEIGHT))),
-                        alpha(t.text, if t.dark { 0.025 } else { 0.03 }),
+                        Bounds::new(at(0., HEIGHT - 1.), size(bounds.size.width, px(1.))),
+                        rgb(t.border),
                     ));
-                }
-                let past = width - song_end;
-                if past > 0. {
-                    let area = Bounds::new(at(song_end, 0.), size(px(past), px(HEIGHT)));
-                    window.paint_quad(fill(area, t.out_of_range()));
-                    window.paint_quad(fill(area, t.hatch()));
-                    window.paint_quad(fill(
-                        Bounds::new(at(song_end - 0.5, 0.), size(px(2.), px(HEIGHT))),
-                        alpha(t.muted, 0.7),
-                    ));
-                }
-                if let Some((start, end)) = looped {
-                    let area =
-                        Bounds::new(at(start, 0.), size(px((end - start).max(0.)), px(HEIGHT)));
-                    window.paint_quad(fill(area, alpha(t.accent, 0.16)));
-                    window.paint_quad(fill(
-                        Bounds::new(at(start, 0.), size(px((end - start).max(0.)), px(3.))),
-                        rgb(t.accent),
-                    ));
-                }
-                for line in &paint_grid.lines {
-                    let (top, color) = match line.line {
-                        Line::Bar { labeled: true, .. } => (0., alpha(t.border_strong, 1.)),
-                        Line::Bar { .. } => (HEIGHT - 9., alpha(t.border_strong, 0.8)),
-                        Line::Beat => (HEIGHT - 5., alpha(t.border_strong, 0.7)),
-                    };
-                    window.paint_quad(fill(
-                        Bounds::new(at(line.x, top), size(px(1.), px(HEIGHT - top))),
-                        color,
-                    ));
-                }
-                window.paint_quad(fill(
-                    Bounds::new(at(0., HEIGHT - 1.), size(bounds.size.width, px(1.))),
-                    rgb(t.border),
-                ));
-                triangle(window, at(cue, HEIGHT - 7.), 5., 6., rgb(t.accent));
-                triangle(window, at(cursor, HEIGHT - 9.), 6., 9., rgb(t.playhead));
+                    triangle(window, at(cue, HEIGHT - 7.), 5., 6., rgb(t.accent));
+                    triangle(window, at(cursor, HEIGHT - 9.), 6., 9., rgb(t.playhead));
+                })
             },
         )
         .absolute()

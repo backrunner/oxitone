@@ -91,19 +91,19 @@ fn notes_move_in_source_order_with_duplicate_resize_velocity_and_erase() {
             selector: serde_json::Value::Null,
         }],
     };
-    let moved = visible_notes(&source, &[1].into(), Some(&g));
+    let moved = visible_notes(source.clone(), &[1].into(), Some(&g));
     assert_eq!(moved.len(), 3);
     assert_eq!(moved.iter().filter(|p| p.note == source[1]).count(), 1);
     assert_eq!(moved.last().unwrap().note, g.changes[0].after);
     assert!(moved.last().unwrap().selected);
     g.action = NoteAction::Duplicate;
     assert_eq!(
-        visible_notes(&source, &Default::default(), Some(&g)).len(),
+        visible_notes(source.clone(), &Default::default(), Some(&g)).len(),
         4
     );
     g.action = NoteAction::Erase;
     assert_eq!(
-        visible_notes(&source, &Default::default(), Some(&g)).len(),
+        visible_notes(source.clone(), &Default::default(), Some(&g)).len(),
         2
     );
 }

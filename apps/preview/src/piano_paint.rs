@@ -23,6 +23,14 @@ pub(crate) struct Painter<'a> {
     pub cx: &'a mut App,
 }
 impl Painter<'_> {
+    /// Paints `f` inside one GPUI layer: its primitives share a draw order (quads in paint
+    /// order, then text) instead of each searching earlier overlaps.
+    pub fn layer(&mut self, bounds: Bounds<Pixels>, f: impl FnOnce(&mut Painter<'_>)) {
+        let origin = self.origin;
+        let cx = &mut *self.cx;
+        self.window
+            .paint_layer(bounds, |window| f(&mut Painter { origin, window, cx }));
+    }
     pub fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, color: Rgba) {
         if w > 0. && h > 0. {
             self.window.paint_quad(fill(
@@ -128,7 +136,9 @@ pub fn paint(
             window,
             cx,
         };
-        crate::piano_grid::rows_and_columns(&mut p, l, style, snap);
+        p.layer(grid, |p| {
+            crate::piano_grid::rows_and_columns(p, l, style, snap)
+        });
         crate::piano_note_paint::paint_notes(&mut p, l, style, notes, sounding, phase);
         if notes.is_empty() {
             empty_hint(&mut p, l, style);

@@ -222,6 +222,7 @@ fn vst3_details_use_persisted_values_and_the_plugin_name() {
         plugins: old.plugins.clone(),
         panels: old.panels.clone(),
         mixer_strips: Default::default(),
+        playlist: Default::default(),
     };
     let channel = &mut project.snapshot.channels[0];
     let mut info = project.plugins[&(

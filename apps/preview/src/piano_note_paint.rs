@@ -15,8 +15,9 @@ pub struct PaintedNote {
     pub note: SourceNote,
     pub selected: bool,
 }
+/// Takes the source notes by value: a frame builds them once and moves them into paint.
 pub fn visible_notes(
-    source: &[SourceNote],
+    source: Vec<SourceNote>,
     selected: &BTreeSet<usize>,
     gesture: Option<&NoteGesture>,
 ) -> Vec<PaintedNote> {
@@ -34,14 +35,14 @@ pub fn visible_notes(
         .flat_map(|g| g.changes.iter().filter_map(|c| c.index))
         .collect();
     let mut notes: Vec<_> = source
-        .iter()
+        .into_iter()
         .enumerate()
         .filter_map(|(index, note)| {
             if replaced.contains(&index) {
                 return None;
             }
             Some(PaintedNote {
-                note: note.clone(),
+                note,
                 selected: selected.contains(&index),
             })
         })
@@ -92,7 +93,15 @@ pub fn paint_notes(
         }
         let active = sounding[usize::from(note.pitch)]
             && phase.is_some_and(|beat| beat >= note.start && beat < note.start + note.duration);
-        paint_note(p, l, s, item, x, y, width, active);
+        // One layer per note keeps its body, marks and label in order; later notes still
+        // draw above it. The outset covers the sounding glow.
+        let area = Bounds::new(
+            p.origin + point(px(x), px(y)),
+            size(px(width), px(l.key_height)),
+        );
+        p.layer(area.dilate(px(2.)), |p| {
+            paint_note(p, l, s, item, x, y, width, active)
+        });
     }
 }
 
