@@ -1,16 +1,18 @@
 # Oxitone 总体架构
 
-发布前目标已改为 [代码/DAW 双向 authoring](../designs/source-daw/README.md)：Node Document
+发布前目标已改为 [代码/DAW 双向 authoring](../designs/source-daw/README.md)：Document
 Service 拥有可变源码，GPUI 提交语义事务，Rust 继续独占实时执行。下文的 read-only、
 core/native 耦合与旧协议描述是迁移基线，不再是目标限制。当前增量见
 [source authoring 契约](15-source-authoring.md)，未完成的边界不能标记为协议 2。
 
 ## 分层原则
 
-Node.js 最低支持版本为 24；workspace 与所有发布的 npm 包统一声明 `engines.node: >=24`，
-CLI 工程打包以 Node 24 为目标，开发类型使用 `@types/node` 24，macOS arm64/x64 CI
-均验证 Node 24。浏览器仍通过 `@oxitone/web` 运行；VS Code 扩展由其 Electron extension
-host 执行，构建目标跟随该宿主，外部 CLI/Document Service 则要求 Node 24+。
+原生 SDK、CLI 与 Document Service 支持 Node.js 24+、Bun 1.3.14+、Deno 2.9.8+。
+三者使用同一组 npm ESM 导出、同架构 Node-API 二进制与版本化协议。Deno 使用本地
+`node_modules`，加载 native addon 时需要 FFI 权限。CLI 按宿主的包导出条件打包为 ES2022，
+预览和 DAW 在同一运行时的新进程执行工程。macOS arm64/x64 CI 运行三宿主离线集成检查。
+仓库构建使用 Node 24+、pnpm 和 Cargo。浏览器使用 `@oxitone/web`，VS Code 扩展在 Electron
+extension host 中执行。
 
 代码模块化、文件大小和依赖方向遵循 [工程化规范](22-engineering.md)。手写文件聚焦单一职责，
 目标 150–250 行，接近 300 行时按领域边界拆分；不通过压缩格式规避。
@@ -41,6 +43,7 @@ oxitone/
     web/                  # @oxitone/web: Wasm memory ABI client + Worker/AudioWorklet host
     sdk/                  # oxitone: unified public authoring/native/sample entry
     native-generated/     # generated N-API TS declarations; never hand edit
+    mcp/                  # @oxitone/mcp: optional MCP and generator plugin bridge for DAW authoring
     vst3/                 # @oxitone/vst3: isolated VST3 registration, discovery and offline SDK
     vst3-host-darwin-*/    # @oxitone/vst3-host-darwin-arm64/x64: optional native helper packages
     cli/                  # @oxitone/cli: render/export-midi/doctor and preview/watch runner
@@ -70,8 +73,8 @@ oxitone/
 
 The first npm package may bundle `@oxitone/core`, `@oxitone/protocol`, and the native resolver for ergonomics. Subpath packages remain separately testable and must not create circular dependencies.
 
-统一入口 `oxitone`（packages/sdk）依赖 core、samples、native；可选 `oxitone/vst3`
-子路径只转出 `@oxitone/vst3`，不会改变主入口运行时；core/samples/midi
+统一入口 `oxitone`（packages/sdk）依赖 core、samples、native；可选 `oxitone/vst3` 与 `oxitone/mcp`
+子路径分别只转出 `@oxitone/vst3` 与 `@oxitone/mcp`，不会改变主入口运行时；core/samples/midi
 依赖底层 `@oxitone/native`，不能反向依赖统一入口。保留原有低层函数导出并新增
 Project、Pattern、音源 helpers、importSample 等 authoring 导出，无循环依赖。
 
@@ -84,19 +87,20 @@ Project、Pattern、音源 helpers、importSample 等 authoring 导出，无循�
 
 ## Package ownership
 
-| Layer               | Owns                                                                                      | Must not own                                 |
-| ------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `@oxitone/core`     | IDs, TS builders, Chord/Arp, validation hints                                             | audio buffers, device handles, native state  |
-| `@oxitone/protocol` | schema version, encode/decode, compatibility                                              | DSP decisions or mutable runtime state       |
-| `@oxitone/vst3`     | optional local VST3 inspection/offline-render client and versioned helper contract        | realtime graph, DAW/GUI, editor ownership    |
-| `@oxitone/samples`  | non-destructive edit descriptors and metadata                                             | decoding in JS or realtime transforms        |
-| `oxitone-napi`      | command/snapshot bridge, error translation                                                | render loop, graph ownership, business logic |
-| `oxitone-graph`     | graph validation、编译成不可变 `RenderPlan`（纯数据）、plugin manifests                   | OS APIs, N-API, file I/O, 插件实例所有权     |
-| `oxitone-dsp`       | sample/block DSP primitives                                                               | allocation, locks, logging, clocks           |
-| `oxitone-io-macos`  | CoreAudio setup/callback/device enumeration                                               | project semantics or plugin policy           |
-| `oxitone-render`    | 插件实例与运行时状态、transport-driven graph rendering、offline WAV sink、SMF MIDI export | TypeScript objects, UI concerns              |
-| `oxitone-transport` | tempo map/time signature、事件调度、automation evaluator 与 tempo lane 烘焙               | 音频 buffer、插件实例                        |
-| `oxitone-preview`   | GPUI viewer 状态归约、scope 分析（UI 线程）、transport 交互                               | 音频语义、authoring 写回、编辑能力           |
+| Layer               | Owns                                                                                      | Must not own                                        |
+| ------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `@oxitone/core`     | IDs, TS builders, Chord/Arp, validation hints                                             | audio buffers, device handles, native state         |
+| `@oxitone/protocol` | schema version, encode/decode, compatibility                                              | DSP decisions or mutable runtime state              |
+| `@oxitone/mcp`      | optional MCP transport, tool-schema to DAW form projection, async task/take normalization | realtime graph, audio buffers, direct source writes |
+| `@oxitone/vst3`     | optional local VST3 inspection/offline-render client and versioned helper contract        | realtime graph, DAW/GUI, editor ownership           |
+| `@oxitone/samples`  | non-destructive edit descriptors and metadata                                             | decoding in JS or realtime transforms               |
+| `oxitone-napi`      | command/snapshot bridge, error translation                                                | render loop, graph ownership, business logic        |
+| `oxitone-graph`     | graph validation、编译成不可变 `RenderPlan`（纯数据）、plugin manifests                   | OS APIs, N-API, file I/O, 插件实例所有权            |
+| `oxitone-dsp`       | sample/block DSP primitives                                                               | allocation, locks, logging, clocks                  |
+| `oxitone-io-macos`  | CoreAudio setup/callback/device enumeration                                               | project semantics or plugin policy                  |
+| `oxitone-render`    | 插件实例与运行时状态、transport-driven graph rendering、offline WAV sink、SMF MIDI export | TypeScript objects, UI concerns                     |
+| `oxitone-transport` | tempo map/time signature、事件调度、automation evaluator 与 tempo lane 烘焙               | 音频 buffer、插件实例                               |
+| `oxitone-preview`   | GPUI viewer 状态归约、scope 分析（UI 线程）、transport 交互                               | 音频语义、authoring 写回、编辑能力                  |
 
 ## Plugin model
 

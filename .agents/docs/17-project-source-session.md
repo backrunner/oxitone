@@ -27,15 +27,18 @@ projectRoot 默认为 entry 目录；sourceRoots 显式登记 monorepo 源码包
 打开先恢复 Save journal，再发现并读取源文件，禁止执行恢复前的半发布状态。
 
 esbuild 对所有已登记模块使用内存 overlay；临时捕获 import 不写入作者源码。
-捕获保留 this、await、调用次数与原始 import.meta.url。全新 Node worker 执行工程一次，
+捕获保留 this、await、调用次数与原始 import.meta.url。与 CLI 同运行时的独立 worker 执行工程一次，
 来源通过运行值映射；语义编辑要求选定边界唯一执行，不猜测重复调用中的某次输出。
 无需 npm 源码或 sourcemap，也不会在用户源码加入 UUID、显式 ID 或绑定装饰器。
 
-编译后的 worker 先加载宿主 JS，再启用 tsx；用户的 npm TS/TSX/CJS 仍通过同一 loader
-执行。源码 worker 在启动时预载 tsx，后续 import 使用已加载的模块，不重复注册。
+Node 的编译版 worker 在加载宿主 JS 后启用 tsx，源码 worker 在启动时预载 tsx。
+Bun 自行加载用户 TypeScript。Deno 将裸包名解析到的 TS/TSX 入口交给 esbuild 编译，
+显式 `npm:` 导入由作者工程的 Deno 工作区解析。子进程参数显式指定 Deno 权限，避免 Node 兼容层默认授予全部权限。
 不复用执行过工程的进程或模块实例，不缓存 factory 返回值；超时和取消仍覆盖 loader 启动。
 
-Node 24+ 的同步 module hooks 记录实际模块与祖先 package/lock；每次求值按目录扫描一次，
+Node 的同步 load hook 和 Deno 的 resolve hook 记录实际文件。Bun 用自己的解析器预读静态
+模块依赖，在执行后核对新增模块的缓存条目。无法验证的动态依赖使候选失败。
+本地源码和 worker 模块都记录祖先 package/lock 和 Deno 配置（含 bun.lock、bun.lockb、deno.lock、deno.json[c]），每次求值按目录去重，
 同时记录 package/lock 不存在的证据（临时 bundle 目录除外）。目录缓存不跨求值共享；
 扫描后出现的新文件使候选失效。父进程记录
 本地 TS/JS/JSON、已有解析配置和 readPaths。未保存模块另记录不存在的负读证据。
@@ -45,7 +48,9 @@ Node 24+ 的同步 module hooks 记录实际模块与祖先 package/lock；每�
 总读集上限 4096，单源 8 MiB、工程 32 MiB、最多 4096 源文件。
 任意 fs/网络/环境/时钟副作用、完整条件导出与其他新增解析配置（如 tsconfig）负证据仍未全部追踪。
 
-用户执行上限 10 秒、返回上限 64 MiB、诊断尾部 16 KiB。超时或取消 SIGKILL，待退出
+用户执行上限 10 秒、返回上限 64 MiB、诊断尾部 16 KiB。工程日志与结果独立；
+Node 和 Deno 使用独立管道，Bun 使用 IPC 消息，父进程确认收到结果后子进程再断开。
+超时或取消 SIGKILL，待退出
 清理 bundle；执行限时不包含 esbuild 总耗时。进程隔离不是任意 JS 的安全沙箱。
 Rust 校验使用无设备控制侧路径，accepted 不表示播放引擎已采用该图。
 
@@ -53,6 +58,8 @@ Rust 校验使用无设备控制侧路径，accepted 不表示播放引擎已采
 
 DAW runner 使用 watchProjectDocument 监听源文件和已知读集的父目录，按文件过滤，
 支持编辑器 temp+rename 保存。120 ms 防抖，求值/保存完成后再处理事件，关闭释放 watcher。
+Bun 在 macOS 上有时只上报临时文件名。此时比较该目录已登记文件的身份和变更时间，
+文件发生变化后仍用原来的路径和内容散列核验。
 
 - 干净文件遇到外部保存时更新 baseline、递增 revision 并重新构建。
 - dirty 文件遇到不同外部文本时保留草稿，记录 conflicts 并拒绝语义编辑/Save。

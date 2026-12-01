@@ -1,5 +1,16 @@
-import { watch, type FSWatcher } from "node:fs";
+import { statSync, watch, type FSWatcher } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { runtime } from "../../runtime.js";
+
+function fileIdentity(path: string): string | undefined {
+  try {
+    const stat = statSync(path, { bigint: true, throwIfNoEntry: false });
+    if (stat) return `${stat.dev}:${stat.ino}:${stat.ctimeNs}`;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code;
+  }
+}
+
 interface WatchedDocument {
   readonly view: { readonly status: string; readonly saving?: boolean };
   readonly dependencyPaths: readonly string[];
@@ -14,16 +25,33 @@ export function watchProjectDocument(
   onError: (error: unknown) => void,
 ): () => void {
   const watchers = new Map<string, { watcher: FSWatcher; files: Set<string> }>();
+  const renamedDirectories = new Set<string>();
+  const identities = new Map<string, string | undefined>();
   let timer: NodeJS.Timeout | undefined;
   let pending = false;
   let active = false;
   let closed = false;
-  const schedule = () => {
-    if (closed || active || !pending || document.view.saving || document.view.status === "building") return;
-    if (timer) clearTimeout(timer);
+  const schedule = (debounce = false) => {
+    if (closed || active || document.view.saving || document.view.status === "building") return;
+    if (!pending && !renamedDirectories.size) return;
+    if (timer) {
+      if (!debounce) return;
+      clearTimeout(timer);
+    }
     timer = setTimeout(() => {
       timer = undefined;
       if (closed || document.view.saving || document.view.status === "building") return;
+      // Bun can report only the temporary filename of an atomic save on macOS.
+      // Check files in those directories before asking the document to rehash its inputs.
+      for (const directory of renamedDirectories) {
+        for (const path of watchers.get(directory)?.files ?? []) {
+          const next = fileIdentity(path);
+          if (identities.get(path) !== next) pending = true;
+          identities.set(path, next);
+        }
+      }
+      renamedDirectories.clear();
+      if (!pending) return;
       pending = false;
       active = true;
       void document
@@ -45,6 +73,11 @@ export function watchProjectDocument(
       if (!directories.has(directory)) directories.set(directory, new Set());
       directories.get(directory)!.add(path);
     }
+    if (runtime === "bun") {
+      for (const path of identities.keys()) if (!directories.get(dirname(path))?.has(path)) identities.delete(path);
+      for (const files of directories.values())
+        for (const path of files) if (!identities.has(path)) identities.set(path, fileIdentity(path));
+    }
     for (const [directory, current] of watchers)
       if (!directories.has(directory)) {
         current.watcher.close();
@@ -57,10 +90,16 @@ export function watchProjectDocument(
         continue;
       }
       try {
-        const watcher = watch(directory, (_, name) => {
-          if (name !== null && !watchers.get(directory)?.files.has(resolve(directory, String(name)))) return;
+        const watcher = watch(directory, (event, name) => {
+          if (name !== null && !watchers.get(directory)?.files.has(resolve(directory, String(name)))) {
+            if (runtime === "bun" && event === "rename") {
+              renamedDirectories.add(directory);
+              schedule();
+            }
+            return;
+          }
           pending = true;
-          schedule();
+          schedule(true);
         });
         watcher.on("error", onError);
         watchers.set(directory, { watcher, files });

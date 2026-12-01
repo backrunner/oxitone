@@ -89,7 +89,8 @@ async function openSocket(path: string, child: ChildProcess): Promise<Socket> {
           accept(socket);
         });
       });
-    } catch {
+    } catch (error) {
+      if (!["ENOENT", "ECONNREFUSED"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
       await delay(50);
     }
   }

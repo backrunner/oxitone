@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 import { ProjectDocument } from "../dist/source/index.js";
+import { runtime } from "../dist/runtime.js";
 
 const root = await mkdtemp(join(tmpdir(), "oxitone-daw-benchmark-"));
 const iterations = 10,
@@ -102,6 +103,8 @@ try {
         benchmark: "source-daw",
         cpu: cpus()[0]?.model,
         os: `${platform()} ${release()}`,
+        runtime,
+        runtimeVersion: process.versions[runtime],
         node: process.version,
         notes: 100,
         placements: 2,

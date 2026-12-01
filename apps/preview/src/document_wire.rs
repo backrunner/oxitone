@@ -117,6 +117,12 @@ pub struct DocumentView {
     pub conflicts: Vec<SourceConflict>,
     pub materialization: Option<MaterializationReview>,
     pub plugins: Vec<crate::plugin_manager::CatalogEntry>,
+    #[serde(default)]
+    pub generators: Vec<crate::generator_wire::GeneratorCatalogEntry>,
+    #[serde(default)]
+    pub generator_jobs: Vec<crate::generator_wire::GeneratorJobView>,
+    #[serde(default)]
+    pub generator_takes: Vec<crate::generator_wire::GeneratorArtifact>,
     pub vst3_bundles: Option<Vec<String>>,
     pub vst3_recording: Option<crate::vst3_recording::Recording>,
     pub diagnostic: Option<DocumentError>,
@@ -153,6 +159,9 @@ impl DocumentMessage {
                     || view.configuration_sites.len() > 4096
                     || view.rack_sites.len() > 4096
                     || view.files.len() > 4096
+                    || view.generators.len() > 4096
+                    || view.generator_jobs.len() > 256
+                    || view.generator_takes.len() > 1024
                     || view.vst3_bundles.as_ref().is_some_and(|paths| {
                         paths.len() > 4096 || paths.iter().any(|p| p.len() > 4096)
                     })
@@ -192,6 +201,9 @@ pub enum DocumentOperation {
     },
     Vst3 {
         command: crate::vst3_model::Command,
+    },
+    Generator {
+        command: crate::generator_wire::GeneratorCommand,
     },
     AutomateParameter {
         edit: crate::mixer_automation::ParameterAutomation,

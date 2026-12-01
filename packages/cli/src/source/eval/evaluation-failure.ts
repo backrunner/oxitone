@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { writeWorkerResult } from "../../worker-result.js";
 import { ErrorCode, ERROR_CODES, OxitoneError } from "@oxitone/protocol";
 
 /** Private worker result channel, independent of user console/stderr output. */
@@ -6,7 +6,7 @@ export function writeEvaluationFailure(error: unknown): void {
   const code = OxitoneError.isOxitoneError(error) ? error.code : ErrorCode.DraftInvalid;
   const message = (error instanceof Error ? error.message : String(error)).slice(0, 16_384);
   try {
-    writeFileSync(3, JSON.stringify({ evaluationProtocolVersion: 1, type: "error", error: { code, message } }));
+    writeWorkerResult(JSON.stringify({ evaluationProtocolVersion: 1, type: "error", error: { code, message } }));
   } catch {
     /* Parent retains bounded stderr as a fallback if the result pipe is closed. */
   }

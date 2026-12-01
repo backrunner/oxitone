@@ -2,8 +2,8 @@
 
 Oxitone Preview is a native GPUI viewer. `oxitone preview` provides transport and display
 controls. `oxitone daw song.ts` opens the editable mode: notes, clip placement,
-mixer settings, tempo, plugin instances and source automation are written to TypeScript by the Node
-Document Service. Save persists the owned project sources through its journal.
+mixer settings, tempo, plugin instances and source automation are written to TypeScript by the
+Document Service running in the selected JavaScript runtime. Save persists the owned project sources through its journal.
 Closing a modified DAW project offers **Save & close**, **Close without saving**, and
 **Cancel**. A failed save keeps the window and draft open. Save & close waits for the
 matching saved revision; newer edits cancel automatic closing.
@@ -67,13 +67,15 @@ oxitone build examples/drum-machine/src/full/melodic-dubstep.ts -o target/exampl
 
 Both `build` and `preview` use esbuild to combine local imports/exports, JSON and
 statically resolvable dynamic imports into **one ESM JavaScript file**, including
-its source map. Preview executes that file in a fresh process on each rebuild.
+its source map. Preview executes that file in a fresh process of the same runtime on each rebuild.
 Syntax failures leave the previous artifact and accepted preview intact. Native
 validation and runtime errors keep the previous accepted graph in Preview.
 
-This is a local code artifact: installed npm/SDK/native packages, samples and dylibs
-remain external, with their existing source-relative locations preserved. Nonliteral
-runtime imports/file reads still require those resources and explicit `--watch-path`
+Installed JavaScript npm entries, the native SDK binary, samples and dylibs retain
+their source-relative locations. With Deno, bare package imports that resolve to raw
+TypeScript are compiled into the bundle. Explicit `npm:` imports use Deno's resolver
+and the project's installed packages.
+Nonliteral runtime imports/file reads still require those resources and explicit `--watch-path`
 when watching them. Use the portable project format for relocating sample assets.
 
 The drum-machine project uses real dynamic instrument and effect libraries:
@@ -94,11 +96,25 @@ and includes pre/post-fader sends, an automated send and a drum sidechain into t
 Music bus compressor. The original song/export entry stays available separately.
 
 Change `examples/drum-machine/src/song.ts` while it plays. The runner watches local
-static imports, executes a fresh Node process, and sends each changed snapshot to
+static imports, evaluates the project, and sends each changed snapshot to
 the native viewer. Compilation and graph swaps use the Rust engine; no JavaScript
 executes in its audio worker or CoreAudio callback.
 
 ## Entry contract
+
+From a built checkout, launch the DAW with the runtime you want to evaluate your project.
+
+```sh
+bun run --bun packages/cli/dist/index.js daw examples/offline/src/preview.ts
+deno run --node-modules-dir=manual --allow-read --allow-write --allow-env --allow-run --allow-ffi --allow-sys --allow-net \
+  packages/cli/dist/index.js daw examples/offline/src/preview.ts
+```
+
+The Deno DAW uses child processes for esbuild, project evaluation and the native
+viewer, and local sockets for IPC. An interactive Deno session can omit
+`--allow-net` and approve the generated socket paths when prompted. Evaluation workers receive the parent's full
+grants and authorized project, bundle and worker directories for path-scoped
+read, write or FFI access. Other scoped grants stay with the parent.
 
 Use an ESM TypeScript project (`"type": "module"` in package.json, or a `.mts` entry).
 Default-export a Project or a sync/async factory returning one. Named `createProject`

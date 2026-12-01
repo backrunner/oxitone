@@ -69,7 +69,7 @@ export function restoreProject(before: ProjectEvaluation): Project {
 export function appendProjectEdit(
   before: ProjectEvaluation,
   files: ReadonlyMap<string, string>,
-  method: "arrange" | "configure" | "importAudio" | "useSample",
+  method: "arrange" | "configure" | "importAudio" | "importGenerated" | "useSample",
   edit: unknown,
   registration?: RegisterPluginOptions | RegisterVst3Options,
 ): { files: Map<string, string>; registration?: RegisterPluginOptions; vst3Registration?: RegisterVst3Options } {

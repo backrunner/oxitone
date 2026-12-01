@@ -21,6 +21,7 @@ pub struct DocumentUi {
     pub tempo: crate::tempo_edit::TempoUi,
     pub edit_shared: bool,
     pub manager: crate::plugin_manager::ManagerUi,
+    pub generators: crate::generator_state::GeneratorUi,
     pub configuration: crate::configuration_edit::ConfigurationUi,
     pub plugin: crate::plugin_edit::PluginEdit,
     pub automation: crate::automation_edit::AutomationUi,
@@ -51,6 +52,9 @@ impl Preview {
                     self.document.manager.assignment_pending = false;
                     self.document.automation.pending = None;
                     self.document.manager.vst3 = Default::default();
+                    self.document.generators.active_input = None;
+                    self.document.generators.add_mcp_pending = None;
+                    self.document.generators.error = None;
                 }
                 if changed {
                     self.document.playlist.brush = None;
@@ -114,12 +118,22 @@ impl Preview {
                     if !accepted || self.document.presentation_revision == Some(revision + 1) {
                         self.clear_presentation();
                     }
+                    if let Some(handle) = self.document.generators.add_mcp_pending.take() {
+                        if accepted {
+                            self.document.generators.adding_mcp = false;
+                            self.document.generators.selected_generator = Some(handle);
+                            self.document.generators.error = None;
+                        }
+                    }
                     self.document.automation.pending = None;
                     if accepted {
                         self.status = format!("Source {revision} accepted");
                     }
                     if !accepted {
                         if let Some(error) = error {
+                            if self.document.generators.open {
+                                self.document.generators.error = Some(error.message.clone());
+                            }
                             self.document.error = Some(Diagnostic {
                                 code: error.code,
                                 message: error.message,
@@ -229,7 +243,20 @@ impl Preview {
             DocumentOperation::Vst3 {
                 command: crate::vst3_model::Command::AttachRender { .. },
             } => self.document_ready(),
-            DocumentOperation::RefreshPlugins
+            DocumentOperation::Generator {
+                command: crate::generator_wire::GeneratorCommand::Cancel { .. },
+            } => self
+                .document
+                .view
+                .as_ref()
+                .is_some_and(|view| view.status != "closed"),
+            DocumentOperation::Generator {
+                command:
+                    crate::generator_wire::GeneratorCommand::Run { .. }
+                    | crate::generator_wire::GeneratorCommand::Commit { .. },
+            } => self.document_ready(),
+            DocumentOperation::Generator { .. }
+            | DocumentOperation::RefreshPlugins
             | DocumentOperation::Vst3 { .. }
             | DocumentOperation::VerifyPlugin { .. }
             | DocumentOperation::InstallPlugin { .. }
@@ -291,6 +318,21 @@ impl Preview {
             base_revision: view.revision,
             operation: DocumentOperation::Vst3 {
                 command: crate::vst3_model::Command::Cancel,
+            },
+        });
+    }
+    pub fn cancel_generator_job(&mut self, job_id: String) {
+        let Some(view) = &self.document.view else {
+            return;
+        };
+        self.document.serial += 1;
+        self.send_document(DocumentRequest {
+            document_protocol_version: "2.0".into(),
+            session_id: view.session_id.clone(),
+            request_id: format!("stream/gpui-{}/{}", view.session_id, self.document.serial),
+            base_revision: view.revision,
+            operation: DocumentOperation::Generator {
+                command: crate::generator_wire::GeneratorCommand::Cancel { job_id },
             },
         });
     }

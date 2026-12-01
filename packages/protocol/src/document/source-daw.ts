@@ -7,6 +7,12 @@ import { parameterAutomationEditSchema } from "../authoring/parameter-automation
 import { sampleDropSchema } from "./sample-use.js";
 import { noteEditSchema, noteSelectorSchema, sourceNoteSchema } from "../authoring/pattern-source.js";
 import { pluginCatalogEntrySchema } from "../plugins/plugin-catalog.js";
+import {
+  generatorArtifactSchema,
+  generatorCatalogEntrySchema,
+  generatorCommandSchema,
+  generatorJobViewSchema,
+} from "../plugins/generator.js";
 import { automationSourceSchema } from "../authoring/automation-source.js";
 import { curveSchema } from "../authoring/curve.js";
 import {
@@ -118,6 +124,9 @@ export const documentViewSchema = z.object({
     .max(4096),
   materialization: materializationReviewSchema.optional(),
   plugins: z.array(pluginCatalogEntrySchema).max(4096),
+  generators: z.array(generatorCatalogEntrySchema).max(4096).optional(),
+  generatorJobs: z.array(generatorJobViewSchema).max(256).optional(),
+  generatorTakes: z.array(generatorArtifactSchema).max(1024).optional(),
   vst3Bundles: z.array(z.string().min(1).max(4096)).max(4096).optional(),
   vst3Recording: vst3DocumentRecordingSchema.optional(),
   diagnostic: z.object({ code: z.string(), message: z.string() }).optional(),
@@ -133,6 +142,7 @@ export const documentRequestSchema = z.object({
   ...metadata,
   operation: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("vst3"), command: vst3WorkbenchCommandSchema }),
+    z.object({ kind: z.literal("generator"), command: generatorCommandSchema }),
     z.object({ kind: z.literal("project"), edit: projectEditSchema }),
     z.object({ kind: z.literal("automateParameter"), edit: parameterAutomationEditSchema }),
     z.object({

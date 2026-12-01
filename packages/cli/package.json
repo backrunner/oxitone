@@ -25,7 +25,9 @@
     "dist"
   ],
   "engines": {
-    "node": ">=24"
+    "node": ">=24",
+    "bun": ">=1.3.14",
+    "deno": ">=2.9.8"
   },
   "scripts": {
     "build": "vite build",
@@ -35,6 +37,7 @@
   },
   "dependencies": {
     "@oxitone/core": "workspace:*",
+    "@oxitone/mcp": "workspace:*",
     "@oxitone/native": "workspace:*",
     "@oxitone/protocol": "workspace:*",
     "@oxitone/vst3": "workspace:*",

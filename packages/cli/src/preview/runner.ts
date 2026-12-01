@@ -1,16 +1,15 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, statSync, watch, type FSWatcher } from "node:fs";
+import { statSync, watch, type FSWatcher } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { context, type BuildContext } from "esbuild";
 import { canonicalEncode, PREVIEW_MAX_FRAME_BYTES, previewFrameSchema, type PreviewFrame } from "@oxitone/protocol";
 import { bundleCode, projectBuildOptions, writeBundle } from "../bundle.js";
+import { workerArguments } from "../runtime.js";
+import { readWorkerResult, workerStdio } from "../worker-result.js";
 
-const require = createRequire(import.meta.url);
 export interface RunnerOptions {
   watch?: boolean;
   debounceMs?: number;
@@ -18,7 +17,7 @@ export interface RunnerOptions {
   timeoutMs?: number;
 }
 
-/** Watches dependencies and executes each version in an isolated Node process. */
+/** Watches dependencies and executes each version in an isolated process. */
 export class PreviewRunner {
   private buildContext?: BuildContext;
   private child: ChildProcess | undefined;
@@ -118,15 +117,11 @@ export class PreviewRunner {
       return;
     }
     const worker = new URL("./evaluate.js", import.meta.url);
-    if (!existsSync(worker)) worker.pathname = worker.pathname.replace(/\.js$/, ".ts");
-    const child = spawn(
-      process.execPath,
-      ["--import", require.resolve("tsx"), fileURLToPath(worker), bundle, resolve(this.entry)],
-      {
-        cwd: dirname(resolve(this.entry)),
-        stdio: ["ignore", "pipe", "pipe", "pipe"],
-      },
-    );
+    const cwd = dirname(resolve(this.entry));
+    const child = spawn(process.execPath, workerArguments(worker, bundle, resolve(this.entry), cwd), {
+      cwd,
+      ...workerStdio("pipe"),
+    });
     this.child = child;
     const chunks: Buffer[] = [];
     let bytes = 0;
@@ -143,7 +138,7 @@ export class PreviewRunner {
     child.stderr?.on("data", (chunk: Buffer) => {
       diagnostics = (diagnostics + chunk.toString()).slice(-16_384);
     });
-    child.stdio[3]?.on("data", (chunk: Buffer) => {
+    readWorkerResult(child, (chunk) => {
       bytes += chunk.length;
       if (bytes > PREVIEW_MAX_FRAME_BYTES) {
         diagnostics = "Preview result exceeds 64 MiB";

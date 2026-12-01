@@ -3,7 +3,12 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "rootDir": "src",
-    "outDir": "dist"
+    "outDir": "dist",
+    "paths": {
+      "#platform-path": ["./src/platform-path.js"],
+      "#project-files": ["./src/project/files.js"],
+      "#preset-files": ["./src/presets/files.js"]
+    }
   },
   "include": ["src"]
 }

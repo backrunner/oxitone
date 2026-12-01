@@ -4,6 +4,7 @@ import { readFile, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, extname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build, context, transform, type BuildOptions, type BuildResult, type Loader, type Plugin } from "esbuild";
+import { runtime } from "./runtime.js";
 
 const workspaceFallbackDirs = [
   fileURLToPath(new URL("../../sdk", import.meta.url)),
@@ -43,7 +44,13 @@ export function projectBuildOptions(entry: string, sourceLoader?: ProjectSourceL
         });
       api.onResolve({ filter: /^[^./]|^#/ }, async (args) => {
         if (args.pluginData?.resolved || args.kind === "entry-point" || isAbsolute(args.path)) return;
-        if (isBuiltin(args.path) || args.path.startsWith("file:")) return { path: args.path, external: true };
+        if (
+          isBuiltin(args.path) ||
+          args.path.startsWith("file:") ||
+          (runtime === "deno" && args.path.startsWith("npm:")) ||
+          (runtime === "bun" && (args.path === "bun" || args.path.startsWith("bun:")))
+        )
+          return { path: args.path, external: true };
         // Resolve in the author's package scope, using esbuild's ESM export conditions.
         let found = await api.resolve(args.path, {
           importer: args.importer,
@@ -68,8 +75,9 @@ export function projectBuildOptions(entry: string, sourceLoader?: ProjectSourceL
         }
         if (found.errors.length) return { errors: found.errors };
         if (!found.path) return { errors: [{ text: `Cannot resolve ${args.path}` }] };
-        // Package imports (#aliases) remain project code. Installed npm dependencies stay external.
-        return args.path.startsWith("#")
+        // Deno refuses to execute raw TypeScript inside node_modules. Compile those npm entries
+        // with the project so their relative imports, source URLs and read evidence are preserved.
+        return args.path.startsWith("#") || (runtime === "deno" && /\.[cm]?tsx?$/.test(found.path))
           ? { path: found.path }
           : { path: pathToFileURL(found.path).href, external: true };
       });
@@ -93,7 +101,7 @@ export function projectBuildOptions(entry: string, sourceLoader?: ProjectSourceL
             loader,
             sourcefile: args.path,
             format: "esm",
-            target: "node24",
+            target: "es2022",
             sourcemap: "inline",
             define: {
               "import.meta.url": JSON.stringify(pathToFileURL(args.path).href),
@@ -114,7 +122,8 @@ export function projectBuildOptions(entry: string, sourceLoader?: ProjectSourceL
     write: false,
     platform: "node",
     format: "esm",
-    target: "node24",
+    target: "es2022",
+    ...(runtime === "node" ? {} : { conditions: [runtime, "module"] }),
     sourcemap: "inline",
     metafile: true,
     logLevel: "silent",

@@ -24,6 +24,9 @@ pub fn overlay(this: &mut Preview, cx: &mut Context<Preview>) -> Div {
     if this.document.manager.open {
         open.push(WindowId::Plugins);
     }
+    if this.document.generators.open {
+        open.push(WindowId::Generators);
+    }
     if this.document.configuration.open {
         open.push(WindowId::Configuration);
     }
@@ -58,6 +61,10 @@ pub fn overlay(this: &mut Preview, cx: &mut Context<Preview>) -> Div {
                 this.automation_panel(cx).into_any_element(),
             ),
             WindowId::Plugins => ("Plugins".into(), this.plugin_manager(cx).into_any_element()),
+            WindowId::Generators => (
+                "Generators · MCP".into(),
+                crate::generator_panel::view(this, cx),
+            ),
             WindowId::Configuration => (
                 this.configuration_title(),
                 this.configuration_editor(cx).into_any_element(),
@@ -109,6 +116,10 @@ impl Preview {
             WindowId::Plugins => {
                 self.document.manager.open = false;
                 self.document.manager.searching = false;
+            }
+            WindowId::Generators => {
+                self.document.generators.open = false;
+                self.document.generators.active_input = None;
             }
             WindowId::Configuration => {
                 self.document.configuration.open = false;

@@ -20,6 +20,7 @@ export function writeArrangement(before: ProjectEvaluation, files: ReadonlyMap<s
 }
 
 const ALLOCATED = [
+  "patterns",
   "tracks",
   "samples",
   "channels",

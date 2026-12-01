@@ -1,5 +1,4 @@
-import { realpathSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import { realpathSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { projectSnapshotSchema } from "@oxitone/protocol";
@@ -7,6 +6,8 @@ import type { Pattern, Track, AutomationLane } from "@oxitone/core";
 import { trackModuleReads } from "./module-read-hooks.js";
 import { configurationCaptures } from "../plugins/configuration-captures.js";
 import { writeEvaluationFailure } from "./evaluation-failure.js";
+import { enableProjectTypeScript } from "../../runtime.js";
+import { writeWorkerResult } from "../../worker-result.js";
 
 try {
   const bundle = realpathSync(resolve(process.argv[2]!)),
@@ -24,9 +25,7 @@ try {
       return value;
     },
   });
-  // Keep npm TS/TSX and CJS resolution support, without transforming the host's compiled JS graph.
-  // With the source-only worker this is the already-loaded preloader, so it does not install twice.
-  await import(pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href);
+  await enableProjectTypeScript();
   const tracking = trackModuleReads(bundle);
   try {
     const loaded = await import(pathToFileURL(bundle).href);
@@ -89,7 +88,7 @@ try {
       arrangementOrder,
       projectCaptures,
       ...configurationCaptures(project, captures),
-      reads: [...tracking.reads.values()],
+      reads: tracking.snapshot(),
       assetBaseDir: resolve(
         value?.assetBaseDir ?? project.assetBaseDir ?? loaded.__oxitoneSourceDirectory ?? dirname(bundle),
       ),
@@ -99,9 +98,9 @@ try {
       pluginUis: project.registeredPluginUis ?? [],
     });
     if (Buffer.byteLength(result) > 64 * 1024 * 1024) throw new Error("project evaluation exceeds 64 MiB");
-    writeFileSync(3, result);
+    writeWorkerResult(result);
   } finally {
-    tracking.close();
+    tracking.close?.();
     delete (globalThis as Record<string, unknown>)[key];
   }
 } catch (error) {

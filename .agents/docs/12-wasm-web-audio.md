@@ -8,7 +8,7 @@ transport、DSP、samples、instruments、mixer、render；不创建第二套 Ja
 - `oxitone-wasm`（`crates/wasm`）编译为 `wasm32-unknown-unknown`，导出独立版本的
   C 风格 memory ABI；不依赖 JavaScript imports、WASI、文件系统、系统线程或设备。
 - `@oxitone/web`（`packages/web`）提供 typed Wasm 控制、内存资产、离线输出与
-  Web Audio session。Node 可以实例化同一个模块做测试/离线导出。
+  Web Audio session。Node、Bun 和 Deno 可以从字节实例化同一个 Wasm 模块做离线导出。
 - Web Audio 使用 Worker 调用 Rust process，AudioWorklet 仅消费共享 PCM ring；
   authoring、JSON、编译、解码、DSP 不进入 AudioWorklet 的 process。Web Audio
   强制要求的 JavaScript 宿主适配不承担音乐语义。需要安全上下文与跨源隔离。

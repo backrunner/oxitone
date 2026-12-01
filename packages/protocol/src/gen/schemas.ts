@@ -10,6 +10,7 @@ import {
   pluginManifestSchema,
   pluginInstallManifestSchema,
   pluginUiManifestSchema,
+  generatorInstallManifestSchema,
   multisamplerStateSchema,
   pluginInfoSchema,
   presetSchema,
@@ -91,6 +92,7 @@ export function generateSchemas(): void {
   writeSchema("schemas/beat-duration-result.schema.json", beatDurationResultSchema);
   writeSchema("schemas/plugin-manifest.schema.json", pluginManifestSchema);
   writeSchema("schemas/plugin-install-manifest.schema.json", pluginInstallManifestSchema);
+  writeSchema("schemas/generator-manifest.schema.json", generatorInstallManifestSchema);
   writeSchema("schemas/plugin-ui.schema.json", pluginUiManifestSchema);
   writeSchema("schemas/multisampler-state.schema.json", multisamplerStateSchema);
   write(

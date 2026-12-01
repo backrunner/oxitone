@@ -40,6 +40,20 @@ plays its slices through a tempo ramp. It verifies that saving and restoring the
 sample project produces identical WAV bytes. Files go into `target/examples/offline`.
 It does not need an audio device.
 
+The built SDK and CLI run on **Node.js 24+, Bun 1.3.14+ and Deno 2.9.8+**. All
+three use the same npm entry points and the same Rust addon for the host architecture.
+These commands run the built offline example and give each runtime its own output directory.
+
+```sh
+bun run --bun examples/offline/dist/index.js target/examples/bun
+deno run --node-modules-dir=manual --allow-read --allow-write=target/examples/deno --allow-ffi \
+  examples/offline/dist/index.js target/examples/deno
+```
+
+Deno uses the local `node_modules` installed by pnpm. Pure authoring works without
+FFI permission. Native compilation and export require `--allow-ffi`. The same
+runtime can also launch the [CLI and its project workers](docs/preview.md).
+
 `pnpm example:drums` builds a local Rust drum-machine dynamic library and a C gain
 effect, verifies their native parameter/automation paths, and renders
 [Midnight Circuit](examples/drum-machine): a 16-bar song with drums, bass, chords and
@@ -107,7 +121,7 @@ oxitone daw examples/offline/src/preview.ts
 ```
 
 DAW mode edits notes, clip placement, mixer settings, tempo, plugin instances and
-automation through the Node Document Service. Edits update the TypeScript draft;
+automation through the Document Service. Edits update the TypeScript draft;
 Save writes the source files, and Undo/Redo share the same project history. The
 [VS Code extension](packages/editor-vscode/README.md) connects code tabs to that
 same session, including unsaved edits and conflict review.
@@ -142,6 +156,7 @@ pnpm lint
 pnpm typecheck
 cargo build -p oxitone-preview
 pnpm test
+pnpm build:wasm && pnpm test:runtimes
 cargo fmt --all --check
 cargo test --workspace
 cargo bench -p oxitone-bench --bench slicer_tempo

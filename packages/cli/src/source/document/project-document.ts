@@ -53,6 +53,7 @@ import { projectSites } from "./project-sites.js";
 import { PluginLifecycle, type PluginTaskRunner } from "../plugins/plugin-lifecycle.js";
 import { mergeThreeWay } from "../save/three-way-merge.js";
 import { sourceSpan } from "../eval/source-timing.js";
+import { DocumentGenerators } from "../generators/document-generators.js";
 import { DocumentVst3Recording } from "./vst3-recording.js";
 
 export interface ProjectDocumentOptions {
@@ -98,6 +99,7 @@ export class ProjectDocument {
   private readonly plugins: ProjectPluginCatalog;
   private readonly pluginLifecycle: PluginLifecycle;
   private readonly recordings: DocumentVst3Recording;
+  private readonly generators: DocumentGenerators;
   private constructor(
     private readonly options: ProjectDocumentOptions,
     private readonly ownership: SourceOwnership,
@@ -106,8 +108,15 @@ export class ProjectDocument {
   ) {
     this.files = files;
     this.disk = new Map(files);
-    this.plugins = new ProjectPluginCatalog(options.projectRoot ?? dirname(options.entry));
-    this.pluginLifecycle = new PluginLifecycle(options.projectRoot ?? dirname(options.entry), options.pluginTaskRunner);
+    const root = options.projectRoot ?? dirname(options.entry);
+    this.plugins = new ProjectPluginCatalog(root);
+    this.pluginLifecycle = new PluginLifecycle(root, options.pluginTaskRunner);
+    this.generators = new DocumentGenerators(root, {
+      ready: (revision) => this.ready(revision),
+      files: () => this.files,
+      emit: () => this.emit(),
+      transact: (before, candidateFiles, validate) => this.transact(before, candidateFiles, validate),
+    });
     this.recordings = new DocumentVst3Recording({
       runtime: options.vst3Runtime,
       ready: (revision) => this.ready(revision),
@@ -153,6 +162,9 @@ export class ProjectDocument {
       files: [...this.files].map(([path, text]) => ({ path, text })),
       conflicts: this.conflicts,
       plugins: this.plugins.view(this.accepted?.frame),
+      generators: this.generators.catalogView(),
+      generatorJobs: this.generators.jobsView(),
+      generatorTakes: this.generators.takesView(),
       vst3Bundles: this.plugins.vst3Bundles,
       ...(this.recordings.view ? { vst3Recording: this.recordings.view } : {}),
       ...(this.rackMaterialization ? { rackMaterialization: this.rackMaterialization.review } : {}),
@@ -173,6 +185,7 @@ export class ProjectDocument {
         ...this.files.keys(),
         ...this.disk.keys(),
         ...this.plugins.dependencyPaths,
+        ...this.generators.dependencyPaths,
         ...(this.accepted?.reads ?? []).flatMap((read) => [read.path, read.realPath]),
       ]),
     ];
@@ -780,6 +793,7 @@ export class ProjectDocument {
         check();
         try {
           await this.plugins.checkReads();
+          await this.generators.checkReads();
           check();
         } catch {
           check();
@@ -839,6 +853,10 @@ export class ProjectDocument {
         this.check(generation);
         this.current(revision);
       });
+      await this.generators.refresh(() => {
+        this.check(generation);
+        this.current(revision);
+      });
     } catch (error) {
       this.check(generation);
       this.error = diagnostic(error);
@@ -858,6 +876,18 @@ export class ProjectDocument {
       this.emit();
     }
     return this.view;
+  }
+  async generatorCommand(revision: number, command: import("@oxitone/protocol").GeneratorCommand): Promise<void> {
+    if (command.kind === "cancel") {
+      this.generators.cancelJob(command.jobId);
+      return;
+    }
+    this.current(revision);
+    const generation = this.generation;
+    await this.generators.command(revision, command, () => {
+      this.check(generation);
+      this.current(revision);
+    });
   }
   async vst3Command(revision: number, command: import("@oxitone/protocol").Vst3WorkbenchCommand): Promise<void> {
     if (command.kind === "cancelRecording") return this.recordings.cancel(command.recordingId);
@@ -966,6 +996,7 @@ export class ProjectDocument {
     return this.pluginTask(revision, { kind: "repair", packageName });
   }
   close(): void {
+    this.generators.close();
     this.recordings.close();
     this.begin();
     this.status = "closed";

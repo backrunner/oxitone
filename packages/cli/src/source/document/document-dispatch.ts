@@ -49,8 +49,9 @@ export class DocumentDispatcher {
     if (this.closed || request.sessionId !== this.document.sessionId)
       return Promise.resolve(this.reject(request, ErrorCode.SourceChanged, "document session is no longer current"));
     const cancel =
-      request.operation.kind === "vst3" &&
-      (request.operation.command.kind === "cancel" || request.operation.command.kind === "cancelRecording");
+      (request.operation.kind === "vst3" &&
+        (request.operation.command.kind === "cancel" || request.operation.command.kind === "cancelRecording")) ||
+      (request.operation.kind === "generator" && request.operation.command.kind === "cancel");
     // Reserve one extra immediate control slot so a full ordered queue is still cancellable.
     if (this.queued >= (cancel ? 65 : 64))
       return Promise.resolve(this.reject(request, ErrorCode.BudgetExceeded, "document request budget exceeded"));
@@ -113,6 +114,9 @@ export class DocumentDispatcher {
         break;
       case "vst3":
         await this.document.vst3Command(revision, operation.command);
+        break;
+      case "generator":
+        await this.document.generatorCommand(revision, operation.command);
         break;
       case "project":
         await this.document.configure(revision, operation.edit);

@@ -71,14 +71,21 @@ function loadAddon(path: string): NativeBinding {
   return addon.exports as unknown as NativeBinding;
 }
 
+function nativePathOverride(): string | undefined {
+  if (process.versions.deno) {
+    const { Deno } = globalThis as unknown as {
+      Deno: { permissions: { querySync(query: { name: "env"; variable: string }): { state: string } } };
+    };
+    // The packaged addon needs no environment grant. Avoid prompting for an optional override.
+    if (Deno.permissions.querySync({ name: "env", variable: "OXITONE_NATIVE_PATH" }).state !== "granted") return;
+  }
+  return process.env.OXITONE_NATIVE_PATH;
+}
+
 export function loadNativeBinding(): NativeBinding {
-  const candidates = [
-    process.env.OXITONE_NATIVE_PATH,
-    nativeGeneratedBinary(),
-    platformPackageBinary(),
-    ...devBuildBinaries(),
-  ];
+  const candidates = [nativePathOverride(), nativeGeneratedBinary(), platformPackageBinary(), ...devBuildBinaries()];
   const attempted: string[] = [];
+  let loadFailure: Error | undefined;
   for (const candidate of candidates) {
     if (candidate === undefined) {
       continue;
@@ -89,12 +96,15 @@ export function loadNativeBinding(): NativeBinding {
     }
     try {
       return loadAddon(candidate);
-    } catch {
-      continue;
+    } catch (cause) {
+      if (cause instanceof Error) loadFailure ??= cause;
     }
   }
   throw new OxitoneError(
     ErrorCode.AssetUnavailable,
-    `oxitone native binding not found; run \`pnpm build:native\` first (searched: ${attempted.join(", ") || "<none>"})`,
+    loadFailure
+      ? `Cannot load the Oxitone native binding: ${loadFailure.message}`
+      : `oxitone native binding not found; run \`pnpm build:native\` first (searched: ${attempted.join(", ") || "<none>"})`,
+    { cause: loadFailure },
   );
 }

@@ -55,10 +55,11 @@ snapshot/document 的单帧队列。请求从 Node 文档服务校验后发送�
 VST3 registration 在 Native candidate validation 和 Preview 控制编译时重放；外部处理走
 buffered worker，设备回调仍只读取 ring PCM。验证失败保留上一可播放工程。
 runner 用 esbuild 合并本地静态 import/export、JSON 和可静态解析的 dynamic import，
-每轮生成一个带 inline source map 的临时 `.mjs`，独立 Node 子进程只执行这个产物，
+每轮生成一个带 inline source map 的临时 `.mjs`，使用启动 CLI 的 Node、Bun 或 Deno 在独立子进程执行，
 不再执行原始入口。各模块 import.meta.url/dirname/filename 由 AST 转换保留为原文件
-位置；npm dependencies 依据源文件包作用域解析为 external file URLs，Node builtins
-保持 external。这些本地开发产物仍依赖已安装的 SDK/native 包、采样、dylib，不能
+位置。裸包名依据源文件包作用域与宿主条件解析为 external file URLs。Deno 将直接导出
+TypeScript 的裸包名入口及其本地源码编入 bundle，并从作者工程解析显式 `npm:` 导入。Node builtins 保持 external。
+这些本地开发产物仍依赖已安装的 SDK/native 包、采样、dylib，不能
 宣称为可跨机器移动的完整分发包。相对资源目录通过保留的 `__oxitoneSourceDirectory`
 导出携带；显式 assetBaseDir 优先。该导出名由 bundler 保留，工程勿自行定义。
 `oxitone build <entry.ts> [-o project.mjs] [--watch]` 使用相同打包器输出单文件；

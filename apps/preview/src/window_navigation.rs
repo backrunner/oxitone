@@ -17,9 +17,10 @@ pub enum View {
     Plugins,
     Browser,
     Source,
+    Generators,
     About,
 }
-pub const VIEWS: [View; 9] = [
+pub const VIEWS: [View; 10] = [
     View::Arrange,
     View::Piano,
     View::Mixer,
@@ -28,6 +29,7 @@ pub const VIEWS: [View; 9] = [
     View::Plugins,
     View::Browser,
     View::Source,
+    View::Generators,
     View::About,
 ];
 impl View {
@@ -41,6 +43,7 @@ impl View {
             Self::Plugins => "Plugins",
             Self::Browser => "Browser",
             Self::Source => "Code editor",
+            Self::Generators => "Generators",
             Self::About => "About Oxitone",
         }
     }
@@ -54,6 +57,7 @@ impl View {
             Self::Plugins => Icon::Wave,
             Self::Browser => Icon::Library,
             Self::Source => Icon::Code,
+            Self::Generators => Icon::Wave,
             Self::About => Icon::Info,
         }
     }
@@ -78,6 +82,7 @@ impl View {
             }
             Self::About => this.show_about,
             Self::Source => this.document.show_code,
+            Self::Generators => front == Some(WindowId::Generators),
         }
     }
 }
@@ -87,7 +92,10 @@ impl Preview {
             .into_iter()
             .filter(|view| {
                 self.document.view.is_some()
-                    || !matches!(view, View::Automation | View::Plugins | View::Source)
+                    || !matches!(
+                        view,
+                        View::Automation | View::Plugins | View::Source | View::Generators
+                    )
             })
             .collect()
     }
@@ -120,6 +128,10 @@ impl Preview {
             View::Plugins => {
                 self.document.manager.open = true;
                 self.document.windows.focus(WindowId::Plugins);
+            }
+            View::Generators => {
+                self.document.generators.open = true;
+                self.document.windows.focus(WindowId::Generators);
             }
             View::Browser => {
                 self.document.browser_open = true;

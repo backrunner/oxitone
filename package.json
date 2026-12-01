@@ -20,6 +20,7 @@
     "typecheck": "pnpm -r --filter './packages/*' --filter './examples/*' run typecheck",
     "test": "pnpm -r --workspace-concurrency=1 --filter './packages/*' --filter './examples/*' run test",
     "test:rust": "cargo test --workspace",
+    "test:runtimes": "node scripts/smoke-runtimes.mjs",
     "fmt:rust": "cargo fmt --all --check",
     "schemas": "pnpm --filter @oxitone/protocol run generate",
     "example": "pnpm --filter @oxitone/example-offline start",

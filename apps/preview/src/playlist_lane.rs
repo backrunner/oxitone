@@ -60,7 +60,8 @@ pub fn rows(
             .border_color(rgb(theme.border))
             .child(grid_canvas(theme, grid.clone(), looped, song_end, None));
         let clips = by_track.remove(&track.id).unwrap_or_default();
-        let lane = crate::playlist_clips::view(this, lane, tint, clips, cx);
+        let lane = crate::playlist_clips::view(this, lane, tint, clips, cx)
+            .children(crate::generator_ghost::view(this, index, zoom));
         lanes = lanes.child(lane.child(playhead(theme, cursor)));
         headers = headers.child(crate::channel_header::view(track, index, tint, this, cx));
     }
@@ -80,6 +81,9 @@ pub fn rows(
             .bg(rgb(theme.lanes[1]))
             .child(grid_canvas(theme, grid, looped, song_end, Some(0.5)))
             .child(div().absolute().size_full().bg(theme.hatch()))
+            .when(tracks.is_empty(), |d| {
+                d.children(crate::generator_ghost::view(this, 0, zoom))
+            })
             .child(playhead(theme, cursor)),
     );
     headers = headers.child(empty_headers(theme, rest, used == 0.));

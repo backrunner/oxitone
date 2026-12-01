@@ -24,5 +24,31 @@ pub fn view(this: &Preview, cx: &Context<Preview>) -> Div {
                 })),
         );
     }
-    row
+    let mut tools = div().flex().items_center().gap_2().child(row);
+    if this.document.view.is_some() {
+        let has_sample = this.selected_sample_clip_ref().is_some();
+        tools = tools.child(
+            this.theme
+                .tool(
+                    "arrange-generate",
+                    "Generate",
+                    this.document.generators.open,
+                )
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.open_generator_for_arrangement(false);
+                    this.workspace_focus.focus(window);
+                    cx.notify();
+                })),
+        );
+        if has_sample {
+            tools = tools.child(this.theme.ghost("arrange-transform", "Transform").on_click(
+                cx.listener(|this, _, window, cx| {
+                    this.open_generator_for_arrangement(true);
+                    this.workspace_focus.focus(window);
+                    cx.notify();
+                }),
+            ));
+        }
+    }
+    tools
 }

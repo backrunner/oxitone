@@ -1,12 +1,10 @@
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
-import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
+import { workerArguments } from "../../runtime.js";
+import { readWorkerResult, workerStdio } from "../../worker-result.js";
 import { ErrorCode, OxitoneError } from "@oxitone/protocol";
 import { readEvaluationFailure } from "./evaluation-failure.js";
 import { sourceSpan } from "./source-timing.js";
 
-const require = createRequire(import.meta.url);
 const MAX_RESULT = 64 * 1024 * 1024;
 
 /** The child is disposable, bounded, and never part of an audio callback. It is not a JS security sandbox. */
@@ -20,14 +18,11 @@ export async function runEvaluationProcess(
 ): Promise<unknown> {
   signal.throwIfAborted();
   const worker = new URL(`./${workerName}.js`, import.meta.url);
-  if (!existsSync(worker)) worker.pathname = worker.pathname.replace(/\.js$/, ".ts");
-  // Built host modules are JavaScript. The project worker installs TS support just before user imports.
-  const preload = worker.pathname.endsWith(".ts") ? ["--import", require.resolve("tsx")] : [];
   const done = sourceSpan("worker");
   return new Promise((accept, reject) => {
-    const child = spawn(process.execPath, [...preload, fileURLToPath(worker), bundle, key], {
+    const child = spawn(process.execPath, workerArguments(worker, bundle, key, cwd), {
       cwd,
-      stdio: ["ignore", "ignore", "pipe", "pipe"],
+      ...workerStdio("ignore"),
     });
     const chunks: Buffer[] = [];
     let bytes = 0;
@@ -47,7 +42,7 @@ export async function runEvaluationProcess(
     child.stderr?.on("data", (chunk: Buffer) => {
       diagnostics = (diagnostics + chunk.toString()).slice(-16_384);
     });
-    child.stdio[3]?.on("data", (chunk: Buffer) => {
+    readWorkerResult(child, (chunk) => {
       bytes += chunk.length;
       if (bytes > MAX_RESULT)
         stop(new OxitoneError(ErrorCode.BudgetExceeded, "source evaluation result exceeds 64 MiB"));

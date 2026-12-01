@@ -172,6 +172,9 @@ impl Preview {
         if self.plugin_search_key(event, cx) {
             return;
         }
+        if self.generator_key(event, cx) {
+            return;
+        }
         let key = &event.keystroke;
         if key.key == "escape" && self.workspace.gesture.is_some() {
             if let Some(crate::workspace::Gesture::Resize { region, .. }) =

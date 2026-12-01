@@ -1,12 +1,14 @@
 /** Runs in a fresh process on every build. Audio generation never occurs here. */
-import { writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { projectSnapshotSchema, PREVIEW_MAX_FRAME_BYTES } from "@oxitone/protocol";
+import { enableProjectTypeScript } from "../runtime.js";
+import { writeWorkerResult } from "../worker-result.js";
 
 try {
   const entry = resolve(process.argv[2]!);
   const source = resolve(process.argv[3] ?? entry);
+  await enableProjectTypeScript();
   const module = await import(pathToFileURL(entry).href);
   const exported = module.default ?? module.createProject ?? module.project;
   const value = await (typeof exported === "function" ? exported() : exported);
@@ -25,7 +27,7 @@ try {
     pluginUis: project.registeredPluginUis ?? [],
   });
   if (Buffer.byteLength(result) > PREVIEW_MAX_FRAME_BYTES) throw new Error("Preview project exceeds 64 MiB");
-  writeFileSync(3, result);
+  writeWorkerResult(result);
 } catch (error) {
   console.error(error instanceof Error ? error.stack : String(error));
   process.exitCode = 1;

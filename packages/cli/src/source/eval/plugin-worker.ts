@@ -1,4 +1,5 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { writeWorkerResult } from "../../worker-result.js";
 import { createEngine, dispose, getPluginInfo, registerPlugin } from "@oxitone/native";
 import { engineOptionsSchema, registerPluginOptionsSchema, OxitoneError, ErrorCode } from "@oxitone/protocol";
 
@@ -9,16 +10,14 @@ try {
   const engine = createEngine(engineOptionsSchema.parse({ allowPlugins: input.allowPlugins ?? "signed-only" }));
   try {
     const registered = registerPlugin(engine, registration);
-    writeFileSync(
-      3,
+    writeWorkerResult(
       JSON.stringify({ registered, info: getPluginInfo(engine, registered.pluginId, registered.pluginVersion) }),
     );
   } finally {
     dispose(engine);
   }
 } catch (error) {
-  writeFileSync(
-    3,
+  writeWorkerResult(
     JSON.stringify({
       error: {
         code: OxitoneError.isOxitoneError(error) ? error.code : ErrorCode.PluginManifestMismatch,

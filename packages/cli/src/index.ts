@@ -3,8 +3,6 @@ import process from "node:process";
 import { createEngine, dispose, exportMidi, listOutputDevices, renderWav } from "@oxitone/native";
 import { OxitoneError } from "@oxitone/protocol";
 import { loadInput } from "./input.js";
-import { launchPreview, parsePreviewArgs } from "./preview/launch.js";
-import { bundleProject } from "./bundle.js";
 import { resolve, parse } from "node:path";
 
 function usage(): never {
@@ -35,10 +33,12 @@ async function main(argv: string[]): Promise<void> {
         destination = resolve(path);
       } else usage();
     }
+    const { bundleProject } = await import("./bundle.js");
     await bundleProject(input, destination, watch);
     return;
   }
   if (command === "preview" || command === "daw") {
+    const { launchPreview, parsePreviewArgs } = await import("./preview/launch.js");
     const { entry, options } = parsePreviewArgs(argv.slice(1));
     await launchPreview(entry, { ...options, edit: command === "daw" });
     return;

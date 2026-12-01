@@ -1038,6 +1038,138 @@
         "kind": "repairPlugin",
         "packageName": "@acme/synth"
       }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/57",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "generator",
+        "command": {
+          "kind": "refresh"
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/58",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "generator",
+        "command": {
+          "kind": "inspect",
+          "generator": "user:oxitone.suno"
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/59",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "generator",
+        "command": {
+          "kind": "addMcp",
+          "server": {
+            "generatorId": "oxitone.suno",
+            "version": "1.0.0",
+            "displayName": "Suno MCP",
+            "vendor": "Suno",
+            "transport": {
+              "kind": "http",
+              "url": "https://api.suno.com/mcp",
+              "bearerTokenEnv": "SUNO_MCP_TOKEN"
+            }
+          }
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/60",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "generator",
+        "command": {
+          "kind": "removeMcp",
+          "generator": "user:oxitone.suno"
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/61",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "generator",
+        "command": {
+          "kind": "run",
+          "generator": "user:oxitone.suno",
+          "actionId": "generate",
+          "values": {
+            "prompt": "warm analog synth pad",
+            "instrumental": true,
+            "temperature": 0.75
+          },
+          "track": 0,
+          "startBeat": 8.5,
+          "durationBeats": 16.25,
+          "referenceAudio": true,
+          "sourceClip": {
+            "sample": 0,
+            "clip": 0
+          }
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/62",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "generator",
+        "command": {
+          "kind": "cancel",
+          "jobId": "job-1"
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/63",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "generator",
+        "command": {
+          "kind": "commit",
+          "artifactId": "take-1",
+          "track": 1,
+          "startBeat": 4.5,
+          "durationBeats": 16.25,
+          "fitMode": "stretch",
+          "muteSourceClip": true
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/64",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "generator",
+        "command": {
+          "kind": "discard",
+          "artifactId": "take-1"
+        }
+      }
     }
   ]
 }

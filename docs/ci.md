@@ -6,6 +6,14 @@ security fixes are disabled at the repository level so it never spawns CI. It ch
 macOS 15 / Node 24 environment. The matrix asserts the actual architecture rather
 than inferring it from a mutable runner label. Both builds target macOS 13+.
 
+After building the SDK, native addon and Wasm module, both runners install Bun
+1.3.14 and Deno 2.9.8. `pnpm test:runtimes` runs an npm consumer under Node 24,
+Bun and Deno. It compares WAV and MIDI bytes across hosts and exercises Preview
+evaluation, DAW dependency conflicts, editing, saving and reloading atomic file replacements. The test also checks
+pure authoring and the native permission error with Deno FFI disabled. Each runner
+records repeated DAW edits, saves and project reopens in a separate
+`target/ci/source-daw-<runtime>.json` benchmark report for each runtime.
+
 Each fresh checkout installs the repository's pinned pnpm version and frozen
 lockfile. The pnpm store and Cargo registry/target are cached between runs;
 cheap gates (rustfmt, prettier, repo-wide `eslint .` covering packages,

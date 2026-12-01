@@ -7,6 +7,7 @@ import { captureMissingSource, captureSourceReads, type SourceRead } from "./rea
 import { instrumentProjectSource, type SourceSite } from "../plugins/project-instrument.js";
 import { readSourceText } from "./project-files.js";
 import { sourceHash } from "../syntax/program.js";
+import { trackPackageManifests } from "./package-manifests.js";
 
 /** Enrolled text overlays and negative read evidence for modules not saved yet. */
 export async function projectSourceLoader(
@@ -19,6 +20,7 @@ export async function projectSourceLoader(
   removed: readonly string[],
 ): Promise<ProjectSourceLoader> {
   const owned = new Map<string, { path: string; text: string }>();
+  const manifests = trackPackageManifests(reads);
   const removedPaths = new Set<string>();
   for (const path of removed) removedPaths.add((await ownership.assertWritable(path)).realPath);
   for (const [path, text] of files) {
@@ -65,6 +67,7 @@ export async function projectSourceLoader(
     },
     async read(path) {
       signal.throwIfAborted();
+      manifests(path);
       if (removedPaths.has(path))
         throw new OxitoneError(ErrorCode.EditTargetMissing, "import refers to a source removed in the draft");
       let evidence: SourceRead;
