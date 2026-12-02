@@ -1,10 +1,14 @@
 //! Frequency diagrams use the same EQ coefficients and filter parameter semantics as DSP.
+#[path = "plugin_filter_math.rs"]
+mod math;
+
 use crate::{
     plugin_graph_handle::{Axis, Handle},
     plugin_parameter_drag::Range,
     plugin_plot::{Input, Plot, Trace},
     plugin_response_view::response_db,
 };
+pub use math::filter_db;
 use oxitone_dsp::biquad::{design, BiquadKind};
 
 pub fn build(p: &Input<'_>) -> Vec<Plot> {
@@ -14,11 +18,13 @@ pub fn build(p: &Input<'_>) -> Vec<Plot> {
     let title = match p.id() {
         "oxitone.eq" => "Equalizer",
         "oxitone.convolver" => "IR bandwidth",
+        "oxitone.de-esser" => "Sibilance suppression",
         _ => "Filter response",
     };
     let detail = match p.id() {
         "oxitone.nonlinear-filter" => "Small-signal response · drive changes saturation",
         "oxitone.convolver" => "Wet filter response · impulse shapes the room",
+        "oxitone.de-esser" => "Max suppression band · handle sets freq & threshold",
         _ => "Frequency / gain",
     };
     let mut plot = Plot::new(title, detail);
@@ -74,10 +80,13 @@ pub fn build(p: &Input<'_>) -> Vec<Plot> {
                 y(response_db(*coefficients, p.hz(x), p.sample_rate))
             });
             let hz = p.v(&format!("band{}.freqHz", i + 1));
-            let x = ((hz / 20.).ln() / (p.hz_max() / 20.).ln()) as f32;
+            let x = ((hz / 20.).ln() / (p.hz_max() / 20.).ln()).clamp(0., 1.) as f32;
             plot.handles.push(Handle {
                 label: (i + 1).to_string(),
-                position: (x, y(p.v(&format!("band{}.gainDb", i + 1))) as f32),
+                position: (
+                    x,
+                    y(p.v(&format!("band{}.gainDb", i + 1))).clamp(0., 1.) as f32,
+                ),
                 color: i + 1,
                 auxiliary: if i == 1 || i == 2 {
                     p.details
@@ -104,8 +113,44 @@ pub fn build(p: &Input<'_>) -> Vec<Plot> {
                 .map(|c| response_db(*c, p.hz(x), p.sample_rate))
                 .sum())
         });
+    } else if p.id() == "oxitone.de-esser" {
+        plot.curve("Reduction", 0, |x| y(filter_db(p, p.hz(x))));
+        plot.curve("Threshold", 2, |_| y(p.v("thresholdDb")));
+        let q = p
+            .details
+            .parameters
+            .iter()
+            .find(|v| v.spec.id == "q")
+            .unwrap();
+        plot.handles.push(Handle {
+            label: "S".into(),
+            position: (
+                Range::frequency(p.hz_max())
+                    .fraction(p.v("frequencyHz"))
+                    .clamp(0., 1.) as f32,
+                y(p.v("thresholdDb")).clamp(0., 1.) as f32,
+            ),
+            color: 0,
+            x: Some(Axis::new("frequencyHz", Range::frequency(p.hz_max()))),
+            y: Some(Axis::new("thresholdDb", Range::linear(-48., 24.))),
+            auxiliary: Some(Axis::new("q", Range::parameter(&q.spec))),
+        });
     } else {
-        plot.curve("Wet", 0, |x| y(filter_db(p, p.hz(x))));
+        let mode = (p.v("mode") as usize).min(4);
+        let allpass = p.id() == "oxitone.filter" && mode == 4;
+        if allpass {
+            plot.detail = "Frequency / phase".into();
+            plot.baseline = 0.;
+            let stages = if p.v("slope") >= 0.5 { 2. } else { 1. };
+            plot.y = vec![
+                (0., "0°".into()),
+                (0.5, if stages > 1. { "−360°" } else { "−180°" }.into()),
+                (1., if stages > 1. { "−720°" } else { "−360°" }.into()),
+            ];
+            plot.curve("Phase", 0, |x| math::allpass_phase(p, p.hz(x)));
+        } else {
+            plot.curve("Wet", 0, |x| y(filter_db(p, p.hz(x))));
+        }
         if matches!(p.id(), "oxitone.filter" | "oxitone.nonlinear-filter") {
             let resonance = p
                 .details
@@ -113,11 +158,18 @@ pub fn build(p: &Input<'_>) -> Vec<Plot> {
                 .iter()
                 .find(|v| v.spec.id == "resonance")
                 .unwrap();
+            let hy = if mode == 3 || allpass {
+                1. - Range::parameter(&resonance.spec).fraction(p.v("resonance"))
+            } else {
+                y(filter_db(p, p.v("cutoffHz")))
+            };
             plot.handles.push(Handle {
                 label: "F".into(),
                 position: (
-                    Range::frequency(p.hz_max()).fraction(p.v("cutoffHz")) as f32,
-                    y(filter_db(p, p.v("cutoffHz"))) as f32,
+                    Range::frequency(p.hz_max())
+                        .fraction(p.v("cutoffHz"))
+                        .clamp(0., 1.) as f32,
+                    hy.clamp(0., 1.) as f32,
                 ),
                 color: 0,
                 auxiliary: None,
@@ -132,64 +184,6 @@ fn y(db: f64) -> f64 {
     (24. - db) / 72.
 }
 
-pub fn filter_db(p: &Input<'_>, hz: f64) -> f64 {
-    match p.id() {
-        "oxitone.convolver" => {
-            (if p.v("lowpassHz") >= 19999.99 {
-                0.
-            } else {
-                one_pole_db(
-                    hz,
-                    p.v("lowpassHz").min(p.sample_rate * 0.45),
-                    p.sample_rate,
-                    false,
-                )
-            }) + if p.v("highpassHz") <= 20.0001 {
-                0.
-            } else {
-                one_pole_db(hz, p.v("highpassHz"), p.sample_rate, true)
-            } + p.v("outputDb")
-        }
-        "oxitone.nonlinear-filter" => {
-            let rate = p.sample_rate * 2.;
-            let t = (std::f64::consts::PI * hz / rate).tan()
-                / (std::f64::consts::PI * p.v("cutoffHz").min(rate * 0.225) / rate).tan();
-            let k = 2. - 1.94 * p.v("resonance");
-            let numerator = match p.v("mode") as u8 {
-                1 => t * t,
-                2 => t,
-                3 => (1. - t * t).abs(),
-                _ => 1.,
-            };
-            let magnitude = numerator / ((1. - t * t).powi(2) + (k * t).powi(2)).sqrt().max(1e-20);
-            20. * magnitude.max(1e-12).log10() + p.v("driveDb") + p.v("outputDb")
-        }
-        _ => {
-            let kind = [
-                BiquadKind::Lowpass,
-                BiquadKind::Highpass,
-                BiquadKind::Bandpass,
-            ][(p.v("mode") as usize).min(2)];
-            response_db(
-                design(kind, p.sample_rate, p.v("cutoffHz"), p.v("resonance"), 0.),
-                hz,
-                p.sample_rate,
-            )
-        }
-    }
-}
-pub fn one_pole_db(hz: f64, cutoff: f64, rate: f64, highpass: bool) -> f64 {
-    let r = (-std::f64::consts::TAU * cutoff / rate).exp();
-    let cos = (std::f64::consts::TAU * hz / rate).cos();
-    let numerator = if highpass {
-        r * r * (2. - 2. * cos)
-    } else {
-        (1. - r).powi(2)
-    };
-    10. * (numerator / (1. + r * r - 2. * r * cos).max(1e-20))
-        .max(1e-12)
-        .log10()
-}
 fn modes(p: &Input<'_>) -> Plot {
     let decay = p.v("decaySeconds");
     let mut plot = Plot::new(

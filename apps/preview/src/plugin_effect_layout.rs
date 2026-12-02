@@ -13,7 +13,7 @@ pub fn pages(descriptor: &PluginDescriptor) -> Option<Vec<Page>> {
             ("High mid", &["band3.freqHz", "band3.q", "band3.gainDb"]),
             ("High shelf", &["band4.freqHz", "band4.gainDb"]),
         ],
-        "oxitone.filter" => &[("Filter", &["mode", "cutoffHz", "resonance"])],
+        "oxitone.filter" => &[("Filter", &["mode", "slope", "cutoffHz", "resonance"])],
         "oxitone.nonlinear-filter" => &[
             ("Filter", &["mode", "cutoffHz", "resonance"]),
             ("Drive", &["driveDb", "outputDb"]),
@@ -94,7 +94,10 @@ pub fn pages(descriptor: &PluginDescriptor) -> Option<Vec<Page>> {
             ("Modes", &["frequencyHz", "inharmonicity", "decaySeconds"]),
             ("Color", &["brightness", "spread", "outputDb"]),
         ],
-        "oxitone.chorus" => &[("Voices", &["rateHz", "depth", "delayMs"])],
+        "oxitone.chorus" => &[
+            ("Voices", &["rateHz", "depth", "delayMs"]),
+            ("Feedback & stereo", &["feedback", "width"]),
+        ],
         "oxitone.flanger" => &[
             ("Sweep", &["rateHz", "depthMs", "delayMs"]),
             ("Feedback & stereo", &["feedback", "stereo"]),
@@ -112,6 +115,43 @@ pub fn pages(descriptor: &PluginDescriptor) -> Option<Vec<Page>> {
         "oxitone.bitcrush" => &[("Digital color", &["bits", "rateHz", "jitter", "outputDb"])],
         "oxitone.spreader" => &[("Stereo", &["width", "amount", "bassMonoHz"])],
         "oxitone.utility" => &[("Signal", &["gainDb", "width", "mono", "polarity"])],
+        "oxitone.transient-shaper" => &[
+            ("Shaping", &["attackDb", "sustainDb", "clip"]),
+            (
+                "Timing",
+                &["attackMs", "releaseMs", "detectorHz", "outputDb"],
+            ),
+        ],
+        "oxitone.maximizer" => &[
+            ("Loudness", &["thresholdDb", "ceilingDb", "character"]),
+            ("Release & stereo", &["releaseMs", "stereoLink"]),
+        ],
+        "oxitone.balance" => &[
+            ("Placement", &["balance", "pan", "width", "gainDb"]),
+            (
+                "Routing & polarity",
+                &["channelMode", "invertLeft", "invertRight"],
+            ),
+            ("Phase", &["phaseAmount", "phaseHz"]),
+        ],
+        "oxitone.de-esser" => &[
+            ("Detector", &["frequencyHz", "q", "mode", "listen"]),
+            ("Dynamics", &["thresholdDb", "maxReductionDb", "releaseMs"]),
+        ],
+        "oxitone.auto-pan" => &[
+            (
+                "Modulation",
+                &["rateBeats", "rateSeconds", "shape", "depth"],
+            ),
+            (
+                "Stereo & bass",
+                &["stereoPhase", "bassBypassHz", "outputDb"],
+            ),
+        ],
+        "oxitone.exciter" => &[
+            ("Excitation", &["frequencyHz", "driveDb", "color"]),
+            ("Mix & ceiling", &["amount", "lowpassHz", "outputDb"]),
+        ],
         _ => return None,
     };
     Some(vec![Page {

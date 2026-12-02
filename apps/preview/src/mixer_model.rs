@@ -177,6 +177,9 @@ pub fn plugin_name(id: &str) -> String {
     if id == "oxitone.eq" {
         return "EQ".into();
     }
+    if id == "oxitone.de-esser" {
+        return "De-Esser".into();
+    }
     id.rsplit('.')
         .next()
         .unwrap_or(id)

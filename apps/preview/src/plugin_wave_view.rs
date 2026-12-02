@@ -14,7 +14,22 @@ pub fn oscillator(values: &[f64], advanced: [f64; 4], theme: Theme, stacked: boo
     let title = if bank == 0. {
         format!("{} → {}", names[source.min(5)], names[target.min(5)])
     } else {
-        ["PAIR", "ANALOG", "DIGITAL", "VOWEL"][(bank as usize).min(3)].into()
+        [
+            "PAIR",
+            "ANALOG",
+            "DIGITAL",
+            "VOWEL",
+            "PWM",
+            "FM METALLIC",
+            "HARD SYNC",
+            "ACID RESO",
+            "GROWL",
+            "HYPERSAW",
+            "GLASS BELL",
+            "DRAWBAR",
+            "WAVEFOLD",
+        ][(bank as usize).min(12)]
+        .into()
     };
     let cycle = |blend| {
         preview_cycle(

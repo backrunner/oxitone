@@ -145,22 +145,27 @@ Building/Last good 状态，保留最近有效参数、Mix 和布局；恢复后
 
 ## 内置面板与直接编辑
 
-全部 26 个内置效果器和 4 个音源均有专用分组和可视化。内置图形是宿主已知算法的
+全部 32 个内置效果器和 7 个音源均有专用分组和可视化。内置图形是宿主已知算法的
 原生呈现，不新增第三方 JSON control kind；显式注册的自定义布局仍优先。
 
-| 处理器                                      | 图形                                                            |
-| ------------------------------------------- | --------------------------------------------------------------- |
-| EQ、Filter、Nonlinear Filter                | 分段/总频响；非线性滤波明确为小信号响应                         |
-| Compressor、Gate、Limit、Limiter、Compactor | 静态输入/输出与时序示意；Gate 标注迟滞区                        |
-| Multiband、Multiband Dynamics               | 三段动态曲线及分频/增益区域                                     |
-| Delay、Reverb、Convolver                    | 回声位置/反馈衰减、RT60 包络、IR 湿声带宽                       |
-| Chorus、Flanger、Phaser                     | 按当前速率、深度和左右相位计算的一周期轨迹                      |
-| Clipper、Saturator、Distortion、Tape        | 静态整形曲线；Tape 另有 wow/flutter 延迟调制                    |
-| Bitcrush                                    | 明确标记的 1 kHz 参考信号经采样保持/量化后的阶梯                |
-| Pitch Shifter、Frequency Shifter            | 音高映射、带正负号的频率平移                                    |
-| Utility、Spreader                           | 明确标记的 M/S 参考圆与宽度关系                                 |
-| Wavetable                                   | 振荡器、Sub、滤波、LFO、包络及调制矩阵                          |
-| Sampler、Multisampler、Slicer               | 根音/键位力度区域与包络、slice 触发序列；自动切片显示检测灵敏度 |
+| 处理器                                                 | 图形                                                                          |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| EQ、Filter、Nonlinear Filter、De-Esser                 | 分段/总频响（Allpass 绘展开相位，Notch/Allpass 节点控 Q）；非线性含小信号响应 |
+| Resonator、Convolver                                   | 调谐模态分布 / IR 湿声带宽                                                    |
+| Compressor、Gate、Limit、Limiter、Maximizer、Compactor | 静态输入/输出与时序示意；Gate 标注迟滞区；Maximizer 含 Alt `character`        |
+| Transient Shaper                                       | 瞬态/延音参考包络轮廓及增益差曲线                                             |
+| Multiband、Multiband Dynamics                          | 三段动态曲线及分频/增益区域                                                   |
+| Delay、Reverb、Auto-Pan                                | 回声/RT60 包络、随节奏周期变化的左右声道调制轨迹                              |
+| Chorus、Flanger、Phaser                                | 按当前速率、深度和左右相位计算的一周期轨迹                                    |
+| Clipper、Saturator、Distortion、Tape、Exciter          | 静态整形曲线；Tape 含调制、Exciter 含高频激励带宽                             |
+| Bitcrush                                               | 明确标记的 1 kHz 参考信号经采样保持/量化后的阶梯                              |
+| Pitch Shifter、Frequency Shifter                       | 音高映射、带正负号的频率平移                                                  |
+| Utility、Spreader、Balance                             | M/S 参考圆与声像/声道矩阵；Balance 含级联一阶全通相位对齐曲线                 |
+| Wavetable                                              | 振荡器、Sub、滤波、LFO、包络及调制矩阵                                        |
+| Additive                                               | 64 分音谐波包络/共振峰/梳状响应图、ADSR 与高频阻尼衰减                        |
+| Noise                                                  | 噪声颜色倾斜/带限与滤波器叠加响应、Amp 与 Filter ADSR 对比                    |
+| Sampler、Multisampler、Slicer                          | 根音/键位力度区域与包络、slice 触发序列；自动切片显示检测灵敏度               |
+| Drumkit                                                | 按角色分色且带力度区间的键位映射图、音色倾斜 EQ 与各组混音电平条              |
 
 图形有坐标/单位，使用初始参数和声明的采样映射，不伪造实际采样波形、频谱、gain
 reduction 或 effective 遥测。数据只在参数/接受的工程变化时重新构建，绘制使用缓存的
@@ -181,11 +186,11 @@ DAW 的 bundled/third-party knob、fader、toggle、choice 共用文档编辑入
 相位、声部数与 octave 以参数读数显示，不推测当前发声状态。
 
 - EQ 节点横向编辑对数频率、纵向编辑增益；Filter/Nonlinear Filter 与声明式 filterResponse
-  横向编辑 cutoff、纵向编辑 resonance。图轴频率映射与响应绘制使用相同的 sampleRate 上限。
+  横向编辑 cutoff、纵向编辑 resonance（Filter `Notch`/`Allpass` 以纵向节点控 Q）。图轴频率映射与响应绘制使用相同的 sampleRate 上限。
 - 图中空白处可选取距离最近的节点并拖动；无移动不改值，选中节点在图下显示精确 source 数值。
   EQ 中间频段按 Option/Alt 纵向拖动只改 Q，保留频率与增益。压缩器节点横向改 threshold、
   纵向改 makeup，Option/Alt 只改 knee；Compactor 改 threshold/output，Gate 改 threshold，
-  Limit/Limiter 改 ceiling。多段处理器分频图提供两个频率节点和三个 band trim 节点。
+  Limit/Limiter 改 ceiling，Maximizer 横纵改 threshold/ceiling 且 Option/Alt 只改 character。多段处理器分频图提供两个频率节点和三个 band trim 节点。
 - 声明式 ADSR 图提供 A/D/S/R 节点和数值条：A/R 横向编辑时间，D 同时编辑 decay 与 sustain，
   S 纵向编辑 sustain；拖动期间时间轴与示意 hold 固定，节点跟随指针。结束手势后自适应缩放，
   右侧保留 Release 拖动空间。hold 仍为明确标注的示意值，图形不表示曲率或 live 包络。

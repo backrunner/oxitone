@@ -33,8 +33,14 @@ const effects = [
   "bitcrush",
   "spreader",
   "utility",
+  "transient-shaper",
+  "maximizer",
+  "balance",
+  "de-esser",
+  "auto-pan",
+  "exciter",
 ];
-const instruments = ["wavetable", "sampler", "multisampler", "slicer"];
+const instruments = ["wavetable", "additive", "noise", "sampler", "multisampler", "drumkit", "slicer"];
 const args = process.argv.slice(2);
 const editing = args.includes("--edit");
 const graphEditing = args.includes("--edit-graph");
@@ -56,14 +62,14 @@ const cases = graphEditing
 for (const name of cases) if (![...effects, ...instruments].includes(name)) throw new Error("Unknown builtin " + name);
 if (graphEditing && cases.some((name) => !["eq", "filter", "wavetable", "compressor"].includes(name)))
   throw new Error("Graph editing capture supports eq, filter, wavetable and compressor");
-if (
-  page &&
-  (editing ||
-    synthEditing ||
-    cases.some((name) => name !== "wavetable") ||
-    !["sound", "shaping", "modulation", "matrix"].includes(page))
-)
-  throw new Error("Select a Wavetable page with --only=wavetable");
+const validPages = {
+  wavetable: ["sound", "shaping", "modulation", "matrix"],
+  additive: ["spectrum", "modulation"],
+  noise: ["generator", "modulation"],
+  drumkit: ["kit", "tops"],
+};
+if (page && (editing || synthEditing || cases.length !== 1 || !(validPages[cases[0]] ?? []).includes(page)))
+  throw new Error("Select a valid page for a single multi-page instrument with --only=<name>");
 const output = resolve(
   "target/builtin-panels",
   graphEditing
@@ -108,9 +114,15 @@ try {
         ? "sampler(sample, { rootKey: 60, amp: { attack: 0.005, decay: 0.25, sustain: 0.6, release: 0.4 } })"
         : name === "multisampler"
           ? "multisampler([{ sample, rootKey: 48, keyRange: [36, 59], velocityRange: [1, 64] }, { sample, rootKey: 60, keyRange: [36, 59], velocityRange: [65, 127] }, { sample, rootKey: 72, keyRange: [60, 84] }])"
-          : name === "slicer"
-            ? "slicer(sample, { slices: { grid: 8 }, triggerNote: 36 })"
-            : "wavetable()";
+          : name === "drumkit"
+            ? "drumkit([{ sample, rootKey: 36, role: 'kick' }, { sample, rootKey: 42, role: 'hat', chokeGroup: 1 }, { sample, rootKey: 46, role: 'hat', chokeGroup: 1 }])"
+            : name === "slicer"
+              ? "slicer(sample, { slices: { grid: 8 }, triggerNote: 36 })"
+              : name === "additive"
+                ? "additive({ partials: 32, formant: { center: 1400, depth: 0.65 } })"
+                : name === "noise"
+                  ? "whiteNoise({ width: 0.9, filter: { type: 'bandpass', cutoff: 1200, resonance: 0.35 } })"
+                  : "wavetable()";
     const parameters =
       name === "eq"
         ? { "band1.gainDb": 3, "band2.gainDb": -5, "band3.gainDb": 4, "band4.gainDb": 2 }
@@ -118,7 +130,7 @@ try {
           ? { cutoffHz: 1000 }
           : {};
     const source = [
-      "import { Project, chord, wavetable, sampler, multisampler, slicer } from '@oxitone/core';",
+      "import { Project, chord, wavetable, additive, whiteNoise, sampler, multisampler, drumkit, slicer } from '@oxitone/core';",
       "const project = new Project({ name: " + JSON.stringify(name) + " });",
       "const sample = project.addSample({ assetUri: './tone.wav', sha256: '" +
         hash +

@@ -1,7 +1,14 @@
 //! Bundled front panels and compact descriptor fallback for external plugins.
+#[path = "plugin_additive_layout.rs"]
+mod additive_layout;
+#[path = "plugin_drumkit_layout.rs"]
+mod drumkit_layout;
+#[path = "plugin_noise_layout.rs"]
+mod noise_layout;
+
 use crate::{
     plugin_details::PluginDetails,
-    plugin_layout::{Control, Group, Layout, Page, PanelSize},
+    plugin_layout::{knob, Control, Group, Layout, Page, PanelSize},
 };
 use oxitone_core::wire::ParameterUnit;
 
@@ -13,6 +20,21 @@ pub fn panel(details: &PluginDetails) -> Layout {
         && bundled
     {
         crate::plugin_synth_layout::pages()
+    } else if descriptor.plugin_id == "oxitone.additive"
+        && descriptor.plugin_version == "1.0.0"
+        && bundled
+    {
+        additive_layout::pages()
+    } else if descriptor.plugin_id == "oxitone.noise"
+        && descriptor.plugin_version == "1.0.0"
+        && bundled
+    {
+        noise_layout::pages()
+    } else if descriptor.plugin_id == "oxitone.drumkit"
+        && descriptor.plugin_version == "1.0.0"
+        && bundled
+    {
+        drumkit_layout::pages()
     } else if let Some(pages) = bundled
         .then(|| crate::plugin_effect_layout::pages(descriptor))
         .flatten()
@@ -119,11 +141,5 @@ pub fn panel(details: &PluginDetails) -> Layout {
             }
         },
         pages,
-    }
-}
-fn knob(id: &str, label: &str) -> Control {
-    Control::Knob {
-        parameter: id.into(),
-        label: Some(label.into()),
     }
 }

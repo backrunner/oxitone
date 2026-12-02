@@ -12,6 +12,8 @@ pub fn control(descriptor: &PluginDescriptor, id: &str) -> Control {
     let label = match id {
         "timeBeats" => "Tempo time",
         "timeSeconds" => "Free time",
+        "rateBeats" => "Tempo rate",
+        "rateSeconds" => "Free rate",
         "rootKey" => "Root note",
         "velocitySensitivity" => "Velocity",
         "sidechainHighpassHz" => "High pass",
@@ -34,7 +36,8 @@ pub fn control(descriptor: &PluginDescriptor, id: &str) -> Control {
         _ => spec.label.split(" (").next().unwrap_or(&spec.label),
     };
     let labels: &[&str] = match (descriptor.plugin_id.as_str(), id) {
-        ("oxitone.filter", "mode") => &["Low pass", "High pass", "Band pass"],
+        ("oxitone.filter", "mode") => &["Low pass", "High pass", "Band pass", "Notch", "All pass"],
+        ("oxitone.filter", "slope") => &["12 dB/oct", "24 dB/oct"],
         ("oxitone.nonlinear-filter", "mode") => &["Low pass", "High pass", "Band pass", "Notch"],
         ("oxitone.distortion", "mode") => &["Soft", "Hard", "Fold", "Asymmetric"],
         ("oxitone.clipper", "mode") => &["Hard", "Soft"],
@@ -42,6 +45,11 @@ pub fn control(descriptor: &PluginDescriptor, id: &str) -> Control {
         ("oxitone.saturator", "oversample") => &["2×", "4×"],
         ("oxitone.compressor", "detector") => &["Peak", "RMS"],
         ("oxitone.phaser", "stages") => &["4 stages", "8 stages"],
+        ("oxitone.balance", "channelMode") => {
+            &["Stereo", "Swap L/R", "Left only", "Right only", "Side only"]
+        }
+        ("oxitone.de-esser", "mode") => &["Split band", "Wideband"],
+        ("oxitone.auto-pan", "shape") => &["Sine", "Triangle", "Ramp", "Square"],
         ("oxitone.sampler", "loop") => &["Off", "Forward"],
         (_, "polarity") => &["Normal", "Inverted"],
         _ => &[],

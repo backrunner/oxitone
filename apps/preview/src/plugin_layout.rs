@@ -204,3 +204,34 @@ impl Control {
         )
     }
 }
+
+pub fn knob(id: &str, label: &str) -> Control {
+    Control::Knob {
+        parameter: id.into(),
+        label: Some(label.into()),
+    }
+}
+
+pub fn choice(id: &str, label: &str, names: &[&str]) -> Control {
+    Control::Choice {
+        parameter: id.into(),
+        label: Some(label.into()),
+        options: names
+            .iter()
+            .enumerate()
+            .map(|(i, n)| Choice {
+                value: i as f64,
+                label: (*n).into(),
+            })
+            .collect(),
+    }
+}
+
+pub fn group(id: &str, title: &str, columns: u32, controls: Vec<Control>) -> Group {
+    Group {
+        id: id.into(),
+        title: title.into(),
+        columns,
+        controls,
+    }
+}

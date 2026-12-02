@@ -200,7 +200,7 @@ Engine 1.4 的乐器辅助输出也进入 Mixer 的 Routing/Signal Flow 和目�
   Undo/Redo/Save。窗口内尚未 Apply 的调整不影响当前播放，取消/崩溃/超时保留旧状态。
   配置会话已支持多总线零样本处理和有界 I/O/latency/controller 重查；工作台重新 Inspect
   已导入/已 Apply 的预设时先恢复实际配置，再发布参数表和当前值，原始恢复数据继续保留。
-- 全部 26 个内置效果器与 4 个音源的 Panel 页提供专用分组和原生参数响应图，窄窗口重新排列图形与控制组。
+- 全部 32 个内置效果器与 7 个音源的 Panel 页提供专用分组和原生参数响应图，窄窗口重新排列图形与控制组。
   DAW 可拖动旋钮/fader、选择模式及切换 host Mix/bypass；Shift 精调、双击恢复默认、Escape 取消。
   手势即时投影参数/图形，释放后经 Document Service 提交一次实例配置，支持 Undo/Redo 和源码保存。
   图形基于 source/default，缓存在 UI 侧，不访问 DSP 实例；具体图形语义和第三方覆盖见 [11](11-plugin-ui.md)。
@@ -277,8 +277,8 @@ voice；启动 realtime session 后改变 sampleRate/blockSize 需重启。大�
 
 ## 测试
 
-`node scripts/smoke-builtin-panels.mjs` 在临时工程逐个打开 30 个内置插件，使用 simulated sink。
-`--light`/`--narrow` 检查主题和窄窗；`--only=wavetable --page=shaping|modulation|matrix` 检查合成器分页；
+`node scripts/smoke-builtin-panels.mjs` 在临时工程逐个打开全部 39 个内置插件，使用 simulated sink。
+`--light`/`--narrow` 检查主题和窄窗；`--only=wavetable|additive|noise|drumkit --page=...` 检查多页插件分页；
 `--edit` 通过真实 NSEvent 验证旋钮命中、拖动投影、
 共享 preset 的实例隔离、撤销/重做、Escape、Mix/bypass 与保存重开。
 `--edit-synth` 验证波形选项命中、模式条件显示、波形拖动投影、撤销/重做、Escape、实例隔离与保存重开。截图与日志位于

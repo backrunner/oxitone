@@ -4,22 +4,26 @@ use std::f64::consts::TAU;
 
 /// Explicit seconds take precedence in the engine. Do not offer an ineffective beats control.
 pub fn active_parameter(details: &crate::plugin_details::PluginDetails, id: &str) -> bool {
-    if details.info.descriptor.plugin_id != "oxitone.delay"
-        || !matches!(id, "timeBeats" | "timeSeconds")
-    {
+    let (beats_id, seconds_id) = match details.info.descriptor.plugin_id.as_str() {
+        "oxitone.delay" => ("timeBeats", "timeSeconds"),
+        "oxitone.auto-pan" => ("rateBeats", "rateSeconds"),
+        _ => return true,
+    };
+    if id != beats_id && id != seconds_id {
         return true;
     }
     let seconds = details
         .parameters
         .iter()
-        .any(|v| !v.host && v.spec.id == "timeSeconds" && v.explicit);
-    id == if seconds { "timeSeconds" } else { "timeBeats" }
+        .any(|v| !v.host && v.spec.id == seconds_id && v.explicit);
+    id == if seconds { seconds_id } else { beats_id }
 }
 
 pub fn build(p: &Input<'_>) -> Vec<Plot> {
     match p.id() {
         "oxitone.delay" => vec![echoes(p)],
         "oxitone.reverb" => vec![decay(p)],
+        "oxitone.auto-pan" => vec![auto_pan(p)],
         _ => vec![motion(p)],
     }
 }
@@ -86,6 +90,50 @@ fn decay(p: &Input<'_>) -> Plot {
         }
     });
     plot.detail.push_str(" · decay envelope schematic");
+    plot
+}
+fn auto_pan(p: &Input<'_>) -> Plot {
+    let seconds = active_parameter(p.details, "rateSeconds");
+    let period = p.v(if seconds { "rateSeconds" } else { "rateBeats" });
+    let unit = if seconds { "s" } else { "beats" };
+    let stereo = p.v("stereoPhase");
+    let depth = p.v("depth");
+    let shape = p.v("shape").round() as u8;
+    let mut plot = Plot::new(
+        "Auto-pan LFO",
+        format!(
+            "{period:.2} {unit} cycle · bass bypass {:.0} Hz",
+            p.v("bassBypassHz")
+        ),
+    );
+    plot.x = (0..=4)
+        .map(|i| {
+            (
+                i as f32 / 4.,
+                format!("{:.2} {unit}", period * i as f64 / 4.),
+            )
+        })
+        .collect();
+    plot.y = vec![(0., "1.0".into()), (0.5, "0.5".into()), (1., "0.0".into())];
+    for ch in 0..2 {
+        plot.curve(["L", "R"][ch], ch, |x| {
+            let phase = (x + ch as f64 * stereo).fract();
+            let wave = match shape {
+                1 => 1. - (2. * phase - 1.).abs(),
+                2 => 1. - phase,
+                3 => {
+                    if phase < 0.5 {
+                        1.
+                    } else {
+                        0.
+                    }
+                }
+                _ => 0.5 + 0.5 * (TAU * phase).sin(),
+            };
+            let gain = 1. - depth * (1. - wave);
+            1. - gain
+        });
+    }
     plot
 }
 fn motion(p: &Input<'_>) -> Plot {

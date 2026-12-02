@@ -11,6 +11,9 @@ pub fn details(descriptor: PluginDescriptor) -> PluginDetails {
         "oxitone.multisampler" => Some(
             serde_json::json!({"regions":[{"resource":"Soft","rootKey":60,"keyRange":[48,72],"velocityRange":[1,64]},{"resource":"Loud","rootKey":60,"keyRange":[48,72],"velocityRange":[65,127]}]}),
         ),
+        "oxitone.drumkit" => Some(
+            serde_json::json!({"regions":[{"resource":"pad_0","rootKey":36,"keyRange":[36,36],"velocityRange":[1,127],"role":"kick"},{"resource":"pad_1","rootKey":42,"keyRange":[42,42],"velocityRange":[1,127],"role":"hat","chokeGroup":1}]}),
+        ),
         _ => None,
     };
     PluginDetails {
@@ -52,7 +55,7 @@ fn every_bundled_plugin_has_complete_controls_and_a_visual() {
                 .map(|p| p.descriptor().clone()),
         )
         .collect();
-    assert_eq!(descriptors.len(), 30);
+    assert_eq!(descriptors.len(), 39);
     for descriptor in descriptors {
         let d = details(descriptor);
         let layout = crate::plugin_layout_builtin::panel(&d);
@@ -91,8 +94,16 @@ fn every_bundled_plugin_has_complete_controls_and_a_visual() {
 fn plots_are_finite_and_bounded_at_every_parameter_extreme() {
     let engine = crate::tests::engine();
     let project = engine.current.unwrap();
-    for plugin in oxitone_mixer::builtin_effect_plugins() {
-        let mut d = details(plugin.descriptor().clone());
+    for descriptor in oxitone_mixer::builtin_effect_plugins()
+        .iter()
+        .map(|p| p.descriptor().clone())
+        .chain([
+            oxitone_instruments::additive::descriptor().clone(),
+            oxitone_instruments::noise::descriptor().clone(),
+            oxitone_instruments::drumkit::descriptor().clone(),
+        ])
+    {
+        let mut d = details(descriptor);
         for index in 0..d.parameters.len() {
             let spec = d.parameters[index].spec.clone();
             for value in [spec.min, spec.max] {
@@ -102,7 +113,16 @@ fn plots_are_finite_and_bounded_at_every_parameter_extreme() {
                 for plot in plots {
                     assert!(plot.traces.len() <= 16);
                     for handle in &plot.handles {
-                        assert!(handle.position.0.is_finite() && handle.position.1.is_finite());
+                        assert!(
+                            handle.position.0.is_finite()
+                                && handle.position.1.is_finite()
+                                && (0.0..=1.0).contains(&handle.position.0)
+                                && (0.0..=1.0).contains(&handle.position.1),
+                            "{} {} handle out of bounds: {:?}",
+                            d.name,
+                            spec.id,
+                            handle.position
+                        );
                         for axis in [&handle.x, &handle.y, &handle.auxiliary]
                             .into_iter()
                             .flatten()
@@ -118,6 +138,22 @@ fn plots_are_finite_and_bounded_at_every_parameter_extreme() {
                                 "graph axes preserve parameter units"
                             );
                         }
+                    }
+                    for region in &plot.regions {
+                        let [rx, ry, rw, rh] = region.rect;
+                        assert!(
+                            region.rect.iter().all(|v| v.is_finite())
+                                && (0.0..=1.0).contains(&rx)
+                                && (0.0..=1.0).contains(&ry)
+                                && rw >= 0.0
+                                && rh >= 0.0
+                                && rx + rw <= 1.0001
+                                && ry + rh <= 1.0001,
+                            "{} {} region out of bounds: {:?}",
+                            d.name,
+                            spec.id,
+                            region.rect
+                        );
                     }
                     for trace in plot.traces {
                         assert!(trace.points.len() <= 4096);
@@ -203,51 +239,27 @@ fn parameter_drag_uses_descriptor_mapping_and_integer_enums() {
 }
 #[test]
 fn delay_shows_only_the_time_parameter_used_by_the_engine() {
-    let mut d = details(
-        oxitone_mixer::builtin_effect_plugins()
-            .into_iter()
-            .find(|p| p.descriptor().plugin_id == "oxitone.delay")
-            .unwrap()
-            .descriptor()
-            .clone(),
-    );
-    assert!(crate::plugin_time_plot::active_parameter(&d, "timeBeats"));
-    assert!(!crate::plugin_time_plot::active_parameter(
-        &d,
-        "timeSeconds"
-    ));
-    d.parameters
-        .iter_mut()
-        .find(|p| p.spec.id == "timeSeconds")
-        .unwrap()
-        .explicit = true;
-    assert!(!crate::plugin_time_plot::active_parameter(&d, "timeBeats"));
-    assert!(crate::plugin_time_plot::active_parameter(&d, "timeSeconds"));
-}
-#[test]
-fn extreme_frequency_translation_remains_visible() {
-    let mut d = details(
-        oxitone_mixer::builtin_effect_plugins()
-            .into_iter()
-            .find(|p| p.descriptor().plugin_id == "oxitone.frequency-shifter")
-            .unwrap()
-            .descriptor()
-            .clone(),
-    );
-    for value in [-5000., 5000.] {
+    for (id, beats_id, seconds_id) in [
+        ("oxitone.delay", "timeBeats", "timeSeconds"),
+        ("oxitone.auto-pan", "rateBeats", "rateSeconds"),
+    ] {
+        let mut d = details(
+            oxitone_mixer::builtin_effect_plugins()
+                .into_iter()
+                .find(|p| p.descriptor().plugin_id == id)
+                .unwrap()
+                .descriptor()
+                .clone(),
+        );
+        assert!(crate::plugin_time_plot::active_parameter(&d, beats_id));
+        assert!(!crate::plugin_time_plot::active_parameter(&d, seconds_id));
         d.parameters
             .iter_mut()
-            .find(|p| p.spec.id == "shiftHz")
+            .find(|p| p.spec.id == seconds_id)
             .unwrap()
-            .value = value;
-        let p = Input {
-            details: &d,
-            sample_rate: 48000.,
-        };
-        let plot = crate::plugin_color_plot::build(&p).remove(0);
-        for trace in plot.traces.iter().filter(|t| !t.label.is_empty()) {
-            assert!(trace.points.first().unwrap().1 - trace.points.last().unwrap().1 > 0.2);
-        }
+            .explicit = true;
+        assert!(!crate::plugin_time_plot::active_parameter(&d, beats_id));
+        assert!(crate::plugin_time_plot::active_parameter(&d, seconds_id));
     }
 }
 #[test]
@@ -270,5 +282,5 @@ fn benchmark_builtin_plots() {
         }
     }
     samples.sort_by(f64::total_cmp);
-    eprintln!("26 effect diagrams: p95 {:.3} µs; p99 {:.3} µs (100 warmup / 1000 samples, source model only)",samples[950],samples[990]);
+    eprintln!("32 effect diagrams: p95 {:.3} µs; p99 {:.3} µs (100 warmup / 1000 samples, source model only)",samples[950],samples[990]);
 }

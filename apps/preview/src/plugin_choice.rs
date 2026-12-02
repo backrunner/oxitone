@@ -150,6 +150,8 @@ fn preview(this: &PluginWindow, id: &str, value: f64) -> Option<Div> {
             0.,
         )
         .to_vec()
+    } else if id.ends_with(".bank") && value > 0. {
+        oxitone_instruments::wavetable::preview_cycle(value as usize, 0, 0, 0.5, 0., 0, 0.).to_vec()
     } else if id == "sub.wave" {
         oxitone_instruments::wavetable::preview_sub_cycle(value as usize).to_vec()
     } else if id.ends_with(".shape") {

@@ -1,4 +1,16 @@
 //! Cached, source-derived diagrams. Never samples a plugin instance or opens an audio device.
+#[path = "plugin_additive_plot.rs"]
+mod additive_plot;
+#[path = "plugin_drumkit_plot.rs"]
+mod drumkit_plot;
+#[cfg(test)]
+#[path = "plugin_instrument_plot_tests.rs"]
+mod instrument_plot_tests;
+#[path = "plugin_noise_plot.rs"]
+mod noise_plot;
+#[path = "plugin_stereo_plot.rs"]
+mod stereo_plot;
+
 use crate::{model::ViewProject, plugin_details::PluginDetails};
 
 #[derive(Clone, Debug)]
@@ -102,28 +114,34 @@ pub fn build(details: &PluginDetails, project: &ViewProject) -> Vec<Plot> {
         | "oxitone.filter"
         | "oxitone.nonlinear-filter"
         | "oxitone.convolver"
+        | "oxitone.de-esser"
         | "oxitone.resonator" => crate::plugin_filter_plot::build(&input),
         "oxitone.compressor"
         | "oxitone.gate"
         | "oxitone.limit"
         | "oxitone.limiter"
+        | "oxitone.maximizer"
+        | "oxitone.transient-shaper"
         | "oxitone.compactor"
         | "oxitone.multiband"
         | "oxitone.multiband-dynamics" => crate::plugin_dynamics_plot::build(&input),
         "oxitone.delay" | "oxitone.reverb" | "oxitone.chorus" | "oxitone.flanger"
-        | "oxitone.phaser" => crate::plugin_time_plot::build(&input),
+        | "oxitone.phaser" | "oxitone.auto-pan" => crate::plugin_time_plot::build(&input),
         "oxitone.clipper"
         | "oxitone.saturator"
         | "oxitone.distortion"
+        | "oxitone.exciter"
         | "oxitone.tape"
         | "oxitone.bitcrush"
         | "oxitone.pitch-shifter"
-        | "oxitone.frequency-shifter"
-        | "oxitone.spreader"
-        | "oxitone.utility" => crate::plugin_color_plot::build(&input),
+        | "oxitone.frequency-shifter" => crate::plugin_color_plot::build(&input),
+        "oxitone.spreader" | "oxitone.utility" | "oxitone.balance" => stereo_plot::build(&input),
         "oxitone.sampler" | "oxitone.multisampler" | "oxitone.slicer" => {
             crate::plugin_sample_plot::build(&input, project)
         }
+        "oxitone.drumkit" => drumkit_plot::build(&input),
+        "oxitone.additive" => additive_plot::build(&input),
+        "oxitone.noise" => noise_plot::build(&input),
         _ => vec![],
     }
 }

@@ -123,7 +123,12 @@ pub fn validate(layout: &Layout, descriptor: &PluginDescriptor) -> Result<(), St
                         }
                         let mut i = 7;
                         for (id, unit, min, max) in [
-                            (bank, ParameterUnit::Enum, 0., 3.),
+                            (
+                                bank,
+                                ParameterUnit::Enum,
+                                0.,
+                                oxitone_instruments::wavetable::BANK_MAX,
+                            ),
                             (warp_mode, ParameterUnit::Enum, 0., 3.),
                             (warp, ParameterUnit::Normalized, 0., 1.),
                             (octave, ParameterUnit::Enum, -4., 4.),

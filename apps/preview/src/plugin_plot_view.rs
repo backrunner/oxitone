@@ -121,9 +121,11 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
                                 div()
                                     .text_size(px(font::MICRO))
                                     .text_color(rgb(theme.muted))
-                                    .child(if plot.handles.iter().any(|h| h.auxiliary.is_some()) {
-                                        if plot.handles.iter().any(|h| h.auxiliary.as_ref().is_some_and(|a| a.parameter == "kneeDb")) {
+                                    .child(if let Some(aux) = plot.handles.iter().find_map(|h| h.auxiliary.as_ref()) {
+                                        if aux.parameter == "kneeDb" {
                                             "Drag graph · Alt/Option knee · Shift fine · Double-click reset"
+                                        } else if aux.parameter == "character" {
+                                            "Drag graph · Alt/Option character · Shift fine · Double-click reset"
                                         } else {
                                             "Drag graph · Alt/Option Q · Shift fine · Double-click reset"
                                         }

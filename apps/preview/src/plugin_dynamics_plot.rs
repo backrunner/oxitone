@@ -2,11 +2,17 @@
 use crate::plugin_plot::{Input, Plot, Region};
 
 pub fn build(p: &Input<'_>) -> Vec<Plot> {
+    if p.id() == "oxitone.transient-shaper" {
+        return transient_plots(p);
+    }
     let bands = matches!(p.id(), "oxitone.multiband" | "oxitone.multiband-dynamics");
     let mut plot = Plot::new(
         if bands {
             "Band dynamics"
-        } else if matches!(p.id(), "oxitone.limit" | "oxitone.limiter") {
+        } else if matches!(
+            p.id(),
+            "oxitone.limit" | "oxitone.limiter" | "oxitone.maximizer"
+        ) {
             "Ceiling target"
         } else {
             "Transfer"
@@ -44,10 +50,11 @@ pub fn build(p: &Input<'_>) -> Vec<Plot> {
         });
         if p.id() == "oxitone.gate" {
             let threshold = (p.v("thresholdDb") + 72.) / 84.;
-            let close = (p.v("thresholdDb") - p.v("hysteresisDb") + 72.) / 84.;
+            let close = ((p.v("thresholdDb") - p.v("hysteresisDb") + 72.) / 84.).clamp(0., 1.);
+            let end = threshold.clamp(0., 1.).max(close);
             plot.regions.push(Region {
                 label: String::new(),
-                rect: [close as f32, 0., (threshold - close) as f32, 1.],
+                rect: [close as f32, 0., (end - close) as f32, 1.],
                 color: 1,
             });
             plot.detail = "Shaded range retains the current gate state".into();
@@ -85,6 +92,20 @@ pub fn transfer(p: &Input<'_>, input: f64, band: usize) -> f64 {
         "oxitone.limit" | "oxitone.limiter" => {
             // Static envelope target; excludes oversampling and reconstruction reserve.
             (input + p.v("inputDb")).min(p.v("ceilingDb"))
+        }
+        "oxitone.maximizer" => {
+            let ceil_db = p.v("ceilingDb");
+            let pushed = input + (ceil_db - p.v("thresholdDb"));
+            let amp = 10f64.powf(pushed / 20.);
+            let ceil = 10f64.powf(ceil_db / 20.);
+            let u = amp / ceil.max(1e-12);
+            let inflated = if u <= 1. {
+                1.5 * u - 0.5 * u * u * u
+            } else {
+                1.
+            };
+            let eff = amp * (1. - p.v("character")) + inflated * ceil * p.v("character");
+            (20. * eff.max(1e-12).log10()).min(ceil_db)
         }
         _ => {
             let production = p.id() == "oxitone.multiband-dynamics";
@@ -153,7 +174,9 @@ fn crossovers(p: &Input<'_>) -> Plot {
     p.frequency_axis(&mut plot);
     plot.y = vec![(0., "+18 dB".into()), (0.5, "0".into()), (1., "−18".into())];
     let edge = |hz: f64| ((hz / 20.).ln() / (p.hz_max() / 20.).ln()).clamp(0., 1.) as f32;
-    let edges = [0., edge(p.v("lowHz")), edge(p.v("highHz")), 1.];
+    let low_edge = edge(p.v("lowHz"));
+    let high_edge = edge(p.v("highHz")).max(low_edge);
+    let edges = [0., low_edge, high_edge, 1.];
     crate::plugin_dynamics_handles::crossovers(p, &mut plot, edges);
     for (i, name) in ["Low", "Mid", "High"].into_iter().enumerate() {
         plot.regions.push(Region {
@@ -162,14 +185,54 @@ fn crossovers(p: &Input<'_>) -> Plot {
             rect: [edges[i], 0., edges[i + 1] - edges[i], 1.],
         });
         let gain = p.v(["lowGainDb", "midGainDb", "highGainDb"][i]);
+        let gy = ((18. - gain) / 36.).clamp(0., 1.) as f32;
         plot.traces.push(crate::plugin_plot::Trace {
             label: String::new(),
             color: i,
-            points: vec![
-                (edges[i], ((18. - gain) / 36.) as f32),
-                (edges[i + 1], ((18. - gain) / 36.) as f32),
-            ],
+            points: vec![(edges[i], gy), (edges[i + 1], gy)],
         });
     }
     plot
+}
+fn transient_plots(p: &Input<'_>) -> Vec<Plot> {
+    let atk_db = p.v("attackDb");
+    let sus_db = p.v("sustainDb");
+    let atk_ms = p.v("attackMs");
+    let rel_ms = p.v("releaseMs");
+    let total_ms = (atk_ms * 4. + rel_ms * 1.5).max(80.);
+    let mut contour = Plot::new(
+        "Transient contour",
+        format!(
+            "Attack {atk_db:+.1} dB · Sustain {sus_db:+.1} dB · Focus {:.0} Hz",
+            p.v("detectorHz")
+        ),
+    );
+    contour.x = vec![
+        (0., "0".into()),
+        (0.5, format!("{:.0} ms", total_ms * 0.5)),
+        (1., format!("{total_ms:.0} ms")),
+    ];
+    contour.y = vec![(0., "+1".into()), (0.5, "0.5".into()), (1., "0".into())];
+    let dry_at = |t: f64| {
+        let rise = (t / atk_ms.max(0.2)).min(1.);
+        let tail = (-t / (rel_ms * 0.65).max(5.)).exp();
+        (rise * tail).clamp(0., 1.)
+    };
+    let delta_db_at = |t: f64| {
+        let atk_win = (-((t - atk_ms) / (atk_ms * 1.2).max(0.5)).powi(2)).exp();
+        let sus_win = (1. - atk_win) * (-t / (rel_ms * 2.).max(15.)).exp();
+        atk_db * atk_win + sus_db * sus_win
+    };
+    contour.curve("Dry", 2, |x| 1. - dry_at(x * total_ms) * 0.65);
+    contour.curve("Shaped", 0, |x| {
+        let t = x * total_ms;
+        let g = 10f64.powf((delta_db_at(t) + p.v("outputDb")) / 20.);
+        1. - (dry_at(t) * 0.65 * g).clamp(0., 1.)
+    });
+    let mut gain = Plot::new("Gain delta", "Attack / sustain shaping over time");
+    gain.x = contour.x.clone();
+    gain.baseline = 0.5;
+    gain.y = vec![(0., "+24 dB".into()), (0.5, "0".into()), (1., "−24".into())];
+    gain.curve("Delta", 0, |x| (24. - delta_db_at(x * total_ms)) / 48.);
+    vec![contour, gain]
 }

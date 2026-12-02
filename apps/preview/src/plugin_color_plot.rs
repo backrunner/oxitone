@@ -4,10 +4,10 @@ use std::f64::consts::{FRAC_PI_2, TAU};
 
 pub fn build(p: &Input<'_>) -> Vec<Plot> {
     match p.id() {
-        "oxitone.utility" | "oxitone.spreader" => vec![stereo(p)],
         "oxitone.pitch-shifter" | "oxitone.frequency-shifter" => vec![shift(p)],
         "oxitone.bitcrush" => vec![crush(p)],
         "oxitone.tape" => vec![transfer(p), tape_motion(p)],
+        "oxitone.exciter" => vec![transfer(p), exciter_band(p)],
         _ => vec![transfer(p)],
     }
 }
@@ -41,6 +41,12 @@ pub fn shape(p: &Input<'_>, sample: f64) -> f64 {
             3 => (x + p.v("bias")).tanh() - p.v("bias").tanh(),
             _ => x.tanh(),
         },
+        "oxitone.exciter" => {
+            let t = 0.5 * (p.v("color") + 1.);
+            let even = (x + 0.5).tanh() - 0.5_f64.tanh();
+            let odd = x.tanh();
+            sample + (even * (1. - t) + odd * t) * p.v("amount")
+        }
         _ => x.tanh(),
     };
     y * 10f64.powf(p.v("outputDb") / 20.)
@@ -162,49 +168,26 @@ fn shift(p: &Input<'_>) -> Plot {
     }
     plot
 }
-fn stereo(p: &Input<'_>) -> Plot {
-    let utility = p.id() == "oxitone.utility";
-    let mut width = p.v("width");
-    if utility && p.v("mono") >= 0.5 {
-        width = 0.;
-    }
-    let gain = if utility {
-        10f64.powf(p.v("gainDb") / 20.)
-    } else {
-        1.
-    };
+fn exciter_band(p: &Input<'_>) -> Plot {
     let mut plot = Plot::new(
-        "Stereo field",
-        if utility {
-            "M/S reference circle · width / gain".into()
-        } else {
-            format!(
-                "High-band M/S reference · bass mono below {:.0} Hz",
-                p.v("bassMonoHz")
-            )
-        },
+        "Excitation band",
+        format!(
+            "High-band harmonics {:.0} Hz – {:.0} Hz · color {:+.0}%",
+            p.v("frequencyHz"),
+            p.v("lowpassHz"),
+            p.v("color") * 100.
+        ),
     );
-    plot.x = vec![
-        (0., "−Side".into()),
-        (0.5, "0".into()),
-        (1., "+Side".into()),
-    ];
-    plot.y = vec![(0., "+Mid".into()), (0.5, "0".into()), (1., "−Mid".into())];
-    for (label, scale, color) in [("Input", 1., 2), ("Output", width, 0)] {
-        plot.traces.push(Trace {
-            label: label.into(),
-            color,
-            points: (0..=192)
-                .map(|i| {
-                    let angle = i as f64 / 192. * TAU;
-                    let g = if color == 0 { gain } else { 1. };
-                    (
-                        (0.5 + 0.2 * angle.sin() * scale * g).clamp(0., 1.) as f32,
-                        (0.5 - 0.2 * angle.cos() * g).clamp(0., 1.) as f32,
-                    )
-                })
-                .collect(),
-        });
-    }
+    p.frequency_axis(&mut plot);
+    plot.y = vec![(0., "100%".into()), (0.5, "50%".into()), (1., "0%".into())];
+    let hp = p.v("frequencyHz");
+    let lp = p.v("lowpassHz");
+    let amt = p.v("amount");
+    plot.curve("Wet drive", 0, |x| {
+        let hz = p.hz(x);
+        let hp_mag = (hz / hp).powi(2) / ((hz / hp).powi(2) + 1.);
+        let lp_mag = 1. / ((hz / lp).powi(2) + 1.).sqrt();
+        1. - amt * hp_mag * lp_mag
+    });
     plot
 }
