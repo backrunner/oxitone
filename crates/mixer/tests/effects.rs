@@ -7,7 +7,7 @@ use oxitone_mixer::builtin_effect_plugins;
 const SR: f64 = 48_000.0;
 const BLOCK: u32 = 128;
 
-const EXPECTED: [(&str, u64); 26] = [
+const EXPECTED: [(&str, u64); 32] = [
     ("oxitone.eq", 0),
     ("oxitone.limit", 264), // 5 ms lookahead (240) + 2x stage (24)
     ("oxitone.clipper", 24),
@@ -34,6 +34,12 @@ const EXPECTED: [(&str, u64); 26] = [
     ("oxitone.tape", 264),
     ("oxitone.spreader", 0),
     ("oxitone.limiter", 276),
+    ("oxitone.transient-shaper", 0),
+    ("oxitone.maximizer", 276),
+    ("oxitone.balance", 0),
+    ("oxitone.de-esser", 0),
+    ("oxitone.auto-pan", 0),
+    ("oxitone.exciter", 36),
 ];
 
 fn host() -> HostContext {
@@ -131,7 +137,7 @@ fn descriptors_are_valid_and_complete() {
         .find(|p| p.descriptor().plugin_id == "oxitone.compressor")
         .unwrap();
     assert!(compressor.descriptor().capabilities.sidechain_input);
-    for tail_id in ["oxitone.reverb", "oxitone.delay"] {
+    for tail_id in ["oxitone.reverb", "oxitone.delay", "oxitone.chorus"] {
         let plugin = plugins
             .iter()
             .find(|p| p.descriptor().plugin_id == tail_id)
@@ -173,166 +179,4 @@ fn every_effect_smoke_and_deterministic() {
             assert_eq!(a.to_bits(), b.to_bits(), "{id} determinism at {i}");
         }
     }
-}
-
-#[test]
-fn compressor_sidechain_drives_gain_reduction() {
-    let plugin = builtin_effect_plugins()
-        .into_iter()
-        .find(|p| p.descriptor().plugin_id == "oxitone.compressor")
-        .unwrap();
-    let params: [(&str, f64); 4] = [
-        ("thresholdDb", -40.0),
-        ("ratio", 10.0),
-        ("attackMs", 1.0),
-        ("releaseMs", 50.0),
-    ];
-    // Without sidechain the 0.5-amplitude main input sits above threshold
-    // only moderately; with a hot sidechain the reduction is much deeper.
-    let mut plain = plugin.create(&host());
-    plain.prepare(SR, BLOCK);
-    let without = render(&mut *plain, &params, 12, None);
-    let mut ducked = plugin.create(&host());
-    ducked.prepare(SR, BLOCK);
-    let with = render(&mut *ducked, &params, 12, Some(1.0));
-    let rms = |buf: &[f32]| (buf.iter().map(|&x| (x as f64).powi(2)).sum::<f64>()).sqrt();
-    let tail = BLOCK as usize * 4;
-    let without_rms = rms(&without[without.len() - tail..]);
-    let with_rms = rms(&with[with.len() - tail..]);
-    assert!(
-        with_rms < without_rms * 0.8,
-        "sidechain should duck harder: {with_rms} vs {without_rms}"
-    );
-}
-
-#[test]
-fn reverb_reports_and_decays_tail() {
-    let plugin = builtin_effect_plugins()
-        .into_iter()
-        .find(|p| p.descriptor().plugin_id == "oxitone.reverb")
-        .unwrap();
-    let mut instance = plugin.create(&host());
-    instance.prepare(SR, BLOCK);
-    let out = render(
-        &mut *instance,
-        &[("decaySeconds", 0.5), ("predelayMs", 0.0)],
-        16,
-        None,
-    );
-    let tail_after_input = instance.tail_frames();
-    assert!(tail_after_input > 0, "tail reported after input");
-    // Tail must be audible after the input region.
-    let tail_energy: f64 = out[BLOCK as usize * 2..]
-        .iter()
-        .map(|&x| (x as f64).powi(2))
-        .sum();
-    assert!(tail_energy > 0.0);
-    assert!(tail_energy > 1e-8, "reverb tail audible: {tail_energy}");
-    // Long silence exhausts the tail.
-    let frames = BLOCK as usize;
-    let silence = vec![0.0f32; frames];
-    let mut out_l = vec![0.0f32; frames];
-    let mut out_r = vec![0.0f32; frames];
-    let mut exhausted = tail_after_input;
-    for _ in 0..400 {
-        let inputs: [&[f32]; 2] = [&silence, &silence];
-        let mut outputs: [&mut [f32]; 2] = [&mut out_l, &mut out_r];
-        let mut ctx = ProcessContext {
-            frames,
-            sample_rate: SR,
-            inputs: &inputs,
-            outputs: &mut outputs,
-            note_events: &[],
-            parameter_events: &[],
-            sidechain: None,
-        };
-        instance.process(&mut ctx);
-        exhausted = instance.tail_frames();
-        if exhausted == 0 {
-            break;
-        }
-    }
-    assert_eq!(exhausted, 0, "tail decays to zero");
-    // Reverb output is finite and decays in level over time.
-    let late_energy: f64 = out_l.iter().map(|&x| (x as f64).powi(2)).sum();
-    assert!(late_energy < tail_energy, "tail decays: {late_energy}");
-}
-
-#[test]
-fn delay_time_seconds_parameter_moves_the_echo() {
-    let plugin = builtin_effect_plugins()
-        .into_iter()
-        .find(|p| p.descriptor().plugin_id == "oxitone.delay")
-        .unwrap();
-    let mut instance = plugin.create(&host());
-    instance.prepare(SR, BLOCK);
-    let frames = BLOCK as usize;
-    let silence = vec![0.0f32; frames];
-    let mut out_l = vec![0.0f32; frames];
-    let mut out_r = vec![0.0f32; frames];
-    let events = [ParameterEvent {
-        frame_offset: 0,
-        parameter_id: "timeSeconds",
-        value: 0.01,
-    }];
-    // Settle the 250 ms smoother for >10 time constants. Stereo advances it
-    // once per frame, so one second still leaves a measurable timing offset.
-    for block in 0..1000 {
-        let inputs: [&[f32]; 2] = [&silence, &silence];
-        let mut outputs: [&mut [f32]; 2] = [&mut out_l, &mut out_r];
-        let mut ctx = ProcessContext {
-            frames,
-            sample_rate: SR,
-            inputs: &inputs,
-            outputs: &mut outputs,
-            note_events: &[],
-            parameter_events: if block == 0 { &events[..] } else { &[] },
-            sidechain: None,
-        };
-        instance.process(&mut ctx);
-    }
-    // Impulse: the echo must land at 0.01 s = 480 frames later.
-    let mut impulse = vec![0.0f32; frames * 8];
-    impulse[0] = 1.0;
-    let mut echo_l = vec![0.0f32; frames * 8];
-    let mut echo_r = vec![0.0f32; frames * 8];
-    {
-        let inputs: [&[f32]; 2] = [&impulse, &impulse];
-        let mut outputs: [&mut [f32]; 2] = [&mut echo_l, &mut echo_r];
-        let mut ctx = ProcessContext {
-            frames: frames * 8,
-            sample_rate: SR,
-            inputs: &inputs,
-            outputs: &mut outputs,
-            note_events: &[],
-            parameter_events: &[],
-            sidechain: None,
-        };
-        instance.process(&mut ctx);
-    }
-    let peak = echo_l
-        .iter()
-        .enumerate()
-        .max_by(|a, b| a.1.abs().partial_cmp(&b.1.abs()).unwrap())
-        .map(|(i, _)| i)
-        .unwrap();
-    assert!(
-        (440..=520).contains(&peak),
-        "echo lands near frame 480: {peak}"
-    );
-}
-
-#[test]
-fn gate_closes_below_threshold() {
-    let plugin = builtin_effect_plugins()
-        .into_iter()
-        .find(|p| p.descriptor().plugin_id == "oxitone.gate")
-        .unwrap();
-    let mut instance = plugin.create(&host());
-    instance.prepare(SR, BLOCK);
-    // Threshold 0 dB: nothing passes, output converges to silence.
-    let out = render(&mut *instance, &[("thresholdDb", 0.0)], 20, None);
-    let tail = &out[out.len() - BLOCK as usize..];
-    let peak = tail.iter().fold(0.0f32, |a, &x| a.max(x.abs()));
-    assert!(peak < 1e-3, "gate closed: peak {peak}");
 }

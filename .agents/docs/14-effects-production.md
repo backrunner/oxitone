@@ -9,10 +9,14 @@ normalized automation, host mix/bypass and fixed prepare-time PDC. TypeScript
 
 New IDs are `oxitone.nonlinear-filter`, `compactor`, `multiband-dynamics`, `resonator`,
 `frequency-shifter`, `pitch-shifter`, `flanger`, `convolver`, `bitcrush`, `tape`,
-`spreader`, `limiter` (all with the `oxitone.` prefix, version 1.0.0).
-Ranges are defined in `packages/protocol/src/authoring/effects.ts` and Rust descriptors;
-cross-boundary tests must keep these in agreement. Continuous controls are
-smoothed within DSP, with bounded storage allocated before processing.
+`spreader`, `limiter`, `transient-shaper`, `maximizer`, `balance`, `de-esser`,
+`auto-pan`, `exciter` (all with the `oxitone.` prefix, version 1.0.0).
+All 32 built-in effects (including `eq`, `limit`, `clipper`, `filter`, `phaser`,
+`chorus`, `saturator`, `utility`, `distortion`, and `multiband`) are exposed in
+`packages/protocol/src/authoring/effects.ts` via `effect(kind, parameters, options)`
+and listed in the DAW `ProjectPluginCatalog`; cross-boundary tests must keep these in
+agreement. Continuous controls are smoothed within DSP, with bounded storage
+allocated before processing.
 
 - Nonlinear filter: driven 2x state-variable filter, low/high/band/notch modes;
   feedback saturation and resonance are bounded. Constant 24-frame latency.
@@ -50,18 +54,37 @@ smoothed within DSP, with bounded storage allocated before processing.
   reserve sits below the selected ceiling. Existing `oxitone.limit` also uses a
   sliding peak window and corrected release recovery; its 5ms + 24 latency stays.
 
-Compressor/Gate must use their own input when no sidechain route exists. A routed
+Compressor/Gate/Transient Shaper must use their own input when no sidechain route exists. A routed
 silent detector remains a real external sidechain. Gate adds hysteresis and range;
 compressor adds detector highpass. Reverb and delay retain existing IDs/defaults,
 with reverb wet highpass/lowpass, input-driven ducking and stereo width. Filter
-cutoff redesign now uses a persistent 32-frame cycle, independent of host blocks.
-All 26 effects have dedicated native panels with parameter-derived response diagrams;
+adds `Notch`/`Allpass` modes (`0..4`) and selectable 12/24 dB/oct `slope` (`0..1`),
+and cutoff redesign uses a persistent 32-frame cycle, independent of host blocks.
+Chorus adds signed `feedback`, M/S wet `width`, and `reports_tail: true` while keeping existing defaults
+bit-identical.
+All 32 effects have dedicated native panels with parameter-derived response diagrams;
 DAW controls submit instance-scoped source transactions. Source/watch, host mix/bypass,
 custom panel overrides and system appearance follow 11-plugin-ui.md. Diagrams do not
 claim measured signal or effective parameter telemetry.
-Tests cover transfer/frequency/time
-behavior, tail exhaustion, reset, block independence, PDC and zero allocations.
-Native and Wasm use the same DSP. Automated tests never open output devices.
+
+- Transient Shaper: zero-latency differential multi-envelope attack/sustain shaper (`attackDb`,
+  `sustainDb`, `attackMs`, `releaseMs`, `detectorHz`, optional soft `clip`, `outputDb`) with
+  optional sidechain detector input.
+- Maximizer: stereo-linked 4x peak lookahead mastering maximizer (`thresholdDb` pull-down
+  push, `ceilingDb`, cubic density `character`, dual-stage adaptive `releaseMs`, `stereoLink`)
+  with fixed 5ms + 36 frames latency (276 at 48kHz) and 0.9 linear reconstruction reserve.
+- Balance: zero-latency insert-stage stereo `balance`, true stereo `pan`, M/S `width`, `gainDb`,
+  `channelMode` routing, independent `invertLeft`/`invertRight` polarity, and cascaded 1st-order allpass
+  phase alignment (`phaseAmount`, `phaseHz`).
+- De-Esser: zero-latency split-band or wideband sibilance suppressor (`frequencyHz`, `q`,
+  `thresholdDb`, `maxReductionDb`, `releaseMs`, `mode`, detector `listen`).
+- Auto-Pan: zero-latency tempo-synced (`rateBeats` / `rateSeconds`) stereo modulation (`depth`,
+  `stereoPhase`, 4 `shape` modes, `bassBypassHz`, `outputDb`).
+- Exciter: high-band 4x-oversampled even/odd harmonic exciter (`frequencyHz`, `driveDb`, `color`,
+  `amount`, `lowpassHz`, `outputDb`) with phase-aligned 36-frame dry path.
+  Tests cover transfer/frequency/time
+  behavior, tail exhaustion, reset, block independence, PDC and zero allocations.
+  Native and Wasm use the same DSP. Automated tests never open output devices.
 
 Verification archive: `benchmarks/results/2026-09-08-effects-production.json`.
 At 48kHz/128 frames on Apple M4, individual new-effect default process p99 is at

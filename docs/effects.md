@@ -1,7 +1,9 @@
 # Electronic effects
 
-The engine includes 26 stereo effects. All inserts support `mix` (0..1, default 1),
+The engine includes 32 stereo effects. All inserts support `mix` (0..1, default 1),
 `bypass`, parameter automation, offline rendering, Wasm and native Preview details.
+All 32 built-ins are typed in `effect(kind, parameters?, options?)` and listed in the
+DAW plugin catalog.
 Rust owns the DSP; code changes update the declarative project through the existing
 watch workflow. Rejected builds retain the last valid graph.
 
@@ -27,28 +29,42 @@ uses normalized values mapped through the descriptor. A filter sweep changes
 brightness; use gain envelopes or a sidechain compressor when you also want volume
 ducking. Keep the sub on a separate centered path when widening chords or midbass.
 
-| Helper kind         | Controls / use                                                  |
-| ------------------- | --------------------------------------------------------------- |
-| `nonlinearFilter`   | Driven LP/HP/BP/notch, cutoff, resonance; 2x processing         |
-| `compactor`         | Bounded upward compression, transient emphasis/suppression      |
-| `multibandDynamics` | Three LR4 bands, upward/downward dynamics, timing and trims     |
-| `resonator`         | Four tuned modes, decay, brightness, inharmonicity, stereo      |
-| `frequencyShifter`  | Signed additive Hz shift and stereo offset                      |
-| `pitchShifter`      | ±24 semitones, ±100 cents; fixed duration                       |
-| `flanger`           | Fractional delay sweep, signed feedback, stereo phase           |
-| `convolver`         | Stereo impulse response, predelay, wet high/low cuts            |
-| `bitcrush`          | Quantization, sample-and-hold rate, deterministic clock jitter  |
-| `tape`              | 2x saturation, bandwidth, wow/flutter                           |
-| `spreader`          | High-band decorrelation, M/S width, bass centering              |
-| `limiter`           | Stereo-linked 4x lookahead, input gain, ceiling, release        |
-| `compressor`        | Peak/RMS detector, knee, makeup, detector highpass, sidechain   |
-| `gate`              | Attack/hold/release, hysteresis, attenuation range, sidechain   |
-| `delay`             | Beat or seconds time, filtered feedback, ping-pong, wet ducking |
-| `reverb`            | Decay, damping, predelay, wet filtering, ducking and width      |
+| Helper kind         | Controls / use                                                    |
+| ------------------- | ----------------------------------------------------------------- |
+| `nonlinearFilter`   | Driven LP/HP/BP/notch, cutoff, resonance; 2x processing           |
+| `compactor`         | Bounded upward compression, transient emphasis/suppression        |
+| `multibandDynamics` | Three LR4 bands, upward/downward dynamics, timing and trims       |
+| `resonator`         | Four tuned modes, decay, brightness, inharmonicity, stereo        |
+| `frequencyShifter`  | Signed additive Hz shift and stereo offset                        |
+| `pitchShifter`      | ±24 semitones, ±100 cents; fixed duration                         |
+| `flanger`           | Fractional delay sweep, signed feedback, stereo phase             |
+| `convolver`         | Stereo impulse response, predelay, wet high/low cuts              |
+| `bitcrush`          | Quantization, sample-and-hold rate, deterministic clock jitter    |
+| `tape`              | 2x saturation, bandwidth, wow/flutter                             |
+| `spreader`          | High-band decorrelation, M/S width, bass centering                |
+| `limiter`           | Stereo-linked 4x lookahead, input gain, ceiling, release          |
+| `compressor`        | Peak/RMS detector, knee, makeup, detector highpass, sidechain     |
+| `gate`              | Attack/hold/release, hysteresis, attenuation range, sidechain     |
+| `delay`             | Beat or seconds time, filtered feedback, ping-pong, wet ducking   |
+| `reverb`            | Decay, damping, predelay, wet filtering, ducking and width        |
+| `eq`                | 4-band biquad EQ (low shelf, two parametric peaks, high shelf)    |
+| `filter`            | Multimode biquad (LP/HP/BP/Notch/Allpass), 12/24 dB/oct slope     |
+| `limit`             | Lightweight 2x lookahead limiter with optional saturation         |
+| `clipper`           | 2x oversampled hard/soft waveshaping clipper                      |
+| `saturator`         | Selectable 2x/4x tanh or cubic soft saturator                     |
+| `distortion`        | 4x soft/hard/fold/asymmetric distortion with bias and tone        |
+| `multiband`         | Complementary broad 3-band upward/downward dynamics               |
+| `phaser`            | 2x 4/8-stage allpass phaser with feedback                         |
+| `chorus`            | Stereo LFO chorus with signed feedback and M/S wet width          |
+| `utility`           | Channel gain, M/S width, mono sum, and shared polarity invert     |
+| `transientShaper`   | Independent attack and sustain shaping, detector focus, soft clip |
+| `maximizer`         | 4x lookahead mastering maximizer with threshold, character, link  |
+| `balance`           | Insert balance, true stereo pan, width, L/R polarity, phase align |
+| `deEsser`           | Zero-latency split-band or wideband sibilance suppressor          |
+| `autoPan`           | Beat-synced or free stereo auto-pan / tremolo with bass bypass    |
+| `exciter`           | High-band 4x even/odd harmonic exciter with dry latency alignment |
 
-The existing EQ, Filter, Limit, Clipper, Phaser, Chorus, Saturator, Utility,
-Distortion and broad-band Multiband remain available through their `EffectRef`
-plugin IDs. `oxitone.multiband-dynamics` uses steeper crossovers than the older
+`oxitone.multiband-dynamics` uses steeper crossovers than the older
 `oxitone.multiband`; neither is a third-party product compatibility mode.
 
 External impulses use project sample resources:

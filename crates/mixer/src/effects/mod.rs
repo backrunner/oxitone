@@ -6,6 +6,8 @@
 //! spec declares smoothing. Host-side `mix`/`bypass` is stacked by the
 //! compiler (04-api-contracts.md §EffectInsert) and is not part of the plugin.
 
+pub mod auto_pan;
+pub mod balance;
 pub mod bitcrush;
 pub mod chorus;
 pub mod clipper;
@@ -14,9 +16,11 @@ pub mod compressor;
 mod controls;
 pub mod convolver;
 mod crossover;
+pub mod de_esser;
 pub mod delay;
 pub mod distortion;
 pub mod eq;
+pub mod exciter;
 pub mod filter;
 pub mod flanger;
 mod fractional;
@@ -24,6 +28,7 @@ pub mod frequency_shifter;
 pub mod gate;
 pub mod limit;
 pub mod limiter;
+pub mod maximizer;
 pub mod multiband;
 pub mod multiband_dynamics;
 pub mod nonlinear_filter;
@@ -36,6 +41,7 @@ pub mod reverb;
 pub mod saturator;
 pub mod spreader;
 pub mod tape;
+pub mod transient_shaper;
 pub mod utility;
 mod wet_shape;
 
@@ -73,6 +79,12 @@ pub fn builtin_effect_plugins() -> Vec<Box<dyn Plugin>> {
         Box::new(tape::TapePlugin),
         Box::new(spreader::SpreaderPlugin),
         Box::new(limiter::LimiterPlugin),
+        Box::new(transient_shaper::TransientShaperPlugin),
+        Box::new(maximizer::MaximizerPlugin),
+        Box::new(balance::BalancePlugin),
+        Box::new(de_esser::DeEsserPlugin),
+        Box::new(auto_pan::AutoPanPlugin),
+        Box::new(exciter::ExciterPlugin),
     ]
 }
 

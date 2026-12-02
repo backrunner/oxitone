@@ -87,6 +87,30 @@ impl Control {
             ..Self::linear(id, label, 0., max, default)
         }
     }
+    pub const fn bipolar(
+        id: &'static str,
+        label: &'static str,
+        min: f64,
+        max: f64,
+        default: f64,
+    ) -> Self {
+        Self {
+            mapping: Map::Bipolar,
+            ..Self::linear(id, label, min, max, default)
+        }
+    }
+    pub const fn beats(
+        id: &'static str,
+        label: &'static str,
+        min: f64,
+        max: f64,
+        default: f64,
+    ) -> Self {
+        Self {
+            unit: Unit::Beats,
+            ..Self::log(id, label, min, max, default)
+        }
+    }
     pub fn spec(self) -> ParameterSpec {
         super::param(
             self.id,
@@ -147,6 +171,10 @@ impl<const N: usize> Controls<N> {
         self.current
     }
     pub fn reset(&mut self) {
+        self.current = self.target;
+    }
+    pub fn set_rate(&mut self, rate: f64) {
+        self.coefficient = 1. - (-1. / (0.005 * rate)).exp();
         self.current = self.target;
     }
 }

@@ -13,6 +13,8 @@ pub enum BiquadKind {
     Highpass,
     /// Constant 0 dB peak gain.
     Bandpass,
+    Notch,
+    Allpass,
     Peak,
     LowShelf,
     HighShelf,
@@ -29,7 +31,7 @@ pub struct BiquadCoeffs {
 }
 
 /// RBJ audio-eq-cookbook design. `gain_db` is used by Peak/LowShelf/
-/// HighShelf. `cutoff_hz` is clamped to (0, fs/2), `q` to > 1e-3.
+/// HighShelf. `cutoff_hz` is clamped to (0, 0.49 * fs], `q` to > 1e-3.
 /// Control-thread/prepare only (transcendental math).
 pub fn design(
     kind: BiquadKind,
@@ -38,7 +40,8 @@ pub fn design(
     q: f64,
     gain_db: f64,
 ) -> BiquadCoeffs {
-    let f = cutoff_hz.clamp(1e-3, sample_rate / 2.0 - 1e-3);
+    let nyquist_guard = (sample_rate * 0.49).max(1e-3);
+    let f = cutoff_hz.clamp(1e-3, nyquist_guard);
     let q = q.max(1e-3);
     let w0 = 2.0 * PI * f / sample_rate;
     let (sin, cos) = w0.sin_cos();
@@ -63,6 +66,15 @@ pub fn design(
             1.0 - alpha,
         ),
         BiquadKind::Bandpass => (alpha, 0.0, -alpha, 1.0 + alpha, -2.0 * cos, 1.0 - alpha),
+        BiquadKind::Notch => (1.0, -2.0 * cos, 1.0, 1.0 + alpha, -2.0 * cos, 1.0 - alpha),
+        BiquadKind::Allpass => (
+            1.0 - alpha,
+            -2.0 * cos,
+            1.0 + alpha,
+            1.0 + alpha,
+            -2.0 * cos,
+            1.0 - alpha,
+        ),
         BiquadKind::Peak => (
             1.0 + alpha * a,
             -2.0 * cos,
@@ -224,88 +236,5 @@ fn flush_small(x: f64) -> f64 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use core::f64::consts::TAU;
-
-    /// DFT magnitude of the impulse response at `freq_hz` (coarse probe).
-    fn response_at(kind: BiquadKind, cutoff: f64, q: f64, gain_db: f64, freq: f64) -> f64 {
-        let sr = 48_000.0;
-        let mut b = Biquad::new(design(kind, sr, cutoff, q, gain_db));
-        let n = 8192;
-        let (mut re, mut im) = (0.0, 0.0);
-        for i in 0..n {
-            let x = if i == 0 { 1.0 } else { 0.0 };
-            let y = b.next(x) as f64;
-            let ang = -TAU * freq * i as f64 / sr;
-            re += y * ang.cos();
-            im += y * ang.sin();
-        }
-        (re * re + im * im).sqrt()
-    }
-
-    #[test]
-    fn lowpass_passes_low_rejects_high() {
-        let low = response_at(BiquadKind::Lowpass, 1000.0, 0.707, 0.0, 100.0);
-        let high = response_at(BiquadKind::Lowpass, 1000.0, 0.707, 0.0, 10_000.0);
-        assert!((low - 1.0).abs() < 0.05, "passband {low}");
-        assert!(high < 0.02, "stopband {high}");
-    }
-
-    #[test]
-    fn highpass_is_the_mirror() {
-        let low = response_at(BiquadKind::Highpass, 1000.0, 0.707, 0.0, 100.0);
-        let high = response_at(BiquadKind::Highpass, 1000.0, 0.707, 0.0, 10_000.0);
-        assert!(low < 0.02, "stopband {low}");
-        assert!((high - 1.0).abs() < 0.05, "passband {high}");
-    }
-
-    #[test]
-    fn bandpass_peaks_at_center() {
-        let center = response_at(BiquadKind::Bandpass, 2000.0, 2.0, 0.0, 2000.0);
-        let far = response_at(BiquadKind::Bandpass, 2000.0, 2.0, 0.0, 200.0);
-        assert!((center - 1.0).abs() < 0.1, "center {center}");
-        assert!(far < 0.2, "far {far}");
-    }
-
-    #[test]
-    fn peak_boosts_by_gain_db() {
-        let center = response_at(BiquadKind::Peak, 1000.0, 1.0, 6.0, 1000.0);
-        let unity = response_at(BiquadKind::Peak, 1000.0, 1.0, 6.0, 100.0);
-        assert!((center - 2.0).abs() < 0.2, "boost {center}");
-        assert!((unity - 1.0).abs() < 0.1, "unity {unity}");
-    }
-
-    #[test]
-    fn shelves_split_low_and_high() {
-        let low = response_at(BiquadKind::LowShelf, 500.0, 0.707, 12.0, 50.0);
-        let high = response_at(BiquadKind::LowShelf, 500.0, 0.707, 12.0, 10_000.0);
-        assert!((low - 4.0).abs() < 0.8, "shelf {low}");
-        assert!((high - 1.0).abs() < 0.1, "unity {high}");
-        let low = response_at(BiquadKind::HighShelf, 2000.0, 0.707, 12.0, 50.0);
-        let high = response_at(BiquadKind::HighShelf, 2000.0, 0.707, 12.0, 10_000.0);
-        assert!((low - 1.0).abs() < 0.1, "unity {low}");
-        assert!((high - 4.0).abs() < 0.8, "shelf {high}");
-    }
-
-    #[test]
-    fn f64_state_handles_low_cutoff() {
-        let mut b = BiquadF64::new(design(BiquadKind::Lowpass, 48_000.0, 10.0, 0.707, 0.0));
-        let mut impulse = [0.0f32; 65_536];
-        impulse[0] = 1.0;
-        b.process(&mut impulse);
-        assert!(impulse.iter().all(|x| x.is_finite()));
-        let tail_energy: f64 = impulse[32_768..].iter().map(|&x| (x as f64).powi(2)).sum();
-        let head_energy: f64 = impulse[..1024].iter().map(|&x| (x as f64).powi(2)).sum();
-        assert!(tail_energy < head_energy * 1e-3, "tail {tail_energy}");
-    }
-
-    #[test]
-    fn impulse_tail_flushes_to_exact_zero() {
-        let mut b = Biquad::new(design(BiquadKind::Lowpass, 48_000.0, 100.0, 0.707, 0.0));
-        let mut buf = [0.0f32; 300_000];
-        buf[0] = 1.0;
-        b.process(&mut buf);
-        assert!(buf[200_000..].iter().all(|&x| x == 0.0));
-    }
-}
+#[path = "biquad_tests.rs"]
+mod tests;

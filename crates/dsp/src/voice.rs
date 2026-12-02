@@ -77,6 +77,16 @@ impl<V: Default, const N: usize> VoicePool<V, N> {
         self.slots[index].active = false;
     }
 
+    /// Deactivate all voice slots in place without re-initializing backing arrays.
+    pub fn clear(&mut self) {
+        for slot in &mut self.slots {
+            slot.active = false;
+            slot.age = 0;
+            slot.level = 0.0;
+        }
+        self.clock = 0;
+    }
+
     /// Update the steal metric (e.g. current envelope level, each block).
     pub fn update_level(&mut self, index: usize, level: f32) {
         self.slots[index].level = level;

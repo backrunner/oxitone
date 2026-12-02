@@ -4,8 +4,12 @@ mod allocations;
 mod common;
 #[path = "production/dynamics.rs"]
 mod dynamics;
+#[path = "production/mastering.rs"]
+mod mastering;
 #[path = "production/spatial.rs"]
 mod spatial;
+#[path = "production/suite.rs"]
+mod suite;
 use common::*;
 use oxitone_graph::{HostContext, ParameterEvent, ProcessContext};
 
