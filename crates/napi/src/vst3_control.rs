@@ -1,19 +1,19 @@
-//! Async instance controls. Never hold the engine registry while calling a vendor helper.
-use super::{guarded, lock_registry, not_compiled, unknown_engine};
+//! Async instance controls. Never hold the engine mutex while calling a vendor helper.
+use super::{guarded, with_engine};
 use napi::{bindgen_prelude::AsyncTask, Env, Task};
 use napi_derive::napi;
-use oxitone_core::OxitoneError;
-use oxitone_render::plugin_controls::{request::Request, ControlRegistry};
+use oxitone::plugin_controls::{request::Request, ControlRegistry};
+use oxitone::{codes, OxitoneError};
 
 fn controls(engine_id: &str) -> Result<ControlRegistry, OxitoneError> {
-    let engines = lock_registry();
-    let engine = engines
-        .get(engine_id)
-        .ok_or_else(|| unknown_engine(engine_id))?;
-    engine
-        .controls
-        .clone()
-        .ok_or_else(|| not_compiled(engine_id))
+    with_engine(engine_id, |engine| {
+        engine.plugin_controls().ok_or_else(|| {
+            OxitoneError::new(
+                codes::INVALID_PROJECT,
+                format!("engine {engine_id} has no compiled graph; call compile first"),
+            )
+        })
+    })
 }
 
 #[napi(js_name = "getVst3Instances")]

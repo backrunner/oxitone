@@ -41,7 +41,7 @@ pub(super) fn split_effect_params(
                     beats: value.unwrap_or(0.0),
                     parameter_index: index,
                     seconds_index: param_ids.iter().position(|p| p == &seconds_id).unwrap(),
-                    active: value.is_some(),
+                    active: value.is_some() && !parameters.contains_key(&seconds_id),
                     last_sent: f64::NAN,
                 });
                 continue;
@@ -171,10 +171,13 @@ pub(super) fn preprocess_mixer_channel(
                 continue;
             };
             let value = effect.parameters.get(*id).copied();
+            let active = value.is_some() && !effect.parameters.contains_key(&seconds_id);
             let seconds = value.unwrap_or(0.0) * 60.0 / bpm.max(1e-9);
             if value.is_some() {
                 removals.push(id.to_string());
-                additions.push((seconds_id.clone(), seconds));
+                if active {
+                    additions.push((seconds_id.clone(), seconds));
+                }
             }
             beat_params.push(MixerBeatParam {
                 bus: spec.id.clone(),
@@ -183,9 +186,9 @@ pub(super) fn preprocess_mixer_channel(
                 state: BeatParam {
                     beats: value.unwrap_or(0.0),
                     parameter_index,
-                    active: value.is_some(),
+                    active,
                     seconds_index: param_ids.iter().position(|p| *p == seconds_id).unwrap(),
-                    last_sent: seconds,
+                    last_sent: if active { seconds } else { f64::NAN },
                 },
             });
         }

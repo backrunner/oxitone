@@ -126,9 +126,15 @@ try {
 
 ## ABI v1
 
-权威 C 声明在 `include/oxitone_plugin.h`，Rust 镜像在
-`crates/graph/src/abi_c.rs` 和 `abi_c/runtime.rs`。使用平台原生对齐，
-禁止 packing；边界上没有 Rust trait object、String、Vec 或泛型。
+权威 C 声明在 `include/oxitone_plugin.h`，权威 Rust C-ABI POD 定义在无外部依赖的 `oxitone-plugin` crate（`crates/plugin/src/abi.rs`），`oxitone-graph::abi_c` 直接重导出同一组 POD 类型与校验函数（`cstr`、`descriptor_from_c`）。使用平台原生对齐，禁止 packing；边界上没有 Rust trait object、String、Vec 或泛型。
+
+### Pure Rust Plugin SDK (`oxitone-plugin`)
+
+Rust 插件作者通过独立、零外部依赖的 `oxitone-plugin` crate（支持 `#![forbid(unsafe_code)]`，兼容原生目标与 `wasm32-unknown-unknown`）编写 ABI v1 插件：
+
+- **`Plugin` trait 与 `const` 元数据**：实现 `oxitone_plugin::Plugin`（`const META: PluginMeta`、`create`、`prepare`、`process(&mut self, block: &mut ProcessBlock<'_>)`、`reset`、`tail_frames`、`latency_frames`）；`PluginMeta` 与 `ParamSpec` 在编译期校验布局、`Enum`/`Log`/`Bipolar` 范围映射和重复参数 ID。
+- **零分配 & panic 隔离边界**：宏 `export_plugin!(Type)`（导出 `oxitone_plugin_entry_v1` 并实现 `StaticPluginEntry`）与 `declare_plugin_entry!(vis static IDENT: Type)` 生成 `catch_unwind` 包装的 `extern "C"` trampolines；`ProcessBlock` 仅在栈上构造非重叠 `inputs`/`outputs`/`sidechain` 切片并做指针/边界检查，在 `process`/`reset`/`tail_frames`/`latency_frames` 上零堆分配且不跨 C 边界 unwind。
+- **Manifest 生成与嵌入式注册**：控制线程可调用 `manifest_json_from_meta(&P::META)` 生成标准 `PluginManifest` JSON；纯 Rust 宿主也可直接通过 `oxitone::Engine::register_embedded_plugin::<P>()` 在无 `.dylib` 的情况下经过同一 `from_entry` ABI 校验路径静态注册。
 
 ```c
 const OxiPluginEntryV1 *oxitone_plugin_entry_v1(void);
@@ -217,8 +223,7 @@ macOS 发布库必须签名并完成公证流程；浏览器下载文件可能�
 
 ## Conformance 与验证
 
-仓库自带 `example.drums@1.0.0` 开发示例（`crates/example-drums`），通过真实
-Rust cdylib 注册，不占用内置 ID。四个固定 one-shot 声部：MIDI 36 底鼓、38 军鼓、
+仓库自带 `example.drums@1.0.0` 开发示例（`crates/example-drums`），采用 `#![forbid(unsafe_code)]` + `oxitone-plugin` 实现并通过真实 Rust cdylib（及 Wasm 静态入口）导出 `oxitone_plugin_entry_v1`，不占用内置 ID。四个固定 one-shot 声部：MIDI 36 底鼓、38 军鼓、
 42 闭镲、46 开镲；同 pad 重触发，闭镲终止开镲，忽略 note-off。`volume` 为 0..1
 线性音量（无平滑），`decay` 为 0.5..2 的时长倍数（note-on 时采样）。reset
 保留参数、清空声部并重置固定 noise seed；process 不分配，声音不依赖 block size。

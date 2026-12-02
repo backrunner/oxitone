@@ -1,0 +1,25 @@
+[package]
+name = "oxitone"
+description = "Pure Rust realtime audio engine host SDK for Oxitone projects and plugins"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+oxitone-core = { version = "0.1.0", path = "../core" }
+oxitone-plugin = { version = "0.1.0", path = "../plugin" }
+oxitone-graph = { version = "0.1.0", path = "../graph" }
+oxitone-transport = { version = "0.1.0", path = "../transport" }
+oxitone-render = { version = "0.1.0", path = "../render" }
+oxitone-samples = { version = "0.1.0", path = "../samples" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+oxitone-io-macos = { version = "0.1.0", path = "../io-macos" }
+
+[features]
+default = ["ogg-encode"]
+ogg-encode = ["oxitone-samples/ogg-encode"]

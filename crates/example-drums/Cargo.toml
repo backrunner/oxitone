@@ -10,10 +10,11 @@ crate-type = ["cdylib", "rlib"]
 bench = false
 
 [dependencies]
-oxitone-graph = { path = "../graph" }
+oxitone-plugin = { version = "0.1.0", path = "../plugin" }
 
 [dev-dependencies]
 criterion = "0.5"
+serde_json.workspace = true
 
 [[bench]]
 name = "process"

@@ -1,6 +1,10 @@
 use napi_derive::napi;
-use oxitone_core::wire::{CacheSampleRequest, EncodeOggVorbisRequest, InspectSampleRequest};
-use oxitone_core::{codes, OxitoneError};
+use oxitone::samples::{
+    cache_sample as host_cache_sample, encode_ogg_vorbis as host_encode_ogg_vorbis,
+    inspect_sample as host_inspect_sample, CacheSampleRequest, EncodeOggVorbisRequest,
+    InspectSampleRequest,
+};
+use oxitone::{codes, OxitoneError};
 
 #[napi(js_name = "inspectSample")]
 pub fn inspect_sample(request_json: String) -> napi::Result<String> {
@@ -12,7 +16,7 @@ pub fn inspect_sample(request_json: String) -> napi::Result<String> {
                     format!("invalid sample inspection request: {error}"),
                 )
             })?;
-        let info = oxitone_samples::inspect_sample(&request)?;
+        let info = host_inspect_sample(&request)?;
         serde_json::to_string(&info).map_err(|error| {
             OxitoneError::new(
                 codes::REALTIME_FAULT,
@@ -31,7 +35,7 @@ pub fn cache_sample(request_json: String) -> napi::Result<String> {
                 format!("invalid sample cache request: {error}"),
             )
         })?;
-        let info = oxitone_samples::cache_sample(&request)?;
+        let info = host_cache_sample(&request)?;
         serde_json::to_string(&info).map_err(|error| {
             OxitoneError::new(
                 codes::REALTIME_FAULT,
@@ -51,7 +55,7 @@ pub fn encode_ogg_vorbis(request_json: String) -> napi::Result<String> {
                     format!("invalid ogg vorbis export request: {error}"),
                 )
             })?;
-        let info = oxitone_samples::encode_ogg_vorbis(&request)?;
+        let info = host_encode_ogg_vorbis(&request)?;
         serde_json::to_string(&info).map_err(|error| {
             OxitoneError::new(
                 codes::REALTIME_FAULT,

@@ -8,15 +8,11 @@ license.workspace = true
 crate-type = ["cdylib"]
 
 [dependencies]
-oxitone-graph = { path = "../graph" }
 napi = "3"
 napi-derive = "3"
 serde.workspace = true
 serde_json.workspace = true
-oxitone-core = { path = "../core" }
-oxitone-render = { path = "../render" }
-oxitone-samples = { path = "../samples", features = ["ogg-encode"] }
-oxitone-io-macos = { path = "../io-macos" }
+oxitone = { path = "../oxitone", features = ["ogg-encode"] }
 
 [build-dependencies]
 napi-build = "2"

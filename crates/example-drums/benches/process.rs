@@ -1,6 +1,6 @@
 //! Native C entry, four active voices and same-frame parameter/note handling.
 use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion};
-use oxitone_graph::{abi_c::*, NoteEvent, NoteEventKind};
+use oxitone_plugin::abi::*;
 
 fn bench(c: &mut Criterion) {
     let entry = unsafe { &*oxitone_example_drums::oxitone_plugin_entry_v1() };

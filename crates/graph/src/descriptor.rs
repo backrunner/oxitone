@@ -5,32 +5,7 @@
 
 use oxitone_core::error::{codes, OxitoneError};
 use oxitone_core::wire::{ParameterMapping, ParameterSmoothing, ParameterSpec, ParameterUnit};
-
-/// Instrument or effect (08-plugin-abi.md `OxiPluginKind`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PluginKind {
-    Instrument,
-    Effect,
-}
-
-/// Non-interleaved channel layout (08-plugin-abi.md `OxiChannelLayout`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ChannelLayout {
-    None,
-    Mono,
-    Stereo,
-}
-
-impl ChannelLayout {
-    /// Number of non-interleaved f32 buses for this layout.
-    pub fn bus_count(self) -> usize {
-        match self {
-            ChannelLayout::None => 0,
-            ChannelLayout::Mono => 1,
-            ChannelLayout::Stereo => 2,
-        }
-    }
-}
+pub use oxitone_plugin::{ChannelLayout, PluginKind};
 
 /// Capability flags advertised by the descriptor (08-plugin-abi.md
 /// `capabilities`). Extend with new fields; never repurpose existing ones.

@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 oxitone-core = { path = "../core" }
+oxitone-plugin = { version = "0.1.0", path = "../plugin" }
 oxitone-transport = { path = "../transport" }
 oxitone-samples = { path = "../samples" }
 serde_json.workspace = true

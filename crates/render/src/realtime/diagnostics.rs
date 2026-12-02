@@ -171,6 +171,7 @@ impl RtCounters {
 }
 
 /// Point-in-time read of every counter plus drained events.
+#[derive(Debug, Clone)]
 pub struct DiagnosticsSnapshot {
     pub blocks: u64,
     pub deadline_misses: u64,

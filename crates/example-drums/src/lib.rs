@@ -1,14 +1,15 @@
-//! Self-contained drum-machine example exported through the public C ABI.
+//! Self-contained drum-machine example exported through the safe `oxitone-plugin` SDK.
+#![forbid(unsafe_code)]
+
 mod metadata;
 #[cfg(test)]
 mod tests;
 mod voice;
 
-use oxitone_graph::{abi_c::*, NoteEventKind};
-use std::ffi::c_void;
+use oxitone_plugin::{HostContext, NoteEventKind, Plugin, PluginFault, PluginMeta, ProcessBlock};
 use voice::Voice;
 
-struct Machine {
+pub struct Machine {
     voices: [Voice; 4],
     rate: f64,
     level: f64,
@@ -18,9 +19,9 @@ struct Machine {
 }
 
 impl Machine {
-    fn reset(&mut self) {
+    fn reset_state(&mut self) {
         self.voices.fill(Voice::default());
-        self.noise = 0x6d2b79f5;
+        self.noise = 0x6d2b_79f5;
     }
 
     fn trigger(&mut self, pitch: u8, velocity: f32) {
@@ -53,96 +54,84 @@ impl Machine {
     }
 }
 
-unsafe extern "C" fn create(_: *const OxiHostContextV1) -> *mut c_void {
-    let mut machine = Machine {
-        voices: [Voice::default(); 4],
-        rate: 48000.0,
-        level: 0.8,
-        decay: 1.0,
-        noise: 0,
-        tone: [48., 130., 0., 185., 0., 1., 1., 1., 1., 0.],
-    };
-    machine.reset();
-    Box::into_raw(Box::new(machine)).cast()
-}
+impl Plugin for Machine {
+    const META: PluginMeta = metadata::META;
 
-unsafe extern "C" fn dispose(ptr: *mut c_void) {
-    // SAFETY: host passes the unique instance returned by create, exactly once.
-    drop(unsafe { Box::from_raw(ptr.cast::<Machine>()) });
-}
-
-unsafe extern "C" fn prepare(ptr: *mut c_void, rate: f64, block: u32) -> u32 {
-    if !rate.is_finite() || !(8000.0..=768000.0).contains(&rate) || block == 0 || block > 65536 {
-        return 1;
+    fn create(_host: HostContext) -> Option<Self> {
+        let mut machine = Self {
+            voices: [Voice::default(); 4],
+            rate: 48_000.0,
+            level: 0.8,
+            decay: 1.0,
+            noise: 0,
+            tone: [48.0, 130.0, 0.0, 185.0, 0.0, 1.0, 1.0, 1.0, 1.0, 0.0],
+        };
+        machine.reset_state();
+        Some(machine)
     }
-    let machine = unsafe { &mut *ptr.cast::<Machine>() };
-    machine.rate = rate;
-    machine.reset();
-    0
-}
 
-unsafe extern "C" fn reset(ptr: *mut c_void) {
-    unsafe { &mut *ptr.cast::<Machine>() }.reset();
-}
-
-unsafe extern "C" fn tail(ptr: *const c_void) -> u64 {
-    unsafe { &*ptr.cast::<Machine>() }
-        .voices
-        .iter()
-        .map(|v| v.remaining)
-        .max()
-        .unwrap_or(0)
-}
-
-unsafe extern "C" fn latency(_: *const c_void) -> u64 {
-    0
-}
-
-unsafe extern "C" fn process(ptr: *mut c_void, context: *const OxiProcessContextV1) -> u32 {
-    // SAFETY: the ABI host serializes access and validates borrowed buffer/event tables.
-    let machine = unsafe { &mut *ptr.cast::<Machine>() };
-    let ctx = unsafe { &*context };
-    if ctx.output_count != 2 || ctx.input_count != 0 {
-        return 1;
+    fn prepare(&mut self, sample_rate: f64, max_block_size: u32) -> Result<(), PluginFault> {
+        if !sample_rate.is_finite()
+            || !(8_000.0..=768_000.0).contains(&sample_rate)
+            || max_block_size == 0
+            || max_block_size > 65_536
+        {
+            return Err(PluginFault);
+        }
+        self.rate = sample_rate;
+        self.reset_state();
+        Ok(())
     }
-    let mut parameter = 0;
-    let mut note = 0;
-    for frame in 0..ctx.frames {
-        // One-shots ignore note-off; parameters must precede note-on at this frame.
-        while parameter < ctx.parameter_count {
-            let event = unsafe { &*ctx.parameters.add(parameter as usize) };
-            if event.frame_offset != frame {
-                break;
-            }
-            match event.parameter_index {
-                0 => machine.level = event.value,
-                1 => machine.decay = event.value,
-                2..=11 => machine.tone[event.parameter_index as usize - 2] = event.value,
-                _ => return 1,
-            }
-            parameter += 1;
+
+    fn process(&mut self, block: &mut ProcessBlock<'_>) -> Result<(), PluginFault> {
+        if block.outputs.len() != 2 || !block.inputs.is_empty() {
+            return Err(PluginFault);
         }
-        while note < ctx.note_count {
-            let event = unsafe { &*ctx.notes.add(note as usize) };
-            if event.frame_offset != frame {
-                break;
+        let mut parameter = 0;
+        let mut note = 0;
+        for frame in 0..block.frames {
+            let frame_u32 = frame as u32;
+            // One-shots ignore note-off; parameters must precede note-on at this frame.
+            while parameter < block.parameters.len() {
+                let event = block.parameters[parameter];
+                if event.frame_offset != frame_u32 {
+                    break;
+                }
+                match event.parameter_index {
+                    0 => self.level = event.value.clamp(0.0, 2.0),
+                    1 => self.decay = event.value.clamp(0.1, 2.5),
+                    2..=11 => {
+                        self.tone[event.parameter_index as usize - 2] =
+                            event.value.clamp(-12.0, 12.0)
+                    }
+                    _ => return Err(PluginFault),
+                }
+                parameter += 1;
             }
-            if event.kind == NoteEventKind::NoteOn {
-                machine.trigger(event.pitch, event.velocity);
+            while note < block.notes.len() {
+                let event = block.notes[note];
+                if event.frame_offset != frame_u32 {
+                    break;
+                }
+                if event.kind == NoteEventKind::NoteOn {
+                    self.trigger(event.pitch, event.velocity);
+                }
+                note += 1;
             }
-            note += 1;
+            let output = self.tick();
+            block.outputs[0][frame] = output[0];
+            block.outputs[1][frame] = output[1];
         }
-        let output = machine.tick();
-        for (channel, value) in output.into_iter().enumerate() {
-            unsafe {
-                *(*ctx.outputs.add(channel)).add(frame as usize) = value;
-            }
-        }
+        Ok(())
     }
-    0
+
+    fn reset(&mut self) {
+        self.reset_state();
+    }
+
+    fn tail_frames(&self) -> u64 {
+        self.voices.iter().map(|v| v.remaining).max().unwrap_or(0)
+    }
 }
 
-#[no_mangle]
-pub extern "C" fn oxitone_plugin_entry_v1() -> *const OxiPluginEntryV1 {
-    &metadata::ENTRY.0
-}
+oxitone_plugin::export_plugin!(Machine);

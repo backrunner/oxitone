@@ -212,3 +212,85 @@ fn tempo_lane_is_authoritative_and_plugin_opt_out_is_respected() {
         );
     }
 }
+
+#[test]
+fn auto_pan_rate_beats_matches_converted_rate_seconds() {
+    for owner in OWNERS {
+        let mut by_beats = snapshot(owner);
+        let mut by_seconds = snapshot(owner);
+        let fx_beats = effect_ref(
+            "oxitone.auto-pan",
+            &[("rateBeats", 0.5), ("depth", 1.), ("stereoPhase", 0.)],
+        );
+        let fx_secs = effect_ref(
+            "oxitone.auto-pan",
+            &[("rateSeconds", 0.25), ("depth", 1.), ("stereoPhase", 0.)],
+        );
+        if owner == "chn_a" {
+            by_beats.channels[0].effect_chain[0] = fx_beats;
+            by_seconds.channels[0].effect_chain[0] = fx_secs;
+        } else {
+            by_beats
+                .mixer_channels
+                .iter_mut()
+                .find(|b| b.id == owner)
+                .unwrap()
+                .inserts[0] = fx_beats;
+            by_seconds
+                .mixer_channels
+                .iter_mut()
+                .find(|b| b.id == owner)
+                .unwrap()
+                .inserts[0] = fx_secs;
+        }
+        assert_eq!(
+            render(&mut graph(&by_beats), 8192),
+            render(&mut graph(&by_seconds), 8192)
+        );
+    }
+}
+
+#[test]
+fn explicit_seconds_take_precedence_over_beats_on_channel_and_bus() {
+    let cases = [
+        (
+            "oxitone.delay",
+            [("timeBeats", 2.0), ("timeSeconds", 0.05), ("feedback", 0.6)],
+            [("timeSeconds", 0.05), ("feedback", 0.6)],
+        ),
+        (
+            "oxitone.auto-pan",
+            [("rateBeats", 2.0), ("rateSeconds", 0.25), ("depth", 1.0)],
+            [("rateSeconds", 0.25), ("depth", 1.0)],
+        ),
+    ];
+    for (plugin_id, both, secs_only) in cases {
+        for owner in OWNERS {
+            let mut s_both = snapshot(owner);
+            let mut s_secs = snapshot(owner);
+            let fx_both = effect_ref(plugin_id, &both);
+            let fx_secs = effect_ref(plugin_id, &secs_only);
+            for (s, fx) in [(&mut s_both, fx_both), (&mut s_secs, fx_secs)] {
+                s.tempo_map.push(TempoSegment {
+                    start_beat: beat(1, 1),
+                    bpm: 240.,
+                    curve: None,
+                });
+                if owner == "chn_a" {
+                    s.channels[0].effect_chain[0] = fx;
+                } else {
+                    s.mixer_channels
+                        .iter_mut()
+                        .find(|b| b.id == owner)
+                        .unwrap()
+                        .inserts[0] = fx;
+                }
+            }
+            assert_eq!(
+                render(&mut graph(&s_both), 16384),
+                render(&mut graph(&s_secs), 16384),
+                "{plugin_id} on {owner} should honor explicit seconds over beats",
+            );
+        }
+    }
+}

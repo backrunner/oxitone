@@ -91,6 +91,19 @@ prepare 资源查找。缓存导入后可删除源文件，保存/移动/恢复�
 缓存文件复用避免重复发布，prepare 使用 WAV。PCM 始终留在 Rust，显式 assetBaseDir
 可用于 compile、Session.update 和 render。
 
+### Soundpack 缓存与溯源
+
+`@oxitone/soundpacks` 与 `oxitone soundpacks <list|install|verify>` 管理本地音源缓存（默认
+`~/.cache/oxitone/soundpacks/<assetPackId>/`，可通过 `$OXITONE_SOUNDPACK_DIR` 或 `--cache-dir` 覆盖）：
+
+- 16 套音源仅使用 `CC0-1.0`（16 个 preset）与 `CC-BY-3.0`（`salamander-grand`）；所有上游文件均固定 commit SHA、
+  字节长度、格式/采样率/声道/帧数与 lowercase SHA-256。
+- 下载写入同目录 `.partial` 临时文件，按声明字节上限流式校验长度与 SHA-256 后原子重命名；支持 `seedDirs`
+  在校验 hash 后离线复用本地缓存。
+- 安装后在 `<cacheDir>/<assetPackId>/CREDITS.txt` 与 `<cacheDir>/CREDITS.txt` 写出完整 SPDX 许可与署名清单。
+- 运行 `project.save(dir)` 时，被音轨引用的 soundpack 采样按常规 `SampleRef` 复制并校验 SHA-256 进入可移植工程的
+  `assets/` 目录，脱离机器缓存路径仍可独立渲染。
+
 ## WAV 导出
 
 `renderWav` 默认 32-bit float little-endian WAV，支持 16-bit PCM 和 24-bit PCM。写入 RIFF/WAVE header、fmt、data；文件大小超过 RIFF 限制时返回 `WavTooLarge`，Phase 1 不隐式切 RF64。render options 中的 start/end 用 bar/beat/timecode/marker 之一，不能混用；`tailSeconds` 明确是否渲染效果尾音。

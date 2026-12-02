@@ -4368,6 +4368,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxitone"
+version = "0.1.0"
+dependencies = [
+ "oxitone-core",
+ "oxitone-graph",
+ "oxitone-io-macos",
+ "oxitone-plugin",
+ "oxitone-render",
+ "oxitone-samples",
+ "oxitone-transport",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "oxitone-bench"
 version = "0.1.0"
 dependencies = [
@@ -4407,7 +4423,8 @@ name = "oxitone-example-drums"
 version = "0.1.0"
 dependencies = [
  "criterion",
- "oxitone-graph",
+ "oxitone-plugin",
+ "serde_json",
 ]
 
 [[package]]
@@ -4415,6 +4432,7 @@ name = "oxitone-graph"
 version = "0.1.0"
 dependencies = [
  "oxitone-core",
+ "oxitone-plugin",
  "oxitone-samples",
  "oxitone-transport",
  "serde",
@@ -4457,14 +4475,14 @@ dependencies = [
  "napi",
  "napi-build",
  "napi-derive",
- "oxitone-core",
- "oxitone-graph",
- "oxitone-io-macos",
- "oxitone-render",
- "oxitone-samples",
+ "oxitone",
  "serde",
  "serde_json",
 ]
+
+[[package]]
+name = "oxitone-plugin"
+version = "0.1.0"
 
 [[package]]
 name = "oxitone-preview"

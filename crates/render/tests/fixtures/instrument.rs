@@ -1,32 +1,10 @@
 //! Standalone Rust cdylib fixture, compiled with rustc (no Cargo dependencies).
-use std::ffi::{c_char, c_void};
+use std::ffi::c_void;
 
-#[repr(C)]
-pub struct NoteEvent {
-    frame_offset: u32,
-    kind: u32,
-    pitch: u8,
-    velocity: f32,
-}
-
-#[repr(C)]
-pub struct OxiPluginDescriptorV1 {
-    abi_major: u32,
-    abi_minor: u32,
-    plugin_id: *const c_char,
-    plugin_version: *const c_char,
-    kind: u32,
-    input_layout: u32,
-    output_layout: u32,
-    capabilities: u32,
-    params: *const c_void,
-    param_count: u32,
-    max_polyphony: u32,
-}
-
-#[path = "../../../graph/src/abi_c/runtime.rs"]
-mod runtime;
-use runtime::*;
+#[path = "../../../plugin/src/abi.rs"]
+#[allow(dead_code)]
+mod abi;
+use abi::*;
 
 struct Voice(f32);
 unsafe extern "C" fn create(_: *const OxiHostContextV1) -> *mut c_void {
@@ -51,7 +29,11 @@ unsafe extern "C" fn process(ptr: *mut c_void, ctx: *const OxiProcessContextV1) 
         while n < ctx.note_count {
             let note = unsafe { &*ctx.notes.add(n as usize) };
             if note.frame_offset != f { break; }
-            voice.0 = if note.kind == 0 { note.velocity * (note.pitch as f32 / 64.0) } else { 0.0 };
+            voice.0 = if note.kind == NoteEventKind::NoteOn {
+                note.velocity * (note.pitch as f32 / 64.0)
+            } else {
+                0.0
+            };
             n += 1;
         }
         for c in 0..ctx.output_count {

@@ -3,6 +3,7 @@ resolver = "2"
 exclude = ["vendor/vst3-host"]
 members = [
     "crates/core",
+    "crates/plugin",
     "crates/graph",
     "crates/transport",
     "crates/dsp",
@@ -10,6 +11,7 @@ members = [
     "crates/samples",
     "crates/mixer",
     "crates/render",
+    "crates/oxitone",
     "crates/io-macos",
     "crates/napi",
     "crates/wasm",

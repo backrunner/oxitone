@@ -4,6 +4,7 @@
 //! built-in path. Dynamic loading uses the same semantics through the C ABI.
 
 use crate::descriptor::PluginDescriptor;
+pub use oxitone_plugin::abi::{NoteEvent, NoteEventKind};
 
 /// Host information handed to `Plugin::create`. Carries the host's current
 /// audio configuration at creation time; `prepare` is authoritative and is
@@ -12,26 +13,6 @@ use crate::descriptor::PluginDescriptor;
 pub struct HostContext {
     pub sample_rate: f64,
     pub max_block_size: u32,
-}
-
-/// Note event kind; velocity is meaningful for both (off-velocity on `NoteOff`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[repr(u32)]
-pub enum NoteEventKind {
-    NoteOn,
-    NoteOff,
-}
-
-/// Sample-accurate note event inside one block.
-#[derive(Debug, Clone, Copy, PartialEq)]
-#[repr(C)]
-pub struct NoteEvent {
-    /// Frame offset within the block, `< ProcessContext::frames`.
-    pub frame_offset: u32,
-    pub kind: NoteEventKind,
-    pub pitch: u8,
-    /// 0..=1 (04-api-contracts.md velocity domain).
-    pub velocity: f32,
 }
 
 /// Sample-accurate parameter change inside one block. `value` is the physical

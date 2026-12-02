@@ -28,7 +28,7 @@ pub struct RegisterPluginOptions {
     pub manifest: PluginManifest,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RegisteredPlugin {
     pub plugin_id: String,
