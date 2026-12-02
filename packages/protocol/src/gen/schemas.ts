@@ -12,6 +12,7 @@ import {
   pluginUiManifestSchema,
   generatorInstallManifestSchema,
   multisamplerStateSchema,
+  drumkitStateSchema,
   pluginInfoSchema,
   presetSchema,
   previewFrameSchema,
@@ -95,6 +96,7 @@ export function generateSchemas(): void {
   writeSchema("schemas/generator-manifest.schema.json", generatorInstallManifestSchema);
   writeSchema("schemas/plugin-ui.schema.json", pluginUiManifestSchema);
   writeSchema("schemas/multisampler-state.schema.json", multisamplerStateSchema);
+  writeSchema("schemas/drumkit-state.schema.json", drumkitStateSchema);
   write(
     "schemas/fixtures/plugin-ui.json",
     `${JSON.stringify(pluginUiManifestSchema.parse(pluginUiFixture), null, 2)}\n`,

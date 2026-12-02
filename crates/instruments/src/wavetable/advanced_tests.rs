@@ -54,6 +54,33 @@ fn banks_warps_fm_ring_curves_and_matrix_change_pcm_and_reset() {
 }
 
 #[test]
+fn all_twelve_wavetable_banks_render_finite_distinct_morphs() {
+    let baseline = run(
+        &mut configured(&[("oscA.bank", 1.), ("oscA.position", 0.5)]),
+        &notes(),
+    )
+    .0;
+    for bank in 1..=super::banks::BANKS {
+        let mut s0 = configured(&[("oscA.bank", bank as f64), ("oscA.position", 0.05)]);
+        let mut s1 = configured(&[("oscA.bank", bank as f64), ("oscA.position", 0.95)]);
+        let (l0, r0) = run(&mut s0, &notes());
+        let (l1, _) = run(&mut s1, &notes());
+        assert!(l0.iter().chain(&r0).chain(&l1).all(|v| v.is_finite()));
+        assert!(rms(&l0) > 0.05, "silent start for bank {bank}");
+        assert!(rms(&l1) > 0.05, "silent end for bank {bank}");
+        let morph_delta: Vec<_> = l0.iter().zip(&l1).map(|(a, b)| a - b).collect();
+        assert!(
+            rms(&morph_delta) > 0.01,
+            "bank {bank} does not morph across position"
+        );
+        if bank > 1 {
+            let pair_delta: Vec<_> = l1.iter().zip(&baseline).map(|(a, b)| a - b).collect();
+            assert!(rms(&pair_delta) > 0.01, "bank {bank} matches analog");
+        }
+    }
+}
+
+#[test]
 fn new_neutral_controls_preserve_omitted_defaults() {
     assert_eq!(
         run(&mut configured(&[]), &notes()),

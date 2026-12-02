@@ -41,13 +41,45 @@ export type { SampleOptions } from "./arrangement/sample.js";
 export { SampleClip } from "./arrangement/sample-clip.js";
 export type { SampleClipOptions } from "./arrangement/sample-clip.js";
 export { wavetable, sampler, slicer } from "./instruments/builders.js";
+export { additive } from "./instruments/additive.js";
+export type { AdditiveOptions } from "./instruments/additive.js";
+export { noise, whiteNoise } from "./instruments/noise.js";
+export type { NoiseColor, NoiseOptions } from "./instruments/noise.js";
+export {
+  WAVETABLE_PRESET_IDS,
+  listWavetablePresets,
+  wavetablePreset,
+  createWavetableChannelPreset,
+} from "./instruments/wavetable-presets.js";
+export { wavetablePresetEffects } from "./instruments/wavetable-preset-fx.js";
+export type { WavetablePresetId, SynthPresetSummary } from "./instruments/wavetable-presets.js";
+export {
+  ADDITIVE_PRESET_IDS,
+  listAdditivePresets,
+  additivePreset,
+  additivePresetEffects,
+  createAdditiveChannelPreset,
+} from "./instruments/additive-presets.js";
+export type { AdditivePresetId } from "./instruments/additive-presets.js";
+export {
+  NOISE_PRESET_IDS,
+  listNoisePresets,
+  noisePreset,
+  noisePresetEffects,
+  createNoiseChannelPreset,
+} from "./instruments/noise-presets.js";
+export type { NoisePresetId } from "./instruments/noise-presets.js";
+export { wavetableBanks, noiseColors, drumPadRoles } from "@oxitone/protocol";
 export { multisampler } from "./instruments/multisampler.js";
 export type { SampleRegion, MultisamplerOptions } from "./instruments/multisampler.js";
+export { drumkit } from "./instruments/drumkit.js";
+export type { DrumPadRegion, DrumPadRole, DrumkitOptions } from "./instruments/drumkit.js";
 export { softPiano, grandPiano } from "./instruments/piano.js";
 export type { PianoBank, PianoSample } from "./instruments/piano.js";
 export type {
   EnvelopeOptions,
   OscillatorOptions,
+  WavetableBank,
   WavetableOptions,
   SamplerOptions,
   SlicePosition,

@@ -11,6 +11,7 @@ pub mod builtin_params;
 pub mod compile;
 pub mod control;
 pub mod descriptor;
+pub mod drumkit;
 pub mod execution;
 pub mod insert_params;
 pub mod insert_routes;

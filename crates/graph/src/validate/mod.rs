@@ -10,6 +10,7 @@ mod numeric;
 mod playlist;
 mod plugins;
 mod refs;
+mod slicer_state;
 mod state;
 
 use oxitone_core::error::OxitoneError;

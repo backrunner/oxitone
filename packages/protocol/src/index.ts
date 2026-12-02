@@ -38,9 +38,19 @@ export type {
 } from "./authoring/sample-info.js";
 export { sampleProvenanceSchema } from "./authoring/sample-provenance.js";
 export type { SampleProvenance } from "./authoring/sample-provenance.js";
-export { wavetableOptionsSchema, samplerOptionsSchema, slicerStateSchema } from "./authoring/instruments.js";
+export {
+  wavetableBanks,
+  wavetableOptionsSchema,
+  samplerOptionsSchema,
+  slicerStateSchema,
+} from "./authoring/instruments.js";
+export { additiveOptionsSchema } from "./authoring/additive.js";
+export type { AdditiveOptions } from "./authoring/additive.js";
+export { noiseColors, noiseOptionsSchema } from "./authoring/noise.js";
+export type { NoiseColor, NoiseOptions } from "./authoring/noise.js";
 export { modulationSources, modulationTargets } from "./authoring/synth-modulation.js";
 export type {
+  WavetableBank,
   EnvelopeOptions,
   OscillatorOptions,
   WavetableOptions,
@@ -191,6 +201,8 @@ export * from "./plugins/generator.js";
 export * from "./plugins/vst3-preset.js";
 export { multisamplerStateSchema, multisamplerOptionsSchema } from "./authoring/multisampler.js";
 export type { MultisamplerState, MultisamplerOptions } from "./authoring/multisampler.js";
+export { drumPadRoles, drumkitStateSchema, drumkitOptionsSchema } from "./authoring/drumkit.js";
+export type { DrumPadRole, DrumkitState, DrumkitOptions } from "./authoring/drumkit.js";
 export { effectParameterSchemas, effectPluginIds } from "./authoring/effects.js";
 export type { EffectKind, EffectParameters } from "./authoring/effects.js";
 export {

@@ -160,6 +160,9 @@ pub fn index_of(specs: &[ParameterSpec], id: &str) -> Option<usize> {
 /// round enum values. Unknown IDs are dropped by the caller (the host has
 /// already validated events against the descriptor).
 pub fn sanitize_event_value(spec: &ParameterSpec, value: f64) -> f64 {
+    if !value.is_finite() {
+        return spec.default;
+    }
     let clamped = value.clamp(spec.min, spec.max);
     if spec.unit == ParameterUnit::Enum {
         clamped.round()

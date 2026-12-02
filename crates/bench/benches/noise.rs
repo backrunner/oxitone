@@ -1,0 +1,70 @@
+//! 8-voice filtered pink/white stereo noise synthesis at 48 kHz / stereo / 128 frames.
+use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use oxitone_graph::{HostContext, NoteEvent, NoteEventKind, PluginInstance, ProcessContext};
+use oxitone_instruments::{noise::NoiseSynthPlugin, InstrumentConfig};
+use std::collections::BTreeMap;
+
+fn benchmark(c: &mut Criterion) {
+    let host = HostContext {
+        sample_rate: 48_000.0,
+        max_block_size: 128,
+    };
+    let values = BTreeMap::from([
+        ("color".into(), 1.0),
+        ("density".into(), 0.9),
+        ("width".into(), 1.0),
+        ("filter.type".into(), 0.0),
+        ("filter.cutoff".into(), 4800.0),
+        ("filter.resonance".into(), 0.35),
+        ("amp.attack".into(), 0.005),
+        ("amp.sustain".into(), 0.9),
+        ("lfo.cutoff".into(), 12.0),
+    ]);
+    let mut synth = NoiseSynthPlugin
+        .create_configured(&host, &InstrumentConfig::new(&values))
+        .unwrap();
+    let events: Vec<_> = (0..8)
+        .map(|i| NoteEvent {
+            frame_offset: 0,
+            kind: NoteEventKind::NoteOn,
+            pitch: 48 + i * 3,
+            velocity: 0.85,
+        })
+        .collect();
+    let (mut left, mut right) = ([0.0f32; 128], [0.0f32; 128]);
+    let mut group = c.benchmark_group("instruments/noise_8_voices_filtered");
+    for reset_each_block in [true, false] {
+        let mut block = 0usize;
+        group.bench_function(
+            if reset_each_block {
+                "reset_first_128"
+            } else {
+                "sounding_128"
+            },
+            |b| {
+                b.iter(|| {
+                    let trigger = reset_each_block || block % 120 == 0;
+                    if trigger {
+                        synth.reset();
+                    }
+                    synth.process(&mut ProcessContext {
+                        frames: 128,
+                        sample_rate: 48_000.0,
+                        inputs: &[],
+                        outputs: &mut [&mut left, &mut right],
+                        note_events: if trigger { &events } else { &[] },
+                        parameter_events: &[],
+                        sidechain: None,
+                    });
+                    black_box((&left, &right));
+                    block += 1;
+                })
+            },
+        );
+    }
+    assert!(left.iter().any(|v| v.abs() > 0.001));
+    group.finish();
+}
+
+criterion_group!(benches, benchmark);
+criterion_main!(benches);

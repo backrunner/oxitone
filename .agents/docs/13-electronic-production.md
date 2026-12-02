@@ -7,11 +7,22 @@ and Wasm DSP and silent-test requirements continue to apply.
 ## Synthesis contract
 
 `oxitone.wavetable@1.0.0` retains its original defaults and parameter indices.
-Additive controls provide 16 unison voices per oscillator, three eight-frame
-wavetable banks (`analog`, `digital`, `vowel`), phase warp (`bend`, `asymmetric`,
-`sync`), B-to-A phase modulation (`fm`) and ring modulation (`ring`). Bank `pair`
-retains the original wave/morphTo interpolation. Position scans adjacent bank
-frames continuously. Tables are generated and bandlimited before rendering.
+Additive controls provide 16 unison voices per oscillator, twelve eight-frame
+wavetable banks (`analog`, `digital`, `vowel`, `pwm`, `fmMetallic`, `hardSync`,
+`acidReso`, `growl`, `supersawCluster`, `glassBell`, `organDrawbar`, `foldSine`),
+phase warp (`bend`, `asymmetric`, `sync`), B-to-A phase modulation (`fm`) and
+ring modulation (`ring`). Bank `pair` retains the original wave/morphTo
+interpolation. Position scans adjacent bank frames continuously. Tables are
+generated and bandlimited before rendering.
+`oxitone.additive@1.0.0` provides an independent 64-partial realtime additive
+synthesizer with Nyquist cutoff `< 0.49 * sampleRate`, rolloff, odd/even balance,
+harmonic stretch, formant peak/notch, spectral comb, high-harmonic decay,
+shimmer, stereo partial spread, mod envelope, and LFO.
+`oxitone.noise@1.0.0` provides a dedicated stereo multi-color noise generator
+(`white`, `pink`, `brown`, `blue`, `violet`, `crackle`) with sample-and-hold
+density, constant-power stereo width (`0` mono to `1` uncorrelated stereo),
+deterministic per-note seed, multi-mode biquad filter with key tracking and
+filter ADSR, LFO (`cutoff`, `level`, `pan`), amp ADSR, and poly/mono/legato glide.
 
 A/B `octave` is an integer −4…4 (default 0), added as 12×octave to the existing
 ±24-semitone `pitch`. Their independent `level` is 0…1 (default 1), applied to the

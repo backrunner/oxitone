@@ -31,8 +31,11 @@ pub(super) fn create_instrument(
     let builtin = matches!(
         reference.plugin_id.as_str(),
         oxitone_instruments::WAVETABLE_PLUGIN_ID
+            | oxitone_instruments::ADDITIVE_PLUGIN_ID
+            | oxitone_instruments::NOISE_PLUGIN_ID
             | oxitone_instruments::SAMPLER_PLUGIN_ID
             | oxitone_graph::multisampler::PLUGIN_ID
+            | oxitone_graph::drumkit::PLUGIN_ID
             | oxitone_instruments::SLICER_PLUGIN_ID
     );
     let descriptor = registry

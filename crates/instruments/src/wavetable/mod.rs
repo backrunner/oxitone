@@ -11,6 +11,8 @@ mod params;
 mod voice;
 pub use cycles::cycle_value;
 pub use motion::lfo_value;
+/// Maximum wavetable bank enum index (`0 = pair`, `1..=BANKS`).
+pub const BANK_MAX: f64 = banks::BANKS as f64;
 
 /// Source-only preview: one prepared, bandlimited cycle, without creating a voice.
 /// Control/UI thread only; allocates the returned drawing samples.
@@ -27,7 +29,7 @@ pub fn preview_cycle(
     let (a, b, blend) = if bank == 0 {
         (wave.min(5), target.min(5), position.clamp(0., 1.))
     } else {
-        banks::pair(bank.min(3), position)
+        banks::pair(bank.min(banks::BANKS), position)
     };
     let mut reader = oxitone_dsp::oscillator::WavetableReader::new();
     reader.prepare(&tables[a], 50.);
@@ -66,6 +68,8 @@ mod motion_tests;
 mod tests;
 #[cfg(test)]
 mod tuning_tests;
+#[cfg(test)]
+mod voice_tests;
 
 use std::sync::OnceLock;
 

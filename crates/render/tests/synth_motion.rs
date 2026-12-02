@@ -143,3 +143,45 @@ fn motion_voice_stealing_seek_and_parameter_events_never_allocate_or_free() {
     assert!(left.iter().chain(&right).all(|v| v.is_finite()));
     assert!(left.iter().any(|v| v.abs() > 0.001));
 }
+
+#[test]
+fn additive_and_noise_never_allocate_or_free_on_rt_path() {
+    let registry = oxitone_render::builtin_registry().unwrap();
+    for (plugin_id, param_id, value) in [
+        ("oxitone.additive", "rolloff", 0.45),
+        ("oxitone.noise", "filter.cutoff", 2200.0),
+    ] {
+        let mut snap = project(128, 8);
+        snap.channels[0].instrument.plugin_id = plugin_id.into();
+        snap.channels[0].instrument.parameters.clear();
+        let mut graph = RenderGraph::compile(
+            &snap,
+            &registry,
+            &SampleStore::new(None),
+            &Default::default(),
+        )
+        .unwrap();
+        graph
+            .enqueue_parameter(&oxitone_render::ParameterEventInput {
+                entity_id: "chn_s".into(),
+                parameter_id: param_id.into(),
+                value,
+                at_frame: Some(73),
+            })
+            .unwrap();
+        graph.transport_mut().begin_render(0);
+        let (mut left, mut right) = ([0.; 128], [0.; 128]);
+        let counts = allocations::count(|| {
+            for block in 0..80 {
+                if block == 40 {
+                    graph.seek(0);
+                }
+                graph.process_block(&mut left, &mut right);
+            }
+        });
+        assert_eq!(counts, (0, 0), "{plugin_id} allocated on RT thread");
+        assert!(!graph.faulted(), "{plugin_id} faulted");
+        assert!(left.iter().chain(&right).all(|v| v.is_finite()));
+        assert!(left.iter().any(|v| v.abs() > 0.001));
+    }
+}

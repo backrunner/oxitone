@@ -124,11 +124,12 @@ export class Channel {
   updateInstance(instance: PluginInstance, config: InstrumentRef | EffectRef): void {
     this.instances.require(instance, instance.kind);
     const ref = { ...config, instanceId: instance.id };
-    if (instance.kind === "instrument") this.instrument = ref;
-    else {
-      const sources = this.configurationSources.chain.map((source, index) =>
-        this.spec.effectChain[index]!.instanceId === instance.id ? config : source,
-      );
+    if (instance.kind === "instrument") {
+      const source = this.configurationSources.instrument;
+      this.instrument = ref;
+      this.configurationSources.instrument = source;
+    } else {
+      const sources = this.configurationSources.chain;
       this.effectChain = this.spec.effectChain.map((previous) =>
         previous.instanceId === instance.id ? ref : previous,
       );

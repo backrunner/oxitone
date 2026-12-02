@@ -95,6 +95,10 @@ name = "multisampler"
 harness = false
 
 [[bench]]
+name = "drumkit"
+harness = false
+
+[[bench]]
 name = "preview"
 harness = false
 
@@ -108,4 +112,12 @@ harness = false
 
 [[bench]]
 name = "electronic_effects"
+harness = false
+
+[[bench]]
+name = "additive"
+harness = false
+
+[[bench]]
+name = "noise"
 harness = false

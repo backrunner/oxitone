@@ -26,8 +26,11 @@
 //! events. The registry wiring (`PluginRegistry::with_builtins`) lives in
 //! `oxitone-graph` and consumes [`builtin_plugins`].
 
+pub mod additive;
 mod block;
+pub mod drumkit;
 pub mod multisampler;
+pub mod noise;
 mod params;
 mod sample_voice;
 pub mod sampler;
@@ -42,14 +45,23 @@ use oxitone_core::Beat;
 use oxitone_graph::abi::{HostContext, Plugin, PluginInstance};
 use oxitone_samples::PreparedSample;
 
+pub use additive::AdditiveSynthPlugin;
+pub use drumkit::DrumkitPlugin;
+pub use noise::NoiseSynthPlugin;
 pub use sampler::SamplerPlugin;
 pub use slicer::SlicerPlugin;
 pub use wavetable::WavetableSynthPlugin;
 
 /// `pluginId` of the built-in WavetableSynth.
 pub const WAVETABLE_PLUGIN_ID: &str = "oxitone.wavetable";
+/// `pluginId` of the built-in AdditiveSynth.
+pub const ADDITIVE_PLUGIN_ID: &str = "oxitone.additive";
+/// `pluginId` of the built-in NoiseGenerator.
+pub const NOISE_PLUGIN_ID: &str = "oxitone.noise";
 /// `pluginId` of the built-in Sampler.
 pub const SAMPLER_PLUGIN_ID: &str = "oxitone.sampler";
+/// `pluginId` of the built-in Drumkit (`oxitone.drumkit`).
+pub const DRUMKIT_PLUGIN_ID: &str = oxitone_graph::drumkit::PLUGIN_ID;
 /// `pluginId` of the built-in Slicer (mirrors `oxitone_graph::SLICER_PLUGIN_ID`).
 pub const SLICER_PLUGIN_ID: &str = oxitone_graph::SLICER_PLUGIN_ID;
 
@@ -86,8 +98,11 @@ impl<'a> InstrumentConfig<'a> {
 pub fn builtin_plugins() -> Vec<Arc<dyn Plugin>> {
     vec![
         Arc::new(WavetableSynthPlugin),
+        Arc::new(AdditiveSynthPlugin),
+        Arc::new(NoiseSynthPlugin),
         Arc::new(SamplerPlugin),
         Arc::new(multisampler::MultisamplerPlugin),
+        Arc::new(DrumkitPlugin),
         Arc::new(SlicerPlugin),
     ]
 }
@@ -107,9 +122,16 @@ pub fn create_builtin_instance(
         oxitone_graph::multisampler::PLUGIN_ID => Ok(Box::new(
             multisampler::MultisamplerPlugin.create_configured(host, config, samples)?,
         )),
+        oxitone_graph::drumkit::PLUGIN_ID => Ok(Box::new(
+            DrumkitPlugin.create_configured(host, config, samples)?,
+        )),
         WAVETABLE_PLUGIN_ID => Ok(Box::new(
             WavetableSynthPlugin.create_configured(host, config)?,
         )),
+        ADDITIVE_PLUGIN_ID => Ok(Box::new(
+            AdditiveSynthPlugin.create_configured(host, config)?,
+        )),
+        NOISE_PLUGIN_ID => Ok(Box::new(NoiseSynthPlugin.create_configured(host, config)?)),
         SAMPLER_PLUGIN_ID => Ok(Box::new(
             SamplerPlugin.create_configured(host, config, samples)?,
         )),

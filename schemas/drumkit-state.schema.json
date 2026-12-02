@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "regions": {
+      "minItems": 1,
+      "maxItems": 256,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "resource": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "rootKey": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          },
+          "keyRange": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 127
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 127
+              }
+            ],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "velocityRange": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 127
+              },
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 127
+              }
+            ],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "role": {
+            "default": "perc",
+            "type": "string",
+            "enum": [
+              "kick",
+              "snare",
+              "hat",
+              "tom",
+              "cymbal",
+              "perc"
+            ]
+          },
+          "gain": {
+            "default": 1,
+            "type": "number",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "pan": {
+            "default": 0,
+            "type": "number",
+            "minimum": -1,
+            "maximum": 1
+          },
+          "tuneSemitones": {
+            "default": 0,
+            "type": "number",
+            "minimum": -24,
+            "maximum": 24
+          },
+          "chokeGroup": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 16
+          }
+        },
+        "required": [
+          "resource",
+          "rootKey",
+          "keyRange",
+          "velocityRange",
+          "role",
+          "gain",
+          "pan",
+          "tuneSemitones",
+          "chokeGroup"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "version",
+    "regions"
+  ],
+  "additionalProperties": false
+}

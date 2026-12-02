@@ -620,6 +620,14 @@ const piano = multisampler(
   { amp: { attack: 0.001, sustain: 1, release: 0.25 } },
 );
 const chops = slicer(sample, { slices: { grid: 8 }, tempoSync: "repitch" });
+const kit = drumkit(
+  [
+    { sample: kickSample, rootKey: 36, role: "kick" },
+    { sample: closedHatSample, rootKey: 42, role: "hat", pan: 0.25, chokeGroup: 1 },
+    { sample: openHatSample, rootKey: 46, role: "hat", pan: 0.25, chokeGroup: 1 },
+  ],
+  { playMode: "oneshot", kick: { level: 1.15 }, hat: { decay: 0.55 } },
+);
 channel.instrument = chops;
 ```
 
@@ -650,8 +658,13 @@ Wavetable 新增参数追加在原 descriptor 索引之后，保留 `oxitone.wav
 
 LFO 随音符触发，legato 保留 phase；是合成器内部固定路由，不新增工程 automation AST。
 可用 `rateHz: bpm / 60 / beatsPerCycle` 在代码声明节奏；当前不自动跟随 tempo map，
-扩展支持八槽调制矩阵、第二 LFO、FM/ring、三种八帧 bank 与 warp、ADSR curves、四个 macro，
-完整范围和默认值见 `13-electronic-production.md` 与 protocol schema；不支持导入任意波表。
+扩展支持八槽调制矩阵、第二 LFO、FM/ring、十二种八帧 Serum 风格波表库（`analog`、`digital`、
+`vowel`、`pwm`、`fmMetallic`、`hardSync`、`acidReso`、`growl`、`supersawCluster`、`glassBell`、
+`organDrawbar`、`foldSine`）与 warp、ADSR curves、四个 macro，
+完整范围和默认值见 `13-electronic-production.md` 与 protocol schema；另提供 `additive(options?)`
+（`oxitone.additive@1.0.0`）、`wavetablePreset()` / `createWavetableChannelPreset()`（16 套波表音色预设）、
+`additivePreset()` / `createAdditiveChannelPreset()`（12 套加法合成预设），以及 `noise(options?)` / `whiteNoise(options?)`
+（`oxitone.noise@1.0.0`）与 `noisePreset()` / `createNoiseChannelPreset()`（8 套白噪与多色噪声预设）。
 参数可由既有 Channel automation 绑定。
 非法字符串、非有限值、越界/非整数枚举由 helper 报 `InvalidProject`，Rust descriptor
 仍为权威验证来源。UI 显示的是这些 source/default 参数。
@@ -685,6 +698,28 @@ transpose 为连续半音偏移，在新 note-on 时取值；区域选择仍使�
 Grand 使用所有录音层；Soft 只使用最弱两层并映射完整力度范围。默认 Grand 的 velocitySensitivity=.7、
 attack=.002s、release=.38s；Soft 为 .45/.007s/.75s；两者 decay=0、sustain=1，允许 MultisamplerOptions 覆盖。
 非法层、Sample、键区或 options 报 `InvalidProject`；音频文件依旧由 Project 提供，helper 不下载资源。
+
+`drumkit(regions, options?)` 返回 `oxitone.drumkit@1.0.0`；`DrumPadRegion` 在 Sample、rootKey、
+keyRange、velocityRange（默认 `[1,127]`）、gain（默认 `1`）基础上增加可选 `role`（`kick`/`snare`/`hat`/
+`tom`/`cymbal`/`perc`，默认 `perc`）、`pan`（-1…1 默认 0）、`tuneSemitones`（-24…24 默认 0）与
+`chokeGroup`（0…16 整数，0 表示不互斥）。Wire state 声明 schema `oxitone.drumkit.pads@1`（JSON schema 为
+`drumkit-state.schema.json`）；TS 与 Rust 均拒绝重叠或倒置区域（`InvalidProject`）。22 个 native 参数依次为
+`playMode`（0=`oneshot`/1=`gate`）、`transpose`、`decay`、`attack`、`tone`、`velocitySensitivity`、
+`level`、`pan`，以及 `kick.{level,tune,decay}`、`snare.{level,tune,decay}`、`hat.{level,tune,decay}`、
+`tom.{level,tune}`、`cymbal.{level,decay}`、`perc.level`。
+
+`@oxitone/soundpacks`（`oxitone/soundpacks`）在此原生 `oxitone.multisampler@1.0.0` 与 `oxitone.drumkit@1.0.0` 契约之上提供 49 个固定
+commit 与 SHA-256 的音源预设（48 个资产包 + `felt-piano`：8 款钢琴含 grand/upright/una-corda soft/
+felt/vintage/FM，3 款吉他、贝斯、ukulele/kalimba、pipe-organ/harpsichord、solo/section 弦乐、竖琴、
+木管/萨克斯、长号/大号/圆号/小号、颤音琴/马林巴/木琴/钢片琴/定音鼓/管钟，以及 7 套鼓机与打击乐采样包
+`studio-jazz-kit`/`lofi-acoustic-kit`/`vintage-rock-kit`/`brush-indie-kit`/`analog-808-kit`/
+`synth-electro-kit`/`world-percussion-kit`）。
+`prepareSoundpack`/`prepareSoundpacks` 显式下载或从本地种子校验写入 `$OXITONE_SOUNDPACK_DIR`
+或 `~/.cache/oxitone/soundpacks`，并生成 `CREDITS.txt`；`soundpackInstrument`（或 `drumKit` /
+`addDrumChannel` 及 CLI `oxitone soundpacks list --category drums`）与 `piano`/`guitar`/`bass`/
+`strings`/`woodwind`/`brass`/`plucked`/`keys`/`mallet`/`percussion`/`harp` 注册按 `keyRange` 裁剪并去重的 `Sample`
+后返回 `InstrumentRef`（鼓组返回 `oxitone.drumkit@1.0.0`）；`soundpackEffects` 与 `addSoundpackChannel` 创建附带内置效果链的 `Channel`。
+所有采样二进制仍留在缓存目录由 Rust 解码准备，npm 包与 Git 不附带音频文件。
 
 `Record<string, number>` 只表示经过 schema 校验的参数表，不代表插件可以接收任意键；每个 plugin descriptor 必须提供完整 `ParameterSpec[]`，缺失、未知或越界参数都在 compile 阶段拒绝。
 
@@ -872,6 +907,16 @@ native `compile(engine, snapshot, options?: {assetBaseDir?: string})` 在控制�
 `AutomationNamespace` 是纯 TypeScript builder，返回值不可直接求值；`compile` 时必须将其降级为 `AutomationSourceSpec`。builder 应在创建时拒绝 NaN/Infinity、负 beat、空 points、非正 period/duration、超出 0..1 的 source 输出范围和组合树超限。`map` 只在 0..1 内做归一化区间映射；物理范围由 target `ParameterSpec` 负责，lane 在进入 wire snapshot 前必须保留 source 的 0..1 语义和 parameter mapping。
 
 `ChanceOptions` 的类型保证 `frequency`、`rate` 和 `intervalBeats` 三选一；`frequency` 是面向用户的 `rate` 别名，序列化时统一为 `rate`。运行时还要检查所选频率/间隔为有限正数。`GateOptions` 的 `on`、`off`、`WaveOptions.min/max` 和所有组合结果必须在 0..1，除非它们只作为未绑定 target 的中间 source 并在 `clamp` 前收敛。
+
+## Pure Rust Engine Host API (`oxitone`)
+
+纯 Rust 宿主通过主包 `oxitone`（`crates/oxitone`）复用与 `@oxitone/native` 完全一致的图校验、实时引擎、离线渲染、MIDI 导出和插件注册语义（与 `oxitone-napi` 共享同一 `Engine` 实现与稳定错误码）；声明式编曲 builders（`Project`、`Pattern`、音源预设与 Source-DAW）仍仅在 TypeScript 提供：
+
+- **工程与快照加载**：`LoadedProject::open(path)` 校验便携工程目录或其 `oxitone.project.json`（`formatVersion`、`protocolVersion`、`projectId`、相对路径防逃逸/防 symlink、SHA-256 资产校验，报错 `ProtocolVersionUnsupported` / `InvalidProject` / `AssetUnavailable`）；`LoadedProject::from_snapshot_file(path)` 与 `decode_project_snapshot(json)` 加载独立快照。
+- **引擎生命周期与编译**：`Engine::new(Option<EngineOptions>)` / `Engine::default_engine()`、`engine.compile(&snapshot)`、`engine.compile_with_options(&snapshot, &CompileOptions)`、`engine.compile_project(&loaded)`（支持 `AudioBackend::Device` 与 `AudioBackend::Simulated`，以及播放中热替换图）。
+- **实时播放、定位与参数**：`engine.play(PlayRequest { from, loop_region })`、`engine.pause()`、`engine.stop()`、`engine.seek(Position::Frame | Beat | Seconds)`、`engine.set_parameter(entity_id, parameter_id, value, at_frame)`、`list_output_devices()`、`engine.output_latency()`、`engine.diagnostics()`。
+- **插件注册与诊断**：`engine.register_plugin(&RegisterPluginOptions)`（动态 `.dylib`）、`engine.register_embedded_plugin::<P>()`（静态链接 `oxitone-plugin` 类型，内部生成并校验 manifest）、`engine.register_c_entry(...)`、`engine.register_native_plugin(Arc<dyn Plugin>)`、`engine.register_vst3(...)`（macOS）、`engine.plugin_info(id, version)`、`engine.plugin_diagnostics()`。
+- **离线导出与采样工具**：`engine.render_wav(&snapshot, &RenderOptions, asset_base_dir)`、`engine.render_wav_for_project(&loaded, &RenderOptions)`、`engine.export_midi(&snapshot, &MidiExportOptions)`（设置 `path` 时原子写盘）、`resolve_beat_duration(...)`，以及 `oxitone::samples::{inspect_sample, cache_sample, encode_ogg_vorbis}`。
 
 ## Wire messages
 

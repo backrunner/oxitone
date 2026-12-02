@@ -12,11 +12,18 @@ import {
   type WavetableOptions,
   modulationSources,
   modulationTargets,
+  wavetableBanks,
 } from "@oxitone/protocol";
 import { parseAuthoring } from "../authoring-validation.js";
 import { Sample } from "../arrangement/sample.js";
 
-export type { EnvelopeOptions, OscillatorOptions, SamplerOptions, WavetableOptions } from "@oxitone/protocol";
+export type {
+  EnvelopeOptions,
+  OscillatorOptions,
+  SamplerOptions,
+  WavetableBank,
+  WavetableOptions,
+} from "@oxitone/protocol";
 
 function ref(name: string, parameters: Record<string, number>): InstrumentRef {
   return { pluginId: `oxitone.${name}`, pluginVersion: "1.0.0", parameters };
@@ -38,8 +45,7 @@ export function wavetable(options: WavetableOptions = {}): InstrumentRef {
     const wave = value[key]?.wave;
     if (wave !== undefined) parameters[`${key}.wavetable`] = waves.indexOf(wave);
     if (value[key]?.morphTo !== undefined) parameters[`${key}.morphTo`] = waves.indexOf(value[key]!.morphTo!);
-    if (value[key]?.bank !== undefined)
-      parameters[`${key}.bank`] = ["pair", "analog", "digital", "vowel"].indexOf(value[key]!.bank!);
+    if (value[key]?.bank !== undefined) parameters[`${key}.bank`] = wavetableBanks.indexOf(value[key]!.bank!);
     if (value[key]?.warpMode !== undefined)
       parameters[`${key}.warpMode`] = ["off", "bend", "asymmetric", "sync"].indexOf(value[key]!.warpMode!);
   }

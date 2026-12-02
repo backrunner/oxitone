@@ -145,9 +145,9 @@ target/examples/full-songs/drums.json 24 80`。每个零基 bar seek 后预热 1
   使用工程自身 sample rate/block size，包含 DSP/automation/PDC，排除文件写入与
   compile；callback、CPU utilization、xrun 未测，不代替设备或 render-ahead 验收。
 
-- `effects/electronic`: 26 种内置中的电子制作/动态效果，48 kHz/stereo/128 frames，
+- `effects/electronic`: 32 种内置中的电子制作/动态效果，48 kHz/stereo/128 frames，
   continuous tone 与反复衰减语料；Criterion 测平均 DSP 成本。
-  `cargo run --release -p oxitone-bench --bin effects-profile` 另测全部 26 种效果及
+  `cargo run --release -p oxitone-bench --bin effects-profile` 另测全部 32 种效果及
   262144-frame stereo IR：128 blocks 预热、3000 blocks 计时，包含 256-frame FFT
   分区的计算峰值，报告 process p95/p99/max。它是离线逐插件耗时，callback/设备/
   CPU utilization/xrun 未测记 null；不能替代整图或实时 callback 验收。
@@ -194,6 +194,20 @@ benchmark_layout_validation -- --ignored --nocapture`；包括 JSON 克隆/预�
   32 个不同音高声部使用 mono 440 Hz 一秒素材，力度 0.3/0.6/0.9。测 reset + 32 note-on + 首块，以及
   每 120 blocks 重触发的持续有声处理。资产/查表在计时前准备；不含 mixer、N-API、I/O 或设备。
   命令 `cargo bench -p oxitone-bench --bench multisampler`；callback p95/p99、CPU 利用率与 xrun 记 null。
+- `instruments/additive_8_voices_64_partials`: 48 kHz/stereo/128 frames，8 个音高声部 × 64 分音、formant 塑形、shimmer/spread 与 `harmonicDecay=0.4`。测 `reset_first_128` 与 `sounding_128`（每 120 blocks 重触发）；
+  命令 `cargo bench -p oxitone-bench --bench additive`（2026-12-02 于 Apple M5 Max / macOS 27.2.1 / `rustc 1.100.0` release bench，
+  warmup 1 s、30 Criterion samples：`reset_first_128` `[122.28 µs, 122.44 µs, 122.63 µs]`，`sounding_128` `[143.67 µs, 143.86 µs, 144.08 µs]`）；
+  callback p95/p99、CPU 利用率与 xrun 记 null。
+- `instruments/noise_8_voices_filtered`: 48 kHz/stereo/128 frames，8 个滤波粉红 stereo 噪声声部（`color=1` pink、`density=0.9`、`width=1.0`、`lfo.cutoff=12`）。测 `reset_first_128` 与 `sounding_128`（每 120 blocks 重触发）；
+  命令 `cargo bench -p oxitone-bench --bench noise`（2026-12-02 于 Apple M5 Max / macOS 27.2.1 / `rustc 1.100.0` release bench，
+  warmup 1 s、30 Criterion samples：`reset_first_128` `[12.014 µs, 12.038 µs, 12.083 µs]`，`sounding_128` `[12.180 µs, 12.192 µs, 12.207 µs]`）；
+  callback p95/p99、CPU 利用率与 xrun 记 null。
+- `instruments/drumkit_16_pads_16_voices`: 48 kHz/stereo/128 frames，16 个 pad 区域（含 choke group 与单 pad 声像）、
+  16 个同时发声声部使用 mono 180 Hz 一秒素材，力度 0.85、`tone=0.2`、`decay=0.7`。测 `reset_first_128`（reset + 16 note-on + 首块）与
+  `sounding_128`（每 120 blocks 重触发的持续有声处理）；资产/查表在计时前准备，不含 mixer、N-API、I/O 或设备。
+  命令 `cargo bench -p oxitone-bench --bench drumkit`（2026-12-02 于 Apple M5 Max / macOS 27.2.1 / `rustc 1.100.0` release bench，
+  warmup 3 s、100 Criterion samples：`reset_first_128` 中位 `561.29 µs` `[560.81 µs, 562.12 µs]`，`sounding_128` 中位 `482.34 µs` `[479.17 µs, 485.08 µs]`）；
+  callback p95/p99、CPU 利用率与 xrun 记 null。
 
 `dsp/*` benchmark 必须包含 denormal 语料（衰减中的滤波器/混响尾部），验证 FTZ/DAZ 与 denormal-safe 实现没有性能悬崖。
 

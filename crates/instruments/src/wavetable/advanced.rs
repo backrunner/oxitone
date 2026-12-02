@@ -42,7 +42,13 @@ pub fn parameters() -> Vec<ParameterSpec> {
     let mut result = Vec::new();
     for osc in ["oscA", "oscB"] {
         result.extend([
-            enum_spec(&format!("{osc}.bank"), "WT Bank", 0., 3., 0.),
+            enum_spec(
+                &format!("{osc}.bank"),
+                "WT Bank",
+                0.,
+                super::banks::BANKS as f64,
+                0.,
+            ),
             enum_spec(&format!("{osc}.warpMode"), "Warp Mode", 0., 3., 0.),
             normalized(&format!("{osc}.warp"), "Warp Amount"),
         ]);

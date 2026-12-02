@@ -158,9 +158,7 @@ export class MixerChannel {
   /** @internal */
   updateInstance(instance: PluginInstance, config: EffectRef): void {
     this.instances.require(instance, "effect");
-    const sources = this.configurationSources.chain.map((source, index) =>
-      this.spec.inserts[index]!.instanceId === instance.id ? config : source,
-    );
+    const sources = this.configurationSources.chain;
     this.inserts = this.spec.inserts.map((previous) =>
       previous.instanceId === instance.id ? { ...config, instanceId: instance.id } : previous,
     );

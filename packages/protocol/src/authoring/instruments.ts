@@ -5,6 +5,22 @@ import { curvedEnvelopeSchema, modulationRouteSchema } from "./synth-modulation.
 
 const range = (min: number, max: number) => z.number().finite().min(min).max(max);
 const wave = z.enum(["sine", "saw", "square", "triangle", "organ", "glass"]);
+export const wavetableBanks = [
+  "pair",
+  "analog",
+  "digital",
+  "vowel",
+  "pwm",
+  "fmMetallic",
+  "hardSync",
+  "acidReso",
+  "growl",
+  "supersawCluster",
+  "glassBell",
+  "organDrawbar",
+  "foldSine",
+] as const;
+export type WavetableBank = (typeof wavetableBanks)[number];
 export const envelopeOptionsSchema = z.strictObject({
   attack: range(0, 8).optional(),
   decay: range(0, 8).optional(),
@@ -24,7 +40,7 @@ export const oscillatorOptionsSchema = z.strictObject({
   level: range(0, 1).optional(),
   detune: range(0, 100).optional(),
   spread: range(0, 1).optional(),
-  bank: z.enum(["pair", "analog", "digital", "vowel"]).optional(),
+  bank: z.enum(wavetableBanks).optional(),
   warpMode: z.enum(["off", "bend", "asymmetric", "sync"]).optional(),
   warp: range(0, 1).optional(),
 });

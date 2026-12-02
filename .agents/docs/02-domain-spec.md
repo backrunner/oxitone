@@ -112,6 +112,10 @@ OSC A/B position（±1）、amp level（0…1）五个固定目标。所有调�
 追加的波表库、warp、FM/ring、第二 LFO、曲线包络和八槽调制矩阵，以及 distortion、
 multiband、delay 与电子鼓参数遵循 `13-electronic-production.md`；A/B unison 为 1…16。
 
+内置 `AdditiveSynth`（`oxitone.additive@1.0.0`）：64 个实时谐波正弦分音累加器，支持谐波数量（1…64）、泛音衰减斜率（rolloff）、奇偶泛音平衡（evenOdd）、基频增益（fundamental）、非谐波拉伸/金属感（stretch）、相位散布（phaseSpread）、高斯共振峰或凹口（formant center/width/depth）、频谱梳状滤波（comb）、高频衰减阻尼（harmonicDecay）、分音微调（shimmer）与立体声分音展宽（spread）；带 amp ADSR、mod envelope、note-triggered LFO 与 poly/mono/legato + glide，严格抑制 `>= 0.49 * sample_rate` 分音。`@oxitone/core` 同步提供 `additive(options?)`、`wavetablePreset()`、`additivePreset()`、`createWavetableChannelPreset()` 与 `createAdditiveChannelPreset()`。
+
+内置 `NoiseGenerator`（`oxitone.noise@1.0.0`）：零分配立体声多色噪声合成器，提供 White / Pink（Paul Kellet -3 dB/oct）/ Brown（-6 dB/oct）/ Blue（+3 dB/oct）/ Violet（+6 dB/oct）与 Crackle（密度可控稀疏瞬态脉冲），支持 Sample-and-Hold `density`、恒功率 M/S `width`（`0` 为精确单声道、`1` 为独立不相关立体声）、每音符确定性 `seed`、多模式双二阶滤波器（`lowpass` / `highpass` / `bandpass` + `keyTrack` + `filterEnv`）、note-triggered LFO（调制 `cutoff` / `level` / `pan`）、amp ADSR 与 `poly/mono/legato + glide`。`@oxitone/core` 提供 `noise(options?)`、`whiteNoise(options?)`、`noisePreset()`、`noisePresetEffects()` 与 `createNoiseChannelPreset()`（8 套白噪声/粉红噪声/黑胶底噪预设）。
+
 内置 `Sampler`：把 Sample 映射为可用 Note 演奏的音源。note pitch 相对 `rootKey`（默认 60）决定 playback rate（varispeed 变调），velocity 按可调灵敏度映射到 level，带 amp ADSR、loop 模式（off/forward）和切片起点；复用 sample 解码/编辑链与 varispeed 路径，其播放参数同样可自动化。v1 为单采样；velocity layer、round-robin、键盘分区等多采样能力留待 descriptor 版本演进。
 
 新增独立 `oxitone.multisampler@1.0.0`，保持旧 Sampler 语义：1…256 个互不重叠的键盘/力度区域，
@@ -120,6 +124,13 @@ multiband、delay 与电子鼓参数遵循 `13-electronic-production.md`；A/B u
 原始 velocity 仍用于灵敏度增益。prepare 建立 128×128 u16 查表，32 个预分配声部各保存区域索引；
 process/reset 无分配、锁或 Arc 复制。播放音高差为 note - region.rootKey + transpose（±48 半音），其余 ADSR/loop/start/
 velocitySensitivity/level/pan 与 Sampler 一致；rootKey 不再是全局参数。暂不支持 round-robin 或踏板事件。
+
+新增独立 `oxitone.drumkit@1.0.0`，面向采样鼓组：1…256 个互不重叠的 `(key, velocity)` pad 区域，
+每区 `resource` key、`rootKey`、`keyRange` 0…127、`velocityRange` 1…127、`role`（`kick`/`snare`/`hat`/`tom`/`cymbal`/`perc`）、
+`gain` 0…4、`pan` -1…1、`tuneSemitones` -24…24 与 `chokeGroup` 0…16。prepare 建立 128×128 u16 查表；
+32 个预分配 varispeed 声部支持 `playMode`（`oneshot`/`gate`，默认 `oneshot`）、5 ms 无咔嗒互斥 choke release、
+全局转调/包络/`velocitySensitivity`/`tone`（1 kHz ±6 dB 立体声 tilt EQ）/总输出电平与声像，以及按 `role` 分组的
+level/tune/decay 宏；process/reset 无分配、锁或 Arc 复制。
 
 内置 `Slicer`：把 Sample 切成 slice 并映射到连续 note 上演奏（Slicex/Fruity Slicer 类）。
 
@@ -130,7 +141,7 @@ velocitySensitivity/level/pan 与 Sampler 一致；rootKey 不再是全局参数
 - slice 表是插件的结构化 state（见 `04-api-contracts.md` 的 `InstrumentRef.state`），compile 期定稿，播放中不可变；改 slice 需要重新 compile 该节点。
 
 `@oxitone/core` 提供 `wavetable(options?)`、`sampler(sample, options?)` 与
-`slicer(sample, options)`、`multisampler(regions, options?)`，返回可序列化 InstrumentRef，供 `addChannel({instrument})`
+`slicer(sample, options)`、`multisampler(regions, options?)`、`drumkit(regions, options?)`，返回可序列化 InstrumentRef，供 `addChannel({instrument})`
 或 `channel.instrument = ref` 使用。它们不持有 PCM 或 native instance。选项省略时保留
 Rust descriptor 默认值；非法选项报 `InvalidProject`。资源 ID 必须属于目标工程。
 
@@ -223,8 +234,11 @@ Mixer 总是包含不可删除的 `Master`。MixerChannel 有输入布局、inse
 Phase 1 内置效果器：`EQ`（至少 4 biquad bands）、`Limit`、`Clipper`、`Filter`、`Phaser`、`Reverb`、`Compressor`（必须支持 sidechain detector 输入）、`Delay`（beat-synced time、feedback、feedback 路径 filter）、`Gate`、`Chorus`、`Saturator`、`Utility`（gain/width/polarity/mono）。每个效果器共享标准 parameter/tail/bypass contract；效果器可以声明 sidechain 输入。
 
 电子制作扩展在 `14-effects-production.md`：新增非线性滤波、Compactor、Multiband
-Dynamics、Resonator、频移、移调、Flanger、Convolver、Bitcrush、Tape、Spreader 和
-4x mastering Limiter。总线无侧链路由时使用自身检测器；已连接的静音侧链仍是外部输入。
+Dynamics、Resonator、频移、移调、Flanger、Convolver、Bitcrush、Tape、Spreader、
+4x mastering Limiter、Transient Shaper、Maximizer、Balance、De-Esser、Auto-Pan 与
+Exciter（共 32 个内置效果器，全部通过 `effect(kind, ...)` 暴露并在 DAW 目录可见）。
+Filter 新增 Notch/Allpass 模式与 12/24 dB/oct 斜率；Chorus 新增 `feedback` 与立体声 `width`。
+总线无侧链路由时使用自身检测器；已连接的静音侧链仍是外部输入。
 Convolver 通过 EffectRef.resources.impulse 绑定工程 SampleRef，编译期解码/重采样和
 FFT 分区，IR 变化走完整换图。界面、API 与预设只使用自有的描述性名称。
 

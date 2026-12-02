@@ -19,6 +19,21 @@ describe("electronic effect authoring and native contracts", () => {
       pluginVersion: "1.0.0",
       parameters: {},
     });
+    expect(effect("filter", { mode: 4, slope: 1, cutoffHz: 900 })).toMatchObject({
+      pluginId: "oxitone.filter",
+      parameters: { mode: 4, slope: 1, cutoffHz: 900 },
+    });
+    expect(effect("chorus", { feedback: -0.4, width: 1.5 })).toMatchObject({
+      pluginId: "oxitone.chorus",
+      parameters: { feedback: -0.4, width: 1.5 },
+    });
+    expect(effect("autoPan", { rateBeats: 0.5, stereoPhase: 0.5 })).toMatchObject({
+      pluginId: "oxitone.auto-pan",
+      parameters: { rateBeats: 0.5, stereoPhase: 0.5 },
+    });
+    expect(() => effect("filter", { mode: 5 })).toThrow();
+    expect(() => effect("chorus", { feedback: 0.95 })).toThrow();
+    expect(() => effect("balance", { channelMode: 5 })).toThrow();
   });
 
   it("keeps every typed parameter and range in agreement with the native descriptor", () => {
