@@ -204,12 +204,12 @@ importers:
       '@oxitone/protocol':
         specifier: workspace:*
         version: link:../protocol
+      '@oxitone/soundpacks':
+        specifier: workspace:*
+        version: link:../soundpacks
       '@oxitone/vst3':
         specifier: workspace:*
         version: link:../vst3
-      '@prettier/sync':
-        specifier: 0.6.1
-        version: 0.6.1(prettier@3.9.6)
       diff:
         specifier: ^8.0.2
         version: 8.0.4
@@ -370,10 +370,29 @@ importers:
       '@oxitone/samples':
         specifier: workspace:*
         version: link:../samples
+      '@oxitone/soundpacks':
+        specifier: workspace:*
+        version: link:../soundpacks
       '@oxitone/vst3':
         specifier: workspace:*
         version: link:../vst3
     devDependencies:
+      vitest:
+        specifier: ^4.1.11
+        version: 4.1.11(@types/node@24.13.5)(vite@8.3.0(@types/node@24.13.5)(esbuild@0.28.2)(tsx@4.23.13))
+
+  packages/soundpacks:
+    dependencies:
+      '@oxitone/core':
+        specifier: workspace:*
+        version: link:../core
+      '@oxitone/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+    devDependencies:
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
       vitest:
         specifier: ^4.1.11
         version: 4.1.11(@types/node@24.13.5)(vite@8.3.0(@types/node@24.13.5)(esbuild@0.28.2)(tsx@4.23.13))
@@ -1320,11 +1339,6 @@ packages:
 
   '@oxc-project/types@0.149.0':
     resolution: {integrity: sha512-Efcc+iF0j3Bf67YjEqIqWXbX5XddXoK/Mw4K1/JuXwRCZ8N16VR7iT23nlCc9XrveFVh/E5Rqs2StT0V8v9LdA==, tarball: https://registry.npmjs.org/@oxc-project/types/-/types-0.149.0.tgz}
-
-  '@prettier/sync@0.6.1':
-    resolution: {integrity: sha512-yF9G8vK/LYUTF3Cijd7VC9La3b20F20/J/fgoR4H0B8JGOWnZVZX6+I6+vODPosjmMcpdlUV+gUqJQZp3kLOcw==, tarball: https://registry.npmjs.org/@prettier/sync/-/sync-0.6.1.tgz}
-    peerDependencies:
-      prettier: '*'
 
   '@rolldown/binding-android-arm-eabi@1.2.8':
     resolution: {integrity: sha512-tN5aztYkKCte4i5SIrrz5yK/HMjEuCqCSCJa418jOV8tZ1cBY3YF2otxB1ktPxzsLA1BeTqwapK0bfjxNvHJVw==, tarball: https://registry.npmjs.org/@rolldown/binding-android-arm-eabi/-/binding-android-arm-eabi-1.2.8.tgz}
@@ -2536,9 +2550,6 @@ packages:
 
   magic-string@0.30.21:
     resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==, tarball: https://registry.npmjs.org/magic-string/-/magic-string-0.30.21.tgz}
-
-  make-synchronized@0.8.0:
-    resolution: {integrity: sha512-DZu4lwc0ffoFz581BSQa/BJl+1ZqIkoRQ+VejMlH0VrP4E86StAODnZujZ4sepumQj8rcP7wUnUBGM8Gu+zKUA==, tarball: https://registry.npmjs.org/make-synchronized/-/make-synchronized-0.8.0.tgz}
 
   markdown-it@14.3.2:
     resolution: {integrity: sha512-sHHjZ5fJKlgrG4qns2YwVcdNep35h5fERrfkD2YNsb9UFk0UIHarbiTaHKVMlPuWAoiilyK8Fv/jAm11slsY7Q==, tarball: https://registry.npmjs.org/markdown-it/-/markdown-it-14.3.2.tgz}
@@ -4080,11 +4091,6 @@ snapshots:
 
   '@oxc-project/types@0.149.0': {}
 
-  '@prettier/sync@0.6.1(prettier@3.9.6)':
-    dependencies:
-      make-synchronized: 0.8.0
-      prettier: 3.9.6
-
   '@rolldown/binding-android-arm-eabi@1.2.8':
     optional: true
 
@@ -5350,8 +5356,6 @@ snapshots:
   magic-string@0.30.21:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
-
-  make-synchronized@0.8.0: {}
 
   markdown-it@14.3.2:
     dependencies:

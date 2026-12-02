@@ -12,15 +12,16 @@ The browser/Wasm entry is `@oxitone/web`. It reuses authoring classes and adds
 (Worker + AudioWorklet playback). See [Wasm and Web Audio](web.md) for setup,
 API examples, watch, platform boundaries and verification.
 
-| Package             | Use                                                                 |
-| ------------------- | ------------------------------------------------------------------- |
-| `@oxitone/core`     | Project, builders, instrument helpers, automation and project files |
-| `@oxitone/samples`  | `importSample` metadata and normalized WAV caching                  |
-| `@oxitone/midi`     | SMF export facade and option/report types                           |
-| `@oxitone/protocol` | Schemas, wire types, canonical encoding and error codes             |
-| `oxitone`           | Unified Project/builders, presets, sample import and native facade  |
-| `@oxitone/native`   | Lower-level engine facade and native binary resolver                |
-| `@oxitone/cli`      | `build`, `render`, `export-midi`, `doctor`, `preview` commands      |
+| Package               | Use                                                                 |
+| --------------------- | ------------------------------------------------------------------- |
+| `@oxitone/core`       | Project, builders, instrument helpers, automation and project files |
+| `@oxitone/samples`    | `importSample` metadata and normalized WAV caching                  |
+| `@oxitone/midi`       | SMF export facade and option/report types                           |
+| `@oxitone/protocol`   | Schemas, wire types, canonical encoding and error codes             |
+| `@oxitone/soundpacks` | CC0 and CC-BY sampled pianos, orchestral kits, and drum kits        |
+| `oxitone`             | Unified Project/builders, presets, sample import and native facade  |
+| `@oxitone/native`     | Lower-level engine facade and native binary resolver                |
+| `@oxitone/cli`        | `build`, `render`, `export-midi`, `doctor`, `preview` commands      |
 
 The generated native package is a build artifact interface, not an authoring API.
 
@@ -63,7 +64,7 @@ convenience and rejects values beyond JavaScript's safe-integer range.
 ## Instruments and mixer
 
 ```ts
-import { wavetable, sampler, slicer } from "@oxitone/core";
+import { drumkit, wavetable, sampler, slicer } from "@oxitone/core";
 
 const synth = wavetable({
   oscA: { bank: "analog", position: 0.35, octave: 1, unison: 7, detune: 18 },
@@ -77,13 +78,28 @@ const synth = wavetable({
 });
 const keys = sampler(sample, { rootKey: 60, loop: "forward" });
 const chops = slicer(sample, { slices: { grid: 8 }, tempoSync: "repitch" });
+const kit = drumkit(
+  [
+    { sample: kickSample, rootKey: 36, role: "kick" },
+    { sample: closedHatSample, rootKey: 42, role: "hat", pan: 0.25, chokeGroup: 1 },
+    { sample: openHatSample, rootKey: 46, role: "hat", pan: 0.25, chokeGroup: 1 },
+  ],
+  { playMode: "oneshot", kick: { level: 1.15 }, hat: { decay: 0.55 } },
+);
 channel.instrument = chops;
 ```
 
 These return declarative InstrumentRefs. Omitted controls use Rust defaults.
 Synth A/B each have octave (integer −4..4), additive pitch (−24..24 semitones),
-level, unison and stereo spread. Banks are `pair` (wave/morphTo), `analog`, `digital`
-and `vowel`; warp modes are `off`, `bend`, `asymmetric` and `sync`. FM and ring use
+level, unison and stereo spread. Banks are `pair` (wave/morphTo), `analog`, `digital`, `vowel`, `pwm`, `fmMetallic`,
+`hardSync`, `acidReso`, `growl`, `supersawCluster`, `glassBell`, `organDrawbar`
+and `foldSine`; warp modes are `off`, `bend`, `asymmetric` and `sync`.
+The built-in `additive(options?)` (`oxitone.additive@1.0.0`) adds a 64-partial
+harmonic additive synthesizer, `noise(options?)` / `whiteNoise(options?)`
+(`oxitone.noise@1.0.0`) provide a stereo multi-color & white noise generator
+(`white`/`pink`/`brown`/`blue`/`violet`/`crackle`), and `wavetablePreset()` /
+`additivePreset()` / `noisePreset()` provide ready-to-use preset instruments and
+`ChannelPreset` builders. FM and ring use
 B to modulate A before oscillator levels are applied. The centered Sub has its own
 octave and sine/triangle/saw/square/pulse/rounded waveform, independent of A/B tuning.
 Two LFOs, curved amp/filter/mod envelopes and four macros feed up to eight modulation
@@ -91,7 +107,13 @@ routes. LFO rates use Hz. See the [synthesis contract](../.agents/docs/13-electr
 for ranges, modulation scaling and bandwidth limits. GPUI shows these source values
 and waveforms in Oscillators, Modulation and Matrix pages; code/watch controls them.
 
-Sampler resources must refer to a Sample in the target project. Slicer also accepts
+Sampler resources must refer to a Sample in the target project. `drumkit(regions, options?)`
+builds the native sampled drum machine (`oxitone.drumkit@1.0.0`, state schema
+`oxitone.drumkit.pads@1`), supporting 1–256 non-overlapping `(key, velocity)` pad
+regions with `role` (`kick`/`snare`/`hat`/`tom`/`cymbal`/`perc`), `gain`, `pan`,
+`tuneSemitones`, mutual `chokeGroup` (0–16), `playMode` (`oneshot`/`gate`), stereo
+`tone` tilt EQ, and per-role `level`/`tune`/`decay` macros; see `oxitone/soundpacks`
+(`drumKit`, `addDrumChannel`) for 7 curated `CC0-1.0` drum kits. Slicer also accepts
 explicit `{start: {frames: bigint | number}, end?, rate?, level?, pan?, reverse?}`
 markers, beat markers or `{onset: {algorithm: 'onset-v1', sensitivity?}}`.
 `triggerNote` defaults to 60; `playMode` is oneshot or gate. Slice tables are immutable
@@ -108,7 +130,8 @@ EffectRefs contain `pluginId`, `pluginVersion`, declared `parameters`, and optio
 `phaser`, `reverb`, `compressor`, `delay`, `gate`, `chorus`, `saturator`, `utility`,
 `distortion`, `multiband`, `nonlinear-filter`, `compactor`, `multiband-dynamics`,
 `resonator`, `frequency-shifter`, `pitch-shifter`, `flanger`, `convolver`, `bitcrush`,
-`tape`, `spreader` and `limiter`,
+`tape`, `spreader`, `limiter`, `transient-shaper`, `maximizer`, `balance`, `de-esser`,
+`auto-pan` and `exciter`,
 each at plugin version `1.0.0`. Parameter IDs are validated against the descriptor;
 unknown IDs fail compile. Inserting an effect changes the graph and requires update.
 
@@ -299,3 +322,33 @@ validates plugin versions, ABI major, kind, parameters, state and sample hashes.
 Pass `{plugins, allowPlugins}` to file/validation helpers for dynamic plugins.
 Applying a preset changes authoring only; `Session.update` adopts structural changes
 at a block boundary, resetting voices. Use `setParameter` for continuous live changes.
+
+## Pure Rust Engine Host and Plugin SDK
+
+Declarative music authoring (`Project`, `Pattern`, synth helpers, presets, and Source-DAW)
+lives exclusively in TypeScript. For Rust applications and plugin authors, the workspace
+provides two pure-Rust crates:
+
+- **`oxitone` (`crates/oxitone`) — Engine Host SDK**: Loads TypeScript-authored `ProjectSnapshot`
+  values or portable project directories (`LoadedProject::open`), compiles and hot-swaps graphs,
+  drives CoreAudio or simulated playback (`Engine::play` / `pause` / `stop` / `seek`), queues
+  live parameters (`set_parameter`), registers dynamic `.dylib`, static `oxitone-plugin`, native
+  trait, or macOS VST3 plugins, exports WAV/MIDI, and inspects/caches/encodes samples:
+
+```rust
+use oxitone::{AudioBackend, Engine, EngineOptions, LoadedProject, RenderOptions};
+
+let loaded = LoadedProject::open("/path/to/my-track")?;
+let mut engine = Engine::new(Some(EngineOptions {
+    audio_backend: Some(AudioBackend::Simulated),
+    ..Default::default()
+}))?;
+engine.compile_project(&loaded)?;
+engine.render_wav_for_project(&loaded, &RenderOptions::new("mix.wav"))?;
+```
+
+- **`oxitone-plugin` (`crates/plugin`) — Safe Plugin ABI v1 SDK**: Zero-dependency `std`-only
+  crate for writing `#![forbid(unsafe_code)]` ABI v1 instruments and effects (`Plugin` trait,
+  `const` `PluginMeta` / `ParamSpec`, zero-allocation `ProcessBlock`, `catch_unwind`-guarded
+  `export_plugin!` / `declare_plugin_entry!`, and `manifest_json_from_meta`).
+  See `crates/example-drums` for a complete `#![forbid(unsafe_code)]` reference plugin.

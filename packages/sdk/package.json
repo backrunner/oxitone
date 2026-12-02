@@ -16,6 +16,10 @@
     "./mcp": {
       "types": "./dist/mcp.d.ts",
       "import": "./dist/mcp.js"
+    },
+    "./soundpacks": {
+      "types": "./dist/soundpacks.d.ts",
+      "import": "./dist/soundpacks.js"
     }
   },
   "files": [
@@ -38,6 +42,7 @@
     "@oxitone/native": "workspace:*",
     "@oxitone/protocol": "workspace:*",
     "@oxitone/samples": "workspace:*",
+    "@oxitone/soundpacks": "workspace:*",
     "@oxitone/vst3": "workspace:*"
   },
   "devDependencies": {

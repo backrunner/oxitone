@@ -7,6 +7,7 @@ import { setTimeout } from "node:timers/promises";
 import { createEngine, dispose, getProtocolVersion, inspectSample, Project } from "oxitone";
 import { scanVst3Bundles } from "oxitone/vst3";
 import { exportMidi } from "@oxitone/midi";
+import { SOUNDPACK_IDS, listSoundpacks } from "@oxitone/soundpacks";
 import { WasmEngine } from "@oxitone/web";
 import { ProjectDocument } from "@oxitone/cli/source";
 
@@ -46,6 +47,8 @@ assert.ok(report.files[0].peakDbfs > -60);
 assert.equal(inspectSample(resolve("sdk.wav")).channels, 2);
 exportMidi(restored, { path: "sdk.mid" });
 assert.deepEqual(await scanVst3Bundles({ directories: [] }), []);
+assert.equal(SOUNDPACK_IDS.length, 49);
+assert.equal(listSoundpacks({ cacheDir: resolve("nonexistent-soundpacks") }).length, 49);
 const wasm = await WasmEngine.create(await readFile(new URL(import.meta.resolve("@oxitone/web/oxitone.wasm"))));
 try {
   wasm.compile(restored);

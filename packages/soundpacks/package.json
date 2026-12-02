@@ -1,0 +1,35 @@
+{
+  "name": "@oxitone/soundpacks",
+  "version": "0.1.0",
+  "description": "CC0 and CC-BY multi-sampled acoustic piano and orchestral soundpacks for Oxitone",
+  "license": "MPL-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=24",
+    "bun": ">=1.3.14",
+    "deno": ">=2.9.8"
+  },
+  "scripts": {
+    "build": "vite build",
+    "lint": "eslint src test",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --no-file-parallelism --testTimeout=30000"
+  },
+  "dependencies": {
+    "@oxitone/core": "workspace:*",
+    "@oxitone/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.11"
+  }
+}

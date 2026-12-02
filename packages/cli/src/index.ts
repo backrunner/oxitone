@@ -7,7 +7,7 @@ import { resolve, parse } from "node:path";
 
 function usage(): never {
   console.error(
-    "Usage: oxitone doctor | oxitone <render|export-midi> <snapshot.json|project-directory> <output> | oxitone build <entry.ts> [-o project.mjs] [--watch] | oxitone <daw|preview> <entry.ts> [--no-watch] [--viewer path]",
+    "Usage: oxitone doctor | oxitone soundpacks <list|install|verify> | oxitone <render|export-midi> <snapshot.json|project-directory> <output> | oxitone build <entry.ts> [-o project.mjs] [--watch] | oxitone <daw|preview> <entry.ts> [--no-watch] [--viewer path]",
   );
   process.exit(2);
 }
@@ -17,8 +17,13 @@ async function main(argv: string[]): Promise<void> {
   if (!command) usage();
   if (command === "--help" || command === "-h") {
     console.log(
-      "Oxitone: daw <entry.ts> [--no-watch] [--viewer path] · build <entry.ts> [-o project.mjs] [--watch] · preview <entry.ts|project.mjs> [--no-watch] [--watch-path path] [--viewer path] · render <project> <wav> · export-midi <project> <mid> · doctor",
+      "Oxitone: daw <entry.ts> [--no-watch] [--viewer path] · build <entry.ts> [-o project.mjs] [--watch] · preview <entry.ts|project.mjs> [--no-watch] [--watch-path path] [--viewer path] · render <project> <wav> · export-midi <project> <mid> · soundpacks <list|install|verify> · doctor",
     );
+    return;
+  }
+  if (command === "soundpacks") {
+    const { runSoundpacksCommand } = await import("./soundpacks.js");
+    await runSoundpacksCommand(argv.slice(1));
     return;
   }
   if (command === "build") {

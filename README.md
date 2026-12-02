@@ -84,6 +84,40 @@ For device playback, use `const session = await project.play()` and dispose the
 session when finished. [The API guide](docs/api.md) covers transport, samples,
 automation, persistence and the lower-level native facade.
 
+For pure-Rust hosts and plugin authors (keeping declarative authoring in TypeScript),
+the workspace also provides the **`oxitone`** Engine Host crate (`crates/oxitone`) and the
+zero-dependency **`oxitone-plugin`** ABI v1 SDK crate (`crates/plugin`). See
+[the API guide](docs/api.md#pure-rust-engine-host-and-plugin-sdk) for Rust usage.
+
+## Multi-sampled instruments, Serum-style wavetables, and additive synthesis
+
+- **49 soundpack presets (`oxitone/soundpacks` / `@oxitone/soundpacks`)**: `CC0-1.0` and `CC-BY-3.0`
+  multi-sampled pianos (`steinway-grand`, `salamander-grand`, `living-room-upright`, `studio-upright`,
+  `una-corda-soft`, `felt-piano`, `vintage-upright`, `fm-electric-piano`), guitars, basses, ukulele, kalimba,
+  pipe organ, harpsichord, solo & section strings, harp, woodwinds, brass, mallets (`vibraphone`, `marimba`,
+  `xylophone`, `glockenspiel`), pitched percussion (`timpani`, `tubular-bells`), and **7 sampled drum kits**
+  powered by the native `oxitone.drumkit@1.0.0` instrument (`studio-jazz-kit`, `lofi-acoustic-kit`,
+  `vintage-rock-kit`, `brush-indie-kit`, `analog-808-kit`, `synth-electro-kit`, `world-percussion-kit` via
+  `drumKit()` / `addDrumChannel()`).
+- **12 Serum-style morphing wavetable banks + 16 curated presets**: `wavetable()` plus `wavetablePreset()` /
+  `createWavetableChannelPreset()` (`hypersawAnthem`, `serumPluck`, `neuroGrowlBass`, `reeseSubBass`,
+  `acidSquelch303`, `vocalFormantPad`, `crystalGlassBell`, etc.).
+- **Native 64-partial Additive Synthesizer (`oxitone.additive@1.0.0`)**: `additive(options?)` and 12 curated
+  `additivePreset()` instruments (drawbar & pipe organs, choir formant pads, tubular bells, marimba, electric piano).
+- **Native White & Multi-color Noise Generator (`oxitone.noise@1.0.0`)**: `whiteNoise(options?)` / `noise(options?)`
+  supporting `white`, `pink`, `brown`, `blue`, `violet`, and `crackle` with `density`, stereo `width`, filter/amp
+  ADSR, LFO, and 8 curated `noisePreset()` patches (`edmWhiteRiser`, `whiteImpactFall`, `snareWireSnap`,
+  `airyHatSizzle`, `warmPinkTapeBed`, `vinylDustCrackle`, etc.):
+
+```sh
+node packages/cli/dist/index.js soundpacks install felt-piano classical-guitar vibraphone studio-jazz-kit
+node packages/cli/dist/index.js soundpacks verify all
+```
+
+See [the soundpacks package README](packages/soundpacks/README.md) for the complete instrument
+catalog and authoring examples. Audio binaries are downloaded on demand and verified by SHA-256
+into `~/.cache/oxitone/soundpacks`; no sample binaries are committed to the repository.
+
 ## Native preview and DAW
 
 Oxitone includes a native macOS DAW built with GPUI and the same Rust audio engine.

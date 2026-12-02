@@ -43,6 +43,7 @@ function prepare(cwd, runtime) {
     ["oxitone", "sdk"],
     ["@oxitone/cli", "cli"],
     ["@oxitone/midi", "midi"],
+    ["@oxitone/soundpacks", "soundpacks"],
     ["@oxitone/web", "web"],
   ]) {
     symlinkSync(join(packages, directory), join(modules, name), "dir");
