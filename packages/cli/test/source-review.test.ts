@@ -85,7 +85,7 @@ it("materializes a helper-only local module using the SDK package actually insta
     expect(document.view.status, document.view.diagnostic?.message).toBe("ready");
     const site = document.view.sites.find((site) => site.label === "phrase" && site.fileName === local)!;
     await document.planMaterialize(0, site.handle, [{ select: { degree: 2 }, remove: true }]);
-    expect(document.view.materialization!.afterText).toContain("from '@oxitone/core'");
+    expect(document.view.materialization!.afterText).toContain('from "@oxitone/core"');
     await document.confirmMaterialize(0, document.view.materialization!.planId);
     await document.save(1);
     expect(await readFile(entry, "utf8")).toBe(source);

@@ -1,82 +1,45 @@
 import type { Options } from "prettier";
-import synchronizedPrettier from "@prettier/sync";
-import { dedentEmitted } from "./fragment-layout.js";
-export { reindentEmitted } from "./fragment-layout.js";
+import { dedentEmitted, reindentEmitted } from "./fragment-layout.js";
+import { formatWithPrettierSync } from "./prettier-bridge.js";
+import { resetSourceStyleCache, resolveProjectStyle } from "./style-config.js";
+export { reindentEmitted };
 
 /**
- * Emitted edits conform to the project's own formatting: the prettier
- * configuration resolved for the file wins, an unconfigured file keeps its
- * own quote/indent conventions, and prettier defaults fill the rest.
+ * Emitted edits conform to the project's configured code style (Prettier,
+ * EditorConfig, Biome, or Deno) and fall back to Prettier's defaults when the
+ * project has no formatting configuration.
  */
-
-const configCache = new Map<string, Options | null>();
-
-function projectConfig(fileName: string): Options | null {
-  if (!configCache.has(fileName)) {
-    let config: Options | null = null;
-    try {
-      config = synchronizedPrettier.resolveConfig(fileName, { editorconfig: true });
-    } catch {
-      /* Unreadable or invalid config: fall back to inferred style. */
-    }
-    configCache.set(fileName, config);
-  }
-  return configCache.get(fileName)!;
-}
 
 /** Drop resolved styles when the workspace may have changed (new roots, tests). */
 export function resetSourceFormatCache(): void {
-  configCache.clear();
-  synchronizedPrettier.clearConfigCache();
+  resetSourceStyleCache();
 }
 
-const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
-
-function inferStyle(text: string): Options {
-  let single = 0,
-    double = 0,
-    tabs = 0,
-    spaced = 0,
-    indent = 0,
-    semis = 0,
-    bare = 0;
-  for (const match of text.matchAll(/(['"])(?:\\.|(?!\1).)*\1/gs)) {
-    if (match[1] === "'") single++;
-    else double++;
-  }
-  for (const line of text.split("\n")) {
-    const leading = line.match(/^[ \t]+/)?.[0];
-    if (leading !== undefined) {
-      if (leading.includes("\t")) tabs++;
-      else {
-        spaced++;
-        indent = indent === 0 ? leading.length : gcd(indent, leading.length);
-      }
-    }
-    const trimmed = line.trimEnd();
-    if (trimmed.endsWith(";")) semis++;
-    else if (/[\w)\]"'`]$/.test(trimmed) && !/[({[,:]$/.test(trimmed)) bare++;
-  }
-  return {
-    ...(single > double ? { singleQuote: true } : {}),
-    ...(tabs > spaced ? { useTabs: true } : indent > 0 ? { tabWidth: indent } : {}),
-    ...(bare > semis ? { semi: false } : {}),
-  };
+function indentColumns(indent: string, tabWidth: number): number {
+  let columns = 0;
+  for (const ch of indent) columns += ch === "\t" ? tabWidth : 1;
+  return columns;
 }
 
-export function sourceFormatOptions(fileName: string, text: string): Options {
+export function sourceFormatOptions(fileName: string, _text = "", indent = ""): Options {
+  const resolved = resolveProjectStyle(fileName);
+  const tabWidth = resolved.tabWidth ?? 2;
+  const printWidth = resolved.printWidth ?? 80;
   return {
-    ...inferStyle(text),
-    ...(projectConfig(fileName) ?? {}),
+    ...resolved,
+    ...(indent.length > 0 ? { printWidth: Math.max(20, printWidth - indentColumns(indent, tabWidth)) } : {}),
     filepath: fileName,
     // Tags such as html/css may be arbitrary user functions consuming raw text.
     embeddedLanguageFormatting: "off",
   };
 }
 
-function print(fileName: string, text: string, program: string): string | undefined {
+function print(fileName: string, text: string, program: string, indent = ""): string | undefined {
   try {
-    return synchronizedPrettier.format(program, { ...sourceFormatOptions(fileName, text), parser: "typescript" });
+    return formatWithPrettierSync(fileName, program, {
+      ...sourceFormatOptions(fileName, text, indent),
+      parser: "typescript",
+    });
   } catch {
     return undefined;
   }
@@ -87,11 +50,11 @@ function print(fileName: string, text: string, program: string): string | undefi
  * in a declaration so object literals and comma expressions stay expressions;
  * when the declaration itself wraps, its continuation indent is removed again.
  */
-export function formatSourceExpression(fileName: string, text: string, expression: string): string {
-  const options = sourceFormatOptions(fileName, text);
+export function formatSourceExpression(fileName: string, text: string, expression: string, indent = ""): string {
+  const options = sourceFormatOptions(fileName, text, indent);
   let out: string;
   try {
-    out = synchronizedPrettier.format(`const __oxitone = ${expression};`, { ...options, parser: "typescript" });
+    out = formatWithPrettierSync(fileName, `const __oxitone = ${expression};`, { ...options, parser: "typescript" });
   } catch {
     return expression;
   }
@@ -107,8 +70,8 @@ export function formatSourceExpression(fileName: string, text: string, expressio
 }
 
 /** Format a call argument list (one or more arguments), keeping prettier's separators. */
-export function formatSourceArguments(fileName: string, text: string, args: string): string {
-  const out = print(fileName, text, `__oxitone(${args});`);
+export function formatSourceArguments(fileName: string, text: string, args: string, indent = ""): string {
+  const out = print(fileName, text, `__oxitone(${args});`, indent);
   if (out === undefined || !out.startsWith("__oxitone(")) return args;
   const close = out.lastIndexOf(")");
   if (close < "__oxitone(".length) return args;
@@ -116,6 +79,57 @@ export function formatSourceArguments(fileName: string, text: string, args: stri
 }
 
 /** Format a complete statement such as an import or an expression statement. */
-export function formatSourceStatement(fileName: string, text: string, statement: string): string {
-  return print(fileName, text, statement)?.trim() ?? statement;
+export function formatSourceStatement(fileName: string, text: string, statement: string, indent = ""): string {
+  return print(fileName, text, statement, indent)?.trim() ?? statement;
+}
+
+/** Format the enclosing statement(s) around `[rangeStart, rangeEnd]` using resolved project rules. */
+function formatSourceRange(fileName: string, code: string, rangeStart: number, rangeEnd: number): string {
+  const options = sourceFormatOptions(fileName, code);
+  try {
+    return formatWithPrettierSync(fileName, code, {
+      ...(options.endOfLine === undefined ? { endOfLine: code.includes("\r\n") ? "crlf" : "lf" } : {}),
+      ...options,
+      rangeStart,
+      rangeEnd,
+      parser: "typescript",
+    });
+  } catch {
+    return code;
+  }
+}
+
+/**
+ * Splice a formatted expression and optional import patches, then range-format
+ * its enclosing statement so outer containers wrap cleanly under project rules.
+ */
+export function replaceSourceExpression(
+  fileName: string,
+  text: string,
+  start: number,
+  end: number,
+  expression: string,
+  patches: readonly ({ readonly at: number; readonly text: string } | undefined)[] = [],
+): string {
+  const indent = text.slice(text.lastIndexOf("\n", start - 1) + 1, start).match(/^[\t ]*/)?.[0] ?? "";
+  const newline = text.includes("\r\n") ? "\r\n" : "\n";
+  const replacement = reindentEmitted(
+    fileName,
+    formatSourceExpression(fileName, text, expression, indent),
+    newline,
+    indent,
+  );
+  let result = text.slice(0, start) + replacement + text.slice(end);
+  let delta = 0;
+  const active = patches
+    .filter((patch): patch is { readonly at: number; readonly text: string } => patch !== undefined)
+    .sort((a, b) => b.at - a.at);
+  for (const patch of active) {
+    if (patch.at > start) {
+      throw new Error(`Invalid patch offset ${patch.at} after replaced expression start ${start}`);
+    }
+    result = result.slice(0, patch.at) + patch.text + result.slice(patch.at);
+    delta += patch.text.length;
+  }
+  return formatSourceRange(fileName, result, start + delta, start + delta + replacement.length);
 }

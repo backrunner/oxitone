@@ -20,7 +20,7 @@ function request(text: string, expression: string, pattern: Pattern, operations:
 
 describe("Pattern source writer", () => {
   it("wraps exactly the selected expression and preserves surrounding bytes", () => {
-    const expression = "arp(harmony, 'upDown', 0.25)";
+    const expression = 'arp(harmony, "upDown", 0.25)';
     const text = `// keep this comment\r\nconst phrase = ${expression}; // keep this too\r\n`;
     const result = writePatternEdit(
       request(text, expression, arp(chord(60, "major"), "upDown", 0.25), [{ select: { step: 1 }, remove: true }]),

@@ -88,7 +88,10 @@ it("discovers unused multi-plugin packages without executing JS, validates only 
       allowPlugins: "any",
     };
     await catalog.refresh(frame, () => {});
-    expect(catalog.view().filter((plugin) => plugin.source === "builtin")).toHaveLength(20);
+    expect(catalog.view().filter((plugin) => plugin.source === "builtin")).toHaveLength(39);
+    expect(catalog.view().some((plugin) => plugin.pluginId === "oxitone.additive")).toBe(true);
+    expect(catalog.view().some((plugin) => plugin.pluginId === "oxitone.noise")).toBe(true);
+    expect(catalog.view().some((plugin) => plugin.pluginId === "oxitone.drumkit")).toBe(true);
     const gain = catalog.view().find((plugin) => plugin.pluginId === "fixture.gain")!;
     expect(gain).toMatchObject({
       packageVersion: "1.2.3",

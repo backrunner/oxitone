@@ -124,7 +124,7 @@ GPUI Use disk / Keep draft 发送显示版本的 diskHash，磁盘再次变化�
 
 ## 插件目录和验证
 
-GPUI Plugins 用紧凑列表提供全部 20 个内置插件和已发现外部版本；主视图只有名称、
+GPUI Plugins 用紧凑列表提供全部 39 个内置插件（7 音源 + 32 效果器）和已发现外部版本；主视图只有名称、
 音源/效果器类型、All/Instruments/Effects 筛选和搜索，不显示参数参考表、统计徽章或卡片。
 Used in project 按需显示已接受工程的使用位置与编辑/面板入口；Details 按需显示包版本、
 插件版本、许可、平台诊断、验证结果及包管理操作。重复名称附 vendor/version 以区分。

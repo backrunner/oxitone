@@ -5,6 +5,10 @@ import { fileURLToPath } from "node:url";
 import prettier from "prettier";
 import { afterAll, describe, expect, it } from "vitest";
 import { ProjectDocument } from "../src/source/index.js";
+import { writeEffectOrder } from "../src/source/editing/effect-order-writer.js";
+import { writeConfigurationEdit } from "../src/source/editing/configuration-writer.js";
+import { evaluateSourceProject } from "../src/source/eval/project-evaluation.js";
+import { SourceOwnership } from "../src/source/files/ownership.js";
 import {
   formatSourceArguments,
   formatSourceExpression,
@@ -24,12 +28,20 @@ afterAll(async () => {
   resetSourceLintCache();
 });
 
-async function workspace(files: Record<string, string>): Promise<string> {
+async function workspace(files: Record<string, string>, withCore = false): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "oxitone-format-"));
   roots.push(root);
   for (const [name, text] of Object.entries(files)) {
     if (name.includes("/")) await mkdir(join(root, name.slice(0, name.lastIndexOf("/"))), { recursive: true });
     await writeFile(join(root, name), text);
+  }
+  if (withCore) {
+    await mkdir(join(root, "node_modules/@oxitone"), { recursive: true });
+    await symlink(
+      fileURLToPath(new URL("../../core", import.meta.url)),
+      join(root, "node_modules/@oxitone/core"),
+      "dir",
+    );
   }
   return root;
 }
@@ -46,13 +58,40 @@ describe("source emission formatting", () => {
     );
   });
 
-  it("keeps an unconfigured file's own quote and indent conventions", () => {
-    const text = "const p = chord(60, 'major');\n\tconst q = arp(p, 'up', 1);\n";
-    expect(formatSourceExpression("song.ts", text, '(p).edit([{"select":{"step":1},"remove":true}])')).toBe(
+  it("uses standard prettier defaults for unconfigured projects regardless of inline file quirks", async () => {
+    const root = await workspace({});
+    resetSourceFormatCache();
+    const text = "/** JSDoc comment */\nconst p = chord(60, 'major')\n\tconst q = arp(p, 'up', 1)\n";
+    expect(formatSourceExpression(join(root, "song.ts"), text, '(p).edit([{"select":{"step":1},"remove":true}])')).toBe(
       "p.edit([{ select: { step: 1 }, remove: true }])",
     );
-    expect(formatSourceExpression("song.ts", text, '(project).configure({"kind":"tempo","bpm":132})')).toBe(
-      "project.configure({ kind: 'tempo', bpm: 132 })",
+    expect(formatSourceExpression(join(root, "song.ts"), text, '(project).configure({"kind":"tempo","bpm":132})')).toBe(
+      'project.configure({ kind: "tempo", bpm: 132 })',
+    );
+    expect(formatSourceStatement(join(root, "song.ts"), text, 'import {Pattern} from "@oxitone/core"')).toBe(
+      'import { Pattern } from "@oxitone/core";',
+    );
+  });
+
+  it("applies .editorconfig, biome.jsonc, and deno.jsonc fmt rules when present", async () => {
+    const editorRoot = await workspace({
+      ".editorconfig": "root = true\n\n[*.ts]\nindent_style = space\nindent_size = 4\nquote_type = single\n",
+    });
+    const biomeRoot = await workspace({
+      "biome.jsonc": `{\n  // User Biome config\n  "formatter": { "indentStyle": "space", "indentWidth": 4 },\n  "javascript": { "formatter": { "quoteStyle": "single", "semicolons": "asNeeded", }, },\n}`,
+    });
+    const denoRoot = await workspace({
+      "deno.jsonc": `{\n  // Deno formatting config\n  "fmt": { "singleQuote": true, "semiColons": false, "useTabs": true, },\n}`,
+    });
+    resetSourceFormatCache();
+    expect(
+      formatSourceExpression(join(editorRoot, "song.ts"), "", 'project.configure({"kind":"tempo","bpm":132})'),
+    ).toBe("project.configure({ kind: 'tempo', bpm: 132 })");
+    expect(formatSourceStatement(join(biomeRoot, "song.ts"), "", 'import { Pattern } from "@oxitone/core";')).toBe(
+      "import { Pattern } from '@oxitone/core'",
+    );
+    expect(formatSourceStatement(join(denoRoot, "song.ts"), "", 'import { Pattern } from "@oxitone/core";')).toBe(
+      "import { Pattern } from '@oxitone/core'",
     );
   });
 
@@ -93,8 +132,7 @@ describe("source emission formatting", () => {
     const root = await workspace({ ".prettierrc": JSON.stringify({ printWidth: 40 }) });
     const template = "`first\n  second ${value}\n    third`";
     const expression = `anExtremelyLongFunctionIdentifierName(${template})`;
-    const out = formatSourceExpression(join(root, "song.ts"), "", expression);
-    expect(out).toContain(template);
+    expect(formatSourceExpression(join(root, "song.ts"), "", expression)).toContain(template);
   });
 
   it("preserves escaped newlines in quoted strings while indenting generated code", () => {
@@ -152,41 +190,19 @@ describe("candidate eslint polish", () => {
 
 describe("document transactions", () => {
   it("saves project edits that stay prettier-clean under the project config", async () => {
-    const root = await workspace({
-      ".prettierrc": JSON.stringify({ singleQuote: true }),
-      "song.ts": "",
-    });
-    await mkdir(join(root, "node_modules/@oxitone"), { recursive: true });
-    await symlink(
-      fileURLToPath(new URL("../../core", import.meta.url)),
-      join(root, "node_modules/@oxitone/core"),
-      "dir",
-    );
+    const root = await workspace({ ".prettierrc": JSON.stringify({ singleQuote: true }) }, true);
     const entry = join(root, "song.ts");
     await writeFile(
       entry,
       await prettier.format(
-        [
-          "import { Project } from '@oxitone/core';",
-          "",
-          "export default function make() {",
-          "  const project = new Project();",
-          "  project.addChannel({ name: 'Lead' });",
-          "  return project;",
-          "}",
-          "",
-        ].join("\n"),
+        `import { Project } from '@oxitone/core';\n\nexport default function make() {\n  const project = new Project();\n  project.addChannel({ name: 'Lead' });\n  return project;\n}\n`,
         { parser: "typescript", singleQuote: true },
       ),
     );
     const document = await ProjectDocument.open({ entry });
     documents.push(document);
     expect(document.view.status, document.view.diagnostic?.message).toBe("ready");
-    await document.configure(document.view.revision, {
-      kind: "channel",
-      index: 0,
-      values: { level: 0.5, pan: -0.3 },
-    });
+    await document.configure(document.view.revision, { kind: "channel", index: 0, values: { level: 0.5, pan: -0.3 } });
     await document.save(document.view.revision);
     const saved = await readFile(entry, "utf8");
     expect(saved).toContain(".configure({");
@@ -195,14 +211,12 @@ describe("document transactions", () => {
   });
 
   it("runs the project's eslint --fix on emitted code inside a transaction", async () => {
-    const root = await workspace({
-      "eslint.config.mjs": 'export default [{ files: ["**/*.ts"], rules: { "comma-dangle": ["error", "never"] } }];\n',
-    });
-    await mkdir(join(root, "node_modules/@oxitone"), { recursive: true });
-    await symlink(
-      fileURLToPath(new URL("../../core", import.meta.url)),
-      join(root, "node_modules/@oxitone/core"),
-      "dir",
+    const root = await workspace(
+      {
+        "eslint.config.mjs":
+          'export default [{ files: ["**/*.ts"], rules: { "comma-dangle": ["error", "never"] } }];\n',
+      },
+      true,
     );
     const entry = join(root, "song.ts");
     await writeFile(
@@ -212,13 +226,46 @@ describe("document transactions", () => {
     const document = await ProjectDocument.open({ entry });
     documents.push(document);
     expect(document.view.status, document.view.diagnostic?.message).toBe("ready");
-    await document.configure(document.view.revision, {
-      kind: "channel",
-      index: 0,
-      values: { level: 0.5, pan: -0.3 },
-    });
+    await document.configure(document.view.revision, { kind: "channel", index: 0, values: { level: 0.5, pan: -0.3 } });
     const text = document.view.files.find((file) => file.path === entry)!.text;
     expect(text).toContain(".configure({\n");
     expect(text).toContain("pan: -0.3 }\n  });");
+  });
+
+  it("keeps nested effect config and effectOrder reorder/identity restore prettier-clean", async () => {
+    const root = await workspace({}, true);
+    const entry = join(root, "song.ts");
+    const initial = await prettier.format(
+      `import { Project, effect, orderEffects } from "@oxitone/core";\nexport default function make() {\n  const project = new Project();\n  const channel = project.addChannel({ effectChain: [effect("filter"), effect("maximizer")] });\n  return project;\n}\n`,
+      { parser: "typescript" },
+    );
+    await writeFile(entry, initial);
+    const ownership = await SourceOwnership.open([root], [entry]);
+    const ev0 = await evaluateSourceProject(
+      entry,
+      new Map([[entry, initial]]),
+      ownership,
+      new AbortController().signal,
+    );
+    const fxSite = ev0.configurationSites.find((s) => s.config.pluginId === "oxitone.maximizer")!;
+    const edited = writeConfigurationEdit(entry, initial, fxSite, {
+      kind: "parameters",
+      values: { thresholdDb: -12, ceilingDb: -0.3, releaseMs: 120, character: 0.4, stereoLink: 0.8 },
+    }).text;
+    expect(await prettier.check(edited, { filepath: entry })).toBe(true);
+    const ev1 = await evaluateSourceProject(entry, new Map([[entry, edited]]), ownership, new AbortController().signal);
+    const ids = ev1.frame.snapshot.channels[0]!.effectChain.map((e) => e.instanceId!);
+    const reordered = writeEffectOrder(edited, ev1.effectOwnerSites[0]!, ev1.frame.snapshot, [...ids].reverse()).text;
+    expect(reordered).not.toContain(");\n\n  return");
+    expect(await prettier.check(reordered, { filepath: entry })).toBe(true);
+    const ev2 = await evaluateSourceProject(
+      entry,
+      new Map([[entry, reordered]]),
+      ownership,
+      new AbortController().signal,
+    );
+    const restored = writeEffectOrder(reordered, ev2.effectOwnerSites[0]!, ev2.frame.snapshot, [...ids]).text;
+    expect(restored).toBe(edited);
+    expect(await prettier.check(restored, { filepath: entry })).toBe(true);
   });
 });

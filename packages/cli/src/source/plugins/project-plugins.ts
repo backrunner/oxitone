@@ -25,8 +25,11 @@ function builtins(): DiscoveredPlugin[] {
   try {
     builtinCache = [
       "oxitone.wavetable",
+      "oxitone.additive",
+      "oxitone.noise",
       "oxitone.sampler",
       "oxitone.multisampler",
+      "oxitone.drumkit",
       "oxitone.slicer",
       ...Object.values(effectPluginIds),
     ].map((id) => {

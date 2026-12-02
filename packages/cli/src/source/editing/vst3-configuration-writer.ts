@@ -5,7 +5,7 @@ import type { EvaluatedConfigurationSite } from "../eval/project-evaluation.js";
 import { expressionAt, sourceHash, sourceProgram } from "../syntax/program.js";
 import { authoringImport } from "../syntax/imports.js";
 import { hasComments, literal, readLiteral } from "../syntax/literals.js";
-import { formatSourceExpression, reindentEmitted } from "../syntax/format.js";
+import { replaceSourceExpression } from "../syntax/format.js";
 
 /** Preserve factory execution and the existing instance/automation identity when storing vendor state. */
 export function writeVst3Configuration(text: string, site: EvaluatedConfigurationSite, state: Vst3Configuration) {
@@ -58,15 +58,8 @@ export function writeVst3Configuration(text: string, site: EvaluatedConfiguratio
   }
   const call = ts.factory.createCallExpression(imported.expression, undefined, [literal(site.kind), base]);
   const expression = `${print(call)}.replaceParameters(${JSON.stringify(state.parameters)}).withState(${JSON.stringify(state)})`;
-  const indent = text.slice(text.lastIndexOf("\n", anchor.start - 1) + 1, anchor.start).match(/^[\t ]*/)?.[0] ?? "";
-  const emitted = reindentEmitted(
-    fileName,
-    formatSourceExpression(fileName, text, expression),
-    text.includes("\r\n") ? "\r\n" : "\n",
-    indent,
-  );
-  let result = text.slice(0, anchor.start) + emitted + text.slice(anchor.end);
-  if (imported.patch)
-    result = result.slice(0, imported.patch.at) + imported.patch.text + result.slice(imported.patch.at);
-  return { text: result, config };
+  return {
+    text: replaceSourceExpression(fileName, text, anchor.start, anchor.end, expression, [imported.patch]),
+    config,
+  };
 }

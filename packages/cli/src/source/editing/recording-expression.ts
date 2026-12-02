@@ -3,7 +3,7 @@ import type { Project } from "@oxitone/core";
 import { ErrorCode, OxitoneError, type AutomationRecordingTarget } from "@oxitone/protocol";
 import type { ProjectEvaluation } from "../eval/project-evaluation.js";
 import { expressionAt, sourceHash, sourceProgram } from "../syntax/program.js";
-import { authoringImport } from "../syntax/imports.js";
+import { authoringImport, authoringTypeImport, mergeImportPatches } from "../syntax/imports.js";
 import { formatSourceExpression, reindentEmitted } from "../syntax/format.js";
 
 /**
@@ -31,7 +31,7 @@ export function recordingExpression(
   const expression = expressionAt(file, site.anchor.start, site.anchor.end);
   const imported = authoringImport(file, checker, expression, "AutomationSource");
   const projectType = /\.[cm]?tsx?$/.test(site.fileName)
-    ? authoringImport(file, checker, expression, "Project")
+    ? authoringTypeImport(file, checker, expression, "Project")
     : undefined;
   const constructor = ts.createPrinter().printNode(ts.EmitHint.Expression, imported.expression, file);
   const assertion = projectType ? "!" : "";
@@ -73,16 +73,15 @@ export function recordingExpression(
     text.slice(text.lastIndexOf("\n", site.anchor.start - 1) + 1, site.anchor.start).match(/^[\t ]*/)?.[0] ?? "";
   const replacement = reindentEmitted(
     site.fileName,
-    formatSourceExpression(site.fileName, text, emitted),
+    formatSourceExpression(site.fileName, text, emitted, indent),
     text.includes("\r\n") ? "\r\n" : "\n",
     indent,
   );
   let result = text.slice(0, site.anchor.start) + replacement + text.slice(site.anchor.end);
-  if (imported.patch)
-    result = result.slice(0, imported.patch.at) + imported.patch.text + result.slice(imported.patch.at);
+  for (const patch of mergeImportPatches(file, [imported.patch, projectType?.patch])) {
+    result = result.slice(0, patch.at) + patch.text + result.slice(patch.at);
+  }
   const output = new Map(files);
-  if (projectType?.patch)
-    result = result.slice(0, projectType.patch.at) + projectType.patch.text + result.slice(projectType.patch.at);
   output.set(site.fileName, result);
   return output;
 }

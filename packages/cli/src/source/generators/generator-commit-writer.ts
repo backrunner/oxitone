@@ -21,7 +21,7 @@ import {
   type ExpectedProject,
 } from "../editing/project-edit-writer.js";
 import { formatSourceExpression, reindentEmitted } from "../syntax/format.js";
-import { authoringImport, type ImportPatch } from "../syntax/imports.js";
+import { authoringImport, authoringTypeImport, mergeImportPatches } from "../syntax/imports.js";
 import { expressionAt, sourceHash, sourceProgram } from "../syntax/program.js";
 
 export interface CommitArtifactOptions {
@@ -120,6 +120,7 @@ function emitPatternExpression(
   files: ReadonlyMap<string, string>,
   artifact: Extract<GeneratorArtifact, { kind: "pattern" }>,
   options: CommitArtifactOptions,
+  pattern: Pattern,
 ): Map<string, string> {
   const rank = (label: string) => (label === "default export" ? 0 : label === "return" ? 1 : 2);
   const site = [...before.projectSites].sort((a, b) => rank(a.label) - rank(b.label) || b.anchor.end - a.anchor.end)[0];
@@ -137,7 +138,7 @@ function emitPatternExpression(
   const expression = expressionAt(file, site.anchor.start, site.anchor.end);
   const patternImport = authoringImport(file, checker, expression, "Pattern");
   const projectType = /\.[cm]?tsx?$/.test(site.fileName)
-    ? authoringImport(file, checker, expression, "Project")
+    ? authoringTypeImport(file, checker, expression, "Project")
     : undefined;
   const patternCtor = ts.createPrinter().printNode(ts.EmitHint.Expression, patternImport.expression, file);
   const used = collectIdentifiers(file);
@@ -146,15 +147,17 @@ function emitPatternExpression(
   while (names(idx).some((name) => used.has(name))) idx++;
   const [projVar, patVar, trkVar, chVar, clipVar] = names(idx) as [string, string, string, string, string];
   const patternJson = JSON.stringify({
-    name: artifact.label,
-    lengthBeats: artifact.lengthBeats,
-    notes: artifact.notes,
+    name: pattern.name,
+    lengthBeats: pattern.lengthBeats,
+    notes: pattern.notes,
   });
   const trackExpr =
     options.track !== undefined
       ? `${projVar}.tracks[${options.track}]`
       : `${projVar}.addTrack(${JSON.stringify(artifact.label)})`;
   const targetDuration = options.durationBeats ?? artifact.durationBeats;
+  const resizeClip = options.fitMode !== "off" && targetDuration !== artifact.lengthBeats;
+  const place = `${trkVar}.pattern(${patVar}).at(${projVar}.beatsToBarBeat(${options.startBeat}))`;
   const lines = [
     `const ${patVar} = new ${patternCtor}(${patternJson});`,
     `const ${trkVar} = ${trackExpr};`,
@@ -163,10 +166,7 @@ function emitPatternExpression(
     `  const ${chVar} = ${projVar}.channels[0] ?? ${projVar}.addChannel();`,
     `  ${trkVar}.use(${chVar});`,
     `}`,
-    `const ${clipVar} = ${trkVar}.pattern(${patVar}).at(${projVar}.beatsToBarBeat(${options.startBeat}));`,
-    ...(options.fitMode !== "off" && targetDuration !== artifact.lengthBeats
-      ? [`${clipVar}.durationBeats = ${targetDuration};`]
-      : []),
+    ...(resizeClip ? [`const ${clipVar} = ${place};`, `${clipVar}.durationBeats = ${targetDuration};`] : [`${place};`]),
     `return ${projVar};`,
   ];
   const annotation = projectType
@@ -177,16 +177,12 @@ function emitPatternExpression(
     text.slice(text.lastIndexOf("\n", site.anchor.start - 1) + 1, site.anchor.start).match(/^[\t ]*/)?.[0] ?? "";
   const replacement = reindentEmitted(
     site.fileName,
-    formatSourceExpression(site.fileName, text, emitted),
+    formatSourceExpression(site.fileName, text, emitted, indent),
     text.includes("\r\n") ? "\r\n" : "\n",
     indent,
   );
   let result = text.slice(0, site.anchor.start) + replacement + text.slice(site.anchor.end);
-  const patches: ImportPatch[] = [
-    ...(patternImport.patch ? [patternImport.patch] : []),
-    ...(projectType?.patch ? [projectType.patch] : []),
-  ].sort((a, b) => b.at - a.at);
-  for (const patch of patches) {
+  for (const patch of mergeImportPatches(file, [patternImport.patch, projectType?.patch])) {
     result = result.slice(0, patch.at) + patch.text + result.slice(patch.at);
   }
   const output = new Map(files);
@@ -243,7 +239,7 @@ export async function prepareGeneratorCommit(
       clip.durationBeats = targetDuration;
     }
     return {
-      files: emitPatternExpression(before, files, artifact, options),
+      files: emitPatternExpression(before, files, artifact, options, pattern),
       expected: expectProject(project),
     };
   }

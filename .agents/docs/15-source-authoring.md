@@ -82,10 +82,9 @@ TypeScript AST 校验完整表达式边界；source hash/原表达式不匹配�
 表达式区间，保留外围字节、原换行和上下文缩进。可识别的 literal edit list 在验证规则
 一致后局部更新；带注释或需要执行的列表保留原文，在外层追加；后续可归约的纯 set
 更新外层列表，不无限包装。无操作保持完整文本字节不变。
-发射片段经 prettier 规范化：优先采用文件可解析到的项目 prettier/editorconfig 配置，
-无配置时沿用文件自身的引号与缩进习惯，其余按 prettier 默认；缩进和去缩进均避开
+发射片段遵循用户工程配置的代码风格：通过跨运行时同步桥（兼容 Node、Bun 与 Deno）按顺序解析 Prettier 配置、EditorConfig，以及 `biome.json[c]` / `deno.json[c]#fmt`，并传入当前缩进宽度计算折行；未配置格式化规则的工程严格按 Prettier 默认风格输出；缩进和去缩进均避开
 模板字面量及普通字符串的续行，禁用 tagged template 的嵌入语言格式化，避免改动字符串数据。
-文档重建时同时清空服务与 prettier 内部的配置缓存。Document Service 在评估候选前对改动文件做项目自带
+文档重建时同时清空服务与风格解析内部的配置缓存。Document Service 在评估候选前对改动文件做项目自带
 `eslint --fix`（工作区 eslint 兜底，无 eslint 或无配置则跳过）；原文存在既有可修复
 问题或 eslint 无法解析该文件时跳过修复。每轮修复还按原文与候选的字符差异限制到新增字节，
 拒绝删除新近变为未使用的原 import 或修改其他未改动源码；多处插入之间的原文同样受保护。

@@ -39,7 +39,7 @@ describe("Pattern materialization", () => {
       "import * as music from '@oxitone/core';\nimport { phrase } from 'arrangements';\nexport function make(music: unknown) { return phrase; }",
     ]) {
       const result = materializePatternReference(request(text));
-      expect(result.text.match(/from '@oxitone\/core'/g)).toHaveLength(2);
+      expect(result.text.match(/from ['"]@oxitone\/core['"]/g)).toHaveLength(2);
       expect(result.text).toContain(text.slice(0, text.indexOf("\n")));
       expect(result.anchor.expression).not.toMatch(/new Notes\(|new music\.Pattern\(/);
     }

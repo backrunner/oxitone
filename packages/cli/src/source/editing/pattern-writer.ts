@@ -65,13 +65,11 @@ export function writePatternEdit(request: PatternWriteRequest): PatternWriteResu
   const source = edited.toSource();
   const root = source.nodes[source.root];
   const oldRoot = request.source.nodes[request.source.root];
+  const lineIndent = (offset: number) =>
+    text.slice(text.lastIndexOf("\n", offset - 1) + 1, offset).match(/^[\t ]*/)?.[0] ?? "";
   let start = anchor.start;
   let end = anchor.end;
-  let replacement = formatSourceExpression(
-    fileName,
-    text,
-    `(${anchor.expression}).edit(${printOperations(request.operations, file)}${request.lengthBeats === undefined ? "" : `, { lengthBeats: ${request.lengthBeats} }`})`,
-  );
+  let replacement: string | undefined;
   // Only replace a literal list whose evaluated rules match the accepted outer edit.
   // Preserve commented/computed lists by wrapping their output instead.
   if (
@@ -115,11 +113,18 @@ export function writePatternEdit(request: PatternWriteRequest): PatternWriteResu
           text,
           printOperations(root.operations, file) +
             (root.lengthBeats === undefined ? "" : `, { lengthBeats: ${root.lengthBeats} }`),
+          lineIndent(start),
         );
       }
     }
   }
-  const indent = text.slice(text.lastIndexOf("\n", start - 1) + 1, start).match(/^[\t ]*/)?.[0] ?? "";
+  const indent = lineIndent(start);
+  replacement ??= formatSourceExpression(
+    fileName,
+    text,
+    `(${anchor.expression}).edit(${printOperations(request.operations, file)}${request.lengthBeats === undefined ? "" : `, { lengthBeats: ${request.lengthBeats} }`})`,
+    indent,
+  );
   const newline = text.includes("\r\n") ? "\r\n" : "\n";
   replacement = reindentEmitted(fileName, replacement, newline, indent);
   const candidate = text.slice(0, start) + replacement + text.slice(end);

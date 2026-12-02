@@ -152,7 +152,7 @@ export function appendProjectEdit(
     text.slice(text.lastIndexOf("\n", site.anchor.start - 1) + 1, site.anchor.start).match(/^[\t ]*/)?.[0] ?? "";
   const replacement = reindentEmitted(
     site.fileName,
-    formatSourceExpression(site.fileName, text, `(${base}).${method}(${JSON.stringify(edit)})`),
+    formatSourceExpression(site.fileName, text, `(${base}).${method}(${JSON.stringify(edit)})`, indent),
     newline,
     indent,
   );

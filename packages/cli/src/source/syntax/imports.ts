@@ -2,9 +2,14 @@ import ts from "typescript";
 import { ErrorCode, OxitoneError } from "@oxitone/protocol";
 import { formatSourceStatement } from "./format.js";
 
+export type AuthoringExportName = "Pattern" | "Project" | "AutomationSource" | "pluginConfig" | "orderEffects";
+
 export interface ImportPatch {
   readonly at: number;
   readonly text: string;
+  readonly moduleSpecifier?: string;
+  readonly specifier?: string;
+  readonly typeOnlyStatement?: boolean;
 }
 export interface PatternImport {
   readonly expression: ts.Expression;
@@ -44,11 +49,30 @@ export function patternImport(file: ts.SourceFile, checker: ts.TypeChecker, loca
   return authoringImport(file, checker, location, "Pattern");
 }
 
+export function authoringTypeImport(
+  file: ts.SourceFile,
+  checker: ts.TypeChecker,
+  location: ts.Node,
+  exportedName: AuthoringExportName,
+): PatternImport {
+  return resolveImport(file, checker, location, exportedName, true);
+}
+
 export function authoringImport(
   file: ts.SourceFile,
   checker: ts.TypeChecker,
   location: ts.Node,
-  exportedName: "Pattern" | "Project" | "AutomationSource" | "pluginConfig" | "orderEffects",
+  exportedName: AuthoringExportName,
+): PatternImport {
+  return resolveImport(file, checker, location, exportedName, false);
+}
+
+function resolveImport(
+  file: ts.SourceFile,
+  checker: ts.TypeChecker,
+  location: ts.Node,
+  exportedName: AuthoringExportName,
+  typeOnly: boolean,
 ): PatternImport {
   const f = ts.factory;
   const imports = file.statements.filter(ts.isImportDeclaration);
@@ -57,10 +81,11 @@ export function authoringImport(
       ts.isStringLiteral(statement.moduleSpecifier) &&
       ["oxitone", "@oxitone/core"].includes(statement.moduleSpecifier.text),
   );
-  const visible = new Set(checker.getSymbolsInScope(location, ts.SymbolFlags.Value | ts.SymbolFlags.Alias));
+  const flags = ts.SymbolFlags.Value | ts.SymbolFlags.Alias | (typeOnly ? ts.SymbolFlags.Type : 0);
+  const visible = new Set(checker.getSymbolsInScope(location, flags));
   for (const statement of sdkImports) {
     const clause = statement.importClause;
-    if (!clause || clause.isTypeOnly) continue;
+    if (!clause || (!typeOnly && clause.isTypeOnly)) continue;
     const bindings = clause.namedBindings;
     if (!bindings) continue;
     if (ts.isNamespaceImport(bindings)) {
@@ -71,7 +96,7 @@ export function authoringImport(
       for (const binding of bindings.elements) {
         const symbol = checker.getSymbolAtLocation(binding.name);
         if (
-          !binding.isTypeOnly &&
+          (typeOnly || !binding.isTypeOnly) &&
           (binding.propertyName ?? binding.name).text === exportedName &&
           symbol &&
           visible.has(symbol)
@@ -94,18 +119,68 @@ export function authoringImport(
     name = `Local${exportedName[0]!.toUpperCase()}${exportedName.slice(1)}${suffix}`;
   const module = sdkImports[0]?.moduleSpecifier;
   const from = module && ts.isStringLiteral(module) ? module.text : installedAuthoringModule(file.fileName);
-  const newline = file.text.includes("\r\n") ? "\r\n" : "\n";
-  const at = importPosition(file);
-  const prefix = at > 0 && !/[\r\n]/.test(file.text[at - 1] ?? "") ? newline : "";
-  const statement = formatSourceStatement(
-    file.fileName,
-    file.text,
-    `import { ${exportedName}${name === exportedName ? "" : ` as ${name}`} } from ${JSON.stringify(from)};`,
-  );
+  const alias = `${exportedName}${name === exportedName ? "" : ` as ${name}`}`;
+  const specifier = typeOnly ? `type ${alias}` : alias;
+  const raw = typeOnly
+    ? `import type { ${alias} } from ${JSON.stringify(from)};`
+    : `import { ${alias} } from ${JSON.stringify(from)};`;
   return {
     expression: f.createIdentifier(name),
-    patch: { at, text: `${prefix}${statement}${newline}` },
+    patch: formatImportPatch(file, importPosition(file), from, specifier, typeOnly, raw),
   };
+}
+
+function formatImportPatch(
+  file: ts.SourceFile,
+  at: number,
+  moduleSpecifier: string,
+  specifier: string,
+  typeOnlyStatement: boolean,
+  rawStatement: string,
+): ImportPatch {
+  const newline = file.text.includes("\r\n") ? "\r\n" : "\n";
+  const prefix = at > 0 && !/[\r\n]/.test(file.text[at - 1] ?? "") ? newline : "";
+  const statement = formatSourceStatement(file.fileName, file.text, rawStatement);
+  return {
+    at,
+    text: `${prefix}${statement}${newline}`,
+    moduleSpecifier,
+    specifier,
+    typeOnlyStatement,
+  };
+}
+
+/** Combine same-module, same-position import patches into a single declaration sorted back-to-front. */
+export function mergeImportPatches(file: ts.SourceFile, patches: readonly (ImportPatch | undefined)[]): ImportPatch[] {
+  const active = patches.filter((patch): patch is ImportPatch => patch !== undefined);
+  if (active.length <= 1) return active;
+  const merged: ImportPatch[] = [];
+  const groups = new Map<string, ImportPatch[]>();
+  for (const patch of active) {
+    if (!patch.moduleSpecifier || !patch.specifier) {
+      merged.push(patch);
+      continue;
+    }
+    const key = `${patch.at}\0${patch.moduleSpecifier}`;
+    const bucket = groups.get(key);
+    if (bucket) bucket.push(patch);
+    else groups.set(key, [patch]);
+  }
+  for (const bucket of groups.values()) {
+    if (bucket.length === 1) {
+      merged.push(bucket[0]!);
+      continue;
+    }
+    const first = bucket[0]!;
+    const from = first.moduleSpecifier!;
+    const allTypes = bucket.every((patch) => patch.typeOnlyStatement);
+    const items = bucket.map((patch) => (allTypes ? patch.specifier!.replace(/^type\s+/, "") : patch.specifier!));
+    const raw = allTypes
+      ? `import type { ${items.join(", ")} } from ${JSON.stringify(from)};`
+      : `import { ${items.join(", ")} } from ${JSON.stringify(from)};`;
+    merged.push(formatImportPatch(file, first.at, from, items.join(", "), allTypes, raw));
+  }
+  return merged.sort((a, b) => b.at - a.at);
 }
 
 /** Helper-only project modules may have no SDK import and only @oxitone/core installed. */

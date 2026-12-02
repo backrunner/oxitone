@@ -139,7 +139,7 @@ function replaceExpression(
   const indent = text.slice(text.lastIndexOf("\n", anchor.start - 1) + 1, anchor.start).match(/^[\t ]*/)?.[0] ?? "";
   const replacement = reindentEmitted(
     fileName,
-    formatSourceExpression(fileName, text, expression),
+    formatSourceExpression(fileName, text, expression, indent),
     text.includes("\r\n") ? "\r\n" : "\n",
     indent,
   );
