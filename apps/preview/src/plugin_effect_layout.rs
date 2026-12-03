@@ -1,4 +1,7 @@
 //! Purpose-built groupings for every bundled effect; descriptors own ranges and defaults.
+#[path = "plugin_mastering_layout.rs"]
+mod mastering_layout;
+
 use crate::plugin_layout::{Group, Page};
 use oxitone_graph::PluginDescriptor;
 
@@ -27,13 +30,36 @@ pub fn pages(descriptor: &PluginDescriptor) -> Option<Vec<Page>> {
                 "Detector",
                 &["detector", "attackMs", "releaseMs", "sidechainHighpassHz"],
             ),
+            (
+                "Periodic LFO",
+                &[
+                    "rateBeats",
+                    "rateSeconds",
+                    "lfoShape",
+                    "lfoDepth",
+                    "lfoPhase",
+                ],
+            ),
         ],
         "oxitone.gate" => &[
-            ("Gate", &["thresholdDb", "hysteresisDb", "rangeDb"]),
+            ("Gate", &["thresholdDb", "hysteresisDb", "rangeDb", "flip"]),
             ("Envelope", &["attackMs", "holdMs", "releaseMs"]),
+            ("Detector", &["sidechainHpHz", "sidechainLpHz", "listen"]),
         ],
-        "oxitone.limit" => &[("Peak control", &["ceilingDb", "releaseMs", "saturate"])],
-        "oxitone.limiter" => &[("Peak control", &["inputDb", "ceilingDb", "releaseMs"])],
+        "oxitone.limiter" => &[
+            ("Peak control", &["inputDb", "ceilingDb", "releaseMs"]),
+            ("Sidechain", &["sidechainGainDb", "sidechainHighpassHz"]),
+            (
+                "Periodic LFO",
+                &[
+                    "rateBeats",
+                    "rateSeconds",
+                    "lfoShape",
+                    "lfoDepth",
+                    "lfoPhase",
+                ],
+            ),
+        ],
         "oxitone.clipper" => &[("Clipping", &["mode", "driveDb", "outputDb"])],
         "oxitone.saturator" => &[
             ("Color", &["curve", "driveDb", "outputDb"]),
@@ -73,11 +99,15 @@ pub fn pages(descriptor: &PluginDescriptor) -> Option<Vec<Page>> {
             ("Timing & output", &["attackMs", "releaseMs", "outputDb"]),
         ],
         "oxitone.delay" => &[
-            ("Time", &["timeBeats", "timeSeconds", "pingPong"]),
+            (
+                "Time",
+                &["timeBeats", "timeSeconds", "pingPong", "stereoOffset"],
+            ),
             (
                 "Feedback",
-                &["feedback", "feedbackFilterHz", "highpassHz", "ducking"],
+                &["feedback", "feedbackFilterHz", "highpassHz", "saturation"],
             ),
+            ("Modulation & duck", &["modRateHz", "modDepth", "ducking"]),
         ],
         "oxitone.reverb" => &[
             ("Space", &["decaySeconds", "predelayMs", "damping"]),
@@ -95,8 +125,9 @@ pub fn pages(descriptor: &PluginDescriptor) -> Option<Vec<Page>> {
             ("Color", &["brightness", "spread", "outputDb"]),
         ],
         "oxitone.chorus" => &[
-            ("Voices", &["rateHz", "depth", "delayMs"]),
+            ("Voices", &["voices", "rateHz", "depth", "delayMs"]),
             ("Feedback & stereo", &["feedback", "width"]),
+            ("Wet filter", &["highpassHz", "lowpassHz"]),
         ],
         "oxitone.flanger" => &[
             ("Sweep", &["rateHz", "depthMs", "delayMs"]),
@@ -106,13 +137,18 @@ pub fn pages(descriptor: &PluginDescriptor) -> Option<Vec<Page>> {
             ("Sweep", &["rateHz", "depth", "centerHz"]),
             ("Notches", &["stages", "feedback"]),
         ],
-        "oxitone.tape" => &[
-            ("Color", &["driveDb", "toneHz", "outputDb"]),
-            ("Motion", &["wow", "flutter"]),
-        ],
         "oxitone.frequency-shifter" => &[("Translation", &["shiftHz", "stereoHz", "outputDb"])],
-        "oxitone.pitch-shifter" => &[("Transpose", &["semitones", "cents", "outputDb"])],
-        "oxitone.bitcrush" => &[("Digital color", &["bits", "rateHz", "jitter", "outputDb"])],
+        "oxitone.pitch-shifter" => &[
+            ("Pitch", &["mode", "semitones", "cents"]),
+            (
+                "Frequency (Hz)",
+                &["sourceHz", "targetHz", "shiftHz", "outputDb"],
+            ),
+        ],
+        "oxitone.bitcrush" => &[
+            ("Quantizer", &["mode", "bits", "rateHz", "jitter"]),
+            ("Drive & filter", &["driveDb", "lowpassHz", "outputDb"]),
+        ],
         "oxitone.spreader" => &[("Stereo", &["width", "amount", "bassMonoHz"])],
         "oxitone.utility" => &[("Signal", &["gainDb", "width", "mono", "polarity"])],
         "oxitone.transient-shaper" => &[
@@ -148,11 +184,7 @@ pub fn pages(descriptor: &PluginDescriptor) -> Option<Vec<Page>> {
                 &["stereoPhase", "bassBypassHz", "outputDb"],
             ),
         ],
-        "oxitone.exciter" => &[
-            ("Excitation", &["frequencyHz", "driveDb", "color"]),
-            ("Mix & ceiling", &["amount", "lowpassHz", "outputDb"]),
-        ],
-        _ => return None,
+        id => mastering_layout::groups(id)?,
     };
     Some(vec![Page {
         id: "main".into(),

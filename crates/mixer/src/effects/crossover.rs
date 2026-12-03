@@ -1,17 +1,18 @@
 //! Fourth-order Linkwitz-Riley split, including phase compensation for three bands.
 use oxitone_dsp::biquad::{design, BiquadF64, BiquadKind};
-struct Split {
+pub(super) struct Split {
     low: [BiquadF64; 2],
     high: [BiquadF64; 2],
 }
 impl Split {
-    fn new(rate: f64, hz: f64) -> Self {
+    pub(super) fn new(rate: f64, hz: f64) -> Self {
+        let clamped = hz.min(rate * 0.45);
         Self {
             low: std::array::from_fn(|_| {
                 BiquadF64::new(design(
                     BiquadKind::Lowpass,
                     rate,
-                    hz,
+                    clamped,
                     std::f64::consts::FRAC_1_SQRT_2,
                     0.,
                 ))
@@ -20,14 +21,14 @@ impl Split {
                 BiquadF64::new(design(
                     BiquadKind::Highpass,
                     rate,
-                    hz,
+                    clamped,
                     std::f64::consts::FRAC_1_SQRT_2,
                     0.,
                 ))
             }),
         }
     }
-    fn update(&mut self, rate: f64, hz: f64) {
+    pub(super) fn update(&mut self, rate: f64, hz: f64) {
         let lp = design(
             BiquadKind::Lowpass,
             rate,
@@ -49,7 +50,7 @@ impl Split {
             b.set_coeffs(hp);
         }
     }
-    fn next(&mut self, x: f32) -> [f32; 2] {
+    pub(super) fn next(&mut self, x: f32) -> [f32; 2] {
         let mut low = x;
         let mut high = x;
         for b in &mut self.low {
@@ -60,7 +61,7 @@ impl Split {
         }
         [low, high]
     }
-    fn reset(&mut self) {
+    pub(super) fn reset(&mut self) {
         for b in self.low.iter_mut().chain(&mut self.high) {
             b.reset();
         }

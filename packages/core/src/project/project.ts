@@ -125,7 +125,7 @@ export class Project extends ProjectTimeline {
     recordAutomation(this, edit);
     return this;
   }
-  /** Create an editable Playlist automation clip for an insert's host parameter. */
+  /** Create an editable Playlist automation clip for any instrument, effect, or insert host parameter. */
   automateParameter(edit: import("@oxitone/protocol").ParameterAutomationEdit): this {
     automateParameter(this, edit);
     return this;

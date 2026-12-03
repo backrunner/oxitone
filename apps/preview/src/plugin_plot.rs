@@ -6,10 +6,18 @@ mod drumkit_plot;
 #[cfg(test)]
 #[path = "plugin_instrument_plot_tests.rs"]
 mod instrument_plot_tests;
+#[path = "plugin_lowend_plot.rs"]
+mod lowend_plot;
+#[path = "plugin_mastering_dynamics_plot.rs"]
+mod mastering_dynamics_plot;
+#[path = "plugin_mastering_plot.rs"]
+mod mastering_plot;
 #[path = "plugin_noise_plot.rs"]
 mod noise_plot;
 #[path = "plugin_stereo_plot.rs"]
 mod stereo_plot;
+#[path = "plugin_tone_plot.rs"]
+mod tone_plot;
 
 use crate::{model::ViewProject, plugin_details::PluginDetails};
 
@@ -118,7 +126,6 @@ pub fn build(details: &PluginDetails, project: &ViewProject) -> Vec<Plot> {
         | "oxitone.resonator" => crate::plugin_filter_plot::build(&input),
         "oxitone.compressor"
         | "oxitone.gate"
-        | "oxitone.limit"
         | "oxitone.limiter"
         | "oxitone.maximizer"
         | "oxitone.transient-shaper"
@@ -130,11 +137,19 @@ pub fn build(details: &PluginDetails, project: &ViewProject) -> Vec<Plot> {
         "oxitone.clipper"
         | "oxitone.saturator"
         | "oxitone.distortion"
-        | "oxitone.exciter"
-        | "oxitone.tape"
         | "oxitone.bitcrush"
         | "oxitone.pitch-shifter"
         | "oxitone.frequency-shifter" => crate::plugin_color_plot::build(&input),
+        "oxitone.stereo-imager" | "oxitone.dynamic-eq" | "oxitone.spectral-balancer" => {
+            mastering_plot::build(&input)
+        }
+        "oxitone.multiband-transient" | "oxitone.bus-compressor" => {
+            mastering_dynamics_plot::build(&input)
+        }
+        "oxitone.bass-enhancer" | "oxitone.bass-contour" | "oxitone.isolator" => {
+            lowend_plot::build(&input)
+        }
+        "oxitone.warmth" | "oxitone.exciter" | "oxitone.tape" => tone_plot::build(&input),
         "oxitone.spreader" | "oxitone.utility" | "oxitone.balance" => stereo_plot::build(&input),
         "oxitone.sampler" | "oxitone.multisampler" | "oxitone.slicer" => {
             crate::plugin_sample_plot::build(&input, project)

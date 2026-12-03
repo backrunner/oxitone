@@ -6,7 +6,9 @@ use std::f64::consts::TAU;
 pub fn active_parameter(details: &crate::plugin_details::PluginDetails, id: &str) -> bool {
     let (beats_id, seconds_id) = match details.info.descriptor.plugin_id.as_str() {
         "oxitone.delay" => ("timeBeats", "timeSeconds"),
-        "oxitone.auto-pan" => ("rateBeats", "rateSeconds"),
+        "oxitone.auto-pan" | "oxitone.compressor" | "oxitone.limiter" => {
+            ("rateBeats", "rateSeconds")
+        }
         _ => return true,
     };
     if id != beats_id && id != seconds_id {

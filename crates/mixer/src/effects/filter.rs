@@ -124,7 +124,7 @@ impl FilterInstance {
 impl PluginInstance for FilterInstance {
     fn prepare(&mut self, sample_rate: f64, _max_block_size: u32) {
         self.sample_rate = sample_rate;
-        self.cutoff_smooth = OnePoleSmoother::new(sample_rate, 5.0);
+        self.cutoff_smooth = OnePoleSmoother::new(sample_rate, 15.0);
         self.reset();
     }
 

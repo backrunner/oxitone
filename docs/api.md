@@ -126,20 +126,22 @@ Channel controls are `level` (0..2), `pan` (-1..1), `swing` (0..1), `mute`, `sol
 `removeSend(destination)` removes it. Rust rejects routing and detector cycles.
 
 EffectRefs contain `pluginId`, `pluginVersion`, declared `parameters`, and optional
-`mix` (0..1) / `bypass`. Built-ins are `oxitone.eq`, `limit`, `clipper`, `filter`,
+`mix` (0..1) / `bypass`. Built-ins are `oxitone.eq`, `clipper`, `filter`,
 `phaser`, `reverb`, `compressor`, `delay`, `gate`, `chorus`, `saturator`, `utility`,
 `distortion`, `multiband`, `nonlinear-filter`, `compactor`, `multiband-dynamics`,
 `resonator`, `frequency-shifter`, `pitch-shifter`, `flanger`, `convolver`, `bitcrush`,
 `tape`, `spreader`, `limiter`, `transient-shaper`, `maximizer`, `balance`, `de-esser`,
-`auto-pan` and `exciter`,
-each at plugin version `1.0.0`. Parameter IDs are validated against the descriptor;
+`auto-pan`, `exciter`, `stereo-imager`, `dynamic-eq`, `multiband-transient`,
+`spectral-balancer`, `bus-compressor`, `warmth`, `bass-enhancer`, `bass-contour` and
+`isolator`, each at plugin version `1.0.0`. Parameter IDs are validated against the descriptor;
 unknown IDs fail compile. Inserting an effect changes the graph and requires update.
 
 `oxitone.distortion` offers soft/hard/fold/asymmetric modes (0..3), `driveDb`,
 `outputDb`, `toneHz` and `bias`, with 4× oversampling and 36 frames of compensated
 latency. `oxitone.multiband` has bounded upward/downward compression, `depth`, two
 crossovers and three band trims. Its broad complementary bands reconstruct the input
-at unity gain. Delay adds `pingPong` (0/1), `highpassHz` and `ducking` (0..1).
+at unity gain. Delay adds `pingPong` (0/1), `highpassHz`, `ducking` (0..1),
+`stereoOffset`, `saturation`, `modRateHz` and `modDepth`.
 Every insert retains the same host `mix` and `bypass` controls.
 The typed `effect()`/`convolver()` helpers and production processor controls are
 documented in [Electronic effects](effects.md).

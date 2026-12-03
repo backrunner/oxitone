@@ -584,7 +584,7 @@ export class ProjectDocument {
       assertArrangement(before.frame.snapshot, candidate.expected, evaluated),
     );
   }
-  /** One transaction adds a Track, a host-parameter lane and its Playlist clip. */
+  /** One transaction adds a Track, a parameter automation lane and its Playlist clip. */
   async automateParameter(
     revision: number,
     edit: import("@oxitone/protocol").ParameterAutomationEdit,

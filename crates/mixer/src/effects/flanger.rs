@@ -52,7 +52,10 @@ impl Instance {
 }
 impl PluginInstance for Instance {
     fn prepare(&mut self, rate: f64, _: u32) {
-        *self = Self::new(rate);
+        self.rate = rate;
+        self.controls.set_rate(rate);
+        self.lines = std::array::from_fn(|_| FractionalDelay::new((rate * 0.022) as usize + 4));
+        self.reset();
     }
     fn process(&mut self, ctx: &mut ProcessContext<'_>) {
         self.controls.events(ctx.parameter_events);

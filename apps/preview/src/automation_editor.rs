@@ -8,7 +8,14 @@ impl Preview {
     pub fn automation_editor(&self, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
         let site = self.automation_site().cloned();
-        let lane_id = self.automation_lane().map(|lane| &lane.id);
+        let lane = self.automation_lane();
+        let lane_id = lane.map(|lane| &lane.id);
+        let discrete = self
+            .project
+            .as_ref()
+            .zip(lane)
+            .and_then(|(p, l)| crate::automation_discrete::resolve(p, l));
+        let discrete_steps = discrete.as_ref().map(|d| d.steps());
         let state = &self.document.automation;
         let mut tools = t.tool_group();
         for (id, glyph, label, tool) in [
@@ -31,14 +38,18 @@ impl Preview {
         }
         tools = tools
             .child(div().mx_1().w(px(1.)).h(px(16.)).bg(rgb(t.border)))
-            .child(
+            .child(if discrete.is_some() {
+                t.ghost("curve-interpolation", "Step")
+                    .cursor_default()
+                    .text_color(rgb(t.muted))
+            } else {
                 t.ghost("curve-interpolation", state.interpolation.label())
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.document.automation.interpolation =
                             this.document.automation.interpolation.next();
                         cx.notify();
-                    })),
-            )
+                    }))
+            })
             .child(
                 t.ghost("curve-snap", state.snap.label())
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -95,6 +106,7 @@ impl Preview {
                             compiled.as_deref(),
                             &handles,
                             gesture.as_ref(),
+                            discrete_steps,
                             window,
                             cx,
                         );
@@ -163,7 +175,10 @@ impl Preview {
                     .text_size(px(10.))
                     .text_color(rgb(t.muted))
                     .child(format!("{offset:.2} beats"))
-                    .child("Value")
+                    .child(discrete.as_ref().map_or_else(
+                        || "Value".into(),
+                        |d| format!("Discrete · {} states", d.steps()),
+                    ))
                     .child(format!("{:.2} beats", offset + beats)),
             )
             .child(
@@ -173,7 +188,24 @@ impl Preview {
                     .flex()
                     .px_3()
                     .pb_3()
-                    .child(
+                    .child(if let Some(scale) = &discrete {
+                        div()
+                            .w(px(68.))
+                            .pr_1()
+                            .flex_shrink_0()
+                            .overflow_hidden()
+                            .flex()
+                            .flex_col()
+                            .justify_between()
+                            .text_size(px(9.))
+                            .text_color(rgb(t.muted))
+                            .children(
+                                scale
+                                    .axis_labels(7)
+                                    .into_iter()
+                                    .map(|label| div().truncate().child(label)),
+                            )
+                    } else {
                         div()
                             .w(px(30.))
                             .flex_shrink_0()
@@ -184,8 +216,8 @@ impl Preview {
                             .text_color(rgb(t.muted))
                             .child("1.00")
                             .child("0.50")
-                            .child("0.00"),
-                    )
+                            .child("0.00")
+                    })
                     .child(canvas),
             )
             .when(self.document.show_code, |d| {

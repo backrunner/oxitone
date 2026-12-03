@@ -182,7 +182,13 @@ fn transient_shaper_respects_silent_and_hot_external_sidechain() {
 fn maximizer_and_exciter_handle_oversized_blocks_beyond_max_block_size() {
     for (id, params) in [
         ("oxitone.maximizer", &[("character", 0.6)][..]),
-        ("oxitone.exciter", &[("amount", 0.8), ("driveDb", 12.)][..]),
+        (
+            "oxitone.exciter",
+            &[("highAmount", 0.8), ("highDriveDb", 12.)][..],
+        ),
+        ("oxitone.tape", &[("headBumpDb", 3.), ("hfComp", 0.5)][..]),
+        ("oxitone.warmth", &[("driveDb", 9.)][..]),
+        ("oxitone.bass-enhancer", &[("harmonics", 0.7)][..]),
     ] {
         let plugin = oxitone_mixer::builtin_effect_plugins()
             .into_iter()
@@ -246,7 +252,13 @@ fn exciter_adds_high_harmonics_without_mud_or_noise_floor() {
     let bass = sine(300., 0.4, 24000);
     let mut ex = configured(
         "oxitone.exciter",
-        &[("frequencyHz", 2500.), ("driveDb", 24.), ("amount", 0.7)],
+        &[
+            ("highHz", 2500.),
+            ("lowAmount", 0.),
+            ("midAmount", 0.),
+            ("highDriveDb", 24.),
+            ("highAmount", 0.7),
+        ],
     );
     let bass_out = render(ex.as_mut(), &bass, &bass, 128);
     assert!(amplitude(&bass_out[0][12000..], 900.) < 0.005);

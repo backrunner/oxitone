@@ -119,6 +119,9 @@ impl EqInstance {
 
     /// Allocation-free `bandN.field` parsing (audio-thread safe).
     fn set_parameter(&mut self, id: &str, value: f64) {
+        if !value.is_finite() {
+            return;
+        }
         let Some(rest) = id.strip_prefix("band") else {
             return;
         };
@@ -145,8 +148,14 @@ impl EqInstance {
 }
 
 impl PluginInstance for EqInstance {
-    fn prepare(&mut self, sample_rate: f64, max_block_size: u32) {
-        *self = EqInstance::new(sample_rate, max_block_size);
+    fn prepare(&mut self, sample_rate: f64, _max_block_size: u32) {
+        self.sample_rate = sample_rate;
+        for (band, kind) in self.bands.iter_mut().zip(KINDS) {
+            band.gain_smooth = OnePoleSmoother::new(sample_rate, 20.0);
+            band.gain_smooth.snap(band.gain_db as f32);
+            band.redesign(kind, sample_rate);
+        }
+        self.reset();
     }
 
     fn process(&mut self, ctx: &mut ProcessContext<'_>) {

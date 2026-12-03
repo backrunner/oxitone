@@ -9,10 +9,7 @@ pub fn build(p: &Input<'_>) -> Vec<Plot> {
     let mut plot = Plot::new(
         if bands {
             "Band dynamics"
-        } else if matches!(
-            p.id(),
-            "oxitone.limit" | "oxitone.limiter" | "oxitone.maximizer"
-        ) {
+        } else if matches!(p.id(), "oxitone.limiter" | "oxitone.maximizer") {
             "Ceiling target"
         } else {
             "Transfer"
@@ -89,7 +86,7 @@ pub fn transfer(p: &Input<'_>, input: f64, band: usize) -> f64 {
                     0.
                 }
         }
-        "oxitone.limit" | "oxitone.limiter" => {
+        "oxitone.limiter" => {
             // Static envelope target; excludes oversampling and reconstruction reserve.
             (input + p.v("inputDb")).min(p.v("ceilingDb"))
         }
@@ -137,6 +134,9 @@ pub fn transfer(p: &Input<'_>, input: f64, band: usize) -> f64 {
     }
 }
 fn timing(p: &Input<'_>) -> Plot {
+    if matches!(p.id(), "oxitone.compressor" | "oxitone.limiter") && p.v("lfoDepth") > 0.0 {
+        return lfo_timing(p);
+    }
     let attack = p.v("attackMs");
     let release = p.v("releaseMs").max(1.);
     let hold = p.v("holdMs");
@@ -235,4 +235,36 @@ fn transient_plots(p: &Input<'_>) -> Vec<Plot> {
     gain.y = vec![(0., "+24 dB".into()), (0.5, "0".into()), (1., "−24".into())];
     gain.curve("Delta", 0, |x| (24. - delta_db_at(x * total_ms)) / 48.);
     vec![contour, gain]
+}
+fn lfo_timing(p: &Input<'_>) -> Plot {
+    let seconds = crate::plugin_time_plot::active_parameter(p.details, "rateSeconds");
+    let period = p.v(if seconds { "rateSeconds" } else { "rateBeats" });
+    let unit = if seconds { "s" } else { "beats" };
+    let depth = p.v("lfoDepth");
+    let shape = p.v("lfoShape").round() as u8;
+    let lfo_phase = p.v("lfoPhase");
+    let mut plot = Plot::new(
+        "Periodic LFO duck",
+        format!(
+            "{period:.2} {unit} cycle · depth {:.0}% · phase {:.2}",
+            depth * 100.,
+            lfo_phase
+        ),
+    );
+    plot.x = (0..=4)
+        .map(|i| {
+            (
+                i as f32 / 4.,
+                format!("{:.2} {unit}", period * i as f64 / 4.),
+            )
+        })
+        .collect();
+    plot.y = vec![(0., "1.0".into()), (0.5, "0.5".into()), (1., "0.0".into())];
+    plot.curve("LFO Gain", 0, |x| {
+        let phase = (x + lfo_phase).rem_euclid(1.0);
+        let wave = oxitone_mixer::lfo_wave(shape, phase);
+        let gain = 1.0 - depth * (1.0 - wave);
+        1.0 - gain
+    });
+    plot
 }

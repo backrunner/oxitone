@@ -14,5 +14,6 @@ pub mod pdc;
 
 pub use bus::{ChannelInput, MixerEngine};
 pub use effects::builtin_effect_plugins;
+pub use effects::lfo_duck::lfo_wave;
 pub use meter::{BusMeter, TruePeakMeter};
 pub use pdc::{plan_pdc, DelayLine, PdcPlan};

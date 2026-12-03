@@ -101,6 +101,116 @@ fn instrument_details_merge_source_defaults_and_scoped_automation() {
 }
 
 #[test]
+fn typed_instance_automation_and_discrete_scales_resolve_for_binary_and_enum_params() {
+    let mut engine = crate::tests::engine();
+    let mut snapshot = engine.current.as_ref().unwrap().snapshot.clone();
+    snapshot.protocol_version = "1.2".into();
+    let mut ps: EffectRef = serde_json::from_value(
+        json!({"pluginId":"oxitone.pitch-shifter", "pluginVersion":"1.0.0", "parameters":{}}),
+    )
+    .unwrap();
+    ps.instance_id = Some("ins_ps".into());
+    let mut iso: EffectRef = serde_json::from_value(
+        json!({"pluginId":"oxitone.isolator", "pluginVersion":"1.0.0", "parameters":{}}),
+    )
+    .unwrap();
+    iso.instance_id = Some("ins_iso".into());
+    snapshot.channels[0].effect_chain = vec![ps, iso];
+    snapshot.automation.push(
+        serde_json::from_value(json!({
+            "id": "auto_ps_mode",
+            "target": {"entityId": "ins_ps", "parameterId": "mode", "scope": "plugin"},
+            "source": {"kind": "constant", "value": 0.5}
+        }))
+        .unwrap(),
+    );
+    snapshot.automation.push(
+        serde_json::from_value(json!({
+            "id": "auto_iso_kill",
+            "target": {"entityId": "ins_iso", "parameterId": "lowKill", "scope": "plugin"},
+            "source": {"kind": "constant", "value": 1.0}
+        }))
+        .unwrap(),
+    );
+    snapshot.automation.push(
+        serde_json::from_value(json!({
+            "id": "auto_iso_bypass",
+            "target": {"entityId": "ins_iso", "parameterId": "bypass", "scope": "effectHost"},
+            "source": {"kind": "constant", "value": 1.0}
+        }))
+        .unwrap(),
+    );
+    accept(&mut engine, snapshot);
+    let project = engine.current.as_ref().unwrap();
+    let ps_detail = resolve(
+        project,
+        &DetailTarget::ChannelInsert(project.snapshot.channels[0].id.clone(), 0),
+    )
+    .unwrap();
+    let mode_p = ps_detail
+        .parameters
+        .iter()
+        .find(|p| !p.host && p.spec.id == "mode")
+        .unwrap();
+    assert_eq!(mode_p.automation, ["auto_ps_mode"]);
+
+    let iso_detail = resolve(
+        project,
+        &DetailTarget::ChannelInsert(project.snapshot.channels[0].id.clone(), 1),
+    )
+    .unwrap();
+    assert_eq!(
+        iso_detail
+            .parameters
+            .iter()
+            .find(|p| !p.host && p.spec.id == "lowKill")
+            .unwrap()
+            .automation,
+        ["auto_iso_kill"]
+    );
+    assert_eq!(
+        iso_detail
+            .parameters
+            .iter()
+            .find(|p| p.host && p.spec.id == "bypass")
+            .unwrap()
+            .automation,
+        ["auto_iso_bypass"]
+    );
+
+    let mode_lane = project
+        .snapshot
+        .automation
+        .iter()
+        .find(|l| l.id == "auto_ps_mode")
+        .unwrap();
+    let mode_scale = crate::automation_discrete::resolve(project, mode_lane).unwrap();
+    assert_eq!(mode_scale.labels, ["Pitch", "Tune Hz", "Shift Hz"]);
+    assert_eq!(mode_scale.snap(0.4), 0.5);
+    assert_eq!(mode_scale.snap(0.9), 1.0);
+
+    let kill_lane = project
+        .snapshot
+        .automation
+        .iter()
+        .find(|l| l.id == "auto_iso_kill")
+        .unwrap();
+    let kill_scale = crate::automation_discrete::resolve(project, kill_lane).unwrap();
+    assert_eq!(kill_scale.labels, ["Off", "On"]);
+    assert_eq!(kill_scale.snap(0.2), 0.0);
+    assert_eq!(kill_scale.snap(0.6), 1.0);
+
+    let bypass_lane = project
+        .snapshot
+        .automation
+        .iter()
+        .find(|l| l.id == "auto_iso_bypass")
+        .unwrap();
+    let bypass_scale = crate::automation_discrete::resolve(project, bypass_lane).unwrap();
+    assert_eq!(bypass_scale.labels, ["Enabled", "Bypassed"]);
+}
+
+#[test]
 fn repeated_effects_and_master_inserts_have_distinct_addresses_and_host_values() {
     let mut engine = crate::tests::engine();
     let mut snapshot = engine.current.as_ref().unwrap().snapshot.clone();
@@ -279,4 +389,11 @@ fn vst3_details_use_persisted_values_and_the_plugin_name() {
         resolve(&project, &target).unwrap().parameters[0].spec.id,
         "7"
     );
+    let wide = crate::automation_discrete::DiscreteScale {
+        labels: (1..=64).map(|n| n.to_string()).collect(),
+    };
+    let thinned = wide.axis_labels(7);
+    assert_eq!(thinned.len(), 7);
+    assert_eq!(thinned.first().map(String::as_str), Some("64"));
+    assert_eq!(thinned.last().map(String::as_str), Some("1"));
 }

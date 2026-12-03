@@ -3,6 +3,40 @@ use crate::plugin_layout::{Choice, Control};
 use oxitone_core::wire::ParameterUnit;
 use oxitone_graph::PluginDescriptor;
 
+pub fn choice_labels(plugin_id: &str, id: &str) -> &'static [&'static str] {
+    match (plugin_id, id) {
+        ("oxitone.filter", "mode") => &["Low pass", "High pass", "Band pass", "Notch", "All pass"],
+        ("oxitone.filter", "slope") => &["12 dB/oct", "24 dB/oct"],
+        ("oxitone.nonlinear-filter", "mode") => &["Low pass", "High pass", "Band pass", "Notch"],
+        ("oxitone.distortion", "mode") => &["Soft", "Hard", "Fold", "Asymmetric"],
+        ("oxitone.clipper", "mode") => &["Hard", "Soft"],
+        ("oxitone.saturator", "curve") => &["Tanh", "Cubic"],
+        ("oxitone.saturator", "oversample") => &["2×", "4×"],
+        ("oxitone.compressor", "detector") => &["Peak", "RMS"],
+        ("oxitone.compressor" | "oxitone.limiter", "lfoShape") => {
+            &["Pump", "Sine", "Triangle", "Square"]
+        }
+        ("oxitone.phaser", "stages") => &["4 stages", "8 stages"],
+        ("oxitone.balance", "channelMode") => {
+            &["Stereo", "Swap L/R", "Left only", "Right only", "Side only"]
+        }
+        ("oxitone.de-esser", "mode") => &["Split band", "Wideband"],
+        ("oxitone.auto-pan", "shape") => &["Sine", "Triangle", "Ramp", "Square"],
+        ("oxitone.tape", "speed") => &["15 ips", "30 ips"],
+        ("oxitone.chorus", "voices") => &["Dual", "Ensemble"],
+        ("oxitone.bitcrush", "mode") => &["Round", "Fold"],
+        ("oxitone.gate", "flip") => &["Gate", "Duck"],
+        ("oxitone.pitch-shifter", "mode") => &["Pitch", "Tune Hz", "Shift Hz"],
+        ("oxitone.spectral-balancer", "profile") => &["Neutral", "Warm", "Bright"],
+        ("oxitone.spectral-balancer", "mode") => &["Tame peaks", "Balance"],
+        ("oxitone.warmth", "character") => &["Triode", "Transformer", "Velvet"],
+        ("oxitone.sampler" | "oxitone.multisampler", "loop") => &["Off", "Forward"],
+        (_, "polarity") => &["Normal", "Inverted"],
+        (_, "bypass") => &["Enabled", "Bypassed"],
+        _ => &[],
+    }
+}
+
 pub fn control(descriptor: &PluginDescriptor, id: &str) -> Control {
     let spec = descriptor
         .parameters
@@ -17,6 +51,10 @@ pub fn control(descriptor: &PluginDescriptor, id: &str) -> Control {
         "rootKey" => "Root note",
         "velocitySensitivity" => "Velocity",
         "sidechainHighpassHz" => "High pass",
+        "sidechainGainDb" => "Sidechain gain",
+        "lfoDepth" => "Depth",
+        "lfoPhase" => "Phase",
+        "lfoShape" => "Shape",
         "upwardDb" => "Upward gain",
         "downwardRatio" => "Ratio",
         "upperThresholdDb" => "Upper",
@@ -32,28 +70,12 @@ pub fn control(descriptor: &PluginDescriptor, id: &str) -> Control {
         "amp.release" => "Release",
         id if id.starts_with("band") && id.ends_with("freqHz") => "Frequency",
         id if id.starts_with("band") && id.ends_with("gainDb") => "Gain",
+        id if id.starts_with("band") && id.ends_with("dynDb") => "Dynamic",
+        id if id.starts_with("band") && id.ends_with("thresholdDb") => "Threshold",
         id if id.starts_with("band") && id.ends_with(".q") => "Q",
         _ => spec.label.split(" (").next().unwrap_or(&spec.label),
     };
-    let labels: &[&str] = match (descriptor.plugin_id.as_str(), id) {
-        ("oxitone.filter", "mode") => &["Low pass", "High pass", "Band pass", "Notch", "All pass"],
-        ("oxitone.filter", "slope") => &["12 dB/oct", "24 dB/oct"],
-        ("oxitone.nonlinear-filter", "mode") => &["Low pass", "High pass", "Band pass", "Notch"],
-        ("oxitone.distortion", "mode") => &["Soft", "Hard", "Fold", "Asymmetric"],
-        ("oxitone.clipper", "mode") => &["Hard", "Soft"],
-        ("oxitone.saturator", "curve") => &["Tanh", "Cubic"],
-        ("oxitone.saturator", "oversample") => &["2×", "4×"],
-        ("oxitone.compressor", "detector") => &["Peak", "RMS"],
-        ("oxitone.phaser", "stages") => &["4 stages", "8 stages"],
-        ("oxitone.balance", "channelMode") => {
-            &["Stereo", "Swap L/R", "Left only", "Right only", "Side only"]
-        }
-        ("oxitone.de-esser", "mode") => &["Split band", "Wideband"],
-        ("oxitone.auto-pan", "shape") => &["Sine", "Triangle", "Ramp", "Square"],
-        ("oxitone.sampler", "loop") => &["Off", "Forward"],
-        (_, "polarity") => &["Normal", "Inverted"],
-        _ => &[],
-    };
+    let labels = choice_labels(descriptor.plugin_id.as_str(), id);
     if !labels.is_empty() {
         return Control::Choice {
             parameter: id.into(),

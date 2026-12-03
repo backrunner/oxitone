@@ -180,6 +180,9 @@ pub fn plugin_name(id: &str) -> String {
     if id == "oxitone.de-esser" {
         return "De-Esser".into();
     }
+    if id == "oxitone.dynamic-eq" {
+        return "Dynamic EQ".into();
+    }
     id.rsplit('.')
         .next()
         .unwrap_or(id)

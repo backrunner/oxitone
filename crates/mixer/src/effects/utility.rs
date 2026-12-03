@@ -81,6 +81,9 @@ impl UtilityInstance {
     }
 
     fn set_parameter(&mut self, id: &str, value: f64) {
+        if !value.is_finite() {
+            return;
+        }
         match id {
             "gainDb" => {
                 self.gain_db = value.clamp(-24.0, 24.0);
@@ -99,7 +102,9 @@ impl UtilityInstance {
 
 impl PluginInstance for UtilityInstance {
     fn prepare(&mut self, sample_rate: f64, _max_block_size: u32) {
-        *self = UtilityInstance::new(sample_rate);
+        self.gain_smooth = OnePoleSmoother::new(sample_rate, 20.0);
+        self.width_smooth = OnePoleSmoother::new(sample_rate, 20.0);
+        self.reset();
     }
 
     fn process(&mut self, ctx: &mut ProcessContext<'_>) {

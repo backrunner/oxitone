@@ -35,50 +35,69 @@ struct Instance {
     rate: f64,
     controls: [Controls<5>; 2],
     os: [Oversampler2x; 2],
+    max_block: usize,
     state: [[f64; 2]; 2],
 }
 impl Instance {
     fn new(rate: f64, block: u32) -> Self {
+        let max_block = (block as usize).max(1);
         Self {
             rate,
             controls: std::array::from_fn(|_| Controls::new(&TABLE, rate * 2.)),
-            os: std::array::from_fn(|_| Oversampler2x::new(block as usize)),
+            os: std::array::from_fn(|_| Oversampler2x::new(max_block)),
+            max_block,
             state: [[0.; 2]; 2],
         }
     }
 }
 impl PluginInstance for Instance {
     fn prepare(&mut self, rate: f64, block: u32) {
-        *self = Self::new(rate, block);
+        let max_block = (block as usize).max(1);
+        self.rate = rate;
+        for c in &mut self.controls {
+            c.set_rate(rate * 2.);
+        }
+        self.os = std::array::from_fn(|_| Oversampler2x::new(max_block));
+        self.max_block = max_block;
+        self.reset();
     }
     fn process(&mut self, ctx: &mut ProcessContext<'_>) {
+        let rate = self.rate * 2.;
         for ch in 0..2 {
             let controls = &mut self.controls[ch];
             controls.events(ctx.parameter_events);
             let state = &mut self.state[ch];
-            let rate = self.rate * 2.;
-            let output =
-                self.os[ch].process_roundtrip(&ctx.inputs[ch][..ctx.frames], &mut |band| {
-                    for x in band {
-                        let v = controls.next();
-                        let g = (std::f64::consts::PI * v[1].min(rate * 0.225) / rate).tan();
-                        let k = 2. - 1.94 * v[2];
-                        let input = (*x as f64 * 10f64.powf(v[3] / 20.)).tanh();
-                        let b = (state[0] + g * (input - state[1])) / (1. + g * (g + k));
-                        let l = state[1] + g * b;
-                        state[0] = (2. * b - state[0]).tanh();
-                        state[1] = (2. * l - state[1]).tanh();
-                        let h = input - k * b - l;
-                        let y = match v[0] as u8 {
-                            1 => h,
-                            2 => b,
-                            3 => h + l,
-                            _ => l,
-                        };
-                        *x = (y * 10f64.powf(v[4] / 20.)) as f32;
-                    }
-                });
-            ctx.outputs[ch][..ctx.frames].copy_from_slice(output);
+            let mut offset = 0;
+            while offset < ctx.frames {
+                let chunk = (ctx.frames - offset).min(self.max_block);
+                let output = self.os[ch].process_roundtrip(
+                    &ctx.inputs[ch][offset..offset + chunk],
+                    &mut |band| {
+                        for x in band {
+                            let v = controls.next();
+                            let g = (std::f64::consts::PI * v[1].min(rate * 0.225) / rate).tan();
+                            let k = 2. - 1.94 * v[2];
+                            let input = (*x as f64 * 10f64.powf(v[3] / 20.)).tanh();
+                            let b = (state[0] + g * (input - state[1])) / (1. + g * (g + k));
+                            let l = state[1] + g * b;
+                            let s0 = (2. * b - state[0]).tanh();
+                            let s1 = (2. * l - state[1]).tanh();
+                            state[0] = if s0.abs() < 1e-20 { 0. } else { s0 };
+                            state[1] = if s1.abs() < 1e-20 { 0. } else { s1 };
+                            let h = input - k * b - l;
+                            let y = match v[0] as u8 {
+                                1 => h,
+                                2 => b,
+                                3 => h + l,
+                                _ => l,
+                            };
+                            *x = (y * 10f64.powf(v[4] / 20.)) as f32;
+                        }
+                    },
+                );
+                ctx.outputs[ch][offset..offset + chunk].copy_from_slice(output);
+                offset += chunk;
+            }
         }
     }
     fn reset(&mut self) {

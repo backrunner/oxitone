@@ -157,8 +157,13 @@ impl ChannelNode {
                 for n in 0..frames {
                     let smoothed = insert.mix.next_sample();
                     let mix = if insert.bypass { 0.0 } else { smoothed };
-                    self.dry_l[n] = insert.delayed_l[n] * (1.0 - mix) + self.wet_l[n] * mix;
-                    self.dry_r[n] = insert.delayed_r[n] * (1.0 - mix) + self.wet_r[n] * mix;
+                    if mix <= 0.0 {
+                        self.dry_l[n] = insert.delayed_l[n];
+                        self.dry_r[n] = insert.delayed_r[n];
+                    } else {
+                        self.dry_l[n] = insert.delayed_l[n] * (1.0 - mix) + self.wet_l[n] * mix;
+                        self.dry_r[n] = insert.delayed_r[n] * (1.0 - mix) + self.wet_r[n] * mix;
+                    }
                 }
             }
         }

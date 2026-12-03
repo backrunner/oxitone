@@ -57,7 +57,12 @@ impl Instance {
 }
 impl PluginInstance for Instance {
     fn prepare(&mut self, rate: f64, _: u32) {
-        *self = Self::new(rate);
+        self.rate = rate;
+        self.controls.set_rate(rate);
+        self.split = std::array::from_fn(|_| {
+            Crossover::new(rate, self.controls.target[4], self.controls.target[5])
+        });
+        self.reset();
     }
     fn process(&mut self, ctx: &mut ProcessContext<'_>) {
         self.controls.events(ctx.parameter_events);
@@ -100,6 +105,9 @@ impl PluginInstance for Instance {
                         } else {
                             release
                         };
+                if !self.gain_db[b].is_finite() || self.gain_db[b].abs() < 1e-12 {
+                    self.gain_db[b] = 0.;
+                }
                 gain[b] = super::db_to_linear((self.gain_db[b] + v[6 + b]) * v[0] + v[9]);
             }
             for ch in 0..2 {

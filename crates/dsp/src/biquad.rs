@@ -232,7 +232,11 @@ pub fn process_stereo_f64(
 
 #[inline]
 fn flush_small(x: f64) -> f64 {
-    flush_denormal_f64(if x.abs() < 1e-20 { 0.0 } else { x })
+    flush_denormal_f64(if !x.is_finite() || x.abs() < 1e-20 {
+        0.0
+    } else {
+        x
+    })
 }
 
 #[cfg(test)]

@@ -145,9 +145,9 @@ target/examples/full-songs/drums.json 24 80`。每个零基 bar seek 后预热 1
   使用工程自身 sample rate/block size，包含 DSP/automation/PDC，排除文件写入与
   compile；callback、CPU utilization、xrun 未测，不代替设备或 render-ahead 验收。
 
-- `effects/electronic`: 32 种内置中的电子制作/动态效果，48 kHz/stereo/128 frames，
+- `effects/electronic`: 40 种内置中的电子制作/动态/母带效果，48 kHz/stereo/128 frames，
   continuous tone 与反复衰减语料；Criterion 测平均 DSP 成本。
-  `cargo run --release -p oxitone-bench --bin effects-profile` 另测全部 32 种效果及
+  `cargo run --release -p oxitone-bench --bin effects-profile` 另测全部 40 种效果及
   262144-frame stereo IR：128 blocks 预热、3000 blocks 计时，包含 256-frame FFT
   分区的计算峰值，报告 process p95/p99/max。它是离线逐插件耗时，callback/设备/
   CPU utilization/xrun 未测记 null；不能替代整图或实时 callback 验收。

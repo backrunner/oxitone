@@ -133,6 +133,8 @@ export type {
   Vst3EditPosition,
   Vst3ParameterEdit,
   ProjectEdit,
+  ParameterAutomationEdit,
+  ParameterAutomationTarget,
   ProjectAudioImport,
   GeneratedAudioImport,
   GeneratedSampleDescriptor,

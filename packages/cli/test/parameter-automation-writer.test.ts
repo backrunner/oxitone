@@ -84,3 +84,102 @@ export default project;
     await rm(root, { recursive: true, force: true });
   }
 });
+
+it("emits strict-typecheckable source for instrument, plugin, host bypass, dotted, and step clips", async () => {
+  const root = await mkdtemp(join(tmpdir(), "oxi-univ-automation-"));
+  try {
+    await mkdir(join(root, "node_modules/@oxitone"), { recursive: true });
+    await symlink(
+      fileURLToPath(new URL("../../core", import.meta.url)),
+      join(root, "node_modules/@oxitone/core"),
+      "dir",
+    );
+    const entry = join(root, "song.ts");
+    let text = `import { Project, effect } from '@oxitone/core';
+const project = new Project({ seed: 7 });
+project.addChannel({ effectChain: [effect("pitchShifter", { mode: 0 })] });
+export default project;
+`;
+    await writeFile(entry, text);
+    const ownership = await SourceOwnership.open([root], [entry]);
+    const evaluate = (src: string) =>
+      evaluateSourceProject(entry, new Map([[entry, src]]), ownership, new AbortController().signal);
+    let before = await evaluate(text);
+    const ch = before.frame.snapshot.channels[0]!;
+    const chIdx = before.arrangementOrder.channels.indexOf(ch.id);
+    const edits = [
+      {
+        target: { kind: "instrument" as const, index: chIdx, pluginId: ch.instrument.pluginId, pluginVersion: "1.0.0" },
+        scope: "plugin" as const,
+        parameter: "oscA.wavetable",
+        value: 0.5,
+        interpolation: "step" as const,
+        startBeat: 0,
+        durationBeats: 8,
+        trackName: "Wavetable oscA",
+      },
+      {
+        target: {
+          kind: "channelInsert" as const,
+          index: chIdx,
+          slot: 0,
+          pluginId: "oxitone.pitch-shifter",
+          pluginVersion: "1.0.0",
+        },
+        scope: "plugin" as const,
+        parameter: "mode",
+        value: 0.5,
+        interpolation: "step" as const,
+        startBeat: 0,
+        durationBeats: 8,
+        trackName: "Pitch mode",
+      },
+      {
+        target: {
+          kind: "channelInsert" as const,
+          index: chIdx,
+          slot: 0,
+          pluginId: "oxitone.pitch-shifter",
+          pluginVersion: "1.0.0",
+        },
+        scope: "effectHost" as const,
+        parameter: "bypass",
+        value: 0,
+        interpolation: "step" as const,
+        startBeat: 0,
+        durationBeats: 8,
+        trackName: "Pitch bypass",
+      },
+    ];
+    for (const edit of edits) {
+      const candidate = writeParameterAutomation(before, new Map([[entry, text]]), edit);
+      text = candidate.files.get(entry)!;
+      const after = await evaluate(text);
+      assertArrangement(before.frame.snapshot, candidate.expected, after);
+      before = after;
+    }
+    const options: ts.CompilerOptions = {
+      strict: true,
+      noUncheckedIndexedAccess: true,
+      noEmit: true,
+      skipLibCheck: true,
+      target: ts.ScriptTarget.ESNext,
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      types: [],
+    };
+    const host = ts.createCompilerHost(options);
+    const getSourceFile = host.getSourceFile.bind(host);
+    host.getSourceFile = (path, language, onError, create) =>
+      path === entry ? ts.createSourceFile(path, text, language, true) : getSourceFile(path, language, onError, create);
+    const program = ts.createProgram([entry], options, host);
+    expect(
+      ts
+        .getPreEmitDiagnostics(program)
+        .filter((d) => d.file?.fileName === entry)
+        .map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n")),
+    ).toEqual([]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

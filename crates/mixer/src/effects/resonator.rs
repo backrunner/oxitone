@@ -49,7 +49,9 @@ impl Instance {
 }
 impl PluginInstance for Instance {
     fn prepare(&mut self, rate: f64, _: u32) {
-        *self = Self::new(rate);
+        self.rate = rate;
+        self.controls.set_rate(rate);
+        self.reset();
     }
     fn process(&mut self, ctx: &mut ProcessContext<'_>) {
         self.controls.events(ctx.parameter_events);

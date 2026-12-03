@@ -231,13 +231,14 @@ Mixer 总是包含不可删除的 `Master`。MixerChannel 有输入布局、inse
 - `ratio` 是线性振幅系数，panning 使用 equal-power law。Level automation 在 fader 前后按 send 的 pre/post 语义生效。
 - Solo 是监听策略，不改变导出图；导出时默认忽略 solo，除非 render options 显式 `respectSolo: true`。
 
-Phase 1 内置效果器：`EQ`（至少 4 biquad bands）、`Limit`、`Clipper`、`Filter`、`Phaser`、`Reverb`、`Compressor`（必须支持 sidechain detector 输入）、`Delay`（beat-synced time、feedback、feedback 路径 filter）、`Gate`、`Chorus`、`Saturator`、`Utility`（gain/width/polarity/mono）。每个效果器共享标准 parameter/tail/bypass contract；效果器可以声明 sidechain 输入。
+Phase 1 内置效果器：`EQ`（至少 4 biquad bands）、`Limiter`（4x lookahead 限制器，支持外部 sidechain detector 与周期 LFO 闪避）、`Clipper`、`Filter`、`Phaser`、`Reverb`、`Compressor`（支持 sidechain detector 输入与周期 LFO 闪避）、`Delay`（beat-synced time、feedback、feedback 路径 filter）、`Gate`、`Chorus`、`Saturator`、`Utility`（gain/width/polarity/mono）。每个效果器共享标准 parameter/tail/bypass contract；效果器可以声明 sidechain 输入。
 
 电子制作扩展在 `14-effects-production.md`：新增非线性滤波、Compactor、Multiband
-Dynamics、Resonator、频移、移调、Flanger、Convolver、Bitcrush、Tape、Spreader、
-4x mastering Limiter、Transient Shaper、Maximizer、Balance、De-Esser、Auto-Pan 与
-Exciter（共 32 个内置效果器，全部通过 `effect(kind, ...)` 暴露并在 DAW 目录可见）。
-Filter 新增 Notch/Allpass 模式与 12/24 dB/oct 斜率；Chorus 新增 `feedback` 与立体声 `width`。
+Dynamics、Resonator、频移、移调、Flanger、Convolver、Bitcrush、Tape（15/30 ips 母带磁带机）、Spreader、
+4x mastering Limiter、Transient Shaper、Maximizer、Balance、De-Esser、Auto-Pan、
+三段 Exciter、Stereo Imager、Dynamic EQ、Multiband Transient、Spectral Balancer、Bus Compressor、
+Warmth、Bass Enhancer、Bass Contour 与 Isolator（旧 `oxitone.limit` 已合并入 `oxitone.limiter`，共 40 个内置效果器，全部通过 `effect(kind, ...)` 暴露并在 DAW 目录可见）。
+Filter 新增 Notch/Allpass 模式与 12/24 dB/oct 斜率；Chorus 新增 Dual/Ensemble 声部、`feedback`、湿声高/低切与立体声 `width`；Bitcrush 新增 pre-drive、Round/Fold 模式与后置低通；Delay 新增 `stereoOffset`、反馈饱和与调制；Gate 新增检测器高/低切、Duck 反转与 SC 监听。
 总线无侧链路由时使用自身检测器；已连接的静音侧链仍是外部输入。
 Convolver 通过 EffectRef.resources.impulse 绑定工程 SampleRef，编译期解码/重采样和
 FFT 分区，IR 变化走完整换图。界面、API 与预设只使用自有的描述性名称。

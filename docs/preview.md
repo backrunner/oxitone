@@ -199,7 +199,10 @@ to open its panel, or press and drag it within the same chain to reorder it; one
 one undoable edit. The power light bypasses an insert. Drag its wet/dry knob up or down to
 set the mix (Shift for fine steps, double-click for 100%). Right-click the knob to reset it,
 **Create automation clip** (a new Track with a flat clip at the current value that opens in
-the Automation editor) or **Edit automation**; automated knobs are drawn in gold. Right-click
+the Automation editor) or **Edit automation**; automated knobs are drawn in gold. Any
+automatable instrument, effect, or host (`Bypass`/`Mix`) control inside a plugin panel
+supports the same right-click automation (and **+ Auto** / **+ Clip** in the Parameters tab),
+using stepped discrete curves and state labels for binary and multi-state enum controls. Right-click
 a slot, or use its ⌄ button, for Open editor, Replace…, Bypass, Move up/down and Remove.
 Strip slots offer the same gestures: each strip shows its instrument, an FX well and sends
 as separate areas, and long effect names wrap onto a second line instead of being cut.

@@ -26,11 +26,20 @@ fn benchmark(c: &mut Criterion) {
         "oxitone.de-esser",
         "oxitone.auto-pan",
         "oxitone.exciter",
+        "oxitone.stereo-imager",
+        "oxitone.dynamic-eq",
+        "oxitone.multiband-transient",
+        "oxitone.spectral-balancer",
+        "oxitone.bus-compressor",
+        "oxitone.warmth",
+        "oxitone.bass-enhancer",
+        "oxitone.bass-contour",
+        "oxitone.isolator",
+        "oxitone.chorus",
         "oxitone.compressor",
         "oxitone.gate",
         "oxitone.reverb",
         "oxitone.filter",
-        "oxitone.limit",
     ] {
         for signal in ["tone", "decay"] {
             let plugin = oxitone_mixer::builtin_effect_plugins()

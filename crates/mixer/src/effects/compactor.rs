@@ -48,13 +48,16 @@ impl Instance {
 }
 impl PluginInstance for Instance {
     fn prepare(&mut self, rate: f64, _: u32) {
-        *self = Self::new(rate);
+        self.rate = rate;
+        self.controls.set_rate(rate);
+        self.reset();
     }
     fn process(&mut self, ctx: &mut ProcessContext<'_>) {
         self.controls.events(ctx.parameter_events);
         for n in 0..ctx.frames {
             let v = self.controls.next();
-            let peak = ctx.inputs[0][n].abs().max(ctx.inputs[1][n].abs()) as f64;
+            let raw_peak = ctx.inputs[0][n].abs().max(ctx.inputs[1][n].abs()) as f64;
+            let peak = if raw_peak.is_finite() { raw_peak } else { 0. };
             let attack = (-1. / (v[2] * 0.001 * self.rate)).exp();
             let release = (-1. / (v[3] * 0.001 * self.rate)).exp();
             self.envelope = peak
@@ -77,6 +80,9 @@ impl PluginInstance for Instance {
                     } else {
                         release
                     };
+            if self.gain_db.abs() < 1e-12 {
+                self.gain_db = 0.;
+            }
             let gain = super::db_to_linear(self.gain_db + v[5]);
             for ch in 0..2 {
                 ctx.outputs[ch][n] = ctx.inputs[ch][n] * gain;

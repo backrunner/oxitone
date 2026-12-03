@@ -124,7 +124,16 @@ impl Instance {
 }
 impl PluginInstance for Instance {
     fn prepare(&mut self, rate: f64, _: u32) {
-        *self = Self::new(rate, self.resource.clone());
+        let impulse = self
+            .resource
+            .clone()
+            .unwrap_or_else(|| Arc::new(room(rate)));
+        self.rate = rate;
+        self.controls.set_rate(rate);
+        self.engines = std::array::from_fn(|ch| PartitionedConvolver::new(&impulse.channels[ch]));
+        self.predelay = std::array::from_fn(|_| FractionalDelay::new((rate * 0.201) as usize + 4));
+        self.impulse_frames = impulse.channels[0].len();
+        self.reset();
     }
     fn try_prepare(&mut self, rate: f64, block: u32) -> Result<(), OxitoneError> {
         if self
@@ -152,8 +161,11 @@ impl PluginInstance for Instance {
                 let x = ctx.inputs[ch][n];
                 active |= x.abs() > 1e-9;
                 let wet = self.engines[ch].next(x);
-                let delayed = if delay < 1. {
+                let delayed = if delay <= 0. {
                     wet
+                } else if delay < 1. {
+                    let frac = delay as f32;
+                    wet * (1. - frac) + self.predelay[ch].read(1.) * frac
                 } else {
                     self.predelay[ch].read(delay)
                 };

@@ -92,11 +92,8 @@ pub fn panel(details: &PluginDetails) -> Layout {
         }]
     };
     let count = descriptor.parameters.len();
-    let wide = pages.iter().any(|page| page.groups.len() > 1)
-        || matches!(
-            descriptor.plugin_id.as_str(),
-            "oxitone.limit" | "oxitone.limiter"
-        );
+    let wide =
+        pages.iter().any(|page| page.groups.len() > 1) || descriptor.plugin_id == "oxitone.limiter";
     Layout {
         ui_version: "1.0".into(),
         plugin_id: descriptor.plugin_id.clone(),
@@ -111,12 +108,19 @@ pub fn panel(details: &PluginDetails) -> Layout {
                 height: 720,
             }
         } else if bundled
-            && descriptor.plugin_id == "oxitone.eq"
+            && matches!(
+                descriptor.plugin_id.as_str(),
+                "oxitone.eq" | "oxitone.dynamic-eq"
+            )
             && descriptor.plugin_version == "1.0.0"
         {
             PanelSize {
                 width: 1120,
-                height: 640,
+                height: if descriptor.plugin_id == "oxitone.dynamic-eq" {
+                    740
+                } else {
+                    640
+                },
             }
         } else {
             PanelSize {

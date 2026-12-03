@@ -1,6 +1,6 @@
 use oxitone_graph::{HostContext, ParameterEvent, PluginInstance, ProcessContext};
 pub const RATE: f64 = 48000.;
-pub const NEW: [&str; 18] = [
+pub const NEW: [&str; 27] = [
     "oxitone.nonlinear-filter",
     "oxitone.compactor",
     "oxitone.multiband-dynamics",
@@ -19,6 +19,15 @@ pub const NEW: [&str; 18] = [
     "oxitone.de-esser",
     "oxitone.auto-pan",
     "oxitone.exciter",
+    "oxitone.stereo-imager",
+    "oxitone.dynamic-eq",
+    "oxitone.multiband-transient",
+    "oxitone.spectral-balancer",
+    "oxitone.bus-compressor",
+    "oxitone.warmth",
+    "oxitone.bass-enhancer",
+    "oxitone.bass-contour",
+    "oxitone.isolator",
 ];
 pub fn configured(id: &str, params: &[(&str, f64)]) -> Box<dyn PluginInstance> {
     let plugin = oxitone_mixer::builtin_effect_plugins()

@@ -8,7 +8,10 @@
 
 pub mod auto_pan;
 pub mod balance;
+pub mod bass_contour;
+pub mod bass_enhancer;
 pub mod bitcrush;
+pub mod bus_compressor;
 pub mod chorus;
 pub mod clipper;
 pub mod compactor;
@@ -19,6 +22,7 @@ mod crossover;
 pub mod de_esser;
 pub mod delay;
 pub mod distortion;
+pub mod dynamic_eq;
 pub mod eq;
 pub mod exciter;
 pub mod filter;
@@ -26,11 +30,13 @@ pub mod flanger;
 mod fractional;
 pub mod frequency_shifter;
 pub mod gate;
-pub mod limit;
+pub mod isolator;
+pub mod lfo_duck;
 pub mod limiter;
 pub mod maximizer;
 pub mod multiband;
 pub mod multiband_dynamics;
+pub mod multiband_transient;
 pub mod nonlinear_filter;
 pub mod oversample;
 mod peak_window;
@@ -39,10 +45,13 @@ pub mod pitch_shifter;
 pub mod resonator;
 pub mod reverb;
 pub mod saturator;
+pub mod spectral_balancer;
 pub mod spreader;
+pub mod stereo_imager;
 pub mod tape;
 pub mod transient_shaper;
 pub mod utility;
+pub mod warmth;
 mod wet_shape;
 
 use oxitone_core::wire::{
@@ -54,7 +63,6 @@ use oxitone_graph::{ChannelLayout, Plugin, PluginCapabilities, PluginDescriptor,
 pub fn builtin_effect_plugins() -> Vec<Box<dyn Plugin>> {
     vec![
         Box::new(eq::EqPlugin),
-        Box::new(limit::LimitPlugin),
         Box::new(clipper::ClipperPlugin),
         Box::new(filter::FilterPlugin),
         Box::new(phaser::PhaserPlugin),
@@ -85,6 +93,15 @@ pub fn builtin_effect_plugins() -> Vec<Box<dyn Plugin>> {
         Box::new(de_esser::DeEsserPlugin),
         Box::new(auto_pan::AutoPanPlugin),
         Box::new(exciter::ExciterPlugin),
+        Box::new(stereo_imager::StereoImagerPlugin),
+        Box::new(dynamic_eq::DynamicEqPlugin),
+        Box::new(multiband_transient::MultibandTransientPlugin),
+        Box::new(spectral_balancer::SpectralBalancerPlugin),
+        Box::new(bus_compressor::BusCompressorPlugin),
+        Box::new(warmth::WarmthPlugin),
+        Box::new(bass_enhancer::BassEnhancerPlugin),
+        Box::new(bass_contour::BassContourPlugin),
+        Box::new(isolator::IsolatorPlugin),
     ]
 }
 

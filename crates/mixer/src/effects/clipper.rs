@@ -1,7 +1,7 @@
 //! `oxitone.clipper` — hard/soft clipper with fixed 2x oversampling for
 //! alias suppression (03-audio-runtime-spec.md §数值精度). The oversampler
 //! always runs, so the reported latency (24 frames) is parameter
-//! independent. Drive is one-pole smoothed.
+//! independent. Drive and output gain are smoothed per sample.
 
 use std::sync::OnceLock;
 
@@ -75,10 +75,14 @@ struct ClipperInstance {
     out_smooth: OnePoleSmoother,
     os_left: Oversampler2x,
     os_right: Oversampler2x,
+    drive_buf: Vec<f32>,
+    out_buf: Vec<f32>,
+    max_block: usize,
 }
 
 impl ClipperInstance {
     fn new(sample_rate: f64, max_block_size: u32) -> Self {
+        let max_block = (max_block_size as usize).max(1);
         let mut gain_smooth = OnePoleSmoother::new(sample_rate, 20.0);
         gain_smooth.snap(db_to_linear(6.0));
         let mut out_smooth = OnePoleSmoother::new(sample_rate, 20.0);
@@ -89,12 +93,18 @@ impl ClipperInstance {
             output_db: 0.0,
             gain_smooth,
             out_smooth,
-            os_left: Oversampler2x::new(max_block_size as usize),
-            os_right: Oversampler2x::new(max_block_size as usize),
+            os_left: Oversampler2x::new(max_block),
+            os_right: Oversampler2x::new(max_block),
+            drive_buf: vec![db_to_linear(6.0); max_block],
+            out_buf: vec![1.0; max_block],
+            max_block,
         }
     }
 
     fn set_parameter(&mut self, id: &str, value: f64) {
+        if !value.is_finite() {
+            return;
+        }
         match id {
             "mode" => self.mode = value.round().clamp(0.0, 1.0) as u8,
             "driveDb" => {
@@ -114,14 +124,15 @@ impl ClipperInstance {
     fn process_channel(
         os: &mut Oversampler2x,
         buf: &mut [f32],
-        drive: f32,
-        out_gain: f32,
+        drives: &[f32],
+        outs: &[f32],
         mode: u8,
     ) {
         let frames = buf.len();
         let band = os.upsample(buf);
-        for x in band.iter_mut() {
-            *x = shape(*x * drive, mode) * out_gain;
+        for (i, x) in band.iter_mut().enumerate() {
+            let idx = i >> 1;
+            *x = shape(*x * drives[idx], mode) * outs[idx];
         }
         let down = os.downsample(frames);
         buf.copy_from_slice(down);
@@ -130,7 +141,15 @@ impl ClipperInstance {
 
 impl PluginInstance for ClipperInstance {
     fn prepare(&mut self, sample_rate: f64, max_block_size: u32) {
-        *self = ClipperInstance::new(sample_rate, max_block_size);
+        let max_block = (max_block_size as usize).max(1);
+        self.gain_smooth = OnePoleSmoother::new(sample_rate, 20.0);
+        self.out_smooth = OnePoleSmoother::new(sample_rate, 20.0);
+        self.os_left = Oversampler2x::new(max_block);
+        self.os_right = Oversampler2x::new(max_block);
+        self.drive_buf = vec![db_to_linear(self.drive_db); max_block];
+        self.out_buf = vec![db_to_linear(self.output_db); max_block];
+        self.max_block = max_block;
+        self.reset();
     }
 
     fn process(&mut self, ctx: &mut ProcessContext<'_>) {
@@ -140,29 +159,29 @@ impl PluginInstance for ClipperInstance {
         super::pass_inputs(ctx);
         let frames = ctx.frames;
         let (left, right) = ctx.outputs.split_at_mut(1);
-        // Smoothed gains are block-rate targets; the per-sample smoothing
-        // advances across the block and the block uses the end value. For a
-        // clipper the transient is inaudible relative to the shaper.
-        let mut drive = 0.0f32;
-        let mut out_gain = 0.0f32;
-        for _ in 0..frames {
-            drive = self.gain_smooth.next_sample();
-            out_gain = self.out_smooth.next_sample();
+        let mut offset = 0;
+        while offset < frames {
+            let chunk = (frames - offset).min(self.max_block);
+            for n in 0..chunk {
+                self.drive_buf[n] = self.gain_smooth.next_sample();
+                self.out_buf[n] = self.out_smooth.next_sample();
+            }
+            Self::process_channel(
+                &mut self.os_left,
+                &mut left[0][offset..offset + chunk],
+                &self.drive_buf[..chunk],
+                &self.out_buf[..chunk],
+                self.mode,
+            );
+            Self::process_channel(
+                &mut self.os_right,
+                &mut right[0][offset..offset + chunk],
+                &self.drive_buf[..chunk],
+                &self.out_buf[..chunk],
+                self.mode,
+            );
+            offset += chunk;
         }
-        Self::process_channel(
-            &mut self.os_left,
-            &mut left[0][..frames],
-            drive,
-            out_gain,
-            self.mode,
-        );
-        Self::process_channel(
-            &mut self.os_right,
-            &mut right[0][..frames],
-            drive,
-            out_gain,
-            self.mode,
-        );
     }
 
     fn reset(&mut self) {

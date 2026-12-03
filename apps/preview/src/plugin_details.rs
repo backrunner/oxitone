@@ -164,10 +164,9 @@ pub fn resolve(project: &ViewProject, target: &DetailTarget) -> Option<PluginDet
             )
         }
     };
+    let instance_id = source.get("instanceId").and_then(Value::as_str);
     let mut info = project.plugins.get(&(id.clone(), version.clone()))?.clone();
-    info.descriptor = info
-        .descriptor_for(source.get("instanceId").and_then(Value::as_str))
-        .clone();
+    info.descriptor = info.descriptor_for(instance_id).clone();
     let mut rows = Vec::new();
     if let Some((mix, bypass)) = host {
         for (kind, value) in [
@@ -179,6 +178,7 @@ pub fn resolve(project: &ViewProject, target: &DetailTarget) -> Option<PluginDet
             rows.push(parameter(
                 snapshot,
                 target.owner(),
+                instance_id,
                 spec,
                 value,
                 &path,
@@ -188,9 +188,12 @@ pub fn resolve(project: &ViewProject, target: &DetailTarget) -> Option<PluginDet
     }
     for spec in &info.descriptor.parameters {
         let path = target.parameter_path(&spec.id);
-        let mut row = parameter(
+        let legacy_shadowed = target.slot().is_none()
+            && find_parameter(BuiltinEntityKind::Channel, &spec.id).is_some();
+        let row = parameter(
             snapshot,
-            target.owner(),
+            if legacy_shadowed { "" } else { target.owner() },
+            instance_id,
             spec.clone(),
             parameters.get(&spec.id).copied().or_else(|| {
                 if !id.starts_with("vst3.") {
@@ -201,11 +204,6 @@ pub fn resolve(project: &ViewProject, target: &DetailTarget) -> Option<PluginDet
             &path,
             false,
         );
-        // Channel built-ins take precedence over identically named instrument parameters.
-        if target.slot().is_none() && find_parameter(BuiltinEntityKind::Channel, &spec.id).is_some()
-        {
-            row.automation.clear();
-        }
         rows.push(row);
     }
     let mut resources: Vec<_> = resources
@@ -236,15 +234,33 @@ pub fn resolve(project: &ViewProject, target: &DetailTarget) -> Option<PluginDet
 fn parameter(
     snapshot: &ProjectSnapshot,
     owner: &str,
+    instance: Option<&str>,
     spec: ParameterSpec,
     value: Option<f64>,
     path: &str,
     host: bool,
 ) -> ParameterDetail {
+    use oxitone_core::wire::ParameterScope;
     let automation = snapshot
         .automation
         .iter()
-        .filter(|lane| lane.target.entity_id == owner && lane.target.parameter_id == path)
+        .filter(|lane| {
+            let t = &lane.target;
+            let expected_scope = if host {
+                ParameterScope::EffectHost
+            } else {
+                ParameterScope::Plugin
+            };
+            let typed = instance.is_some()
+                && t.entity_id.as_str() == instance.unwrap()
+                && t.parameter_id == spec.id
+                && t.scope == Some(expected_scope);
+            let legacy = !owner.is_empty()
+                && t.scope.is_none()
+                && t.entity_id == owner
+                && t.parameter_id == path;
+            typed || legacy
+        })
         .map(|lane| lane.id.clone())
         .collect();
     ParameterDetail {

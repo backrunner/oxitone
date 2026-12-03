@@ -1,6 +1,11 @@
 import ts from "typescript";
 import type { Project } from "@oxitone/core";
-import { ErrorCode, OxitoneError, type AutomationRecordingTarget } from "@oxitone/protocol";
+import {
+  ErrorCode,
+  OxitoneError,
+  type AutomationRecordingTarget,
+  type ParameterAutomationTarget,
+} from "@oxitone/protocol";
 import type { ProjectEvaluation } from "../eval/project-evaluation.js";
 import { expressionAt, sourceHash, sourceProgram } from "../syntax/program.js";
 import { authoringImport, authoringTypeImport, mergeImportPatches } from "../syntax/imports.js";
@@ -14,7 +19,7 @@ export function recordingExpression(
   before: ProjectEvaluation,
   files: ReadonlyMap<string, string>,
   project: Project,
-  target: AutomationRecordingTarget,
+  target: AutomationRecordingTarget | ParameterAutomationTarget,
   prefix = "recording",
 ): Map<string, string> {
   const rank = (label: string) => (label === "default export" ? 0 : label === "return" ? 1 : 2);

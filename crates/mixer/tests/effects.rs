@@ -7,9 +7,8 @@ use oxitone_mixer::builtin_effect_plugins;
 const SR: f64 = 48_000.0;
 const BLOCK: u32 = 128;
 
-const EXPECTED: [(&str, u64); 32] = [
+const EXPECTED: [(&str, u64); 40] = [
     ("oxitone.eq", 0),
-    ("oxitone.limit", 264), // 5 ms lookahead (240) + 2x stage (24)
     ("oxitone.clipper", 24),
     ("oxitone.filter", 0),
     ("oxitone.phaser", 24),
@@ -40,6 +39,15 @@ const EXPECTED: [(&str, u64); 32] = [
     ("oxitone.de-esser", 0),
     ("oxitone.auto-pan", 0),
     ("oxitone.exciter", 36),
+    ("oxitone.stereo-imager", 0),
+    ("oxitone.dynamic-eq", 0),
+    ("oxitone.multiband-transient", 0),
+    ("oxitone.spectral-balancer", 0),
+    ("oxitone.bus-compressor", 0),
+    ("oxitone.warmth", 24),
+    ("oxitone.bass-enhancer", 24),
+    ("oxitone.bass-contour", 0),
+    ("oxitone.isolator", 0),
 ];
 
 fn host() -> HostContext {
@@ -132,11 +140,18 @@ fn descriptors_are_valid_and_complete() {
         assert!(std::ptr::eq(plugin.descriptor(), descriptor));
     }
     // Capability contracts.
-    let compressor = plugins
-        .iter()
-        .find(|p| p.descriptor().plugin_id == "oxitone.compressor")
-        .unwrap();
-    assert!(compressor.descriptor().capabilities.sidechain_input);
+    for sc_id in [
+        "oxitone.compressor",
+        "oxitone.limiter",
+        "oxitone.dynamic-eq",
+        "oxitone.bus-compressor",
+    ] {
+        let plugin = plugins
+            .iter()
+            .find(|p| p.descriptor().plugin_id == sc_id)
+            .unwrap();
+        assert!(plugin.descriptor().capabilities.sidechain_input, "{sc_id}");
+    }
     for tail_id in ["oxitone.reverb", "oxitone.delay", "oxitone.chorus"] {
         let plugin = plugins
             .iter()

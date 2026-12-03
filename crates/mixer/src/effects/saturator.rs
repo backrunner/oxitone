@@ -1,7 +1,7 @@
 //! `oxitone.saturator` — tanh/cubic waveshaper with selectable 2x/4x
 //! oversampling. The 4x cascade always runs (linear second stage in 2x
 //! mode), so the reported latency (36 frames) never changes outside
-//! `prepare`.
+//! `prepare`. Drive and output gain are smoothed per sample.
 
 use std::sync::OnceLock;
 
@@ -79,10 +79,14 @@ struct SaturatorInstance {
     out_smooth: OnePoleSmoother,
     os_left: Oversampler4x,
     os_right: Oversampler4x,
+    drive_buf: Vec<f32>,
+    out_buf: Vec<f32>,
+    max_block: usize,
 }
 
 impl SaturatorInstance {
     fn new(sample_rate: f64, max_block_size: u32) -> Self {
+        let max_block = (max_block_size as usize).max(1);
         let mut gain_smooth = OnePoleSmoother::new(sample_rate, 20.0);
         gain_smooth.snap(db_to_linear(12.0));
         let mut out_smooth = OnePoleSmoother::new(sample_rate, 20.0);
@@ -94,12 +98,18 @@ impl SaturatorInstance {
             output_db: 0.0,
             gain_smooth,
             out_smooth,
-            os_left: Oversampler4x::new(max_block_size as usize),
-            os_right: Oversampler4x::new(max_block_size as usize),
+            os_left: Oversampler4x::new(max_block),
+            os_right: Oversampler4x::new(max_block),
+            drive_buf: vec![db_to_linear(12.0); max_block],
+            out_buf: vec![1.0; max_block],
+            max_block,
         }
     }
 
     fn set_parameter(&mut self, id: &str, value: f64) {
+        if !value.is_finite() {
+            return;
+        }
         match id {
             "curve" => self.curve = value.round().clamp(0.0, 1.0) as u8,
             "oversample" => self.at_4x = value.round() >= 1.0,
@@ -118,7 +128,15 @@ impl SaturatorInstance {
 
 impl PluginInstance for SaturatorInstance {
     fn prepare(&mut self, sample_rate: f64, max_block_size: u32) {
-        *self = SaturatorInstance::new(sample_rate, max_block_size);
+        let max_block = (max_block_size as usize).max(1);
+        self.gain_smooth = OnePoleSmoother::new(sample_rate, 20.0);
+        self.out_smooth = OnePoleSmoother::new(sample_rate, 20.0);
+        self.os_left = Oversampler4x::new(max_block);
+        self.os_right = Oversampler4x::new(max_block);
+        self.drive_buf = vec![db_to_linear(self.drive_db); max_block];
+        self.out_buf = vec![db_to_linear(self.output_db); max_block];
+        self.max_block = max_block;
+        self.reset();
     }
 
     fn process(&mut self, ctx: &mut ProcessContext<'_>) {
@@ -127,25 +145,32 @@ impl PluginInstance for SaturatorInstance {
         }
         super::pass_inputs(ctx);
         let frames = ctx.frames;
-        let mut drive = 0.0f32;
-        let mut out_gain = 0.0f32;
-        for _ in 0..frames {
-            drive = self.gain_smooth.next_sample();
-            out_gain = self.out_smooth.next_sample();
-        }
         let (curve, at_4x) = (self.curve, self.at_4x);
+        let shift = if at_4x { 2 } else { 1 };
         let (left, right) = ctx.outputs.split_at_mut(1);
-        let mut shaper = |band: &mut [f32]| {
-            for x in band.iter_mut() {
-                *x = shape(*x * drive, curve) * out_gain;
+        let mut offset = 0;
+        while offset < frames {
+            let chunk = (frames - offset).min(self.max_block);
+            for n in 0..chunk {
+                self.drive_buf[n] = self.gain_smooth.next_sample();
+                self.out_buf[n] = self.out_smooth.next_sample();
             }
-        };
-        let left = &mut left[0][..frames];
-        let down = self.os_left.process(left, at_4x, &mut shaper);
-        left.copy_from_slice(down);
-        let right = &mut right[0][..frames];
-        let down = self.os_right.process(right, at_4x, &mut shaper);
-        right.copy_from_slice(down);
+            let drives = &self.drive_buf[..chunk];
+            let outs = &self.out_buf[..chunk];
+            let mut shaper = |band: &mut [f32]| {
+                for (i, x) in band.iter_mut().enumerate() {
+                    let idx = i >> shift;
+                    *x = shape(*x * drives[idx], curve) * outs[idx];
+                }
+            };
+            let l_slice = &mut left[0][offset..offset + chunk];
+            let down = self.os_left.process(l_slice, at_4x, &mut shaper);
+            l_slice.copy_from_slice(down);
+            let r_slice = &mut right[0][offset..offset + chunk];
+            let down = self.os_right.process(r_slice, at_4x, &mut shaper);
+            r_slice.copy_from_slice(down);
+            offset += chunk;
+        }
     }
 
     fn reset(&mut self) {

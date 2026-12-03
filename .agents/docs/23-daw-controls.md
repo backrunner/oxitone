@@ -168,11 +168,13 @@ Mixer 效果器管理参考 FL Studio 的槽位面板与 Ableton Live 的设备�
   期间显示本地值。电源灯、Bypass 和旋钮与插件面板 host 行写回同一配置。旋钮右键菜单提供
   Reset to 100%、Create automation clip 和 Edit automation；已有 typed（实例 `mix`/effectHost）或旧
   `insert.N.mix` lane 时旋钮与读数以金色标示。
-- Create automation clip 提交一次 `automateParameter`：以 builder 顺序 owner/slot 与插件 id/version
-  守卫目标，新建名为“<效果器> mix”的 Track（存在 solo 组时一并 solo），添加当前值的平坦 curve、
-  playlist/replace、优先级递增的 lane，并在 0 拍放置覆盖内容长度（至少 4 拍）的片段。源码以捕获的
-  `AutomationSource`/`host.param("mix").automate(...)`/`createAutomationClip` builder 写回，lane 保持
-  可编辑；接受后 Automation 编辑器打开新 lane。被绑定的 insert 须先移除 lane 才能替换或删除。
+- Create automation clip（Mixer 湿/干旋钮、插件面板任意控件/host `Bypass`/`Mix` 右键，或 Parameters 列表按钮）
+  提交一次 `automateParameter`：以 builder 顺序（`instrument` / `channelInsert` / `busInsert`）与插件 id/version
+  守卫目标，新建名为“<插件> <参数>”的 Track（存在 solo 组时一并 solo），添加当前值的平坦 curve
+  （二值/多离散枚举参数自动使用 `step` 插值）、playlist/replace、优先级递增的 lane，并在 0 拍放置覆盖内容长度
+  （至少 4 拍）的片段。源码以捕获的 `AutomationSource`/`.param(...)` 或 `.host.param(...)` /
+  `createAutomationClip` builder 写回，lane 保持可编辑；接受后 Automation 编辑器打开新 lane（离散参数显示状态刻度并自动吸附）。
+  被绑定的 insert 须先移除 lane 才能替换或删除。
 - Library 行按下即选中（双击展开用法），移动超过 4 px 后可拖到 Mixer：效果器落在通道条或 Chain 空白处
   追加到链尾，落在带实例引用的 insert 上只替换该实例；乐器只能落在 Channel 条并替换其乐器，Bus 拒收。
   目标以强调色框标出，指针标签说明结果（Add effect／Replace …），松开提交一次 `assignPlugin`，

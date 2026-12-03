@@ -25,13 +25,19 @@ impl WetShape {
             envelope: 0.,
         }
     }
+    pub fn set_rate(&mut self, rate: f64) {
+        self.rate = rate;
+        self.controls.set_rate(rate);
+        self.reset();
+    }
     pub fn process(&mut self, ctx: &mut ProcessContext<'_>) {
         self.controls.events(ctx.parameter_events);
         let attack = (-1. / (0.005 * self.rate)).exp();
         let release = (-1. / (0.15 * self.rate)).exp();
         for n in 0..ctx.frames {
             let v = self.controls.next();
-            let peak = ctx.inputs[0][n].abs().max(ctx.inputs[1][n].abs()) as f64;
+            let raw_peak = ctx.inputs[0][n].abs().max(ctx.inputs[1][n].abs()) as f64;
+            let peak = if raw_peak.is_finite() { raw_peak } else { 0. };
             self.envelope = peak
                 + (self.envelope - peak)
                     * if peak > self.envelope {
@@ -46,7 +52,8 @@ impl WetShape {
             let lp = 1. - (-std::f64::consts::TAU * v[1].min(self.rate * 0.45) / self.rate).exp();
             let mut wet = [0.; 2];
             for (ch, y) in wet.iter_mut().enumerate() {
-                let x = ctx.outputs[ch][n] as f64;
+                let raw = ctx.outputs[ch][n];
+                let x = if raw.is_finite() { raw as f64 } else { 0. };
                 self.low[ch][0] += hp * (x - self.low[ch][0]);
                 let high = if v[0] <= 20.0001 {
                     x
@@ -60,7 +67,7 @@ impl WetShape {
                     self.low[ch][1]
                 };
                 for s in &mut self.low[ch] {
-                    if s.abs() < 1e-20 {
+                    if !s.is_finite() || s.abs() < 1e-20 {
                         *s = 0.;
                     }
                 }

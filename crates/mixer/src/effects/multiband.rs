@@ -186,7 +186,10 @@ impl Instance {
 }
 impl PluginInstance for Instance {
     fn prepare(&mut self, rate: f64, _: u32) {
-        *self = Self::new(rate);
+        self.rate = rate;
+        self.depth = OnePoleSmoother::new(rate, 5.);
+        self.output = OnePoleSmoother::new(rate, 5.);
+        self.reset();
     }
     fn process(&mut self, ctx: &mut ProcessContext<'_>) {
         const IDS: [&str; 13] = [
@@ -220,6 +223,9 @@ impl PluginInstance for Instance {
             (-24., 12.),
         ];
         for event in ctx.parameter_events {
+            if !event.value.is_finite() {
+                continue;
+            }
             if let Some(i) = IDS.iter().position(|s| *s == event.parameter_id) {
                 self.values[i] = event.value.clamp(LIMITS[i].0, LIMITS[i].1);
                 if i == 0 {

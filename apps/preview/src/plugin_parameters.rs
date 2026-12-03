@@ -30,6 +30,7 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
                 cx.notify();
             })),
     );
+    let owner_entity = this.owner.upgrade();
     let mut grid = div().flex().flex_col();
     let mut count = 0;
     for p in details.parameters.iter().filter(|p| match this.filter {
@@ -38,11 +39,66 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
         ParameterFilter::Automated => !p.automation.is_empty(),
     }) {
         count += 1;
-        grid = grid.child(div().w_full().child(crate::parameter_view::row(
-            p,
-            theme,
-            this.parameter_specs,
-        )));
+        let p_auto = p.clone();
+        let target_auto = this.target.clone();
+        let can_automate = owner_entity.as_ref().is_some_and(|owner| {
+            let owner = owner.read(cx);
+            owner.document_ready()
+                && owner
+                    .parameter_automation_operation(&this.target, p)
+                    .is_some()
+        });
+        let row = div()
+            .w_full()
+            .flex()
+            .items_center()
+            .gap_2()
+            .child(div().flex_1().min_w_0().child(crate::parameter_view::row(
+                p,
+                theme,
+                this.parameter_specs,
+            )))
+            .when(can_automate, |d| {
+                let p_btn = p_auto.clone();
+                let target_btn = target_auto.clone();
+                d.child(
+                    theme
+                        .ghost(
+                            format!(
+                                "automate-param-{}-{}",
+                                if p.host { "h" } else { "p" },
+                                p.spec.id
+                            ),
+                            if p.automation.is_empty() {
+                                "+ Auto"
+                            } else {
+                                "+ Clip"
+                            },
+                        )
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.focus(window);
+                            let _ = this.owner.update(cx, |owner, cx| {
+                                owner.automate_plugin_parameter(&target_btn, &p_btn);
+                                cx.notify();
+                            });
+                        })),
+                )
+            })
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, _, window, cx| {
+                    if !can_automate {
+                        return;
+                    }
+                    this.focus(window);
+                    let _ = this.owner.update(cx, |owner, cx| {
+                        owner.automate_plugin_parameter(&target_auto, &p_auto);
+                        cx.notify();
+                    });
+                    cx.stop_propagation();
+                }),
+            );
+        grid = grid.child(row);
     }
     div()
         .p_3()

@@ -83,7 +83,7 @@ async function verifySaveAndReopen(doc: ProjectDocument, entry: string, root: st
   return saved;
 }
 
-it("round-trips all 32 built-in effects Code -> DAW -> Code -> DAW with custom Prettier and WAV parity", async () => {
+it("round-trips all 40 built-in effects Code -> DAW -> Code -> DAW with custom Prettier and WAV parity", async () => {
   const root = await createWorkspace("oxitone-effects-rt-");
   await writeFile(
     join(root, ".prettierrc"),
@@ -109,11 +109,23 @@ it("round-trips all 32 built-in effects Code -> DAW -> Code -> DAW with custom P
     filter: `{ mode: 4, slope: 1, cutoffHz: 1800, resonance: 2.5 }`,
     chorus: `{ feedback: -0.6, width: 1.5 }`,
     autoPan: `{ rateBeats: 0.5, shape: 1, stereoPhase: 0.5 }`,
+    compressor: `{ thresholdDb: -14, rateBeats: 0.5, lfoDepth: 0.6, lfoShape: 0 }`,
+    limiter: `{ ceilingDb: -1.5, sidechainGainDb: 3, rateBeats: 1, lfoDepth: 0.5, lfoShape: 2 }`,
     maximizer: `{ thresholdDb: -8, ceilingDb: -0.5, character: 0.4, stereoLink: 0.8 }`,
     transientShaper: `{ attackDb: 6, sustainDb: -4, clip: 1 }`,
     balance: `{ balance: -0.25, pan: 0.15, width: 1.3, channelMode: 2, phaseAmount: 0.5, phaseHz: 400 }`,
     deEsser: `{ frequencyHz: 6500, maxReductionDb: 9, mode: 1 }`,
-    exciter: `{ frequencyHz: 3200, driveDb: 6, color: -0.3, amount: 0.5 }`,
+    exciter: `{ highHz: 3200, highDriveDb: 6, color: -0.3, highAmount: 0.5 }`,
+    tape: `{ speed: 0, driveDb: 4, headBumpDb: 2.5, wow: 0.02 }`,
+    stereoImager: `{ lowWidth: 0.5, highWidth: 1.4, stereoize: 0.3 }`,
+    dynamicEq: `{ 'band2.freqHz': 500, 'band2.dynDb': -6, 'band2.thresholdDb': -18 }`,
+    multibandTransient: `{ lowAttackDb: 4, highSustainDb: -3, clip: 1 }`,
+    spectralBalancer: `{ profile: 1, mode: 1, amount: 0.6 }`,
+    busCompressor: `{ ratio: 2.5, autoRelease: 1, parallelMix: 0.7 }`,
+    warmth: `{ character: 1, driveDb: 8, bodyDb: 2.5 }`,
+    bassEnhancer: `{ frequencyHz: 110, harmonics: 0.5, subAmount: 0.3 }`,
+    bassContour: `{ crossoverHz: 160, punch: 0.4, boostDb: 3 }`,
+    isolator: `{ lowHz: 200, highHz: 3000, midGainDb: -3, highpassHz: 40 }`,
   };
   const kinds = Object.keys(effectPluginIds) as EffectKind[];
   const expr = (k: EffectKind) =>
@@ -125,8 +137,8 @@ it("round-trips all 32 built-in effects Code -> DAW -> Code -> DAW with custom P
       `import { Project, chord, convolver, effect } from '@oxitone/core'
 const project = new Project({ seed: 7 })
 const ir = project.importSampleRef(${JSON.stringify(irSpec)})
-const ch0 = project.addChannel({ name: 'Lead', effectChain: [${kinds.slice(0, 16).map(expr).join(", ")}] })
-const bus0 = project.addMixerChannel({ name: 'Bus', inserts: [${kinds.slice(16).map(expr).join(", ")}] })
+const ch0 = project.addChannel({ name: 'Lead', effectChain: [${kinds.slice(0, 19).map(expr).join(", ")}] })
+const bus0 = project.addMixerChannel({ name: 'Bus', inserts: [${kinds.slice(19).map(expr).join(", ")}] })
 project.addTrack('Main').use(ch0).pattern(chord(60, 'major')).at({ bar: 1 })
 export { bus0 }
 export default project
@@ -136,7 +148,7 @@ export default project
   );
 
   const doc = await openReady(entry, root);
-  expect(doc.view.plugins.filter((p) => p.source === "builtin" && p.kind === "effect")).toHaveLength(32);
+  expect(doc.view.plugins.filter((p) => p.source === "builtin" && p.kind === "effect")).toHaveLength(40);
   for (const id of Object.values(effectPluginIds))
     expect(doc.view.configurationSites.some((s) => s.config.pluginId === id)).toBe(true);
   const siteFor = (pluginId: string) =>

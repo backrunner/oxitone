@@ -1,25 +1,57 @@
-//! `oxitone.delay` — stereo feedback delay with a one-pole lowpass in the
-//! feedback path. Beat-sync convention (02-domain-spec.md §Mixer: 时间类效果
-//! 参数可声明 unit 'beats'): the descriptor declares `timeBeats` (unit
-//! beats) as the authoring-facing parameter — the host/compiler converts it
-//! through the tempo map into `timeSeconds` parameter events (frames =
-//! seconds × sampleRate is plugin-internal). Direct `timeBeats` events are
-//! ignored by the instance; the DSP only honors `timeSeconds`. Delay time
-//! changes glide through a smoother (tape-style). Output is 100% wet; the
-//! host `mix` parameter blends dry. Reports a tail.
+//! `oxitone.delay` — stereo feedback echo with tempo-synced or free delay time,
+//! ping-pong routing, stereo offset, feedback lowpass/highpass tone shaping,
+//! tape feedback saturation, quadrature delay modulation, and input-driven wet
+//! ducking. Beat-sync convention: `timeBeats` is converted by the compiler into
+//! `timeSeconds` parameter events; direct `timeBeats` events are ignored here.
+//! Output is 100% wet; host `mix` blends dry. Reports a tail.
 
 use std::sync::OnceLock;
 
-use oxitone_core::wire::{ParameterMapping, ParameterSmoothing, ParameterUnit};
 use oxitone_dsp::ftz::flush_denormal;
 use oxitone_dsp::gain_pan::OnePoleSmoother;
 use oxitone_graph::{
     HostContext, Plugin, PluginCapabilities, PluginDescriptor, PluginInstance, ProcessContext,
 };
 
-use super::{descriptor, param};
+use super::controls::{Control as C, Controls};
+use super::descriptor;
 
 const MAX_DELAY_SECONDS: f64 = 10.0;
+
+const BASE: [C; 7] = [
+    C::beats(
+        "timeBeats",
+        "Time (beats, compiler-converted)",
+        0.03125,
+        8.0,
+        0.5,
+    ),
+    C::seconds(
+        "timeSeconds",
+        "Time (seconds, DSP-facing)",
+        0.001,
+        MAX_DELAY_SECONDS,
+        0.25,
+    ),
+    C::linear("feedback", "Feedback", 0.0, 0.95, 0.35),
+    C::hz(
+        "feedbackFilterHz",
+        "Feedback Filter",
+        100.0,
+        18_000.0,
+        8000.0,
+    ),
+    C::choice("pingPong", "Ping Pong", 1.0, 0.0),
+    C::hz("highpassHz", "Feedback Low Cut", 20.0, 2000.0, 20.0),
+    C::linear("ducking", "Wet Ducking", 0.0, 1.0, 0.0),
+];
+
+const EXTRA: [C; 4] = [
+    C::bipolar("stereoOffset", "Stereo Offset", -0.25, 0.25, 0.0),
+    C::linear("saturation", "Tape Saturation", 0.0, 1.0, 0.0),
+    C::hz("modRateHz", "Mod Rate", 0.05, 6.0, 0.5),
+    C::linear("modDepth", "Mod Depth", 0.0, 1.0, 0.0),
+];
 
 pub struct DelayPlugin;
 
@@ -30,69 +62,7 @@ impl Plugin for DelayPlugin {
         DESCRIPTOR.get_or_init(|| {
             descriptor(
                 "oxitone.delay",
-                vec![
-                    param(
-                        "timeBeats",
-                        "Time (beats, compiler-converted)",
-                        ParameterUnit::Beats,
-                        0.03125,
-                        8.0,
-                        0.5,
-                        ParameterSmoothing::Linear,
-                        ParameterMapping::Log,
-                    ),
-                    param(
-                        "timeSeconds",
-                        "Time (seconds, DSP-facing)",
-                        ParameterUnit::Seconds,
-                        0.001,
-                        MAX_DELAY_SECONDS,
-                        0.25,
-                        ParameterSmoothing::OnePole,
-                        ParameterMapping::Log,
-                    ),
-                    param(
-                        "feedback",
-                        "Feedback",
-                        ParameterUnit::Normalized,
-                        0.0,
-                        0.95,
-                        0.35,
-                        ParameterSmoothing::Linear,
-                        ParameterMapping::Linear,
-                    ),
-                    param(
-                        "feedbackFilterHz",
-                        "Feedback Filter",
-                        ParameterUnit::Hz,
-                        100.0,
-                        18_000.0,
-                        8000.0,
-                        ParameterSmoothing::Linear,
-                        ParameterMapping::Log,
-                    ),
-                    super::enum_param("pingPong", "Ping Pong", 0., 1., 0.),
-                    param(
-                        "highpassHz",
-                        "Feedback Low Cut",
-                        ParameterUnit::Hz,
-                        20.,
-                        2000.,
-                        20.,
-                        ParameterSmoothing::None,
-                        ParameterMapping::Log,
-                    ),
-                    param(
-                        "ducking",
-                        "Wet Ducking",
-                        ParameterUnit::Normalized,
-                        0.,
-                        1.,
-                        0.,
-                        ParameterSmoothing::None,
-                        ParameterMapping::Linear,
-                    ),
-                ],
+                BASE.into_iter().chain(EXTRA).map(C::spec).collect(),
                 PluginCapabilities {
                     sidechain_input: false,
                     reports_tail: true,
@@ -136,6 +106,8 @@ struct DelayInstance {
     highpass: f64,
     ducking: f32,
     detector: f32,
+    extra: Controls<4>,
+    mod_phase: f64,
 }
 
 impl DelayInstance {
@@ -155,10 +127,15 @@ impl DelayInstance {
             highpass: 20.,
             ducking: 0.,
             detector: 0.,
+            extra: Controls::new(&EXTRA, sample_rate),
+            mod_phase: 0.,
         }
     }
 
     fn set_parameter(&mut self, id: &str, value: f64) {
+        if !value.is_finite() {
+            return;
+        }
         match id {
             // Host/compiler converts beats → seconds via the tempo map.
             "timeBeats" => {}
@@ -177,7 +154,8 @@ impl DelayInstance {
     }
 
     fn max_tail_frames(&self) -> u64 {
-        let delay = self.time_seconds * self.sample_rate;
+        let scale = 1.0 + self.extra.target[0].max(0.0);
+        let delay = (self.time_seconds * scale).min(MAX_DELAY_SECONDS) * self.sample_rate;
         if self.feedback < 0.01 {
             return delay as u64;
         }
@@ -189,36 +167,68 @@ impl DelayInstance {
 
 impl PluginInstance for DelayInstance {
     fn prepare(&mut self, sample_rate: f64, max_block_size: u32) {
-        *self = DelayInstance::new(sample_rate, max_block_size);
+        let len = (MAX_DELAY_SECONDS * sample_rate) as usize + max_block_size as usize + 2;
+        self.sample_rate = sample_rate;
+        self.time_smooth = OnePoleSmoother::new(sample_rate, 250.0);
+        self.time_smooth
+            .snap((self.time_seconds * sample_rate) as f32);
+        self.channels = [DelayChannel::new(len), DelayChannel::new(len)];
+        self.extra.set_rate(sample_rate);
+        self.reset();
     }
 
     fn process(&mut self, ctx: &mut ProcessContext<'_>) {
         for event in ctx.parameter_events {
             self.set_parameter(event.parameter_id, event.value);
         }
+        self.extra.events(ctx.parameter_events);
         let frames = ctx.frames;
         let feedback = self.feedback as f32;
         let filter_coeff =
             (1.0 - (-2.0 * core::f64::consts::PI * self.filter_hz / self.sample_rate).exp()) as f32;
         let len = self.channels[0].line.len();
+        let max_delay = (len - 2) as f64;
         let mut block_peak = 0.0f32;
         let hp = (1. - (-std::f64::consts::TAU * self.highpass / self.sample_rate).exp()) as f32;
         let release = (-1. / (0.12 * self.sample_rate)).exp() as f32;
+        let sr = self.sample_rate;
+
         for n in 0..frames {
-            // One timeline advance for both channels; feedback reads precede writes.
-            let delay = self.time_smooth.next_sample().clamp(1.0, (len - 2) as f32);
+            let [offset, sat_f64, mod_rate, mod_depth] = self.extra.next();
+            let base_delay = (self.time_smooth.next_sample() as f64).clamp(1.0, max_delay);
+            let mod_span = mod_depth * 0.004 * sr; // ±4 ms quadrature flutter
+            let lfo_l = if mod_depth > 0.0 {
+                (self.mod_phase * core::f64::consts::TAU).sin() * mod_span
+            } else {
+                0.0
+            };
+            let lfo_r = if mod_depth > 0.0 {
+                (self.mod_phase * core::f64::consts::TAU).cos() * mod_span
+            } else {
+                0.0
+            };
+            self.mod_phase = (self.mod_phase + mod_rate / sr) % 1.0;
+
+            let delays = [
+                (base_delay + lfo_l).clamp(1.0, max_delay),
+                (base_delay * (1.0 + offset) + lfo_r).clamp(1.0, max_delay),
+            ];
+            let sat = sat_f64 as f32;
+
             let mut wet = [0.; 2];
             let mut feedback_signal = [0.; 2];
             let linked = ctx.inputs[0][n].abs().max(ctx.inputs[1][n].abs());
-            block_peak = block_peak.max(linked);
-            self.detector = linked.max(self.detector * release);
+            let clean_peak = if linked.is_finite() { linked } else { 0. };
+            block_peak = block_peak.max(clean_peak);
+            self.detector = flush_denormal(clean_peak.max(self.detector * release));
             let duck = 1. / (1. + self.ducking * self.detector * 12.);
+
             for (ch, channel) in self.channels.iter_mut().enumerate() {
-                // Linear-interpolated read `delay` frames behind the cursor.
-                let read = channel.pos as f32 - delay + len as f32;
+                // f64 read cursor preserves sub-sample fractional precision at long delays.
+                let read = channel.pos as f64 - delays[ch] + len as f64;
                 let i0 = read as usize % len;
                 let i1 = (i0 + 1) % len;
-                let frac = read.fract();
+                let frac = read.fract() as f32;
                 wet[ch] = channel.line[i0] * (1.0 - frac) + channel.line[i1] * frac;
                 channel.filter_state = flush_denormal(
                     channel.filter_state + (wet[ch] - channel.filter_state) * filter_coeff,
@@ -226,11 +236,18 @@ impl PluginInstance for DelayInstance {
                 channel.low_state = flush_denormal(
                     channel.low_state + (channel.filter_state - channel.low_state) * hp,
                 );
-                feedback_signal[ch] = if self.highpass > 20. {
+                let mut fb_sig = if self.highpass > 20. {
                     channel.filter_state - channel.low_state
                 } else {
                     channel.filter_state
                 };
+                if sat > 0.0 {
+                    let drive = 1.0 + sat * 3.0;
+                    // Normalize by `drive` (not `drive.tanh()`) so small-signal loop gain stays <= 1.
+                    let shaped = (fb_sig * drive).tanh() / drive;
+                    fb_sig = fb_sig * (1.0 - sat) + shaped * sat;
+                }
+                feedback_signal[ch] = fb_sig;
             }
             for (ch, channel) in self.channels.iter_mut().enumerate() {
                 let source = if self.ping_pong { 1 - ch } else { ch };
@@ -265,6 +282,8 @@ impl PluginInstance for DelayInstance {
         }
         self.time_smooth
             .snap((self.time_seconds * self.sample_rate) as f32);
+        self.extra.reset();
+        self.mod_phase = 0.;
         self.tail_remaining = 0;
         self.detector = 0.;
     }

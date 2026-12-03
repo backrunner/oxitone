@@ -143,8 +143,8 @@ compiler 依据各 plugin 上报的 `latencyFrames` 执行全图 PDC（plugin de
 
 - 内部音频通路统一 non-interleaved `f32` buffer；所有 summing 的顺序由 graph compiler 的拓扑序固定，任何重构不得改变求和顺序，保证 bitwise deterministic。
 - 滤波器系数用 `f64` 计算；低 cutoff biquad 的 state 用 `f64`（防止低频系数发散），其余 DSP state 可用 `f32`。相位累加（oscillator、LFO、automation wave phase）一律用 `f64` 或从绝对整数 sample frame 推导，禁止累加 `f32` phase。
-- Headroom 依赖 `f32` 动态范围；Master 出口前有默认启用的最终 limiter/clip 保护节点（仅诊断场景可显式关闭），实时设备输出与 WAV export 共用该保护。
-- 非线性处理器（Clipper、带饱和级的 Limit、waveshaper 类、含反馈的 Phaser）必须 2x/4x oversample 抑制 aliasing；oversampling 引入的 latency 经 `latencyFrames` 上报并参与 PDC。
+- Headroom 依赖 `f32` 动态范围；Master 出口前有默认启用的最终 `oxitone.limiter`（4x lookahead，`ceilingDb: 0` dB 配 `0.9` 线性重建余量）保护节点（仅诊断场景可显式关闭），实时设备输出与 WAV export 共用该保护。
+- 非线性处理器（Clipper、waveshaper 类、含反馈的 Phaser、4x Limiter/Maximizer）必须 2x/4x oversample 抑制 aliasing；oversampling 引入的 latency 经 `latencyFrames` 上报并参与 PDC。
 - 所有重采样（sample decode、device rate 适配、rate/pitch 播放）目标质量 ≥ 100 dB SNR（windowed-sinc polyphase）；质量和成本都进 benchmark。
 - 格式 bit depth 降低只发生在导出边界：16/24-bit WAV export 默认加 1 LSB TPDF dither（可用 render option 关闭）；32-bit float 导出与实时设备输出不 dither。显式 Bitcrush insert 的量化/降采样是创作效果，内部通路仍为 f32，与导出格式和 dither 分开。
 - Meter：每个 MixerChannel 提供 peak/RMS，Master 额外提供 4x oversampled true-peak 估计；meter 在音频线程只写 atomic/ring，展示层自行节流。

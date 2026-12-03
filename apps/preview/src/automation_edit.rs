@@ -48,13 +48,25 @@ impl Preview {
         }
         let x = f64::from(f32::from(position.x - bounds.origin.x)) / width;
         let y = f64::from(f32::from(position.y - bounds.origin.y)) / height;
+        let discrete = self
+            .project
+            .as_ref()
+            .zip(self.automation_lane())
+            .and_then(|(p, l)| crate::automation_discrete::resolve(p, l));
+        let raw_value = (1. - y).clamp(0., 1.);
+        let (value, curve) = if let Some(scale) = discrete {
+            // Discrete parameters always snap vertically and step-hold; Shift only frees beat snap.
+            (scale.snap(raw_value), oxitone_core::wire::Curve::Step {})
+        } else {
+            (raw_value, state.interpolation.curve())
+        };
         let snap = if fine { Snap::Free } else { state.snap };
         Some(AutomationPoint {
             beat: snap
                 .round(state.offset + x.clamp(0., 1.) * state.beats)
                 .max(0.),
-            value: (1. - y).clamp(0., 1.),
-            curve: Some(state.interpolation.curve()),
+            value,
+            curve: Some(curve),
         })
     }
     pub fn press_automation(&mut self, position: Point<Pixels>) {
@@ -101,6 +113,12 @@ impl Preview {
         ) {
             curve.end = curve.end.max(state.offset + state.beats);
         }
+        let discrete = self
+            .project
+            .as_ref()
+            .zip(self.automation_lane())
+            .and_then(|(p, l)| crate::automation_discrete::resolve(p, l))
+            .is_some();
         let original = curve.points.clone();
         let action;
         if event.button == MouseButton::Right {
@@ -114,7 +132,7 @@ impl Preview {
             action = CurveAction::Delete;
         } else if let Some(index) = hit {
             action = CurveAction::Point(index);
-        } else if event.modifiers.alt {
+        } else if event.modifiers.alt && !discrete {
             let Some(index) = curve
                 .points
                 .windows(2)

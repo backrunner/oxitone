@@ -29,7 +29,7 @@ fn invalid(message: impl Into<String>, path: impl Into<String>) -> OxitoneError 
 
 /// Master protection limiter plugin (03-audio-runtime-spec.md §数值精度:
 /// 默认启用的最终 limiter/clip 保护节点).
-pub const MASTER_LIMITER_PLUGIN_ID: &str = "oxitone.limit";
+pub const MASTER_LIMITER_PLUGIN_ID: &str = "oxitone.limiter";
 pub const MASTER_LIMITER_VERSION: &str = "1.0.0";
 
 /// Assembly-time options for `RenderGraph::compile`.
@@ -265,6 +265,24 @@ impl RenderGraph {
                 })?;
             let mut instance = plugin.create(&host);
             instance.prepare(host.sample_rate, max_block);
+            let params = [oxitone_graph::abi::ParameterEvent {
+                frame_offset: 0,
+                parameter_id: "ceilingDb",
+                value: 0.0,
+            }];
+            let inputs: [&[f32]; 2] = [&[], &[]];
+            let mut outputs: [&mut [f32]; 2] = [&mut [], &mut []];
+            let mut ctx = oxitone_graph::ProcessContext {
+                frames: 0,
+                sample_rate: host.sample_rate,
+                inputs: &inputs,
+                outputs: &mut outputs,
+                note_events: &[],
+                parameter_events: &params,
+                sidechain: None,
+            };
+            instance.process(&mut ctx);
+            instance.reset();
             limiter_latency = instance.latency_frames();
             Some(instance)
         } else {

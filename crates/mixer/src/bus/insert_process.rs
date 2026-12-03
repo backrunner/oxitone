@@ -58,11 +58,20 @@ pub(super) fn process<E: Execution>(
         for n in 0..frames {
             let smoothed = slot.mix.next_sample();
             let mix = if slot.bypass { 0. } else { smoothed };
-            output_l[n] = output_l[n] * mix + slot.dry_l[n] * (1. - mix);
-            output_r[n] = output_r[n] * mix + slot.dry_r[n] * (1. - mix);
-            for route in &mut slot.outputs {
-                route.wet[0][n] *= mix;
-                route.wet[1][n] *= mix;
+            if mix <= 0. {
+                output_l[n] = slot.dry_l[n];
+                output_r[n] = slot.dry_r[n];
+                for route in &mut slot.outputs {
+                    route.wet[0][n] = 0.;
+                    route.wet[1][n] = 0.;
+                }
+            } else {
+                output_l[n] = output_l[n] * mix + slot.dry_l[n] * (1. - mix);
+                output_r[n] = output_r[n] * mix + slot.dry_r[n] * (1. - mix);
+                for route in &mut slot.outputs {
+                    route.wet[0][n] *= mix;
+                    route.wet[1][n] *= mix;
+                }
             }
         }
         for route in &mut slot.outputs {

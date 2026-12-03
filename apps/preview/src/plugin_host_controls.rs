@@ -25,18 +25,33 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
         return div();
     };
     let target = this.target.clone();
+    let target_auto_bypass = this.target.clone();
+    let target_auto_mix = this.target.clone();
     let mix_target = this.target.clone();
     let identity = this.identity.clone();
     let mix_identity = this.identity.clone();
     let mix_readout = mix.clone();
+    let mix_auto = mix.clone();
     let bypass_readout = bypass.clone();
-    let enabled = this.owner.upgrade().is_some_and(|owner| {
-        owner.read(cx).document_ready()
-            && owner
-                .read(cx)
-                .plugin_configuration_target(&this.target)
-                .is_some()
-    });
+    let bypass_auto = bypass.clone();
+    let (enabled, can_auto_bypass, can_auto_mix) =
+        this.owner.upgrade().map_or((false, false, false), |owner| {
+            let owner = owner.read(cx);
+            let ready = owner.document_ready();
+            (
+                ready && owner.plugin_configuration_target(&this.target).is_some(),
+                ready
+                    && owner
+                        .parameter_automation_operation(&this.target, &bypass)
+                        .is_some(),
+                ready
+                    && owner
+                        .parameter_automation_operation(&this.target, &mix)
+                        .is_some(),
+            )
+        });
+    let bypass_automated = !bypass.automation.is_empty();
+    let mix_automated = !mix.automation.is_empty();
     div()
         .h(px(40.))
         .flex_shrink_0()
@@ -55,7 +70,10 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
                     "Enabled"
                 },
             )
-            .text_color(rgb(if bypass.value >= 0.5 {
+            .when(bypass_automated, |d| d.border_1().border_color(rgb(t.gold)))
+            .text_color(rgb(if bypass_automated {
+                t.gold
+            } else if bypass.value >= 0.5 {
                 t.muted
             } else {
                 t.accent
@@ -75,7 +93,21 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
                     );
                     cx.notify();
                 });
-            })),
+            }))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, _, window, cx| {
+                    if !can_auto_bypass {
+                        return;
+                    }
+                    this.focus(window);
+                    let _ = this.owner.update(cx, |owner, cx| {
+                        owner.automate_plugin_parameter(&target_auto_bypass, &bypass_auto);
+                        cx.notify();
+                    });
+                    cx.stop_propagation();
+                }),
+            ),
             &bypass_readout,
             this,
         ))
@@ -89,6 +121,7 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
             div()
                 .text_size(px(font::BODY))
                 .w(px(42.))
+                .when(mix_automated, |d| d.text_color(rgb(t.gold)))
                 .child(format!("{:.0}%", mix.value * 100.)),
         )
         .child(
@@ -109,8 +142,22 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
                                     .h_full()
                                     .w(relative(mix.fraction()))
                                     .rounded_full()
-                                    .bg(rgb(t.accent)),
+                                    .bg(rgb(if mix_automated { t.gold } else { t.accent })),
                             ),
+                    )
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(move |this, _, window, cx| {
+                            if !can_auto_mix {
+                                return;
+                            }
+                            this.focus(window);
+                            let _ = this.owner.update(cx, |owner, cx| {
+                                owner.automate_plugin_parameter(&target_auto_mix, &mix_auto);
+                                cx.notify();
+                            });
+                            cx.stop_propagation();
+                        }),
                     )
                     .on_mouse_down(
                         MouseButton::Left,

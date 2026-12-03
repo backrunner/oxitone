@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { masteringEffectParameterSchemas, masteringEffectPluginIds } from "./mastering-effects.js";
 
 const n = (min: number, max: number) => z.number().finite().min(min).max(max).optional();
 const e = (max: number) => z.number().int().min(0).max(max).optional();
@@ -18,7 +19,6 @@ export const effectParameterSchemas = {
       "band4.gainDb": n(-24, 24),
     })
     .strict(),
-  limit: z.object({ ceilingDb: n(-12, 0), releaseMs: n(5, 500), saturate: e(1) }).strict(),
   clipper: z.object({ mode: e(1), driveDb: n(0, 36), outputDb: n(-24, 12) }).strict(),
   filter: z.object({ mode: e(4), slope: e(1), cutoffHz: n(20, 20000), resonance: n(0.1, 24) }).strict(),
   phaser: z
@@ -37,6 +37,9 @@ export const effectParameterSchemas = {
       delayMs: n(5, 30),
       feedback: n(-0.85, 0.85),
       width: n(0, 2),
+      voices: e(1),
+      highpassHz: n(20, 1000),
+      lowpassHz: n(1000, 20000),
     })
     .strict(),
   saturator: z.object({ curve: e(1), oversample: e(1), driveDb: n(0, 36), outputDb: n(-24, 12) }).strict(),
@@ -77,6 +80,11 @@ export const effectParameterSchemas = {
       makeupDb: n(0, 24),
       detector: e(1),
       sidechainHighpassHz: n(20, 2000),
+      rateBeats: n(0.0625, 16),
+      rateSeconds: n(0.02, 10),
+      lfoDepth: n(0, 1),
+      lfoShape: e(3),
+      lfoPhase: n(0, 1),
     })
     .strict(),
   gate: z
@@ -87,6 +95,10 @@ export const effectParameterSchemas = {
       releaseMs: n(1, 2000),
       hysteresisDb: n(0, 24),
       rangeDb: n(-120, 0),
+      sidechainHpHz: n(20, 4000),
+      sidechainLpHz: n(500, 20000),
+      flip: e(1),
+      listen: e(1),
     })
     .strict(),
   delay: z
@@ -98,6 +110,10 @@ export const effectParameterSchemas = {
       pingPong: e(1),
       highpassHz: n(20, 2000),
       ducking: n(0, 1),
+      stereoOffset: n(-0.25, 0.25),
+      saturation: n(0, 1),
+      modRateHz: n(0.05, 6),
+      modDepth: n(0, 1),
     })
     .strict(),
   reverb: z
@@ -149,19 +165,38 @@ export const effectParameterSchemas = {
     })
     .strict(),
   frequencyShifter: z.object({ shiftHz: n(-5000, 5000), stereoHz: n(-100, 100), outputDb: n(-24, 12) }).strict(),
-  pitchShifter: z.object({ semitones: n(-24, 24), cents: n(-100, 100), outputDb: n(-24, 12) }).strict(),
   flanger: z
     .object({ rateHz: n(0.01, 10), delayMs: n(0.2, 10), depthMs: n(0, 10), feedback: n(-0.95, 0.95), stereo: n(0, 1) })
     .strict(),
   convolver: z
     .object({ predelayMs: n(0, 200), highpassHz: n(20, 2000), lowpassHz: n(1000, 20000), outputDb: n(-36, 12) })
     .strict(),
-  bitcrush: z.object({ bits: n(2, 24), rateHz: n(200, 48000), jitter: n(0, 1), outputDb: n(-24, 12) }).strict(),
-  tape: z
-    .object({ driveDb: n(0, 24), wow: n(0, 1), flutter: n(0, 1), toneHz: n(1000, 20000), outputDb: n(-24, 12) })
+  bitcrush: z
+    .object({
+      bits: n(2, 24),
+      rateHz: n(200, 48000),
+      jitter: n(0, 1),
+      outputDb: n(-24, 12),
+      driveDb: n(0, 24),
+      mode: e(1),
+      lowpassHz: n(500, 20000),
+    })
     .strict(),
   spreader: z.object({ width: n(0, 2), amount: n(0, 1), bassMonoHz: n(20, 1000) }).strict(),
-  limiter: z.object({ ceilingDb: n(-12, 0), releaseMs: n(5, 1000), inputDb: n(-12, 24) }).strict(),
+  limiter: z
+    .object({
+      ceilingDb: n(-12, 0),
+      releaseMs: n(5, 1000),
+      inputDb: n(-12, 24),
+      sidechainGainDb: n(-24, 36),
+      sidechainHighpassHz: n(20, 2000),
+      rateBeats: n(0.0625, 16),
+      rateSeconds: n(0.02, 10),
+      lfoDepth: n(0, 1),
+      lfoShape: e(3),
+      lfoPhase: n(0, 1),
+    })
+    .strict(),
   transientShaper: z
     .object({
       attackDb: n(-24, 24),
@@ -217,21 +252,11 @@ export const effectParameterSchemas = {
       outputDb: n(-24, 12),
     })
     .strict(),
-  exciter: z
-    .object({
-      frequencyHz: n(800, 12000),
-      driveDb: n(0, 30),
-      color: n(-1, 1),
-      amount: n(0, 1),
-      lowpassHz: n(4000, 20000),
-      outputDb: n(-24, 12),
-    })
-    .strict(),
+  ...masteringEffectParameterSchemas,
 } as const;
 
 export const effectPluginIds = {
   eq: "oxitone.eq",
-  limit: "oxitone.limit",
   clipper: "oxitone.clipper",
   filter: "oxitone.filter",
   phaser: "oxitone.phaser",
@@ -249,11 +274,9 @@ export const effectPluginIds = {
   multibandDynamics: "oxitone.multiband-dynamics",
   resonator: "oxitone.resonator",
   frequencyShifter: "oxitone.frequency-shifter",
-  pitchShifter: "oxitone.pitch-shifter",
   flanger: "oxitone.flanger",
   convolver: "oxitone.convolver",
   bitcrush: "oxitone.bitcrush",
-  tape: "oxitone.tape",
   spreader: "oxitone.spreader",
   limiter: "oxitone.limiter",
   transientShaper: "oxitone.transient-shaper",
@@ -261,7 +284,7 @@ export const effectPluginIds = {
   balance: "oxitone.balance",
   deEsser: "oxitone.de-esser",
   autoPan: "oxitone.auto-pan",
-  exciter: "oxitone.exciter",
+  ...masteringEffectPluginIds,
 } as const;
 export type EffectKind = keyof typeof effectParameterSchemas;
 export type EffectParameters<K extends EffectKind> = z.infer<(typeof effectParameterSchemas)[K]>;

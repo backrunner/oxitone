@@ -2,6 +2,7 @@ mod about;
 mod analysis;
 mod arrangement;
 mod automation_curve;
+mod automation_discrete;
 mod automation_edit;
 mod automation_editor;
 mod automation_labels;

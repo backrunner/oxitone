@@ -55,7 +55,7 @@ fn every_bundled_plugin_has_complete_controls_and_a_visual() {
                 .map(|p| p.descriptor().clone()),
         )
         .collect();
-    assert_eq!(descriptors.len(), 39);
+    assert_eq!(descriptors.len(), 47);
     for descriptor in descriptors {
         let d = details(descriptor);
         let layout = crate::plugin_layout_builtin::panel(&d);
@@ -242,6 +242,8 @@ fn delay_shows_only_the_time_parameter_used_by_the_engine() {
     for (id, beats_id, seconds_id) in [
         ("oxitone.delay", "timeBeats", "timeSeconds"),
         ("oxitone.auto-pan", "rateBeats", "rateSeconds"),
+        ("oxitone.compressor", "rateBeats", "rateSeconds"),
+        ("oxitone.limiter", "rateBeats", "rateSeconds"),
     ] {
         let mut d = details(
             oxitone_mixer::builtin_effect_plugins()
@@ -282,5 +284,5 @@ fn benchmark_builtin_plots() {
         }
     }
     samples.sort_by(f64::total_cmp);
-    eprintln!("32 effect diagrams: p95 {:.3} µs; p99 {:.3} µs (100 warmup / 1000 samples, source model only)",samples[950],samples[990]);
+    eprintln!("40 effect diagrams: p95 {:.3} µs; p99 {:.3} µs (100 warmup / 1000 samples, source model only)",samples[950],samples[990]);
 }

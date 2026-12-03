@@ -79,11 +79,13 @@ struct Instance {
     os: [Oversampler4x; 2],
     gains: Vec<f32>,
     out_gains: Vec<f32>,
+    max_block: usize,
     dc: [f32; 2],
     low: [f32; 2],
 }
 impl Instance {
     fn new(rate: f64, block: u32) -> Self {
+        let max_block = (block as usize).max(1);
         let mut drive = OnePoleSmoother::new(rate, 5.);
         drive.snap(db_to_linear(6.));
         let mut output = OnePoleSmoother::new(rate, 5.);
@@ -97,14 +99,18 @@ impl Instance {
             out_db: -6.,
             drive,
             output,
-            os: std::array::from_fn(|_| Oversampler4x::new(block as usize)),
-            gains: vec![0.; block as usize],
-            out_gains: vec![0.; block as usize],
+            os: std::array::from_fn(|_| Oversampler4x::new(max_block)),
+            gains: vec![0.; max_block],
+            out_gains: vec![0.; max_block],
+            max_block,
             dc: [0.; 2],
             low: [0.; 2],
         }
     }
     fn parameter(&mut self, id: &str, value: f64) {
+        if !value.is_finite() {
+            return;
+        }
         match id {
             "mode" => self.mode = value.round().clamp(0., 3.) as usize,
             "bias" => self.bias = value.clamp(-1., 1.) as f32,
@@ -123,39 +129,56 @@ impl Instance {
 }
 impl PluginInstance for Instance {
     fn prepare(&mut self, rate: f64, block: u32) {
-        *self = Self::new(rate, block);
+        let max_block = (block as usize).max(1);
+        self.rate = rate;
+        self.drive = OnePoleSmoother::new(rate, 5.);
+        self.output = OnePoleSmoother::new(rate, 5.);
+        self.os = std::array::from_fn(|_| Oversampler4x::new(max_block));
+        self.gains = vec![0.; max_block];
+        self.out_gains = vec![0.; max_block];
+        self.max_block = max_block;
+        self.reset();
     }
     fn process(&mut self, ctx: &mut ProcessContext<'_>) {
         for event in ctx.parameter_events {
             self.parameter(event.parameter_id, event.value);
         }
-        for n in 0..ctx.frames {
-            self.gains[n] = self.drive.next_sample();
-            self.out_gains[n] = self.output.next_sample();
-        }
         let mode = self.mode;
         let bias = self.bias;
-        let gains = &self.gains;
         let tone = (1. - (-std::f64::consts::TAU * self.tone / self.rate).exp()) as f32;
         let dc = (1. - (-std::f64::consts::TAU * 8. / self.rate).exp()) as f32;
-        for ch in 0..2 {
-            let wet = self.os[ch].process(&ctx.inputs[ch][..ctx.frames], true, &mut |band| {
-                for (i, value) in band.iter_mut().enumerate() {
-                    let x = *value * gains[i / 4];
-                    *value = match mode {
-                        1 => x.clamp(-1., 1.),
-                        2 => (x * std::f32::consts::FRAC_PI_2).sin(),
-                        3 => (x + bias).tanh() - bias.tanh(),
-                        _ => (x).tanh(),
-                    };
-                }
-            });
-            for (n, &value) in wet.iter().enumerate() {
-                self.dc[ch] = flush_denormal(self.dc[ch] + (value - self.dc[ch]) * dc);
-                self.low[ch] =
-                    flush_denormal(self.low[ch] + (value - self.dc[ch] - self.low[ch]) * tone);
-                ctx.outputs[ch][n] = self.low[ch] * self.out_gains[n];
+        let mut offset = 0;
+        while offset < ctx.frames {
+            let chunk = (ctx.frames - offset).min(self.max_block);
+            for n in 0..chunk {
+                self.gains[n] = self.drive.next_sample();
+                self.out_gains[n] = self.output.next_sample();
             }
+            let gains = &self.gains[..chunk];
+            for ch in 0..2 {
+                let wet = self.os[ch].process(
+                    &ctx.inputs[ch][offset..offset + chunk],
+                    true,
+                    &mut |band| {
+                        for (i, value) in band.iter_mut().enumerate() {
+                            let x = *value * gains[i / 4];
+                            *value = match mode {
+                                1 => x.clamp(-1., 1.),
+                                2 => (x * std::f32::consts::FRAC_PI_2).sin(),
+                                3 => (x + bias).tanh() - bias.tanh(),
+                                _ => (x).tanh(),
+                            };
+                        }
+                    },
+                );
+                for (n, &value) in wet.iter().enumerate() {
+                    self.dc[ch] = flush_denormal(self.dc[ch] + (value - self.dc[ch]) * dc);
+                    self.low[ch] =
+                        flush_denormal(self.low[ch] + (value - self.dc[ch] - self.low[ch]) * tone);
+                    ctx.outputs[ch][offset + n] = self.low[ch] * self.out_gains[n];
+                }
+            }
+            offset += chunk;
         }
     }
     fn reset(&mut self) {

@@ -1,11 +1,19 @@
 #[path = "../../render/tests/common/allocations.rs"]
 mod allocations;
+#[path = "production/bugfix_regressions.rs"]
+mod bugfix_regressions;
 #[path = "production/common.rs"]
 mod common;
 #[path = "production/dynamics.rs"]
 mod dynamics;
+#[path = "production/fx_upgrades.rs"]
+mod fx_upgrades;
+#[path = "production/low_end.rs"]
+mod low_end;
 #[path = "production/mastering.rs"]
 mod mastering;
+#[path = "production/mastering_suite.rs"]
+mod mastering_suite;
 #[path = "production/spatial.rs"]
 mod spatial;
 #[path = "production/suite.rs"]

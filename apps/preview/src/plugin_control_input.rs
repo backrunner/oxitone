@@ -26,15 +26,24 @@ pub fn view(
             theme.accent = theme.track(band);
         }
     }
-    let enabled = this.owner.upgrade().is_some_and(|owner| {
+    let (enabled, automatable) = this.owner.upgrade().map_or((false, false), |owner| {
         let owner = owner.read(cx);
-        owner.document_ready() && owner.plugin_configuration_target(&this.target).is_some()
+        let ready = owner.document_ready();
+        (
+            ready && owner.plugin_configuration_target(&this.target).is_some(),
+            ready
+                && owner
+                    .parameter_automation_operation(&this.target, parameter)
+                    .is_some(),
+        )
     });
     if let Control::Choice { options, .. } = control {
         return crate::plugin_choice::view(control, options, parameter, this, enabled, cx);
     }
     let p = parameter.clone();
+    let p_auto = parameter.clone();
     let target = this.target.clone();
+    let target_auto = this.target.clone();
     let identity = this.identity.clone();
     let horizontal = matches!(control, Control::Fader { .. });
     let toggle = matches!(control, Control::Toggle { .. });
@@ -72,6 +81,21 @@ pub fn view(
                     } else {
                         owner.begin_plugin_parameter(&target, &identity, &p, event, horizontal);
                     }
+                    cx.notify();
+                });
+                cx.stop_propagation();
+            }),
+        )
+        .on_mouse_down(
+            MouseButton::Right,
+            cx.listener(move |this, _, window, cx| {
+                if !automatable {
+                    return;
+                }
+                this.focus(window);
+                this.choice_open = None;
+                let _ = this.owner.update(cx, |owner, cx| {
+                    owner.automate_plugin_parameter(&target_auto, &p_auto);
                     cx.notify();
                 });
                 cx.stop_propagation();

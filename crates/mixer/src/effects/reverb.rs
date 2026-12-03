@@ -6,13 +6,13 @@
 
 use std::sync::OnceLock;
 
-use oxitone_core::wire::{ParameterMapping, ParameterSmoothing, ParameterUnit};
 use oxitone_dsp::ftz::flush_denormal;
 use oxitone_graph::{
     HostContext, Plugin, PluginCapabilities, PluginDescriptor, PluginInstance, ProcessContext,
 };
 
-use super::{descriptor, param};
+use super::controls::Control as C;
+use super::descriptor;
 
 /// Comb lengths in samples at 44.1 kHz (right channel gets +23 spread);
 /// scaled by the prepare sample rate.
@@ -20,6 +20,12 @@ const COMBS: [usize; 4] = [1557, 1617, 1491, 1422];
 const ALLPASSES: [usize; 2] = [225, 556];
 const STEREO_SPREAD: usize = 23;
 const MAX_PREDELAY_SECONDS: f64 = 0.1;
+
+const BASE: [C; 3] = [
+    C::seconds("decaySeconds", "Decay Time", 0.1, 12.0, 1.8),
+    C::linear("damping", "Damping", 0.0, 1.0, 0.4),
+    C::linear("predelayMs", "Predelay", 0.0, 100.0, 20.0),
+];
 
 pub struct ReverbPlugin;
 
@@ -30,41 +36,10 @@ impl Plugin for ReverbPlugin {
         DESCRIPTOR.get_or_init(|| {
             descriptor(
                 "oxitone.reverb",
-                vec![
-                    param(
-                        "decaySeconds",
-                        "Decay Time",
-                        ParameterUnit::Seconds,
-                        0.1,
-                        12.0,
-                        1.8,
-                        ParameterSmoothing::Linear,
-                        ParameterMapping::Log,
-                    ),
-                    param(
-                        "damping",
-                        "Damping",
-                        ParameterUnit::Normalized,
-                        0.0,
-                        1.0,
-                        0.4,
-                        ParameterSmoothing::Linear,
-                        ParameterMapping::Linear,
-                    ),
-                    param(
-                        "predelayMs",
-                        "Predelay",
-                        ParameterUnit::Normalized,
-                        0.0,
-                        100.0,
-                        20.0,
-                        ParameterSmoothing::Linear,
-                        ParameterMapping::Linear,
-                    ),
-                ]
-                .into_iter()
-                .chain(super::wet_shape::specs())
-                .collect(),
+                BASE.into_iter()
+                    .map(C::spec)
+                    .chain(super::wet_shape::specs())
+                    .collect(),
                 PluginCapabilities {
                     sidechain_input: false,
                     reports_tail: true,
@@ -133,9 +108,9 @@ impl Allpass {
     #[inline]
     fn next(&mut self, input: f32) -> f32 {
         let delayed = self.line.read();
-        let out = delayed - input;
-        self.line.write(input + delayed * 0.5);
-        out
+        let w = input + delayed * 0.5;
+        self.line.write(w);
+        delayed - w * 0.5
     }
 }
 
@@ -156,7 +131,7 @@ struct ReverbInstance {
 }
 
 impl ReverbInstance {
-    fn new(sample_rate: f64, max_block_size: u32) -> Self {
+    fn build_lines(sample_rate: f64, max_block_size: u32) -> ([Line; 2], [ReverbChannel; 2]) {
         let scale = sample_rate / 44_100.0;
         let predelay_len =
             (MAX_PREDELAY_SECONDS * sample_rate) as usize + max_block_size as usize + 1;
@@ -176,19 +151,30 @@ impl ReverbInstance {
                 })
                 .collect(),
         };
+        (
+            [Line::new(predelay_len), Line::new(predelay_len)],
+            [make_channel(0), make_channel(STEREO_SPREAD)],
+        )
+    }
+
+    fn new(sample_rate: f64, max_block_size: u32) -> Self {
+        let (predelay, channels) = Self::build_lines(sample_rate, max_block_size);
         Self {
             sample_rate,
             decay_seconds: 1.8,
             damping: 0.4,
             predelay_ms: 20.0,
-            predelay: [Line::new(predelay_len), Line::new(predelay_len)],
-            channels: [make_channel(0), make_channel(STEREO_SPREAD)],
+            predelay,
+            channels,
             tail_remaining: 0,
             shape: super::wet_shape::WetShape::new(sample_rate),
         }
     }
 
     fn set_parameter(&mut self, id: &str, value: f64) {
+        if !value.is_finite() {
+            return;
+        }
         match id {
             "decaySeconds" => self.decay_seconds = value.clamp(0.1, 12.0),
             "damping" => self.damping = value.clamp(0.0, 1.0),
@@ -216,7 +202,12 @@ impl ReverbInstance {
 
 impl PluginInstance for ReverbInstance {
     fn prepare(&mut self, sample_rate: f64, max_block_size: u32) {
-        *self = ReverbInstance::new(sample_rate, max_block_size);
+        let (predelay, channels) = Self::build_lines(sample_rate, max_block_size);
+        self.sample_rate = sample_rate;
+        self.predelay = predelay;
+        self.channels = channels;
+        self.shape.set_rate(sample_rate);
+        self.reset();
     }
 
     fn process(&mut self, ctx: &mut ProcessContext<'_>) {
@@ -225,7 +216,8 @@ impl PluginInstance for ReverbInstance {
         }
         self.update_feedback();
         let frames = ctx.frames;
-        let damping = self.damping as f32;
+        // Cap effective damping below 1.0 so comb damp_state never freezes at DC.
+        let damping = (self.damping * 0.92).clamp(0.0, 0.92) as f32;
         let predelay_frames = ((self.predelay_ms / 1000.0 * self.sample_rate) as usize)
             .min(self.predelay[0].buf.len() - 1);
         let mut block_peak = 0.0f32;
@@ -235,15 +227,16 @@ impl PluginInstance for ReverbInstance {
             let predelay = &mut self.predelay[ch];
             let plen = predelay.buf.len();
             for n in 0..frames {
-                block_peak = block_peak.max(input[n].abs());
+                let sample = if input[n].is_finite() { input[n] } else { 0.0 };
+                block_peak = block_peak.max(sample.abs());
                 // Predelay: read `predelay_frames` behind the write cursor.
                 let delayed = if predelay_frames == 0 {
-                    input[n]
+                    sample
                 } else {
                     let read_pos = (predelay.pos + plen - predelay_frames) % plen;
                     predelay.buf[read_pos]
                 };
-                predelay.write(input[n]);
+                predelay.write(sample);
                 let mut wet = 0.0f32;
                 for comb in channel.combs.iter_mut() {
                     wet += comb.next(delayed, damping);

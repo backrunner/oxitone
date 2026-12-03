@@ -12,7 +12,6 @@ const effects = [
   "nonlinear-filter",
   "compressor",
   "gate",
-  "limit",
   "limiter",
   "clipper",
   "saturator",
@@ -39,6 +38,15 @@ const effects = [
   "de-esser",
   "auto-pan",
   "exciter",
+  "stereo-imager",
+  "dynamic-eq",
+  "multiband-transient",
+  "spectral-balancer",
+  "bus-compressor",
+  "warmth",
+  "bass-enhancer",
+  "bass-contour",
+  "isolator",
 ];
 const instruments = ["wavetable", "additive", "noise", "sampler", "multisampler", "drumkit", "slicer"];
 const args = process.argv.slice(2);

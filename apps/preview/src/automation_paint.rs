@@ -12,6 +12,7 @@ pub fn paint(
     source: Option<&CompiledAutomation>,
     handles: &[AutomationPoint],
     gesture: Option<&AutomationGesture>,
+    discrete_steps: Option<usize>,
     window: &mut Window,
     _cx: &mut App,
 ) {
@@ -46,14 +47,34 @@ pub fn paint(
                 ),
             ));
         }
-        for i in 0..=8 {
-            window.paint_quad(fill(
-                Bounds::new(
-                    area.origin + point(px(0.), px(height * i as f32 / 8.)),
-                    size(area.size.width, px(1.)),
-                ),
-                alpha(theme.border, if i % 4 == 0 { 0.65 } else { 0.25 }),
-            ));
+        if let Some(steps) = discrete_steps.filter(|&n| n >= 2) {
+            let denom = (steps - 1) as f32;
+            let max_lines = (height / 10.).floor().max(2.) as usize;
+            let stride = steps.saturating_sub(1).div_ceil(max_lines - 1).max(1);
+            let mut i = 0;
+            loop {
+                window.paint_quad(fill(
+                    Bounds::new(
+                        area.origin + point(px(0.), px(height * i as f32 / denom)),
+                        size(area.size.width, px(1.)),
+                    ),
+                    alpha(theme.border, 0.7),
+                ));
+                if i == steps - 1 {
+                    break;
+                }
+                i = (i + stride).min(steps - 1);
+            }
+        } else {
+            for i in 0..=8 {
+                window.paint_quad(fill(
+                    Bounds::new(
+                        area.origin + point(px(0.), px(height * i as f32 / 8.)),
+                        size(area.size.width, px(1.)),
+                    ),
+                    alpha(theme.border, if i % 4 == 0 { 0.65 } else { 0.25 }),
+                ));
+            }
         }
         if let Some(gesture) = gesture {
             let left = ((gesture.curve.start - offset) / beats) as f32 * width;

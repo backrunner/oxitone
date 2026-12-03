@@ -6,12 +6,17 @@
 use std::sync::OnceLock;
 
 use oxitone_core::wire::{ParameterMapping, ParameterSmoothing, ParameterUnit};
+use oxitone_dsp::ftz::flush_denormal;
 use oxitone_dsp::gain_pan::OnePoleSmoother;
 use oxitone_graph::{
     HostContext, Plugin, PluginCapabilities, PluginDescriptor, PluginInstance, ProcessContext,
 };
 
-use super::{db_to_linear, descriptor, enum_param, param};
+use super::{
+    db_to_linear, descriptor, enum_param,
+    lfo_duck::{LfoDucker, LFO_CONTROLS},
+    param,
+};
 
 pub struct CompressorPlugin;
 
@@ -20,79 +25,81 @@ static DESCRIPTOR: OnceLock<PluginDescriptor> = OnceLock::new();
 impl Plugin for CompressorPlugin {
     fn descriptor(&self) -> &'static PluginDescriptor {
         DESCRIPTOR.get_or_init(|| {
+            let mut params = vec![
+                param(
+                    "thresholdDb",
+                    "Threshold",
+                    ParameterUnit::Db,
+                    -60.0,
+                    0.0,
+                    -18.0,
+                    ParameterSmoothing::Linear,
+                    ParameterMapping::Linear,
+                ),
+                param(
+                    "ratio",
+                    "Ratio",
+                    ParameterUnit::Normalized,
+                    1.0,
+                    40.0,
+                    4.0,
+                    ParameterSmoothing::Linear,
+                    ParameterMapping::Log,
+                ),
+                param(
+                    "attackMs",
+                    "Attack",
+                    ParameterUnit::Normalized,
+                    0.1,
+                    200.0,
+                    10.0,
+                    ParameterSmoothing::Linear,
+                    ParameterMapping::Log,
+                ),
+                param(
+                    "releaseMs",
+                    "Release",
+                    ParameterUnit::Normalized,
+                    10.0,
+                    2000.0,
+                    150.0,
+                    ParameterSmoothing::Linear,
+                    ParameterMapping::Log,
+                ),
+                param(
+                    "kneeDb",
+                    "Knee",
+                    ParameterUnit::Db,
+                    0.0,
+                    24.0,
+                    6.0,
+                    ParameterSmoothing::Linear,
+                    ParameterMapping::Linear,
+                ),
+                param(
+                    "makeupDb",
+                    "Makeup",
+                    ParameterUnit::Db,
+                    0.0,
+                    24.0,
+                    0.0,
+                    ParameterSmoothing::OnePole,
+                    ParameterMapping::Linear,
+                ),
+                enum_param("detector", "Detector (0=peak 1=rms)", 0.0, 1.0, 0.0),
+                super::controls::Control::hz(
+                    "sidechainHighpassHz",
+                    "Detector Highpass",
+                    20.,
+                    2000.,
+                    20.,
+                )
+                .spec(),
+            ];
+            params.extend(LFO_CONTROLS.map(super::controls::Control::spec));
             descriptor(
                 "oxitone.compressor",
-                vec![
-                    param(
-                        "thresholdDb",
-                        "Threshold",
-                        ParameterUnit::Db,
-                        -60.0,
-                        0.0,
-                        -18.0,
-                        ParameterSmoothing::Linear,
-                        ParameterMapping::Linear,
-                    ),
-                    param(
-                        "ratio",
-                        "Ratio",
-                        ParameterUnit::Normalized,
-                        1.0,
-                        40.0,
-                        4.0,
-                        ParameterSmoothing::Linear,
-                        ParameterMapping::Log,
-                    ),
-                    param(
-                        "attackMs",
-                        "Attack",
-                        ParameterUnit::Normalized,
-                        0.1,
-                        200.0,
-                        10.0,
-                        ParameterSmoothing::Linear,
-                        ParameterMapping::Log,
-                    ),
-                    param(
-                        "releaseMs",
-                        "Release",
-                        ParameterUnit::Normalized,
-                        10.0,
-                        2000.0,
-                        150.0,
-                        ParameterSmoothing::Linear,
-                        ParameterMapping::Log,
-                    ),
-                    param(
-                        "kneeDb",
-                        "Knee",
-                        ParameterUnit::Db,
-                        0.0,
-                        24.0,
-                        6.0,
-                        ParameterSmoothing::Linear,
-                        ParameterMapping::Linear,
-                    ),
-                    param(
-                        "makeupDb",
-                        "Makeup",
-                        ParameterUnit::Db,
-                        0.0,
-                        24.0,
-                        0.0,
-                        ParameterSmoothing::OnePole,
-                        ParameterMapping::Linear,
-                    ),
-                    enum_param("detector", "Detector (0=peak 1=rms)", 0.0, 1.0, 0.0),
-                    super::controls::Control::hz(
-                        "sidechainHighpassHz",
-                        "Detector Highpass",
-                        20.,
-                        2000.,
-                        20.,
-                    )
-                    .spec(),
-                ],
+                params,
                 PluginCapabilities {
                     sidechain_input: true,
                     reports_tail: false,
@@ -122,6 +129,7 @@ struct CompressorInstance {
     detector_hz: OnePoleSmoother,
     detector_target: f32,
     detector_low: [f64; 2],
+    lfo: LfoDucker,
 }
 
 impl CompressorInstance {
@@ -146,10 +154,14 @@ impl CompressorInstance {
             detector_hz,
             detector_target: 20.,
             detector_low: [0.; 2],
+            lfo: LfoDucker::new(sample_rate),
         }
     }
 
     fn set_parameter(&mut self, id: &str, value: f64) {
+        if !value.is_finite() {
+            return;
+        }
         match id {
             "thresholdDb" => self.threshold_db = value.clamp(-60.0, 0.0),
             "ratio" => self.ratio = value.clamp(1.0, 40.0),
@@ -185,10 +197,15 @@ impl CompressorInstance {
 
 impl PluginInstance for CompressorInstance {
     fn prepare(&mut self, sample_rate: f64, _max_block_size: u32) {
-        *self = CompressorInstance::new(sample_rate);
+        self.sample_rate = sample_rate;
+        self.makeup_smooth = OnePoleSmoother::new(sample_rate, 20.0);
+        self.detector_hz = OnePoleSmoother::new(sample_rate, 5.);
+        self.lfo.set_rate_with_preroll(sample_rate, 0);
+        self.reset();
     }
 
     fn process(&mut self, ctx: &mut ProcessContext<'_>) {
+        self.lfo.events(ctx.parameter_events);
         for event in ctx.parameter_events {
             self.set_parameter(event.parameter_id, event.value);
         }
@@ -210,20 +227,33 @@ impl PluginInstance for CompressorInstance {
             let coefficient = 1. - (-std::f64::consts::TAU * hz / self.sample_rate).exp();
             let mut linked = 0f32;
             for (ch, input) in [det_l[n], det_r[n]].into_iter().enumerate() {
-                self.detector_low[ch] += coefficient * (input as f64 - self.detector_low[ch]);
+                let clean = if input.is_finite() { input as f64 } else { 0. };
                 let value = if hz <= 20.0001 {
-                    input
+                    self.detector_low[ch] = 0.;
+                    clean as f32
                 } else {
-                    (input as f64 - self.detector_low[ch]) as f32
+                    self.detector_low[ch] += coefficient * (clean - self.detector_low[ch]);
+                    if !self.detector_low[ch].is_finite() || self.detector_low[ch].abs() < 1e-20 {
+                        self.detector_low[ch] = 0.;
+                    }
+                    (clean - self.detector_low[ch]) as f32
                 };
-                linked = linked.max(value.abs());
+                if value.is_finite() {
+                    linked = linked.max(value.abs());
+                }
             }
             let level_db = if self.rms_detector {
-                let sq = linked * linked;
-                self.mean_square += (sq - self.mean_square) * (1.0 - rms_coeff);
+                let linked64 = f64::from(linked);
+                let sq = (linked64 * linked64).min(1e30) as f32;
+                let prev = if self.mean_square.is_finite() {
+                    self.mean_square
+                } else {
+                    0.
+                };
+                self.mean_square = flush_denormal(prev + (sq - prev) * (1.0 - rms_coeff));
                 10.0 * (self.mean_square.max(1e-12) as f64).log10()
             } else {
-                self.envelope = linked.max(self.envelope * release_coeff);
+                self.envelope = flush_denormal(linked.max(self.envelope * release_coeff));
                 20.0 * (self.envelope.max(1e-12) as f64).log10()
             };
             let target_db = self.gain_db_for(level_db) as f32;
@@ -236,7 +266,9 @@ impl PluginInstance for CompressorInstance {
             if (target_db - self.gain_db).abs() < 1e-4 {
                 self.gain_db = target_db;
             }
-            let gain = db_to_linear(self.gain_db as f64) * self.makeup_smooth.next_sample();
+            let gain = db_to_linear(self.gain_db as f64)
+                * self.makeup_smooth.next_sample()
+                * self.lfo.next();
             left[n] *= gain;
             right[n] *= gain;
         }
@@ -249,6 +281,7 @@ impl PluginInstance for CompressorInstance {
         self.makeup_smooth.snap(db_to_linear(self.makeup_db));
         self.detector_low = [0.; 2];
         self.detector_hz.snap(self.detector_target);
+        self.lfo.reset();
     }
 
     fn tail_frames(&self) -> u64 {

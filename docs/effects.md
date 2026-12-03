@@ -1,8 +1,8 @@
 # Electronic effects
 
-The engine includes 32 stereo effects. All inserts support `mix` (0..1, default 1),
+The engine includes 40 stereo effects. All inserts support `mix` (0..1, default 1),
 `bypass`, parameter automation, offline rendering, Wasm and native Preview details.
-All 32 built-ins are typed in `effect(kind, parameters?, options?)` and listed in the
+All 40 built-ins are typed in `effect(kind, parameters?, options?)` and listed in the
 DAW plugin catalog.
 Rust owns the DSP; code changes update the declarative project through the existing
 watch workflow. Rejected builds retain the last valid graph.
@@ -10,7 +10,8 @@ watch workflow. Rejected builds retain the last valid graph.
 ```ts
 import { Project, effect, createAutomationNamespace } from "oxitone";
 
-const project = new Project({ bpm: 140 });
+const project = new Project();
+project.setTempo(140);
 const chords = project.addMixerChannel({
   name: "Chords",
   inserts: [
@@ -29,40 +30,48 @@ uses normalized values mapped through the descriptor. A filter sweep changes
 brightness; use gain envelopes or a sidechain compressor when you also want volume
 ducking. Keep the sub on a separate centered path when widening chords or midbass.
 
-| Helper kind         | Controls / use                                                    |
-| ------------------- | ----------------------------------------------------------------- |
-| `nonlinearFilter`   | Driven LP/HP/BP/notch, cutoff, resonance; 2x processing           |
-| `compactor`         | Bounded upward compression, transient emphasis/suppression        |
-| `multibandDynamics` | Three LR4 bands, upward/downward dynamics, timing and trims       |
-| `resonator`         | Four tuned modes, decay, brightness, inharmonicity, stereo        |
-| `frequencyShifter`  | Signed additive Hz shift and stereo offset                        |
-| `pitchShifter`      | ±24 semitones, ±100 cents; fixed duration                         |
-| `flanger`           | Fractional delay sweep, signed feedback, stereo phase             |
-| `convolver`         | Stereo impulse response, predelay, wet high/low cuts              |
-| `bitcrush`          | Quantization, sample-and-hold rate, deterministic clock jitter    |
-| `tape`              | 2x saturation, bandwidth, wow/flutter                             |
-| `spreader`          | High-band decorrelation, M/S width, bass centering                |
-| `limiter`           | Stereo-linked 4x lookahead, input gain, ceiling, release          |
-| `compressor`        | Peak/RMS detector, knee, makeup, detector highpass, sidechain     |
-| `gate`              | Attack/hold/release, hysteresis, attenuation range, sidechain     |
-| `delay`             | Beat or seconds time, filtered feedback, ping-pong, wet ducking   |
-| `reverb`            | Decay, damping, predelay, wet filtering, ducking and width        |
-| `eq`                | 4-band biquad EQ (low shelf, two parametric peaks, high shelf)    |
-| `filter`            | Multimode biquad (LP/HP/BP/Notch/Allpass), 12/24 dB/oct slope     |
-| `limit`             | Lightweight 2x lookahead limiter with optional saturation         |
-| `clipper`           | 2x oversampled hard/soft waveshaping clipper                      |
-| `saturator`         | Selectable 2x/4x tanh or cubic soft saturator                     |
-| `distortion`        | 4x soft/hard/fold/asymmetric distortion with bias and tone        |
-| `multiband`         | Complementary broad 3-band upward/downward dynamics               |
-| `phaser`            | 2x 4/8-stage allpass phaser with feedback                         |
-| `chorus`            | Stereo LFO chorus with signed feedback and M/S wet width          |
-| `utility`           | Channel gain, M/S width, mono sum, and shared polarity invert     |
-| `transientShaper`   | Independent attack and sustain shaping, detector focus, soft clip |
-| `maximizer`         | 4x lookahead mastering maximizer with threshold, character, link  |
-| `balance`           | Insert balance, true stereo pan, width, L/R polarity, phase align |
-| `deEsser`           | Zero-latency split-band or wideband sibilance suppressor          |
-| `autoPan`           | Beat-synced or free stereo auto-pan / tremolo with bass bypass    |
-| `exciter`           | High-band 4x even/odd harmonic exciter with dry latency alignment |
+| Helper kind          | Controls / use                                                                           |
+| -------------------- | ---------------------------------------------------------------------------------------- |
+| `nonlinearFilter`    | Driven LP/HP/BP/notch, cutoff, resonance; 2x processing                                  |
+| `compactor`          | Bounded upward compression, transient emphasis/suppression                               |
+| `multibandDynamics`  | Three LR4 bands, upward/downward dynamics, timing and trims                              |
+| `resonator`          | Four tuned modes, decay, brightness, inharmonicity, stereo                               |
+| `frequencyShifter`   | Signed additive Hz shift and stereo offset                                               |
+| `pitchShifter`       | Pitch (±24 st / ±100 cents), Tune Hz (`sourceHz` → `targetHz`), or Shift Hz (±2000 Hz)   |
+| `flanger`            | Fractional delay sweep, signed feedback, stereo phase                                    |
+| `convolver`          | Stereo impulse response, predelay, wet high/low cuts                                     |
+| `bitcrush`           | Drive, Round/Fold quantization, sample-and-hold rate, jitter & post LPF                  |
+| `tape`               | 2x mastering/creative tape (15/30 ips, bias, head bump, HF comp, crosstalk, wow/flutter) |
+| `spreader`           | High-band decorrelation, M/S width, bass centering                                       |
+| `limiter`            | Stereo-linked 4x lookahead, input gain, ceiling, release, LFO/SC                         |
+| `compressor`         | Peak/RMS detector, knee, makeup, detector highpass, sidechain/LFO                        |
+| `gate`               | Gate/Duck flip, hysteresis, range, detector HP/LP filters & SC listen                    |
+| `delay`              | Beat/free echo, ping-pong, stereo offset, feedback saturation, mod & duck                |
+| `reverb`             | Decay, damping, predelay, wet filtering, ducking and width                               |
+| `eq`                 | 4-band biquad EQ (low shelf, two parametric peaks, high shelf)                           |
+| `filter`             | Multimode biquad (LP/HP/BP/Notch/Allpass), 12/24 dB/oct slope                            |
+| `clipper`            | 2x oversampled hard/soft waveshaping clipper                                             |
+| `saturator`          | Selectable 2x/4x tanh or cubic soft saturator                                            |
+| `distortion`         | 4x soft/hard/fold/asymmetric distortion with bias and tone                               |
+| `multiband`          | Complementary broad 3-band upward/downward dynamics                                      |
+| `phaser`             | 2x 4/8-stage allpass phaser with feedback                                                |
+| `chorus`             | Dual/4-voice Ensemble LFO chorus with feedback, wet HP/LP & stereo width                 |
+| `utility`            | Channel gain, M/S width, mono sum, and shared polarity invert                            |
+| `transientShaper`    | Independent attack and sustain shaping, detector focus, soft clip                        |
+| `maximizer`          | 4x lookahead mastering maximizer with threshold, character, link                         |
+| `balance`            | Insert balance, true stereo pan, width, L/R polarity, phase align                        |
+| `deEsser`            | Zero-latency split-band or wideband sibilance suppressor                                 |
+| `autoPan`            | Beat-synced or free stereo auto-pan / tremolo with bass bypass                           |
+| `exciter`            | 3-band LR4 4x even/odd harmonic exciter with aligned dry path                            |
+| `stereoImager`       | 3-band LR4 M/S stereo width with mono-compatible stereoize                               |
+| `dynamicEq`          | 4-band dynamic shelving/parametric EQ with external sidechain                            |
+| `multibandTransient` | 3-band LR4 attack and sustain microdynamics shaper                                       |
+| `spectralBalancer`   | 8-band adaptive spectral tilt balancing and resonance taming                             |
+| `busCompressor`      | Mastering/bus compressor with auto-release, SC HPF, parallel glue                        |
+| `warmth`             | 2x triode/transformer/velvet warmth with body contour & high silk                        |
+| `bassEnhancer`       | 2x psychoacoustic bass harmonics, sub-octave weight & rumble cut                         |
+| `bassContour`        | Low-end Smooth/Punch focus, push-pull contour & sub mono tighten                         |
+| `isolator`           | 3-band LR4 high/mid/low isolator with band kills & 24 dB/oct HP/LP cuts                  |
 
 `oxitone.multiband-dynamics` uses steeper crossovers than the older
 `oxitone.multiband`; neither is a third-party product compatibility mode.

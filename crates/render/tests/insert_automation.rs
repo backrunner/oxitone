@@ -1,6 +1,10 @@
 #[path = "common/allocations.rs"]
 mod allocations;
 mod common;
+#[path = "insert_automation/discrete.rs"]
+mod discrete;
+#[path = "insert_automation/dynamics.rs"]
+mod dynamics;
 #[path = "insert_automation/tempo.rs"]
 mod tempo;
 

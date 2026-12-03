@@ -45,8 +45,24 @@ pub fn view(
     if let Some(preview) = preview(this, &id, parameter.value) {
         button = button.child(preview.w(px(40.)).h(px(20.)));
     }
+    let p_auto = parameter.clone();
+    let target_auto = this.target.clone();
+    let automatable = this.owner.upgrade().is_some_and(|owner| {
+        let owner = owner.read(cx);
+        owner.document_ready()
+            && owner
+                .parameter_automation_operation(&this.target, parameter)
+                .is_some()
+    });
     button = button
-        .child(div().truncate().child(selected))
+        .child(
+            div()
+                .truncate()
+                .when(!parameter.automation.is_empty(), |d| {
+                    d.text_color(rgb(t.gold))
+                })
+                .child(selected),
+        )
         .child(icon(
             if open {
                 Icon::ChevronUp
@@ -59,7 +75,22 @@ pub fn view(
             this.focus(window);
             this.choice_open = if open { None } else { Some(id.clone()) };
             cx.notify();
-        }));
+        }))
+        .on_mouse_down(
+            MouseButton::Right,
+            cx.listener(move |this, _, window, cx| {
+                if !automatable {
+                    return;
+                }
+                this.focus(window);
+                this.choice_open = None;
+                let _ = this.owner.update(cx, |owner, cx| {
+                    owner.automate_plugin_parameter(&target_auto, &p_auto);
+                    cx.notify();
+                });
+                cx.stop_propagation();
+            }),
+        );
     let mut root = div()
         .w_full()
         .py_1()

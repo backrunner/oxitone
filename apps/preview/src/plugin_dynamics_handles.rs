@@ -6,7 +6,7 @@ use crate::{
 };
 
 pub fn transfer(p: &Input<'_>, plot: &mut Plot) {
-    let limiter = matches!(p.id(), "oxitone.limit" | "oxitone.limiter");
+    let limiter = p.id() == "oxitone.limiter";
     let maximizer = p.id() == "oxitone.maximizer";
     let compressor = p.id() == "oxitone.compressor";
     let compactor = p.id() == "oxitone.compactor";
