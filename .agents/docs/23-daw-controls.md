@@ -50,7 +50,7 @@ WAV 导出通过现有 respectSolo 决定是否尊重，默认忽略；MIDI 忽�
 
 定位使用时间轴点击、marker、Home、方向键设置 cue，不设 Locate 输入及 G 快捷键。
 标题栏 BPM 数字可直接输入，Enter 提交，Escape 或点其他区域取消；
-存在 tempo map 多段或 tempo automation 时保持读数，必须编辑已有 tempo 定义，不能静默覆盖。
+存在 tempo map 多段或 tempo automation 时保持读数，必须编辑已有 tempo 定义，不能静默覆盖；右键点击标题栏 BPM 读数可通过 `automateParameter({ target: { kind: "project" }, scope: "project", parameter: "tempo" })` 创建平坦 Playlist tempo clip 并在自动化编辑器中以 `20–999 BPM` 纵轴刻度打开编辑。顶部工具栏 `Export audio`（`⇧⌘R` / `File -> Export Audio…`）提供多格式（WAV/FLAC/MP3/OGG/M4A/AAC）、采样率、位深/码率、重采样质量与分轨导出弹窗，在后台线程执行渲染并报告峰值与 LUFS。
 输入期间数字／Space／字母不会触发播放或编排快捷键。独立 Preview 没有文档连接时保持只读。
 
 标题栏 Pattern 切换、独立 Patterns 管理浮窗及 Browser 左侧停靠只改变当前视图。
@@ -97,7 +97,7 @@ Sample Folders 添加按钮与标题栏右侧按钮对齐。目录树使用 28 p
 展开箭头和资源图标各占固定 16 px 列，间隔 4 px；文件保留空箭头列，同层名称对齐，
 空目录和错误提示对齐子项名称列。
 Sample Folders 是惰性目录树，默认列出工程根目录，可用 + 添加本机文件夹。目录扫描在后台完成，
-不跟随符号链接，排除隐藏目录、node_modules、target 和 dist。展示 Rust 支持的 WAV/AIFF/FLAC/MP3/MP4/M4A。
+不跟随符号链接，排除隐藏目录、node_modules、target 和 dist。Sample Browser 展示 Rust 支持的 WAV/AIFF/FLAC/MP3/MP4/M4A/OGG/AAC。Playlist `SampleClip` 渲染基于解码准备样本的 min/max 峰值包络波形，并在跨越变速区间拖动 `tempoSync: "off"` 片段时按目标起点的有效 tempo map 实时重算拍域显示长度。
 每目录扫描最多 8192 项、可见树最多 4096 项、深度最多 24 层；读取失败直接显示错误。
 上下/Home/End 选择，左右展开/收起，⌘R 刷新选择的目录。外部目录仅在本次窗口会话保存。
 

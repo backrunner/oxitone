@@ -73,25 +73,47 @@ impl PluginInstance for Instance {
                 let output = self.os[ch].process_roundtrip(
                     &ctx.inputs[ch][offset..offset + chunk],
                     &mut |band| {
+                        let settled = controls.is_settled();
+                        let mut mode = 0u8;
+                        let mut g = 0.0f64;
+                        let mut k = 0.0f64;
+                        let mut inv_denom = 1.0f64;
+                        let mut drive = 1.0f64;
+                        let mut out_gain = 1.0f64;
+                        if settled {
+                            let v = *controls.current();
+                            mode = v[0] as u8;
+                            g = (std::f64::consts::PI * v[1].min(rate * 0.225) / rate).tan();
+                            k = 2. - 1.94 * v[2];
+                            inv_denom = 1. / (1. + g * (g + k));
+                            drive = 10f64.powf(v[3] / 20.);
+                            out_gain = 10f64.powf(v[4] / 20.);
+                        }
                         for x in band {
-                            let v = controls.next();
-                            let g = (std::f64::consts::PI * v[1].min(rate * 0.225) / rate).tan();
-                            let k = 2. - 1.94 * v[2];
-                            let input = (*x as f64 * 10f64.powf(v[3] / 20.)).tanh();
-                            let b = (state[0] + g * (input - state[1])) / (1. + g * (g + k));
+                            if !settled {
+                                let v = controls.next();
+                                mode = v[0] as u8;
+                                g = (std::f64::consts::PI * v[1].min(rate * 0.225) / rate).tan();
+                                k = 2. - 1.94 * v[2];
+                                inv_denom = 1. / (1. + g * (g + k));
+                                drive = 10f64.powf(v[3] / 20.);
+                                out_gain = 10f64.powf(v[4] / 20.);
+                            }
+                            let input = (*x as f64 * drive).tanh();
+                            let b = (state[0] + g * (input - state[1])) * inv_denom;
                             let l = state[1] + g * b;
                             let s0 = (2. * b - state[0]).tanh();
                             let s1 = (2. * l - state[1]).tanh();
                             state[0] = if s0.abs() < 1e-20 { 0. } else { s0 };
                             state[1] = if s1.abs() < 1e-20 { 0. } else { s1 };
                             let h = input - k * b - l;
-                            let y = match v[0] as u8 {
+                            let y = match mode {
                                 1 => h,
                                 2 => b,
                                 3 => h + l,
                                 _ => l,
                             };
-                            *x = (y * 10f64.powf(v[4] / 20.)) as f32;
+                            *x = (y * out_gain) as f32;
                         }
                     },
                 );

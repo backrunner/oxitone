@@ -5,7 +5,7 @@
 mod control;
 mod instance;
 mod params;
-mod spectrum;
+pub(crate) mod spectrum;
 mod voice;
 
 #[cfg(test)]

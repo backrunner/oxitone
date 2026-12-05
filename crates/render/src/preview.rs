@@ -2,10 +2,24 @@
 use crate::{ring::SpscRing, RenderGraph};
 use crossbeam_queue::ArrayQueue;
 use oxitone_graph::{NoteEvent, NoteEventKind};
+use oxitone_mixer::tap::AudioTap;
 use std::sync::{
     atomic::{AtomicU32, AtomicU64, Ordering},
     Arc,
 };
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum InsertTapSlot {
+    Channel { channel_id: String, slot: usize },
+    Bus { bus_id: String, slot: usize },
+}
+
+pub struct InsertTapNode {
+    pub slot: InsertTapSlot,
+    pub instance_id: Option<String>,
+    pub plugin_id: String,
+    pub tap: Arc<AudioTap>,
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct NoteEcho {
@@ -89,6 +103,7 @@ impl PreviewNode {
 pub struct PreviewTelemetry {
     pub channels: Vec<PreviewNode>,
     pub buses: Vec<PreviewNode>,
+    pub inserts: Vec<InsertTapNode>,
     pub epoch: AtomicU64,
 }
 
@@ -100,12 +115,46 @@ impl PreviewTelemetry {
             node.peak.store(0, Ordering::Relaxed);
             node.rms.store(0, Ordering::Relaxed);
         }
+        for node in &self.inserts {
+            node.tap.reset_meters();
+        }
     }
 }
 
 impl RenderGraph {
     /// Control thread only. Attach before transferring the graph to a realtime session.
     pub fn enable_preview(&mut self) -> Arc<PreviewTelemetry> {
+        const INSERT_TAP_FRAMES: usize = 8192;
+        let mut inserts = Vec::new();
+        for channel in &mut self.channels {
+            for (slot, insert) in channel.inserts.iter_mut().enumerate() {
+                if !insert.passthrough {
+                    continue;
+                }
+                let tap = Arc::new(AudioTap::new(INSERT_TAP_FRAMES));
+                insert.tap = Some(tap.clone());
+                inserts.push(InsertTapNode {
+                    slot: InsertTapSlot::Channel {
+                        channel_id: channel.id.clone(),
+                        slot,
+                    },
+                    instance_id: insert.instance_id.clone(),
+                    plugin_id: insert.plugin_id.clone(),
+                    tap,
+                });
+            }
+        }
+        for bus_tap in self.mixer.attach_visualizer_taps(INSERT_TAP_FRAMES) {
+            inserts.push(InsertTapNode {
+                slot: InsertTapSlot::Bus {
+                    bus_id: bus_tap.bus_id,
+                    slot: bus_tap.slot,
+                },
+                instance_id: bus_tap.instance_id,
+                plugin_id: bus_tap.plugin_id,
+                tap: bus_tap.tap,
+            });
+        }
         let telemetry = Arc::new(PreviewTelemetry {
             channels: self
                 .channels
@@ -118,6 +167,7 @@ impl RenderGraph {
                 .into_iter()
                 .map(PreviewNode::new)
                 .collect(),
+            inserts,
             epoch: AtomicU64::new(0),
         });
         self.preview = Some(telemetry.clone());

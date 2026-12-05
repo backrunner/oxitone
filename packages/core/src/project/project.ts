@@ -15,7 +15,7 @@ import { MixerChannel, type MixerChannelOptions } from "../channels/mixer-channe
 import { AutomationLane, type AutomationLaneOptions, type AutomationLaneTarget } from "../automation/lane.js";
 import { AutomationClip } from "../automation/clip.js";
 import type { AutomationSource } from "../automation/source.js";
-import { ProjectAutomation } from "./automation.js";
+import { ProjectAutomation, type TempoClipCandidate } from "./automation.js";
 import { registerPattern } from "../patterns/registration.js";
 import { recordAutomation } from "./recording.js";
 import { automateParameter } from "./parameter-automation.js";
@@ -302,6 +302,13 @@ export class Project extends ProjectTimeline {
   }
   removeAutomationLane(lane: AutomationLane): void {
     this.automationStore.removeAutomationLane(lane);
+  }
+  /** @internal Reject overlapping enabled Playlist tempo clips on audible tracks. */
+  assertTempoClipNoOverlap(
+    candidate?: TempoClipCandidate,
+    trackAudibleOverride?: { trackId: string; audible: boolean },
+  ): void {
+    this.automationStore.assertNoTempoClipOverlap(candidate, trackAudibleOverride);
   }
 
   /** @internal Create and attach a pattern clip; called by the draft API. */

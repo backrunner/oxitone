@@ -59,7 +59,18 @@ CLI render/export-midi 同时接受这个工程目录或标准文件名 `oxitone
 
 ## Sample 导入策略
 
-导入阶段识别 WAV、AIFF、FLAC、MP3/MP4 音频轨和 Ogg Vorbis。压缩格式解码成规范化缓存 WAV：PCM source、sample rate、channel layout、decoder name/version、original hash 都写入 sample metadata。不能静默覆盖用户原文件；失败时给出 asset path、format 和稳定错误码：容器/编码/位深/声道布局无法表示时报 `SampleFormatUnsupported`，content hash 不匹配或资产不可读时报 `AssetUnavailable`。
+导入阶段识别 WAV、AIFF（含 8/12/16/20/24-bit int 与 IEEE float32/float64）、FLAC、MP3/MP4/M4A 音频轨、ADTS AAC 和 Ogg Vorbis。压缩与低位深样本解码后统一提升到有限 `f32`，并与源采样率差异通过可配置 windowed-sinc（`64-sinc` / `256-sinc` / `512-sinc`）高质量重采样对齐。不能静默覆盖用户原文件；失败时给出 asset path、format 和稳定错误码：容器/编码/位深/声道布局无法表示时报 `SampleFormatUnsupported`，content hash 不匹配或资产不可读时报 `AssetUnavailable`。
+
+## 多格式离线音频导出（`renderAudio` / `renderWav`）
+
+`renderAudio`（及兼容单/多格式选项的 `renderWav`）在单次图渲染 Pass 中流式编码并原子落盘多种目标格式，共享统一的 TPDF dither（`f64` 精度）、4x oversampled true-peak 与 EBU R128 loudness 计量：
+
+- **WAV**：16-bit PCM、24-bit PCM 或 32-bit float little-endian，默认 32-bit float；超 4 GB 限制报 `WavTooLarge`。
+- **FLAC**：通过 `flacenc` 流式编码 16-bit / 24-bit 无损压缩（`float32` 输入自动量化为 24-bit + TPDF dither），支持 `compressionLevel: 0..=8`（默认 5）。
+- **MP3**：非 Wasm 原生宿主通过 `mp3lame-encoder` 支持 CBR（`bitrateKbps`，默认 192 kbps）和 MTRH VBR（`quality: 0..=9`）。
+- **OGG Vorbis**：非 Wasm 原生宿主通过 `vorbis_rs` 支持 Quality VBR（`quality: -0.2..=1.0`，默认 0.5）。
+- **M4A / AAC（macOS）**：macOS 通过原生 `AudioToolbox` `ExtAudioFile` 编码 AAC-LC（MP4 `.m4a` 与 ADTS `.aac`）。
+- **超高采样率与编码上限适配**：当渲染 `sampleRate` 超过目标编码器支持的最高采样率（MP3 / M4A / AAC 上限 48 kHz / 44.1 kHz；FLAC Streamable Subset 上限 96 kHz / 88.2 kHz；OGG 上限 192 kHz / 176.4 kHz）时，导出管道自动在编码前插入 `Sinc512` `RateAdapter` 无混叠降采样，并在 `RenderFileReport.{format, sampleRate}` 返回实际格式与采样率，既保留工程高采样率 DSP 净空又保证多格式 `formats` 同 pass 成功导出。
 
 编辑只写 `SampleEditSpec`，保持原始资源不可变。`normalize`、fade、crossfade、trim 等在 prepare/offline cache 阶段应用；实时播放引用已经准备好的 PCM segment。
 

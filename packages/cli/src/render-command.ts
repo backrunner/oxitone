@@ -1,0 +1,78 @@
+import type { AudioExportFormat, RenderOptions, ResampleQuality } from "@oxitone/protocol";
+
+const FORMATS = new Set(["wav", "flac", "mp3", "ogg", "m4a", "aac"]);
+const RESAMPLE_QUALITIES = new Set(["64-sinc", "256-sinc", "512-sinc"]);
+const STEMS = new Set(["none", "mixer-channels", "tracks"]);
+
+function inferFormatFromOutput(output: string): AudioExportFormat | undefined {
+  const dot = output.lastIndexOf(".");
+  if (dot < 0) return undefined;
+  const ext = output.slice(dot + 1).toLowerCase();
+  return FORMATS.has(ext) ? (ext as AudioExportFormat) : undefined;
+}
+
+function nextArg(argv: string[], index: number, flag: string, usage: () => never): string {
+  const value = argv[index + 1];
+  if (!value || value.startsWith("-")) {
+    console.error(`Missing value for ${flag}`);
+    usage();
+  }
+  return value;
+}
+
+function parseNumberArg(raw: string, flag: string, usage: () => never): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) {
+    console.error(`Invalid numeric value for ${flag}: ${raw}`);
+    usage();
+  }
+  return n;
+}
+
+/** Parse `oxitone render <input> <output> [flags...]` into validated `RenderOptions`. */
+export function parseRenderArgs(argv: string[], assetBaseDir: string | undefined, usage: () => never): RenderOptions {
+  const [, input, output, ...rest] = argv;
+  if (!input || !output || input.startsWith("-") || output.startsWith("-")) usage();
+  const options: RenderOptions = { path: output, ...(assetBaseDir ? { assetBaseDir } : {}) };
+  const inferred = inferFormatFromOutput(output);
+  if (inferred) options.format = inferred;
+
+  for (let i = 0; i < rest.length; i++) {
+    const flag = rest[i]!;
+    if (flag === "--format") {
+      const value = nextArg(rest, i++, flag, usage).toLowerCase();
+      if (!FORMATS.has(value)) usage();
+      options.format = value as AudioExportFormat;
+    } else if (flag === "--sample-rate") {
+      options.sampleRate = parseNumberArg(nextArg(rest, i++, flag, usage), flag, usage);
+    } else if (flag === "--bit-depth") {
+      const raw = nextArg(rest, i++, flag, usage);
+      options.bitDepth = raw === "float32" ? "float32" : (parseNumberArg(raw, flag, usage) as 16 | 24);
+    } else if (flag === "--dither") {
+      const raw = nextArg(rest, i++, flag, usage);
+      if (raw !== "tpdf" && raw !== "none") usage();
+      options.dither = raw;
+    } else if (flag === "--bitrate-kbps") {
+      options.bitrateKbps = parseNumberArg(nextArg(rest, i++, flag, usage), flag, usage);
+    } else if (flag === "--quality") {
+      options.quality = parseNumberArg(nextArg(rest, i++, flag, usage), flag, usage);
+    } else if (flag === "--compression-level") {
+      options.compressionLevel = parseNumberArg(nextArg(rest, i++, flag, usage), flag, usage);
+    } else if (flag === "--resample-quality") {
+      const raw = nextArg(rest, i++, flag, usage);
+      if (!RESAMPLE_QUALITIES.has(raw)) usage();
+      options.resampleQuality = raw as ResampleQuality;
+    } else if (flag === "--stems") {
+      const raw = nextArg(rest, i++, flag, usage);
+      if (!STEMS.has(raw)) usage();
+      options.stems = raw as "none" | "mixer-channels" | "tracks";
+    } else if (flag === "--tail-seconds") {
+      options.tailSeconds = parseNumberArg(nextArg(rest, i++, flag, usage), flag, usage);
+    } else if (flag === "--metronome") {
+      options.includeMetronome = true;
+    } else {
+      usage();
+    }
+  }
+  return options;
+}

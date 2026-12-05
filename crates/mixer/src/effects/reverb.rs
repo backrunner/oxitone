@@ -75,7 +75,10 @@ impl Line {
     #[inline]
     fn write(&mut self, x: f32) {
         self.buf[self.pos] = flush_denormal(x);
-        self.pos = (self.pos + 1) % self.buf.len();
+        self.pos += 1;
+        if self.pos == self.buf.len() {
+            self.pos = 0;
+        }
     }
 
     fn clear(&mut self) {
@@ -122,6 +125,7 @@ struct ReverbChannel {
 struct ReverbInstance {
     sample_rate: f64,
     decay_seconds: f64,
+    last_decay_seconds: f64,
     damping: f64,
     predelay_ms: f64,
     predelay: [Line; 2],
@@ -159,16 +163,19 @@ impl ReverbInstance {
 
     fn new(sample_rate: f64, max_block_size: u32) -> Self {
         let (predelay, channels) = Self::build_lines(sample_rate, max_block_size);
-        Self {
+        let mut instance = Self {
             sample_rate,
             decay_seconds: 1.8,
+            last_decay_seconds: f64::NAN,
             damping: 0.4,
             predelay_ms: 20.0,
             predelay,
             channels,
             tail_remaining: 0,
             shape: super::wet_shape::WetShape::new(sample_rate),
-        }
+        };
+        instance.update_feedback();
+        instance
     }
 
     fn set_parameter(&mut self, id: &str, value: f64) {
@@ -185,6 +192,10 @@ impl ReverbInstance {
 
     /// RT60 feedback per comb: g = 10^(-3·delay/decay). Control rate.
     fn update_feedback(&mut self) {
+        if self.decay_seconds == self.last_decay_seconds {
+            return;
+        }
+        self.last_decay_seconds = self.decay_seconds;
         for channel in &mut self.channels {
             for comb in &mut channel.combs {
                 let delay_seconds = comb.line.buf.len() as f64 / self.sample_rate;
@@ -204,10 +215,12 @@ impl PluginInstance for ReverbInstance {
     fn prepare(&mut self, sample_rate: f64, max_block_size: u32) {
         let (predelay, channels) = Self::build_lines(sample_rate, max_block_size);
         self.sample_rate = sample_rate;
+        self.last_decay_seconds = f64::NAN;
         self.predelay = predelay;
         self.channels = channels;
         self.shape.set_rate(sample_rate);
         self.reset();
+        self.update_feedback();
     }
 
     fn process(&mut self, ctx: &mut ProcessContext<'_>) {
@@ -233,7 +246,11 @@ impl PluginInstance for ReverbInstance {
                 let delayed = if predelay_frames == 0 {
                     sample
                 } else {
-                    let read_pos = (predelay.pos + plen - predelay_frames) % plen;
+                    let read_pos = if predelay.pos >= predelay_frames {
+                        predelay.pos - predelay_frames
+                    } else {
+                        predelay.pos + plen - predelay_frames
+                    };
                     predelay.buf[read_pos]
                 };
                 predelay.write(sample);

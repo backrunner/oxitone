@@ -41,6 +41,11 @@ pub fn panel(details: &PluginDetails) -> Layout {
     {
         pages
     } else if let Some(pages) = bundled
+        .then(|| crate::visualizer::pages(descriptor))
+        .flatten()
+    {
+        pages
+    } else if let Some(pages) = bundled
         .then(|| crate::plugin_builtin_controls::sampler_pages(descriptor))
         .flatten()
     {
@@ -106,6 +111,14 @@ pub fn panel(details: &PluginDetails) -> Layout {
             PanelSize {
                 width: 1120,
                 height: 720,
+            }
+        } else if bundled
+            && crate::visualizer::is_visualizer(&descriptor.plugin_id)
+            && descriptor.plugin_version == "1.0.0"
+        {
+            PanelSize {
+                width: 920,
+                height: 660,
             }
         } else if bundled
             && matches!(

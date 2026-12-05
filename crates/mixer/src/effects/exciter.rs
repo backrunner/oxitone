@@ -60,6 +60,8 @@ struct Instance {
     out_buf: Vec<f32>,
     dc_state: [[f32; 3]; 2],
     lp_state: [f32; 2],
+    band_active: [bool; 3],
+    split_hz: [f64; 2],
     tick: u8,
 }
 
@@ -83,9 +85,21 @@ impl Instance {
             out_buf: vec![0.; len],
             dc_state: [[0.; 3]; 2],
             lp_state: [0.; 2],
+            band_active: [false, true, true],
+            split_hz: [180., 3200.],
             tick: 0,
         }
     }
+}
+
+/// Fast C²-smooth rational Padé approximation of `tanh(x)` clamped to `[-1, 1]`
+/// at `|x| = 3` (where `f(3) = 1`, `f'(3) = 0`, `f''(3) = 0`). Auto-vectorizes
+/// to 4-wide NEON/SSE without scalar libm calls.
+#[inline(always)]
+fn fast_tanh(x: f32) -> f32 {
+    let x = x.clamp(-3.0, 3.0);
+    let x2 = x * x;
+    x * (27.0 + x2) / (27.0 + 9.0 * x2)
 }
 
 impl PluginInstance for Instance {
@@ -115,27 +129,51 @@ impl PluginInstance for Instance {
         }
         let max_chunk = self.color_buf.len().max(1);
         let dc_c = (1. - (-std::f64::consts::TAU * 20. / self.rate).exp()) as f32;
-        let bias_offset = 0.5_f32.tanh();
+        let bias_offset = fast_tanh(0.5);
         let mut offset = 0usize;
         while offset < ctx.frames {
             let frames = max_chunk.min(ctx.frames - offset);
-            for n in 0..frames {
-                let v = self.controls.next();
-                if self.tick == 0 {
-                    let low_hz = v[0].min(v[1] * 0.8);
+            let settled = self.controls.is_settled();
+            let (mut const_drive, mut const_amount) = ([1.0f32; 3], [0.0f32; 3]);
+            let (mut const_color, mut const_lp_coeff, mut const_out) = (0.0f32, 0.0f32, 1.0f32);
+            if settled {
+                let v = *self.controls.current();
+                let low_hz = v[0].min(v[1] * 0.8);
+                if self.split_hz != [low_hz, v[1]] {
+                    self.split_hz = [low_hz, v[1]];
                     for s in &mut self.split {
                         s.update(self.rate, low_hz, v[1]);
                     }
                 }
-                self.tick = (self.tick + 1) & 31;
+                self.tick = (self.tick.wrapping_add(frames as u8)) & 31;
                 for b in 0..3 {
-                    self.drive_buf[b][n] = super::db_to_linear(v[2 + b * 2]);
-                    self.amount_buf[b][n] = v[3 + b * 2] as f32;
+                    const_drive[b] = super::db_to_linear(v[2 + b * 2]);
+                    const_amount[b] = v[3 + b * 2] as f32;
                 }
-                self.color_buf[n] = v[8] as f32;
-                self.lp_coeff_buf[n] =
-                    (1. - (-std::f64::consts::TAU * v[9] / self.rate).exp()) as f32;
-                self.out_buf[n] = super::db_to_linear(v[10]);
+                const_color = v[8] as f32;
+                const_lp_coeff = (1. - (-std::f64::consts::TAU * v[9] / self.rate).exp()) as f32;
+                const_out = super::db_to_linear(v[10]);
+            }
+            for n in 0..frames {
+                if !settled {
+                    let v = self.controls.next();
+                    if self.tick == 0 {
+                        let low_hz = v[0].min(v[1] * 0.8);
+                        self.split_hz = [low_hz, v[1]];
+                        for s in &mut self.split {
+                            s.update(self.rate, low_hz, v[1]);
+                        }
+                    }
+                    self.tick = (self.tick + 1) & 31;
+                    for b in 0..3 {
+                        self.drive_buf[b][n] = super::db_to_linear(v[2 + b * 2]);
+                        self.amount_buf[b][n] = v[3 + b * 2] as f32;
+                    }
+                    self.color_buf[n] = v[8] as f32;
+                    self.lp_coeff_buf[n] =
+                        (1. - (-std::f64::consts::TAU * v[9] / self.rate).exp()) as f32;
+                    self.out_buf[n] = super::db_to_linear(v[10]);
+                }
                 for ch in 0..2 {
                     let bands = self.split[ch].next(ctx.inputs[ch][offset + n]);
                     for b in 0..3 {
@@ -145,23 +183,50 @@ impl PluginInstance for Instance {
                     self.dry_delay[ch][self.delay_pos] = bands[0] + bands[1] + bands[2];
                     self.wet_acc[ch][n] = 0.;
                 }
-                self.delay_pos = (self.delay_pos + 1) % LATENCY;
+                self.delay_pos += 1;
+                if self.delay_pos == LATENCY {
+                    self.delay_pos = 0;
+                }
             }
-            let color_buf = &self.color_buf[..frames];
             for b in 0..3 {
+                if settled && const_amount[b] == 0.0 {
+                    if self.band_active[b] {
+                        for ch in 0..2 {
+                            self.os[ch][b].reset();
+                            self.dc_state[ch][b] = 0.0;
+                            if b == 2 {
+                                self.lp_state[ch] = 0.0;
+                            }
+                        }
+                        self.band_active[b] = false;
+                    }
+                    continue;
+                }
+                self.band_active[b] = true;
+                let (drive_c, amt_c, t_c) =
+                    (const_drive[b], const_amount[b], 0.5 * (const_color + 1.));
+                let color_buf = &self.color_buf[..frames];
                 let drive_buf = &self.drive_buf[b][..frames];
                 for ch in 0..2 {
                     let wet = self.os[ch][b].process(
                         &self.band_buf[ch][b][..frames],
                         true,
                         &mut |band| {
-                            for (i, sample) in band.iter_mut().enumerate() {
-                                let idx = i / 4;
-                                let xd = *sample * drive_buf[idx];
-                                let t = 0.5 * (color_buf[idx] + 1.);
-                                let even = (xd + 0.5).tanh() - bias_offset;
-                                let odd = xd.tanh();
-                                *sample = even * (1. - t) + odd * t;
+                            if settled {
+                                let inv_t = 1. - t_c;
+                                for sample in band.iter_mut() {
+                                    let xd = *sample * drive_c;
+                                    *sample = (fast_tanh(xd + 0.5) - bias_offset) * inv_t
+                                        + fast_tanh(xd) * t_c;
+                                }
+                            } else {
+                                for (i, sample) in band.iter_mut().enumerate() {
+                                    let idx = i / 4;
+                                    let xd = *sample * drive_buf[idx];
+                                    let t = 0.5 * (color_buf[idx] + 1.);
+                                    *sample = (fast_tanh(xd + 0.5) - bias_offset) * (1. - t)
+                                        + fast_tanh(xd) * t;
+                                }
                             }
                         },
                     );
@@ -171,22 +236,32 @@ impl PluginInstance for Instance {
                         );
                         let clean = value - self.dc_state[ch][b];
                         let shaped = if b == 2 {
+                            let lp_c = if settled {
+                                const_lp_coeff
+                            } else {
+                                self.lp_coeff_buf[n]
+                            };
                             self.lp_state[ch] = flush_denormal(
-                                self.lp_state[ch]
-                                    + (clean - self.lp_state[ch]) * self.lp_coeff_buf[n],
+                                self.lp_state[ch] + (clean - self.lp_state[ch]) * lp_c,
                             );
                             self.lp_state[ch]
                         } else {
                             clean
                         };
-                        self.wet_acc[ch][n] += shaped * self.amount_buf[b][n];
+                        let amt = if settled {
+                            amt_c
+                        } else {
+                            self.amount_buf[b][n]
+                        };
+                        self.wet_acc[ch][n] += shaped * amt;
                     }
                 }
             }
             for ch in 0..2 {
                 for n in 0..frames {
+                    let out_g = if settled { const_out } else { self.out_buf[n] };
                     ctx.outputs[ch][offset + n] =
-                        (self.delayed_dry[ch][n] + self.wet_acc[ch][n]) * self.out_buf[n];
+                        (self.delayed_dry[ch][n] + self.wet_acc[ch][n]) * out_g;
                 }
             }
             offset += frames;
@@ -207,6 +282,9 @@ impl PluginInstance for Instance {
         self.delay_pos = 0;
         self.dc_state = [[0.; 3]; 2];
         self.lp_state = [0.; 2];
+        let v = *self.controls.current();
+        self.band_active = [v[3] != 0.0, v[5] != 0.0, v[7] != 0.0];
+        self.split_hz = [f64::NAN, f64::NAN];
         self.tick = 0;
     }
 

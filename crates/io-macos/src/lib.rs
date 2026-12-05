@@ -28,6 +28,8 @@ mod props;
 mod stream;
 #[cfg(target_os = "macos")]
 pub mod thread;
+#[cfg(target_os = "macos")]
+mod workgroup;
 
 #[cfg(target_os = "macos")]
 pub use device::{
@@ -38,6 +40,8 @@ pub use device::{
 pub use events::DeviceEvent;
 #[cfg(target_os = "macos")]
 pub use stream::{OutputStream, PreparedStream, Pull, StreamInfo, StreamRequest};
+#[cfg(target_os = "macos")]
+pub use workgroup::{AudioWorkgroup, WorkgroupJoinGuard};
 
 #[cfg(not(target_os = "macos"))]
 mod stub;

@@ -245,12 +245,8 @@ play, pause, stop, seek, update and dispose. `await session.update()` keeps the 
 ID; rejected compilation preserves the old compiled graph. Always dispose sessions
 you no longer use. Device playback is separate from offline rendering.
 
-`project.renderWav({path, ...})` and `session.renderWav(...)` use the Rust offline
-renderer, including sample decoding, PDC, effects and loudness measurement. The
-Session exports its compiled snapshot. Options include start/end, tailSeconds,
-bitDepth, dither and mixer-channel/track stems. Float32 is the default; integer
-exports default to deterministic TPDF dither. Reports include duration, peak,
-true peak, LUFS and graph latency.
+`project.renderAudio({path, ...})`, `session.renderAudio(...)`, `project.renderWav({path, ...})` and `session.renderWav(...)` use the Rust offline
+renderer, including sample decoding (`8/12/16/20/24`-bit PCM & float promotion, `64-sinc`/`256-sinc`/`512-sinc` resampling), PDC, effects, and single-pass multi-format export (`wav`, `flac`, `mp3`, `ogg`, and macOS `m4a`/`aac`, plus simultaneous multi-target `formats`). When the render `sampleRate` exceeds a lossy codec's ceiling (`48 kHz` for MP3/M4A/AAC, `192 kHz` for OGG), export downsamples via `Sinc512` automatically and reports the actual `{ format, sampleRate }` per file alongside duration, peak, true peak, LUFS, and graph latency.
 
 `exportMidi({path, ...})` produces deterministic SMF Type 1 without importing MIDI.
 Unmapped audio parameters are reported as skipped automation. The 16-channel limit
@@ -266,9 +262,9 @@ resolve relative to the current working directory:
 
 ```sh
 pnpm --filter @oxitone/cli exec node dist/index.js doctor
-pnpm --filter @oxitone/cli exec node dist/index.js render /path/phrase.snapshot.json /path/phrase.wav
+pnpm --filter @oxitone/cli exec node dist/index.js render /path/phrase.snapshot.json /path/phrase.flac --bit-depth 24 --resample-quality 512-sinc
 pnpm --filter @oxitone/cli exec node dist/index.js export-midi /path/phrase.snapshot.json /path/phrase.mid
-pnpm --filter @oxitone/cli exec node dist/index.js render /path/chops-project /path/chops.wav
+pnpm --filter @oxitone/cli exec node dist/index.js render /path/chops-project /path/chops.mp3 --bitrate-kbps 320
 ```
 
 CLI failures return JSON diagnostics on stderr with exit code 1; invalid command

@@ -15,6 +15,11 @@ impl Preview {
             .as_ref()
             .zip(lane)
             .and_then(|(p, l)| crate::automation_discrete::resolve(p, l));
+        let is_tempo = self
+            .project
+            .as_ref()
+            .zip(lane)
+            .is_some_and(|(p, l)| crate::automation_labels::is_tempo_lane(p, l));
         let discrete_steps = discrete.as_ref().map(|d| d.steps());
         let state = &self.document.automation;
         let mut tools = t.tool_group();
@@ -175,10 +180,13 @@ impl Preview {
                     .text_size(px(10.))
                     .text_color(rgb(t.muted))
                     .child(format!("{offset:.2} beats"))
-                    .child(discrete.as_ref().map_or_else(
-                        || "Value".into(),
-                        |d| format!("Discrete · {} states", d.steps()),
-                    ))
+                    .child(if let Some(d) = discrete.as_ref() {
+                        format!("Discrete · {} states", d.steps())
+                    } else if is_tempo {
+                        "Tempo · 20–999 BPM".into()
+                    } else {
+                        "Value".into()
+                    })
                     .child(format!("{:.2} beats", offset + beats)),
             )
             .child(
@@ -205,6 +213,17 @@ impl Preview {
                                     .into_iter()
                                     .map(|label| div().truncate().child(label)),
                             )
+                    } else if is_tempo {
+                        div()
+                            .w(px(52.))
+                            .pr_1()
+                            .flex_shrink_0()
+                            .flex()
+                            .flex_col()
+                            .justify_between()
+                            .text_size(px(9.))
+                            .text_color(rgb(t.muted))
+                            .children(crate::automation_labels::tempo_axis_labels())
                     } else {
                         div()
                             .w(px(30.))

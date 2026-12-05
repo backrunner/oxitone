@@ -42,6 +42,7 @@ pub fn view(cx: &Context<Preview>) -> impl IntoElement {
                         || this.pattern_picker.selected.is_some()
                         || this.document.mixer.insert.menu.is_some()
                         || this.show_about
+                        || this.document.export.open
                     {
                         return;
                     }
@@ -69,6 +70,7 @@ pub fn view(cx: &Context<Preview>) -> impl IntoElement {
                 }
                 let _ = moving.update(cx, |this, cx| {
                     if this.close.open
+                        || this.document.export.open
                         || this.show_shortcuts
                         || this.show_about
                         || this.view_menu.selected.is_some()
@@ -130,6 +132,7 @@ pub fn view(cx: &Context<Preview>) -> impl IntoElement {
                 }
                 let _ = released.update(cx, |this, cx| {
                     if this.close.open
+                        || this.document.export.open
                         || this.show_shortcuts
                         || this.show_about
                         || this.view_menu.selected.is_some()

@@ -1125,6 +1125,7 @@
                             "enum": [
                               "instrument",
                               "effect",
+                              "visualizer",
                               "unknown"
                             ]
                           },
@@ -2907,7 +2908,8 @@
                       "mp3",
                       "mp4",
                       "m4a",
-                      "ogg"
+                      "ogg",
+                      "aac"
                     ]
                   },
                   "sampleRate": {
@@ -3066,7 +3068,8 @@
                           "mp3",
                           "mp4",
                           "m4a",
-                          "ogg"
+                          "ogg",
+                          "aac"
                         ]
                       },
                       "sourceSampleRate": {

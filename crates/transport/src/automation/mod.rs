@@ -10,9 +10,11 @@ pub mod bake;
 mod chance;
 mod compile;
 mod curve;
+mod edges;
 mod eval;
-mod lane_time;
+pub(crate) mod lane_time;
 mod range;
+pub mod tempo_playlist;
 
 use oxitone_core::error::OxitoneError;
 use oxitone_core::wire::AutomationSourceSpec;
@@ -20,10 +22,12 @@ use oxitone_core::wire::AutomationSourceSpec;
 use crate::tempo::CompiledTempoMap;
 
 pub use bake::{
-    bake_tempo_lane, bake_tempo_lane_spec, ensure_transport_invariant, find_tempo_lane,
-    normalized_to_bpm, TEMPO_BAKE_GRID_BEAT, TEMPO_BAKE_MAX_SEGMENTS,
+    bake_playlist_tempo_lane, bake_tempo_lane, bake_tempo_lane_spec, bpm_to_normalized,
+    ensure_transport_invariant, find_tempo_lane, normalized_to_bpm, TEMPO_BAKE_GRID_BEAT,
+    TEMPO_BAKE_MAX_SEGMENTS,
 };
 pub use chance::EvalContext;
+pub use tempo_playlist::{beat_horizon_for_seconds, PlaylistTempoEval, TempoCurveSource};
 
 /// Maximum automation AST depth (07-automation-spec.md §4).
 pub const MAX_DEPTH: usize = 64;
@@ -37,6 +41,7 @@ pub const MAX_NODES: usize = 256;
 pub struct CompiledAutomation {
     nodes: Vec<eval::Node>,
     root: usize,
+    has_quantize: bool,
 }
 
 impl CompiledAutomation {
@@ -50,7 +55,27 @@ impl CompiledAutomation {
             project_seed,
         };
         let root = compiler.push(spec, 1, "$.source".to_owned(), "0".to_owned())?;
-        Ok(Self { nodes, root })
+        let has_quantize = nodes.iter().any(|node| {
+            matches!(
+                node,
+                eval::Node::Unary {
+                    op: oxitone_core::wire::UnaryOp::Quantize,
+                    ..
+                }
+            )
+        });
+        Ok(Self {
+            nodes,
+            root,
+            has_quantize,
+        })
+    }
+
+    /// True if the AST contains a `Quantize` node whose threshold crossings
+    /// cannot be detected strictly from interval endpoints.
+    #[inline]
+    pub fn has_quantize(&self) -> bool {
+        self.has_quantize
     }
 
     /// Raw (unclamped) source value at a Project beat.

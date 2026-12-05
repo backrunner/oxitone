@@ -1,12 +1,27 @@
 //! Per-voice additive oscillator bank (up to 64 bandlimited partials) with
 //! stereo partial spread, high-harmonic damping, LFO, mod envelope, and ADSR.
 
+use std::sync::OnceLock;
+
 use oxitone_dsp::envelope::Adsr;
 use oxitone_dsp::gain_pan::equal_power_gains;
 
 use super::spectrum::{compute_spectrum, fast_sin_unit, PartialBin, SpectrumConfig, MAX_PARTIALS};
 
 pub const CONTROL_CHUNK: usize = 32;
+
+fn pan_sin_table() -> &'static [f32; MAX_PARTIALS] {
+    static TABLE: OnceLock<[f32; MAX_PARTIALS]> = OnceLock::new();
+    TABLE.get_or_init(|| {
+        std::array::from_fn(|idx| {
+            if idx == 0 {
+                0.0
+            } else {
+                (idx as f32 * 1.93).sin()
+            }
+        })
+    })
+}
 
 /// Immutable control parameters passed from `AdditiveSynthInstance` per segment.
 #[derive(Clone, Copy)]
@@ -38,6 +53,9 @@ pub struct AdditiveVoice {
     inc: [f64; MAX_PARTIALS],
     amp_l: [f32; MAX_PARTIALS],
     amp_r: [f32; MAX_PARTIALS],
+    pan_l: [f32; MAX_PARTIALS],
+    pan_r: [f32; MAX_PARTIALS],
+    last_spread: f32,
     partial_decay: [f32; MAX_PARTIALS],
     active_partials: usize,
     pub amp: Adsr,
@@ -59,6 +77,9 @@ impl AdditiveVoice {
             inc: [0.0; MAX_PARTIALS],
             amp_l: [0.0; MAX_PARTIALS],
             amp_r: [0.0; MAX_PARTIALS],
+            pan_l: [std::f32::consts::FRAC_1_SQRT_2; MAX_PARTIALS],
+            pan_r: [std::f32::consts::FRAC_1_SQRT_2; MAX_PARTIALS],
+            last_spread: 0.0,
             partial_decay: [1.0; MAX_PARTIALS],
             active_partials: 0,
             amp: Adsr::new(sample_rate),
@@ -130,21 +151,37 @@ impl AdditiveVoice {
         let inv_sr = 1.0 / ctx.sample_rate;
         let dt = chunk_frames as f64 * inv_sr;
         let spread = ctx.spread_chunks[chunk_idx];
+        if spread != self.last_spread {
+            self.last_spread = spread;
+            if spread == 0.0 {
+                self.pan_l.fill(std::f32::consts::FRAC_1_SQRT_2);
+                self.pan_r.fill(std::f32::consts::FRAC_1_SQRT_2);
+            } else {
+                let pan_sin = pan_sin_table();
+                self.pan_l[0] = std::f32::consts::FRAC_1_SQRT_2;
+                self.pan_r[0] = std::f32::consts::FRAC_1_SQRT_2;
+                for idx in 1..MAX_PARTIALS {
+                    let (gl, gr) = equal_power_gains(spread * pan_sin[idx]);
+                    self.pan_l[idx] = gl;
+                    self.pan_r[idx] = gr;
+                }
+            }
+        }
+        let damp_step = if ctx.harmonic_decay > 0.0 {
+            (-ctx.harmonic_decay * 6.0 / 31.0 * dt).exp()
+        } else {
+            1.0
+        };
+        let mut damp = 1.0f64;
         for idx in 0..self.active_partials {
             self.inc[idx] = bins[idx].freq_hz * inv_sr;
             if idx > 0 && ctx.harmonic_decay > 0.0 {
-                let damp = (-ctx.harmonic_decay * 6.0 * (idx as f64 / 31.0) * dt).exp() as f32;
-                self.partial_decay[idx] = (self.partial_decay[idx] * damp).max(0.0);
+                damp *= damp_step;
+                self.partial_decay[idx] = (self.partial_decay[idx] * damp as f32).max(0.0);
             }
-            let pan = if idx == 0 {
-                0.0
-            } else {
-                spread * ((idx as f32 * 1.93).sin())
-            };
-            let (gl, gr) = equal_power_gains(pan);
             let mag = bins[idx].amp * self.partial_decay[idx];
-            self.amp_l[idx] = mag * gl;
-            self.amp_r[idx] = mag * gr;
+            self.amp_l[idx] = mag * self.pan_l[idx];
+            self.amp_r[idx] = mag * self.pan_r[idx];
         }
     }
 
@@ -160,20 +197,91 @@ impl AdditiveVoice {
             }
             let n = self.control_remaining.min(total - offset);
             let active = self.active_partials;
+            let quads = active / 4;
+            let mono = self.last_spread == 0.0;
             for i in 0..n {
                 let env = self.amp.next_sample() * self.velocity_gain;
                 let _ = self.mod_env.next_sample();
-                let (mut sum_l, mut sum_r) = (0.0f32, 0.0f32);
-                for h in 0..active {
-                    let s = fast_sin_unit(self.phases[h]);
-                    sum_l += s * self.amp_l[h];
-                    sum_r += s * self.amp_r[h];
-                    let next_p = self.phases[h] + self.inc[h];
-                    self.phases[h] = if next_p >= 1.0 { next_p - 1.0 } else { next_p };
+                if mono {
+                    let (mut s0, mut s1, mut s2, mut s3) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+                    for g in 0..quads {
+                        let b = g * 4;
+                        let p0 = self.phases[b];
+                        let p1 = self.phases[b + 1];
+                        let p2 = self.phases[b + 2];
+                        let p3 = self.phases[b + 3];
+                        s0 += fast_sin_unit(p0) * self.amp_l[b];
+                        s1 += fast_sin_unit(p1) * self.amp_l[b + 1];
+                        s2 += fast_sin_unit(p2) * self.amp_l[b + 2];
+                        s3 += fast_sin_unit(p3) * self.amp_l[b + 3];
+                        let n0 = p0 + self.inc[b];
+                        let n1 = p1 + self.inc[b + 1];
+                        let n2 = p2 + self.inc[b + 2];
+                        let n3 = p3 + self.inc[b + 3];
+                        self.phases[b] = if n0 >= 1.0 { n0 - 1.0 } else { n0 };
+                        self.phases[b + 1] = if n1 >= 1.0 { n1 - 1.0 } else { n1 };
+                        self.phases[b + 2] = if n2 >= 1.0 { n2 - 1.0 } else { n2 };
+                        self.phases[b + 3] = if n3 >= 1.0 { n3 - 1.0 } else { n3 };
+                    }
+                    let mut sum = (s0 + s1) + (s2 + s3);
+                    for h in (quads * 4)..active {
+                        let p = self.phases[h];
+                        sum += fast_sin_unit(p) * self.amp_l[h];
+                        let next_p = p + self.inc[h];
+                        self.phases[h] = if next_p >= 1.0 { next_p - 1.0 } else { next_p };
+                    }
+                    let v = sum * env;
+                    out_l[offset + i] += v;
+                    out_r[offset + i] += v;
+                } else {
+                    let (mut l0, mut l1, mut l2, mut l3) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+                    let (mut r0, mut r1, mut r2, mut r3) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+                    for g in 0..quads {
+                        let b = g * 4;
+                        let p0 = self.phases[b];
+                        let p1 = self.phases[b + 1];
+                        let p2 = self.phases[b + 2];
+                        let p3 = self.phases[b + 3];
+                        let v0 = fast_sin_unit(p0);
+                        let v1 = fast_sin_unit(p1);
+                        let v2 = fast_sin_unit(p2);
+                        let v3 = fast_sin_unit(p3);
+                        l0 += v0 * self.amp_l[b];
+                        l1 += v1 * self.amp_l[b + 1];
+                        l2 += v2 * self.amp_l[b + 2];
+                        l3 += v3 * self.amp_l[b + 3];
+                        r0 += v0 * self.amp_r[b];
+                        r1 += v1 * self.amp_r[b + 1];
+                        r2 += v2 * self.amp_r[b + 2];
+                        r3 += v3 * self.amp_r[b + 3];
+                        let n0 = p0 + self.inc[b];
+                        let n1 = p1 + self.inc[b + 1];
+                        let n2 = p2 + self.inc[b + 2];
+                        let n3 = p3 + self.inc[b + 3];
+                        self.phases[b] = if n0 >= 1.0 { n0 - 1.0 } else { n0 };
+                        self.phases[b + 1] = if n1 >= 1.0 { n1 - 1.0 } else { n1 };
+                        self.phases[b + 2] = if n2 >= 1.0 { n2 - 1.0 } else { n2 };
+                        self.phases[b + 3] = if n3 >= 1.0 { n3 - 1.0 } else { n3 };
+                    }
+                    let mut sum_l = (l0 + l1) + (l2 + l3);
+                    let mut sum_r = (r0 + r1) + (r2 + r3);
+                    for h in (quads * 4)..active {
+                        let p = self.phases[h];
+                        let s = fast_sin_unit(p);
+                        sum_l += s * self.amp_l[h];
+                        sum_r += s * self.amp_r[h];
+                        let next_p = p + self.inc[h];
+                        self.phases[h] = if next_p >= 1.0 { next_p - 1.0 } else { next_p };
+                    }
+                    out_l[offset + i] += sum_l * env;
+                    out_r[offset + i] += sum_r * env;
                 }
-                out_l[offset + i] += sum_l * env;
-                out_r[offset + i] += sum_r * env;
-                self.lfo_phase = (self.lfo_phase + ctx.lfo_inc).fract();
+                let next_lfo = self.lfo_phase + ctx.lfo_inc;
+                self.lfo_phase = if next_lfo >= 1.0 {
+                    next_lfo - 1.0
+                } else {
+                    next_lfo
+                };
             }
             self.advance_glide(n as f64);
             self.control_remaining -= n;

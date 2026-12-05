@@ -141,20 +141,11 @@ impl<W: Write + Seek> WavWriter<W> {
     /// offline export).
     pub fn write_block(&mut self, left: &[f32], right: &[f32]) -> Result<(), OxitoneError> {
         debug_assert_eq!(left.len(), right.len());
-        self.left.clear();
-        self.right.clear();
-        self.left.extend_from_slice(left);
-        self.right.extend_from_slice(right);
-        if let Some(dither) = &mut self.dither {
-            let bits = self.depth.bits() as u8;
-            dither.process(&mut self.left, bits);
-            dither.process(&mut self.right, bits);
-        }
+        let _ = (&mut self.left, &mut self.right);
         self.interleaved.clear();
-        for i in 0..self.left.len() {
-            for sample in [self.left[i], self.right[i]] {
-                self.encode(sample);
-            }
+        for (&l, &r) in left.iter().zip(right.iter()) {
+            self.encode(l);
+            self.encode(r);
         }
         self.writer
             .write_all(&self.interleaved)
@@ -167,13 +158,23 @@ impl<W: Write + Seek> WavWriter<W> {
         match self.depth {
             WavBitDepth::Float32 => self.interleaved.extend_from_slice(&sample.to_le_bytes()),
             WavBitDepth::Pcm16 => {
-                let v = (sample * 32768.0).round().clamp(-32768.0, 32767.0) as i16;
+                let v = if let Some(dither) = &mut self.dither {
+                    dither.quantize_i16(sample)
+                } else {
+                    (f64::from(sample) * 32_768.0)
+                        .round()
+                        .clamp(-32_768.0, 32_767.0) as i16
+                };
                 self.interleaved.extend_from_slice(&v.to_le_bytes());
             }
             WavBitDepth::Pcm24 => {
-                let v = (sample * 8_388_608.0)
-                    .round()
-                    .clamp(-8_388_608.0, 8_388_607.0) as i32;
+                let v = if let Some(dither) = &mut self.dither {
+                    dither.quantize_i24(sample)
+                } else {
+                    (f64::from(sample) * 8_388_608.0)
+                        .round()
+                        .clamp(-8_388_608.0, 8_388_607.0) as i32
+                };
                 self.interleaved.extend_from_slice(&v.to_le_bytes()[..3]);
             }
         }

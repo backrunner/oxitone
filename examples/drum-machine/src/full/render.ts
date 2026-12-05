@@ -110,7 +110,7 @@ await writeFile(
       sampleRate: 48000,
       blockSize: 128,
       instruments:
-        "Oxitone synthesis / Circuit electronic drums / Salamander Grand Piano v3 (Alexander Holm, CC BY 3.0)",
+        "Oxitone wavetable, additive & noise synthesis / Circuit & CC0 electro-rock drumkits / Salamander Grand Piano v3 (CC BY 3.0) & CC0 orchestral soundpacks",
       songs: reports,
     },
     null,

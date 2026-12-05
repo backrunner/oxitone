@@ -120,3 +120,70 @@ fn track_operations_omit_unmodified_boolean_fields() {
         serde_json::json!({"kind":"track", "index":2, "mute":true})
     );
 }
+
+#[test]
+fn sample_off_drag_projects_beat_width_under_tempo_changes() {
+    use crate::playlist_projection::{project_with_tempo, sample_beat_length_at};
+    use oxitone_core::{
+        wire::{SampleClipSpec, TempoCurve, TempoSegment, TempoSync},
+        Beat,
+    };
+
+    let mut p = crate::tests::engine().current.unwrap();
+    let pv = std::sync::Arc::get_mut(&mut p).unwrap();
+    pv.plan.tempo = oxitone_transport::TempoMap::compile(
+        &[
+            TempoSegment {
+                start_beat: Beat::ZERO,
+                bpm: 120.0,
+                curve: Some(TempoCurve::Step),
+            },
+            TempoSegment {
+                start_beat: Beat::new(4, 1).unwrap(),
+                bpm: 240.0,
+                curve: Some(TempoCurve::Step),
+            },
+        ],
+        48_000,
+    )
+    .unwrap();
+    pv.snapshot.sample_clips.push(SampleClipSpec {
+        id: "scl_off".into(),
+        sample_id: "smp_one".into(),
+        track_id: "trk_a".into(),
+        start_beat: Beat::ZERO,
+        duration_beats: Some(Beat::new(1, 1).unwrap()),
+        gain: None,
+        pan: None,
+        rate: None,
+        loop_spec: None,
+        tempo_sync: Some(TempoSync::Off),
+        stretch_algorithm: None,
+        enabled: None,
+    });
+    // 24,000 frames @ 48 kHz = 0.5 s = 1 beat at 120 BPM, 2 beats at 240 BPM.
+    pv.plan.samples.push(("scl_off".into(), 0, 24_000));
+
+    let at_zero = sample_beat_length_at(pv, "scl_off", "trk_a", 0.0, 99.0);
+    let at_four = sample_beat_length_at(pv, "scl_off", "trk_a", 4.0, 99.0);
+    assert!((at_zero - 1.0).abs() < 1e-3, "got {at_zero}");
+    assert!((at_four - 2.0).abs() < 1e-3, "got {at_four}");
+
+    let item = Clip {
+        kind: ResourceKind::Sample,
+        id: "scl_off".into(),
+        resource: "smp_one".into(),
+        track: "trk_a".into(),
+        start: 0.0,
+        length: 1.0,
+        enabled: true,
+    };
+    let mut d = drag(DragMode::Move);
+    d.kind = ResourceKind::Sample;
+    d.resource = "smp_one".into();
+    d.clip = Some(("scl_off".into(), 0));
+    d.length = 1.0;
+    d.target = Some(("trk_a".into(), 4.0));
+    let projected = project_with_tempo(pv, vec![item], Some(&d));
+    assert!((projected[0].length - 2.0).abs() < 1e-3);
+}

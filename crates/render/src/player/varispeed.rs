@@ -11,11 +11,12 @@
 //!   then snap to the starting rate. The first kept output frame is centered
 //!   exactly on content frame 0, without a startup rate ramp delaying later notes.
 //! - **Bounded rate ramps**: for `rate > 1` the anti-alias kernel stretches
-//!   to `~64 * rate` taps and the read position must stay ahead of
-//!   `32 * rate - 1` input frames. Increases that would violate this are
+//!   to `~base_taps * rate` taps and the read position must stay ahead of
+//!   `(base_taps / 2) * rate` input frames. Increases that would violate this are
 //!   applied as a bounded ramp (`RATE_RAMP_PER_FRAME` per produced frame).
 
-use oxitone_dsp::resample::{VarispeedReader, SINC_TAPS};
+use oxitone_core::wire::ResampleQuality;
+use oxitone_dsp::resample::VarispeedReader;
 
 use super::feeder::ClipFeeder;
 
@@ -24,12 +25,6 @@ pub const MIN_RATE: f64 = 0.125;
 pub const MAX_RATE: f64 = 16.0;
 /// Rate-smoother time constant; settles within ~50 samples at 48 kHz.
 const RATE_SMOOTHING_MS: f64 = 0.05;
-
-/// Preroll zero frames fed at rate 1.0 (the rate-1 kernel is `SINC_TAPS` taps).
-const STARTUP_ZEROS: u64 = SINC_TAPS as u64;
-/// Output frames produced by the preroll and discarded, leaving the first
-/// kept frame centered on content frame 0.
-const STARTUP_DISCARD: u64 = STARTUP_ZEROS - (STARTUP_ZEROS / 2 - 1);
 /// Maximum per-produced-frame rate increase.
 const RATE_RAMP_PER_FRAME: f64 = 1.0 / 32.0;
 
@@ -43,11 +38,14 @@ struct RateRamp {
 
 pub struct VarispeedStereo {
     readers: [VarispeedReader; 2],
+    base_taps: usize,
     zeros: Vec<f32>,
     in_l: Vec<f32>,
     in_r: Vec<f32>,
     discard_l: Vec<f32>,
     discard_r: Vec<f32>,
+    preroll_zeros: u64,
+    zeros_fed: u64,
     discard_remaining: u64,
     preroll_started: bool,
     /// Unconsumed input frames carried in `in_l`/`in_r` between calls.
@@ -59,18 +57,30 @@ pub struct VarispeedStereo {
 }
 
 impl VarispeedStereo {
+    #[cfg(test)]
     pub fn new(sample_rate: f64, max_block: usize) -> Self {
+        Self::with_quality(ResampleQuality::Sinc64, sample_rate, max_block)
+    }
+
+    pub fn with_quality(quality: ResampleQuality, sample_rate: f64, max_block: usize) -> Self {
+        let block = max_block.max(1);
+        let l =
+            VarispeedReader::with_quality(quality, MAX_RATE, block, sample_rate, RATE_SMOOTHING_MS);
+        let r =
+            VarispeedReader::with_quality(quality, MAX_RATE, block, sample_rate, RATE_SMOOTHING_MS);
+        let base_taps = l.base_taps();
+        let preroll_zeros = base_taps as u64;
         Self {
-            readers: [
-                VarispeedReader::new(MAX_RATE, max_block, sample_rate, RATE_SMOOTHING_MS),
-                VarispeedReader::new(MAX_RATE, max_block, sample_rate, RATE_SMOOTHING_MS),
-            ],
-            zeros: vec![0.0; max_block],
-            in_l: vec![0.0; max_block],
-            in_r: vec![0.0; max_block],
-            discard_l: vec![0.0; max_block],
-            discard_r: vec![0.0; max_block],
-            discard_remaining: STARTUP_DISCARD,
+            readers: [l, r],
+            base_taps,
+            zeros: vec![0.0; block],
+            in_l: vec![0.0; block],
+            in_r: vec![0.0; block],
+            discard_l: vec![0.0; block],
+            discard_r: vec![0.0; block],
+            preroll_zeros,
+            zeros_fed: 0,
+            discard_remaining: preroll_zeros - (base_taps as u64 / 2 - 1),
             preroll_started: false,
             pending: 0,
             rate: 1.0,
@@ -86,7 +96,9 @@ impl VarispeedStereo {
         for reader in &mut self.readers {
             reader.reset();
         }
-        self.discard_remaining = STARTUP_DISCARD;
+        self.preroll_zeros = self.base_taps as u64;
+        self.zeros_fed = 0;
+        self.discard_remaining = self.preroll_zeros - (self.base_taps as u64 / 2 - 1);
         self.preroll_started = false;
         self.pending = 0;
         self.rate = 1.0;
@@ -103,7 +115,8 @@ impl VarispeedStereo {
             return;
         }
         let read_pos = self.readers[0].position();
-        if self.target_rate > self.rate && 32.0 * self.target_rate - 1.0 > read_pos + 1.0 {
+        let needed_half = (self.base_taps as f64 * self.target_rate).ceil() * 0.5 + 1.0;
+        if self.target_rate > self.rate && needed_half > read_pos + 1.0 {
             let total = ((self.target_rate - self.rate) / RATE_RAMP_PER_FRAME)
                 .ceil()
                 .max(1.0) as u32;
@@ -151,21 +164,50 @@ impl VarispeedStereo {
         out_r: &mut [f32],
     ) {
         if !self.preroll_started {
-            let zeros = (SINC_TAPS as f64 * self.target_rate.max(1.0)).ceil() as u64;
-            self.discard_remaining = zeros - (SINC_TAPS as u64 / 2 - 1);
+            let base = self.base_taps as f64;
+            let zeros = (base * self.target_rate.max(1.0)).ceil() as u64;
+            self.preroll_zeros = zeros;
+            self.zeros_fed = 0;
+            self.discard_remaining = zeros - (self.base_taps as u64 / 2 - 1);
             self.preroll_started = true;
         }
-        while self.discard_remaining > 0 {
-            let n = (self.discard_remaining as usize).min(self.zeros.len());
-            let rl = self.readers[0].process(&self.zeros[..n], &mut self.discard_l[..n]);
-            let rr = self.readers[1].process(&self.zeros[..n], &mut self.discard_r[..n]);
+        while self.zeros_fed < self.preroll_zeros {
+            let rem = (self.preroll_zeros - self.zeros_fed) as usize;
+            let n_in = rem.min(self.zeros.len());
+            let n_out = (self.discard_remaining as usize)
+                .min(self.discard_l.len())
+                .max(1);
+            let rl = self.readers[0].process(&self.zeros[..n_in], &mut self.discard_l[..n_out]);
+            let rr = self.readers[1].process(&self.zeros[..n_in], &mut self.discard_r[..n_out]);
             debug_assert_eq!(rl, rr);
-            if rl.produced == 0 {
+            self.zeros_fed += rl.consumed as u64;
+            self.discard_remaining = self.discard_remaining.saturating_sub(rl.produced as u64);
+            if rl.consumed == 0 && rl.produced == 0 {
                 break;
             }
-            self.discard_remaining -= rl.produced as u64;
         }
-        if !self.rate_initialized {
+        while self.discard_remaining > 0 {
+            if self.pending == 0 {
+                feeder.fill(&mut self.in_l, &mut self.in_r);
+                self.pending = self.in_l.len();
+            }
+            let pending = self.pending;
+            let want = (self.discard_remaining as usize).min(self.discard_l.len());
+            let rl = self.readers[0].process(&self.in_l[..pending], &mut self.discard_l[..want]);
+            let rr = self.readers[1].process(&self.in_r[..pending], &mut self.discard_r[..want]);
+            debug_assert_eq!(rl, rr);
+            let remaining = pending - rl.consumed;
+            if rl.consumed > 0 && remaining > 0 {
+                self.in_l.copy_within(rl.consumed..pending, 0);
+                self.in_r.copy_within(rl.consumed..pending, 0);
+            }
+            self.pending = remaining;
+            self.discard_remaining = self.discard_remaining.saturating_sub(rl.produced as u64);
+            if rl.consumed == 0 && rl.produced == 0 {
+                break;
+            }
+        }
+        if !self.rate_initialized && self.discard_remaining == 0 {
             self.rate_initialized = true;
             self.rate = self.target_rate;
             for reader in &mut self.readers {

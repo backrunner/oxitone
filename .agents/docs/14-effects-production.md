@@ -82,6 +82,14 @@ DAW controls submit instance-scoped source transactions. Source/watch, host mix/
 custom panel overrides and system appearance follow 11-plugin-ui.md. Diagrams do not
 claim measured signal or effective parameter telemetry.
 
+Additionally, 5 DAW-only passthrough visualizer inserts (`oxitone.spectrum`,
+`oxitone.oscilloscope`, `oxitone.vectorscope`, `oxitone.spectrogram`, `oxitone.loudness`)
+are registered in the native/Wasm engine at ABI v1 (`PluginKind::Effect`, zero latency,
+zero tail) so project graphs compile and run identically everywhere without exposing
+builders on `@oxitone/core`'s `effect(...)`. Programmatic/offline execution passes
+stereo audio through bit-identically with no tap allocation; live insert capture runs
+only when preview telemetry attaches per-insert `AudioTap`s.
+
 - Transient Shaper: zero-latency differential multi-envelope attack/sustain shaper (`attackDb`,
   `sustainDb`, `attackMs`, `releaseMs`, `detectorHz`, optional soft `clip`, `outputDb`) with
   optional sidechain detector input.

@@ -19,6 +19,9 @@ mod process;
 mod route_build;
 mod route_process;
 mod routes;
+mod taps;
+
+pub use taps::BusInsertTap;
 
 use oxitone_core::error::{codes, OxitoneError};
 use oxitone_core::wire::EntityId;
@@ -37,7 +40,19 @@ pub struct ChannelInput<'a> {
     pub right: &'a [f32],
 }
 
+/// Pre-resolved version of [`ChannelInput`] using a compile-time bus index so
+/// the realtime path performs no map lookups.
+pub struct IndexedChannelInput<'a> {
+    pub bus_index: usize,
+    pub left: &'a [f32],
+    pub right: &'a [f32],
+}
+
 struct InsertSlot {
+    plugin_id: String,
+    instance_id: Option<String>,
+    passthrough: bool,
+    tap: Option<std::sync::Arc<crate::tap::AudioTap>>,
     instance: Box<dyn PluginInstance>,
     sidechain: Option<routes::SidechainInput>,
     inputs: Vec<routes::InputRoute>,
@@ -89,6 +104,10 @@ pub struct MixerEngine {
     sample_rate: f64,
     max_block: usize,
     buses: Vec<Bus>,
+    /// Independent topological levels (sorted ascending by bus index within each
+    /// level; Master alone in the final level). Buses in the same level have no
+    /// send/sidechain/route edges between them and can run DSP in parallel.
+    dag_levels: Vec<Vec<usize>>,
     index: BTreeMap<EntityId, usize>,
     respect_solo: bool,
     pdc: PdcPlan,

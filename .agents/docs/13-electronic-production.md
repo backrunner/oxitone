@@ -169,6 +169,33 @@ Research/implementation rationale and the limits of the
 available tutorial material are explicit in `examples/drum-machine/src/full/PRODUCTION.md`.
 Current evidence: `benchmarks/results/2026-09-08-horizon-drum-energy.json`.
 
+### Multi-engine, orchestral soundpack, and mastering suite revision
+
+The 53-track / 49-channel revision expands _After the Horizon_ across all six
+instrument engines (`oxitone.wavetable`, `oxitone.additive`, `oxitone.noise`,
+`oxitone.multisampler`, `oxitone.drumkit`, and `example.drums`) while preserving the
+140 BPM tempo, 104-bar F# minor form, and verbatim `Lead · horizon theme` notes in
+both drops. Intimate Soft/Felt/Grand pianos (Salamander Grand Piano v3) are paired
+with CC0 Clean Electric Guitar post-rock arpeggios, Concert Harp cascades, Violin &
+Cello sustain sections, Orchestral Timpani, and `synth-electro-kit` /
+`vintage-rock-kit` drum layers via `@oxitone/soundpacks` (bounded to ~482 MiB total
+decoded PCM for Wasm parity; CI compilation tests use deterministic `fixtureSongAssets`).
+
+Drops stack dual-cluster `supersawCluster` chords, `analog`+`pwm` center body,
+`pwm`+`glassBell` sheen, `hardSync` transient edge, 28-partial vocal-formant
+`additive` choir, rhythmically gated uncorrelated stereo `noise`, and a 24-partial
+combed `additive` shimmer halo, topped by a 3-layer lead (`supersawCluster`/`hardSync` +
+28-partial vocal-reed `additive` + `foldSine`/`glassBell` octave air) and a 6-layer
+bass conversation (`subBus` mono sine + `lowBus` `bassEnhancer` foundation +
+sidechained `fmMetallic` turbine, `growl`/`vowel` talking bass, `acidReso` neuro
+turnaround chugs, `hardSync` laser zaps, and wide Reese). Group buses and spatial
+returns (`hall`, pitch-shifted `shimmerVerb`, `echo`, and automated turnaround
+`throws`) follow smooth multi-stage S-curve ducking envelopes, feeding an 8-stage
+mastering chain (`filter` → `spectralBalancer` → `dynamicEq` → `busCompressor` →
+`warmth` → `stereoImager` → `maximizer` → macro-staged `limiter` at unity fader) so
+Drop I and Drop II command the peak dynamic arc within all existing LUFS, true-peak,
+crest, mono-bass, pre-drop arrival, and snare-contrast bounds.
+
 Capability references:
 
 - [Serum 2](https://xferrecords.com/products/serum-2): continuous frame positions,

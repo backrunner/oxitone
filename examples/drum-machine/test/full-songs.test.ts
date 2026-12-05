@@ -7,15 +7,35 @@ import { midiSnapshot } from "../src/full/midi-export.js";
 it("builds a deterministic sampled-piano and electronic arrangement with two developed drops", () => {
   const snapshot = createDubstepSong().snapshot();
   expect(snapshot).toEqual(createDubstepSong().snapshot());
-  expect(snapshot.samples).toHaveLength(52);
+  expect(snapshot.samples.length).toBeGreaterThan(120);
   expect(
     snapshot.channels.every((c) =>
-      ["oxitone.wavetable", "example.drums", "oxitone.multisampler"].includes(c.instrument.pluginId),
+      [
+        "oxitone.wavetable",
+        "oxitone.additive",
+        "oxitone.noise",
+        "oxitone.multisampler",
+        "oxitone.drumkit",
+        "example.drums",
+      ].includes(c.instrument.pluginId),
     ),
   ).toBe(true);
+  for (const id of [
+    "oxitone.wavetable",
+    "oxitone.additive",
+    "oxitone.noise",
+    "oxitone.multisampler",
+    "oxitone.drumkit",
+    "example.drums",
+  ]) {
+    expect(
+      snapshot.channels.some((c) => c.instrument.pluginId === id),
+      id,
+    ).toBe(true);
+  }
   expect((dubstep.bars * 240) / dubstep.bpm).toBeGreaterThan(175);
   expect((dubstep.bars * 240) / dubstep.bpm).toBeLessThan(185);
-  expect(snapshot.tracks.length).toBeGreaterThanOrEqual(16);
+  expect(snapshot.tracks.length).toBeGreaterThanOrEqual(48);
   expect(snapshot.tracks.every((t) => t.midiChannel === undefined)).toBe(true);
   expect(snapshot.markers).toHaveLength(dubstep.sections.length);
   const starts = snapshot.patternClips.map((clip) => beatFromWire(clip.startBeat));
@@ -49,6 +69,21 @@ it("builds a deterministic sampled-piano and electronic arrangement with two dev
     "reverb",
     "compressor",
     "limiter",
+    "maximizer",
+    "bus-compressor",
+    "dynamic-eq",
+    "multiband-transient",
+    "transient-shaper",
+    "exciter",
+    "stereo-imager",
+    "spectral-balancer",
+    "warmth",
+    "bass-enhancer",
+    "bass-contour",
+    "de-esser",
+    "clipper",
+    "saturator",
+    "chorus",
     "eq",
     "filter",
     "convolver",
@@ -57,7 +92,10 @@ it("builds a deterministic sampled-piano and electronic arrangement with two dev
     "nonlinear-filter",
     "compactor",
   ]) {
-    expect(inserts.some((f) => f.pluginId === `oxitone.${id}`)).toBe(true);
+    expect(
+      inserts.some((f) => f.pluginId === `oxitone.${id}`),
+      id,
+    ).toBe(true);
   }
   const sub = snapshot.channels.find((c) => c.name?.includes("pure mono sub"))!;
   expect(sub.instrument.parameters).toMatchObject({ "oscA.level": 0, "sub.wave": 0, "sub.octave": 0 });

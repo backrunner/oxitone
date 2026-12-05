@@ -29,13 +29,13 @@ use oxitone_core::beat::Beat;
 use oxitone_core::error::{codes, OxitoneError};
 use oxitone_core::wire::{DeviceChangePolicy, DeviceRatePolicy, LatencyMode};
 use oxitone_io_macos::{
-    device_for_uid, DeviceEvent, PreparedStream, Pull, StreamInfo, StreamRequest,
+    device_for_uid, AudioWorkgroup, DeviceEvent, PreparedStream, Pull, StreamInfo, StreamRequest,
 };
 use oxitone_transport::tempo::CompiledTempoMap;
 
 use super::diagnostics::{event_codes, DiagnosticEvent, DiagnosticsSnapshot, RtCounters, Severity};
 use super::direct::DirectCore;
-use super::ring::{SpscQueue, SpscRing};
+use super::ring::{SpscQueue, SpscRing, WorkerWake};
 use super::sink::{RunningSink, SimulatedSink, SimulatedSinkConfig};
 use super::worker::{
     make_buffered_pull, JitterConfig, Reconfig, ResamplerPair, ReturnSlot, TransportCmd,
@@ -124,6 +124,13 @@ impl Prepared {
         }
     }
 
+    fn io_workgroup(&self) -> Option<AudioWorkgroup> {
+        match self {
+            Prepared::CoreAudio(stream) => stream.io_workgroup(),
+            Prepared::Simulated(_) => None,
+        }
+    }
+
     fn start(self, pull: Pull) -> Result<Box<dyn RunningSink>, OxitoneError> {
         match self {
             Prepared::CoreAudio(stream) => {
@@ -140,6 +147,7 @@ struct Shared {
     commands: Arc<SpscQueue<WorkerMsg>>,
     retired: Arc<SpscQueue<WorkerMsg>>,
     worker_stop: Arc<AtomicBool>,
+    worker_wake: Arc<WorkerWake>,
     worker_events: Arc<SpscQueue<DiagnosticEvent>>,
     callback_events: Arc<SpscQueue<DiagnosticEvent>>,
     counters: Arc<RtCounters>,
@@ -164,11 +172,7 @@ impl Shared {
     }
 
     fn unpark_worker(&self) {
-        if let Ok(guard) = self.worker.lock() {
-            if let Some(join) = guard.as_ref() {
-                join.thread().unpark();
-            }
-        }
+        self.worker_wake.notify_force();
     }
 
     fn send(&self, msg: WorkerMsg) -> Result<(), OxitoneError> {
@@ -264,6 +268,7 @@ fn spawn_worker(
     dev_block: usize,
     channels: usize,
     jitter: Option<JitterConfig>,
+    workgroup: Option<AudioWorkgroup>,
 ) {
     shared.resampler_delay_bits.store(
         resampler
@@ -288,10 +293,13 @@ fn spawn_worker(
         dev_block,
     );
     core.set_jitter(jitter);
+    core.set_wake(shared.worker_wake.clone());
+    core.set_workgroup(workgroup);
     let join = std::thread::Builder::new()
         .name("oxitone-render-worker".into())
         .spawn(move || core.run())
         .expect("failed to spawn render worker");
+    shared.worker_wake.register(join.thread().clone());
     *shared.worker.lock().expect("worker mutex") = Some(join);
 }
 
@@ -375,6 +383,7 @@ impl RealtimeSession {
             commands: Arc::new(SpscQueue::new(COMMAND_QUEUE_CAPACITY)),
             retired: Arc::new(SpscQueue::new(COMMAND_QUEUE_CAPACITY)),
             worker_stop: Arc::new(AtomicBool::new(false)),
+            worker_wake: Arc::new(WorkerWake::new()),
             worker_events: Arc::new(SpscQueue::new(EVENT_QUEUE_CAPACITY)),
             callback_events: Arc::new(SpscQueue::new(EVENT_QUEUE_CAPACITY)),
             counters: Arc::new(RtCounters::new()),
@@ -425,6 +434,11 @@ impl RealtimeSession {
                     ring_depth_frames(config.render_ahead_blocks, dev_block, &info),
                     Ordering::Relaxed,
                 );
+                let workgroup = prepared.io_workgroup();
+                #[cfg(target_os = "macos")]
+                if workgroup.is_some() {
+                    crate::parallel::RtPool::global().set_workgroup(workgroup.clone());
+                }
                 spawn_worker(
                     &shared,
                     graph.take().expect("graph present"),
@@ -433,6 +447,7 @@ impl RealtimeSession {
                     dev_block,
                     info.channels as usize,
                     worker_jitter,
+                    workgroup,
                 );
                 prime_ring(&ring, ring.capacity_frames() / 2);
                 make_buffered_pull(
@@ -440,6 +455,7 @@ impl RealtimeSession {
                     shared.counters.clone(),
                     shared.callback_events.clone(),
                     shared.mirror.clone(),
+                    Some(shared.worker_wake.clone()),
                 )
             }
             Mode::Direct => {
@@ -786,6 +802,11 @@ impl MonitorCtx {
                         .to_bits(),
                     Ordering::Relaxed,
                 );
+                let workgroup = prepared.io_workgroup();
+                #[cfg(target_os = "macos")]
+                if workgroup.is_some() {
+                    crate::parallel::RtPool::global().set_workgroup(workgroup.clone());
+                }
                 let sent = self.shared.send(WorkerMsg::Reconfigure(Box::new(Reconfig {
                     ring: ring.clone(),
                     resampler,
@@ -793,6 +814,7 @@ impl MonitorCtx {
                     channels: info.channels as usize,
                     convert_buf: vec![0.0; dev_block * info.channels as usize],
                     resample_buf: vec![0.0; (dev_block + 8) * info.channels as usize],
+                    workgroup,
                 })));
                 if sent.is_err() {
                     self.device_unavailable("device reconfiguration queue is full");
@@ -804,6 +826,7 @@ impl MonitorCtx {
                     self.shared.counters.clone(),
                     self.shared.callback_events.clone(),
                     self.shared.mirror.clone(),
+                    Some(self.shared.worker_wake.clone()),
                 )
             }
             Mode::Direct => {
@@ -835,6 +858,7 @@ impl MonitorCtx {
                         ring_depth_frames(self.config.render_ahead_blocks, dev_block, &info),
                         Ordering::Relaxed,
                     );
+                    let workgroup = prepared.io_workgroup();
                     spawn_worker(
                         &self.shared,
                         graph,
@@ -843,6 +867,7 @@ impl MonitorCtx {
                         dev_block,
                         info.channels as usize,
                         None,
+                        workgroup,
                     );
                     prime_ring(&ring, ring.capacity_frames() / 2);
                     make_buffered_pull(
@@ -850,6 +875,7 @@ impl MonitorCtx {
                         self.shared.counters.clone(),
                         self.shared.callback_events.clone(),
                         self.shared.mirror.clone(),
+                        Some(self.shared.worker_wake.clone()),
                     )
                 } else {
                     let core = DirectCore::new(

@@ -25,8 +25,11 @@ export async function preparePluginAssignment(
   const selected = catalog.selection(input.plugin),
     definition = selected.entry;
   const kind = input.target === "instrument" ? "instrument" : "effect";
-  if (definition.kind !== kind)
-    throw new OxitoneError(ErrorCode.EditScopeConflict, "Plugin type does not match the selected slot");
+  const matchesSlot =
+    kind === "instrument"
+      ? definition.kind === "instrument"
+      : definition.kind === "effect" || definition.kind === "visualizer";
+  if (!matchesSlot) throw new OxitoneError(ErrorCode.EditScopeConflict, "Plugin type does not match the selected slot");
   const project = restoreProject(before);
   const owners = input.target === "busInsert" ? project.mixerChannels : project.channels;
   const index = owners.findIndex((owner) => owner.id === input.owner);

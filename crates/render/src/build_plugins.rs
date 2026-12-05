@@ -113,7 +113,12 @@ pub(super) fn create_insert(
     let latency = instance.latency_frames() as usize;
     let mut dry_delay = oxitone_mixer::DelayLine::new(latency, max_block as usize);
     dry_delay.set_delay(latency);
+    let passthrough = oxitone_mixer::is_visualizer_plugin(&effect.plugin_id);
     Ok(InsertNode {
+        plugin_id: effect.plugin_id.clone(),
+        instance_id: effect.instance_id.clone(),
+        passthrough,
+        tap: None,
         dry_delay,
         delayed_l: vec![0.0; max_block as usize],
         delayed_r: vec![0.0; max_block as usize],
@@ -183,6 +188,7 @@ pub(super) fn preprocess_mixer_channel(
                 bus: spec.id.clone(),
                 bus_index: 0, // Resolved after the mixer's topological sort.
                 insert: index,
+                is_rate_beats: *id == "rateBeats",
                 state: BeatParam {
                     beats: value.unwrap_or(0.0),
                     parameter_index,

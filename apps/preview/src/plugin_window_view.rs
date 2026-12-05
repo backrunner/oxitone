@@ -67,7 +67,16 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
                         .state_schema
                         .map_or_else(|| "None".into(), |v| v.0.into()),
                 ))
-                .child(field(theme, "View", "Native GPUI · Source values".into()));
+                .child(field(
+                    theme,
+                    "View",
+                    if crate::visualizer::is_visualizer(&descriptor.plugin_id) {
+                        "Native GPUI · Live insert tap (audio passthrough)"
+                    } else {
+                        "Native GPUI · Source values"
+                    }
+                    .into(),
+                ));
             if let Some(library) = &details.info.library {
                 content = content
                     .child(field(

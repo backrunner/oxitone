@@ -9,11 +9,16 @@
 pub mod bus;
 pub mod effects;
 pub mod meter;
+pub mod parallel;
 pub mod parameter_queue;
 pub mod pdc;
+pub mod tap;
+pub mod visualizers;
 
-pub use bus::{ChannelInput, MixerEngine};
+pub use bus::{ChannelInput, IndexedChannelInput, MixerEngine};
 pub use effects::builtin_effect_plugins;
 pub use effects::lfo_duck::lfo_wave;
 pub use meter::{BusMeter, TruePeakMeter};
+pub use parallel::{ParallelRunner, SequentialRunner};
 pub use pdc::{plan_pdc, DelayLine, PdcPlan};
+pub use visualizers::{builtin_visualizer_plugins, is_visualizer_plugin, VISUALIZER_PLUGIN_IDS};

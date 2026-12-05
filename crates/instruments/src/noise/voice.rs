@@ -143,9 +143,7 @@ impl NoiseVoice {
             let pan_r = self.pan_r;
             let chunk_params = self.chunk_params;
             for i in offset..offset + n {
-                let (nl, nr) = self
-                    .core
-                    .next_pair(ctx.color, chunk_params.density, &chunk_params);
+                let (nl, nr) = self.core.next_pair(ctx.color, &chunk_params);
                 let fl = self.filter_l.next(nl as f32);
                 let fr = self.filter_r.next(nr as f32);
                 let env = self.amp.next_sample() * self.velocity_gain * lfo_amp;

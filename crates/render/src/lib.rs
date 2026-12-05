@@ -22,12 +22,14 @@ pub mod clip;
 mod configured_registry;
 pub mod dispatch;
 pub mod effect_targets;
+pub mod export;
 pub mod graph;
 mod insert;
 pub mod loudness;
 pub mod metronome;
 pub mod midi;
 mod output_route;
+pub(crate) mod parallel;
 mod param_index;
 pub mod params;
 pub mod player;
@@ -36,6 +38,7 @@ pub mod plugins;
 pub mod preview;
 #[cfg(not(target_family = "wasm"))]
 pub mod realtime;
+pub mod render_audio;
 pub mod render_wav;
 #[path = "realtime/ring.rs"]
 pub mod ring;
@@ -53,17 +56,19 @@ use oxitone_graph::{Plugin, PluginRegistry};
 pub use assets::SampleStore;
 pub use build::RenderGraphOptions;
 pub use graph::RenderGraph;
+pub use oxitone_samples::{ChannelLayoutAction, PreparedSample, SampleMetadata};
 pub use params::{
     resolve_parameter_event, ParamTargetIndex, ParameterEventInput, QueuedParameterEvent,
 };
+pub use render_audio::render_audio;
 pub use render_wav::{
     render_wav, BitDepth, DitherMode, RenderFileReport, RenderOptions, RenderPoint, RenderReport,
     StemMode,
 };
 pub use transport::{Transport, TransportState};
 
-/// Standard plugin assembly: built-in instruments + built-in effects
-/// (08-plugin-abi.md §加载模型). This is the registry
+/// Standard plugin assembly: built-in instruments + built-in effects +
+/// built-in DAW visualizers (08-plugin-abi.md §加载模型). This is the registry
 /// `PluginRegistry::with_builtins` refers to.
 pub fn builtin_registry() -> Result<PluginRegistry, OxitoneError> {
     let plugins: Vec<Arc<dyn Plugin>> = oxitone_instruments::builtin_plugins()
@@ -71,6 +76,7 @@ pub fn builtin_registry() -> Result<PluginRegistry, OxitoneError> {
         .chain(
             oxitone_mixer::builtin_effect_plugins()
                 .into_iter()
+                .chain(oxitone_mixer::builtin_visualizer_plugins())
                 .map(Arc::from),
         )
         .collect();

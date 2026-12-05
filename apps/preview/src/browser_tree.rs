@@ -47,7 +47,7 @@ pub fn read_directory(path: &Path) -> Result<Vec<Entry>, String> {
         let audio = path.extension().is_some_and(|e| {
             matches!(
                 e.to_string_lossy().to_lowercase().as_str(),
-                "wav" | "wave" | "aif" | "aiff" | "flac" | "mp3" | "mp4" | "m4a"
+                "wav" | "wave" | "aif" | "aiff" | "flac" | "mp3" | "mp4" | "m4a" | "ogg" | "aac"
             )
         });
         if kind.is_dir() || (kind.is_file() && audio) {

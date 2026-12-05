@@ -9,42 +9,66 @@
 //!
 //! Both are preallocated at session setup; `push`/`pop` are RT-safe.
 
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
+use std::cell::UnsafeCell;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+#[cfg(not(target_family = "wasm"))]
+pub(crate) use crate::realtime::wake::WorkerWake;
+
+/// Cache-line padding (128 bytes covers Apple Silicon L1/L2 lines and x86_64
+/// adjacent-line prefetchers) so producer and consumer cursors never false-share.
+#[repr(align(128))]
+struct CachePadded<T>(T);
 
 /// Frame-based SPSC ring of interleaved f32 samples.
+///
+/// Backing storage is rounded to a power of two for bitmask indexing, while
+/// `capacity` enforces the exact requested horizon so non-power-of-two
+/// `renderAheadBlocks` (e.g. 3) never silently add extra latency.
 pub struct SpscRing {
-    buffer: Vec<AtomicU32>,
-    writing: AtomicBool,
-    reading: AtomicBool,
-    /// Total capacity in samples (frames * channels).
+    buffer: UnsafeCell<Box<[f32]>>,
+    /// Logical sample capacity (`frames * channels`).
     capacity: usize,
+    /// Power-of-two backing sample length (`>= capacity`).
+    storage_len: usize,
+    storage_mask: usize,
     channels: usize,
-    /// Monotonic sample counters; available = write - read.
-    write: AtomicUsize,
-    read: AtomicUsize,
+    /// Producer-only reentrancy guard and monotonic write cursor.
+    writing: CachePadded<AtomicBool>,
+    write: CachePadded<AtomicUsize>,
+    /// Consumer-only reentrancy guard and monotonic read cursor.
+    reading: CachePadded<AtomicBool>,
+    read: CachePadded<AtomicUsize>,
 }
 
 // SAFETY: one thread only ever calls `write_frames` (producer) and one
-// thread only ever calls `read_frames` (consumer). The producer only
-// touches slots in [read, read + free) and publishes them by releasing
-// `write`; the consumer only touches slots in [read, read + available) and
-// publishes consumption by releasing `read`. The index ranges never
-// overlap, so no slot is accessed by both threads at once.
+// thread only ever calls `read_frames` (consumer); `writing`/`reading` guards
+// also reject concurrent calls on either end. The producer only writes slots
+// in `[write, write + samples)` where `write + samples - read <= capacity <= storage_len`,
+// publishing them via `write.store(..., Release)`. The consumer only reads slots
+// in `[read, read + samples)` already published by an `Acquire` load of `write`,
+// publishing consumption via `read.store(..., Release)`. The index ranges modulo
+// `storage_len` never overlap, so no slot is accessed concurrently.
+unsafe impl Send for SpscRing {}
+unsafe impl Sync for SpscRing {}
 
 impl SpscRing {
-    /// `frames` must be > 0 and is rounded up to the next power of two so
-    /// slot math can use a mask.
+    /// Create a ring with exact logical capacity `frames` (backing storage uses
+    /// a power-of-two length for mask indexing).
     pub fn new(frames: usize, channels: usize) -> Self {
         assert!(frames > 0 && channels > 0);
-        let capacity = frames.next_power_of_two() * channels;
+        let capacity = frames * channels;
+        let storage_len = capacity.next_power_of_two();
         Self {
-            buffer: (0..capacity).map(|_| AtomicU32::new(0)).collect(),
-            writing: AtomicBool::new(false),
-            reading: AtomicBool::new(false),
+            buffer: UnsafeCell::new(vec![0.0f32; storage_len].into_boxed_slice()),
             capacity,
+            storage_len,
+            storage_mask: storage_len - 1,
             channels,
-            write: AtomicUsize::new(0),
-            read: AtomicUsize::new(0),
+            writing: CachePadded(AtomicBool::new(false)),
+            write: CachePadded(AtomicUsize::new(0)),
+            reading: CachePadded(AtomicBool::new(false)),
+            read: CachePadded(AtomicUsize::new(0)),
         }
     }
 
@@ -52,15 +76,16 @@ impl SpscRing {
         self.channels
     }
 
-    /// Capacity in frames (power-of-two sample capacity / channels).
+    /// Exact logical capacity in frames.
     pub fn capacity_frames(&self) -> usize {
         self.capacity / self.channels
     }
 
     pub fn available_to_read_frames(&self) -> usize {
         self.write
+            .0
             .load(Ordering::Acquire)
-            .wrapping_sub(self.read.load(Ordering::Acquire))
+            .wrapping_sub(self.read.0.load(Ordering::Acquire))
             .min(self.capacity)
             / self.channels
     }
@@ -72,64 +97,69 @@ impl SpscRing {
     /// Producer: copy up to `input.len() / channels` frames in. Returns
     /// frames actually written.
     pub fn write_frames(&self, input: &[f32]) -> usize {
-        if self.writing.swap(true, Ordering::Acquire) {
+        if self.writing.0.swap(true, Ordering::Acquire) {
             return 0;
         }
-        let frames = (input.len() / self.channels).min(self.available_to_write_frames());
+        let write = self.write.0.load(Ordering::Relaxed);
+        let read = self.read.0.load(Ordering::Acquire);
+        let occupied = write.wrapping_sub(read).min(self.capacity);
+        let free_frames = (self.capacity - occupied) / self.channels;
+        let frames = (input.len() / self.channels).min(free_frames);
         if frames == 0 {
-            self.writing.store(false, Ordering::Release);
+            self.writing.0.store(false, Ordering::Release);
             return 0;
         }
         let samples = frames * self.channels;
-        let write = self.write.load(Ordering::Relaxed);
-        // SAFETY: the [write, write + samples) range lies inside the free
-        // region checked above; only the producer writes there.
-        let buffer = &self.buffer;
-        let start = write % self.capacity;
-        let first = samples.min(self.capacity - start);
-        for i in 0..first {
-            buffer[start + i].store(input[i].to_bits(), Ordering::Relaxed);
-        }
-        if first < samples {
-            for i in first..samples {
-                buffer[i - first].store(input[i].to_bits(), Ordering::Relaxed);
+        let start = write & self.storage_mask;
+        let first = samples.min(self.storage_len - start);
+        // SAFETY: `[write, write + samples)` is disjoint from `[read, write)`
+        // because `occupied + samples <= capacity <= storage_len`, and `writing`
+        // excludes other producers.
+        unsafe {
+            let dst = (*self.buffer.get()).as_mut_ptr();
+            std::ptr::copy_nonoverlapping(input.as_ptr(), dst.add(start), first);
+            if first < samples {
+                std::ptr::copy_nonoverlapping(input.as_ptr().add(first), dst, samples - first);
             }
         }
         self.write
+            .0
             .store(write.wrapping_add(samples), Ordering::Release);
-        self.writing.store(false, Ordering::Release);
+        self.writing.0.store(false, Ordering::Release);
         frames
     }
 
     /// Consumer: copy up to `out.len() / channels` frames out. Returns
     /// frames actually read; callers zero-fill the remainder (underrun).
     pub fn read_frames(&self, out: &mut [f32]) -> usize {
-        if self.reading.swap(true, Ordering::Acquire) {
+        if self.reading.0.swap(true, Ordering::Acquire) {
             return 0;
         }
-        let frames = (out.len() / self.channels).min(self.available_to_read_frames());
+        let read = self.read.0.load(Ordering::Relaxed);
+        let write = self.write.0.load(Ordering::Acquire);
+        let available_frames = write.wrapping_sub(read).min(self.capacity) / self.channels;
+        let frames = (out.len() / self.channels).min(available_frames);
         if frames == 0 {
-            self.reading.store(false, Ordering::Release);
+            self.reading.0.store(false, Ordering::Release);
             return 0;
         }
         let samples = frames * self.channels;
-        let read = self.read.load(Ordering::Relaxed);
-        // SAFETY: the [read, read + samples) range lies inside the filled
-        // region checked above; only the consumer reads there.
-        let buffer = &self.buffer;
-        let start = read % self.capacity;
-        let first = samples.min(self.capacity - start);
-        for i in 0..first {
-            out[i] = f32::from_bits(buffer[start + i].load(Ordering::Relaxed));
-        }
-        if first < samples {
-            for i in first..samples {
-                out[i] = f32::from_bits(buffer[i - first].load(Ordering::Relaxed));
+        let start = read & self.storage_mask;
+        let first = samples.min(self.storage_len - start);
+        // SAFETY: `[read, read + samples)` was published by the producer's
+        // Release store to `write` observed by our Acquire load above, and
+        // `reading` excludes other consumers.
+        unsafe {
+            let src = (*self.buffer.get()).as_ptr();
+            std::ptr::copy_nonoverlapping(src.add(start), out.as_mut_ptr(), first);
+            if first < samples {
+                std::ptr::copy_nonoverlapping(src, out.as_mut_ptr().add(first), samples - first);
             }
         }
         self.read
+            .0
             .store(read.wrapping_add(samples), Ordering::Release);
-        self.reading.store(false, Ordering::Release);
+        self.reading.0.store(false, Ordering::Release);
         frames
     }
 }
@@ -154,8 +184,12 @@ impl<T> SpscQueue<T> {
     pub fn is_full(&self) -> bool {
         self.queue.is_full()
     }
+    pub fn is_empty(&self) -> bool {
+        self.queue.is_empty()
+    }
 }
 
+#[cfg(not(target_family = "wasm"))]
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -232,6 +266,23 @@ mod tests {
         });
         producer.join().unwrap();
         consumer.join().unwrap();
+    }
+
+    #[test]
+    fn ring_preserves_exact_non_power_of_two_capacity() {
+        let ring = SpscRing::new(3, 2);
+        assert_eq!(ring.capacity_frames(), 3);
+        let input = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0];
+        assert_eq!(ring.write_frames(&input), 3);
+        assert_eq!(ring.available_to_read_frames(), 3);
+        assert_eq!(ring.available_to_write_frames(), 0);
+        let mut out = [0.0; 4];
+        assert_eq!(ring.read_frames(&mut out), 2);
+        assert_eq!(out, [1.0, 2.0, 3.0, 4.0]);
+        assert_eq!(ring.write_frames(&input[4..]), 2);
+        let mut rest = [0.0; 6];
+        assert_eq!(ring.read_frames(&mut rest), 3);
+        assert_eq!(rest, [5.0, 6.0, 5.0, 6.0, 7.0, 8.0]);
     }
 
     #[test]

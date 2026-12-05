@@ -114,3 +114,20 @@ fn external_fallback_uses_published_labels_instead_of_id_suffixes() {
     assert_eq!(group.controls[0].label(), Some("Grain diffusion"));
     assert_eq!(group.controls[0].bindings(), ["grainCloud.blurAmount"]);
 }
+
+#[test]
+fn tempo_lane_detection_and_bpm_axis_labels_match_log_range() {
+    use crate::automation_labels::{bpm_from_normalized, is_tempo_lane, tempo_axis_labels};
+
+    let p = crate::tests::engine().current.unwrap();
+    let tempo = lane(&p.snapshot.id, "tempo", Value::Null);
+    let level = lane("chn_keys", "level", Value::Null);
+    assert!(is_tempo_lane(&p, &tempo));
+    assert!(!is_tempo_lane(&p, &level));
+
+    assert!((bpm_from_normalized(0.0) - 20.0).abs() < 1e-9);
+    assert!((bpm_from_normalized(1.0) - 999.0).abs() < 1e-9);
+    let labels = tempo_axis_labels();
+    assert_eq!(labels[0], "999 BPM");
+    assert_eq!(labels[4], "20 BPM");
+}

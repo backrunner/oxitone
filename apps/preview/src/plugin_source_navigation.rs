@@ -69,7 +69,7 @@ impl Preview {
                             entry.handle.clone(),
                             usage.handle(),
                             entry.parameters.len(),
-                            entry.kind == "effect",
+                            entry.kind == "effect" || entry.kind == "visualizer",
                         )
                     })
             })

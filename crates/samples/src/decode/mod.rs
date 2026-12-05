@@ -82,7 +82,8 @@ fn decode_impl(bytes: &[u8], format: SampleFormat) -> Result<DecodedSample, Oxit
         | SampleFormat::Mp3
         | SampleFormat::Mp4
         | SampleFormat::M4a
-        | SampleFormat::Ogg => compressed::decode_compressed(bytes, format == SampleFormat::Ogg)?,
+        | SampleFormat::Aac
+        | SampleFormat::Ogg => compressed::decode_compressed(bytes, format)?,
     };
     decoded.metadata.sha256 = sha256_hex(bytes);
     decoded.metadata.format = format;

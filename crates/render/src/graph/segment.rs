@@ -51,9 +51,33 @@ impl RenderGraph {
 
         // Control-rate automation and parameter staging.
         apply_bindings(self, beat, first);
+        if cur > 0 && self.continuous_frame == 0 {
+            self.seeked_nonzero = true;
+        }
+        let use_beat_lock = !self.plan.tempo.is_constant() || self.seeked_nonzero;
+        let beat_at_signed = |signed_frame: i64| -> f64 {
+            if signed_frame >= 0 {
+                self.plan.tempo.frame_to_beat_f64(signed_frame as u64)
+            } else {
+                (signed_frame as f64 / self.sample_rate) * (self.plan.tempo.bpm_at_frame(0) / 60.0)
+            }
+        };
         for channel in &mut self.channels {
             for insert in &mut channel.inserts {
                 insert.stage_tempo(bpm);
+                let lock = if use_beat_lock {
+                    insert.active_rate_beats().map(|rb| {
+                        let lookahead = insert.instance.lfo_lookahead_frames() as i64;
+                        (
+                            beat_at_signed(cur as i64 - lookahead),
+                            beat_at_signed(end as i64 - lookahead),
+                            rb,
+                        )
+                    })
+                } else {
+                    None
+                };
+                insert.instance.set_transport_beat(lock);
             }
         }
         for beat_param in &mut self.mixer_beat_params {
@@ -63,6 +87,27 @@ impl RenderGraph {
                     beat_param.insert,
                     index,
                     seconds,
+                );
+            }
+            if beat_param.is_rate_beats {
+                let beats =
+                    if use_beat_lock && beat_param.state.active && beat_param.state.beats > 0.0 {
+                        let lookahead = self
+                            .mixer
+                            .insert_lfo_lookahead_frames(beat_param.bus_index, beat_param.insert)
+                            as i64;
+                        Some((
+                            beat_at_signed(cur as i64 - lookahead),
+                            beat_at_signed(end as i64 - lookahead),
+                            beat_param.state.beats,
+                        ))
+                    } else {
+                        None
+                    };
+                self.mixer.set_insert_transport_beat(
+                    beat_param.bus_index,
+                    beat_param.insert,
+                    beats,
                 );
             }
         }
@@ -91,10 +136,10 @@ impl RenderGraph {
         let sample_rate = self.sample_rate;
 
         // Mixer buses (inputs in channel order: part of the deterministic
-        // summation order).
+        // summation order; pre-resolved bus indices avoid map lookups).
         let inputs = self.channels.iter().flat_map(|channel| {
-            std::iter::once(ChannelInput {
-                bus_id: &channel.bus_id,
+            std::iter::once(IndexedChannelInput {
+                bus_index: channel.bus_index,
                 left: &channel.delayed_l[..frames],
                 right: &channel.delayed_r[..frames],
             })
@@ -105,12 +150,22 @@ impl RenderGraph {
                     .map(move |route| route.input(frames)),
             )
         });
-        self.mixer.process_with::<E>(
-            inputs,
-            &mut self.master_l[..frames],
-            &mut self.master_r[..frames],
-            &position,
-        )?;
+        if self.mixer.has_parallel_level() {
+            self.mixer.process_indexed_parallel_with::<E>(
+                inputs,
+                &mut self.master_l[..frames],
+                &mut self.master_r[..frames],
+                &position,
+                crate::parallel::RtPool::global(),
+            )?;
+        } else {
+            self.mixer.process_indexed_with::<E>(
+                inputs,
+                &mut self.master_l[..frames],
+                &mut self.master_r[..frames],
+                &position,
+            )?;
+        }
 
         // Metronome (pre-limiter), then the master protection limiter.
         if let Some(metronome) = &mut self.metronome {

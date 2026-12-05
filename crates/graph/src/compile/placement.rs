@@ -99,3 +99,54 @@ pub fn lane_has_edge(lane: &CompiledLane, start: f64, end: f64, ctx: &EvalContex
         _ => true,
     }
 }
+
+/// Conservative whole-block edge check over `(start, end]`. Returns `false`
+/// only when it is guaranteed that no adjacent pair of frames inside
+/// `(start, end]` triggers `lane_has_edge`, allowing the audio renderer to skip
+/// per-frame scanning on edge-free blocks.
+pub fn lane_has_edge_in_range(
+    lane: &CompiledLane,
+    start: f64,
+    end: f64,
+    ctx: &EvalContext,
+) -> bool {
+    if end <= start {
+        return false;
+    }
+    if lane.automation.has_quantize() {
+        return true;
+    }
+    if let Some(spans) = &lane.placements {
+        // Any clip boundary strictly inside (start, end] could toggle activity
+        // or switch clips even if both endpoints fall outside/inside.
+        let i0 = spans.partition_point(|s| s.end <= start);
+        if let Some(span) = spans.get(i0) {
+            if span.start <= end {
+                if (start < span.start && span.start <= end)
+                    || (start < span.end && span.end <= end)
+                {
+                    return true;
+                }
+            }
+        }
+    }
+    if let Some(length) = lane.loop_length {
+        if end - start >= length {
+            return true;
+        }
+        if start < lane.loop_start && lane.loop_start <= end {
+            return true;
+        }
+        if let Some(loop_end) = lane.loop_end {
+            if start < loop_end && loop_end <= end {
+                return true;
+            }
+        }
+    }
+    if let Some(last) = lane.last_beat {
+        if start < last && last <= end {
+            return true;
+        }
+    }
+    lane_has_edge(lane, start, end, ctx)
+}

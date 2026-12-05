@@ -5,15 +5,17 @@
 //! the resampler/stretcher windows.
 //!
 //! Loop crossfade strategy: on wrap, the first `xfade` frames of the loop
-//! region are blended with the content immediately following the loop end
-//! (linear gain), so no new asset is created and the wrap is click-free.
-//! `xfade` is clamped to `min(256, region/4, frames past loop end)`.
+//! region are blended with the post-loop continuation when available (`end < len`),
+//! or smoothed across the boundary from the tail sample (`end == len`) so full-sample
+//! loops remain click-free without altering loop length.
 
+use std::f64::consts::FRAC_PI_2;
 use std::sync::Arc;
 
+use oxitone_core::wire::{FadeCurve, FadeSpec};
 use oxitone_samples::PreparedSample;
 
-/// Maximum loop-boundary crossfade in frames.
+/// Default maximum loop-boundary crossfade in frames at 48 kHz (~5.33 ms).
 pub const MAX_LOOP_XFADE: usize = 256;
 
 pub struct ClipFeeder {
@@ -23,18 +25,46 @@ pub struct ClipFeeder {
     loop_region: Option<(u64, u64)>,
     xfade: usize,
     xfade_left: usize,
+    curve: FadeCurve,
     looping: bool,
 }
 
 impl ClipFeeder {
     pub fn new(sample: Arc<PreparedSample>, loop_region: Option<(u64, u64)>) -> Self {
+        Self::with_crossfade(sample, loop_region, None)
+    }
+
+    pub fn with_crossfade(
+        sample: Arc<PreparedSample>,
+        loop_region: Option<(u64, u64)>,
+        crossfade: Option<FadeSpec>,
+    ) -> Self {
         let len = sample.frames();
+        let target_sr = f64::from(sample.sample_rate.max(1));
+        let source_sr = f64::from(sample.metadata.source_sample_rate.max(1));
+        let default_xfade =
+            ((target_sr * (MAX_LOOP_XFADE as f64 / 48_000.0)).round() as usize).max(16);
+        let desired_xfade = match &crossfade {
+            Some(spec) if spec.length_frames == 0 => 0,
+            Some(spec) => {
+                ((spec.length_frames as f64 * (target_sr / source_sr)).round() as usize).max(1)
+            }
+            None => default_xfade,
+        };
+        let curve = crossfade
+            .as_ref()
+            .and_then(|spec| spec.curve)
+            .unwrap_or(FadeCurve::Linear);
+
         let (region, xfade) = match loop_region {
             Some((start, end)) if start < end && end <= len => {
                 let region_len = end - start;
-                let xfade = MAX_LOOP_XFADE
-                    .min((region_len / 4) as usize)
-                    .min((len - end) as usize);
+                let max_region = (region_len / 4).min(region_len.saturating_sub(1)) as usize;
+                let xfade = if end < len {
+                    desired_xfade.min(max_region).min((len - end) as usize)
+                } else {
+                    desired_xfade.min(max_region)
+                };
                 (Some((start, end)), xfade)
             }
             _ => (None, 0),
@@ -46,6 +76,7 @@ impl ClipFeeder {
             loop_region: region,
             xfade,
             xfade_left: 0,
+            curve,
             looping: region.is_some(),
         }
     }
@@ -67,6 +98,18 @@ impl ClipFeeder {
         self.pos
     }
 
+    pub fn len(&self) -> u64 {
+        self.len
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    pub fn is_mid_sample(&self) -> bool {
+        self.pos > 0 && (self.pos < self.len || self.looping)
+    }
+
     #[inline]
     fn content(&self, chan: usize, frame: u64) -> f32 {
         self.sample
@@ -78,16 +121,32 @@ impl ClipFeeder {
     }
 
     #[inline]
+    fn blend_gains(&self, p: f64) -> (f32, f32) {
+        let p = p.clamp(0.0, 1.0);
+        match self.curve {
+            FadeCurve::Linear => (p as f32, (1.0 - p) as f32),
+            FadeCurve::EqualPower => ((p * FRAC_PI_2).sin() as f32, (p * FRAC_PI_2).cos() as f32),
+            FadeCurve::Exponential => ((p * p) as f32, ((1.0 - p) * (1.0 - p)) as f32),
+        }
+    }
+
+    #[inline]
     fn value(&self, chan: usize) -> f32 {
         let head = self.content(chan, self.pos);
         if self.xfade_left > 0 {
             let i = self.xfade - self.xfade_left;
             let tail = self
                 .loop_region
-                .map(|(_, end)| self.content(chan, end + i as u64))
+                .map(|(_, end)| {
+                    if end < self.len {
+                        self.content(chan, end + i as u64)
+                    } else {
+                        self.content(chan, end - 1)
+                    }
+                })
                 .unwrap_or(0.0);
-            let g = i as f32 / self.xfade as f32;
-            head * g + tail * (1.0 - g)
+            let (g_head, g_tail) = self.blend_gains(i as f64 / self.xfade as f64);
+            head * g_head + tail * g_tail
         } else {
             head
         }

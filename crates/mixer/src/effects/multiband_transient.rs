@@ -48,6 +48,7 @@ struct Instance {
     slow_atk: [f64; 3],
     long_rel: [f64; 3],
     gain_db: [f64; 3],
+    split_hz: [f64; 2],
     tick: u8,
 }
 
@@ -61,15 +62,20 @@ impl Instance {
             slow_atk: [-120.; 3],
             long_rel: [-120.; 3],
             gain_db: [0.; 3],
+            split_hz: [150., 3000.],
             tick: 0,
         }
     }
 }
 
-#[inline]
-fn step_env(env: f64, target: f64, attack_ms: f64, release_ms: f64, rate: f64) -> f64 {
-    let ms = if target > env { attack_ms } else { release_ms };
-    let coeff = (-1. / (ms.max(0.05) * 0.001 * rate)).exp();
+#[inline(always)]
+fn env_coeff(ms: f64, rate: f64) -> f64 {
+    (-1. / (ms.max(0.05) * 0.001 * rate)).exp()
+}
+
+#[inline(always)]
+fn step_env_coeff(env: f64, target: f64, atk_c: f64, rel_c: f64) -> f64 {
+    let coeff = if target > env { atk_c } else { rel_c };
     target + (env - target) * coeff
 }
 
@@ -80,21 +86,50 @@ impl PluginInstance for Instance {
         self.split = std::array::from_fn(|_| {
             Crossover::new(rate, self.controls.target[0], self.controls.target[1])
         });
+        self.split_hz = [
+            self.controls.target[0].min(self.controls.target[1] * 0.8),
+            self.controls.target[1],
+        ];
         self.reset();
     }
 
     fn process(&mut self, ctx: &mut ProcessContext<'_>) {
         self.controls.events(ctx.parameter_events);
         let gain_c = (-1. / (0.0015 * self.rate)).exp();
-        for n in 0..ctx.frames {
-            let v = self.controls.next();
-            if self.tick == 0 {
-                let low_hz = v[0].min(v[1] * 0.8);
+        let settled = self.controls.is_settled();
+        let mut v = *self.controls.current();
+        let mut c_fast_atk = env_coeff(v[8] * 0.2, self.rate);
+        let mut c_slow_atk = env_coeff(v[8] * 4.0, self.rate);
+        let mut c_rel = env_coeff(v[9], self.rate);
+        let mut c_long_rel = env_coeff(v[9] * 3.5, self.rate);
+        let mut out_lin = super::db_to_linear(v[11]);
+        if settled {
+            let low_hz = v[0].min(v[1] * 0.8);
+            if self.split_hz[0] != low_hz || self.split_hz[1] != v[1] {
+                self.split_hz = [low_hz, v[1]];
                 for split in &mut self.split {
                     split.update(self.rate, low_hz, v[1]);
                 }
             }
-            self.tick = (self.tick + 1) & 31;
+            self.tick = (self.tick.wrapping_add(ctx.frames as u8)) & 31;
+        }
+        for n in 0..ctx.frames {
+            if !settled {
+                v = self.controls.next();
+                if self.tick == 0 {
+                    let low_hz = v[0].min(v[1] * 0.8);
+                    self.split_hz = [low_hz, v[1]];
+                    for split in &mut self.split {
+                        split.update(self.rate, low_hz, v[1]);
+                    }
+                }
+                self.tick = (self.tick + 1) & 31;
+                c_fast_atk = env_coeff(v[8] * 0.2, self.rate);
+                c_slow_atk = env_coeff(v[8] * 4.0, self.rate);
+                c_rel = env_coeff(v[9], self.rate);
+                c_long_rel = env_coeff(v[9] * 3.5, self.rate);
+                out_lin = super::db_to_linear(v[11]);
+            }
             let bands_l = self.split[0].next(ctx.inputs[0][n]);
             let bands_r = self.split[1].next(ctx.inputs[1][n]);
             let out_db = v[11];
@@ -104,10 +139,9 @@ impl PluginInstance for Instance {
                 let peak = (bands_l[b].abs().max(bands_r[b].abs()) as f64).max(1e-12);
                 let lvl_db = 20. * peak.log10();
                 let gate = ((lvl_db + 96.) / 24.).clamp(0., 1.);
-                self.fast[b] = step_env(self.fast[b], lvl_db, v[8] * 0.2, v[9], self.rate);
-                self.slow_atk[b] = step_env(self.slow_atk[b], lvl_db, v[8] * 4.0, v[9], self.rate);
-                self.long_rel[b] =
-                    step_env(self.long_rel[b], lvl_db, v[8] * 0.2, v[9] * 3.5, self.rate);
+                self.fast[b] = step_env_coeff(self.fast[b], lvl_db, c_fast_atk, c_rel);
+                self.slow_atk[b] = step_env_coeff(self.slow_atk[b], lvl_db, c_slow_atk, c_rel);
+                self.long_rel[b] = step_env_coeff(self.long_rel[b], lvl_db, c_fast_atk, c_long_rel);
                 let onset = ((self.fast[b] - self.slow_atk[b]) / 12.).clamp(0., 1.);
                 let sustain = ((self.long_rel[b] - self.fast[b]) / 12.).clamp(0., 1.);
                 let target_db = (onset * v[2 + b * 2] + sustain * v[3 + b * 2]) * gate;
@@ -115,7 +149,11 @@ impl PluginInstance for Instance {
                 if self.gain_db[b].abs() < 1e-12 && target_db == 0. {
                     self.gain_db[b] = 0.;
                 }
-                let gain = super::db_to_linear(self.gain_db[b] + out_db);
+                let gain = if self.gain_db[b] == 0.0 {
+                    out_lin
+                } else {
+                    super::db_to_linear(self.gain_db[b] + out_db)
+                };
                 sum_l += bands_l[b] * gain;
                 sum_r += bands_r[b] * gain;
             }
@@ -138,6 +176,7 @@ impl PluginInstance for Instance {
         self.slow_atk = [-120.; 3];
         self.long_rel = [-120.; 3];
         self.gain_db = [0.; 3];
+        self.split_hz = [f64::NAN, f64::NAN];
         self.tick = 0;
     }
 

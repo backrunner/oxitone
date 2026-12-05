@@ -202,6 +202,20 @@ impl Preview {
                 return;
             }
         }
+        if (key.modifiers.platform || key.modifiers.control)
+            && key.modifiers.shift
+            && !key.modifiers.alt
+            && key.key == "r"
+            && self.project.is_some()
+        {
+            if !event.is_held {
+                self.document.export.open_for(self.project.as_deref());
+                self.workspace_focus.focus(window);
+            }
+            cx.stop_propagation();
+            cx.notify();
+            return;
+        }
         if self.document.view.is_some()
             && (key.modifiers.platform || key.modifiers.control)
             && !key.modifiers.alt

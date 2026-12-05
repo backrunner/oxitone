@@ -1,7 +1,7 @@
 //! Immutable control-thread parameter metadata for realtime sessions.
 use crate::graph::RenderGraph;
 use oxitone_core::wire::ParameterSpec;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 /// Everything parameter resolution needs from the graph, abstracted so the
 /// realtime session can resolve against an immutable snapshot
@@ -13,8 +13,8 @@ pub(crate) trait ParamGraphView {
     fn channel_id(&self, channel: usize) -> &str;
     fn instrument_param_ids(&self, channel: usize) -> &[String];
     fn instrument_specs(&self, channel: usize) -> &[ParameterSpec];
-    fn has_mixer_bus(&self, id: &str) -> bool;
-    fn has_send_route(&self, route: &(String, String)) -> bool;
+    fn mixer_bus_index(&self, id: &str) -> Option<usize>;
+    fn mixer_send_index(&self, bus: &str, destination: &str) -> Option<(usize, usize)>;
     fn clip_index(&self, entity: &str) -> Option<usize>;
 }
 
@@ -28,8 +28,8 @@ pub struct ParamTargetIndex {
     channel_ids: Vec<String>,
     instrument_param_ids: Vec<std::sync::Arc<Vec<String>>>,
     instrument_specs: Vec<std::sync::Arc<Vec<ParameterSpec>>>,
-    mixer_buses: BTreeSet<String>,
-    mixer_sends: BTreeSet<(String, String)>,
+    mixer_buses: BTreeMap<String, usize>,
+    mixer_sends: BTreeMap<(String, String), (usize, usize)>,
     clip_ids: BTreeMap<String, usize>,
 }
 
@@ -45,14 +45,31 @@ impl ParamTargetIndex {
             instrument_param_ids.push(channel.instrument_param_ids.clone());
             instrument_specs.push(channel.instrument_specs.clone());
         }
+        let mixer_buses: BTreeMap<String, usize> = graph
+            .mixer
+            .bus_order()
+            .into_iter()
+            .enumerate()
+            .map(|(idx, id)| (id, idx))
+            .collect();
+        let mixer_sends: BTreeMap<(String, String), (usize, usize)> = graph
+            .mixer_sends
+            .iter()
+            .filter_map(|(bus, dest)| {
+                graph
+                    .mixer
+                    .send_index(bus, dest)
+                    .map(|idx| ((bus.clone(), dest.clone()), idx))
+            })
+            .collect();
         Self {
             effect_targets: graph.effect_targets.clone(),
             channels,
             channel_ids,
             instrument_param_ids,
             instrument_specs,
-            mixer_buses: graph.mixer.bus_order().into_iter().collect(),
-            mixer_sends: graph.mixer_sends.clone(),
+            mixer_buses,
+            mixer_sends,
             clip_ids: graph
                 .plan
                 .sample_clips
@@ -84,12 +101,14 @@ impl ParamGraphView for ParamTargetIndex {
         &self.instrument_specs[channel]
     }
 
-    fn has_mixer_bus(&self, id: &str) -> bool {
-        self.mixer_buses.contains(id)
+    fn mixer_bus_index(&self, id: &str) -> Option<usize> {
+        self.mixer_buses.get(id).copied()
     }
 
-    fn has_send_route(&self, route: &(String, String)) -> bool {
-        self.mixer_sends.contains(route)
+    fn mixer_send_index(&self, bus: &str, destination: &str) -> Option<(usize, usize)> {
+        self.mixer_sends
+            .get(&(bus.to_string(), destination.to_string()))
+            .copied()
     }
 
     fn clip_index(&self, entity: &str) -> Option<usize> {
@@ -117,12 +136,12 @@ impl ParamGraphView for RenderGraph {
         &self.channels[channel].instrument_specs
     }
 
-    fn has_mixer_bus(&self, id: &str) -> bool {
-        self.mixer.bus_order().iter().any(|bus| bus == id)
+    fn mixer_bus_index(&self, id: &str) -> Option<usize> {
+        self.mixer.bus_index(id)
     }
 
-    fn has_send_route(&self, route: &(String, String)) -> bool {
-        self.mixer_sends.contains(route)
+    fn mixer_send_index(&self, bus: &str, destination: &str) -> Option<(usize, usize)> {
+        self.mixer.send_index(bus, destination)
     }
 
     fn clip_index(&self, entity: &str) -> Option<usize> {

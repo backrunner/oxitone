@@ -30,9 +30,9 @@ pub use inspect::inspect_sample;
 #[cfg(test)]
 mod fixtures;
 
-pub use cache::{prepare_cached, CacheKey, SampleCache};
+pub use cache::{prepare_cached, prepare_cached_with_quality, CacheKey, SampleCache};
 pub use decode::{decode_asset, decode_bytes, load_asset, sha256_hex};
-pub use edit::prepare;
+pub use edit::{prepare, prepare_with_quality};
 pub use types::{ChannelLayoutAction, DecodedSample, LoopPoints, PreparedSample, SampleMetadata};
 
 /// Stable error code for assets whose container, codec, bit depth, or channel

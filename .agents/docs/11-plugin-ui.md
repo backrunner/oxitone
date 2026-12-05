@@ -203,6 +203,18 @@ DAW 的 bundled/third-party knob、fader、toggle、choice 共用文档编辑入
   双击同时恢复节点所绑定的默认值，Escape/外部 revision 取消整个手势，无移动点击不提交。
   图形绑定保留 descriptor 的范围和 enum 取整；只读 Preview 不可编辑。
 
+### 内置实时可视化插件面板（DAW）
+
+5 个内置 passthrough 可视化插件（`oxitone.spectrum`、`oxitone.oscilloscope`、`oxitone.vectorscope`、`oxitone.spectrogram`、`oxitone.loudness`，`1.0.0`）拥有 `920×660` 专用 GPUI 实时分析面板（当未声明自定义面板布局时），直接渲染对应 Channel/Bus insert 位置的 `AudioTap` 立体声采样而不改变音频信号：
+
+- `oxitone.spectrum`：Hann 窗对数频率 FFT 频谱、Peak Hold、L/R 与 M/S 模式、指针频率/音高/dB 十字线。
+- `oxitone.oscilloscope`：带迟滞上升沿触发/自由运行/节拍同步的实时波形示波器、超长窗峰谷包络抽取、Peak/RMS/DC 读数。
+- `oxitone.vectorscope`：Polar M/S 测角仪与 Lissajous L/R 立体声相位轨迹、Phase Correlation / Stereo Width / L/R Balance 实时仪。
+- `oxitone.spectrogram`：滚动二维时间 × 对数频率瀑布热图（Magma / Cyan / Mono 调色与倾斜/底噪调节）。
+- `oxitone.loudness`：ITU-R BS.1770-4 K 加权 Momentary / Short-term / Integrated LUFS、4× True Peak (dBTP)、Crest 与时序曲线，含 UI 局部 `Reset` 按钮（不触发文档/工程写入）。
+
+宿主栏对 visualizer 显示 `Audio passthrough · 0 latency`，并隐藏 Chain / Configuration 的 `Insert mix` 控件（保留 `Bypass` 用于切换音频与采样旁通及冻结显示）。修改 visualizer 显示参数或 bypass 通过源码指纹归一化走 UI-only refresh 与实时 `sync_visualizer_taps`，不重建音频图或打断播放。
+
 复用 UI 1.0 的已有绑定，不新增音频回调工作、连续 DSP setter、音频实例或实时遥测协议。
 `smoke-builtin-panels.mjs --edit-graph` 通过模拟输出和原生指针事件验证 EQ、Filter、ADSR、
 Compressor 的二维投影、单 revision、实例隔离、整体撤销/重做、取消、默认值恢复与保存后重开，

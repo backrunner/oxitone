@@ -333,6 +333,8 @@ fn vst3_details_use_persisted_values_and_the_plugin_name() {
         panels: old.panels.clone(),
         mixer_strips: Default::default(),
         playlist: Default::default(),
+        export_source: Default::default(),
+        sample_waveforms: Default::default(),
     };
     let channel = &mut project.snapshot.channels[0];
     let mut info = project.plugins[&(

@@ -13,9 +13,9 @@
 //!   peaks within the interval of an accepted peak are skipped,
 //! - slice 0 always starts at frame 0; at most 64 slices (chronological).
 
-/// Analysis window in frames.
+/// Base analysis window in frames at 48 kHz.
 pub const WINDOW: usize = 512;
-/// Hop in frames.
+/// Base hop in frames at 48 kHz.
 pub const HOP: usize = 128;
 /// Minimum onset interval in milliseconds.
 pub const MIN_INTERVAL_MS: f64 = 50.0;
@@ -24,36 +24,47 @@ pub const THRESHOLD_SIGMA: f64 = 4.0;
 
 pub const ONSET_ALGORITHM_V1: &str = "onset-v1";
 
+fn scaled_window_hop(sample_rate: u32) -> (usize, usize) {
+    if sample_rate == 48_000 || sample_rate == 0 {
+        return (WINDOW, HOP);
+    }
+    let scale = f64::from(sample_rate) / 48_000.0;
+    let window = ((WINDOW as f64 * scale).round() as usize).max(64);
+    let hop = ((HOP as f64 * scale).round() as usize).max(16);
+    (window, hop)
+}
+
 /// Detect onset frame positions in `channels` (1 or 2 non-interleaved
 /// channels). Deterministic: identical input always yields identical output.
 pub fn detect_onsets_v1(channels: &[Vec<f32>], sample_rate: u32, sensitivity: f64) -> Vec<u64> {
+    let (window, hop) = scaled_window_hop(sample_rate);
     let frames = channels.first().map_or(0, Vec::len);
-    if frames < WINDOW + HOP {
+    if frames < window + hop {
         return Vec::new();
     }
     let sensitivity = sensitivity.clamp(0.0, 1.0);
-    let hops = (frames - WINDOW) / HOP + 1;
+    let hops = (frames - window) / hop + 1;
     // Sliding mean-of-squares envelope.
     let mut env = vec![0.0f64; hops];
     let mut sum = 0.0f64;
-    for i in 0..WINDOW {
+    for i in 0..window {
         let x = mono_at(channels, i);
         sum += x * x;
     }
-    env[0] = sum / WINDOW as f64;
+    env[0] = sum / window as f64;
     for (i, slot) in env.iter_mut().enumerate().skip(1) {
-        let remove_start = (i - 1) * HOP;
-        let add_start = (i - 1) * HOP + WINDOW;
+        let remove_start = (i - 1) * hop;
+        let add_start = (i - 1) * hop + window;
         let mut added = 0.0f64;
         let mut removed = 0.0f64;
-        for k in 0..HOP {
+        for k in 0..hop {
             let xa = mono_at(channels, add_start + k);
             let xr = mono_at(channels, remove_start + k);
             added += xa * xa;
             removed += xr * xr;
         }
         sum += added - removed;
-        *slot = (sum / WINDOW as f64).max(0.0);
+        *slot = (sum / window as f64).max(0.0);
     }
     // Half-wave rectified flux.
     let mut flux = vec![0.0f64; hops];
@@ -64,7 +75,7 @@ pub fn detect_onsets_v1(channels: &[Vec<f32>], sample_rate: u32, sensitivity: f6
     let variance = flux.iter().map(|f| (f - mean) * (f - mean)).sum::<f64>() / hops as f64;
     let threshold = mean + (1.0 - sensitivity) * THRESHOLD_SIGMA * variance.sqrt();
     let min_gap =
-        ((MIN_INTERVAL_MS / 1000.0 * f64::from(sample_rate)) / HOP as f64).ceil() as usize;
+        ((MIN_INTERVAL_MS / 1000.0 * f64::from(sample_rate)) / hop as f64).ceil() as usize;
     let mut onsets = Vec::new();
     let mut last: Option<usize> = None;
     for i in 1..hops.saturating_sub(1) {
@@ -75,7 +86,7 @@ pub fn detect_onsets_v1(channels: &[Vec<f32>], sample_rate: u32, sensitivity: f6
         if last.is_some_and(|l| i - l < min_gap.max(1)) {
             continue;
         }
-        onsets.push((i * HOP) as u64);
+        onsets.push((i * hop) as u64);
         last = Some(i);
     }
     onsets

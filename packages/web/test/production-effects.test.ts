@@ -91,3 +91,61 @@ it("runs the production palette and custom IR on import-free Wasm with native PC
     await rm(directory, { recursive: true, force: true });
   }
 }, 180000);
+
+it("passes audio through untouched on Wasm when all five DAW visualizers are present", async () => {
+  const { visualizerPluginIds } = await import("@oxitone/protocol");
+  const module = await WebAssembly.compile(await readFile(new URL("../dist/oxitone.wasm", import.meta.url)));
+  const engineA = await WasmEngine.create(module);
+  const engineB = await WasmEngine.create(module);
+  try {
+    const project = new Project({ seed: 91 });
+    const channel = project.addChannel({
+      instrument: wavetable({ oscA: { wave: "saw" }, level: 0.4 }),
+      effectChain: [effect("eq", { "band2.gainDb": 3 })],
+    });
+    project.addMixerChannel({ name: "Sub" });
+    project
+      .addTrack()
+      .use(channel)
+      .add(new Pattern({ lengthBeats: 4, notes: [{ pitch: 60, start: 0, duration: 2, velocity: 0.8 }] }))
+      .at({ bar: 1 });
+    const baseSnapshot = project.snapshot();
+    const withVisualizers = structuredClone(baseSnapshot);
+    const visIds = Object.values(visualizerPluginIds);
+    withVisualizers.channels[0]!.effectChain.push(
+      ...visIds.slice(0, 3).map((pluginId, index) => ({
+        pluginId,
+        pluginVersion: "1.0.0",
+        parameters: index === 0 ? { floorDb: -72, peakHold: 0 } : {},
+        mix: 0.25 * (index + 1),
+        bypass: index % 2 === 1,
+      })),
+    );
+    const masterBus = withVisualizers.mixerChannels.find((bus) => bus.id === "mix_master")!;
+    masterBus.inserts.push(
+      ...visIds.slice(3).map((pluginId, index) => ({
+        pluginId,
+        pluginVersion: "1.0.0",
+        parameters: index === 1 ? { targetLufs: -18 } : {},
+        mix: 0.4,
+        bypass: index === 0,
+      })),
+    );
+
+    engineA.compile(baseSnapshot);
+    engineB.compile(withVisualizers);
+    const wavA = engineA.renderWav({ frames: 8192, bitDepth: 32 });
+    const wavB = engineB.renderWav({ frames: 8192, bitDepth: 32 });
+    expect(Buffer.from(wavB).equals(Buffer.from(wavA))).toBe(true);
+
+    engineB.transport({ command: "play" });
+    const before = engineB.memoryDiagnostics();
+    for (let i = 0; i < 32; i++) {
+      engineB.process();
+    }
+    expect(engineB.memoryDiagnostics()).toEqual(before);
+  } finally {
+    engineA.dispose();
+    engineB.dispose();
+  }
+}, 180000);

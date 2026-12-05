@@ -114,7 +114,8 @@ Engine 1.4 的乐器辅助输出也进入 Mixer 的 Routing/Signal Flow 和目�
 
 ## 分析数据路径（实时纪律）
 
-- audio 线程只写预分配 ring/atomic：meter 值、降采样峰值、analysis 帧、transport 游标。**FFT、加窗、M/S 分解都在 viewer 的 UI/分析线程执行**，从 ring 取数。
+- audio 线程只写预分配 ring/atomic：meter 值、降采样峰值、analysis 帧、transport 游标及 DAW 可视化插件插槽的 8192-frame 立体声 `AudioTap`（仅 `enable_preview()` 时挂载）。**FFT、加窗、M/S 分解、相关性、BS.1770 K 加权与热图均在 viewer UI 线程的 `VisualizerStore` 执行**，音频插槽保持 0 分配、0 修改透传。
+- 修改 visualizer 的显示参数或 bypass 时，`preview_source::audio_key` 对其归一化并通过 UI-only refresh 与 `sync_visualizer_taps` 原子更新，不重启音频图或丢失历史状态。
 - UI 以约 30 fps 节流消费；满 ring 丢新 analysis 帧并计数，transport ack 不允许丢（沿用引擎规则）。
 - 播放头显示必须补偿 `getOutputLatency()`：画面位置 = engine 游标 − 输出延迟，使视觉与听觉对齐。
 - viewer 显示 `engineLoad`、underrun 计数和插件 fault 归因，与 `05` 的诊断指标一致。
@@ -277,7 +278,7 @@ voice；启动 realtime session 后改变 sampleRate/blockSize 需重启。大�
 
 ## 测试
 
-`node scripts/smoke-builtin-panels.mjs` 在临时工程逐个打开全部 47 个内置插件，使用 simulated sink。
+`node scripts/smoke-builtin-panels.mjs` 在临时工程逐个打开全部 52 个内置插件（7 音源 + 40 效果器 + 5 可视化插槽），使用 simulated sink。
 `--light`/`--narrow` 检查主题和窄窗；`--only=wavetable|additive|noise|drumkit --page=...` 检查多页插件分页；
 `--edit` 通过真实 NSEvent 验证旋钮命中、拖动投影、
 共享 preset 的实例隔离、撤销/重做、Escape、Mix/bypass 与保存重开。

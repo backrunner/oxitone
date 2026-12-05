@@ -126,6 +126,9 @@ export {
 export type { NativeCommand, NativeEvent, TransportCommand, TransportState } from "./engine/commands.js";
 export {
   engineOptionsSchema,
+  audioExportFormatSchema,
+  resampleQualitySchema,
+  renderFormatTargetSchema,
   renderPositionSchema,
   renderOptionsSchema,
   renderFileReportSchema,
@@ -144,8 +147,12 @@ export {
 } from "./engine/options.js";
 export type {
   EngineOptions,
+  AudioExportFormat,
+  ResampleQuality,
+  RenderFormatTarget,
   RenderPosition,
   RenderOptions,
+  RenderFileReport,
   RenderReport,
   OutputDeviceInfo,
   OutputLatency,
@@ -205,6 +212,8 @@ export { drumPadRoles, drumkitStateSchema, drumkitOptionsSchema } from "./author
 export type { DrumPadRole, DrumkitState, DrumkitOptions } from "./authoring/drumkit.js";
 export { effectParameterSchemas, effectPluginIds } from "./authoring/effects.js";
 export type { EffectKind, EffectParameters } from "./authoring/effects.js";
+export { visualizerParameterSchemas, visualizerPluginIds, isVisualizerPluginId } from "./authoring/visualizers.js";
+export type { VisualizerKind, VisualizerParameters } from "./authoring/visualizers.js";
 export {
   PATTERN_SOURCE_FORMAT,
   PATTERN_SOURCE_LIMITS,

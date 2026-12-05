@@ -7,6 +7,7 @@ mod authoring;
 mod automation;
 mod basic;
 mod commands;
+mod export;
 mod plugin;
 pub use plugin::*;
 mod sample_info;
@@ -18,6 +19,7 @@ pub use authoring::*;
 pub use automation::*;
 pub use basic::*;
 pub use commands::*;
+pub use export::*;
 pub use snapshot::*;
 
 /// Opaque entity identifier; structural checks live in `crate::id`.

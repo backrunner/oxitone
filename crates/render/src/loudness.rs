@@ -52,7 +52,7 @@ impl FileMeter {
                     stage(BiquadKind::Highpass, HP_HZ, HP_Q, 0.0),
                 ],
             ],
-            hop: (sample_rate as usize) / 10,
+            hop: ((sample_rate as usize) / 10).max(1),
             hop_pos: 0,
             acc: [0.0; 2],
             hops: Vec::new(),

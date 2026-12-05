@@ -75,7 +75,7 @@ pub struct ManagerUi {
     pub list_scroll: ScrollHandle,
     pub section: Option<LibrarySection>,
     pub select_all: bool,
-    pub filter_bounds: std::rc::Rc<std::cell::Cell<[Bounds<Pixels>; 3]>>,
+    pub filter_bounds: std::rc::Rc<std::cell::Cell<[Bounds<Pixels>; 4]>>,
     /// Measured rows by handle, for pointer smokes that drag a plugin out of the list.
     pub rows: std::rc::Rc<std::cell::RefCell<std::collections::HashMap<String, Bounds<Pixels>>>>,
 }
@@ -84,6 +84,7 @@ impl CatalogEntry {
         let category_match = match category {
             1 => self.kind == "instrument",
             2 => self.kind == "effect",
+            3 => self.kind == "visualizer",
             _ => true,
         };
         category_match

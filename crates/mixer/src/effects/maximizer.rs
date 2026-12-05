@@ -89,18 +89,40 @@ impl PluginInstance for Instance {
             let (os_l, os_r) = self.os.split_at_mut(1);
             let left = os_l[0].upsample(&ctx.inputs[0][offset..offset + frames]);
             let right = os_r[0].upsample(&ctx.inputs[1][offset..offset + frames]);
+            let delay_len = self.delay[0].len();
+            let settled = self.controls.is_settled();
+            let mut push = 1.0f32;
+            let mut ceiling = 0.9f32;
+            let mut char_amt = 0.0f32;
+            let mut link = 1.0f32;
+            let mut fast_c = 0.0f32;
+            let mut slow_c = 0.0f32;
+            if settled {
+                let v = *self.controls.current();
+                push = super::db_to_linear(v[1] - v[0]);
+                ceiling = super::db_to_linear(v[1]) * 0.9;
+                char_amt = v[2] as f32;
+                link = v[4] as f32;
+                fast_c = (-1. / ((v[3] * 0.15).max(1.) * 0.001 * self.rate * 4.)).exp() as f32;
+                slow_c = (-1. / (v[3] * 0.001 * self.rate * 4.)).exp() as f32;
+            }
             for n in 0..frames * 4 {
-                let v = self.controls.next();
-                let push = super::db_to_linear(v[1] - v[0]);
-                // Keep the 0.9 reconstruction reserve below the selected ceiling.
-                let ceiling = super::db_to_linear(v[1]) * 0.9;
-                let char_amt = v[2] as f32;
-                let link = v[4] as f32;
+                if !settled {
+                    let v = self.controls.next();
+                    push = super::db_to_linear(v[1] - v[0]);
+                    // Keep the 0.9 reconstruction reserve below the selected ceiling.
+                    ceiling = super::db_to_linear(v[1]) * 0.9;
+                    char_amt = v[2] as f32;
+                    link = v[4] as f32;
+                    fast_c = (-1. / ((v[3] * 0.15).max(1.) * 0.001 * self.rate * 4.)).exp() as f32;
+                    slow_c = (-1. / (v[3] * 0.001 * self.rate * 4.)).exp() as f32;
+                }
                 let mut x = [left[n] * push, right[n] * push];
                 if char_amt > 0. {
                     let ceil_safe = ceiling.max(1e-12);
+                    let inv_ceil = 1.0 / ceil_safe;
                     for sample in &mut x {
-                        let u = *sample / ceil_safe;
+                        let u = *sample * inv_ceil;
                         let inflated = if u.abs() <= 1. {
                             1.5 * u - 0.5 * u * u * u
                         } else {
@@ -114,8 +136,6 @@ impl PluginInstance for Instance {
                     self.peaks[1].next(x[1].abs()),
                 ];
                 let p_max = p[0].max(p[1]);
-                let fast_c = (-1. / ((v[3] * 0.15).max(1.) * 0.001 * self.rate * 4.)).exp() as f32;
-                let slow_c = (-1. / (v[3] * 0.001 * self.rate * 4.)).exp() as f32;
                 for ch in 0..2 {
                     let eff_peak = p[ch] * (1. - link) + p_max * link;
                     let target = (ceiling / eff_peak.max(1e-12)).min(1.);
@@ -131,12 +151,12 @@ impl PluginInstance for Instance {
                         floor + (self.gain[ch] - floor) * fast_c
                     };
                 }
-                left[n] = self.delay[0][self.position] * self.gain[0];
-                right[n] = self.delay[1][self.position] * self.gain[1];
-                for (ch, value) in x.into_iter().enumerate() {
-                    self.delay[ch][self.position] = value;
-                }
-                self.position = (self.position + 1) % self.delay[0].len();
+                let pos = self.position;
+                left[n] = self.delay[0][pos] * self.gain[0];
+                right[n] = self.delay[1][pos] * self.gain[1];
+                self.delay[0][pos] = x[0];
+                self.delay[1][pos] = x[1];
+                self.position = if pos + 1 == delay_len { 0 } else { pos + 1 };
             }
             ctx.outputs[0][offset..offset + frames].copy_from_slice(os_l[0].downsample(frames));
             ctx.outputs[1][offset..offset + frames].copy_from_slice(os_r[0].downsample(frames));

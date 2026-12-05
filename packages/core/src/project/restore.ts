@@ -1,4 +1,5 @@
 import {
+  beatFromWire,
   checkProtocolVersion,
   ErrorCode,
   OxitoneError,
@@ -135,8 +136,33 @@ export function parseRestorableSnapshot(input: ProjectSnapshot): { snapshot: Pro
       invalid("automation clips require Playlist lanes and project-time Tracks");
     }
   }
-  if (snapshot.automation.some((lane) => lane.playback === "playlist" && lane.target.entityId === snapshot.id)) {
-    invalid("tempo automation requires global playback");
+  const tempoPlaylistLane = snapshot.automation.find(
+    (lane) => lane.playback === "playlist" && lane.target.entityId === snapshot.id,
+  );
+  if (tempoPlaylistLane && tempoPlaylistLane.target.parameterId !== "tempo") {
+    invalid("project automation except tempo requires global playback");
+  }
+  if (tempoPlaylistLane) {
+    const active = (snapshot.automationClips ?? [])
+      .filter((clip) => {
+        if (clip.laneId !== tempoPlaylistLane.id || clip.enabled === false) return false;
+        const track = snapshot.tracks.find((item) => item.id === clip.trackId);
+        return Boolean(track && track.enabled !== false && track.mute !== true);
+      })
+      .map((clip) => {
+        const start = beatFromWire(clip.startBeat);
+        const duration = clip.durationBeats ? beatFromWire(clip.durationBeats) : 0;
+        return [start, start + duration] as const;
+      })
+      .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    for (let i = 1; i < active.length; i++) {
+      if (active[i - 1]![1] > active[i]![0]) {
+        throw new OxitoneError(
+          ErrorCode.TempoAutomationConflict,
+          "overlapping Playlist tempo automation clips are not allowed on audible tracks",
+        );
+      }
+    }
   }
   ids.add("mix_master");
   return { snapshot, ids };

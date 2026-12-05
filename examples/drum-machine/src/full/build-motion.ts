@@ -2,6 +2,8 @@ import type { createDrumMix } from "./drum-mix.js";
 import { automation } from "./shared.js";
 
 const hz = (value: number) => Math.log(value / 20) / Math.log(1000);
+
+/** Build percussion automation: tightening snare decay, rising pitch/HPF, and clean pre-drop silence. */
 export function applyBuildMotion(d: ReturnType<typeof createDrumMix>) {
   const ramp = (values: readonly [number, number][]) =>
     automation.polyline([
@@ -12,9 +14,9 @@ export function applyBuildMotion(d: ReturnType<typeof createDrumMix>) {
     "snareTune",
     ramp([
       [0, (165 - 100) / 220],
-      [32, (185 - 100) / 220],
-      [48, (240 - 100) / 220],
-      [60, (300 - 100) / 220],
+      [32, (190 - 100) / 220],
+      [48, (248 - 100) / 220],
+      [60, (308 - 100) / 220],
       [64, (165 - 100) / 220],
     ]),
   );
@@ -22,28 +24,28 @@ export function applyBuildMotion(d: ReturnType<typeof createDrumMix>) {
     "snareDecay",
     ramp([
       [0, (0.95 - 0.25) / 1.75],
-      [48, (0.65 - 0.25) / 1.75],
-      [62, (0.38 - 0.25) / 1.75],
+      [48, (0.62 - 0.25) / 1.75],
+      [62, (0.34 - 0.25) / 1.75],
       [64, (0.95 - 0.25) / 1.75],
     ]),
   );
   d.buildBus.automate(
     "insert.0.parameter.cutoffHz",
     ramp([
-      [0, hz(130)],
-      [48, hz(190)],
-      [62.8, hz(620)],
-      [64, hz(130)],
+      [0, hz(120)],
+      [48, hz(195)],
+      [62.8, hz(680)],
+      [64, hz(120)],
     ]),
   );
   d.buildBus.automate(
     "level",
     ramp([
-      [0, 0.4],
-      [32, 0.46],
-      [56, 0.5],
-      [62.95, 0.5],
-      [63.08, 0],
+      [0, 0.44],
+      [32, 0.5],
+      [56, 0.56],
+      [62.92, 0.56],
+      [63.05, 0],
       [63.98, 0],
       [64, 0.5],
     ]),
@@ -53,7 +55,7 @@ export function applyBuildMotion(d: ReturnType<typeof createDrumMix>) {
     ramp([
       [0, 0.25],
       [32, 0.25],
-      [62.9, 0.75],
+      [62.9, 0.82],
       [64, 0.25],
     ]),
   );
@@ -61,8 +63,8 @@ export function applyBuildMotion(d: ReturnType<typeof createDrumMix>) {
     "filter.cutoff",
     ramp([
       [0, hz(1500)],
-      [32, hz(1500)],
-      [62.9, hz(10500)],
+      [32, hz(1600)],
+      [62.9, hz(12500)],
       [64, hz(1500)],
     ]),
   );

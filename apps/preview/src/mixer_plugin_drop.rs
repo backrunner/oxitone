@@ -234,6 +234,7 @@ mod tests {
         let effect = |instance: Option<&str>| EffectSlot {
             instance: instance.map(str::to_owned),
             name: "Delay".into(),
+            visualizer: false,
             bypass: false,
             mix: 1.,
             mix_lanes: Vec::new(),

@@ -255,7 +255,7 @@ export interface SampleRef {
   id: EntityId;
   assetUri: string;
   sha256: string;
-  format: "wav" | "aiff" | "flac" | "mp3" | "mp4" | "m4a";
+  format: "wav" | "aiff" | "flac" | "mp3" | "mp4" | "m4a" | "ogg" | "aac";
   sampleRate: number;
   channels: 1 | 2;
   frames: bigint;
@@ -400,7 +400,7 @@ interface InspectSampleRequest {
 interface SampleInfo {
   protocolVersion: string;
   sha256: string;
-  format: "wav" | "aiff" | "flac" | "mp3" | "mp4" | "m4a";
+  format: "wav" | "aiff" | "flac" | "mp3" | "mp4" | "m4a" | "ogg" | "aac";
   sampleRate: number;
   channels: 1 | 2; // 解码后维度，>2 个源声道会降混
   frames: string; // wire u64 十进制字符串；importSample 转为 bigint
@@ -785,6 +785,17 @@ export interface OutputLatency {
     deviceLatency: FrameWire;
   };
 }
+export type AudioExportFormat = "wav" | "flac" | "mp3" | "ogg" | "m4a" | "aac";
+export type ResampleQuality = "64-sinc" | "256-sinc" | "512-sinc";
+export interface RenderFormatTarget {
+  format: AudioExportFormat;
+  path?: string;
+  bitDepth?: 16 | 24 | "float32";
+  dither?: "tpdf" | "none";
+  bitrateKbps?: number; // 8..320（CBR 目标，MP3/M4A/AAC）
+  quality?: number; // OGG Vorbis -0.2..1.0；MP3 VBR 0..9
+  compressionLevel?: number; // FLAC 0..8，default 5
+}
 export interface RenderOptions {
   path: string;
   start?: { bar: number } | { beat: BeatWire } | Timecode | { marker: EntityId }; // 四选一
@@ -798,11 +809,19 @@ export interface RenderOptions {
   dither?: "tpdf" | "none"; // 仅 16/24-bit 有效，default 'tpdf'
   stems?: "none" | "mixer-channels" | "tracks"; // default 'none'; 非 none 时 path 是输出目录
   includeMetronome?: boolean; // default false
+  format?: AudioExportFormat; // default 'wav'
+  formats?: RenderFormatTarget[]; // 单遍同时导出多格式目标
+  bitrateKbps?: number;
+  quality?: number;
+  compressionLevel?: number;
+  resampleQuality?: ResampleQuality; // default '64-sinc'
   assetBaseDir?: string; // 相对 assetUri 的解析基准目录
 }
 export interface RenderReport {
   files: {
     path: string;
+    format: AudioExportFormat;
+    sampleRate: number; // 若有损编码上限低于渲染采样率，返回 Sinc512 降采样后的实际输出采样率
     stem?: EntityId;
     durationSeconds: number;
     peakDbfs: number;

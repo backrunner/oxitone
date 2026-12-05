@@ -59,17 +59,19 @@ impl Preview {
             );
         }
         if site.kind == "effect" {
-            panel = panel.child(self.configuration_number(
-                "mix",
-                "Insert mix",
-                true,
-                site.config.mix.unwrap_or(1.),
-                0.,
-                1.,
-                1.,
-                false,
-                cx,
-            ));
+            if !oxitone_mixer::is_visualizer_plugin(&entry.plugin_id) {
+                panel = panel.child(self.configuration_number(
+                    "mix",
+                    "Insert mix",
+                    true,
+                    site.config.mix.unwrap_or(1.),
+                    0.,
+                    1.,
+                    1.,
+                    false,
+                    cx,
+                ));
+            }
             let bypass = site.config.bypass.unwrap_or(false);
             panel = panel.child(
                 div()

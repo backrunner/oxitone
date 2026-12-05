@@ -130,6 +130,7 @@ struct CompressorInstance {
     detector_target: f32,
     detector_low: [f64; 2],
     lfo: LfoDucker,
+    transport_beat: Option<(f64, f64, f64)>,
 }
 
 impl CompressorInstance {
@@ -155,6 +156,7 @@ impl CompressorInstance {
             detector_target: 20.,
             detector_low: [0.; 2],
             lfo: LfoDucker::new(sample_rate),
+            transport_beat: None,
         }
     }
 
@@ -204,8 +206,13 @@ impl PluginInstance for CompressorInstance {
         self.reset();
     }
 
+    fn set_transport_beat(&mut self, beats: Option<(f64, f64, f64)>) {
+        self.transport_beat = beats;
+    }
+
     fn process(&mut self, ctx: &mut ProcessContext<'_>) {
         self.lfo.events(ctx.parameter_events);
+        self.lfo.set_block_beat(self.transport_beat, ctx.frames);
         for event in ctx.parameter_events {
             self.set_parameter(event.parameter_id, event.value);
         }
@@ -222,26 +229,55 @@ impl PluginInstance for CompressorInstance {
         let (left, right) = ctx.outputs.split_at_mut(1);
         let left = &mut left[0][..frames];
         let right = &mut right[0][..frames];
+        let lfo_idle = self.lfo.try_skip_idle(frames);
+        let det_settled = self.detector_hz.is_settled();
+        let makeup_settled = self.makeup_smooth.is_settled();
+        let mut hz = self.detector_hz.value() as f64;
+        let mut coefficient = if det_settled && hz > 20.0001 {
+            1. - (-std::f64::consts::TAU * hz / self.sample_rate).exp()
+        } else {
+            if det_settled {
+                self.detector_low = [0.; 2];
+            }
+            0.0
+        };
+        let makeup_const = self.makeup_smooth.value();
         for n in 0..frames {
-            let hz = self.detector_hz.next_sample() as f64;
-            let coefficient = 1. - (-std::f64::consts::TAU * hz / self.sample_rate).exp();
-            let mut linked = 0f32;
-            for (ch, input) in [det_l[n], det_r[n]].into_iter().enumerate() {
-                let clean = if input.is_finite() { input as f64 } else { 0. };
-                let value = if hz <= 20.0001 {
-                    self.detector_low[ch] = 0.;
-                    clean as f32
+            if !det_settled {
+                hz = self.detector_hz.next_sample() as f64;
+                if hz > 20.0001 {
+                    coefficient = 1. - (-std::f64::consts::TAU * hz / self.sample_rate).exp();
                 } else {
+                    self.detector_low = [0.; 2];
+                }
+            }
+            let linked = if hz <= 20.0001 {
+                let l = if det_l[n].is_finite() {
+                    det_l[n].abs()
+                } else {
+                    0.
+                };
+                let r = if det_r[n].is_finite() {
+                    det_r[n].abs()
+                } else {
+                    0.
+                };
+                l.max(r)
+            } else {
+                let mut peak = 0f32;
+                for (ch, input) in [det_l[n], det_r[n]].into_iter().enumerate() {
+                    let clean = if input.is_finite() { input as f64 } else { 0. };
                     self.detector_low[ch] += coefficient * (clean - self.detector_low[ch]);
                     if !self.detector_low[ch].is_finite() || self.detector_low[ch].abs() < 1e-20 {
                         self.detector_low[ch] = 0.;
                     }
-                    (clean - self.detector_low[ch]) as f32
-                };
-                if value.is_finite() {
-                    linked = linked.max(value.abs());
+                    let value = (clean - self.detector_low[ch]) as f32;
+                    if value.is_finite() {
+                        peak = peak.max(value.abs());
+                    }
                 }
-            }
+                peak
+            };
             let level_db = if self.rms_detector {
                 let linked64 = f64::from(linked);
                 let sq = (linked64 * linked64).min(1e30) as f32;
@@ -266,9 +302,18 @@ impl PluginInstance for CompressorInstance {
             if (target_db - self.gain_db).abs() < 1e-4 {
                 self.gain_db = target_db;
             }
-            let gain = db_to_linear(self.gain_db as f64)
-                * self.makeup_smooth.next_sample()
-                * self.lfo.next();
+            let comp_gain = if self.gain_db == 0.0 {
+                1.0
+            } else {
+                db_to_linear(self.gain_db as f64)
+            };
+            let makeup = if makeup_settled {
+                makeup_const
+            } else {
+                self.makeup_smooth.next_sample()
+            };
+            let lfo_gain = if lfo_idle { 1.0 } else { self.lfo.next() };
+            let gain = comp_gain * makeup * lfo_gain;
             left[n] *= gain;
             right[n] *= gain;
         }

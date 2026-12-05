@@ -6,7 +6,10 @@ use crate::{
 };
 use gpui::*;
 
-actions!(oxitone, [SaveProject, UndoEdit, RedoEdit, ToggleLoop]);
+actions!(
+    oxitone,
+    [SaveProject, ExportAudio, UndoEdit, RedoEdit, ToggleLoop]
+);
 
 pub fn install(cx: &mut App) {
     cx.set_menus(vec![
@@ -20,7 +23,10 @@ pub fn install(cx: &mut App) {
         },
         Menu {
             name: "File".into(),
-            items: vec![MenuItem::action("Save", SaveProject)],
+            items: vec![
+                MenuItem::action("Save", SaveProject),
+                MenuItem::action("Export Audio…", ExportAudio),
+            ],
         },
         Menu {
             name: "Edit".into(),
@@ -43,6 +49,7 @@ pub fn install(cx: &mut App) {
 impl Preview {
     fn menu_command_available(&self) -> bool {
         !self.close.open
+            && !self.document.export.open
             && !self.show_about
             && !self.show_shortcuts
             && self.view_menu.selected.is_none()
@@ -62,6 +69,19 @@ impl Preview {
     pub fn save_project_action(&mut self, _: &SaveProject, _: &mut Window, cx: &mut Context<Self>) {
         if self.menu_command_available() {
             self.save_with_code(cx);
+        }
+    }
+
+    pub fn export_audio_action(
+        &mut self,
+        _: &ExportAudio,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.menu_command_available() && self.project.is_some() {
+            self.document.export.open_for(self.project.as_deref());
+            self.workspace_focus.focus(window);
+            cx.notify();
         }
     }
 

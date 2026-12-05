@@ -37,6 +37,10 @@ impl BeatParam {
 
 /// One channel insert: effect instance plus host-side mix/bypass state.
 pub struct InsertNode {
+    pub plugin_id: String,
+    pub instance_id: Option<String>,
+    pub passthrough: bool,
+    pub tap: Option<Arc<oxitone_mixer::tap::AudioTap>>,
     pub instance: Box<dyn PluginInstance>,
     pub param_ids: Arc<Vec<String>>,
     pub specs: Arc<Vec<ParameterSpec>>,
@@ -73,6 +77,18 @@ impl InsertNode {
                 self.staged.set(index, seconds);
             }
         }
+    }
+
+    pub fn active_rate_beats(&self) -> Option<f64> {
+        self.beat_params.iter().find_map(|state| {
+            (state.active
+                && self
+                    .param_ids
+                    .get(state.parameter_index)
+                    .is_some_and(|id| id == "rateBeats")
+                && state.beats > 0.0)
+                .then_some(state.beats)
+        })
     }
 
     pub fn set_parameter(&mut self, index: usize, value: f64) {

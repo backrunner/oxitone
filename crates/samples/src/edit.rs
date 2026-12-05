@@ -4,10 +4,10 @@
 //! parameter and is intentionally not baked here.
 
 use oxitone_core::error::codes;
-use oxitone_core::wire::{FadeCurve, FadeSpec, SampleEditSpec, SampleRef};
+use oxitone_core::wire::{FadeCurve, FadeSpec, ResampleQuality, SampleEditSpec, SampleRef};
 use oxitone_core::OxitoneError;
 
-use crate::resample::resample_planes;
+use crate::resample::resample_planes_with_quality;
 use crate::types::{DecodedSample, LoopPoints, PreparedSample};
 
 fn edit_err(message: impl Into<String>, path: impl Into<String>) -> OxitoneError {
@@ -103,14 +103,31 @@ fn remap_loop(
     (out.start_frame < out.end_frame).then_some(out)
 }
 
-/// Bake `sample_ref.edits` into `decoded` and convert to `target_sample_rate`.
-/// Edit order is: trim (`startFrame`/`endFrame`, half-open) → `level` →
-/// `normalize` → `fadeIn`/`fadeOut` → SRC. Loop points are remapped into
-/// prepared-frame coordinates; invalid or fully trimmed loops are dropped.
+/// Bake `sample_ref.edits` into `decoded` and convert to `target_sample_rate`
+/// using the default 64-tap resampler.
 pub fn prepare(
     sample_ref: &SampleRef,
     decoded: &DecodedSample,
     target_sample_rate: u32,
+) -> Result<PreparedSample, OxitoneError> {
+    prepare_with_quality(
+        sample_ref,
+        decoded,
+        target_sample_rate,
+        ResampleQuality::Sinc64,
+    )
+}
+
+/// Bake `sample_ref.edits` into `decoded` and convert to `target_sample_rate`
+/// using `resample_quality`. Edit order is: trim (`startFrame`/`endFrame`,
+/// half-open) → `level` → `normalize` → `fadeIn`/`fadeOut` → SRC. Loop points
+/// are remapped into prepared-frame coordinates; invalid or fully trimmed loops
+/// are dropped.
+pub fn prepare_with_quality(
+    sample_ref: &SampleRef,
+    decoded: &DecodedSample,
+    target_sample_rate: u32,
+    resample_quality: ResampleQuality,
 ) -> Result<PreparedSample, OxitoneError> {
     if target_sample_rate == 0 {
         return Err(edit_err(
@@ -176,7 +193,12 @@ pub fn prepare(
         decoded.sample_rate,
         target_sample_rate,
     );
-    let planes = resample_planes(&planes, decoded.sample_rate, target_sample_rate);
+    let planes = resample_planes_with_quality(
+        &planes,
+        decoded.sample_rate,
+        target_sample_rate,
+        resample_quality,
+    );
     Ok(PreparedSample {
         channels: planes,
         sample_rate: target_sample_rate,

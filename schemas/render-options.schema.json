@@ -257,6 +257,106 @@
     "includeMetronome": {
       "type": "boolean"
     },
+    "format": {
+      "type": "string",
+      "enum": [
+        "wav",
+        "flac",
+        "mp3",
+        "ogg",
+        "m4a",
+        "aac"
+      ]
+    },
+    "formats": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "wav",
+              "flac",
+              "mp3",
+              "ogg",
+              "m4a",
+              "aac"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "bitDepth": {
+            "anyOf": [
+              {
+                "type": "number",
+                "const": 16
+              },
+              {
+                "type": "number",
+                "const": 24
+              },
+              {
+                "type": "string",
+                "const": "float32"
+              }
+            ]
+          },
+          "dither": {
+            "type": "string",
+            "enum": [
+              "tpdf",
+              "none"
+            ]
+          },
+          "bitrateKbps": {
+            "type": "integer",
+            "minimum": 8,
+            "maximum": 320
+          },
+          "quality": {
+            "type": "number",
+            "minimum": -0.2,
+            "maximum": 9
+          },
+          "compressionLevel": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8
+          }
+        },
+        "required": [
+          "format"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "bitrateKbps": {
+      "type": "integer",
+      "minimum": 8,
+      "maximum": 320
+    },
+    "quality": {
+      "type": "number",
+      "minimum": -0.2,
+      "maximum": 9
+    },
+    "compressionLevel": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 8
+    },
+    "resampleQuality": {
+      "type": "string",
+      "enum": [
+        "64-sinc",
+        "256-sinc",
+        "512-sinc"
+      ]
+    },
     "assetBaseDir": {
       "type": "string",
       "minLength": 1

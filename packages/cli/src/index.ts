@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 import process from "node:process";
-import { createEngine, dispose, exportMidi, listOutputDevices, renderWav } from "@oxitone/native";
+import { createEngine, dispose, exportMidi, listOutputDevices, renderAudio } from "@oxitone/native";
 import { OxitoneError } from "@oxitone/protocol";
 import { loadInput } from "./input.js";
+import { parseRenderArgs } from "./render-command.js";
 import { resolve, parse } from "node:path";
 
 function usage(): never {
   console.error(
-    "Usage: oxitone doctor | oxitone soundpacks <list|install|verify> | oxitone <render|export-midi> <snapshot.json|project-directory> <output> | oxitone build <entry.ts> [-o project.mjs] [--watch] | oxitone <daw|preview> <entry.ts> [--no-watch] [--viewer path]",
+    "Usage: oxitone doctor | oxitone soundpacks <list|install|verify> | oxitone <render|export-midi> <snapshot.json|project-directory> <output> [render options] | oxitone build <entry.ts> [-o project.mjs] [--watch] | oxitone <daw|preview> <entry.ts> [--no-watch] [--viewer path]",
   );
   process.exit(2);
 }
@@ -58,15 +59,22 @@ async function main(argv: string[]): Promise<void> {
     }
     return;
   }
-  if ((command === "render" || command === "export-midi") && input && output) {
+  if (command === "render" && input && output) {
     const engine = createEngine();
     try {
       const project = await loadInput(input);
-      const report =
-        command === "render"
-          ? renderWav(engine, project.snapshot, { path: output, assetBaseDir: project.assetBaseDir })
-          : exportMidi(engine, project.snapshot, { path: output });
-      console.log(JSON.stringify(report, null, 2));
+      const options = parseRenderArgs(argv, project.assetBaseDir, usage);
+      console.log(JSON.stringify(renderAudio(engine, project.snapshot, options), null, 2));
+    } finally {
+      dispose(engine);
+    }
+    return;
+  }
+  if (command === "export-midi" && input && output && argv.length === 3) {
+    const engine = createEngine();
+    try {
+      const project = await loadInput(input);
+      console.log(JSON.stringify(exportMidi(engine, project.snapshot, { path: output }), null, 2));
     } finally {
       dispose(engine);
     }

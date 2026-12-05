@@ -9,7 +9,7 @@ use oxitone_graph::compile::{binding_value_at, map_normalized, BindingTarget};
 use crate::graph::RenderGraph;
 
 /// Binding target resolved to runtime indices.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 pub enum RtTarget {
     EffectInsert(crate::effect_targets::EffectTarget),
     ChannelLevel(usize),
@@ -18,11 +18,11 @@ pub enum RtTarget {
     InstrumentParam { channel: usize, index: usize },
     InsertMix { channel: usize, insert: usize },
     InsertBypass { channel: usize, insert: usize },
-    MixerLevel(String),
-    MixerBalance(String),
-    MixerMute(String),
-    MixerMasterSendRatio(String),
-    MixerSendRatio { bus: String, destination: String },
+    MixerLevel(usize),
+    MixerBalance(usize),
+    MixerMute(usize),
+    MixerMasterSendRatio(usize),
+    MixerSendRatio { bus: usize, send: usize },
     ClipLevel(usize),
     ClipTone(usize),
     ClipGain(usize),
@@ -81,14 +81,39 @@ pub(crate) fn resolve_bindings(graph: &RenderGraph) -> Vec<RtBinding> {
                 channel: *channel,
                 insert: *insert,
             },
-            BindingTarget::MixerLevel(bus) => RtTarget::MixerLevel(bus.clone()),
-            BindingTarget::MixerBalance(bus) => RtTarget::MixerBalance(bus.clone()),
-            BindingTarget::MixerMute(bus) => RtTarget::MixerMute(bus.clone()),
-            BindingTarget::MixerMasterSendRatio(bus) => RtTarget::MixerMasterSendRatio(bus.clone()),
-            BindingTarget::MixerSendRatio { bus, destination } => RtTarget::MixerSendRatio {
-                bus: bus.clone(),
-                destination: destination.clone(),
-            },
+            BindingTarget::MixerLevel(bus) => {
+                let Some(index) = graph.mixer.bus_index(bus) else {
+                    continue;
+                };
+                RtTarget::MixerLevel(index)
+            }
+            BindingTarget::MixerBalance(bus) => {
+                let Some(index) = graph.mixer.bus_index(bus) else {
+                    continue;
+                };
+                RtTarget::MixerBalance(index)
+            }
+            BindingTarget::MixerMute(bus) => {
+                let Some(index) = graph.mixer.bus_index(bus) else {
+                    continue;
+                };
+                RtTarget::MixerMute(index)
+            }
+            BindingTarget::MixerMasterSendRatio(bus) => {
+                let Some(index) = graph.mixer.bus_index(bus) else {
+                    continue;
+                };
+                RtTarget::MixerMasterSendRatio(index)
+            }
+            BindingTarget::MixerSendRatio { bus, destination } => {
+                let Some((bus_idx, send_idx)) = graph.mixer.send_index(bus, destination) else {
+                    continue;
+                };
+                RtTarget::MixerSendRatio {
+                    bus: bus_idx,
+                    send: send_idx,
+                }
+            }
             BindingTarget::SampleClipLevel(c) => RtTarget::ClipLevel(*c),
             BindingTarget::SampleClipTone(c) => RtTarget::ClipTone(*c),
             BindingTarget::SampleClipGain(c) => RtTarget::ClipGain(*c),
@@ -130,6 +155,29 @@ pub(crate) fn binding_due_between(
         .any(|lane| oxitone_graph::compile::lane_has_edge(lane, previous, beat, &graph.eval_ctx))
 }
 
+/// Conservative whole-block edge check over `(start_beat, end_beat]`.
+pub(crate) fn binding_due_in_range(
+    graph: &RenderGraph,
+    binding: &RtBinding,
+    start_beat: f64,
+    end_beat: f64,
+) -> bool {
+    if binding.spec.rate == oxitone_core::wire::ParameterRate::Audio {
+        return true;
+    }
+    graph.plan.bindings[binding.plan_binding]
+        .lanes
+        .iter()
+        .any(|lane| {
+            oxitone_graph::compile::lane_has_edge_in_range(
+                lane,
+                start_beat,
+                end_beat,
+                &graph.eval_ctx,
+            )
+        })
+}
+
 /// Apply automation at a block start or an intra-block edge.
 pub(crate) fn apply_bindings(graph: &mut RenderGraph, beat: f64, first: bool) {
     let ctx = graph.eval_ctx;
@@ -164,20 +212,14 @@ pub(crate) fn apply_bindings(graph: &mut RenderGraph, beat: f64, first: bool) {
             RtTarget::InsertBypass { channel, insert } => {
                 graph.channels[*channel].inserts[*insert].bypass = physical >= 0.5
             }
-            RtTarget::MixerLevel(bus) => {
-                let _ = graph.mixer.set_level(bus, physical);
-            }
-            RtTarget::MixerBalance(bus) => {
-                let _ = graph.mixer.set_balance(bus, physical);
-            }
-            RtTarget::MixerMute(bus) => {
-                let _ = graph.mixer.set_mute(bus, physical >= 0.5);
-            }
+            RtTarget::MixerLevel(bus) => graph.mixer.set_level_at(*bus, physical),
+            RtTarget::MixerBalance(bus) => graph.mixer.set_balance_at(*bus, physical),
+            RtTarget::MixerMute(bus) => graph.mixer.set_mute_at(*bus, physical >= 0.5),
             RtTarget::MixerMasterSendRatio(bus) => {
-                let _ = graph.mixer.set_master_send_ratio(bus, physical);
+                graph.mixer.set_master_send_ratio_at(*bus, physical);
             }
-            RtTarget::MixerSendRatio { bus, destination } => {
-                let _ = graph.mixer.set_send_ratio(bus, destination, physical);
+            RtTarget::MixerSendRatio { bus, send } => {
+                graph.mixer.set_send_ratio_at(*bus, *send, physical);
             }
             RtTarget::ClipLevel(c) => graph.clips[*c].level.set_target(physical as f32),
             RtTarget::ClipTone(c) => graph.clips[*c].tone = physical as f32,
@@ -214,20 +256,14 @@ pub(crate) fn apply_rt_target(graph: &mut RenderGraph, target: &RtTarget, physic
         RtTarget::InsertBypass { channel, insert } => {
             graph.channels[*channel].inserts[*insert].bypass = physical >= 0.5
         }
-        RtTarget::MixerLevel(bus) => {
-            let _ = graph.mixer.set_level(bus, physical);
-        }
-        RtTarget::MixerBalance(bus) => {
-            let _ = graph.mixer.set_balance(bus, physical);
-        }
-        RtTarget::MixerMute(bus) => {
-            let _ = graph.mixer.set_mute(bus, physical >= 0.5);
-        }
+        RtTarget::MixerLevel(bus) => graph.mixer.set_level_at(*bus, physical),
+        RtTarget::MixerBalance(bus) => graph.mixer.set_balance_at(*bus, physical),
+        RtTarget::MixerMute(bus) => graph.mixer.set_mute_at(*bus, physical >= 0.5),
         RtTarget::MixerMasterSendRatio(bus) => {
-            let _ = graph.mixer.set_master_send_ratio(bus, physical);
+            graph.mixer.set_master_send_ratio_at(*bus, physical);
         }
-        RtTarget::MixerSendRatio { bus, destination } => {
-            let _ = graph.mixer.set_send_ratio(bus, destination, physical);
+        RtTarget::MixerSendRatio { bus, send } => {
+            graph.mixer.set_send_ratio_at(*bus, *send, physical);
         }
         RtTarget::ClipLevel(c) => graph.clips[*c].level.set_target(physical as f32),
         RtTarget::ClipTone(c) => graph.clips[*c].tone = physical as f32,

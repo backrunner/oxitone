@@ -6,7 +6,8 @@ use oxitone_core::OxitoneError;
 use oxitone_dsp::gain_pan::equal_power_gains;
 use oxitone_graph::execution::{Execution, ProcessPosition, Realtime};
 
-use super::{Bus, ChannelInput, MixerEngine};
+use super::{Bus, ChannelInput, IndexedChannelInput, MixerEngine};
+use crate::parallel::{DisjointBuses, ParallelRunner, SequentialRunner};
 
 impl MixerEngine {
     /// Render one block. `inputs` are summed into their buses first (in
@@ -51,6 +52,14 @@ impl MixerEngine {
         })
     }
 
+    /// True when at least one topological level contains enough independent
+    /// buses to benefit from parallel execution.
+    pub fn has_parallel_level(&self) -> bool {
+        self.dag_levels
+            .iter()
+            .any(|level| should_parallelize_level(&self.buses, level))
+    }
+
     pub fn process_with<'a, E: Execution>(
         &mut self,
         inputs: impl IntoIterator<Item = ChannelInput<'a>>,
@@ -59,6 +68,56 @@ impl MixerEngine {
         position: &ProcessPosition,
     ) -> Result<(), OxitoneError> {
         let frames = out_left.len().min(self.max_block);
+        self.clear_bus_inputs(frames);
+        for input in inputs {
+            if let Some(&index) = self.index.get(input.bus_id) {
+                self.accumulate_bus_input(index, input.left, input.right, frames);
+            }
+        }
+        self.finish_process::<E>(frames, out_left, out_right, position, &SequentialRunner)
+    }
+
+    /// Pre-resolved bus-index variant of [`MixerEngine::process_with`]; avoids
+    /// per-channel map lookups on the audio thread.
+    pub fn process_indexed_with<'a, E: Execution>(
+        &mut self,
+        inputs: impl IntoIterator<Item = IndexedChannelInput<'a>>,
+        out_left: &mut [f32],
+        out_right: &mut [f32],
+        position: &ProcessPosition,
+    ) -> Result<(), OxitoneError> {
+        self.process_indexed_parallel_with::<E>(
+            inputs,
+            out_left,
+            out_right,
+            position,
+            &SequentialRunner,
+        )
+    }
+
+    /// Parallel DAG-level variant: independent buses within the same topological
+    /// level execute inserts, faders, and meters in parallel via `runner`, then
+    /// deliver sends and master sums sequentially in fixed bus-index order so
+    /// floating-point summation remains bitwise deterministic.
+    pub fn process_indexed_parallel_with<'a, E: Execution>(
+        &mut self,
+        inputs: impl IntoIterator<Item = IndexedChannelInput<'a>>,
+        out_left: &mut [f32],
+        out_right: &mut [f32],
+        position: &ProcessPosition,
+        runner: &dyn ParallelRunner,
+    ) -> Result<(), OxitoneError> {
+        let frames = out_left.len().min(self.max_block);
+        self.clear_bus_inputs(frames);
+        for input in inputs {
+            if input.bus_index < self.buses.len() {
+                self.accumulate_bus_input(input.bus_index, input.left, input.right, frames);
+            }
+        }
+        self.finish_process::<E>(frames, out_left, out_right, position, runner)
+    }
+
+    fn clear_bus_inputs(&mut self, frames: usize) {
         for bus in &mut self.buses {
             bus.sum_l[..frames].fill(0.0);
             bus.sum_r[..frames].fill(0.0);
@@ -75,20 +134,36 @@ impl MixerEngine {
                 }
             }
         }
-        for input in inputs {
-            if let Some(&index) = self.index.get(input.bus_id) {
-                let bus = &mut self.buses[index];
-                let (left, right) = if bus.input_delay.delay_frames() == 0 {
-                    (&mut bus.sum_l, &mut bus.sum_r)
-                } else {
-                    (&mut bus.work_l, &mut bus.work_r)
-                };
-                for n in 0..frames {
-                    left[n] += input.left[n];
-                    right[n] += input.right[n];
-                }
-            }
+    }
+
+    #[inline]
+    fn accumulate_bus_input(
+        &mut self,
+        index: usize,
+        in_left: &[f32],
+        in_right: &[f32],
+        frames: usize,
+    ) {
+        let bus = &mut self.buses[index];
+        let (left, right) = if bus.input_delay.delay_frames() == 0 {
+            (&mut bus.sum_l, &mut bus.sum_r)
+        } else {
+            (&mut bus.work_l, &mut bus.work_r)
+        };
+        for n in 0..frames {
+            left[n] += in_left[n];
+            right[n] += in_right[n];
         }
+    }
+
+    fn finish_process<E: Execution>(
+        &mut self,
+        frames: usize,
+        out_left: &mut [f32],
+        out_right: &mut [f32],
+        position: &ProcessPosition,
+        runner: &dyn ParallelRunner,
+    ) -> Result<(), OxitoneError> {
         for bus in &mut self.buses {
             if bus.input_delay.delay_frames() == 0 {
                 continue;
@@ -103,17 +178,33 @@ impl MixerEngine {
         }
         let any_solo = self.respect_solo && self.buses.iter().any(|b| b.solo && !b.is_master);
         let sample_rate = self.sample_rate;
-        for i in 0..self.buses.len() {
-            let tap = self.stem_taps.as_mut().map(|taps| &mut taps[i]);
-            process_bus::<E>(
-                &mut self.buses,
-                i,
-                frames,
-                any_solo,
-                sample_rate,
-                tap,
-                position,
-            )?;
+        for level in &self.dag_levels {
+            if should_parallelize_level(&self.buses, level) {
+                let disjoint = DisjointBuses::new(&mut self.buses);
+                runner.for_each(level.len(), &|slot| {
+                    let bus_idx = level[slot];
+                    // SAFETY: `level` holds unique bus indices with no inter-bus
+                    // dependencies between them; each `slot` runs at most once.
+                    let bus = unsafe { disjoint.get_mut(bus_idx) };
+                    process_bus_local::<E>(bus, frames, any_solo, sample_rate, position)
+                })?;
+                for &i in level {
+                    let tap = self.stem_taps.as_mut().map(|taps| &mut taps[i]);
+                    deliver_bus_outputs(&mut self.buses, i, frames, tap);
+                }
+            } else {
+                for &i in level {
+                    process_bus_local::<E>(
+                        &mut self.buses[i],
+                        frames,
+                        any_solo,
+                        sample_rate,
+                        position,
+                    )?;
+                    let tap = self.stem_taps.as_mut().map(|taps| &mut taps[i]);
+                    deliver_bus_outputs(&mut self.buses, i, frames, tap);
+                }
+            }
         }
         let master = &self.buses[self.buses.len() - 1];
         self.true_peak
@@ -124,46 +215,81 @@ impl MixerEngine {
     }
 }
 
-/// Process one bus and deliver its sends. `buses[i]`'s destinations all
-/// come after `i` (topological order), so `split_at_mut` hands both over
-/// safely. RT-safe.
-#[allow(clippy::too_many_arguments)]
-fn process_bus<E: Execution>(
-    buses: &mut [Bus],
-    i: usize,
+fn should_parallelize_level(buses: &[Bus], level: &[usize]) -> bool {
+    if level.len() < 2 {
+        return false;
+    }
+    let with_inserts = level
+        .iter()
+        .filter(|&&i| !buses[i].inserts.is_empty())
+        .count();
+    with_inserts >= 2 || level.len() >= 8
+}
+
+/// Bus-local DSP stage (inserts, fader/balance, and meter). Independent across
+/// all buses in the same DAG level; preserves `sum_l`/`sum_r` for pre-fader
+/// sends delivered in [`deliver_bus_outputs`]. RT-safe.
+fn process_bus_local<E: Execution>(
+    bus: &mut Bus,
     frames: usize,
     any_solo: bool,
     sample_rate: f64,
-    mut stem_tap: Option<&mut [Vec<f32>; 2]>,
     position: &ProcessPosition,
 ) -> Result<(), OxitoneError> {
-    super::insert_process::process::<E>(&mut buses[i], frames, sample_rate, position)?;
-
-    // Pre-fader send taps (post-insert signal).
-    deliver_sends(buses, i, frames, true);
+    super::insert_process::process::<E>(bus, frames, sample_rate, position)?;
 
     // Fader: level (smoothed), equal-power balance, mute/solo.
-    {
-        let bus = &mut buses[i];
-        let audible = !(bus.mute || (any_solo && !bus.solo && !bus.is_master));
-        let (gain_l, gain_r) = equal_power_gains(bus.balance);
-        let has_auxiliary = bus.inserts.iter().any(|slot| !slot.outputs.is_empty());
+    let audible = !(bus.mute || (any_solo && !bus.solo && !bus.is_master));
+    let (gain_l, gain_r) = equal_power_gains(bus.balance);
+    let has_auxiliary = bus.inserts.iter().any(|slot| !slot.outputs.is_empty());
+    if bus.level.is_settled() && !has_auxiliary {
+        let gain = if audible { bus.level.value() } else { 0.0 };
+        let gl = gain * gain_l;
+        let gr = gain * gain_r;
+        if gl == 0.0 && gr == 0.0 {
+            bus.out_l[..frames].fill(0.0);
+            bus.out_r[..frames].fill(0.0);
+        } else {
+            for n in 0..frames {
+                bus.out_l[n] = bus.sum_l[n] * gl;
+                bus.out_r[n] = bus.sum_r[n] * gr;
+            }
+        }
+    } else {
         for n in 0..frames {
             let level = bus.level.next_sample();
             let gain = if audible { level } else { 0.0 };
-            bus.out_l[n] = bus.sum_l[n] * gain * gain_l;
-            bus.out_r[n] = bus.sum_r[n] * gain * gain_r;
+            let gl = gain * gain_l;
+            let gr = gain * gain_r;
+            bus.out_l[n] = bus.sum_l[n] * gl;
+            bus.out_r[n] = bus.sum_r[n] * gr;
             if has_auxiliary {
                 for slot in &mut bus.inserts {
                     for route in &mut slot.outputs {
-                        route.aligned[0][n] *= gain * gain_l;
-                        route.aligned[1][n] *= gain * gain_r;
+                        route.aligned[0][n] *= gl;
+                        route.aligned[1][n] *= gr;
                     }
                 }
             }
         }
     }
 
+    bus.meter
+        .add_block(&bus.out_l[..frames], &bus.out_r[..frames]);
+    Ok(())
+}
+
+/// Deterministic sequential send/route/Master summation for `buses[i]`.
+/// `buses[i]`'s destinations all come after `i` (topological order), so
+/// `split_at_mut` hands both over safely. RT-safe.
+fn deliver_bus_outputs(
+    buses: &mut [Bus],
+    i: usize,
+    frames: usize,
+    mut stem_tap: Option<&mut [Vec<f32>; 2]>,
+) {
+    // Pre-fader send taps (post-insert signal in `sum_l`/`sum_r`).
+    deliver_sends(buses, i, frames, true);
     // Post-fader sends and the masterSendRatio route to Master.
     deliver_sends(buses, i, frames, false);
     if let Some(tap) = stem_tap.as_deref_mut() {
@@ -202,14 +328,6 @@ fn process_bus<E: Execution>(
             }
         }
     }
-
-    // Meter on the fader output; Master adds the true-peak estimate.
-    {
-        let bus = &mut buses[i];
-        bus.meter
-            .add_block(&bus.out_l[..frames], &bus.out_r[..frames]);
-    }
-    Ok(())
 }
 
 /// Deliver all sends of `buses[i]` for one tap point. Sidechain sends tap

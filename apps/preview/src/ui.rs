@@ -47,6 +47,7 @@ pub struct Preview {
     pub code: crate::code_editor::CodeEditor,
     pub plugin_windows:
         std::collections::HashMap<String, Entity<crate::plugin_window::PluginWindow>>,
+    pub visualizers: crate::visualizer::VisualizerStore,
 }
 
 impl Preview {
@@ -120,6 +121,7 @@ impl Preview {
             workspace_focus,
             code: Default::default(),
             plugin_windows: Default::default(),
+            visualizers: Default::default(),
         }
     }
 
@@ -156,6 +158,7 @@ impl Preview {
                     self.project = Some(project);
                     self.reconcile_pattern_selection();
                     self.reveal_new_automation();
+                    self.reveal_tempo_automation();
                     self.settle_presentation();
                     self.diagnostic = None;
                     self.status = "Code up to date".into();
@@ -211,6 +214,8 @@ impl Preview {
                     self.playback.playing,
                 );
             }
+            self.visualizers
+                .update(project, epoch, self.playback.playing);
         }
     }
 

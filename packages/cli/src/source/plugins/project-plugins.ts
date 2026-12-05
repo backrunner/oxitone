@@ -1,66 +1,26 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createEngine, dispose, getPluginInfo } from "@oxitone/native";
 import { Vst3Workbench } from "./vst3-workbench.js";
 import { localVst3, vst3ParameterSpecs, vst3PluginKind } from "./vst3-discovery.js";
 import {
-  effectPluginIds,
-  engineOptionsSchema,
   ErrorCode,
+  isVisualizerPluginId,
   OxitoneError,
   type PluginCatalogEntry,
   type PreviewSnapshotFrame,
   type PluginInfo,
   type RegisteredPlugin,
 } from "@oxitone/protocol";
+import { builtinCatalogPlugins } from "./builtin-catalog.js";
 import { discoverProjectPlugins, type DiscoveredPlugin } from "./plugin-discovery.js";
 import { captureSourceReads, checkSourceReads, type SourceRead } from "../files/read-set.js";
 import { runEvaluationProcess } from "../eval/evaluation-process.js";
 import { sourceHash } from "../syntax/program.js";
 
-function builtins(): DiscoveredPlugin[] {
-  if (builtinCache) return structuredClone(builtinCache);
-  const engine = createEngine(engineOptionsSchema.parse({}));
-  try {
-    builtinCache = [
-      "oxitone.wavetable",
-      "oxitone.additive",
-      "oxitone.noise",
-      "oxitone.sampler",
-      "oxitone.multisampler",
-      "oxitone.drumkit",
-      "oxitone.slicer",
-      ...Object.values(effectPluginIds),
-    ].map((id) => {
-      const info = getPluginInfo(engine, id, "1.0.0");
-      return {
-        reads: [],
-        entry: {
-          handle: sourceHash(id),
-          pluginId: id,
-          pluginVersion: "1.0.0",
-          displayName: id.slice(8),
-          vendor: "Oxitone",
-          source: "builtin",
-          kind: info.kind,
-          availability: "available",
-          validation: "verified",
-          parameters: info.parameters,
-          usages: [],
-        },
-      };
-    });
-    return structuredClone(builtinCache);
-  } finally {
-    dispose(engine);
-  }
-}
-let builtinCache: DiscoveredPlugin[] | undefined;
-
 /** Catalog/verification tasks are control work; browsing never loads an external library. */
 export class ProjectPluginCatalog {
-  private plugins = builtins();
+  private plugins = builtinCatalogPlugins();
   private reads: SourceRead[] = [];
   private readonly vst3: Vst3Workbench;
   constructor(private readonly root: string) {
@@ -138,7 +98,7 @@ export class ProjectPluginCatalog {
   async refresh(frame: PreviewSnapshotFrame | undefined, check: () => void): Promise<void> {
     const discovery = await discoverProjectPlugins(this.root);
     check();
-    const plugins = [...builtins(), ...discovery.plugins, ...this.vst3.refresh()];
+    const plugins = [...builtinCatalogPlugins(), ...discovery.plugins, ...this.vst3.refresh()];
     for (const registration of frame?.vst3Plugins ?? []) {
       const id = `vst3.${registration.source.classId.toLowerCase()}`;
       const version = `0.0.0+${registration.metadata.sha256}`;
@@ -205,7 +165,7 @@ export class ProjectPluginCatalog {
           displayName: pluginId,
           vendor: "",
           source: "project",
-          kind: usage.kind === "instrument" ? "instrument" : "effect",
+          kind: usage.kind === "instrument" ? "instrument" : isVisualizerPluginId(pluginId) ? "visualizer" : "effect",
           availability: "missing",
           validation: "unverified",
           parameters: [],

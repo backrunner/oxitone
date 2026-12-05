@@ -6,14 +6,14 @@ use oxitone_core::{
     OxitoneError,
 };
 
-pub(super) struct LaneTime {
+pub struct LaneTime {
     start: f64,
     length: Option<f64>,
     end: f64,
 }
 
 impl LaneTime {
-    pub fn new(lane: Option<&AutomationLaneSpec>) -> Result<Self, OxitoneError> {
+    pub(super) fn new(lane: Option<&AutomationLaneSpec>) -> Result<Self, OxitoneError> {
         let Some(lane) = lane else {
             return Ok(Self {
                 start: 0.0,

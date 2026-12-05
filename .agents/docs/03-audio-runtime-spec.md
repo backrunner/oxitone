@@ -55,8 +55,10 @@ Automation source AST 在 compile 阶段转换为固定 evaluator。`gate`、wav
 
 Track 静态 tempo 由 Rust `TrackClock` 在控制线程解析：局部拍位转换为绝对秒，
 音频 round-half-up 到 frame，MIDI 经有效 Project clock 逆变换到 beat/tick。
-loop/last 先在局部拍域裁剪；图的 content end 转换到 Project beat。tempo lane 的
-烘焙范围按最高合法 BPM 999 对局部时长作保守上界估计，仍执行 segment 数量上限。
+loop/last 先在局部拍域裁剪；图的 content end 转换到 Project beat。tempo lane 与
+Playlist tempo clips 的烘焙范围通过增量积分估计秒域时间跨度，避免长时长低 BPM 场景受 999 BPM 固定乘数虚增段数。
+`CompiledTempoMap` 预计算 `TempoCurve::Step` 跳变帧，渲染循环自动在 `step_frames` 切分处理段，确保跨块/块中 tempo 跳变精确生效。
+beat-locked 效果器（`AutoPan`、`Compressor`、`Limiter`）在变速或非零 seek 时由宿主供给带 lookahead 补偿的传输 beat 窗口以同步相位；在 beat 0 起的单段恒定 tempo 连续渲染沿用 `rateSeconds` 路径以保证逐样本一致。`Delay` 支持最高 24 s（适配低 BPM 节拍同步）并在初始化/`reset` 后瞬时对齐首段延迟。`swing` 调度保持同块 `NoteOn`/`NoteOff` 顺序并夹紧重叠延音。
 
 `process_block` 及其所有直接调用必须：
 
@@ -155,13 +157,8 @@ Sample player 的运行时可自动化参数按 DSP 实现：`tone` 是每 clip 
 
 `tempoSync` 的运行时规则：
 
-- `stretch`：WSOLA 类保调拉伸器，所有窗口/缓冲在 prepare 预分配；拉伸比由 beat 域映射推导（内容 beat 长度 ÷ clip beat 长度），tempo 变化时按 control-rate 每 block 从烘焙的 beat↔frame 表重新计算并平滑，不允许逐 sample 突变。拉伸比有效范围 0.25..4，clip 配置超出范围时 compile 报错 `SampleStretchRange`。realtime 与 offline 使用同一算法、同一参数和同一 ratio 序列（offline parity 适用）。
-- `repitch`：复用 varispeed 路径，tempo 因子与 `rate` 参数相乘后经同一 smoother；播放位置仍用 f64 积分。
-  内容帧数按最终 `durationBeats` 分配，block 的有效 rate 为
-  `contentFrames / durationBeats * (beat(endFrame) - beat(startFrame)) / blockFrames`
-  再乘 clip rate 和自动化 rate，因此显式缩短/拉长 clip 会缩放完整内容。启动先以
-  rate 1 预卷足够的零帧，再直接设定已知起始 rate；仅后续改变走 smoother，避免启动
-  ramp 造成固定时间偏移。有效 rate 的既有 varispeed 范围为 0.125..16。
+- `stretch`：使用固定合成步进 `hop_s = W/4`、`window_for_sample_rate`（随采样率缩放）及 grain-0 平直 unity 前缀的联合立体声相位锁定 `StereoWsola`，搜索窗口 `±W/8` 兼顾 `ratio` 下界 `0.25` 的 FIFO 留存与 `ratio = 4.0` 无凹口重叠；拉伸比由 beat 域推导，tempo 变化时按 grain 积分并平滑。
+- `repitch` 与 `varispeed`：复用 `VarispeedStereo`，两阶段零填料 preroll 先喂足 `preroll_zeros` 并排空群延迟与 `discard_remaining`，再 `snap_rate` 到初始倍速，消除启播零值拼缝；`Off` 模式截断出口应用 1.5 ms 线性微淡出；`ClipFeeder` 支持 `end == len` 满采样首尾交叉淡化与采样率缩放循环淡化；低采样率（如 8–22.05 kHz）与低位深样本在 decode/prepare 提升至 `f32` 并经 `64-sinc`/`256-sinc`/`512-sinc` 升采样，`NoiseGenerator`/`Convolver`/`Slicer` 参数系数按采样率自适应缩放。
 - WSOLA 的 seek/loop reset 清空流状态和已有缓冲，不重建 stretcher 或释放内存。
   reset 后继续 render 必须与新实例逐样本一致，分配/释放计数均为 0。
 - 默认 tempo 因子来自有效 Project tempo 表。独立 Track 的 SampleClip plan 保存静态
@@ -204,7 +201,7 @@ Sampler/Slicer 共享 voice pool 在 seek/loop 清零 ADSR 状态，保留参数
 
 Phase 1 没有音频输入，延迟敏感点只有 transport 响应和参数变化，因此默认采用 render-ahead 架构换取对调度抖动的免疫：
 
-- 专用 realtime render worker 线程把 graph 渲染进预分配的 SPSC ring buffer；CoreAudio HAL callback 只做 ring → output 的 copy，不做 DSP。worker 使用 time-constraint 线程策略（或由 CoreAudio workgroup 授予优先级），不与控制线程共享任何锁。
+- 专用 realtime render worker 线程把 graph 渲染进预分配的 SPSC ring buffer（缓存行填充游标、按精确逻辑帧容量限深以避免非 2 的幂 `renderAheadBlocks` 隐式增加延迟）；CoreAudio HAL callback 在交错输出对齐时直接零拷贝拉取到 HAL buffer，不做 DSP，拉取后通过无锁 `WorkerWake` 仅在 worker 真正停泊时立即唤醒。worker 与并行 DSP helper 线程使用 time-constraint 策略，并在 macOS 上加入目标设备的 CoreAudio `AudioWorkgroup`（`kAudioDevicePropertyIOThreadOSWorkgroup`），不与控制线程共享任何锁。
 - `renderAheadBlocks` 默认 4（48 kHz/128 frames 下约 10.7 ms 安全垫），可配 2..16。只要平均 CPU 占用低于容量，单点调度抖动被 ring 吸收，不产生爆音。
 - 控制延迟语义：transport/parameter 命令在 ring horizon 生效，`controlLatency ≈ renderAheadBlocks * blockSize / sampleRate + 设备输出延迟`；facade 暴露当前 horizon frame 供调用方对齐 UI。
 - Preview 在控制线程预生成 metronome click，默认禁用；标题栏开关经同一有界 worker
@@ -228,7 +225,7 @@ blockSize 帧，必须使用完整配置的 ring horizon，不能因额外余量
 - 音频线程启动时设置 FTZ/DAZ；所有滤波器、混响和 delay 必须 denormal-safe，denormal 语料进入 DSP benchmark。
 - Voice pool 在 prepare 阶段预分配并有编译期上限；超限按 quietest-then-oldest 策略 steal，steal 过程不分配内存。
 - 每 block 更新一次 atomic `engineLoad`（block 渲染耗时 / deadline 的 EMA）；控制线程采样上抛，接近预算时先产生 `PerformanceWarning` 诊断，让调用方有机会降级（减 voice/效果），而不是等到 xrun。
-- Phase 1 单线程执行整图；graph compiler 必须保留 DAG 分层拓扑信息，并行 executor 作为不改变契约的后续优化。是否引入并行由 benchmark 数据决定，不以假想负载先行。
+- 并行图执行（`RtPool`）：在无跨轨 MIDI 路由且轨道数 `>= 4`（或含隔离插件且 `>= 2`）、或 Mixer 存在同层多 bus 的 DAG 层时，使用预热的无锁、零分配 fork-join 线程池并行执行彼此独立的 Channel instrument/chain 与同层 Mixer bus 本地处理，所有汇总（bus 输入累加、send/aux 路由、Master 求和）仍按编译期固定 ID 顺序串行完成，确保与单线程逐 bit 一致。工作线程数按性能核上限配置（macOS `hw.perflevel0.physicalcpu - 1`，避免 E-core 尾延迟），启动时开启 FTZ/DAZ 并加入设备 Audio Workgroup；若池已被并发图占用或处于 `wasm32` 目标，无锁退回串行执行。
 
 ## 错误与恢复
 

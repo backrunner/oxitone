@@ -28,15 +28,35 @@ impl TpdfDither {
         1.0 / (1u32 << (bits - 1)) as f32
     }
 
+    /// Add 1 LSB TPDF noise and quantize one sample to signed 16-bit PCM in `f64`.
+    #[inline]
+    pub fn quantize_i16(&mut self, sample: f32) -> i16 {
+        let noise = self.rng.next_f64() - self.rng.next_f64();
+        let scaled = f64::from(sample) * 32_768.0 + noise;
+        scaled.round().clamp(-32_768.0, 32_767.0) as i16
+    }
+
+    /// Add 1 LSB TPDF noise and quantize one sample to signed 24-bit PCM in `f64`.
+    /// Performing dither + round in `f64` avoids `f32` 23-bit mantissa truncation
+    /// when `|sample| >= 0.5`.
+    #[inline]
+    pub fn quantize_i24(&mut self, sample: f32) -> i32 {
+        let noise = self.rng.next_f64() - self.rng.next_f64();
+        let scaled = f64::from(sample) * 8_388_608.0 + noise;
+        scaled.round().clamp(-8_388_608.0, 8_388_607.0) as i32
+    }
+
     /// Add 1 LSB TPDF noise and quantize `buf` in place to the `bits` grid.
     /// 32-bit float export and realtime output must not call this. RT-safe.
     pub fn process(&mut self, buf: &mut [f32], bits: u8) {
-        let lsb = Self::lsb(bits);
-        let scale = 1.0 / lsb;
+        let scale = f64::from(1u32 << (bits - 1));
         for x in buf.iter_mut() {
-            let noise = (self.rng.next_f64() - self.rng.next_f64()) as f32;
-            let q = ((*x + noise * lsb) * scale).round() * lsb;
-            *x = q.clamp(-1.0, 1.0 - lsb);
+            let noise = self.rng.next_f64() - self.rng.next_f64();
+            let q = (f64::from(*x) * scale + noise)
+                .round()
+                .clamp(-scale, scale - 1.0)
+                / scale;
+            *x = q as f32;
         }
     }
 }

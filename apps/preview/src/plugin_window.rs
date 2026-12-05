@@ -55,6 +55,9 @@ pub struct PluginWindow {
     pub source_button: std::rc::Rc<std::cell::Cell<Bounds<Pixels>>>,
     pub sample_slots:
         std::rc::Rc<std::cell::RefCell<std::collections::HashMap<String, Bounds<Pixels>>>>,
+    pub visualizer_tick: u64,
+    pub visualizer_hover: Option<(f32, f32)>,
+    pub visualizer_bounds: std::rc::Rc<std::cell::Cell<Bounds<Pixels>>>,
     pub(super) focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -109,6 +112,15 @@ impl PluginWindow {
             if parameters_changed {
                 this.project_edit(owner);
             }
+            if this
+                .details
+                .as_ref()
+                .is_some_and(|d| crate::visualizer::is_visualizer(&d.info.descriptor.plugin_id))
+                && this.visualizer_tick != owner.visualizers.tick
+            {
+                this.visualizer_tick = owner.visualizers.tick;
+                changed = true;
+            }
             if changed || parameters_changed {
                 cx.notify();
             }
@@ -146,6 +158,9 @@ impl PluginWindow {
             request_focus: true,
             source_button: Default::default(),
             sample_slots: Default::default(),
+            visualizer_tick: 0,
+            visualizer_hover: None,
+            visualizer_bounds: Default::default(),
             tab: DetailTab::Panel,
             filter: ParameterFilter::All,
             scroll: ScrollHandle::new(),
@@ -180,6 +195,7 @@ impl PluginWindow {
         {
             self.choice_open = None;
             self.graph_selected = None;
+            self.visualizer_hover = None;
             self.expanded_groups.clear();
             self.page = panel
                 .as_ref()

@@ -20,9 +20,17 @@ pub fn resolve_slices(
     if frames == 0 {
         return Err(err("$.state.sampleId", "sample is empty"));
     }
+    let src_sr = sample.metadata.source_sample_rate.max(1);
+    let dst_sr = sample.sample_rate.max(1);
     let resolve_position = |pos: Position| -> Result<u64, OxitoneError> {
         match pos {
-            Position::Frames(f) => Ok(f),
+            Position::Frames(f) => {
+                if src_sr == dst_sr {
+                    Ok(f)
+                } else {
+                    Ok(((f as u128 * dst_sr as u128 + src_sr as u128 / 2) / src_sr as u128) as u64)
+                }
+            }
             Position::Beat(b) => beat_to_frame
                 .and_then(|f| f(b))
                 .ok_or_else(|| err("$.state.slices", "beat markers require a beat→frame map")),

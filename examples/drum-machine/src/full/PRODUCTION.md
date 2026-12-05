@@ -1,10 +1,11 @@
-# Melodic dubstep: build and drop revision
+# Melodic dubstep: multi-engine, orchestral soundpack, and mastering overhaul
 
-The direction is melodic dubstep with a heavy half-time backbeat, emotional layered
-chords/lead, and articulated bass gestures. Keep the original eight-bar hook,
-140 BPM and 104-bar form. A quiet intro, a rising build and a short pre-drop breath
-support the impact of the drop. Arrangement density, transient/body balance and
-frequency contrast matter alongside loudness.
+The direction is stadium melodic dubstep at 140 BPM in F# minor across a 104-bar form:
+intimate pianos, post-rock guitar and harp open the story; cinematic strings and
+accelerating percussion drive the builds; a short pre-drop breath clears the air before
+two contrasting half-time drops anchored by a 7-layer supersaw/choir/noise chord wall,
+a 3-layer hero lead, a 6-layer sub/bass/growl conversation, and a hybrid synthetic +
+acoustic drum stack.
 
 Research consulted on 2026-09-08:
 
@@ -23,37 +24,42 @@ that FLP, watched full videos or auditioned their audio. The written guide was r
 in full. The implementation uses independently authored notes and patches; none of
 these tutorial assets or commercial presets are embedded or redistributed.
 
-Implementation in this version:
+## Multi-engine & mastering architecture (53 tracks / 49 instrument channels)
 
-- 36 tracks / 36 instrument channels: kick body + attack; snare crack + pitched
-  body + sustained noise + staggered clap; hats, ride, shaker, toms, crash/reverse,
-  independent build kick/snare and tonal riser; two more harmonic synth layers.
-- Snare stays on beat 3 of each 4/4 bar. Body around 185 Hz, upper noise sustain
-  and three short clap offsets fill different parts of its envelope. Tops are
-  routed separately so their level does not drive the snare compressor.
-- Build rolls develop from quarter to eighth, sixteenth and thirty-second notes;
-  tuning rises while tails shorten and lows recede. The last beat makes room for
-  the downbeat. Dry crash arrivals and descending toms identify four/eight-bar cells.
-- Additional pulse chord sheen is highpassed above 1.2 kHz; distorted chord edges
-  are short middle-register accents. Main hook notes remain unchanged. Music/returns
-  duck longer for the snare than for the kick, keeping the backbeat clear.
-- Piano theme/ornaments now have their own softer channel (0.5 vs the previous
-  shared 1.15), lower note velocities and a darker/highpassed tone; chord and Grand
-  layers are also trimmed. Piano resources and native layer selection are unchanged.
-- Drop limiter input is reduced from 16 to 8 dB. With the final snare envelope, an
-  eight-bar offline comparison lost only 0.49 LUFS while increasing median
-  post-snare mid-band contrast from 0.14 to 0.62 dB. The master keeps its existing
-  ceiling and fader; drum body and recovery take priority over further limiting.
-  Section automation retains 16 dB in the intro/build, 12 dB in the break, 10 dB
-  in the reprise and 14 dB in the outro. Gain falls inside the pre-drop gap;
-  applying 8 dB everywhere made the build excessively quiet in full-song review.
-
-Verification uses offline full master/bus WAVs, source-note regressions and event
-windows. The snare metric compares 15–200 ms after beat 3 with 220–35 ms before it
-in a broad 150 Hz–6 kHz band. It includes the mix and ducking, so it is complemented
-by the isolated snare bus rather than treated as a pure drum measurement. Pre-drop
-gap/arrival and full section RMS/crest, true peak, bass mono and native/Wasm parity
-remain separate checks. Regression bounds require a 2–8 dB build/drop section RMS
-rise, >12 dB gap/arrival rise and positive median snare contrast in both drops.
-The gap approaches silence, so its large ratio is not evidence of louder drums.
-None establishes subjective equivalence to commercial releases.
+- **Multi-sampled acoustic & orchestral layers (`oxitone.multisampler`, `@oxitone/soundpacks`)**:
+  Soft Piano, independent quiet Piano Ornament, tape/transient-shaped Felt Piano, and
+  Grand Piano (Salamander Grand Piano v3, CC BY 3.0) are joined by CC0 Clean Electric
+  Guitar post-rock arpeggios, Concert Harp cascades, Violin & Cello sustain sections,
+  and Orchestral Timpani swells.
+- **7-layer Drop chord stack (`oxitone.wavetable` + `oxitone.additive` + `oxitone.noise`)**:
+  Dual-cluster `supersawCluster` wide chords, tight-center `analog` + `pwm` body,
+  `pwm` + `glassBell` upper sheen, `hardSync` transient edge, 28-partial vocal-formant
+  `additive` choir, rhythmically gated uncorrelated stereo `noise` sustain, and a
+  24-partial combed `additive` shimmer halo in the Drop II climax.
+- **3-layer Hero Lead & call-and-response (`oxitone.wavetable` + `oxitone.additive`)**:
+  Main `Lead · horizon theme` notes are preserved verbatim across both drops and
+  reinforced progressively by a 28-partial vocal/reed `additive` body and an octave
+  `foldSine` + `glassBell` air double, alongside `Prism` bell replies, `Orbit` 16th
+  sparkles, and `Ember` PWM+glass offbeat plucks.
+- **Low-end & Cracked Bass arsenal**:
+  Pure mono sine Sub (`subBus` with `bassContour`), `foldSine` + `pwm` Harmonic
+  Bassline (`lowBus` with `bassEnhancer` + Transformer `warmth`), and five distinct
+  sidechained `bassBus` voices (`fmMetallic` Turbine, `growl` + `vowel` Talking Bass,
+  `acidReso` + `growl` Neuro turnaround chugs, `hardSync` Laser zaps, and wide
+  `analog` + `pwm` Reese) occupying non-overlapping rhythmic pockets, plus 808 Sub
+  Impact booms on major arrivals.
+- **Hybrid synthetic + multi-sampled percussion (`example.drums`, `oxitone.drumkit`, `oxitone.noise`)**:
+  Kick stacks Circuit punch + mono `noise` click + sampled `synth-electro-kit` punch
+  into `bassContour`, `transientShaper`, `warmth`, and soft `clipper`. Half-time beat-3
+  snare stacks Circuit crack + 190 Hz body + stereo `noise` wire tail + staggered
+  chorus claps + velocity-layered `vintage-rock-kit` acoustic snare/rimshot into
+  `multibandTransient`, `busCompressor`, and gated convolution room. Real rock toms,
+  crashes, ride bells, electro offbeat hats, and blue-noise shakers drive transitions.
+- **S-curve pumping, dynamic motion & 8-stage mastering**:
+  `music`, `subBus`, `lowBus`, and spatial returns (`hall`, `shimmerVerb`, `echo`)
+  follow smooth multi-stage S-curve ducking envelopes with crest bloom on recovery,
+  paired with external `kickBus` + `snareBus` sidechain compression on `bassBus` and
+  automated turnaround `throws`. Master processing chains 24 Hz subsonic filter,
+  `spectralBalancer`, `dynamicEq`, parallel `busCompressor`, Transformer `warmth`,
+  3-band `stereoImager` (mono `< 140 Hz`), `maximizer`, and section-staged `limiter`
+  at unity master fader so Drop I and Drop II command the peak dynamic arc.

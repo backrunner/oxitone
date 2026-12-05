@@ -29,7 +29,7 @@ impl Preview {
         }
         let state = &mut self.document.manager;
         state.open = true;
-        state.category = if slot.instrument() { 1 } else { 2 };
+        state.category = if slot.instrument() { 1 } else { 0 };
         state.assignment = Some(slot);
         state.assignment_pending = false;
         state.query.clear();

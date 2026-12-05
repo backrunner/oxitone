@@ -2914,6 +2914,19 @@
                                   "pluginVersion"
                                 ],
                                 "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "project"
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ],
+                                "additionalProperties": false
                               }
                             ]
                           },
@@ -2921,7 +2934,8 @@
                             "type": "string",
                             "enum": [
                               "plugin",
-                              "effectHost"
+                              "effectHost",
+                              "project"
                             ]
                           },
                           "parameter": {
@@ -7396,6 +7410,19 @@
                                   "pluginVersion"
                                 ],
                                 "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "project"
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ],
+                                "additionalProperties": false
                               }
                             ]
                           },
@@ -7403,7 +7430,8 @@
                             "type": "string",
                             "enum": [
                               "plugin",
-                              "effectHost"
+                              "effectHost",
+                              "project"
                             ]
                           },
                           "parameter": {

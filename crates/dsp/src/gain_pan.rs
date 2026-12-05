@@ -72,6 +72,13 @@ impl OnePoleSmoother {
         self.value
     }
 
+    /// True once the smoother has reached its target (allows block loops to
+    /// hoist constant gains and pan trig out of per-sample hot paths).
+    #[inline]
+    pub fn is_settled(&self) -> bool {
+        self.value == self.target
+    }
+
     /// Advance one sample. Snaps to the target once the residual is below
     /// 1e-5 so the tail never decays into the denormal range. RT-safe.
     #[inline]
@@ -123,6 +130,12 @@ impl LinearSmoother {
 
     pub fn value(&self) -> f32 {
         self.value
+    }
+
+    /// True once the linear ramp has completed.
+    #[inline]
+    pub fn is_settled(&self) -> bool {
+        self.remaining == 0
     }
 
     /// RT-safe.

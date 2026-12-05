@@ -19,6 +19,7 @@ it("layers the half-time backbeat and gives builds a denser roll followed by a p
     "Snare · body layer",
     "Snare · noise tail layer",
     "Clap · snare layer",
+    "Snare · live acoustic & rim",
   ]) {
     const drops = clips(name).filter((c) => (c.bar >= 24 && c.bar < 40) || (c.bar >= 72 && c.bar < 88));
     expect(drops).toHaveLength(32);
@@ -44,10 +45,15 @@ it("keeps piano ornaments on a quieter independent channel and adds complementar
   expect(ornament.id).not.toBe(keys.id);
   expect(ornament.level).toBeLessThan(keys.level * 0.6);
   expect(s.tracks.find((t) => t.name === "Soft Piano · horizon theme")!.channelIds).toEqual([ornament.id]);
-  for (const name of ["Chords · upper pulse sheen", "Chords · distorted rhythm edge"]) {
+  for (const name of [
+    "Chords · upper pulse sheen",
+    "Chords · distorted rhythm edge",
+    "Choir · vocal formant stack",
+    "Air · drop chord sustain",
+  ]) {
     const t = s.tracks.find((t) => t.name === name)!;
-    expect(s.patternClips.filter((c) => c.trackId === t.id)).toHaveLength(32);
+    expect(s.patternClips.filter((c) => c.trackId === t.id).length).toBeGreaterThanOrEqual(32);
   }
-  expect(s.tracks.length).toBeGreaterThanOrEqual(36);
+  expect(s.tracks.length).toBeGreaterThanOrEqual(48);
   expect(s.tracks.every((t) => t.midiChannel === undefined)).toBe(true);
 });

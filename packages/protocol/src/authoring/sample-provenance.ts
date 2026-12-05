@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const sampleFormatSchema = z.enum(["wav", "aiff", "flac", "mp3", "mp4", "m4a", "ogg"]);
+export const sampleFormatSchema = z.enum(["wav", "aiff", "flac", "mp3", "mp4", "m4a", "ogg", "aac"]);
 
 /** Informational source history; only SampleRef.sha256 identifies playable bytes. */
 export const sampleProvenanceSchema = z.object({

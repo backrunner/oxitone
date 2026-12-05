@@ -6,6 +6,15 @@ import type { AutomationSource } from "../automation/source.js";
 import { validateLaneTarget } from "../automation/target.js";
 import type { Project } from "./project.js";
 import type { Track } from "../arrangement/track.js";
+
+export interface TempoClipCandidate {
+  laneId: string;
+  exclude?: AutomationClip;
+  track?: Track;
+  startBeat: number;
+  durationBeats: number;
+  enabled: boolean;
+}
 export class ProjectAutomation {
   readonly lanes: AutomationLane[] = [];
   readonly clips: AutomationClip[] = [];
@@ -57,6 +66,43 @@ export class ProjectAutomation {
   get automationClips(): readonly AutomationClip[] {
     return [...this.clips];
   }
+  /** Reject overlapping enabled Playlist tempo clips on audible tracks (`TempoAutomationConflict`). */
+  assertNoTempoClipOverlap(
+    candidate?: TempoClipCandidate,
+    trackAudibleOverride?: { trackId: string; audible: boolean },
+  ): void {
+    const lane = this.lanes.find((l) => l.target.entityId === this.project.id && l.target.parameterId === "tempo");
+    if (!lane || (lane.playback !== "playlist" && candidate?.laneId !== lane.id)) return;
+    if (candidate && candidate.laneId !== lane.id) return;
+    const isTrackAudible = (trackId: string): boolean => {
+      if (trackAudibleOverride && trackAudibleOverride.trackId === trackId) {
+        return trackAudibleOverride.audible;
+      }
+      const track = this.project.tracks.find((t) => t.id === trackId);
+      return Boolean(track && track.enabled && !track.mute);
+    };
+    const spans: Array<[number, number]> = [];
+    for (const clip of this.clips) {
+      if (clip === candidate?.exclude || clip.laneId !== lane.id || !clip.enabled) continue;
+      if (!isTrackAudible(clip.trackId)) continue;
+      spans.push([clip.startBeat, clip.startBeat + clip.durationBeats]);
+    }
+    const candidateAudible = candidate?.track
+      ? candidate.track.tempo === undefined && isTrackAudible(candidate.track.id)
+      : true;
+    if (candidate && candidate.enabled && candidateAudible) {
+      spans.push([candidate.startBeat, candidate.startBeat + candidate.durationBeats]);
+    }
+    spans.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    for (let i = 1; i < spans.length; i++) {
+      if (spans[i - 1]![1] > spans[i]![0]) {
+        throw new OxitoneError(
+          ErrorCode.TempoAutomationConflict,
+          "overlapping Playlist tempo automation clips are not allowed on audible tracks",
+        );
+      }
+    }
+  }
   createAutomationClip(lane: AutomationLane, track: Track, startBeat: number, durationBeats?: number): AutomationClip {
     this.project.assertMutable();
     if (!this.lanes.includes(lane) || !this.project.tracks.includes(track)) {
@@ -64,7 +110,7 @@ export class ProjectAutomation {
     }
     const duration = durationBeats ?? lane.lastBeat ?? lane.loop?.lengthBeats ?? 4;
     if (
-      lane.target.entityId === this.project.id ||
+      (lane.target.entityId === this.project.id && lane.target.parameterId !== "tempo") ||
       track.tempo !== undefined ||
       !Number.isFinite(startBeat) ||
       startBeat < 0 ||
@@ -73,9 +119,16 @@ export class ProjectAutomation {
     ) {
       throw new OxitoneError(
         ErrorCode.InvalidProject,
-        "Automation clips require a non-tempo lane, project-time Track and positive duration",
+        "Automation clips require a valid Playlist lane, project-time Track and positive duration",
       );
     }
+    this.assertNoTempoClipOverlap({
+      laneId: lane.id,
+      track,
+      startBeat,
+      durationBeats: duration,
+      enabled: true,
+    });
     const clip = new AutomationClip(this.project, {
       id: this.claimId("acl_"),
       laneId: lane.id,

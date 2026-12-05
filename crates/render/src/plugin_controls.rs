@@ -133,7 +133,7 @@ impl ControlGraph {
         }
         static NEXT: AtomicU64 = AtomicU64::new(1);
         let generation = NEXT
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
             .map_err(|_| {
                 OxitoneError::new("BudgetExceeded", "native graph generation exhausted")
             })?;

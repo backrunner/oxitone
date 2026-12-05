@@ -49,10 +49,11 @@ pub(super) fn validate_playlist(snapshot: &ProjectSnapshot) -> Result<(), Oxiton
     for lane in &snapshot.automation {
         if lane.playback == Some(AutomationPlayback::Playlist)
             && lane.target.entity_id == snapshot.id
+            && lane.target.parameter_id != "tempo"
         {
             return Err(invalid(
                 "$.automation.playback".into(),
-                "tempo automation must use global time",
+                "project automation except tempo must use global time",
             ));
         }
         if clips.iter().filter(|c| c.lane_id == lane.id).count() > 1024 {
@@ -82,6 +83,38 @@ pub(super) fn validate_playlist(snapshot: &ProjectSnapshot) -> Result<(), Oxiton
             ));
         }
         clip.start_beat.checked_add(clip.duration_beats.unwrap())?;
+    }
+    if let Some(tempo_lane) = snapshot.automation.iter().find(|lane| {
+        lane.target.entity_id == snapshot.id
+            && lane.target.parameter_id == "tempo"
+            && lane.playback == Some(AutomationPlayback::Playlist)
+    }) {
+        let mut active: Vec<(usize, f64, f64)> = clips
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| {
+                c.lane_id == tempo_lane.id
+                    && c.enabled != Some(false)
+                    && snapshot
+                        .tracks
+                        .iter()
+                        .any(|t| t.id == c.track_id && t.audible(false))
+            })
+            .map(|(idx, c)| {
+                let start = c.start_beat.to_f64();
+                let end = start + c.duration_beats.map_or(0.0, |d| d.to_f64());
+                (idx, start, end)
+            })
+            .collect();
+        active.sort_by(|a, b| a.1.total_cmp(&b.1).then_with(|| a.2.total_cmp(&b.2)));
+        for pair in active.windows(2) {
+            if pair[0].2 > pair[1].1 {
+                return Err(invalid(
+                    format!("$.automationClips[{}]", pair[1].0),
+                    "overlapping Playlist tempo automation clips are not allowed on audible tracks",
+                ));
+            }
+        }
     }
     Ok(())
 }

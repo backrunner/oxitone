@@ -19,7 +19,7 @@ mod lane_bindings;
 pub use channels::ChannelPlan;
 mod initial_value;
 mod placement;
-pub use placement::{lane_has_edge, LanePlacement};
+pub use placement::{lane_has_edge, lane_has_edge_in_range, LanePlacement};
 mod clips;
 mod clock;
 pub use clock::{effective_tempo_table, resolve_beat_duration};
@@ -65,6 +65,8 @@ pub struct CompileOptions {
     pub tail_seconds: Option<f64>,
     /// Honor Track solo during playback; exports default to all unmuted Tracks.
     pub respect_solo: bool,
+    /// Optional resampling quality tier for sample preparation.
+    pub resample_quality: Option<oxitone_core::wire::ResampleQuality>,
 }
 
 /// Immutable output of [`compile_plan`]: every compiled structure the
@@ -220,6 +222,7 @@ pub fn compile_plan(
     let scheduler = Scheduler::compile(&sources, &tempo, seed)?;
     crate::midi::validate_note_inputs(&channel_specs, registry, &scheduler)?;
 
+    let resample_quality = options.resample_quality.unwrap_or_default();
     // Sample clip plans with the effective clock (sorted by clip ID).
     let mut clip_plans = Vec::with_capacity(sample_clips.len());
     for clip in &sample_clips {
@@ -242,10 +245,12 @@ pub fn compile_plan(
             .and_then(|t| t.tempo);
         clip_plans.push(clips::plan_sample_clip(
             clip,
+            sample,
             prepared,
             channels,
             &tempo,
             track_tempo,
+            resample_quality,
         )?);
     }
     let clip_index: BTreeMap<&str, usize> = sample_clips

@@ -15,10 +15,11 @@ impl SampleVoice {
         out_l: &mut [f32],
         out_r: &mut [f32],
     ) {
+        let mono = chans.len() == 1 || std::ptr::eq(chans[0].as_ptr(), chans[1].as_ptr());
         let frames = out_l.len();
         while self.discard_remaining > 0 && !self.drained {
             let n = (self.discard_remaining as usize).min(frames);
-            let produced = self.pump(chans, zeros, n);
+            let produced = self.pump(chans, zeros, n, mono);
             if produced == 0 {
                 break;
             }
@@ -30,14 +31,23 @@ impl SampleVoice {
                 self.rate_initialized = true;
                 self.set_rate(self.target_rate);
             }
-            produced = self.pump(chans, zeros, frames);
+            produced = self.pump(chans, zeros, frames, mono);
         }
         let (gl, gr) = equal_power_gains(self.pan);
-        let gain = self.gain;
-        for i in 0..produced {
-            let e = self.amp.next_sample();
-            out_l[i] += self.buf_l[i] * e * gain * gl;
-            out_r[i] += self.buf_r[i] * e * gain * gr;
+        let gain_l = self.gain * gl;
+        let gain_r = self.gain * gr;
+        if mono {
+            for i in 0..produced {
+                let s = self.buf_l[i] * self.amp.next_sample();
+                out_l[i] += s * gain_l;
+                out_r[i] += s * gain_r;
+            }
+        } else {
+            for i in 0..produced {
+                let e = self.amp.next_sample();
+                out_l[i] += self.buf_l[i] * e * gain_l;
+                out_r[i] += self.buf_r[i] * e * gain_r;
+            }
         }
         // Keep the envelope advancing through silent frames (startup discard,
         // post-drain gate release) so note-off timing stays sample-accurate.
@@ -48,8 +58,10 @@ impl SampleVoice {
 
     /// Produce up to `n` frames into the scratch buffers (`buf_l`/`buf_r`),
     /// feeding preroll zeros, stream frames, or post-stream zeros as needed.
+    /// When `mono` is true, only `readers[0]` runs into `buf_l` (eliminating
+    /// redundant dual-channel resampling for mono drum/sampler regions).
     /// Returns the produced count.
-    fn pump(&mut self, chans: &[&[f32]], zeros: &[f32], n: usize) -> usize {
+    fn pump(&mut self, chans: &[&[f32]], zeros: &[f32], n: usize, mono: bool) -> usize {
         let ch_r = chans.get(1).copied().unwrap_or(chans[0]);
         let len = n.min(self.buf_l.len());
         let mut produced = 0usize;
@@ -58,8 +70,10 @@ impl SampleVoice {
             if self.zeros_fed < self.preroll {
                 let k = ((self.preroll - self.zeros_fed) as usize).min(room);
                 let rl = self.readers[0].process(&zeros[..k], &mut self.buf_l[produced..len]);
-                let rr = self.readers[1].process(&zeros[..k], &mut self.buf_r[produced..len]);
-                debug_assert_eq!(rl, rr);
+                if !mono {
+                    let rr = self.readers[1].process(&zeros[..k], &mut self.buf_r[produced..len]);
+                    debug_assert_eq!(rl, rr);
+                }
                 self.zeros_fed += rl.consumed as u64;
                 produced += rl.produced;
                 if rl.consumed == 0 && rl.produced == 0 {
@@ -70,18 +84,22 @@ impl SampleVoice {
                     self.fill_reverse(chans[0], k);
                     let rl = self.readers[0]
                         .process(&self.reverse_buf[..k], &mut self.buf_l[produced..len]);
-                    self.fill_reverse(ch_r, k);
-                    let rr = self.readers[1]
-                        .process(&self.reverse_buf[..k], &mut self.buf_r[produced..len]);
-                    debug_assert_eq!(rl, rr);
+                    if !mono {
+                        self.fill_reverse(ch_r, k);
+                        let rr = self.readers[1]
+                            .process(&self.reverse_buf[..k], &mut self.buf_r[produced..len]);
+                        debug_assert_eq!(rl, rr);
+                    }
                     (rl.consumed, rl.produced)
                 } else {
                     let start = (self.base + self.stream_pos) as usize;
                     let rl = self.readers[0]
                         .process(&chans[0][start..start + k], &mut self.buf_l[produced..len]);
-                    let rr = self.readers[1]
-                        .process(&ch_r[start..start + k], &mut self.buf_r[produced..len]);
-                    debug_assert_eq!(rl, rr);
+                    if !mono {
+                        let rr = self.readers[1]
+                            .process(&ch_r[start..start + k], &mut self.buf_r[produced..len]);
+                        debug_assert_eq!(rl, rr);
+                    }
                     (rl.consumed, rl.produced)
                 };
                 self.stream_pos += consumed as u64;
@@ -95,8 +113,10 @@ impl SampleVoice {
                 // Stream exhausted without a loop: flush the reader window.
                 let k = room.min(zeros.len());
                 let rl = self.readers[0].process(&zeros[..k], &mut self.buf_l[produced..len]);
-                let rr = self.readers[1].process(&zeros[..k], &mut self.buf_r[produced..len]);
-                debug_assert_eq!(rl, rr);
+                if !mono {
+                    let rr = self.readers[1].process(&zeros[..k], &mut self.buf_r[produced..len]);
+                    debug_assert_eq!(rl, rr);
+                }
                 produced += rl.produced;
                 if rl.consumed == 0 && rl.produced == 0 {
                     break;

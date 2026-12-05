@@ -88,7 +88,12 @@ pub(super) fn build(
         let mut mix = OnePoleSmoother::new(host.sample_rate, 20.);
         mix.snap(effect.mix.unwrap_or(1.) as f32);
         let slot_latency = instance.latency_frames();
+        let passthrough = crate::is_visualizer_plugin(&effect.plugin_id);
         slots.push(InsertSlot {
+            plugin_id: effect.plugin_id.clone(),
+            instance_id: effect.instance_id.clone(),
+            passthrough,
+            tap: None,
             inputs: inputs
                 .into_iter()
                 .map(|index| InputRoute::new(index, latency as usize, block))

@@ -23,8 +23,9 @@ pub use transport::{LoopFrames, PlayRequest, Position, TransportSnapshot};
 
 pub use oxitone_core::wire::{
     self, decode_project_snapshot, encode_project_snapshot, AllowPlugins, AudioBackend,
-    DeviceChangePolicy, DeviceRatePolicy, EngineOptions, LatencyMode, MetronomeOptions,
-    PluginManifest, ProjectSnapshot, RegisterPluginOptions, RegisteredPlugin,
+    AudioExportFormat, DeviceChangePolicy, DeviceRatePolicy, EngineOptions, LatencyMode,
+    MetronomeOptions, PluginManifest, ProjectSnapshot, RegisterPluginOptions, RegisteredPlugin,
+    RenderFormatTarget, ResampleQuality,
 };
 pub use oxitone_core::{codes, Beat, OxitoneError, PROTOCOL_VERSION};
 pub use oxitone_graph::{

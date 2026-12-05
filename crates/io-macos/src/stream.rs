@@ -106,6 +106,18 @@ unsafe extern "C" fn io_proc(
     if frames == 0 {
         return 0;
     }
+    if !*non_interleaved
+        && !first.mData.is_null()
+        && (first.mData as usize).is_multiple_of(std::mem::align_of::<f32>())
+    {
+        // Zero-copy fast path: pull directly into the HAL interleaved buffer.
+        // SAFETY: `first.mData` is non-null, f32-aligned, and sized for at
+        // least `frames * channels` f32 samples per `mDataByteSize`.
+        let out =
+            unsafe { std::slice::from_raw_parts_mut(first.mData as *mut f32, frames * channels) };
+        pull(out);
+        return 0;
+    }
     pull(&mut scratch[..frames * channels]);
 
     if *non_interleaved {
@@ -129,8 +141,8 @@ unsafe extern "C" fn io_proc(
             }
         }
     } else if !first.mData.is_null() {
-        // SAFETY: the HAL buffer holds `frames * channels` f32 samples per
-        // its byte size; scratch was just filled with the same count.
+        // SAFETY: unaligned fallback; the HAL buffer holds `frames * channels`
+        // f32 samples per its byte size.
         unsafe {
             std::ptr::copy_nonoverlapping(
                 scratch.as_ptr(),
@@ -269,6 +281,12 @@ impl PreparedStream {
         &self.info
     }
 
+    /// Query the CoreAudio IO thread workgroup for this output device, if
+    /// exposed by the HAL. Control thread only.
+    pub fn io_workgroup(&self) -> Option<crate::workgroup::AudioWorkgroup> {
+        crate::workgroup::AudioWorkgroup::for_device(self.device)
+    }
+
     pub fn start(self, pull: Pull) -> Result<OutputStream, OxitoneError> {
         let state = Box::into_raw(Box::new(CallbackState {
             pull,
@@ -334,6 +352,12 @@ pub struct OutputStream {
 impl OutputStream {
     pub fn info(&self) -> &StreamInfo {
         &self.info
+    }
+
+    /// Query the CoreAudio IO thread workgroup for this output device, if
+    /// exposed by the HAL. Control thread only.
+    pub fn io_workgroup(&self) -> Option<crate::workgroup::AudioWorkgroup> {
+        crate::workgroup::AudioWorkgroup::for_device(self.device)
     }
 }
 

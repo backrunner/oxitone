@@ -144,4 +144,10 @@ export type {
   WaveKind,
   Curve,
   CurveKind,
+  AudioExportFormat,
+  ResampleQuality,
+  RenderFormatTarget,
+  RenderFileReport,
+  RenderOptions,
+  RenderReport,
 } from "@oxitone/protocol";

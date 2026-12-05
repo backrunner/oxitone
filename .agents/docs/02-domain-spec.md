@@ -168,9 +168,10 @@ tempo 因子支持 0.25..4，完整有效 tempo map 超出此范围时报 `Inval
 
 SampleClip 的内容长度在秒域，编排在 beat 域；`tempoSync` 定义全局 tempo（含 tempoMap 变速和 tempo lane）变化时二者的对齐方式：
 
-- `off`（默认）：内容按原始速率播放，tempo 变化不影响声音；clip 的 beat 长度只决定编排范围，内容超出则截断、不足则静音或按 `loop` 重复。
-- `stretch`：内容经保调 time-stretch，使 `musicalLengthBeats`（或显式 `durationBeats`）精确填满 clip 的 beat 长度；tempo 变化时 beat 域编排不变，秒域自适应，音高不变。拉伸算法版本化为 `stretchAlgorithm`，默认 `wsola-v1`；替换或改进算法必须用新 id 或 protocol major bump，不得在 minor 版本里改变既有渲染结果。
+- `off`（默认）：内容按原始速率播放，tempo 变化不影响声音；clip 的 beat 长度只决定编排范围，内容超出则截断（截断出口应用 1.5 ms 微淡出防咔哒声）、不足则静音或按 `loop` 重复。
+- `stretch`：内容经联合立体声相位锁定（joint L/R + `hop_s = W/4` + frame-0 平直 unity 前缀）WSOLA 保调 time-stretch，使 `musicalLengthBeats`（或显式 `durationBeats`）精确填满 clip 的 beat 长度；tempo 变化时 beat 域编排不变，秒域自适应，音高不变。拉伸算法版本化为 `stretchAlgorithm`，默认 `wsola-v1`。
 - `repitch`：用 playback rate 跟随 tempo（变速变调，tape 式）；有效 rate = tempo 因子 × clip 的 `rate` 参数，`rate` automation 在其上叠乘。
+- 全曲 `tempo` 支持全局 `AutomationLane` 与 FL Studio Hold 语义的 Playlist `AutomationClip`：首个有效 clip 之前使用 `tempoMap`，clip 区间内按 clip 本地时间求值，相邻 clip 间隙与末段之后保持前一 clip 结束 BPM；音频轨上有效且重叠的 tempo `AutomationClip` 以 `TempoAutomationConflict` 拒绝。
 
 ### 长度设置与 bar 对齐
 
@@ -187,7 +188,7 @@ clip.fitToContent(); // 反向：按内容原始长度折算 beat 长度
 - fit 只设置 beat 域长度；音频行为由 `tempoSync` 决定：`stretch`/`repitch` 时内容缩放到该长度，`off` 时截断或 loop。
 - helper 在 TS 端计算并写入快照，Rust 侧只看到最终的 `durationBeats` 与 `tempoSync`，不重复实现换算逻辑。
 
-WAV/AIFF 可以直接解码。MP3（以及包含音频轨的 MP4/M4A）在导入/prepare 阶段转换成缓存 WAV/PCM，并记录原始 hash 与 decoder 版本；实时 callback 不读压缩数据。
+WAV/AIFF 可以直接解码（含 8/12/16/20/24-bit int 与 IEEE float32/float64 提升至内部 `f32` 并拒绝非有限值）。FLAC/MP3/MP4/M4A/OGG/AAC 在导入/prepare 阶段解码并使用可选 `64-sinc`/`256-sinc`/`512-sinc` 重采样至目标采样率，记录原始 hash 与 decoder 版本；实时 callback 不读压缩数据。
 
 TS authoring 提供 `project.addSample(options)` 和 `track.sample(sample).at(position, options)`。
 Sample 只保存资源 URI/hash/格式/帧数/编辑描述；SampleClip 保存 beat 位置、gain/pan/rate、
@@ -300,6 +301,6 @@ Transport 状态：`stopped|playing|paused|rendering`，游标为 sample frame �
 
 引擎内置 Rust 合成的 metronome click（engine option，无需音频资产，accent 规则来自 time signature map），在最终 output limiter 之前混入输出；默认不进入 WAV export，render option 可显式包含。`renderWav` 支持 stem 导出（按 mixer channel 或 track 分文件）和 loudness 报告，规则见 `06-format-and-export.md`。
 
-Offline render 使用相同 RenderGraph 和 block renderer，显式给出 `sampleRate`、`blockSize`、`start`、`end`、`tailSeconds`、`respectSolo`、`seed`，写标准 PCM WAV（16/24/32-bit float）。实时和离线必须共享 DSP 代码路径。
+Offline render 使用相同 RenderGraph 和 block renderer，显式给出 `sampleRate`、`blockSize`、`start`、`end`、`tailSeconds`、`respectSolo`、`seed`、`resampleQuality`，并支持单遍流式导出多格式音频（`renderAudio`/`renderWav` 支持 `wav` 16/24/32f、`flac` 16/24、`mp3` CBR/VBR、`ogg` Vorbis，以及 macOS 原生 `m4a`/`aac`；若导出采样率高于有损编码上限则以 `512-sinc` 自动降采样，在 `RenderFileReport.{format, sampleRate}` 返回实际格式与采样率）。实时和离线必须共享 DSP 代码路径。
 
 MIDI export 使用 SMF Type 1：tempo/time-signature 在 conductor track，所有 Track 按 channel/track 输出，Note velocity 映射 1..127，automation 只对声明 MIDI CC 的参数导出。16 channel 上限与显式 `midiChannel` 分配规则见 `06-format-and-export.md`，超限导出报 `MidiChannelLimit`。禁止 `importMidi`；未来 converter 另立包。

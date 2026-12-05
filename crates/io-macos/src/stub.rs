@@ -70,8 +70,23 @@ impl PreparedStream {
         &self.info
     }
 
+    pub fn io_workgroup(&self) -> Option<AudioWorkgroup> {
+        None
+    }
+
     pub fn start(self, _pull: Pull) -> Result<OutputStream, OxitoneError> {
         Err(unsupported())
+    }
+}
+
+#[derive(Clone)]
+pub struct AudioWorkgroup;
+
+pub struct WorkgroupJoinGuard<'a>(std::marker::PhantomData<&'a ()>);
+
+impl AudioWorkgroup {
+    pub fn join(&self) -> Option<WorkgroupJoinGuard<'_>> {
+        None
     }
 }
 

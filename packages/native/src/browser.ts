@@ -27,6 +27,7 @@ export const compile: typeof import("./index.js").compile = unavailable;
 export const dispose: typeof import("./index.js").dispose = unavailable;
 export const exportMidi: typeof import("./index.js").exportMidi = unavailable;
 export const renderWav: typeof import("./index.js").renderWav = unavailable;
+export const renderAudio: typeof import("./index.js").renderAudio = unavailable;
 export const enqueueTransport: typeof import("./index.js").enqueueTransport = unavailable;
 export const setParameter: typeof import("./index.js").setParameter = unavailable;
 export const listOutputDevices: typeof import("./index.js").listOutputDevices = unavailable;

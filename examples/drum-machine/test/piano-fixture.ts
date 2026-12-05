@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { PianoBank, Project } from "@oxitone/core";
+import { drumkit, multisampler, type PianoBank, type Project } from "@oxitone/core";
+import type { SongAssets } from "../src/full/acoustic-assets.js";
 
 /** Small deterministic recorded-asset stand-in; no network or audio devices in CI. */
 export function fixturePiano(directory: string) {
@@ -44,4 +45,36 @@ export function fixturePiano(directory: string) {
       ];
     }),
   });
+}
+
+/** Deterministic offline stand-in for full-song compilation tests without external cache downloads. */
+export function fixtureSongAssets(directory: string) {
+  const makePiano = fixturePiano(directory);
+  return (project: Project): SongAssets => {
+    const piano = makePiano(project);
+    const tone = piano.layers[1]![0]!.sample;
+    const region = [{ sample: tone, rootKey: 60, keyRange: [0, 127] as [number, number] }];
+    const kit = drumkit([
+      { sample: tone, rootKey: 36, keyRange: [35, 36], role: "kick" },
+      { sample: tone, rootKey: 38, keyRange: [37, 40], role: "snare" },
+      { sample: tone, rootKey: 41, keyRange: [41, 41], role: "tom" },
+      { sample: tone, rootKey: 42, keyRange: [42, 42], role: "hat", chokeGroup: 1 },
+      { sample: tone, rootKey: 45, keyRange: [43, 45], role: "tom" },
+      { sample: tone, rootKey: 46, keyRange: [46, 46], role: "hat", chokeGroup: 1 },
+      { sample: tone, rootKey: 48, keyRange: [47, 48], role: "tom" },
+      { sample: tone, rootKey: 49, keyRange: [49, 49], role: "cymbal" },
+      { sample: tone, rootKey: 50, keyRange: [50, 50], role: "tom" },
+      { sample: tone, rootKey: 51, keyRange: [51, 82], role: "cymbal" },
+    ]);
+    return {
+      piano,
+      guitar: multisampler(region),
+      violins: multisampler(region),
+      cellos: multisampler(region),
+      harp: multisampler(region),
+      timpani: multisampler(region),
+      electroKit: kit,
+      rockKit: kit,
+    };
+  };
 }

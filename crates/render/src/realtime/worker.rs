@@ -16,11 +16,11 @@ use std::time::{Duration, Instant};
 
 use oxitone_core::wire::TransportCommandKind;
 use oxitone_dsp::resample::SincResampler;
-use oxitone_io_macos::Pull;
+use oxitone_io_macos::{AudioWorkgroup, Pull};
 
 use super::diagnostics::{event_codes, DiagnosticEvent, EventProducer, RtCounters, Severity};
 use super::layout::stereo_to_device;
-use super::ring::{SpscQueue, SpscRing};
+use super::ring::{SpscQueue, SpscRing, WorkerWake};
 use crate::graph::RenderGraph;
 use crate::params::QueuedParameterEvent;
 use crate::transport::TransportState;
@@ -83,6 +83,7 @@ pub struct Reconfig {
     pub channels: usize,
     pub convert_buf: Vec<f32>,
     pub resample_buf: Vec<f32>,
+    pub workgroup: Option<AudioWorkgroup>,
 }
 
 /// Control-thread mirror of the render-thread transport, sampled for
@@ -221,6 +222,9 @@ pub(crate) struct WorkerCore {
     fault_latched: bool,
     load_ema: f64,
     jitter: Option<JitterConfig>,
+    wake: Option<Arc<WorkerWake>>,
+    workgroup: Option<AudioWorkgroup>,
+    workgroup_changed: bool,
 }
 
 impl WorkerCore {
@@ -264,12 +268,25 @@ impl WorkerCore {
             fault_latched: false,
             load_ema: 0.0,
             jitter: None,
+            wake: None,
+            workgroup: None,
+            workgroup_changed: false,
         }
     }
 
     /// Test/benchmark hook: inject worker-side preemption.
     pub(crate) fn set_jitter(&mut self, jitter: Option<JitterConfig>) {
         self.jitter = jitter;
+    }
+
+    /// Attach the shared wakeup token signalled by the HAL pull closure.
+    pub(crate) fn set_wake(&mut self, wake: Arc<WorkerWake>) {
+        self.wake = Some(wake);
+    }
+
+    /// Attach the CoreAudio IO thread Audio Workgroup for the render worker.
+    pub(crate) fn set_workgroup(&mut self, workgroup: Option<AudioWorkgroup>) {
+        self.workgroup = workgroup;
     }
 
     fn handle(&mut self, msg: WorkerMsg) {
@@ -314,23 +331,25 @@ impl WorkerCore {
                 std::mem::swap(&mut self.channels, &mut reconfig.channels);
                 std::mem::swap(&mut self.convert_buf, &mut reconfig.convert_buf);
                 std::mem::swap(&mut self.resample_buf, &mut reconfig.resample_buf);
+                std::mem::swap(&mut self.workgroup, &mut reconfig.workgroup);
+                self.workgroup_changed = true;
                 let _ = self.retired.push(WorkerMsg::Reconfigure(reconfig));
             }
         }
     }
 
     pub(crate) fn render_block(&mut self) {
-        let events = self.events.clone();
-        let counters = self.counters.clone();
+        let Some(graph) = self.graph.as_mut() else {
+            return;
+        };
+        let events = &self.events;
+        let counters = &self.counters;
         let push_event = |event: DiagnosticEvent| {
             EventProducer {
-                queue: &events,
+                queue: events,
                 drops: &counters.queue_drops,
             }
             .push(event);
-        };
-        let Some(graph) = self.graph.as_mut() else {
-            return;
         };
         let started = Instant::now();
         if let Err(error) =
@@ -440,8 +459,9 @@ impl WorkerCore {
         self.ring.available_to_write_frames() >= self.dev_block_frames + slack
     }
 
-    /// Worker thread body. Sets FTZ/DAZ and a time-constraint scheduling
-    /// policy before entering the loop (03 §CPU 尖峰防线, §线程模型).
+    /// Worker thread body. Sets FTZ/DAZ, joins the device Audio Workgroup (on
+    /// macOS when available), and applies a time-constraint scheduling policy
+    /// before entering the loop (03 §CPU 尖峰防线, §线程模型).
     pub(crate) fn run(mut self) {
         oxitone_dsp::ftz::set_ftz_daz(true);
         #[cfg(target_os = "macos")]
@@ -451,45 +471,62 @@ impl WorkerCore {
         }
         let mut jitter_state = self.jitter.map(|j| j.seed.max(1));
         let mut stalled_last = false;
+        let mut active_wg = self.workgroup.clone();
         loop {
-            if self.shutdown.load(Ordering::Acquire) {
-                self.park_graph();
-                return;
-            }
-            self.drain_commands();
-            // The resampler can overshoot one block's nominal frame count
-            // by a few frames; require the slack up front so the ring
-            // write never truncates a block.
-            if self.graph.is_some() && self.has_render_capacity() {
-                self.render_block();
-                // Test-only preemption injection (05-performance-and-
-                // benchmarks.md: 注入人工调度抖动模拟抢占). Sleeps on the
-                // worker, exactly like an OS scheduling stall would.
-                // Stalls only start after the ring horizon has recovered,
-                // and are capped at one consecutive block — they model
-                // the isolated scheduler jitter the render-ahead ring is
-                // specified to absorb (03 §线程模型), not sustained
-                // overload, which the underrun test covers with long
-                // single stalls instead.
-                if let (Some(jitter), Some(state)) = (self.jitter, jitter_state.as_mut()) {
-                    *state ^= *state >> 12;
-                    *state ^= *state << 25;
-                    *state ^= *state >> 27;
-                    let roll = state.wrapping_mul(0x2545_F491_4F6C_DD1D);
-                    let unit = (roll >> 11) as f64 / (1u64 << 53) as f64;
-                    if !stalled_last && !self.has_render_capacity() && unit < jitter.probability {
-                        stalled_last = true;
-                        let extra = self
-                            .deadline
-                            .mul_f64(jitter.max_extra_periods * (unit / jitter.probability));
-                        std::thread::sleep(extra);
-                    } else {
-                        stalled_last = false;
-                    }
+            let _wg_guard = active_wg.as_ref().and_then(|wg| wg.join());
+            self.workgroup_changed = false;
+            loop {
+                if self.shutdown.load(Ordering::Acquire) {
+                    self.park_graph();
+                    return;
                 }
-            } else {
-                std::thread::park_timeout(self.deadline / 4);
+                self.drain_commands();
+                if self.workgroup_changed {
+                    break;
+                }
+                // The resampler can overshoot one block's nominal frame count
+                // by a few frames; require the slack up front so the ring
+                // write never truncates a block.
+                if self.graph.is_some() && self.has_render_capacity() {
+                    self.render_block();
+                    // Test-only preemption injection (05-performance-and-
+                    // benchmarks.md: 注入人工调度抖动模拟抢占).
+                    if let (Some(jitter), Some(state)) = (self.jitter, jitter_state.as_mut()) {
+                        *state ^= *state >> 12;
+                        *state ^= *state << 25;
+                        *state ^= *state >> 27;
+                        let roll = state.wrapping_mul(0x2545_F491_4F6C_DD1D);
+                        let unit = (roll >> 11) as f64 / (1u64 << 53) as f64;
+                        if !stalled_last && !self.has_render_capacity() && unit < jitter.probability
+                        {
+                            stalled_last = true;
+                            let extra = self
+                                .deadline
+                                .mul_f64(jitter.max_extra_periods * (unit / jitter.probability));
+                            std::thread::sleep(extra);
+                        } else {
+                            stalled_last = false;
+                        }
+                    }
+                } else if let Some(wake) = &self.wake {
+                    wake.mark_parked();
+                    // Re-check after SeqCst store so a concurrent callback pull
+                    // or control command can never be lost across park.
+                    if self.shutdown.load(Ordering::Acquire)
+                        || !self.commands.is_empty()
+                        || (self.graph.is_some() && self.has_render_capacity())
+                    {
+                        wake.clear_parked();
+                    } else {
+                        std::thread::park_timeout(self.deadline);
+                        wake.clear_parked();
+                    }
+                } else {
+                    std::thread::park_timeout(self.deadline / 4);
+                }
             }
+            drop(_wg_guard);
+            active_wg = self.workgroup.clone();
         }
     }
 
@@ -509,11 +546,15 @@ pub(crate) fn make_buffered_pull(
     counters: Arc<RtCounters>,
     events: Arc<SpscQueue<DiagnosticEvent>>,
     mirror: Arc<TransportMirror>,
+    wake: Option<Arc<WorkerWake>>,
 ) -> Pull {
     Box::new(move |out: &mut [f32]| {
         let channels = ring.channels();
         let frames = out.len() / channels;
         let got = ring.read_frames(out);
+        if let Some(wake) = &wake {
+            wake.notify_if_parked();
+        }
         if got < frames {
             out[got * channels..].fill(0.0);
             counters.xruns.fetch_add(1, Ordering::Relaxed);

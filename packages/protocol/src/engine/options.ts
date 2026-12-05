@@ -29,6 +29,23 @@ export const renderPositionSchema = z.union([
 ]);
 export type RenderPosition = z.infer<typeof renderPositionSchema>;
 
+export const audioExportFormatSchema = z.enum(["wav", "flac", "mp3", "ogg", "m4a", "aac"]);
+export type AudioExportFormat = z.infer<typeof audioExportFormatSchema>;
+
+export const resampleQualitySchema = z.enum(["64-sinc", "256-sinc", "512-sinc"]);
+export type ResampleQuality = z.infer<typeof resampleQualitySchema>;
+
+export const renderFormatTargetSchema = z.object({
+  format: audioExportFormatSchema,
+  path: z.string().min(1).optional(),
+  bitDepth: z.union([z.literal(16), z.literal(24), z.literal("float32")]).optional(),
+  dither: z.enum(["tpdf", "none"]).optional(),
+  bitrateKbps: z.number().int().min(8).max(320).optional(),
+  quality: z.number().finite().min(-0.2).max(9).optional(),
+  compressionLevel: z.number().int().min(0).max(8).optional(),
+});
+export type RenderFormatTarget = z.infer<typeof renderFormatTargetSchema>;
+
 export const renderOptionsSchema = z.object({
   path: z.string().min(1),
   start: renderPositionSchema.optional(),
@@ -42,6 +59,12 @@ export const renderOptionsSchema = z.object({
   dither: z.enum(["tpdf", "none"]).optional(),
   stems: z.enum(["none", "mixer-channels", "tracks"]).optional(),
   includeMetronome: z.boolean().optional(),
+  format: audioExportFormatSchema.optional(),
+  formats: z.array(renderFormatTargetSchema).min(1).optional(),
+  bitrateKbps: z.number().int().min(8).max(320).optional(),
+  quality: z.number().finite().min(-0.2).max(9).optional(),
+  compressionLevel: z.number().int().min(0).max(8).optional(),
+  resampleQuality: resampleQualitySchema.optional(),
   /** Base directory for resolving relative `SampleRef.assetUri` values during the render. */
   assetBaseDir: z.string().min(1).optional(),
 });
@@ -49,12 +72,15 @@ export type RenderOptions = z.infer<typeof renderOptionsSchema>;
 
 export const renderFileReportSchema = z.object({
   path: z.string(),
+  format: audioExportFormatSchema,
+  sampleRate: z.number().int().positive(),
   stem: entityIdSchema.optional(),
   durationSeconds: z.number().finite().nonnegative(),
   peakDbfs: z.number().finite(),
   truePeakDbfs: z.number().finite(),
   integratedLufs: z.number().finite(),
 });
+export type RenderFileReport = z.infer<typeof renderFileReportSchema>;
 
 export const renderReportSchema = z.object({
   files: z.array(renderFileReportSchema),

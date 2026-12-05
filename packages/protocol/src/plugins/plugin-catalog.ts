@@ -59,7 +59,7 @@ export const pluginCatalogEntrySchema = z.object({
   pluginVersion: z.string(),
   displayName: z.string(),
   vendor: z.string(),
-  kind: z.enum(["instrument", "effect", "unknown"]),
+  kind: z.enum(["instrument", "effect", "visualizer", "unknown"]),
   source: z.enum(["builtin", "package", "project", "vst3"]),
   packageName: z.string().optional(),
   packageVersion: z.string().optional(),

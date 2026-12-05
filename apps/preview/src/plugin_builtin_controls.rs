@@ -33,7 +33,7 @@ pub fn choice_labels(plugin_id: &str, id: &str) -> &'static [&'static str] {
         ("oxitone.sampler" | "oxitone.multisampler", "loop") => &["Off", "Forward"],
         (_, "polarity") => &["Normal", "Inverted"],
         (_, "bypass") => &["Enabled", "Bypassed"],
-        _ => &[],
+        _ => crate::visualizer::choice_labels(plugin_id, id),
     }
 }
 

@@ -43,11 +43,15 @@ fn playback(c: &mut Criterion) {
             start_frame: 0,
             end_frame: 24000,
             content_beats: 2.0,
+            unit_beats: 1.0,
             gain: 1.0,
             pan: 0.0,
             rate: 1.0,
+            initial_tone: 0.0,
             tempo_sync,
             loop_region: None,
+            crossfade: None,
+            resample_quality: oxitone_core::wire::ResampleQuality::Sinc64,
             enabled: true,
         };
         let mut player = SampleClipPlayer::new(&plan, 48000.0, 128);

@@ -169,7 +169,19 @@ pub fn insert(
             effect.name.clone(),
             if active { t.text } else { t.muted },
         ))
-        .child(crate::mixer_chain_mix::knob(this, strip, index, wide, cx))
+        .child(if effect.visualizer {
+            div()
+                .w(px(if wide { CONTROL } else { 54. }))
+                .flex_shrink_0()
+                .flex()
+                .justify_end()
+                .text_size(px(9.5))
+                .text_color(rgb(t.muted))
+                .child("Visualizer")
+                .into_any_element()
+        } else {
+            crate::mixer_chain_mix::knob(this, strip, index, wide, cx).into_any_element()
+        })
         .child(menu_button(
             this,
             format!("chain-menu-{key}"),

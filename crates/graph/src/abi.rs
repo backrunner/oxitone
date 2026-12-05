@@ -231,4 +231,13 @@ pub trait PluginInstance: Send {
     /// Processing latency in frames (lookahead, oversampling, …). Feeds the
     /// host's plugin delay compensation; may only change inside `prepare`.
     fn latency_frames(&self) -> u64;
+
+    /// Optional per-block transport beat window `(block_start_beat, block_end_beat, rate_beats)`
+    /// provided by the host when beat-synced LFO rate is active. RT-safe.
+    fn set_transport_beat(&mut self, _beats: Option<(f64, f64, f64)>) {}
+
+    /// Audio-domain lookahead frames compensating internal delay before LFO gain application.
+    fn lfo_lookahead_frames(&self) -> u64 {
+        0
+    }
 }

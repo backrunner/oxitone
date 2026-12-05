@@ -1,6 +1,18 @@
 use super::Wavetable;
 use core::f64::consts::TAU;
 
+#[inline(always)]
+fn advance_phase(phase: f64, inc: f64) -> f64 {
+    let next = phase + inc;
+    if next >= 0.0 && next < 1.0 {
+        next
+    } else if next >= 1.0 && next < 2.0 {
+        next - 1.0
+    } else {
+        next.rem_euclid(1.0)
+    }
+}
+
 /// Wavetable playback state. `prepare` picks the mip level; `next` only
 /// reads the preselected table. RT-safe.
 pub struct WavetableReader {
@@ -11,6 +23,28 @@ pub struct WavetableReader {
 impl WavetableReader {
     pub fn phase(&self) -> f64 {
         self.phase
+    }
+
+    #[inline(always)]
+    fn read_blend_at(
+        &self,
+        table: &Wavetable,
+        target: &Wavetable,
+        position: f32,
+        phase: f64,
+    ) -> f32 {
+        let ta = table.level_table(self.level);
+        let pos = phase * table.table_len as f64;
+        let i = pos as usize;
+        let frac = (pos - i as f64) as f32;
+        let base = ta[i] + (ta[i + 1] - ta[i]) * frac;
+        if position == 0.0 {
+            return base;
+        }
+        let position = position.clamp(0., 1.);
+        let tb = target.level_table(self.level);
+        let other = tb[i] + (tb[i + 1] - tb[i]) * frac;
+        base + (other - base) * position
     }
 
     /// Read a bounded phase-distorted cycle at a conservatively selected mip.
@@ -26,38 +60,62 @@ impl WavetableReader {
         amount: f32,
         phase_mod: f64,
     ) -> f32 {
+        self.next_warped_with_inc(
+            table,
+            target,
+            position,
+            freq_hz / table.sample_rate,
+            mode,
+            amount,
+            phase_mod,
+        )
+    }
+
+    /// Same as `next_warped`, accepting a precomputed `phase_inc = freq_hz / sample_rate`.
+    #[inline]
+    pub fn next_warped_with_inc(
+        &mut self,
+        table: &Wavetable,
+        target: &Wavetable,
+        position: f32,
+        phase_inc: f64,
+        mode: usize,
+        amount: f32,
+        phase_mod: f64,
+    ) -> f32 {
         if (mode == 0 || amount == 0.) && phase_mod == 0. {
-            return self.next_blend(table, target, position, freq_hz);
+            return self.next_blend_with_inc(table, target, position, phase_inc);
         }
         let phase = self.phase;
-        let u = (phase + phase_mod).rem_euclid(1.);
+        let u = advance_phase(phase, phase_mod);
         let a = amount.clamp(0., 1.) as f64;
         let warped = match mode {
-            1 => u + a * (TAU * u).sin() * 0.15,
+            1 => advance_phase(u, a * (TAU * u).sin() * 0.15),
             2 => {
                 let pivot = 0.5 - 0.45 * a;
-                if u < pivot {
+                let w = if u < pivot {
                     u * 0.5 / pivot
                 } else {
                     0.5 + (u - pivot) * 0.5 / (1. - pivot)
-                }
+                };
+                advance_phase(w, 0.0)
             }
             // Integer harmonic sync with continuous crossfade: no moving wrap discontinuity.
             3 => (u * (1. + (a * 7.).floor())).rem_euclid(1.),
             _ => u,
         };
-        self.phase = warped.rem_euclid(1.);
-        let first = self.next_blend(table, target, position, freq_hz);
+        let first = self.read_blend_at(table, target, position, warped);
         let out = if mode == 3 {
-            self.phase = (u * (2. + (a * 7.).floor())).rem_euclid(1.);
-            let next = self.next_blend(table, target, position, freq_hz);
+            let p2 = (u * (2. + (a * 7.).floor())).rem_euclid(1.);
+            let next = self.read_blend_at(table, target, position, p2);
             first + (next - first) * (a * 7.).fract() as f32
         } else {
             first
         };
-        self.phase = (phase + freq_hz / table.sample_rate).rem_euclid(1.);
+        self.phase = advance_phase(phase, phase_inc);
         out
     }
+
     pub fn new() -> Self {
         Self {
             phase: 0.0,
@@ -74,16 +132,41 @@ impl WavetableReader {
         self.phase = phase.rem_euclid(1.0);
     }
 
-    /// Linear-interpolated read at the prepared level. RT-safe.
-    #[inline]
-    pub fn next(&mut self, table: &Wavetable, freq_hz: f64) -> f32 {
+    /// Advance phase without reading the wavetable (for silent/skipped oscillator paths).
+    #[inline(always)]
+    pub fn skip(&mut self, delta_phase: f64) {
+        self.phase = advance_phase(self.phase, delta_phase);
+    }
+
+    /// Linear-interpolated read at the prepared level using a precomputed phase increment. RT-safe.
+    #[inline(always)]
+    pub fn next_with_inc(&mut self, table: &Wavetable, phase_inc: f64) -> f32 {
         let t = table.level_table(self.level);
-        let n = table.table_len;
-        let pos = self.phase * n as f64;
+        let pos = self.phase * table.table_len as f64;
         let i = pos as usize;
         let frac = (pos - i as f64) as f32;
         let out = t[i] + (t[i + 1] - t[i]) * frac;
-        self.phase = (self.phase + freq_hz / table.sample_rate).rem_euclid(1.0);
+        self.phase = advance_phase(self.phase, phase_inc);
+        out
+    }
+
+    /// Linear-interpolated read at the prepared level. RT-safe.
+    #[inline]
+    pub fn next(&mut self, table: &Wavetable, freq_hz: f64) -> f32 {
+        self.next_with_inc(table, freq_hz / table.sample_rate)
+    }
+
+    /// Same-phase interpolation between two prepared cycles using a precomputed phase increment.
+    #[inline(always)]
+    pub fn next_blend_with_inc(
+        &mut self,
+        table: &Wavetable,
+        target: &Wavetable,
+        position: f32,
+        phase_inc: f64,
+    ) -> f32 {
+        let out = self.read_blend_at(table, target, position, self.phase);
+        self.phase = advance_phase(self.phase, phase_inc);
         out
     }
 
@@ -98,23 +181,14 @@ impl WavetableReader {
         position: f32,
         freq_hz: f64,
     ) -> f32 {
-        if position == 0. {
-            return self.next(table, freq_hz);
-        }
-        let position = position.clamp(0., 1.);
-        let t = target.level_table(self.level);
-        let pos = self.phase * target.table_len as f64;
-        let i = pos as usize;
-        let frac = (pos - i as f64) as f32;
-        let other = t[i] + (t[i + 1] - t[i]) * frac;
-        let base = self.next(table, freq_hz);
-        base + (other - base) * position
+        self.next_blend_with_inc(table, target, position, freq_hz / table.sample_rate)
     }
 
     /// Fill `out` at constant frequency. RT-safe.
     pub fn render(&mut self, table: &Wavetable, freq_hz: f64, out: &mut [f32]) {
+        let inc = freq_hz / table.sample_rate;
         for x in out.iter_mut() {
-            *x = self.next(table, freq_hz);
+            *x = self.next_with_inc(table, inc);
         }
     }
 }

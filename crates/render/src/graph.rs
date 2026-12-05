@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use oxitone_dsp::gain_pan::equal_power_gains;
 use oxitone_graph::abi::PluginInstance;
 use oxitone_graph::compile::{binding_value_at, RenderPlan};
-use oxitone_mixer::{ChannelInput, MixerEngine};
+use oxitone_mixer::{IndexedChannelInput, MixerEngine};
 use oxitone_transport::EvalContext;
 
 use crate::bindings::{apply_bindings, resolve_bindings, RtBinding};
@@ -28,6 +28,7 @@ pub struct MixerBeatParam {
     pub bus: String,
     pub bus_index: usize,
     pub insert: usize,
+    pub is_rate_beats: bool,
     pub state: crate::channel::BeatParam,
 }
 
@@ -43,6 +44,7 @@ pub struct RenderGraph {
     pub(crate) controls: crate::plugin_controls::ControlGraph,
     isolated: bool,
     continuous_frame: u64,
+    seeked_nonzero: bool,
     pub(crate) preview: Option<std::sync::Arc<crate::preview::PreviewTelemetry>>,
     pub(crate) plan: RenderPlan,
     pub(crate) sample_rate: f64,
@@ -63,6 +65,7 @@ pub struct RenderGraph {
     pub(crate) transport: Transport,
     dispatcher: Dispatcher,
     pub(crate) rt_bindings: Vec<RtBinding>,
+    pub(crate) has_audio_rate_binding: bool,
     /// Host `setParameter` events, sorted by target frame; drained at
     /// control rate in `process_block` (frame <= block start).
     pub(crate) param_queue: VecDeque<QueuedParameterEvent>,
@@ -148,6 +151,7 @@ impl RenderGraph {
         if let Some(preview) = &self.preview {
             preview.reset();
         }
+        self.seeked_nonzero = frame > 0;
         self.transport.cursor = frame;
         self.eval_ctx = EvalContext {
             origin_beat: self.plan.tempo.frame_to_beat(frame).to_f64(),

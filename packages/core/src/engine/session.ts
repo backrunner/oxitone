@@ -32,6 +32,7 @@ import {
   exportMidi as nativeExportMidi,
   getDiagnostics as nativeGetDiagnostics,
   getOutputLatency as nativeGetOutputLatency,
+  renderAudio as nativeRenderAudio,
   renderWav as nativeRenderWav,
   setParameter as nativeSetParameter,
   type EngineHandle,
@@ -193,6 +194,15 @@ export class Session {
   async renderWav(options: RenderOptions): Promise<RenderReport> {
     this.assertActive();
     return nativeRenderWav(this.engine, this.compiledSnapshot, {
+      assetBaseDir: this.compileOptions.assetBaseDir,
+      ...options,
+    });
+  }
+
+  /** Offline multi-format audio export of the last successfully compiled snapshot. */
+  async renderAudio(options: RenderOptions): Promise<RenderReport> {
+    this.assertActive();
+    return nativeRenderAudio(this.engine, this.compiledSnapshot, {
       assetBaseDir: this.compileOptions.assetBaseDir,
       ...options,
     });

@@ -8,6 +8,7 @@ use oxitone_core::wire::{BinaryOp, UnaryOp, WaveKind};
 
 use super::chance::{ChanceNode, EvalContext};
 use super::curve::CurveData;
+use super::edges::{push_period_starts, push_periodic_edges, push_quantize_edges};
 
 #[derive(Debug, Clone)]
 pub(crate) enum Node {
@@ -159,8 +160,28 @@ impl Node {
                 pulse_width,
                 ..
             } => periodic(*period, *phase) || periodic(*period, phase + pulse_width * period),
+            Node::Wave {
+                wave: WaveKind::Saw | WaveKind::Ramp,
+                period,
+                phase,
+                ..
+            } => periodic(*period, *phase),
             Node::Curve(curve) => curve.has_edge(start, end),
             Node::Chance(chance) => chance.has_edge(start, end, ctx),
+            Node::Unary {
+                op: UnaryOp::Quantize,
+                input,
+                steps,
+                ..
+            } => {
+                if nodes[*input].has_edge(nodes, start, end, ctx) {
+                    return true;
+                }
+                let levels = f64::from(*steps) - 1.0;
+                let q = |t: f64| (nodes[*input].value_at(nodes, t, ctx) * levels).round() as i64;
+                let q0 = q(start);
+                q0 != q(end) || q0 != q(0.5 * (start + end))
+            }
             Node::Map { input, .. } | Node::Unary { input, .. } => {
                 nodes[*input].has_edge(nodes, start, end, ctx)
             }
@@ -189,11 +210,15 @@ impl Node {
                 phase,
                 pulse_width,
                 ..
-            } => {
-                if matches!(wave, WaveKind::Square) {
+            } => match wave {
+                WaveKind::Square => {
                     push_periodic_edges(out, start, end, *period, *phase, *pulse_width);
                 }
-            }
+                WaveKind::Saw | WaveKind::Ramp => {
+                    push_period_starts(out, start, end, *period, *phase);
+                }
+                _ => {}
+            },
             Node::Gate {
                 period,
                 duty,
@@ -203,33 +228,19 @@ impl Node {
             Node::Curve(curve) => curve.discontinuities(start, end, out),
             Node::Chance(chance) => chance.discontinuities(start, end, ctx, out),
             Node::Map { input, .. } => nodes[*input].discontinuities(nodes, start, end, ctx, out),
+            Node::Unary {
+                op: UnaryOp::Quantize,
+                input,
+                steps,
+                ..
+            } => {
+                nodes[*input].discontinuities(nodes, start, end, ctx, out);
+                push_quantize_edges(nodes, *input, *steps, start, end, ctx, out);
+            }
             Node::Unary { input, .. } => nodes[*input].discontinuities(nodes, start, end, ctx, out),
             Node::Binary { left, right, .. } => {
                 nodes[*left].discontinuities(nodes, start, end, ctx, out);
                 nodes[*right].discontinuities(nodes, start, end, ctx, out);
-            }
-        }
-    }
-}
-
-/// Period starts and pulse edges of a gate/square inside `[start, end)`.
-fn push_periodic_edges(
-    out: &mut Vec<f64>,
-    start: f64,
-    end: f64,
-    period: f64,
-    phase: f64,
-    width: f64,
-) {
-    let first = ((start - phase) / period).ceil() as i64;
-    let last = ((end - phase) / period).ceil() as i64;
-    for k in first..=last {
-        for edge in [
-            phase + k as f64 * period,
-            phase + (k as f64 + width) * period,
-        ] {
-            if edge >= start && edge < end {
-                out.push(edge);
             }
         }
     }

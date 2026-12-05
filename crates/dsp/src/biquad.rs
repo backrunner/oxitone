@@ -150,6 +150,11 @@ impl Biquad {
         self.s2 = 0.0;
     }
 
+    #[inline(always)]
+    pub fn is_silent(&self) -> bool {
+        self.s1 == 0.0 && self.s2 == 0.0
+    }
+
     #[inline]
     pub fn next(&mut self, x: f32) -> f32 {
         let y = self.b0 * x + self.s1;
@@ -191,6 +196,11 @@ impl BiquadF64 {
     pub fn reset(&mut self) {
         self.s1 = 0.0;
         self.s2 = 0.0;
+    }
+
+    #[inline(always)]
+    pub fn is_silent(&self) -> bool {
+        self.s1 == 0.0 && self.s2 == 0.0
     }
 
     #[inline]

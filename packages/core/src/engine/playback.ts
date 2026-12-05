@@ -20,6 +20,7 @@ import {
   compile as nativeCompile,
   createEngine,
   dispose as nativeDispose,
+  renderAudio as nativeRenderAudio,
   renderWav as nativeRenderWav,
   exportMidi as nativeExportMidi,
   registerPlugin as nativeRegisterPlugin,
@@ -178,6 +179,17 @@ export abstract class ProjectPlayback {
     const snapshot = this.snapshot();
     return withTempEngine(
       (engine) => nativeRenderWav(engine, snapshot, { assetBaseDir: this.assetBaseDir, ...options }),
+      { allowPlugins: this.policy },
+      this.pluginList,
+      this.vst3List,
+    );
+  }
+
+  /** One-shot offline multi-format audio export on a temporary engine (`wav`, `flac`, `mp3`, `ogg`, `m4a`, `aac`). */
+  async renderAudio(options: RenderOptions): Promise<RenderReport> {
+    const snapshot = this.snapshot();
+    return withTempEngine(
+      (engine) => nativeRenderAudio(engine, snapshot, { assetBaseDir: this.assetBaseDir, ...options }),
       { allowPlugins: this.policy },
       this.pluginList,
       this.vst3List,

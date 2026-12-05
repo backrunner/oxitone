@@ -35,6 +35,7 @@ pub enum AutomationTarget {
         plugin_id: String,
         plugin_version: String,
     },
+    Project,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

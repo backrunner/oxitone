@@ -40,15 +40,22 @@ export function recordingExpression(
     : undefined;
   const constructor = ts.createPrinter().printNode(ts.EmitHint.Expression, imported.expression, file);
   const assertion = projectType ? "!" : "";
-  const owner =
-    (target.kind === "busInsert"
-      ? `${prefix}Project.mixerChannels[${target.index}]`
-      : `${prefix}Project.channels[${target.index}]`) + assertion;
-  const instance =
-    target.kind === "instrument"
-      ? `${owner}.instrumentInstance`
-      : `${owner}.effectInstances[${target.slot}]${assertion}`;
-  const lines = [`const ${prefix}Instance = ${instance};`];
+  const lines: string[] = [];
+  if (target.kind !== "project") {
+    const owner =
+      (target.kind === "busInsert"
+        ? `${prefix}Project.mixerChannels[${target.index}]`
+        : `${prefix}Project.channels[${target.index}]`) + assertion;
+    const instance =
+      target.kind === "instrument"
+        ? `${owner}.instrumentInstance`
+        : `${owner}.effectInstances[${target.slot}]${assertion}`;
+    lines.push(`const ${prefix}Instance = ${instance};`);
+  }
+  const hasTempoLane = before.frame.snapshot.automation.some(
+    (lane) => lane.target.entityId === project.id && lane.target.parameterId === "tempo",
+  );
+  let createdTempoLane = false;
   // Local variable initializers are independent source boundaries, even for many clips in one take.
   let index = 0;
   for (const track of project.tracks.filter(
@@ -59,11 +66,25 @@ export function recordingExpression(
     if (track.solo) lines.push(`${trackName}.solo = true;`);
     for (const clip of project.automationClips.filter((clip) => clip.trackId === track.id)) {
       const lane = project.automationLanes.find((lane) => lane.id === clip.laneId)!;
-      const parameter = `${lane.target.scope === "effectHost" ? ".host" : ""}.param(${JSON.stringify(lane.target.parameterId)})`;
-      lines.push(`const ${prefix}Source${index} = new ${constructor}(${JSON.stringify(lane.source.toSpec())});`);
-      lines.push(
-        `const ${prefix}Lane${index} = ${prefix}Instance${parameter}.automate(${prefix}Source${index}, ${JSON.stringify({ playback: "playlist", combine: "replace", priority: lane.priority })});`,
-      );
+      if (target.kind === "project") {
+        if (!hasTempoLane && !createdTempoLane) {
+          lines.push(`const ${prefix}Source${index} = new ${constructor}(${JSON.stringify(lane.source.toSpec())});`);
+          lines.push(
+            `const ${prefix}Lane${index} = ${prefix}Project.addAutomationLane({ entityId: ${prefix}Project.id, parameterId: "tempo" }, ${prefix}Source${index}, ${JSON.stringify({ playback: "playlist", combine: "replace", priority: lane.priority })});`,
+          );
+          createdTempoLane = true;
+        } else {
+          lines.push(
+            `const ${prefix}Lane${index} = ${prefix}Project.automationLanes.find((lane) => lane.target.entityId === ${prefix}Project.id && lane.target.parameterId === "tempo")${assertion};`,
+          );
+        }
+      } else {
+        const parameter = `${lane.target.scope === "effectHost" ? ".host" : ""}.param(${JSON.stringify(lane.target.parameterId)})`;
+        lines.push(`const ${prefix}Source${index} = new ${constructor}(${JSON.stringify(lane.source.toSpec())});`);
+        lines.push(
+          `const ${prefix}Lane${index} = ${prefix}Instance${parameter}.automate(${prefix}Source${index}, ${JSON.stringify({ playback: "playlist", combine: "replace", priority: lane.priority })});`,
+        );
+      }
       lines.push(
         `${prefix}Project.createAutomationClip(${prefix}Lane${index}, ${trackName}, ${clip.startBeat}, ${clip.durationBeats});`,
       );

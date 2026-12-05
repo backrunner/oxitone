@@ -1,0 +1,198 @@
+//! Multi-format offline audio export sinks and sample-rate compatibility helpers.
+
+#[cfg(target_os = "macos")]
+mod aac_macos_ffi;
+#[cfg(target_os = "macos")]
+mod aac_macos_sink;
+pub mod atomic;
+mod flac_sink;
+#[cfg(not(target_family = "wasm"))]
+mod mp3_sink;
+#[cfg(not(target_family = "wasm"))]
+mod ogg_sink;
+pub mod rate_adapter;
+pub mod targets;
+pub(crate) mod track_stems;
+mod wav_sink;
+
+use std::path::Path;
+
+#[cfg_attr(
+    all(target_os = "macos", not(target_family = "wasm")),
+    allow(unused_imports)
+)]
+use oxitone_core::error::{codes, OxitoneError};
+use oxitone_core::wire::AudioExportFormat;
+
+use crate::wav::WavBitDepth;
+
+#[cfg(target_os = "macos")]
+use aac_macos_sink::AacMacOsExportSink;
+use flac_sink::FlacExportSink;
+#[cfg(not(target_family = "wasm"))]
+use mp3_sink::Mp3ExportSink;
+#[cfg(not(target_family = "wasm"))]
+use ogg_sink::OggExportSink;
+use wav_sink::WavExportSink;
+
+pub use rate_adapter::{resolve_target_sample_rate, RateAdapter};
+
+/// File extension for each export format.
+pub fn format_extension(format: AudioExportFormat) -> &'static str {
+    match format {
+        AudioExportFormat::Wav => "wav",
+        AudioExportFormat::Flac => "flac",
+        AudioExportFormat::Mp3 => "mp3",
+        AudioExportFormat::Ogg => "ogg",
+        AudioExportFormat::M4a => "m4a",
+        AudioExportFormat::Aac => "aac",
+    }
+}
+
+/// Configuration for opening one [`ExportSink`].
+pub struct SinkConfig {
+    pub format: AudioExportFormat,
+    pub sample_rate: u32,
+    pub wav_depth: WavBitDepth,
+    pub compression_level: Option<u8>,
+    pub bitrate_kbps: Option<u32>,
+    pub quality: Option<f64>,
+    pub dither_seed: Option<u64>,
+    pub serial: i32,
+    pub max_block: usize,
+}
+
+/// Polymorphic offline streaming audio file sink.
+pub enum ExportSink {
+    Wav(WavExportSink),
+    Flac(FlacExportSink),
+    #[cfg(not(target_family = "wasm"))]
+    Mp3(Mp3ExportSink),
+    #[cfg(not(target_family = "wasm"))]
+    Ogg(OggExportSink),
+    #[cfg(target_os = "macos")]
+    AacMacOs(AacMacOsExportSink),
+}
+
+impl ExportSink {
+    pub fn create(path: &Path, cfg: &SinkConfig) -> Result<Self, OxitoneError> {
+        match cfg.format {
+            AudioExportFormat::Wav => Ok(Self::Wav(WavExportSink::create(
+                path,
+                cfg.sample_rate,
+                cfg.wav_depth,
+                cfg.dither_seed,
+                cfg.max_block,
+            )?)),
+            AudioExportFormat::Flac => {
+                let bits = match cfg.wav_depth {
+                    WavBitDepth::Pcm16 => 16,
+                    WavBitDepth::Pcm24 | WavBitDepth::Float32 => 24,
+                };
+                Ok(Self::Flac(FlacExportSink::create(
+                    path,
+                    cfg.sample_rate,
+                    bits,
+                    cfg.compression_level.unwrap_or(5),
+                    cfg.dither_seed,
+                )?))
+            }
+            AudioExportFormat::Mp3 => {
+                #[cfg(not(target_family = "wasm"))]
+                {
+                    Ok(Self::Mp3(Mp3ExportSink::create(
+                        path,
+                        cfg.sample_rate,
+                        cfg.bitrate_kbps,
+                        cfg.quality,
+                    )?))
+                }
+                #[cfg(target_family = "wasm")]
+                {
+                    Err(OxitoneError::with_path(
+                        codes::INVALID_PROJECT,
+                        "MP3 encoding is unavailable on wasm targets",
+                        path.display().to_string(),
+                    ))
+                }
+            }
+            AudioExportFormat::Ogg => {
+                #[cfg(not(target_family = "wasm"))]
+                {
+                    Ok(Self::Ogg(OggExportSink::create(
+                        path,
+                        cfg.sample_rate,
+                        cfg.quality,
+                        cfg.serial,
+                    )?))
+                }
+                #[cfg(target_family = "wasm")]
+                {
+                    Err(OxitoneError::with_path(
+                        codes::INVALID_PROJECT,
+                        "Ogg Vorbis encoding is unavailable on wasm targets",
+                        path.display().to_string(),
+                    ))
+                }
+            }
+            AudioExportFormat::M4a | AudioExportFormat::Aac => {
+                #[cfg(target_os = "macos")]
+                {
+                    Ok(Self::AacMacOs(AacMacOsExportSink::create(
+                        path,
+                        cfg.format,
+                        cfg.sample_rate,
+                        cfg.bitrate_kbps,
+                    )?))
+                }
+                #[cfg(not(target_os = "macos"))]
+                {
+                    Err(OxitoneError::with_path(
+                        codes::INVALID_PROJECT,
+                        "AAC/M4A encoding requires macOS AudioToolbox",
+                        path.display().to_string(),
+                    ))
+                }
+            }
+        }
+    }
+
+    pub fn write_block(&mut self, left: &[f32], right: &[f32]) -> Result<(), OxitoneError> {
+        match self {
+            Self::Wav(s) => s.write_block(left, right),
+            Self::Flac(s) => s.write_block(left, right),
+            #[cfg(not(target_family = "wasm"))]
+            Self::Mp3(s) => s.write_block(left, right),
+            #[cfg(not(target_family = "wasm"))]
+            Self::Ogg(s) => s.write_block(left, right),
+            #[cfg(target_os = "macos")]
+            Self::AacMacOs(s) => s.write_block(left, right),
+        }
+    }
+
+    pub fn frames(&self) -> u64 {
+        match self {
+            Self::Wav(s) => s.frames(),
+            Self::Flac(s) => s.frames(),
+            #[cfg(not(target_family = "wasm"))]
+            Self::Mp3(s) => s.frames(),
+            #[cfg(not(target_family = "wasm"))]
+            Self::Ogg(s) => s.frames(),
+            #[cfg(target_os = "macos")]
+            Self::AacMacOs(s) => s.frames(),
+        }
+    }
+
+    pub fn finish(self) -> Result<u64, OxitoneError> {
+        match self {
+            Self::Wav(s) => s.finish(),
+            Self::Flac(s) => s.finish(),
+            #[cfg(not(target_family = "wasm"))]
+            Self::Mp3(s) => s.finish(),
+            #[cfg(not(target_family = "wasm"))]
+            Self::Ogg(s) => s.finish(),
+            #[cfg(target_os = "macos")]
+            Self::AacMacOs(s) => s.finish(),
+        }
+    }
+}

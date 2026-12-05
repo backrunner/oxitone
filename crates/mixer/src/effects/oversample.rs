@@ -5,6 +5,8 @@
 //! the control thread; `upsample`/`downsample` are RT-safe and allocation
 //! free. Round-trip group delay is exactly 24 base-rate frames per stage.
 
+use std::sync::OnceLock;
+
 /// FIR length (odd, so the round-trip latency is an integer frame count).
 const TAPS: usize = 49;
 const HALF: usize = (TAPS - 1) / 2;
@@ -35,14 +37,46 @@ pub(crate) fn lowpass_taps() -> [f64; TAPS] {
     taps
 }
 
+/// Forward-ordered `f32` polyphase taps (with ×2 zero-stuffing gain baked into
+/// the upsampler branches) so inner loops dot contiguous forward windows and
+/// auto-vectorize to 4-wide NEON/SSE FMA.
+struct ForwardTaps {
+    down: [f32; TAPS],
+    up_even: [f32; HALF + 1],
+    /// Leading 0 at index 0 aligns `up_odd` with `up_even` over the same
+    /// 25-sample input slice `&up_ext[n..n + 25]` for a single fused loop.
+    up_odd: [f32; HALF + 1],
+}
+
+fn forward_taps() -> &'static ForwardTaps {
+    static CACHE: OnceLock<ForwardTaps> = OnceLock::new();
+    CACHE.get_or_init(|| {
+        let taps = lowpass_taps();
+        let mut down = [0.0f32; TAPS];
+        for j in 0..TAPS {
+            down[j] = taps[TAPS - 1 - j] as f32;
+        }
+        let mut up_even = [0.0f32; HALF + 1];
+        for j in 0..=HALF {
+            let k = HALF - j;
+            up_even[j] = (2.0 * taps[2 * k]) as f32;
+        }
+        let mut up_odd = [0.0f32; HALF + 1];
+        for j in 1..=HALF {
+            let k = HALF - j;
+            up_odd[j] = (2.0 * taps[2 * k + 1]) as f32;
+        }
+        ForwardTaps {
+            down,
+            up_even,
+            up_odd,
+        }
+    })
+}
+
 /// One 2x oversampling stage for a single channel.
 pub struct Oversampler2x {
-    /// Lowpass taps, DC sum 1. Upsampling applies the ×2 stuffing gain.
-    taps: [f64; TAPS],
-    /// Even-phase upsampler taps (`taps[0], taps[2], ...`).
-    even_taps: [f64; HALF + 1],
-    /// Odd-phase upsampler taps (`taps[1], taps[3], ...`).
-    odd_taps: [f64; HALF],
+    taps: &'static ForwardTaps,
     /// Last HALF base-rate inputs (polyphase upsampler history).
     up_hist: [f32; HALF],
     /// Last TAPS-1 band samples (downsampler FIR history).
@@ -59,22 +93,11 @@ pub struct Oversampler2x {
 }
 
 impl Oversampler2x {
-    /// Control thread: designs the taps and allocates scratch for
+    /// Control thread: acquires shared taps and allocates scratch for
     /// `max_block` base-rate frames.
     pub fn new(max_block: usize) -> Self {
-        let taps = lowpass_taps();
-        let mut even_taps = [0.0f64; HALF + 1];
-        let mut odd_taps = [0.0f64; HALF];
-        for (k, tap) in even_taps.iter_mut().enumerate() {
-            *tap = taps[2 * k];
-        }
-        for (k, tap) in odd_taps.iter_mut().enumerate() {
-            *tap = taps[2 * k + 1];
-        }
         Self {
-            taps,
-            even_taps,
-            odd_taps,
+            taps: forward_taps(),
             up_hist: [0.0; HALF],
             down_hist: [0.0; TAPS - 1],
             up_ext: vec![0.0; HALF + max_block],
@@ -100,20 +123,31 @@ impl Oversampler2x {
         let frames = input.len();
         self.up_ext[..HALF].copy_from_slice(&self.up_hist);
         self.up_ext[HALF..HALF + frames].copy_from_slice(input);
+        let up_even = &self.taps.up_even;
+        let up_odd = &self.taps.up_odd;
+        let up_ext = &self.up_ext;
         for n in 0..frames {
-            // Polyphase: even/odd output phases use even/odd taps against
-            // consecutive base-rate history (z[2n-2k] = x[n-k]).
-            let base = HALF + n;
-            let mut even = 0.0f64;
-            for (k, &tap) in self.even_taps.iter().enumerate() {
-                even += tap * self.up_ext[base - k] as f64;
+            let w = &up_ext[n..n + HALF + 1];
+            let (mut e0, mut e1, mut e2, mut e3) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+            let (mut o0, mut o1, mut o2, mut o3) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+            for i in 0..(HALF / 4) {
+                let b = i * 4;
+                let x0 = w[b];
+                let x1 = w[b + 1];
+                let x2 = w[b + 2];
+                let x3 = w[b + 3];
+                e0 += x0 * up_even[b];
+                e1 += x1 * up_even[b + 1];
+                e2 += x2 * up_even[b + 2];
+                e3 += x3 * up_even[b + 3];
+                o0 += x0 * up_odd[b];
+                o1 += x1 * up_odd[b + 1];
+                o2 += x2 * up_odd[b + 2];
+                o3 += x3 * up_odd[b + 3];
             }
-            let mut odd = 0.0f64;
-            for (k, &tap) in self.odd_taps.iter().enumerate() {
-                odd += tap * self.up_ext[base - k] as f64;
-            }
-            self.band[2 * n] = (2.0 * even) as f32;
-            self.band[2 * n + 1] = (2.0 * odd) as f32;
+            let x_last = w[HALF];
+            self.band[2 * n] = ((e0 + e1) + (e2 + e3)) + x_last * up_even[HALF];
+            self.band[2 * n + 1] = ((o0 + o1) + (o2 + o3)) + x_last * up_odd[HALF];
         }
         self.up_hist
             .copy_from_slice(&self.up_ext[frames..frames + HALF]);
@@ -137,15 +171,19 @@ impl Oversampler2x {
     pub fn downsample(&mut self, frames: usize) -> &[f32] {
         self.down_ext[..TAPS - 1].copy_from_slice(&self.down_hist);
         self.down_ext[TAPS - 1..TAPS - 1 + 2 * frames].copy_from_slice(&self.band[..2 * frames]);
+        let down = &self.taps.down;
+        let down_ext = &self.down_ext;
         for n in 0..frames {
-            // The decimator keeps the even 2x-rate positions: the FIR is
-            // evaluated with band[2n] as its newest sample.
-            let base = TAPS - 1 + 2 * n;
-            let mut acc = 0.0f64;
-            for (i, tap) in self.taps.iter().enumerate() {
-                acc += tap * self.down_ext[base - i] as f64;
+            let w = &down_ext[2 * n..2 * n + TAPS];
+            let (mut s0, mut s1, mut s2, mut s3) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+            for i in 0..((TAPS - 1) / 4) {
+                let b = i * 4;
+                s0 += w[b] * down[b];
+                s1 += w[b + 1] * down[b + 1];
+                s2 += w[b + 2] * down[b + 2];
+                s3 += w[b + 3] * down[b + 3];
             }
-            self.out[n] = acc as f32;
+            self.out[n] = ((s0 + s1) + (s2 + s3)) + w[TAPS - 1] * down[TAPS - 1];
         }
         self.down_hist
             .copy_from_slice(&self.down_ext[2 * frames..2 * frames + TAPS - 1]);

@@ -120,20 +120,28 @@ pub struct Advanced {
     pub lfo2_increment: f64,
     pub macros: [f32; 4],
     routes: [Route; 8],
+    pub route_count: usize,
     pub enabled: bool,
     pub levels: [f32; 2],
 }
 impl Advanced {
     pub fn new(v: &[f64], sample_rate: f64) -> Self {
-        let routes = std::array::from_fn(|i| {
+        let mut routes = [Route::default(); 8];
+        let mut route_count = 0usize;
+        for i in 0..8 {
             let p = ROUTES + 4 * i;
-            Route {
-                source: v[p] as usize,
-                target: v[p + 1] as usize,
-                amount: v[p + 2] as f32,
-                curve: v[p + 3] as f32,
+            let source = v[p] as usize;
+            let amount = v[p + 2] as f32;
+            if source != 0 && amount != 0. {
+                routes[route_count] = Route {
+                    source,
+                    target: v[p + 1] as usize,
+                    amount,
+                    curve: v[p + 3] as f32,
+                };
+                route_count += 1;
             }
-        });
+        }
         Self {
             banks: [v[BANK_A] as usize, v[BANK_B] as usize],
             warp_modes: [v[WARP_MODE_A] as usize, v[WARP_MODE_B] as usize],
@@ -144,23 +152,22 @@ impl Advanced {
             lfo2_increment: v[LFO2 + 1] / sample_rate,
             macros: std::array::from_fn(|i| v[MACROS + i] as f32),
             levels: [v[LEVEL_A] as f32, v[LEVEL_B] as f32],
-            enabled: routes.iter().any(|r| r.source != 0 && r.amount != 0.)
+            enabled: route_count > 0
                 || v[BANK_A] != 0.
                 || v[BANK_B] != 0.
                 || v[WARP_MODE_A] != 0.
                 || v[WARP_MODE_B] != 0.
                 || v[FM] != 0.
                 || v[RING] != 0.,
+            route_count,
             routes,
         }
     }
     #[inline]
     pub fn evaluate(&self, sources: &[f32; 13]) -> [f32; 11] {
         let mut values = [0.; 11];
-        for route in self.routes {
-            if route.source == 0 || route.amount == 0. {
-                continue;
-            }
+        for i in 0..self.route_count {
+            let route = self.routes[i];
             let source = sources[route.source];
             let magnitude = source.abs();
             let shaped = source.signum() * (magnitude + route.curve * magnitude * (1. - magnitude));

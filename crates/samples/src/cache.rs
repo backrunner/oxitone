@@ -6,14 +6,14 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use oxitone_core::canonical::to_canonical_json;
-use oxitone_core::wire::SampleRef;
+use oxitone_core::wire::{ResampleQuality, SampleRef};
 use oxitone_core::OxitoneError;
 
-use crate::edit::prepare;
+use crate::edit::prepare_with_quality;
 use crate::types::{DecodedSample, PreparedSample};
 
 /// Cache key: identical assets with identical edits at the same engine rate
-/// share one prepared segment.
+/// and resampling tier share one prepared segment.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct CacheKey {
     /// Lowercase hex SHA-256 of the original asset bytes.
@@ -21,14 +21,24 @@ pub struct CacheKey {
     /// Lowercase hex SHA-256 of the canonical JSON of the edit spec.
     pub edit_sha256: String,
     pub target_sample_rate: u32,
+    pub resample_quality: ResampleQuality,
 }
 
 impl CacheKey {
     pub fn new(sample_ref: &SampleRef, target_sample_rate: u32) -> Result<Self, OxitoneError> {
+        Self::with_quality(sample_ref, target_sample_rate, ResampleQuality::Sinc64)
+    }
+
+    pub fn with_quality(
+        sample_ref: &SampleRef,
+        target_sample_rate: u32,
+        resample_quality: ResampleQuality,
+    ) -> Result<Self, OxitoneError> {
         Ok(Self {
             content_sha256: sample_ref.sha256.to_ascii_lowercase(),
             edit_sha256: edit_spec_hash(sample_ref)?,
             target_sample_rate,
+            resample_quality,
         })
     }
 }
@@ -87,11 +97,28 @@ pub fn prepare_cached(
     decoded: &DecodedSample,
     target_sample_rate: u32,
 ) -> Result<Arc<PreparedSample>, OxitoneError> {
-    let key = CacheKey::new(sample_ref, target_sample_rate)?;
+    prepare_cached_with_quality(
+        cache,
+        sample_ref,
+        decoded,
+        target_sample_rate,
+        ResampleQuality::Sinc64,
+    )
+}
+
+/// Cache-aware [`prepare_with_quality`].
+pub fn prepare_cached_with_quality(
+    cache: &SampleCache,
+    sample_ref: &SampleRef,
+    decoded: &DecodedSample,
+    target_sample_rate: u32,
+    resample_quality: ResampleQuality,
+) -> Result<Arc<PreparedSample>, OxitoneError> {
+    let key = CacheKey::with_quality(sample_ref, target_sample_rate, resample_quality)?;
     if let Some(hit) = cache.get(&key) {
         return Ok(hit);
     }
-    let prepared = prepare(sample_ref, decoded, target_sample_rate)?;
+    let prepared = prepare_with_quality(sample_ref, decoded, target_sample_rate, resample_quality)?;
     Ok(cache.insert(key, prepared))
 }
 

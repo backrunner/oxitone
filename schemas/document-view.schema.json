@@ -827,6 +827,7 @@
             "enum": [
               "instrument",
               "effect",
+              "visualizer",
               "unknown"
             ]
           },

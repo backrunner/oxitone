@@ -145,14 +145,25 @@ impl PluginInstance for Instance {
         }
         let mode = self.mode;
         let bias = self.bias;
+        let bias_tanh = bias.tanh();
         let tone = (1. - (-std::f64::consts::TAU * self.tone / self.rate).exp()) as f32;
         let dc = (1. - (-std::f64::consts::TAU * 8. / self.rate).exp()) as f32;
         let mut offset = 0;
         while offset < ctx.frames {
             let chunk = (ctx.frames - offset).min(self.max_block);
-            for n in 0..chunk {
-                self.gains[n] = self.drive.next_sample();
-                self.out_gains[n] = self.output.next_sample();
+            let drive_settled = self.drive.is_settled();
+            let out_settled = self.output.is_settled();
+            let drive_const = self.drive.value();
+            let out_const = self.output.value();
+            if !drive_settled {
+                for n in 0..chunk {
+                    self.gains[n] = self.drive.next_sample();
+                }
+            }
+            if !out_settled {
+                for n in 0..chunk {
+                    self.out_gains[n] = self.output.next_sample();
+                }
             }
             let gains = &self.gains[..chunk];
             for ch in 0..2 {
@@ -161,12 +172,17 @@ impl PluginInstance for Instance {
                     true,
                     &mut |band| {
                         for (i, value) in band.iter_mut().enumerate() {
-                            let x = *value * gains[i / 4];
+                            let g = if drive_settled {
+                                drive_const
+                            } else {
+                                gains[i / 4]
+                            };
+                            let x = *value * g;
                             *value = match mode {
                                 1 => x.clamp(-1., 1.),
                                 2 => (x * std::f32::consts::FRAC_PI_2).sin(),
-                                3 => (x + bias).tanh() - bias.tanh(),
-                                _ => (x).tanh(),
+                                3 => (x + bias).tanh() - bias_tanh,
+                                _ => x.tanh(),
                             };
                         }
                     },
@@ -175,7 +191,12 @@ impl PluginInstance for Instance {
                     self.dc[ch] = flush_denormal(self.dc[ch] + (value - self.dc[ch]) * dc);
                     self.low[ch] =
                         flush_denormal(self.low[ch] + (value - self.dc[ch] - self.low[ch]) * tone);
-                    ctx.outputs[ch][offset + n] = self.low[ch] * self.out_gains[n];
+                    let og = if out_settled {
+                        out_const
+                    } else {
+                        self.out_gains[n]
+                    };
+                    ctx.outputs[ch][offset + n] = self.low[ch] * og;
                 }
             }
             offset += chunk;

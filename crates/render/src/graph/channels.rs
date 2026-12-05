@@ -15,13 +15,38 @@ impl RenderGraph {
     ) -> Result<(), OxitoneError> {
         let any_solo = self.respect_solo && self.channels.iter().any(|c| c.solo);
         if self.plan.midi_routing.is_none() {
-            for channel in &mut self.channels {
-                channel.process_instrument::<E>(frames, self.sample_rate, position)?;
-            }
-            self.mix_sample_clips(frames, cur);
-            for channel in &mut self.channels {
-                let audible = !(channel.mute || (any_solo && !channel.solo));
-                channel.process_chain::<E>(frames, self.sample_rate, audible, position)?;
+            let parallel = self.channels.len() >= 4 || (self.isolated && self.channels.len() >= 2);
+            if parallel {
+                let sample_rate = self.sample_rate;
+                let count = self.channels.len();
+                let pool = crate::parallel::RtPool::global();
+                {
+                    let disjoint = crate::parallel::DisjointSlice::new(&mut self.channels);
+                    pool.for_each(count, &|i| {
+                        // SAFETY: each channel index `0..count` runs at most once.
+                        let channel = unsafe { disjoint.get_mut(i) };
+                        channel.process_instrument::<E>(frames, sample_rate, position)
+                    })?;
+                }
+                self.mix_sample_clips(frames, cur);
+                {
+                    let disjoint = crate::parallel::DisjointSlice::new(&mut self.channels);
+                    pool.for_each(count, &|i| {
+                        // SAFETY: each channel index `0..count` runs at most once.
+                        let channel = unsafe { disjoint.get_mut(i) };
+                        let audible = !(channel.mute || (any_solo && !channel.solo));
+                        channel.process_chain::<E>(frames, sample_rate, audible, position)
+                    })?;
+                }
+            } else {
+                for channel in &mut self.channels {
+                    channel.process_instrument::<E>(frames, self.sample_rate, position)?;
+                }
+                self.mix_sample_clips(frames, cur);
+                for channel in &mut self.channels {
+                    let audible = !(channel.mute || (any_solo && !channel.solo));
+                    channel.process_chain::<E>(frames, self.sample_rate, audible, position)?;
+                }
             }
             return Ok(());
         }
@@ -97,16 +122,30 @@ impl RenderGraph {
                 continue;
             }
             clip.apply_tone(&mut clip_l[..frames], &mut clip_r[..frames]);
-            for i in 0..frames {
-                clip_gain[i] = clip.level.next_sample() * clip.gain.next_sample();
-                clip_pan[i] = clip.pan.next_sample();
-            }
-            for &ch in &clip.channels {
-                let node = &mut channels[ch];
+            if clip.level.is_settled() && clip.gain.is_settled() && clip.pan.is_settled() {
+                let g = clip.level.value() * clip.gain.value();
+                let (gl, gr) = equal_power_gains(clip.pan.value());
+                let gain_l = g * gl;
+                let gain_r = g * gr;
+                for &ch in &clip.channels {
+                    let node = &mut channels[ch];
+                    for i in 0..frames {
+                        node.dry_l[i] += clip_l[i] * gain_l;
+                        node.dry_r[i] += clip_r[i] * gain_r;
+                    }
+                }
+            } else {
                 for i in 0..frames {
-                    let (gain_l, gain_r) = equal_power_gains(clip_pan[i]);
-                    node.dry_l[i] += clip_l[i] * clip_gain[i] * gain_l;
-                    node.dry_r[i] += clip_r[i] * clip_gain[i] * gain_r;
+                    clip_gain[i] = clip.level.next_sample() * clip.gain.next_sample();
+                    clip_pan[i] = clip.pan.next_sample();
+                }
+                for &ch in &clip.channels {
+                    let node = &mut channels[ch];
+                    for i in 0..frames {
+                        let (gain_l, gain_r) = equal_power_gains(clip_pan[i]);
+                        node.dry_l[i] += clip_l[i] * clip_gain[i] * gain_l;
+                        node.dry_r[i] += clip_r[i] * clip_gain[i] * gain_r;
+                    }
                 }
             }
         }

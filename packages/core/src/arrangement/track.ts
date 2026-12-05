@@ -78,6 +78,9 @@ export class Track {
         details: { path: "track.enabled" },
       });
     }
+    if (value && !this.muteValue) {
+      this.project.assertTempoClipNoOverlap(undefined, { trackId: this.id, audible: true });
+    }
     this.enabledValue = value;
     if (this.restoredSpec !== undefined) {
       if (value) delete this.restoredSpec.enabled;
@@ -92,6 +95,9 @@ export class Track {
   set mute(value: boolean) {
     this.project.assertMutable();
     if (typeof value !== "boolean") throw new OxitoneError(ErrorCode.InvalidProject, "track mute must be a boolean");
+    if (!value && this.enabledValue) {
+      this.project.assertTempoClipNoOverlap(undefined, { trackId: this.id, audible: true });
+    }
     this.muteValue = value;
     if (this.restoredSpec !== undefined) {
       if (value) this.restoredSpec.mute = true;

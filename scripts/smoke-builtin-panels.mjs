@@ -49,6 +49,7 @@ const effects = [
   "isolator",
 ];
 const instruments = ["wavetable", "additive", "noise", "sampler", "multisampler", "drumkit", "slicer"];
+const visualizers = ["spectrum", "oscilloscope", "vectorscope", "spectrogram", "loudness"];
 const args = process.argv.slice(2);
 const editing = args.includes("--edit");
 const graphEditing = args.includes("--edit-graph");
@@ -66,8 +67,9 @@ const cases = graphEditing
     ? ["wavetable"]
     : editing
       ? ["filter"]
-      : (only ?? [...effects, ...instruments]);
-for (const name of cases) if (![...effects, ...instruments].includes(name)) throw new Error("Unknown builtin " + name);
+      : (only ?? [...effects, ...instruments, ...visualizers]);
+for (const name of cases)
+  if (![...effects, ...instruments, ...visualizers].includes(name)) throw new Error("Unknown builtin " + name);
 if (graphEditing && cases.some((name) => !["eq", "filter", "wavetable", "compressor"].includes(name)))
   throw new Error("Graph editing capture supports eq, filter, wavetable and compressor");
 const validPages = {

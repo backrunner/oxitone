@@ -16,7 +16,7 @@ use oxitone_graph::{
 use super::controls::{Control as C, Controls};
 use super::descriptor;
 
-const MAX_DELAY_SECONDS: f64 = 10.0;
+const MAX_DELAY_SECONDS: f64 = 24.0;
 
 const BASE: [C; 7] = [
     C::beats(
@@ -100,6 +100,7 @@ struct DelayInstance {
     feedback: f64,
     filter_hz: f64,
     time_smooth: OnePoleSmoother,
+    snap_next_time: bool,
     channels: [DelayChannel; 2],
     tail_remaining: u64,
     ping_pong: bool,
@@ -121,6 +122,7 @@ impl DelayInstance {
             feedback: 0.35,
             filter_hz: 8000.0,
             time_smooth,
+            snap_next_time: true,
             channels: [DelayChannel::new(len), DelayChannel::new(len)],
             tail_remaining: 0,
             ping_pong: false,
@@ -181,6 +183,11 @@ impl PluginInstance for DelayInstance {
         for event in ctx.parameter_events {
             self.set_parameter(event.parameter_id, event.value);
         }
+        if self.snap_next_time {
+            self.time_smooth
+                .snap((self.time_seconds * self.sample_rate) as f32);
+            self.snap_next_time = false;
+        }
         self.extra.events(ctx.parameter_events);
         let frames = ctx.frames;
         let feedback = self.feedback as f32;
@@ -224,12 +231,9 @@ impl PluginInstance for DelayInstance {
             let duck = 1. / (1. + self.ducking * self.detector * 12.);
 
             for (ch, channel) in self.channels.iter_mut().enumerate() {
-                // f64 read cursor preserves sub-sample fractional precision at long delays.
                 let read = channel.pos as f64 - delays[ch] + len as f64;
-                let i0 = read as usize % len;
-                let i1 = (i0 + 1) % len;
-                let frac = read.fract() as f32;
-                wet[ch] = channel.line[i0] * (1.0 - frac) + channel.line[i1] * frac;
+                let (i0, frac) = (read as usize % len, read.fract() as f32);
+                wet[ch] = channel.line[i0] * (1.0 - frac) + channel.line[(i0 + 1) % len] * frac;
                 channel.filter_state = flush_denormal(
                     channel.filter_state + (wet[ch] - channel.filter_state) * filter_coeff,
                 );
@@ -243,7 +247,6 @@ impl PluginInstance for DelayInstance {
                 };
                 if sat > 0.0 {
                     let drive = 1.0 + sat * 3.0;
-                    // Normalize by `drive` (not `drive.tanh()`) so small-signal loop gain stays <= 1.
                     let shaped = (fb_sig * drive).tanh() / drive;
                     fb_sig = fb_sig * (1.0 - sat) + shaped * sat;
                 }
@@ -282,16 +285,15 @@ impl PluginInstance for DelayInstance {
         }
         self.time_smooth
             .snap((self.time_seconds * self.sample_rate) as f32);
+        self.snap_next_time = true;
         self.extra.reset();
         self.mod_phase = 0.;
         self.tail_remaining = 0;
         self.detector = 0.;
     }
-
     fn tail_frames(&self) -> u64 {
         self.tail_remaining
     }
-
     fn latency_frames(&self) -> u64 {
         0
     }

@@ -9,6 +9,7 @@ pub const STRIP_WIDTH: f32 = 100.;
 pub struct EffectSlot {
     pub instance: Option<String>,
     pub name: String,
+    pub visualizer: bool,
     pub bypass: bool,
     pub mix: f64,
     /// Lanes automating this insert's host mix (typed instance or `insert.N.mix` path).
@@ -64,6 +65,7 @@ fn build(project: &ViewProject) -> Vec<Strip> {
                     &e.plugin_id,
                     &e.plugin_version,
                 ),
+                visualizer: oxitone_mixer::is_visualizer_plugin(&e.plugin_id),
                 bypass: e.bypass.unwrap_or(false),
                 mix: e.mix.unwrap_or(1.),
             })

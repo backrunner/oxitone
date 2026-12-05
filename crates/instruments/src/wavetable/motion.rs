@@ -72,8 +72,13 @@ pub fn parameters() -> Vec<ParameterSpec> {
 }
 
 /// Bipolar source shape shared with the native UI's source-curve display.
+#[inline(always)]
 pub fn lfo_value(shape: usize, phase: f64) -> f64 {
-    let u = phase.rem_euclid(1.);
+    let u = if (0.0..1.0).contains(&phase) {
+        phase
+    } else {
+        phase.rem_euclid(1.)
+    };
     match shape {
         1 => 1. - 4. * (u - 0.5).abs(),
         2 => 1. - 2. * u,
@@ -84,7 +89,7 @@ pub fn lfo_value(shape: usize, phase: f64) -> f64 {
                 -1.
             }
         }
-        _ => (std::f64::consts::TAU * u).sin(),
+        _ => f64::from(crate::additive::spectrum::fast_sin_unit(u)),
     }
 }
 

@@ -1,6 +1,7 @@
 //! Versioned control messages, intentionally separate from the block processor.
 use crate::engine::{invalid, Engine};
 use oxitone_core::{
+    pcg32::{hash64, Hash64Part},
     wire::{ProjectSnapshot, SampleFormat},
     Beat, OxitoneError,
 };
@@ -208,12 +209,19 @@ impl Engine {
             .as_ref()
             .ok_or_else(|| invalid("compile a project first"))?;
         let mut graph = self.build(snapshot, frames as f64 / snapshot.sample_rate as f64)?;
+        let dither_seed = dither.then(|| {
+            hash64(&[
+                Hash64Part::Int(snapshot.seed),
+                Hash64Part::Str("oxitone.render.dither".into()),
+                Hash64Part::Int(0),
+            ])
+        });
         let mut writer = WavWriter::from_writer(
             Cursor::new(Vec::new()),
             Path::new("memory.wav"),
             snapshot.sample_rate,
             depth,
-            dither.then_some(snapshot.seed),
+            dither_seed,
             graph.block_size(),
         )?;
         let mut left = vec![0.0; graph.block_size()];

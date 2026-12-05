@@ -84,22 +84,36 @@ impl RenderGraph {
                     }
                 }
             }
+            if let Some(step_frame) = self.plan.tempo.next_step_frame_after(cur) {
+                if step_frame < cur + count as u64 {
+                    count = (step_frame - cur) as usize;
+                }
+            }
             if let Some(event) = self.param_queue.iter().find(|e| e.frame > cur) {
                 count = count.min(event.frame.saturating_sub(cur).min(count as u64) as usize);
             }
-            if !self.rt_bindings.is_empty() {
-                let mut previous = self.plan.tempo.frame_to_beat_f64(cur);
-                for n in 1..count {
-                    let beat = self.plan.tempo.frame_to_beat_f64(cur + n as u64);
-                    if self
-                        .rt_bindings
-                        .iter()
-                        .any(|b| crate::bindings::binding_due_between(self, b, previous, beat))
-                    {
-                        count = n;
-                        break;
+            if !self.rt_bindings.is_empty() && count > 1 {
+                if self.has_audio_rate_binding {
+                    count = 1;
+                } else {
+                    let start_beat = self.plan.tempo.frame_to_beat_f64(cur);
+                    let end_beat = self.plan.tempo.frame_to_beat_f64(cur + count as u64 - 1);
+                    let maybe_edge = self.rt_bindings.iter().any(|b| {
+                        crate::bindings::binding_due_in_range(self, b, start_beat, end_beat)
+                    });
+                    if maybe_edge {
+                        let mut previous = start_beat;
+                        for n in 1..count {
+                            let beat = self.plan.tempo.frame_to_beat_f64(cur + n as u64);
+                            if self.rt_bindings.iter().any(|b| {
+                                crate::bindings::binding_due_between(self, b, previous, beat)
+                            }) {
+                                count = n;
+                                break;
+                            }
+                            previous = beat;
+                        }
                     }
-                    previous = beat;
                 }
             }
             self.process_segment::<E>(

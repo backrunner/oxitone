@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use oxitone_core::beat::Beat;
 use oxitone_core::error::{codes, OxitoneError};
-use oxitone_core::wire::{SampleClipSpec, SampleRef, TempoSync};
+use oxitone_core::wire::{FadeSpec, ResampleQuality, SampleClipSpec, SampleRef, TempoSync};
 use oxitone_samples::PreparedSample;
 use oxitone_transport::tempo::CompiledTempoMap;
 use oxitone_transport::TrackClock;
@@ -41,42 +41,94 @@ pub struct SampleClipPlan {
     pub end_frame: u64,
     /// Declared or tempo-derived musical length of the prepared content.
     pub content_beats: f64,
+    /// Beat length mapped to one full traversal of `sample.frames()` under `Stretch`/`Repitch`.
+    pub unit_beats: f64,
     pub gain: f32,
     pub pan: f32,
     pub rate: f64,
+    pub initial_tone: f32,
     pub tempo_sync: TempoSync,
     /// Static local Track BPM; beat fields remain in that Track's domain.
     pub track_tempo: Option<f64>,
     pub loop_region: Option<ClipLoop>,
+    pub crossfade: Option<FadeSpec>,
+    pub resample_quality: ResampleQuality,
     pub enabled: bool,
 }
 
-/// Clip beat length: explicit `durationBeats`, otherwise the content length
-/// (`musicalLengthBeats`, or content seconds converted at the clip's BPM).
-pub(crate) fn resolve_duration(
+fn resolve_clip_duration_from_parts(
     clip: &SampleClipSpec,
-    sample: &SampleRef,
+    content_frames: u64,
+    sample_rate: u32,
+    musical: Option<Beat>,
     clock: TrackClock<'_>,
 ) -> f64 {
     if let Some(duration) = clip.duration_beats {
         return duration.to_f64();
     }
-    content_beats_fallback(
-        sample.musical_length_beats,
-        sample
-            .edits
-            .as_ref()
-            .and_then(|e| e.end_frame)
-            .unwrap_or(sample.frames)
-            .saturating_sub(
-                sample
-                    .edits
-                    .as_ref()
-                    .and_then(|e| e.start_frame)
-                    .unwrap_or(0),
-            ),
+    let content_beats =
+        content_beats_fallback(musical, content_frames, sample_rate, clip.start_beat, clock);
+    let tempo_sync = clip.tempo_sync.unwrap_or(TempoSync::Off);
+    let rate = if tempo_sync == TempoSync::Off {
+        clip.rate.unwrap_or(1.0).max(1e-9)
+    } else {
+        1.0
+    };
+    let base_beats = if tempo_sync == TempoSync::Off && musical.is_none() {
+        let seconds = content_frames as f64 / (f64::from(sample_rate.max(1)) * rate);
+        clock.duration_beats(clip.start_beat, seconds)
+    } else {
+        content_beats / rate
+    };
+    let Some(loop_spec) = &clip.loop_spec else {
+        return base_beats;
+    };
+    let loop_start = loop_spec.start_beat.unwrap_or(Beat::ZERO).to_f64();
+    let loop_len = loop_spec.length_beats.to_f64();
+    let tail = (content_beats - (loop_start + loop_len)).max(0.0);
+    if let Some(count) = loop_spec.count {
+        let played = loop_start + loop_len * f64::from(count) + tail;
+        if tempo_sync == TempoSync::Off {
+            base_beats * (played / content_beats.max(1e-9))
+        } else {
+            played
+        }
+    } else if let Some(last) = loop_spec.last_beat {
+        let until_rel = (last.to_f64() - clip.start_beat.to_f64()).max(0.0);
+        if until_rel > 0.0 {
+            until_rel + tail / rate
+        } else {
+            base_beats
+        }
+    } else {
+        base_beats
+    }
+}
+
+/// Clip beat length: explicit `durationBeats`, otherwise derived from content,
+/// `Off` rate, and optional `loop` count / `lastBeat`.
+pub(crate) fn resolve_duration(
+    clip: &SampleClipSpec,
+    sample: &SampleRef,
+    clock: TrackClock<'_>,
+) -> f64 {
+    let trimmed_frames = sample
+        .edits
+        .as_ref()
+        .and_then(|e| e.end_frame)
+        .unwrap_or(sample.frames)
+        .saturating_sub(
+            sample
+                .edits
+                .as_ref()
+                .and_then(|e| e.start_frame)
+                .unwrap_or(0),
+        );
+    resolve_clip_duration_from_parts(
+        clip,
+        trimmed_frames,
         sample.sample_rate,
-        clip.start_beat,
+        sample.musical_length_beats,
         clock,
     )
 }
@@ -97,27 +149,26 @@ fn content_beats_fallback(
     clock.duration_beats(start_beat, seconds)
 }
 
-/// WSOLA output/input duration ratio at `bpm` for this clip
-/// (03-audio-runtime-spec.md §tempoSync stretch): the clip's beat span is
-/// fixed on the baked timeline, so the instantaneous ratio tracks
-/// `1 / bpm(t)` to keep content beats mapped linearly onto clip beats.
+/// WSOLA output/input duration ratio at `bpm` for this clip.
 pub(crate) fn stretch_ratio(
-    clip_beats: f64,
+    unit_beats: f64,
     content_frames: u64,
     sample_rate: u32,
     bpm: f64,
 ) -> f64 {
-    clip_beats * 60.0 * f64::from(sample_rate) / (content_frames as f64 * bpm)
+    unit_beats * 60.0 * f64::from(sample_rate) / (content_frames as f64 * bpm)
 }
 
 /// Resolve `clip` into a playback plan. Stretch clips validate the ratio
 /// range over the clip's BPM span (`SampleStretchRange`).
 pub(crate) fn plan_sample_clip(
     clip: &SampleClipSpec,
+    sample_ref: &SampleRef,
     sample: Arc<PreparedSample>,
     channels: Vec<usize>,
     tempo: &CompiledTempoMap,
     track_tempo: Option<f64>,
+    resample_quality: ResampleQuality,
 ) -> Result<SampleClipPlan, OxitoneError> {
     let clock = TrackClock::new(tempo, track_tempo)?;
     let path = |field: &str| format!("$.sampleClips[{}].{field}", clip.id);
@@ -143,9 +194,19 @@ pub(crate) fn plan_sample_clip(
         clip.start_beat,
         clock,
     );
-    let duration = clip
-        .duration_beats
-        .unwrap_or(Beat::from_f64(content_beats)?);
+    let resolved = resolve_clip_duration_from_parts(
+        clip,
+        content_frames,
+        sample.sample_rate,
+        sample.musical_length_beats,
+        clock,
+    );
+    let duration = clip.duration_beats.unwrap_or(Beat::from_f64(resolved)?);
+    let unit_beats = if clip.loop_spec.is_some() {
+        content_beats
+    } else {
+        duration.to_f64()
+    };
     let start_frame = clock.frame(clip.start_beat);
     let end_beat = clip.start_beat.checked_add(duration)?;
     let end_frame = clock.frame(end_beat);
@@ -159,21 +220,8 @@ pub(crate) fn plan_sample_clip(
             ));
         }
         let (lo, hi) = clock.bpm_range(clip.start_beat, end_beat);
-        let min_ratio = stretch_ratio(
-            duration.to_f64(),
-            content_frames,
-            sample.sample_rate,
-            hi.max(1e-9),
-        );
-        let max_ratio = stretch_ratio(
-            duration.to_f64(),
-            content_frames,
-            sample.sample_rate,
-            lo.max(1e-9),
-        );
-        // Bounds mirror `oxitone_dsp::wsola::{MIN_RATIO, MAX_RATIO}`; the
-        // graph crate must not depend on oxitone-dsp (it sits below
-        // instruments/mixer), so the 0.25..=4 contract is restated here.
+        let min_ratio = stretch_ratio(unit_beats, content_frames, sample.sample_rate, hi.max(1e-9));
+        let max_ratio = stretch_ratio(unit_beats, content_frames, sample.sample_rate, lo.max(1e-9));
         if min_ratio < 0.25 || max_ratio > 4.0 {
             return Err(OxitoneError::with_path(
                 codes::SAMPLE_STRETCH_RANGE,
@@ -189,11 +237,6 @@ pub(crate) fn plan_sample_clip(
         Some(loop_spec) => {
             let loop_start = loop_spec.start_beat.unwrap_or(Beat::ZERO).to_f64();
             let loop_len = loop_spec.length_beats.to_f64();
-            // Loop beats are *content* beats (musicalLengthBeats or the
-            // tempo-derived fallback): for stretch/repitch content beats
-            // equal the clip duration, so this matches the clip's content
-            // map; for `off` it matches the sample's own musical scale.
-            // Bounds clamp to the content.
             let content_scale = content_beats.max(1e-9);
             let to_content = |beat_offset: f64| -> u64 {
                 ((beat_offset / content_scale) * content_frames as f64)
@@ -202,10 +245,14 @@ pub(crate) fn plan_sample_clip(
             };
             let start = to_content(loop_start);
             let end = to_content(loop_start + loop_len).max(start);
+            let off_scale = if tempo_sync == TempoSync::Off {
+                1.0 / clip.rate.unwrap_or(1.0).max(1e-9)
+            } else {
+                1.0
+            };
             let until_beat = match (loop_spec.count, loop_spec.last_beat) {
                 (Some(count), None) => {
-                    // Content-beat offsets scaled into the clip's beat span.
-                    let scale = duration.to_f64().max(1e-9) / content_scale;
+                    let scale = (unit_beats.max(1e-9) / content_scale) * off_scale;
                     clip.start_beat.to_f64() + (loop_start + loop_len * f64::from(count)) * scale
                 }
                 (None, Some(last)) => last.to_f64(),
@@ -236,12 +283,20 @@ pub(crate) fn plan_sample_clip(
         start_frame,
         end_frame,
         content_beats,
+        unit_beats,
         gain: clip.gain.unwrap_or(1.0) as f32,
         pan: clip.pan.unwrap_or(0.0) as f32,
         rate: clip.rate.unwrap_or(1.0),
+        initial_tone: sample_ref
+            .edits
+            .as_ref()
+            .and_then(|e| e.tone)
+            .unwrap_or(0.0) as f32,
         tempo_sync,
         track_tempo,
         loop_region,
+        crossfade: sample_ref.edits.as_ref().and_then(|e| e.crossfade.clone()),
+        resample_quality,
         enabled: clip.enabled != Some(false),
     })
 }

@@ -45,7 +45,7 @@ fn decode_detected(bytes: &[u8], path: &Path) -> Result<DecodedSample, OxitoneEr
     let format = detect_format(bytes, path).ok_or_else(|| {
         OxitoneError::new(
             codes::SAMPLE_FORMAT_UNSUPPORTED,
-            "unrecognized sample container (WAV/AIFF/FLAC/MP3/MP4/M4A required)",
+            "unrecognized sample container (WAV/AIFF/FLAC/MP3/MP4/M4A/AAC/Ogg required)",
         )
     })?;
     let decoded = decode_bytes(bytes, format).map_err(|error| {
@@ -119,6 +119,8 @@ fn detect_format(bytes: &[u8], path: &Path) -> Option<SampleFormat> {
         } else {
             SampleFormat::Mp4
         })
+    } else if bytes.len() >= 4 && bytes[0] == 0xff && (bytes[1] & 0xf6) == 0xf0 {
+        Some(SampleFormat::Aac)
     } else if bytes.starts_with(b"ID3")
         || (bytes.len() >= 2 && bytes[0] == 0xff && bytes[1] & 0xe0 == 0xe0)
     {

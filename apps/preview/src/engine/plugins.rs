@@ -15,7 +15,7 @@ use oxitone_render::{
 use std::sync::Arc;
 
 #[derive(Default)]
-pub(super) struct LoadedPlugins {
+pub(crate) struct LoadedPlugins {
     native: Vec<Arc<CPlugin>>,
     #[cfg(target_os = "macos")]
     vst3: Vec<Arc<oxitone_render::vst3::Vst3Plugin>>,

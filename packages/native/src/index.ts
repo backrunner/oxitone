@@ -258,6 +258,21 @@ export function renderWav(
 }
 
 /**
+ * Offline multi-format audio export (`wav`, `flac`, `mp3`, `ogg`, `m4a`, `aac`)
+ * with single-pass rendering and optional stems.
+ */
+export function renderAudio(
+  engine: EngineHandle,
+  snapshot: ProjectSnapshot | string,
+  options: RenderOptions,
+): RenderReport {
+  const validated = parseRequest(renderOptionsSchema, options, "render.options");
+  const json = encodeRequestSnapshot(snapshot);
+  const report = call((binding) => binding.renderAudio(engine.id, json, JSON.stringify(validated)));
+  return renderReportSchema.parse(JSON.parse(report));
+}
+
+/**
  * Advance the engine transport. The first `play` starts realtime output on
  * the configured CoreAudio device (engine options select device/rate/latency
  * policy); commands take effect at the ring horizon. Before the first

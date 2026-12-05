@@ -45,6 +45,17 @@ export class AutomationClip {
     this.project.assertMutable();
     if (!Number.isFinite(value) || value <= 0)
       throw new OxitoneError(ErrorCode.InvalidProject, "Automation clip duration must be positive");
+    const track = this.project.tracks.find((t) => t.id === this.spec.trackId);
+    if (track) {
+      this.project.assertTempoClipNoOverlap({
+        laneId: this.spec.laneId,
+        exclude: this,
+        track,
+        startBeat: this.startBeat,
+        durationBeats: value,
+        enabled: this.enabled,
+      });
+    }
     this.spec.durationBeats = beatToWire(value);
     this.project.touch();
   }
@@ -53,6 +64,19 @@ export class AutomationClip {
   }
   set enabled(value: boolean) {
     this.project.assertMutable();
+    if (value) {
+      const track = this.project.tracks.find((t) => t.id === this.spec.trackId);
+      if (track) {
+        this.project.assertTempoClipNoOverlap({
+          laneId: this.spec.laneId,
+          exclude: this,
+          track,
+          startBeat: this.startBeat,
+          durationBeats: this.durationBeats,
+          enabled: true,
+        });
+      }
+    }
     this.spec.enabled = value;
     this.project.touch();
   }
@@ -66,6 +90,14 @@ export class AutomationClip {
     ) {
       throw new OxitoneError(ErrorCode.InvalidProject, "invalid automation placement");
     }
+    this.project.assertTempoClipNoOverlap({
+      laneId: this.spec.laneId,
+      exclude: this,
+      track,
+      startBeat,
+      durationBeats: this.durationBeats,
+      enabled: this.enabled,
+    });
     this.spec.trackId = track.id;
     this.spec.startBeat = beatToWire(startBeat);
     this.project.touch();

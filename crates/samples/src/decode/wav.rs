@@ -20,6 +20,7 @@ struct Fmt {
     channels: usize,
     sample_rate: u32,
     bits: u16,
+    valid_bits: u16,
 }
 
 fn le_u16(b: &[u8]) -> u16 {
@@ -41,6 +42,7 @@ fn parse_fmt(body: &[u8]) -> Result<Fmt, OxitoneError> {
     let channels = le_u16(&body[2..4]) as usize;
     let sample_rate = le_u32(&body[4..8]);
     let bits = le_u16(&body[14..16]);
+    let mut valid_bits = bits;
     if channels == 0 || sample_rate == 0 {
         return Err(asset_err(
             codes::ASSET_UNAVAILABLE,
@@ -54,7 +56,7 @@ fn parse_fmt(body: &[u8]) -> Result<Fmt, OxitoneError> {
                 "truncated WAVE_FORMAT_EXTENSIBLE fmt chunk",
             ));
         }
-        let valid_bits = le_u16(&body[18..20]);
+        valid_bits = le_u16(&body[18..20]);
         if valid_bits == 0 || valid_bits > bits {
             return Err(unsupported("invalid WAV valid-bit count"));
         }
@@ -67,7 +69,7 @@ fn parse_fmt(body: &[u8]) -> Result<Fmt, OxitoneError> {
         tag = le_u16(&sub[0..2]);
     }
     match tag {
-        TAG_PCM if matches!(bits, 8 | 16 | 24 | 32) => {}
+        TAG_PCM if matches!(bits, 8 | 12 | 16 | 20 | 24 | 32) => {}
         TAG_FLOAT if matches!(bits, 32 | 64) => {}
         TAG_PCM | TAG_FLOAT => {
             return Err(unsupported(format!(
@@ -85,6 +87,7 @@ fn parse_fmt(body: &[u8]) -> Result<Fmt, OxitoneError> {
         channels,
         sample_rate,
         bits,
+        valid_bits,
     })
 }
 
@@ -114,18 +117,18 @@ fn parse_smpl(body: &[u8], frames: u64) -> Option<LoopPoints> {
     None
 }
 
-fn decode_samples(fmt: &Fmt, data: &[u8]) -> Vec<Vec<f32>> {
-    let bytes_per = (fmt.bits / 8) as usize;
+fn decode_samples(fmt: &Fmt, data: &[u8]) -> Result<Vec<Vec<f32>>, OxitoneError> {
+    let bytes_per = fmt.bits.div_ceil(8) as usize;
     let frames = data.len() / (bytes_per * fmt.channels);
     let mut out = vec![vec![0.0f32; frames]; fmt.channels];
     for frame in 0..frames {
         for (ch, plane) in out.iter_mut().enumerate() {
             let base = (frame * fmt.channels + ch) * bytes_per;
             let b = &data[base..base + bytes_per];
-            plane[frame] = match (fmt.tag, fmt.bits) {
+            let sample = match (fmt.tag, fmt.bits) {
                 (TAG_PCM, 8) => (b[0] as i32 - 128) as f32 / 128.0,
-                (TAG_PCM, 16) => i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0,
-                (TAG_PCM, 24) => {
+                (TAG_PCM, 12 | 16) => i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0,
+                (TAG_PCM, 20 | 24) => {
                     let v = i32::from_le_bytes([
                         b[0],
                         b[1],
@@ -143,9 +146,13 @@ fn decode_samples(fmt: &Fmt, data: &[u8]) -> Vec<Vec<f32>> {
                 }
                 _ => unreachable!("fmt validated in parse_fmt"),
             };
+            if !sample.is_finite() {
+                return Err(unsupported("WAV contains non-finite float samples"));
+            }
+            plane[frame] = sample;
         }
     }
-    out
+    Ok(out)
 }
 
 pub(crate) fn decode_wav(bytes: &[u8]) -> Result<DecodedSample, OxitoneError> {
@@ -181,7 +188,7 @@ pub(crate) fn decode_wav(bytes: &[u8]) -> Result<DecodedSample, OxitoneError> {
         fmt.ok_or_else(|| asset_err(codes::ASSET_UNAVAILABLE, "WAV file without fmt chunk"))?;
     let data =
         data.ok_or_else(|| asset_err(codes::ASSET_UNAVAILABLE, "WAV file without data chunk"))?;
-    let channels = decode_samples(&fmt, data);
+    let channels = decode_samples(&fmt, data)?;
     let frames = channels[0].len() as u64;
     Ok(DecodedSample {
         channels,
@@ -192,7 +199,7 @@ pub(crate) fn decode_wav(bytes: &[u8]) -> Result<DecodedSample, OxitoneError> {
             format: oxitone_core::wire::SampleFormat::Wav,
             source_sample_rate: fmt.sample_rate,
             source_channels: fmt.channels as u8,
-            source_bit_depth: Some(fmt.bits as u8),
+            source_bit_depth: Some(fmt.valid_bits as u8),
             channel_layout_action: ChannelLayoutAction::Kept,
             decoder: None,
         },

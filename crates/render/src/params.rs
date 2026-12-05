@@ -83,35 +83,32 @@ fn resolve_channel(
 fn resolve_mixer(
     view: &dyn ParamGraphView,
     entity_id: &str,
+    bus_index: usize,
     parameter_id: &str,
 ) -> Result<(RtTarget, ParameterSpec), OxitoneError> {
     if let Some(destination) = parse_send_ratio_parameter(parameter_id) {
-        let route = (entity_id.to_string(), destination.to_string());
-        if !view.has_send_route(&route) {
+        let Some((bus, send)) = view.mixer_send_index(entity_id, destination) else {
             return Err(target_invalid(format!(
                 "no send from {entity_id:?} to {destination:?}"
             )));
-        }
+        };
         return Ok((
-            RtTarget::MixerSendRatio {
-                bus: entity_id.to_string(),
-                destination: destination.to_string(),
-            },
+            RtTarget::MixerSendRatio { bus, send },
             send_ratio_parameter(destination),
         ));
     }
     if let Some(spec) = find_parameter(BuiltinEntityKind::MixerChannel, parameter_id) {
         let target = match parameter_id {
-            "level" => RtTarget::MixerLevel(entity_id.to_string()),
-            "balance" => RtTarget::MixerBalance(entity_id.to_string()),
-            "mute" => RtTarget::MixerMute(entity_id.to_string()),
+            "level" => RtTarget::MixerLevel(bus_index),
+            "balance" => RtTarget::MixerBalance(bus_index),
+            "mute" => RtTarget::MixerMute(bus_index),
             "masterSendRatio" => {
                 if entity_id == MASTER_MIXER_CHANNEL_ID {
                     return Err(target_invalid(
                         "masterSendRatio does not apply to the Master bus",
                     ));
                 }
-                RtTarget::MixerMasterSendRatio(entity_id.to_string())
+                RtTarget::MixerMasterSendRatio(bus_index)
             }
             other => {
                 return Err(target_invalid(format!(
@@ -158,8 +155,8 @@ fn resolve_target(
     if let Some(channel) = view.channel_index(entity_id) {
         return resolve_channel(view, channel, parameter_id);
     }
-    if view.has_mixer_bus(entity_id) {
-        return resolve_mixer(view, entity_id, parameter_id);
+    if let Some(bus_index) = view.mixer_bus_index(entity_id) {
+        return resolve_mixer(view, entity_id, bus_index, parameter_id);
     }
     if let Some(clip) = view.clip_index(entity_id) {
         return resolve_clip(clip, parameter_id);

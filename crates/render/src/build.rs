@@ -75,6 +75,9 @@ impl RenderGraph {
             },
         )?;
         let registry = &configured_registry;
+        if let Some(quality) = options.compile.resample_quality {
+            samples.set_resample_quality(quality);
+        }
         samples.prepare_all(snapshot, sample_rate)?;
         let compile = CompileOptions {
             respect_solo: options.respect_solo,
@@ -137,6 +140,7 @@ impl RenderGraph {
             channels.push(ChannelNode {
                 id: channel_plan.id.clone(),
                 bus_id: channel_plan.mixer_channel_id.clone(),
+                bus_index: 0,
                 output_routes: channel_plan
                     .output_routes
                     .iter()

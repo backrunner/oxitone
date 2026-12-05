@@ -1,30 +1,23 @@
 //! Tempo lane baking (03-audio-runtime-spec.md §Tempo automation 烘焙).
 //!
-//! A tempo lane replaces the static tempo map: the lane output in `[0, 1]`
-//! is log-mapped to `20..=999` BPM and baked into a piecewise-`linear`
-//! [`TempoSegment`] table on a fixed rational 1/64-beat grid, with every
-//! source discontinuity added as an extra segment boundary so jumps land on
-//! exact sample frames. The table feeds [`crate::tempo::TempoMap::compile`]
-//! directly and is the single source of tempo truth while playing.
+//! A tempo lane replaces the static tempo map: normalized output `[0, 1]`
+//! log-maps to `20..=999` BPM and bakes into a piecewise-`linear` [`TempoSegment`]
+//! table on a fixed 1/64-beat grid plus exact source/clip discontinuity boundaries.
 
 use oxitone_core::beat::Beat;
 use oxitone_core::error::{codes, OxitoneError};
-use oxitone_core::wire::{AutomationLaneSpec, AutomationSourceSpec, TempoCurve, TempoSegment};
+use oxitone_core::wire::{
+    AutomationClipSpec, AutomationLaneSpec, AutomationSourceSpec, TempoCurve, TempoSegment,
+};
 
-use super::lane_time::LaneTime;
-use super::{CompiledAutomation, EvalContext};
+use super::tempo_playlist::TempoCurveSource;
 
 /// Fixed bake grid: 1/64 beat (exact in binary floating point).
 pub const TEMPO_BAKE_GRID_BEAT: f64 = 1.0 / 64.0;
 /// Maximum number of baked tempo segments (`TempoMapComplexity`).
 pub const TEMPO_BAKE_MAX_SEGMENTS: usize = 65_536;
 
-/// Left-limit probe offset for discontinuity boundaries: the segment ending
-/// at a jump is anchored to the source's left-limit value `ε` before the
-/// boundary, so the jump itself lands on the boundary's exact frame
-/// (03-audio-runtime-spec.md §Tempo automation 烘焙: 保证跳变落在精确
-/// frame) instead of ramping across the enclosing grid span. `ε` is
-/// 1/1024 of the grid (~1/65536 beat, sub-frame at any BPM).
+/// Left-limit probe offset for discontinuity boundaries (~1/65536 beat).
 const DISCONTINUITY_EPSILON_BEAT: f64 = TEMPO_BAKE_GRID_BEAT / 1024.0;
 
 const MIN_BPM: f64 = 20.0;
@@ -33,6 +26,15 @@ const MAX_BPM: f64 = 999.0;
 /// Log-map a clamped lane output in `[0, 1]` to `20..=999` BPM.
 pub fn normalized_to_bpm(value: f64) -> f64 {
     MIN_BPM * (MAX_BPM / MIN_BPM).powf(value.clamp(0.0, 1.0))
+}
+
+/// Inverse log-mapping from BPM (`20..=999`) to `[0, 1]`.
+pub fn bpm_to_normalized(bpm: f64) -> f64 {
+    if !bpm.is_finite() {
+        return 0.0;
+    }
+    let clamped = bpm.clamp(MIN_BPM, MAX_BPM);
+    ((clamped / MIN_BPM).ln() / (MAX_BPM / MIN_BPM).ln()).clamp(0.0, 1.0)
 }
 
 /// Tempo lane sources must be transport-invariant (02-domain-spec.md):
@@ -58,9 +60,7 @@ pub fn ensure_transport_invariant(spec: &AutomationSourceSpec) -> Result<(), Oxi
     }
 }
 
-/// Find the single tempo lane bound to `project_id` (`parameterId == "tempo"`),
-/// if any. More than one tempo lane is a `TempoAutomationConflict`
-/// (02-domain-spec.md §Project 与时间轴).
+/// Find the single tempo lane bound to `project_id` (`parameterId == "tempo"`).
 pub fn find_tempo_lane<'a>(
     lanes: &'a [AutomationLaneSpec],
     project_id: &str,
@@ -79,46 +79,47 @@ pub fn find_tempo_lane<'a>(
     Ok(first)
 }
 
-/// Bake a transport-invariant tempo source into a piecewise-linear BPM table.
-///
-/// The bake covers `[0, length_beats + tail]` where the tail is
-/// `tail_seconds` converted at the BPM of the bake end. Boundaries are the
-/// 1/64-beat grid plus every source discontinuity in range; each
-/// discontinuity also contributes a left-limit probe just before it so a
-/// jump lands on the boundary's exact frame instead of ramping across the
-/// enclosing grid span. Each boundary starts a `linear` segment whose BPM
-/// is the exact mapped source value at that beat. The final segment is
-/// `step` and holds the end BPM past the bake range.
+/// Bake a global transport-invariant tempo source into a piecewise-linear BPM table.
 pub fn bake_tempo_lane(
     source: &AutomationSourceSpec,
     project_seed: u64,
     length_beats: f64,
     tail_seconds: f64,
 ) -> Result<Vec<TempoSegment>, OxitoneError> {
-    bake(source, project_seed, length_beats, tail_seconds, None)
+    let curve = TempoCurveSource::from_global(None, source, project_seed)?;
+    bake_curve_source(&curve, length_beats, tail_seconds)
 }
 
+/// Bake a global [`AutomationLaneSpec`] (with optional lane loop / `lastBeat`).
 pub fn bake_tempo_lane_spec(
     lane: &AutomationLaneSpec,
     project_seed: u64,
     length_beats: f64,
     tail_seconds: f64,
 ) -> Result<Vec<TempoSegment>, OxitoneError> {
-    bake(
-        &lane.source,
-        project_seed,
-        length_beats,
-        tail_seconds,
-        Some(lane),
-    )
+    let curve = TempoCurveSource::from_global(Some(lane), &lane.source, project_seed)?;
+    bake_curve_source(&curve, length_beats, tail_seconds)
 }
 
-fn bake(
-    source: &AutomationSourceSpec,
+/// Bake a Playlist tempo lane with FL Studio hold semantics.
+pub fn bake_playlist_tempo_lane(
+    base_map: &[TempoSegment],
+    lane: &AutomationLaneSpec,
+    active_clips: &[&AutomationClipSpec],
+    sample_rate: u32,
     project_seed: u64,
     length_beats: f64,
     tail_seconds: f64,
-    lane: Option<&AutomationLaneSpec>,
+) -> Result<Vec<TempoSegment>, OxitoneError> {
+    let curve =
+        TempoCurveSource::from_playlist(base_map, lane, active_clips, sample_rate, project_seed)?;
+    bake_curve_source(&curve, length_beats, tail_seconds)
+}
+
+pub(super) fn bake_curve_source(
+    source: &TempoCurveSource,
+    length_beats: f64,
+    tail_seconds: f64,
 ) -> Result<Vec<TempoSegment>, OxitoneError> {
     if !length_beats.is_finite() || length_beats < 0.0 {
         return Err(OxitoneError::new(
@@ -132,12 +133,8 @@ fn bake(
             format!("bake tail must be finite and >= 0, got {tail_seconds}"),
         ));
     }
-    ensure_transport_invariant(source)?;
-    let evaluator = CompiledAutomation::compile(source, project_seed)?;
-    let ctx = EvalContext::default();
-    let time = LaneTime::new(lane)?;
-    let value = |beat| evaluator.value_at(time.map(beat), &ctx);
-    let end_bpm = normalized_to_bpm(value(length_beats));
+
+    let end_bpm = source.bpm_at(length_beats);
     let end_beat = length_beats + end_bpm * tail_seconds / 60.0;
 
     let mut boundaries: Vec<f64> = Vec::new();
@@ -152,19 +149,17 @@ fn bake(
     for slot in 0..=grid_slots {
         boundaries.push(slot as f64 * TEMPO_BAKE_GRID_BEAT);
     }
-    // Discontinuities are added twice: the boundary itself (right-continuous
-    // value, the post-jump BPM) and, only when the source value materially
-    // jumps there, a left-limit probe `ε` before it, so the segment leading
-    // into the jump keeps the pre-jump value. Continuous "discontinuities"
-    // (curve control points on a sloped source) need no probe: their value
-    // delta across `ε` is proportional to the slope, not a jump.
+
     const JUMP_THRESHOLD: f64 = 1e-3;
-    let discontinuities = time.boundaries(&evaluator, end_beat, &ctx)?;
+    let discontinuities = source.boundaries(end_beat)?;
     let mut probes: Vec<f64> = Vec::new();
     for &d in &discontinuities {
         boundaries.push(d);
         let probe = d - DISCONTINUITY_EPSILON_BEAT;
-        if probe > 0.0 && (value(d) - value(probe)).abs() > JUMP_THRESHOLD {
+        if probe > 0.0
+            && (bpm_to_normalized(source.bpm_at(d)) - bpm_to_normalized(source.bpm_at(probe))).abs()
+                > JUMP_THRESHOLD
+        {
             boundaries.push(probe);
             probes.push(probe);
         }
@@ -186,20 +181,16 @@ fn bake(
 
     let mut segments = Vec::with_capacity(boundaries.len());
     let mut previous: Option<Beat> = None;
-    // Probe boundaries hold their segment at the pre-jump (left-limit) BPM
-    // so the jump itself is an exact step at the discontinuity boundary.
     let probes: std::collections::BTreeSet<u64> = probes.iter().map(|p| p.to_bits()).collect();
     for (index, boundary) in boundaries.iter().enumerate() {
         let start_beat = Beat::from_f64(*boundary)?;
         if previous == Some(start_beat) {
-            // Distinct f64 boundaries can collapse to the same rational;
-            // keep start beats strictly increasing for `TempoMap::compile`.
             continue;
         }
         previous = Some(start_beat);
         segments.push(TempoSegment {
             start_beat,
-            bpm: normalized_to_bpm(value(*boundary)),
+            bpm: source.bpm_at(*boundary),
             curve: if index + 1 < boundaries.len() {
                 if probes.contains(&boundary.to_bits()) {
                     Some(TempoCurve::Step)

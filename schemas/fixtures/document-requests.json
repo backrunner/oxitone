@@ -1170,6 +1170,26 @@
           "artifactId": "take-1"
         }
       }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/65",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "automateParameter",
+        "edit": {
+          "target": {
+            "kind": "project"
+          },
+          "scope": "project",
+          "parameter": "tempo",
+          "value": 0.45,
+          "startBeat": 0.5,
+          "durationBeats": 8.5,
+          "trackName": "Tempo"
+        }
+      }
     }
   ]
 }

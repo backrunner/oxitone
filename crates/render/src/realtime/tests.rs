@@ -207,7 +207,7 @@ fn direct_and_buffered_modes_are_sample_accurate() {
         channels,
         block,
     );
-    let mut pull = make_buffered_pull(ring, counters, callback_events, mirror);
+    let mut pull = make_buffered_pull(ring, counters, callback_events, mirror, None);
     let mut buffered_out = Vec::with_capacity(blocks * block * channels);
     // Interleave render/drain like the real threads do, so the ring
     // never fills.

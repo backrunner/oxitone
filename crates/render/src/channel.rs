@@ -19,6 +19,7 @@ pub use crate::insert::{BeatParam, InsertNode};
 pub struct ChannelNode {
     pub id: String,
     pub bus_id: String,
+    pub bus_index: usize,
     pub(crate) output_routes: Vec<crate::output_route::OutputRoute>,
     pub instrument: Box<dyn PluginInstance>,
     pub instrument_param_ids: Arc<Vec<String>>,
@@ -126,34 +127,69 @@ impl ChannelNode {
         position: &ProcessPosition,
     ) -> Result<(), OxitoneError> {
         for insert in &mut self.inserts {
-            {
-                {
-                    insert.staged.with_events(|events| {
-                        let inputs: [&[f32]; 2] = [&self.dry_l[..frames], &self.dry_r[..frames]];
-                        let mut outputs: [&mut [f32]; 2] =
-                            [&mut self.wet_l[..frames], &mut self.wet_r[..frames]];
-                        let mut ctx = ProcessContext {
-                            frames,
-                            sample_rate,
-                            inputs: &inputs,
-                            outputs: &mut outputs,
-                            note_events: &[],
-                            parameter_events: events,
-                            sidechain: None,
-                        };
-                        E::process(insert.instance.as_mut(), &mut ctx, position)
-                    })?;
+            if insert.passthrough {
+                insert.staged.with_events(|_| Ok::<(), OxitoneError>(()))?;
+                if let Some(tap) = &insert.tap {
+                    if !tap.effective_bypass(insert.bypass) {
+                        tap.capture(&self.dry_l[..frames], &self.dry_r[..frames]);
+                    }
                 }
-                insert.delayed_l[..frames].fill(0.0);
-                insert.delayed_r[..frames].fill(0.0);
-                insert.dry_delay.process_add(
-                    &self.dry_l[..frames],
-                    &self.dry_r[..frames],
-                    1.0,
-                    &mut insert.delayed_l[..frames],
-                    &mut insert.delayed_r[..frames],
-                );
-                // Preserve the plugin latency in both dry and bypass paths.
+                continue;
+            }
+            insert.staged.with_events(|events| {
+                let inputs: [&[f32]; 2] = [&self.dry_l[..frames], &self.dry_r[..frames]];
+                let mut outputs: [&mut [f32]; 2] =
+                    [&mut self.wet_l[..frames], &mut self.wet_r[..frames]];
+                let mut ctx = ProcessContext {
+                    frames,
+                    sample_rate,
+                    inputs: &inputs,
+                    outputs: &mut outputs,
+                    note_events: &[],
+                    parameter_events: events,
+                    sidechain: None,
+                };
+                E::process(insert.instance.as_mut(), &mut ctx, position)
+            })?;
+            if !insert.bypass
+                && insert.mix.is_settled()
+                && insert.mix.value() >= 1.0
+                && insert.dry_delay.delay_frames() == 0
+            {
+                std::mem::swap(&mut self.dry_l, &mut self.wet_l);
+                std::mem::swap(&mut self.dry_r, &mut self.wet_r);
+                continue;
+            }
+            insert.delayed_l[..frames].fill(0.0);
+            insert.delayed_r[..frames].fill(0.0);
+            insert.dry_delay.process_add(
+                &self.dry_l[..frames],
+                &self.dry_r[..frames],
+                1.0,
+                &mut insert.delayed_l[..frames],
+                &mut insert.delayed_r[..frames],
+            );
+            // Preserve the plugin latency in both dry and bypass paths.
+            if insert.mix.is_settled() {
+                let mix = if insert.bypass {
+                    0.0
+                } else {
+                    insert.mix.value()
+                };
+                if mix <= 0.0 {
+                    self.dry_l[..frames].copy_from_slice(&insert.delayed_l[..frames]);
+                    self.dry_r[..frames].copy_from_slice(&insert.delayed_r[..frames]);
+                } else if mix >= 1.0 {
+                    std::mem::swap(&mut self.dry_l, &mut self.wet_l);
+                    std::mem::swap(&mut self.dry_r, &mut self.wet_r);
+                } else {
+                    let dry_mix = 1.0 - mix;
+                    for n in 0..frames {
+                        self.dry_l[n] = insert.delayed_l[n] * dry_mix + self.wet_l[n] * mix;
+                        self.dry_r[n] = insert.delayed_r[n] * dry_mix + self.wet_r[n] * mix;
+                    }
+                }
+            } else {
                 for n in 0..frames {
                     let smoothed = insert.mix.next_sample();
                     let mix = if insert.bypass { 0.0 } else { smoothed };
@@ -169,31 +205,60 @@ impl ChannelNode {
         }
 
         // Fader: smoothed level, smoothed equal-power pan, mute/solo gate.
-        for n in 0..frames {
-            let level = self.level.next_sample();
-            let (gain_l, gain_r) = equal_power_gains(self.pan.next_sample());
-            let gain = if audible { level } else { 0.0 };
-            self.out_l[n] = self.dry_l[n] * gain * gain_l;
-            self.out_r[n] = self.dry_r[n] * gain * gain_r;
-            for route in &mut self.output_routes {
-                route.left[n] *= gain * gain_l;
-                route.right[n] *= gain * gain_r;
+        if self.level.is_settled() && self.pan.is_settled() {
+            let (gl, gr) = equal_power_gains(self.pan.value());
+            let gain = if audible { self.level.value() } else { 0.0 };
+            let gain_l = gain * gl;
+            let gain_r = gain * gr;
+            if gain_l == 0.0 && gain_r == 0.0 {
+                self.out_l[..frames].fill(0.0);
+                self.out_r[..frames].fill(0.0);
+                for route in &mut self.output_routes {
+                    route.left[..frames].fill(0.0);
+                    route.right[..frames].fill(0.0);
+                }
+            } else {
+                for n in 0..frames {
+                    self.out_l[n] = self.dry_l[n] * gain_l;
+                    self.out_r[n] = self.dry_r[n] * gain_r;
+                }
+                for route in &mut self.output_routes {
+                    for n in 0..frames {
+                        route.left[n] *= gain_l;
+                        route.right[n] *= gain_r;
+                    }
+                }
+            }
+        } else {
+            for n in 0..frames {
+                let level = self.level.next_sample();
+                let (gain_l, gain_r) = equal_power_gains(self.pan.next_sample());
+                let gain = if audible { level } else { 0.0 };
+                let gl = gain * gain_l;
+                let gr = gain * gain_r;
+                self.out_l[n] = self.dry_l[n] * gl;
+                self.out_r[n] = self.dry_r[n] * gr;
+                for route in &mut self.output_routes {
+                    route.left[n] *= gl;
+                    route.right[n] *= gr;
+                }
             }
         }
 
-        for slot in &mut self.delayed_l[..frames] {
-            *slot = 0.0;
+        if self.comp.delay_frames() == 0 {
+            self.delayed_l[..frames].copy_from_slice(&self.out_l[..frames]);
+            self.delayed_r[..frames].copy_from_slice(&self.out_r[..frames]);
+        } else {
+            self.delayed_l[..frames].fill(0.0);
+            self.delayed_r[..frames].fill(0.0);
+            self.comp.process_add(
+                &self.out_l[..frames],
+                &self.out_r[..frames],
+                1.0,
+                &mut self.delayed_l[..frames],
+                &mut self.delayed_r[..frames],
+            );
         }
-        for slot in &mut self.delayed_r[..frames] {
-            *slot = 0.0;
-        }
-        self.comp.process_add(
-            &self.out_l[..frames],
-            &self.out_r[..frames],
-            1.0,
-            &mut self.delayed_l[..frames],
-            &mut self.delayed_r[..frames],
-        );
         for route in &mut self.output_routes {
             route.process_delay(frames);
         }

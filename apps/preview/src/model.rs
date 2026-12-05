@@ -19,6 +19,8 @@ pub struct ViewProject {
     pub panels: crate::plugin_layout_registry::Panels,
     pub mixer_strips: OnceLock<Vec<crate::mixer_model::Strip>>,
     pub playlist: crate::playlist_cache::PlaylistCache,
+    pub export_source: crate::export_state::ExportSource,
+    pub sample_waveforms: HashMap<String, crate::sample_waveform::SampleWaveform>,
 }
 
 #[derive(Clone)]

@@ -85,11 +85,11 @@ pub fn export_midi(
     }
 }
 
-#[napi(js_name = "renderWav")]
-pub fn render_wav_command(
+fn run_render_wire(
     engine_id: String,
     snapshot_json: String,
     options_json: String,
+    audio_mode: bool,
 ) -> napi::Result<String> {
     guarded(|| {
         let snapshot = decode_project_snapshot(&snapshot_json)?;
@@ -100,10 +100,32 @@ pub fn render_wav_command(
             )
         })?;
         let wire_report = with_engine(&engine_id, |engine| {
-            engine.render_wav_wire(&snapshot, &options)
+            if audio_mode {
+                engine.render_audio_wire(&snapshot, &options)
+            } else {
+                engine.render_wav_wire(&snapshot, &options)
+            }
         })?;
         serde_json::to_string(&wire_report).map_err(|e| {
             OxitoneError::new(codes::REALTIME_FAULT, format!("report serialization: {e}"))
         })
     })
+}
+
+#[napi(js_name = "renderWav")]
+pub fn render_wav_command(
+    engine_id: String,
+    snapshot_json: String,
+    options_json: String,
+) -> napi::Result<String> {
+    run_render_wire(engine_id, snapshot_json, options_json, false)
+}
+
+#[napi(js_name = "renderAudio")]
+pub fn render_audio_command(
+    engine_id: String,
+    snapshot_json: String,
+    options_json: String,
+) -> napi::Result<String> {
+    run_render_wire(engine_id, snapshot_json, options_json, true)
 }

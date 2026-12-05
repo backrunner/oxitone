@@ -14,6 +14,20 @@ pub(super) fn process<E: Execution>(
 ) -> Result<(), OxitoneError> {
     let mut in_sum = true;
     for slot in &mut bus.inserts {
+        if slot.passthrough {
+            slot.pending.with_events(|_| Ok(()))?;
+            if let Some(tap) = &slot.tap {
+                if !tap.effective_bypass(slot.bypass) {
+                    let (in_l, in_r) = if in_sum {
+                        (&bus.sum_l[..frames], &bus.sum_r[..frames])
+                    } else {
+                        (&bus.work_l[..frames], &bus.work_r[..frames])
+                    };
+                    tap.capture(in_l, in_r);
+                }
+            }
+            continue;
+        }
         let (input_l, input_r, output_l, output_r) = if in_sum {
             (&bus.sum_l, &bus.sum_r, &mut bus.work_l, &mut bus.work_r)
         } else {
@@ -46,6 +60,17 @@ pub(super) fn process<E: Execution>(
         for route in &mut slot.outputs {
             route.capture(slot.instance.as_ref(), frames)?;
         }
+        if !slot.bypass
+            && slot.mix.is_settled()
+            && slot.mix.value() >= 1.0
+            && slot.dry_delay.delay_frames() == 0
+            && slot.outputs.is_empty()
+        {
+            // Full-wet, zero-latency fast path: `output_l`/`output_r` already
+            // hold the wet signal and no dry delay state needs updating.
+            in_sum = !in_sum;
+            continue;
+        }
         slot.dry_l[..frames].fill(0.);
         slot.dry_r[..frames].fill(0.);
         slot.dry_delay.process_add(
@@ -55,22 +80,36 @@ pub(super) fn process<E: Execution>(
             &mut slot.dry_l[..frames],
             &mut slot.dry_r[..frames],
         );
-        for n in 0..frames {
-            let smoothed = slot.mix.next_sample();
-            let mix = if slot.bypass { 0. } else { smoothed };
+        if slot.mix.is_settled() && slot.outputs.is_empty() {
+            let mix = if slot.bypass { 0. } else { slot.mix.value() };
             if mix <= 0. {
-                output_l[n] = slot.dry_l[n];
-                output_r[n] = slot.dry_r[n];
-                for route in &mut slot.outputs {
-                    route.wet[0][n] = 0.;
-                    route.wet[1][n] = 0.;
+                output_l[..frames].copy_from_slice(&slot.dry_l[..frames]);
+                output_r[..frames].copy_from_slice(&slot.dry_r[..frames]);
+            } else if mix < 1.0 {
+                let dry_mix = 1. - mix;
+                for n in 0..frames {
+                    output_l[n] = output_l[n] * mix + slot.dry_l[n] * dry_mix;
+                    output_r[n] = output_r[n] * mix + slot.dry_r[n] * dry_mix;
                 }
-            } else {
-                output_l[n] = output_l[n] * mix + slot.dry_l[n] * (1. - mix);
-                output_r[n] = output_r[n] * mix + slot.dry_r[n] * (1. - mix);
-                for route in &mut slot.outputs {
-                    route.wet[0][n] *= mix;
-                    route.wet[1][n] *= mix;
+            }
+        } else {
+            for n in 0..frames {
+                let smoothed = slot.mix.next_sample();
+                let mix = if slot.bypass { 0. } else { smoothed };
+                if mix <= 0. {
+                    output_l[n] = slot.dry_l[n];
+                    output_r[n] = slot.dry_r[n];
+                    for route in &mut slot.outputs {
+                        route.wet[0][n] = 0.;
+                        route.wet[1][n] = 0.;
+                    }
+                } else {
+                    output_l[n] = output_l[n] * mix + slot.dry_l[n] * (1. - mix);
+                    output_r[n] = output_r[n] * mix + slot.dry_r[n] * (1. - mix);
+                    for route in &mut slot.outputs {
+                        route.wet[0][n] *= mix;
+                        route.wet[1][n] *= mix;
+                    }
                 }
             }
         }

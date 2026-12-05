@@ -8,6 +8,7 @@ license.workspace = true
 semver = "1"
 sha2.workspace = true
 crossbeam-queue = "0.3"
+flacenc = "0.5.1"
 oxitone-core = { path = "../core" }
 oxitone-transport = { path = "../transport" }
 oxitone-graph = { path = "../graph" }
@@ -20,7 +21,9 @@ serde_json.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 libloading = "0.8"
+mp3lame-encoder = "0.3.0"
 oxitone-io-macos = { path = "../io-macos" }
+vorbis_rs = { version = "0.5", default-features = false }
 
 [dev-dependencies]
 sha2.workspace = true

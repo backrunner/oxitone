@@ -7,7 +7,7 @@ use oxitone_core::wire::{self, check_snapshot_version, ProjectSnapshot, RenderPo
 use oxitone_core::{codes, OxitoneError};
 use oxitone_render::midi::{export_midi, MidiExportError, MidiExportOptions, MidiExportResult};
 use oxitone_render::{
-    render_wav, BitDepth, DitherMode, RenderOptions, RenderPoint, RenderReport, SampleStore,
+    render_audio, BitDepth, DitherMode, RenderOptions, RenderPoint, RenderReport, SampleStore,
     StemMode,
 };
 
@@ -98,8 +98,8 @@ fn write_file_atomic(path: &str, bytes: &[u8]) -> Result<(), OxitoneError> {
 }
 
 impl Engine {
-    /// Render `snapshot` offline to WAV using this engine's registered plugins and parameter events.
-    pub fn render_wav(
+    /// Render `snapshot` offline using this engine's registered plugins and parameter events.
+    pub fn render_audio(
         &self,
         snapshot: &ProjectSnapshot,
         options: &RenderOptions,
@@ -120,7 +120,26 @@ impl Engine {
             resolved.parameter_events = self.parameter_events.clone();
         }
         let store = SampleStore::new(asset_base_dir.map(Path::to_path_buf));
-        render_wav(snapshot, &self.plugins, &store, &resolved)
+        render_audio(snapshot, &self.plugins, &store, &resolved)
+    }
+
+    /// Render a [`LoadedProject`] offline using its verified `asset_base_dir`.
+    pub fn render_audio_for_project(
+        &self,
+        project: &LoadedProject,
+        options: &RenderOptions,
+    ) -> Result<RenderReport, OxitoneError> {
+        self.render_audio(&project.snapshot, options, Some(&project.asset_base_dir))
+    }
+
+    /// Render `snapshot` offline to WAV (or configured audio formats).
+    pub fn render_wav(
+        &self,
+        snapshot: &ProjectSnapshot,
+        options: &RenderOptions,
+        asset_base_dir: Option<&Path>,
+    ) -> Result<RenderReport, OxitoneError> {
+        self.render_audio(snapshot, options, asset_base_dir)
     }
 
     /// Render a [`LoadedProject`] offline to WAV using its verified `asset_base_dir`.
@@ -129,11 +148,11 @@ impl Engine {
         project: &LoadedProject,
         options: &RenderOptions,
     ) -> Result<RenderReport, OxitoneError> {
-        self.render_wav(&project.snapshot, options, Some(&project.asset_base_dir))
+        self.render_audio_for_project(project, options)
     }
 
-    /// Wire-typed WAV render helper shared with N-API.
-    pub fn render_wav_wire(
+    /// Wire-typed multi-format render helper shared with N-API.
+    pub fn render_audio_wire(
         &self,
         snapshot: &ProjectSnapshot,
         options: &wire::RenderOptions,
@@ -161,15 +180,23 @@ impl Engine {
             Some(wire::StemMode::None) | None => StemMode::None,
         };
         render_options.include_metronome = options.include_metronome.unwrap_or(false);
+        render_options.format = options.format;
+        render_options.formats = options.formats.clone().unwrap_or_default();
+        render_options.bitrate_kbps = options.bitrate_kbps;
+        render_options.quality = options.quality;
+        render_options.compression_level = options.compression_level;
+        render_options.resample_quality = options.resample_quality;
 
         let asset_base = options.asset_base_dir.as_deref().map(Path::new);
-        let report = self.render_wav(snapshot, &render_options, asset_base)?;
+        let report = self.render_audio(snapshot, &render_options, asset_base)?;
         Ok(wire::RenderReport {
             files: report
                 .files
                 .iter()
                 .map(|file| wire::RenderFileReport {
                     path: file.path.clone(),
+                    format: file.format,
+                    sample_rate: file.sample_rate,
                     stem: file.stem.clone(),
                     duration_seconds: file.duration_seconds,
                     peak_dbfs: finite_db(file.peak_dbfs),
@@ -179,6 +206,15 @@ impl Engine {
                 .collect(),
             graph_latency_frames: report.graph_latency_frames,
         })
+    }
+
+    /// Wire-typed WAV/audio render helper shared with N-API.
+    pub fn render_wav_wire(
+        &self,
+        snapshot: &ProjectSnapshot,
+        options: &wire::RenderOptions,
+    ) -> Result<wire::RenderReport, OxitoneError> {
+        self.render_audio_wire(snapshot, options)
     }
 
     /// Export `snapshot` as SMF Type 1 MIDI; writes atomically if `options.path` is set.

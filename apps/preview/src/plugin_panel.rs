@@ -41,8 +41,12 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
     else {
         return content;
     };
-    if !this.project.panels.layouts.contains_key(&key) && !this.plots.is_empty() {
-        content = content.child(crate::plugin_plot_view::view(this, width, cx));
+    if !this.project.panels.layouts.contains_key(&key) {
+        if crate::visualizer::is_visualizer(&details.info.descriptor.plugin_id) {
+            content = content.child(crate::visualizer::panel_view(this, width, cx));
+        } else if !this.plots.is_empty() {
+            content = content.child(crate::plugin_plot_view::view(this, width, cx));
+        }
     }
     content
         .child(crate::plugin_panel_groups::view(

@@ -49,6 +49,17 @@ fn targets(this: &Preview, drag: &Drag) -> Option<Vec<Clip>> {
                     .get(row(&c.track)?.checked_add_signed(row_delta)?)?
                     .id
                     .clone();
+                if next.kind == ResourceKind::Sample {
+                    if let Some(view) = &this.project {
+                        next.length = crate::playlist_projection::sample_beat_length_at(
+                            view,
+                            &next.id,
+                            &next.track,
+                            next.start,
+                            next.length,
+                        );
+                    }
+                }
             }
             Some(next)
         })

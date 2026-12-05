@@ -55,6 +55,7 @@ struct Instance {
     peaks: PeakWindow,
     det_low: [f64; 2],
     gain: f32,
+    transport_beat: Option<(f64, f64, f64)>,
 }
 
 impl Instance {
@@ -73,6 +74,7 @@ impl Instance {
             peaks: PeakWindow::new(delay),
             det_low: [0.; 2],
             gain: 1.,
+            transport_beat: None,
         }
     }
 }
@@ -92,9 +94,18 @@ impl PluginInstance for Instance {
         self.reset();
     }
 
+    fn set_transport_beat(&mut self, beats: Option<(f64, f64, f64)>) {
+        self.transport_beat = beats;
+    }
+
+    fn lfo_lookahead_frames(&self) -> u64 {
+        (self.delay[0].len() / 4 + 18) as u64
+    }
+
     fn process(&mut self, ctx: &mut ProcessContext<'_>) {
         self.controls.events(ctx.parameter_events);
         self.lfo.events(ctx.parameter_events);
+        self.lfo.set_block_beat(self.transport_beat, ctx.frames * 4);
         if ctx.frames == 0 {
             return;
         }
@@ -113,26 +124,61 @@ impl PluginInstance for Instance {
                 }
                 _ => None,
             };
-            for n in 0..frames * 4 {
-                let v = self.controls.next();
-                let lfo_gain = self.lfo.next();
-                let input_gain = super::db_to_linear(v[2]);
+            let delay_len = self.delay[0].len();
+            let steps = frames * 4;
+            let settled = self.controls.is_settled();
+            let lfo_idle = self.lfo.try_skip_idle(steps);
+            let mut input_gain = 1.0f32;
+            let mut sc_gain = 1.0f32;
+            let mut hp_hz = 20.0f64;
+            let mut hp_c = 0.0f64;
+            let mut ceiling = 0.9f32;
+            let mut release_coeff = 0.0f32;
+            if settled {
+                let v = *self.controls.current();
+                input_gain = super::db_to_linear(v[2]);
+                sc_gain = if sc_slices.is_some() {
+                    super::db_to_linear(v[3])
+                } else {
+                    1.0
+                };
+                hp_hz = v[4];
+                if hp_hz > 20.0001 {
+                    hp_c = 1. - (-TAU * hp_hz / (self.rate * 4.)).exp();
+                } else {
+                    self.det_low = [0.; 2];
+                }
+                ceiling = super::db_to_linear(v[0]) * 0.9;
+                release_coeff = (-1. / (v[1] * 0.001 * self.rate * 4.)).exp() as f32;
+            }
+            for n in 0..steps {
+                if !settled {
+                    let v = self.controls.next();
+                    input_gain = super::db_to_linear(v[2]);
+                    if sc_slices.is_some() {
+                        sc_gain = super::db_to_linear(v[3]);
+                    }
+                    hp_hz = v[4];
+                    if hp_hz > 20.0001 {
+                        hp_c = 1. - (-TAU * hp_hz / (self.rate * 4.)).exp();
+                    }
+                    ceiling = super::db_to_linear(v[0]) * 0.9;
+                    release_coeff = (-1. / (v[1] * 0.001 * self.rate * 4.)).exp() as f32;
+                }
+                let lfo_gain = if lfo_idle { 1.0 } else { self.lfo.next() };
                 let x = [left[n] * input_gain, right[n] * input_gain];
                 let (det_l, det_r) = match &sc_slices {
-                    Some((sc_l, sc_r)) => {
-                        let sc_gain = super::db_to_linear(v[3]);
-                        (sc_l[n] * sc_gain, sc_r[n] * sc_gain)
-                    }
+                    Some((sc_l, sc_r)) => (sc_l[n] * sc_gain, sc_r[n] * sc_gain),
                     None => (x[0], x[1]),
                 };
-                let hp_hz = v[4];
                 let det_peak = if hp_hz <= 20.0001 {
-                    self.det_low = [0.; 2];
+                    if !settled {
+                        self.det_low = [0.; 2];
+                    }
                     let l = if det_l.is_finite() { det_l.abs() } else { 0. };
                     let r = if det_r.is_finite() { det_r.abs() } else { 0. };
                     l.max(r)
                 } else {
-                    let hp_c = 1. - (-TAU * hp_hz / (self.rate * 4.)).exp();
                     let mut peak = 0f32;
                     for (ch, det_in) in [det_l, det_r].into_iter().enumerate() {
                         let det64 = if det_in.is_finite() {
@@ -149,22 +195,19 @@ impl PluginInstance for Instance {
                     peak
                 };
                 let peak = self.peaks.next(det_peak);
-                // 0.92 dB reconstruction reserve, measured again by the export true-peak meter.
-                let ceiling = super::db_to_linear(v[0]) * 0.9;
                 let target = (ceiling / peak.max(1e-12)).min(1.);
-                let coefficient = (-1. / (v[1] * 0.001 * self.rate * 4.)).exp() as f32;
                 self.gain = if target < self.gain {
                     target
                 } else {
-                    target + (self.gain - target) * coefficient
+                    target + (self.gain - target) * release_coeff
                 };
                 let total_gain = self.gain * lfo_gain;
-                left[n] = self.delay[0][self.position] * total_gain;
-                right[n] = self.delay[1][self.position] * total_gain;
-                for (ch, value) in x.into_iter().enumerate() {
-                    self.delay[ch][self.position] = value;
-                }
-                self.position = (self.position + 1) % self.delay[0].len();
+                let pos = self.position;
+                left[n] = self.delay[0][pos] * total_gain;
+                right[n] = self.delay[1][pos] * total_gain;
+                self.delay[0][pos] = x[0];
+                self.delay[1][pos] = x[1];
+                self.position = if pos + 1 == delay_len { 0 } else { pos + 1 };
             }
             ctx.outputs[0][offset..offset + frames].copy_from_slice(os_l[0].downsample(frames));
             ctx.outputs[1][offset..offset + frames].copy_from_slice(os_r[0].downsample(frames));

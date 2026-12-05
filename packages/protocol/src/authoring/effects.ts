@@ -104,7 +104,7 @@ export const effectParameterSchemas = {
   delay: z
     .object({
       timeBeats: n(0.03125, 8),
-      timeSeconds: n(0.001, 10),
+      timeSeconds: n(0.001, 24),
       feedback: n(0, 0.95),
       feedbackFilterHz: n(100, 18000),
       pingPong: e(1),

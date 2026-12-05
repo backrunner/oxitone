@@ -1,5 +1,5 @@
 //! Control-thread compiler and transport. GPUI and IPC never run on the audio worker.
-mod plugins;
+pub(crate) mod plugins;
 mod transport;
 mod vst3_control;
 use crate::{
@@ -30,6 +30,7 @@ pub struct Engine {
     audio_key: Option<[u8; 32]>,
     graph: Option<Box<RenderGraph>>,
     controls: Option<oxitone_render::plugin_controls::ControlRegistry>,
+    registry: Option<oxitone_graph::PluginRegistry>,
     session: Option<RealtimeSession>,
     plugins: LoadedPlugins,
     simulated: bool,
@@ -45,6 +46,7 @@ impl Engine {
             audio_key: None,
             graph: None,
             controls: None,
+            registry: None,
             session: None,
             plugins: LoadedPlugins::default(),
             simulated,
@@ -143,7 +145,9 @@ impl Engine {
         let audio_key =
             crate::preview_source::audio_key(&snapshot, &base, &plugins, &vst3_plugins, policy)?;
         if self.audio_key == Some(audio_key) {
-            if let Some(previous) = &self.current {
+            if let (Some(previous), Some(registry)) = (&self.current, &self.registry) {
+                crate::preview_source::validate_ui_refresh(&snapshot, registry)?;
+                crate::preview_source::sync_visualizer_taps(&snapshot, &previous.telemetry);
                 let project = Arc::new(ViewProject {
                     panels: crate::plugin_layout_registry::resolve(
                         &plugin_uis,
@@ -159,6 +163,8 @@ impl Engine {
                     automation_previews: previous.automation_previews.clone(),
                     mixer_strips: Default::default(),
                     playlist: Default::default(),
+                    export_source: previous.export_source.clone(),
+                    sample_waveforms: previous.sample_waveforms.clone(),
                 });
                 self.current = Some(project.clone());
                 let _ = self.events.send(UiEvent::Accepted(project));
@@ -174,21 +180,43 @@ impl Engine {
                 "restart preview to change sample rate or block size during a session",
             ));
         }
+        let export_source = crate::export_state::ExportSource {
+            asset_base_dir: base.clone(),
+            plugins: plugins.clone(),
+            vst3_plugins: vst3_plugins.clone(),
+            allow_plugins: policy,
+        };
         let (registry, loaded, libraries) = LoadedPlugins::load(
             plugins,
             vst3_plugins,
             policy.unwrap_or(AllowPlugins::SignedOnly),
         )?;
+        let store = SampleStore::new(Some(PathBuf::from(base)));
         let mut graph = Box::new(RenderGraph::compile(
             &snapshot,
             &registry,
-            &SampleStore::new(Some(PathBuf::from(base))),
+            &store,
             &RenderGraphOptions {
                 respect_solo: true,
                 metronome_level: Some(0.5),
                 ..Default::default()
             },
         )?);
+        let sample_waveforms = {
+            use oxitone_graph::compile::PlanSampleProvider;
+            snapshot
+                .samples
+                .iter()
+                .filter_map(|s| {
+                    store.prepared_sample(s).ok().map(|p| {
+                        (
+                            s.id.clone(),
+                            crate::sample_waveform::SampleWaveform::from_prepared(&p),
+                        )
+                    })
+                })
+                .collect()
+        };
         graph.set_metronome_enabled(self.metronome);
         let mut catalog = crate::plugin_catalog::collect(&snapshot, &registry, libraries);
         crate::plugin_catalog::collect_instances(&mut catalog, &graph.plugin_controls());
@@ -201,6 +229,8 @@ impl Engine {
             plugins: catalog,
             mixer_strips: Default::default(),
             playlist: Default::default(),
+            export_source,
+            sample_waveforms,
             snapshot,
             plan: graph.plan().into(),
             graph_latency: graph.graph_latency_frames(),
@@ -221,6 +251,7 @@ impl Engine {
             self.graph = Some(graph);
         }
         self.controls = Some(controls);
+        self.registry = Some(registry);
         self.plugins = loaded;
         self.audio_key = Some(audio_key);
         self.current = Some(project.clone());

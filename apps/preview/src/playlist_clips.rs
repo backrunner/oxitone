@@ -176,7 +176,13 @@ pub fn view(
                     content,
                 )))
             }
-            ResourceKind::Sample => {}
+            ResourceKind::Sample => {
+                item = item.child(body.child(crate::sample_waveform::view(
+                    project.clone(),
+                    clip.clone(),
+                    content,
+                )))
+            }
         }
         // One layer per clip keeps its quads, title and nested thumbnail in their usual
         // order, and later (overlapping) clips still draw above it; the outset covers the

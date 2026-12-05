@@ -1,19 +1,10 @@
 //! Swing-aware note dispatch (03-audio-runtime-spec.md §Channel swing). The
 //! scheduler is compiled with swing 0; at dispatch time every note event's
-//! beat is reconstructed from its frame, tested against the 1/16-beat grid,
-//! and shifted by `swing × 0.125` beat using the channel's *current* swing
-//! (static or the automation lane's value at the event's beat — control
-//! rate, read per event). Note-offs reuse the shift recorded for their
-//! note-on so swing preserves durations.
-//!
-//! Beat reconstruction snaps `frame_to_beat` (exact inverse up to frame
-//! quantization, < 1e-4 beat) onto a 1/2048-beat grid: beats authored on
-//! the 1/16 swing grid are recovered exactly, off-grid beats stay off-grid.
-//!
-//! Dispatch queries `lookback` frames before the block so events swung
-//! forward into the block are caught; events swung out of the block are
-//! picked up by a later block. Without any swing (static or automated) the
-//! fast path dispatches the pre-sorted range directly.
+//! beat is reconstructed from its frame, tested against the 1/16-grid,
+//! and shifted by `swing × 0.125` beat using the channel's *current* swing.
+//! Simulated per-channel active/shift arrays track same-block `NoteOn`→`NoteOff`
+//! pairs and clamp any swung `NoteOff` against a subsequent `NoteOn` of the
+//! same pitch so swung notes never drop or invert note-offs.
 
 use oxitone_graph::compile::RenderPlan;
 use oxitone_graph::{NoteEvent, NoteEventKind};
@@ -23,6 +14,15 @@ use crate::channel::ChannelNode;
 
 /// Beat-grid snap for reconstruction (power of two: exact in binary FP).
 const SNAP: f64 = 2048.0;
+
+#[derive(Clone, Copy)]
+struct Candidate {
+    abs_frame: i64,
+    idx: usize,
+    ch: usize,
+    pitch: u8,
+    is_on: bool,
+}
 
 /// Reconstruct the authored beat of an unswung event frame.
 fn reconstruct_beat(plan: &RenderPlan, frame: u64) -> f64 {
@@ -59,15 +59,20 @@ fn lookback_frames(sample_rate: u32) -> u64 {
 /// Per-graph dispatch state (preallocated scratch).
 pub struct Dispatcher {
     lookback: u64,
-    /// (absolute frame, event index into the ranged slice) pending sort.
+    candidates: Vec<Candidate>,
     staged: Vec<(u64, usize)>,
+    sim_active: Vec<[bool; 128]>,
+    sim_shift: Vec<[i64; 128]>,
 }
 
 impl Dispatcher {
-    pub fn new(sample_rate: u32, event_capacity: usize) -> Self {
+    pub fn new(sample_rate: u32, event_capacity: usize, channel_count: usize) -> Self {
         Self {
             lookback: lookback_frames(sample_rate),
+            candidates: Vec::with_capacity(event_capacity),
             staged: Vec::with_capacity(event_capacity),
+            sim_active: vec![[false; 128]; channel_count],
+            sim_shift: vec![[0; 128]; channel_count],
         }
     }
 
@@ -98,6 +103,11 @@ impl Dispatcher {
         }
         let query_start = frame_start.saturating_sub(self.lookback);
         let ranged = plan.scheduler.events_in_range(query_start, frame_end);
+        for (ch, node) in channels.iter().enumerate() {
+            self.sim_active[ch] = node.note_active;
+            self.sim_shift[ch] = node.note_shift;
+        }
+        self.candidates.clear();
         self.staged.clear();
         for (idx, event) in ranged.iter().enumerate() {
             let Some(&ch) = channel_index.get(event.channel_id.as_str()) else {
@@ -105,23 +115,51 @@ impl Dispatcher {
             };
             let beat = reconstruct_beat(plan, event.frame);
             let swing = swing_at(ch, beat).clamp(0.0, 1.0);
-            let (absolute, _shift) = match event.payload {
-                EventPayload::NoteOn { .. } => {
+            match event.payload {
+                EventPayload::NoteOn { pitch, .. } => {
                     let shift = shift_frames(plan, event, swing);
-                    (event.frame as i64 + shift, shift)
+                    let abs = event.frame as i64 + shift;
+                    for prev in self.candidates.iter_mut().rev() {
+                        if prev.ch == ch && prev.pitch == pitch {
+                            if !prev.is_on && prev.abs_frame > abs {
+                                prev.abs_frame = abs;
+                            } else if prev.is_on {
+                                break;
+                            }
+                        }
+                    }
+                    self.sim_active[ch][pitch as usize] = true;
+                    self.sim_shift[ch][pitch as usize] = shift;
+                    self.candidates.push(Candidate {
+                        abs_frame: abs,
+                        idx,
+                        ch,
+                        pitch,
+                        is_on: true,
+                    });
                 }
                 EventPayload::NoteOff { pitch, .. } => {
-                    // Reuse the note-on shift so the duration is preserved.
-                    let shift = if channels[ch].note_active[pitch as usize] {
-                        channels[ch].note_shift[pitch as usize]
+                    let p = pitch as usize;
+                    let shift = if self.sim_active[ch][p] {
+                        self.sim_shift[ch][p]
                     } else {
                         0
                     };
-                    (event.frame as i64 + shift, shift)
+                    self.sim_active[ch][p] = false;
+                    self.sim_shift[ch][p] = 0;
+                    self.candidates.push(Candidate {
+                        abs_frame: event.frame as i64 + shift,
+                        idx,
+                        ch,
+                        pitch,
+                        is_on: false,
+                    });
                 }
             };
-            if absolute >= frame_start as i64 && (absolute as u64) < frame_end {
-                self.staged.push((absolute as u64, idx));
+        }
+        for c in &self.candidates {
+            if c.abs_frame >= frame_start as i64 && (c.abs_frame as u64) < frame_end {
+                self.staged.push((c.abs_frame as u64, c.idx));
             }
         }
         let events = ranged;

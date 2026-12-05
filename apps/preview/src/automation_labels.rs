@@ -190,6 +190,18 @@ impl ViewProject {
     }
 }
 
+pub fn is_tempo_lane(project: &ViewProject, lane: &AutomationLaneSpec) -> bool {
+    lane.target.entity_id == project.snapshot.id && lane.target.parameter_id == "tempo"
+}
+
+pub fn bpm_from_normalized(value: f64) -> f64 {
+    20.0 * (999.0_f64 / 20.0).powf(value.clamp(0.0, 1.0))
+}
+
+pub fn tempo_axis_labels() -> [String; 5] {
+    [1.0, 0.75, 0.5, 0.25, 0.0].map(|norm| format!("{:.0} BPM", bpm_from_normalized(norm)))
+}
+
 fn base(key: &str, owner: String, parameter: &str) -> TargetLabel {
     TargetLabel {
         key: key.into(),

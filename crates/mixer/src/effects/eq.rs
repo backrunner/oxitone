@@ -80,6 +80,7 @@ struct Band {
     gain_smooth: OnePoleSmoother,
     left: BiquadF64,
     right: BiquadF64,
+    dirty: bool,
 }
 
 impl Band {
@@ -88,6 +89,7 @@ impl Band {
         let coeffs = design(kind, sample_rate, self.freq_hz, self.q, gain_db);
         self.left.set_coeffs(coeffs);
         self.right.set_coeffs(coeffs);
+        self.dirty = false;
     }
 }
 
@@ -111,6 +113,7 @@ impl EqInstance {
                     gain_smooth,
                     left: BiquadF64::new(unity),
                     right: BiquadF64::new(unity),
+                    dirty: false,
                 }
             })
             .collect();
@@ -136,11 +139,27 @@ impl EqInstance {
         }
         let band = &mut self.bands[index - 1];
         match field {
-            "freqHz" => band.freq_hz = value.clamp(20.0, 20_000.0),
-            "q" => band.q = value.clamp(0.1, 18.0),
+            "freqHz" => {
+                let clamped = value.clamp(20.0, 20_000.0);
+                if clamped != band.freq_hz {
+                    band.freq_hz = clamped;
+                    band.dirty = true;
+                }
+            }
+            "q" => {
+                let clamped = value.clamp(0.1, 18.0);
+                if clamped != band.q {
+                    band.q = clamped;
+                    band.dirty = true;
+                }
+            }
             "gainDb" => {
-                band.gain_db = value.clamp(-24.0, 24.0);
-                band.gain_smooth.set_target(band.gain_db as f32);
+                let clamped = value.clamp(-24.0, 24.0);
+                if clamped != band.gain_db {
+                    band.gain_db = clamped;
+                    band.gain_smooth.set_target(band.gain_db as f32);
+                    band.dirty = true;
+                }
             }
             _ => {}
         }
@@ -168,20 +187,33 @@ impl PluginInstance for EqInstance {
         let left = &mut left[0][..frames];
         let right = &mut right[0][..frames];
         for (band, kind) in self.bands.iter_mut().zip(KINDS) {
-            // Advance the gain smoother across the block at control rate.
-            for _ in 0..frames {
-                band.gain_smooth.next_sample();
+            let was_settled = band.gain_smooth.is_settled();
+            if !was_settled {
+                // Advance the gain smoother across the block at control rate.
+                for _ in 0..frames {
+                    band.gain_smooth.next_sample();
+                }
             }
-            band.redesign(kind, self.sample_rate);
+            if band.dirty || !was_settled {
+                band.redesign(kind, self.sample_rate);
+            }
+            if band.gain_smooth.is_settled()
+                && band.gain_smooth.value() == 0.0
+                && band.left.is_silent()
+                && band.right.is_silent()
+            {
+                continue;
+            }
             oxitone_dsp::biquad::process_stereo_f64(&mut band.left, &mut band.right, left, right);
         }
     }
 
     fn reset(&mut self) {
-        for band in &mut self.bands {
+        for (band, kind) in self.bands.iter_mut().zip(KINDS) {
             band.left.reset();
             band.right.reset();
             band.gain_smooth.snap(band.gain_db as f32);
+            band.redesign(kind, self.sample_rate);
         }
     }
 

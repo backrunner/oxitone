@@ -11,9 +11,10 @@ fn sample_tree_filters_hidden_build_outputs_and_symlinks_and_sorts_folders_first
     for file in [
         "a.WAV",
         "b.flac",
+        "c.ogg",
+        "d.aac",
         "text.ts",
         ".private.wav",
-        "unsupported.ogg",
     ] {
         std::fs::write(root.join(file), []).unwrap();
     }
@@ -24,7 +25,7 @@ fn sample_tree_filters_hidden_build_outputs_and_symlinks_and_sorts_folders_first
         .iter()
         .map(|e| e.path.file_name().unwrap().to_str().unwrap())
         .collect();
-    assert_eq!(names, ["Kicks", "a.WAV", "b.flac"]);
+    assert_eq!(names, ["Kicks", "a.WAV", "b.flac", "c.ogg", "d.aac"]);
     assert!(entries[0].directory && !entries[1].directory);
     assert!(read_directory(&root.join("missing")).is_err());
     std::fs::remove_dir_all(root).unwrap();

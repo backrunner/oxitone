@@ -1,352 +1,227 @@
-import { effect, softPiano, grandPiano, type PianoBank, type Project } from "@oxitone/core";
-import { automation, fx } from "./shared.js";
+import { effect, type Project } from "@oxitone/core";
+import type { SongAssets } from "./acoustic-assets.js";
+import { createAcousticChannels } from "./acoustic-channels.js";
 import {
-  crystalKeys,
-  skyChords,
-  horizonLead,
-  skyPad,
-  tapeGlass,
-  chordBody,
-  subBass,
-  noiseFx,
-  downlifter,
-  chordPluck,
+  foundationBass,
+  laserBass,
+  neuroGrowlBass,
   reeseBass,
-  halo,
-} from "./synth-patches.js";
-import { foundationBass, turbineBass, talkingBass, laserBass } from "./bass-patches.js";
+  subBass,
+  talkingBass,
+  turbineBass,
+} from "./bass-patches.js";
+import { createBuses } from "./buses.js";
 import { createDrumMix } from "./drum-mix.js";
-import { pulseChords, chordEdge } from "./stack-patches.js";
+import { subImpactBoom } from "./drum-patches.js";
+import { choirPad, chordBody, chordEdge, dropNoiseWall, halo, pulseChords, skyChords } from "./stack-patches.js";
+import { crystalKeys, horizonLead, octaveGlassLead, tapeGlass, vocalReedLead } from "./synth-patches.js";
 
-const hp = (hz: number) => fx("filter", { mode: 1, cutoffHz: hz, resonance: 0.707 });
-const lp = (hz: number) => fx("filter", { mode: 0, cutoffHz: hz, resonance: 0.707 });
-const eq = (lowMidDb: number, presenceDb = 0) =>
-  fx("eq", {
-    "band2.freqHz": 340,
-    "band2.q": 0.8,
-    "band2.gainDb": lowMidDb,
-    "band3.freqHz": 3200,
-    "band3.q": 1,
-    "band3.gainDb": presenceDb,
-  });
+const hp = (cutoffHz: number) => effect("filter", { mode: 1, slope: 0, cutoffHz, resonance: 0.707 });
+const lp = (cutoffHz: number) => effect("filter", { mode: 0, slope: 0, cutoffHz, resonance: 0.707 });
 
-/** Explicit low-end separation, return filtering, per-track inserts and bus headroom. */
-export function createMix(p: Project, bank: PianoBank) {
-  const percussion = createDrumMix(p);
-  const music = p.addMixerChannel({ name: "Music · rhythmic duck", inserts: [eq(-1.2, -0.6)] });
-  const hall = p.addMixerChannel({
-    name: "Sky hall · ducked return",
-    inserts: [
-      effect("reverb", {
-        decaySeconds: 2.1,
-        damping: 0.62,
-        predelayMs: 28,
-        highpassHz: 520,
-        lowpassHz: 6800,
-        ducking: 0.4,
-        width: 1.15,
-      }),
-      hp(420),
-    ],
-  });
-  const echo = p.addMixerChannel({
-    name: "Ping-pong · ducked return",
-    inserts: [
-      hp(500),
-      fx("delay", {
-        timeBeats: 0.75,
-        feedback: 0.32,
-        pingPong: 1,
-        feedbackFilterHz: 4800,
-        highpassHz: 420,
-        ducking: 0.45,
-      }),
-      lp(6500),
-    ],
-  });
-  echo.send(hall, { ratio: 0.12 });
-  const keysBus = p.addMixerChannel({
-    name: "Piano / plucks",
-    masterSendRatio: 0,
-    inserts: [effect("tape", { driveDb: 1.5, outputDb: -1.5, wow: 0.015, flutter: 0.01, toneHz: 11000 }, { mix: 0.3 })],
-  });
-  keysBus.send(music, { ratio: 1 });
-  keysBus.send(hall, { ratio: 0.2 });
-  keysBus.send(echo, { ratio: 0.12 });
-  const synthBus = p.addMixerChannel({
-    name: "Supersaw stack",
-    masterSendRatio: 0,
-    inserts: [
-      hp(170),
-      eq(-1.2, -0.8),
-      effect("multibandDynamics", { depth: 0.24, upwardDb: 5, downwardRatio: 2.2, time: 1.2, highGainDb: -1 }),
-      effect("spreader", { width: 1.12, amount: 0.1, bassMonoHz: 260 }),
-    ],
-  });
-  synthBus.send(music, { ratio: 1 });
-  synthBus.send(hall, { ratio: 0.12 });
-  const subBus = p.addMixerChannel({ name: "Sub · short kick duck", inserts: [hp(23), lp(110)] });
-  const lowBus = p.addMixerChannel({ name: "Bassline · harmonic foundation", inserts: [hp(85), lp(850)] });
-  const bassBus = p.addMixerChannel({
-    name: "Mid bass · kick sidechain",
-    inserts: [
-      fx("compressor", { thresholdDb: -16, ratio: 2.5, attackMs: 0.2, releaseMs: 55, kneeDb: 4 }),
-      effect("spreader", { width: 0.85, amount: 0, bassMonoHz: 200 }),
-    ],
-  });
-  percussion.kickBus.send(bassBus, { ratio: 1, sidechain: true });
-  const leadBus = p.addMixerChannel({ name: "Hook / answers", masterSendRatio: 0, inserts: [hp(320), eq(-1.5, -1)] });
-  leadBus.send(music, { ratio: 1 });
-  leadBus.send(echo, { ratio: 0.14 });
-  leadBus.send(hall, { ratio: 0.09 });
-  const throws = p.addMixerChannel({
-    name: "Hook · phrase delay throws",
-    inserts: [
-      hp(680),
-      effect("delay", {
-        timeBeats: 0.75,
-        feedback: 0.4,
-        pingPong: 1,
-        feedbackFilterHz: 4300,
-        highpassHz: 650,
-        ducking: 0.55,
-      }),
-    ],
-  });
-  leadBus.send(throws, { ratio: 0.22 });
-  const keys = p.addChannel({
-    name: "Soft Piano · intimate intro",
-    instrument: softPiano(bank),
-    mixerChannelId: keysBus.id,
-    level: 0.9,
-    effectChain: [hp(150), lp(8000)],
-  });
-  const ornaments = p.addChannel({
-    name: "Soft Piano · quiet ornament",
-    instrument: softPiano(bank, { velocitySensitivity: 0.62 }),
-    mixerChannelId: keysBus.id,
-    level: 0.5,
-    effectChain: [hp(250), lp(6200)],
-  });
-  const grand = p.addChannel({
-    name: "Grand Piano · open breakdown",
-    instrument: grandPiano(bank),
-    mixerChannelId: keysBus.id,
-    level: 0.52,
-    effectChain: [hp(180)],
-  });
+/** Electronic chord wall, multi-engine bass/growl arsenal, hero lead stack, and full bus/channel assembly. */
+export function createMix(p: Project, assets: SongAssets) {
+  const percussion = createDrumMix(p, assets);
+  const buses = createBuses(p, percussion);
+  const { keysBus, orchBus, synthBus, leadBus, subBus, lowBus, bassBus, music } = buses;
+  const acoustic = createAcousticChannels(p, assets, keysBus, orchBus, music);
+
   const saw = p.addChannel({
     name: "Sky · 7 + 3 supersaw",
     instrument: skyChords(),
     mixerChannelId: synthBus.id,
-    level: 1.5,
-    effectChain: [fx("distortion", { driveDb: 3, outputDb: -2, toneHz: 14000 }, 0.12)],
+    level: 1.48,
+    effectChain: [effect("saturator", { curve: 0, oversample: 1, driveDb: 3.5, outputDb: -1.8 }, { mix: 0.28 })],
   });
   const body = p.addChannel({
     name: "Sky · center chord body",
     instrument: chordBody(),
     mixerChannelId: synthBus.id,
-    level: 0.34,
-    effectChain: [hp(210), lp(3600)],
+    level: 0.48,
+    effectChain: [hp(200), lp(4200)],
   });
   const pulse = p.addChannel({
     name: "Sky · upper pulse texture",
     instrument: pulseChords(),
     mixerChannelId: synthBus.id,
-    level: 0.48,
-    effectChain: [hp(1200), effect("spreader", { width: 1.15, amount: 0.12, bassMonoHz: 1000 })],
+    level: 0.52,
+    effectChain: [hp(1150), effect("spreader", { width: 1.2, amount: 0.15, bassMonoHz: 950 })],
   });
   const edge = p.addChannel({
     name: "Sky · distorted chord edge",
     instrument: chordEdge(),
     mixerChannelId: music.id,
-    level: 0.43,
-    effectChain: [hp(290), fx("distortion", { mode: 3, driveDb: 8, outputDb: -6, toneHz: 4700 }, 0.45), lp(5200)],
+    level: 0.48,
+    effectChain: [
+      hp(280),
+      effect("distortion", { mode: 3, driveDb: 8.5, outputDb: -6, toneHz: 5200 }, { mix: 0.48 }),
+      lp(5800),
+    ],
   });
+  const choir = p.addChannel({
+    name: "Choir · vocal formant pad",
+    instrument: choirPad(),
+    mixerChannelId: synthBus.id,
+    level: 0.44,
+    effectChain: [
+      hp(260),
+      effect("chorus", { rateHz: 0.38, depth: 0.36, delayMs: 14, voices: 1, width: 1.35 }, { mix: 0.3 }),
+    ],
+  });
+  const chordAir = p.addChannel({
+    name: "Air · drop chord white noise",
+    instrument: dropNoiseWall(),
+    mixerChannelId: synthBus.id,
+    level: 0.24,
+    effectChain: [hp(3400), lp(15500)],
+  });
+  const shimmer = p.addChannel({
+    name: "Halo · upper harmonics",
+    instrument: halo(),
+    mixerChannelId: synthBus.id,
+    level: 0.28,
+    effectChain: [hp(1500), effect("autoPan", { rateBeats: 2, depth: 0.32, shape: 0, bassBypassHz: 400 })],
+  });
+
   const sub = p.addChannel({
     name: "Foundation · pure mono sub",
     instrument: subBass(),
     mixerChannelId: subBus.id,
-    level: 0.5,
+    level: 0.68,
+  });
+  const subBoom = p.addChannel({
+    name: "Foundation · sub impact boom",
+    instrument: subImpactBoom(),
+    mixerChannelId: subBus.id,
+    level: 0.62,
   });
   const foundation = p.addChannel({
     name: "Foundation · harmonic bassline",
     instrument: foundationBass(),
     mixerChannelId: lowBus.id,
-    level: 0.62,
-    effectChain: [fx("distortion", { driveDb: 6, outputDb: -5, toneHz: 1400 }, 0.45)],
+    level: 1.48,
+    effectChain: [effect("distortion", { mode: 0, driveDb: 7.5, outputDb: -2.0, toneHz: 2200 }, { mix: 0.58 })],
   });
   const growl = p.addChannel({
     name: "Signal · FM turbine",
     instrument: turbineBass(),
     mixerChannelId: bassBus.id,
-    level: 0.95,
+    level: 1.18,
     effectChain: [
-      hp(130),
-      fx("distortion", { mode: 0, driveDb: 13, outputDb: -8, toneHz: 6200 }, 0.72),
-      effect("multibandDynamics", {
-        depth: 0.4,
-        upwardDb: 9,
-        downwardRatio: 3,
-        time: 0.7,
-        highGainDb: -2,
-        outputDb: -1,
-      }),
-      effect("nonlinearFilter", { cutoffHz: 5200, driveDb: 2, outputDb: -2, resonance: 0.13 }),
-      hp(155),
+      hp(135),
+      effect("distortion", { mode: 0, driveDb: 13.5, outputDb: -7.5, toneHz: 6800 }, { mix: 0.72 }),
+      effect("nonlinearFilter", { mode: 0, cutoffHz: 5800, driveDb: 3.0, outputDb: -2.0, resonance: 0.16 }),
     ],
   });
   const vowel = p.addChannel({
     name: "Formant · talking bass",
     instrument: talkingBass(),
     mixerChannelId: bassBus.id,
-    level: 0.85,
+    level: 1.08,
     effectChain: [
-      hp(180),
-      fx("distortion", { mode: 3, driveDb: 8, outputDb: -7, toneHz: 5000 }, 0.5),
-      effect("multibandDynamics", { depth: 0.3, upwardDb: 7, downwardRatio: 2.5 }),
+      hp(155),
+      effect("distortion", { mode: 3, driveDb: 9.5, outputDb: -6.5, toneHz: 5600 }, { mix: 0.56 }),
+      effect("phaser", { rateHz: 0.6, depth: 0.45, centerHz: 1200, feedback: 0.35, stages: 1 }, { mix: 0.22 }),
     ],
   });
   const laser = p.addChannel({
     name: "Laser · sync stab",
     instrument: laserBass(),
     mixerChannelId: bassBus.id,
-    level: 0.52,
-    effectChain: [hp(180), fx("distortion", { mode: 2, driveDb: 9, outputDb: -7, toneHz: 5400 }, 0.5)],
-  });
-  const lead = p.addChannel({
-    name: "Horizon · center lead",
-    instrument: horizonLead(),
-    mixerChannelId: leadBus.id,
-    level: 0.94,
-    effectChain: [fx("distortion", { driveDb: 4, outputDb: -3 }, 0.18)],
-  });
-  const air = p.addChannel({
-    name: "Bloom · moving pad",
-    instrument: skyPad(),
-    mixerChannelId: music.id,
-    level: 0.16,
+    level: 0.74,
     effectChain: [
-      hp(480),
-      effect("flanger", { rateHz: 0.07, depthMs: 1.2, feedback: 0.18, stereo: 0.7 }, { mix: 0.12 }),
+      hp(175),
+      effect("distortion", { mode: 2, driveDb: 10, outputDb: -6.5, toneHz: 6200 }, { mix: 0.55 }),
+      effect("frequencyShifter", { shiftHz: 18, stereoHz: 6, outputDb: -1 }, { mix: 0.2 }),
     ],
   });
-  const sparkle = p.addChannel({
-    name: "Prism · countermelody",
-    instrument: tapeGlass(),
-    mixerChannelId: leadBus.id,
-    pan: -0.2,
-    level: 0.23,
-  });
-  const arp = p.addChannel({
-    name: "Orbit · stereo pluck arp",
-    instrument: crystalKeys(),
-    mixerChannelId: leadBus.id,
-    pan: 0.2,
-    level: 0.18,
-    effectChain: [hp(600)],
-  });
-  const lift = p.addChannel({
-    name: "Air · filtered build",
-    instrument: noiseFx(),
-    mixerChannelId: music.id,
-    level: 0.19,
-    effectChain: [hp(1100)],
-  });
-  const fall = p.addChannel({
-    name: "Air · downlifter",
-    instrument: downlifter(),
-    mixerChannelId: music.id,
-    level: 0.2,
-    effectChain: [hp(1800), lp(10000)],
-  });
-  const pluck = p.addChannel({
-    name: "Ember · chord pluck",
-    instrument: chordPluck(),
-    mixerChannelId: keysBus.id,
-    level: 0.26,
-    pan: -0.12,
-    effectChain: [hp(300)],
+  const neuro = p.addChannel({
+    name: "Signal · neuro turnaround chug",
+    instrument: neuroGrowlBass(),
+    mixerChannelId: bassBus.id,
+    level: 1.05,
+    effectChain: [
+      hp(140),
+      effect("distortion", { mode: 1, driveDb: 11, outputDb: -7, toneHz: 5400 }, { mix: 0.62 }),
+      effect("transientShaper", { attackDb: 3.0, sustainDb: -1.5, attackMs: 2, releaseMs: 65 }),
+    ],
   });
   const reese = p.addChannel({
     name: "Undertow · rounded Reese",
     instrument: reeseBass(),
     mixerChannelId: bassBus.id,
+    level: 0.52,
+    effectChain: [
+      hp(135),
+      effect("tape", { driveDb: 4.5, outputDb: -3.5, toneHz: 5200, wow: 0.01, flutter: 0.01 }),
+      effect(
+        "chorus",
+        { rateHz: 0.32, depth: 0.35, delayMs: 11, voices: 0, highpassHz: 240, width: 1.25 },
+        { mix: 0.25 },
+      ),
+    ],
+  });
+
+  const lead = p.addChannel({
+    name: "Horizon · center lead",
+    instrument: horizonLead(),
+    mixerChannelId: leadBus.id,
+    level: 0.96,
+    effectChain: [effect("distortion", { mode: 0, driveDb: 4.5, outputDb: -3, toneHz: 11000 }, { mix: 0.24 })],
+  });
+  const reedLead = p.addChannel({
+    name: "Horizon · vocal reed body",
+    instrument: vocalReedLead(),
+    mixerChannelId: leadBus.id,
+    level: 0.48,
+    effectChain: [hp(340), effect("saturator", { curve: 0, oversample: 1, driveDb: 3.5, outputDb: -2 }, { mix: 0.35 })],
+  });
+  const glassLead = p.addChannel({
+    name: "Horizon · octave glass air",
+    instrument: octaveGlassLead(),
+    mixerChannelId: leadBus.id,
     level: 0.34,
-    effectChain: [hp(150), effect("tape", { driveDb: 4, outputDb: -4, toneHz: 4800, wow: 0, flutter: 0 })],
+    effectChain: [hp(680), effect("spreader", { width: 1.22, amount: 0.18, bassMonoHz: 600 })],
   });
-  const shimmer = p.addChannel({
-    name: "Halo · upper harmonics",
-    instrument: halo(),
-    mixerChannelId: synthBus.id,
-    level: 0.16,
-    effectChain: [hp(1600)],
+  const sparkle = p.addChannel({
+    name: "Prism · countermelody",
+    instrument: tapeGlass(),
+    mixerChannelId: leadBus.id,
+    pan: -0.22,
+    level: 0.34,
   });
-  p.master.inserts = [
-    hp(23),
-    eq(-0.5, -0.5),
-    effect("compressor", {
-      thresholdDb: -15,
-      ratio: 1.4,
-      attackMs: 30,
-      releaseMs: 140,
-      kneeDb: 6,
-      sidechainHighpassHz: 120,
-    }),
-    effect("spreader", { width: 1, amount: 0, bassMonoHz: 120 }),
-    effect("limiter", { inputDb: 8, ceilingDb: -1.2, releaseMs: 80 }),
-  ];
-  // Match quieter sections before limiting; release the extra gain inside the
-  // pre-drop gap so the dense drum/saw stack retains its transient headroom.
-  const inputDb: [number, number][] = [
-    [0, 16],
-    [95.08, 16],
-    [95.35, 8],
-    [160, 8],
-    [161, 12],
-    [220, 12],
-    [224, 16],
-    [287.08, 16],
-    [287.35, 8],
-    [352, 8],
-    [353, 10],
-    [382, 10],
-    [384, 14],
-    [416, 14],
-  ];
-  p.master.automate(
-    "insert.4.parameter.inputDb",
-    automation.polyline(inputDb.map(([beat, db]) => ({ beat, value: (db + 12) / 36 }))),
-  );
+  const arp = p.addChannel({
+    name: "Orbit · stereo pluck arp",
+    instrument: crystalKeys(),
+    mixerChannelId: leadBus.id,
+    pan: 0.22,
+    level: 0.28,
+    effectChain: [hp(520), effect("transientShaper", { attackDb: 2.5, sustainDb: -2, attackMs: 2, releaseMs: 75 })],
+  });
+
   return {
-    keys,
-    ornaments,
+    ...acoustic,
     saw,
     body,
     pulse,
     edge,
+    choir,
+    chordAir,
+    shimmer,
     sub,
+    subBoom,
+    foundation,
     growl,
     vowel,
+    laser,
+    neuro,
+    reese,
     lead,
-    air,
+    reedLead,
+    glassLead,
     sparkle,
     arp,
-    lift,
-    fall,
-    pluck,
-    reese,
-    shimmer,
-    grand,
-    foundation,
-    laser,
     percussion,
-    subBus,
-    lowBus,
-    music,
-    hall,
-    echo,
-    throws,
-    leadBus,
+    ...buses,
   };
 }

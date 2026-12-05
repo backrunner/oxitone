@@ -105,6 +105,7 @@ fn worker_defers_graph_and_device_chain_destruction() {
             channels: 1,
             convert_buf: vec![0.; 128],
             resample_buf: vec![0.; 136],
+            workgroup: None,
         })))
         .is_ok());
     core.drain_commands();

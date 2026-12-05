@@ -34,6 +34,7 @@ struct Comm {
     bits: u16,
     sample_rate: u32,
     little_endian: bool,
+    float: bool,
 }
 
 fn parse_comm(body: &[u8], aifc: bool) -> Result<Comm, OxitoneError> {
@@ -53,10 +54,8 @@ fn parse_comm(body: &[u8], aifc: bool) -> Result<Comm, OxitoneError> {
             "AIFF COMM chunk with zero channels or invalid sample rate",
         ));
     }
-    if !matches!(bits, 8 | 16 | 24 | 32) {
-        return Err(unsupported(format!("unsupported AIFF bit depth {bits}")));
-    }
     let mut little_endian = false;
+    let mut float = false;
     if aifc {
         if body.len() < 22 {
             return Err(asset_err(
@@ -67,6 +66,8 @@ fn parse_comm(body: &[u8], aifc: bool) -> Result<Comm, OxitoneError> {
         match &body[18..22] {
             b"NONE" => {}
             b"sowt" => little_endian = true,
+            b"fl32" if bits == 32 => float = true,
+            b"fl64" if bits == 64 => float = true,
             other => {
                 return Err(unsupported(format!(
                     "unsupported AIFC compression {:?}",
@@ -75,20 +76,24 @@ fn parse_comm(body: &[u8], aifc: bool) -> Result<Comm, OxitoneError> {
             }
         }
     }
+    if !float && !matches!(bits, 8 | 12 | 16 | 20 | 24 | 32) {
+        return Err(unsupported(format!("unsupported AIFF bit depth {bits}")));
+    }
     Ok(Comm {
         channels,
         frames,
         bits,
         sample_rate: rate.round() as u32,
         little_endian,
+        float,
     })
 }
 
-fn decode_samples(comm: &Comm, data: &[u8]) -> Vec<Vec<f32>> {
-    let bytes_per = (comm.bits / 8) as usize;
+fn decode_samples(comm: &Comm, data: &[u8]) -> Result<Vec<Vec<f32>>, OxitoneError> {
+    let bytes_per = comm.bits.div_ceil(8) as usize;
     let frames = (data.len() / (bytes_per * comm.channels)).min(comm.frames as usize);
-    let read = |b: &[u8]| -> i32 {
-        let v = match bytes_per {
+    let read_int = |b: &[u8]| -> i32 {
+        match bytes_per {
             1 => b[0] as i8 as i32,
             2..=4 => {
                 let mut raw = [0u8; 4];
@@ -102,18 +107,32 @@ fn decode_samples(comm: &Comm, data: &[u8]) -> Vec<Vec<f32>> {
                 i32::from_be_bytes(raw) >> (8 * (4 - bytes_per))
             }
             _ => unreachable!("bits validated in parse_comm"),
-        };
-        v
+        }
     };
-    let scale = (1u64 << (comm.bits - 1)) as f32;
+    let scale = (1u64 << (bytes_per * 8 - 1)) as f32;
     let mut out = vec![vec![0.0f32; frames]; comm.channels];
     for frame in 0..frames {
         for (ch, plane) in out.iter_mut().enumerate() {
             let base = (frame * comm.channels + ch) * bytes_per;
-            plane[frame] = read(&data[base..base + bytes_per]) as f32 / scale;
+            let b = &data[base..base + bytes_per];
+            let sample = if comm.float {
+                match comm.bits {
+                    32 => f32::from_be_bytes([b[0], b[1], b[2], b[3]]),
+                    64 => {
+                        f64::from_be_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]) as f32
+                    }
+                    _ => unreachable!("float bits validated in parse_comm"),
+                }
+            } else {
+                read_int(b) as f32 / scale
+            };
+            if !sample.is_finite() {
+                return Err(unsupported("AIFC contains non-finite float samples"));
+            }
+            plane[frame] = sample;
         }
     }
-    out
+    Ok(out)
 }
 
 pub(crate) fn decode_aiff(bytes: &[u8]) -> Result<DecodedSample, OxitoneError> {
@@ -168,7 +187,7 @@ pub(crate) fn decode_aiff(bytes: &[u8]) -> Result<DecodedSample, OxitoneError> {
     let ssnd =
         ssnd.ok_or_else(|| asset_err(codes::ASSET_UNAVAILABLE, "AIFF file without SSND chunk"))?;
     Ok(DecodedSample {
-        channels: decode_samples(&comm, ssnd),
+        channels: decode_samples(&comm, ssnd)?,
         sample_rate: comm.sample_rate,
         loop_points: None,
         metadata: SampleMetadata {

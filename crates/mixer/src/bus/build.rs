@@ -128,6 +128,7 @@ impl MixerEngine {
             sample_rate,
             max_block,
             buses,
+            dag_levels: Vec::new(),
             index,
             respect_solo: false,
             pdc,
@@ -136,6 +137,48 @@ impl MixerEngine {
             stem_block: None,
         };
         super::route_build::prepare(&mut engine, channels);
+        engine.dag_levels = compute_dag_levels(&engine.buses);
         Ok(engine)
     }
+}
+
+/// Partition buses into topological DAG layers based on all inter-bus send,
+/// sidechain, auxiliary input, and auxiliary output edges. Preserves ascending
+/// bus index order inside each layer; Master always sits alone in the final layer.
+fn compute_dag_levels(buses: &[Bus]) -> Vec<Vec<usize>> {
+    let count = buses.len();
+    if count == 0 {
+        return Vec::new();
+    }
+    let master = count - 1;
+    let mut depth = vec![0usize; count];
+    for (i, bus) in buses.iter().enumerate() {
+        let next = depth[i] + 1;
+        for send in &bus.sends {
+            if send.dest_index < master {
+                depth[send.dest_index] = depth[send.dest_index].max(next);
+            }
+        }
+        for send in &bus.input_sends {
+            if send.dest_index < master {
+                depth[send.dest_index] = depth[send.dest_index].max(next);
+            }
+        }
+        for slot in &bus.inserts {
+            for route in &slot.outputs {
+                if route.dest_index < master {
+                    depth[route.dest_index] = depth[route.dest_index].max(next);
+                }
+            }
+        }
+    }
+    let max_non_master = depth[..master].iter().copied().max().unwrap_or(0);
+    let total_levels = if master == 0 { 1 } else { max_non_master + 2 };
+    let mut levels = vec![Vec::new(); total_levels];
+    for (i, &d) in depth[..master].iter().enumerate() {
+        levels[d].push(i);
+    }
+    levels[total_levels - 1].push(master);
+    levels.retain(|l| !l.is_empty());
+    levels
 }

@@ -1,9 +1,10 @@
 # Oxitone Automation 执行规格
 
 Engine 1.2 的 Playlist automation 使用独立 AutomationClip placements，lane.playback
-显式区分 global 与 playlist；最后一个 clip 删除后仍为 playlist。片段本地时间、半开边界、
-重叠优先级、无 active lane 时的静态参数恢复、tempo 限制、预算与版本门禁见
+显式区分 global 与 playlist；最后一个 clip 删除后仍为 playlist。全曲 `tempo`（`target = { entityId: project.id, parameterId: "tempo" }`）除支持 global 自动化外，也支持 Playlist `AutomationClip`，遵循 FL Studio Hold 语义（首个有效 clip 前沿用 `tempoMap`、clip 内按本地曲线求值、空隙与末尾保持前一 clip 终值），并拒绝音频轨上的有效重叠区间（`TempoAutomationConflict`）。片段本地时间、半开边界、
+重叠优先级、无 active lane 时的静态参数恢复、预算与版本门禁见
 [18-project-daw.md](18-project-daw.md#pattern-声部与-playlist-automation)。
+此外，`saw` / `ramp` 周期边界及 `quantize` 阶梯边界均注册为精确跳变不连续点，`TempoCurve::Step` 在运行时按边界帧自动分块执行。
 控制线程预编译不重叠区间；音频端二分查找、块内边界检测，无分配、锁或 JS 调用。
 Playlist placement 同时受所属 Track 的 enabled/mute/solo 过滤；全局 lane 不受 Track M/S
 影响。无有效 placement 时恢复 target 静态值，solo 策略与音频编译选项一致。M/S 不改变

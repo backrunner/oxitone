@@ -17,6 +17,7 @@ mod tests;
 
 #[cfg(test)]
 mod capacity_tests;
+pub(crate) mod wake;
 mod worker;
 
 pub use diagnostics::{event_codes, DiagnosticEvent, DiagnosticsSnapshot, RtCounters, Severity};

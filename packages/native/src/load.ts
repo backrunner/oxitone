@@ -26,6 +26,7 @@ export interface NativeBinding {
   getProtocolVersion: typeof generated.getProtocolVersion;
   listOutputDevices: typeof generated.listOutputDevices;
   renderWav: typeof generated.renderWav;
+  renderAudio: typeof generated.renderAudio;
   setParameter: typeof generated.setParameter;
 }
 

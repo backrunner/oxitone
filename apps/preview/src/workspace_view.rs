@@ -4,7 +4,7 @@ use gpui::{prelude::*, *};
 
 impl Render for Preview {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if self.close.open || self.show_shortcuts || self.show_about {
+        if self.close.open || self.document.export.open || self.show_shortcuts || self.show_about {
             self.view_menu.selected = None;
             self.pattern_picker.selected = None;
             crate::pointer_capture::cancel(self);
@@ -17,6 +17,7 @@ impl Render for Preview {
             .on_action(cx.listener(Self::help_action))
             .on_action(cx.listener(Self::quit_action))
             .on_action(cx.listener(Self::save_project_action))
+            .on_action(cx.listener(Self::export_audio_action))
             .on_action(cx.listener(Self::undo_edit_action))
             .on_action(cx.listener(Self::redo_edit_action))
             .on_action(cx.listener(Self::loop_action))
@@ -121,6 +122,9 @@ impl Render for Preview {
                 d.child(crate::pattern_picker::menu(self, cx))
             })
             .when(self.show_about, |d| d.child(crate::about::view(self, cx)))
+            .when(self.document.export.open, |d| {
+                d.child(crate::export_dialog::view(self, cx))
+            })
             .when(self.show_shortcuts, |d| {
                 d.child(crate::shortcut_help::view(self, cx))
             })

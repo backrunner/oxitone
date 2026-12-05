@@ -23,6 +23,8 @@ impl Preview {
             return true;
         }
         self.close.open = true;
+        self.document.export.open = false;
+        self.document.export.editing_path = false;
         self.show_shortcuts = false;
         self.show_about = false;
         self.pattern_picker.selected = None;
@@ -73,6 +75,16 @@ impl Preview {
         } else if self.show_about {
             if matches!(key.key.as_str(), "escape" | "enter") {
                 self.show_about = false;
+                self.workspace_focus.focus(window);
+            }
+            cx.stop_propagation();
+            cx.notify();
+        } else if self.document.export.open {
+            if !self.document.export.handle_path_key(event)
+                && key.key == "escape"
+                && !self.document.export.running
+            {
+                self.document.export.open = false;
                 self.workspace_focus.focus(window);
             }
             cx.stop_propagation();

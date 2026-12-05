@@ -92,25 +92,30 @@ impl ChannelColorState {
     }
 
     #[inline]
-    fn step_pink(&mut self, w: f64) -> f64 {
-        self.b0 = flush_denormal_f64(0.99886 * self.b0 + w * 0.0555179);
-        self.b1 = flush_denormal_f64(0.99332 * self.b1 + w * 0.0750759);
-        self.b2 = flush_denormal_f64(0.96900 * self.b2 + w * 0.1538520);
-        self.b3 = flush_denormal_f64(0.86650 * self.b3 + w * 0.3104856);
-        self.b4 = flush_denormal_f64(0.55000 * self.b4 + w * 0.5329522);
-        self.b5 = flush_denormal_f64(-0.7616 * self.b5 - w * 0.0168980);
-        let pink =
-            (self.b0 + self.b1 + self.b2 + self.b3 + self.b4 + self.b5 + self.b6 + w * 0.5362)
-                * 0.11;
-        self.b6 = flush_denormal_f64(w * 0.115926);
+    fn step_pink(&mut self, w: f64, chunk: &NoiseChunkParams) -> f64 {
+        self.b0 = flush_denormal_f64(chunk.pink_poles[0] * self.b0 + w * chunk.pink_gains[0]);
+        self.b1 = flush_denormal_f64(chunk.pink_poles[1] * self.b1 + w * chunk.pink_gains[1]);
+        self.b2 = flush_denormal_f64(chunk.pink_poles[2] * self.b2 + w * chunk.pink_gains[2]);
+        self.b3 = flush_denormal_f64(chunk.pink_poles[3] * self.b3 + w * chunk.pink_gains[3]);
+        self.b4 = flush_denormal_f64(chunk.pink_poles[4] * self.b4 + w * chunk.pink_gains[4]);
+        self.b5 = flush_denormal_f64(chunk.pink_b5_pole * self.b5 + w * chunk.pink_b5_gain);
+        let pink = (self.b0
+            + self.b1
+            + self.b2
+            + self.b3
+            + self.b4
+            + self.b5
+            + self.b6
+            + w * chunk.pink_direct)
+            * 0.11;
+        self.b6 = flush_denormal_f64(w * chunk.pink_b6_gain);
         pink
     }
 
     #[inline]
-    fn next_colored(&mut self, color: usize, density: f64) -> f64 {
+    fn next_colored(&mut self, color: usize, chunk: &NoiseChunkParams) -> f64 {
         if color == COLOR_CRACKLE {
-            let p = 0.0004 + density * density * 0.06;
-            return if self.rng.next_unit01() < p {
+            return if self.rng.next_unit01() < chunk.crackle_prob {
                 self.rng.next_bipolar()
             } else {
                 0.0
@@ -119,36 +124,37 @@ impl ChannelColorState {
         let w = self.rng.next_bipolar();
         match color {
             COLOR_WHITE => w,
-            COLOR_PINK => (self.step_pink(w) * 1.15).clamp(-1.0, 1.0),
+            COLOR_PINK => (self.step_pink(w, chunk) * 1.15).clamp(-1.0, 1.0),
             COLOR_BROWN => {
-                self.brown = flush_denormal_f64(self.brown * 0.992 + w * 0.08);
+                self.brown =
+                    flush_denormal_f64(self.brown * chunk.brown_pole + w * chunk.brown_gain);
                 (self.brown * 0.95).clamp(-1.0, 1.0)
             }
             COLOR_BLUE => {
-                let pink = self.step_pink(w);
-                let diff = (pink - self.prev_pink) * 2.6;
+                let pink = self.step_pink(w, chunk);
+                let diff = (pink - self.prev_pink) * 2.6 * chunk.diff_scale;
                 self.prev_pink = pink;
                 diff.clamp(-1.0, 1.0)
             }
             COLOR_VIOLET => {
-                let diff = (w - self.prev_white) * 0.5;
+                let diff = (w - self.prev_white) * 0.5 * chunk.diff_scale;
                 self.prev_white = w;
-                diff
+                diff.clamp(-1.0, 1.0)
             }
             _ => w,
         }
     }
 
     #[inline]
-    fn next_sample(&mut self, color: usize, density: f64, step_rate: f64) -> f64 {
-        if color == COLOR_CRACKLE || step_rate >= 1.0 {
-            self.held = self.next_colored(color, density);
+    fn next_sample(&mut self, color: usize, chunk: &NoiseChunkParams) -> f64 {
+        if color == COLOR_CRACKLE || chunk.step_rate >= 1.0 {
+            self.held = self.next_colored(color, chunk);
             return self.held;
         }
-        self.hold_acc += step_rate;
+        self.hold_acc += chunk.step_rate;
         if self.hold_acc >= 1.0 {
             self.hold_acc -= 1.0;
-            self.held = self.next_colored(color, density);
+            self.held = self.next_colored(color, chunk);
         }
         self.held
     }
@@ -179,14 +185,9 @@ impl StereoNoiseCore {
     }
 
     #[inline]
-    pub fn next_pair(
-        &mut self,
-        color: usize,
-        density: f64,
-        chunk: &NoiseChunkParams,
-    ) -> (f64, f64) {
-        let raw_l = self.left.next_sample(color, density, chunk.step_rate);
-        let raw_r = self.right.next_sample(color, density, chunk.step_rate);
+    pub fn next_pair(&mut self, color: usize, chunk: &NoiseChunkParams) -> (f64, f64) {
+        let raw_l = self.left.next_sample(color, chunk);
+        let raw_r = self.right.next_sample(color, chunk);
         let mid = (raw_l + raw_r) * FRAC_1_SQRT_2;
         let side = (raw_l - raw_r) * FRAC_1_SQRT_2;
         (
@@ -199,26 +200,68 @@ impl StereoNoiseCore {
 #[derive(Clone, Copy)]
 pub(crate) struct NoiseChunkParams {
     pub step_rate: f64,
-    pub density: f64,
     pub width: f64,
     pub norm: f64,
+    pub crackle_prob: f64,
+    pub brown_pole: f64,
+    pub brown_gain: f64,
+    pub diff_scale: f64,
+    pub pink_poles: [f64; 5],
+    pub pink_gains: [f64; 5],
+    pub pink_b5_pole: f64,
+    pub pink_b5_gain: f64,
+    pub pink_direct: f64,
+    pub pink_b6_gain: f64,
 }
 
 impl NoiseChunkParams {
     pub fn new(color: usize, density: f64, width: f64, sample_rate: f64) -> Self {
+        let sr = sample_rate.max(8_000.0);
         let d = density.clamp(0.0, 1.0);
         let step_rate = if color == COLOR_CRACKLE || d >= 1.0 {
             1.0
         } else {
-            (180.0 / sample_rate.max(8000.0)).powf(1.0 - d)
+            (180.0 / sr).powf(1.0 - d)
         };
         let w = width.clamp(0.0, 1.0);
         let norm = 1.0 / (1.0 + w * w).sqrt();
+        let ratio = 48_000.0 / sr;
+        let crackle_prob = ((0.0004 + d * d * 0.06) * ratio).clamp(0.0, 0.99);
+        let brown_pole = 0.992_f64.powf(ratio);
+        let brown_gain = 0.08 * ratio.sqrt();
+        let diff_scale = (sr / 48_000.0).sqrt();
+        let base_poles: [f64; 5] = [0.99886, 0.99332, 0.96900, 0.86650, 0.55000];
+        let base_gains: [f64; 5] = [0.0555179, 0.0750759, 0.1538520, 0.3104856, 0.5329522];
+        let (pink_poles, pink_gains, pink_b5_pole, pink_b5_gain, pink_direct, pink_b6_gain) =
+            if (sr - 48_000.0).abs() < 1.0 {
+                (
+                    base_poles, base_gains, -0.7616, -0.0168980, 0.5362, 0.115926,
+                )
+            } else {
+                let g = ratio.sqrt();
+                (
+                    base_poles.map(|p| p.powf(ratio)),
+                    base_gains.map(|k| k * g),
+                    0.0,
+                    0.0,
+                    0.5362 * g,
+                    0.115926 * g,
+                )
+            };
         Self {
             step_rate,
-            density: d,
             width: w,
             norm,
+            crackle_prob,
+            brown_pole,
+            brown_gain,
+            diff_scale,
+            pink_poles,
+            pink_gains,
+            pink_b5_pole,
+            pink_b5_gain,
+            pink_direct,
+            pink_b6_gain,
         }
     }
 }

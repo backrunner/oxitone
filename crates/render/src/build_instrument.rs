@@ -64,7 +64,28 @@ pub(super) fn create_instrument(
             resources: reference.resources.as_ref(),
             state: reference.state.as_ref(),
         };
-        let beat_to_frame = move |beat: oxitone_core::Beat| Some(tempo.beat_to_frame(beat));
+        let bpm0 = tempo.bpm_at_frame(0).max(1e-9);
+        let sample_info = config
+            .state
+            .and_then(|s| s.get("sampleId"))
+            .and_then(|v| v.as_str())
+            .and_then(|id| oxitone_instruments::SampleProvider::prepared_sample(samples, id))
+            .map(|sample| {
+                (
+                    sample.frames(),
+                    sample.sample_rate,
+                    sample.musical_length_beats,
+                )
+            });
+        let beat_to_frame = move |beat: oxitone_core::Beat| -> Option<u64> {
+            let b = beat.to_f64();
+            if let Some((frames, sr, Some(musical))) = sample_info {
+                let _ = sr;
+                Some(((b / musical.to_f64().max(1e-9)) * frames as f64).round() as u64)
+            } else {
+                Some(((b * 60.0 / bpm0) * sample_rate).round() as u64)
+            }
+        };
         oxitone_instruments::create_builtin_instance(
             &reference.plugin_id,
             host,

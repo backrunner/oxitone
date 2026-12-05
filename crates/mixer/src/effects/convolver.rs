@@ -10,6 +10,13 @@ use oxitone_graph::{
 };
 use std::sync::{Arc, OnceLock};
 pub const MAX_IMPULSE_FRAMES: usize = 262144;
+
+/// Maximum resampled IR frames allowed at `sample_rate` (preserves the ~5.46 s
+/// ceiling above 48 kHz so 96 kHz / 192 kHz renders do not reject valid IRs).
+pub fn max_impulse_frames_for_rate(sample_rate: f64) -> usize {
+    let scale = (sample_rate / 48_000.0).max(1.0);
+    (MAX_IMPULSE_FRAMES as f64 * scale).ceil() as usize
+}
 pub struct Impulse {
     pub channels: [Vec<f32>; 2],
     pub sample_rate: f64,
@@ -44,8 +51,9 @@ impl Plugin for ConvolverPlugin {
 }
 pub fn from_impulse(impulse: Impulse, rate: f64) -> Result<Box<dyn PluginInstance>, OxitoneError> {
     let count = impulse.channels[0].len();
+    let max_frames = max_impulse_frames_for_rate(rate);
     if count == 0
-        || count > MAX_IMPULSE_FRAMES
+        || count > max_frames
         || impulse.channels[1].len() != count
         || impulse.sample_rate != rate
         || impulse
@@ -56,7 +64,7 @@ pub fn from_impulse(impulse: Impulse, rate: f64) -> Result<Box<dyn PluginInstanc
     {
         return Err(OxitoneError::with_path(
             codes::INVALID_PROJECT,
-            "impulse must be finite stereo PCM at engine rate, 1..262144 frames, peak <=16",
+            format!("impulse must be finite stereo PCM at engine rate, 1..{max_frames} frames, peak <=16"),
             "effect.resources.impulse",
         ));
     }

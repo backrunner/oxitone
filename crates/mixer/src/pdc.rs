@@ -131,23 +131,67 @@ impl DelayLine {
         out_left: &mut [f32],
         out_right: &mut [f32],
     ) {
-        let len = self.left.len();
-        let delay = self.delay;
-        for n in 0..in_left.len() {
-            // delay == 0 is a same-block passthrough; the ring is still fed
-            // so a later control-side delay change stays glitch free.
-            let (yl, yr) = if delay == 0 {
-                (in_left[n], in_right[n])
-            } else {
-                let read = (self.pos + len - delay) % len;
-                (self.left[read], self.right[read])
-            };
-            self.left[self.pos] = flush_denormal(in_left[n]);
-            self.right[self.pos] = flush_denormal(in_right[n]);
-            self.pos = (self.pos + 1) % len;
-            out_left[n] += yl * gain;
-            out_right[n] += yr * gain;
+        let frames = in_left.len();
+        if frames == 0 {
+            return;
         }
+        let delay = self.delay;
+        if delay == 0 {
+            if gain == 1.0 {
+                for n in 0..frames {
+                    out_left[n] += in_left[n];
+                    out_right[n] += in_right[n];
+                }
+            } else if gain != 0.0 {
+                for n in 0..frames {
+                    out_left[n] += in_left[n] * gain;
+                    out_right[n] += in_right[n] * gain;
+                }
+            }
+            return;
+        }
+        let len = self.left.len();
+        let mut pos = self.pos;
+        let mut read = if pos >= delay {
+            pos - delay
+        } else {
+            pos + len - delay
+        };
+        let mut done = 0;
+        while done < frames {
+            // Keep `chunk <= delay` so the read range `[read, read + chunk)`
+            // never overlaps `[pos, pos + chunk)` within the same chunk.
+            let chunk = (frames - done).min(delay).min(len - pos).min(len - read);
+            let src_l = &in_left[done..done + chunk];
+            let src_r = &in_right[done..done + chunk];
+            let dst_l = &mut out_left[done..done + chunk];
+            let dst_r = &mut out_right[done..done + chunk];
+            if gain == 1.0 {
+                for i in 0..chunk {
+                    dst_l[i] += self.left[read + i];
+                    dst_r[i] += self.right[read + i];
+                }
+            } else if gain != 0.0 {
+                for i in 0..chunk {
+                    dst_l[i] += self.left[read + i] * gain;
+                    dst_r[i] += self.right[read + i] * gain;
+                }
+            }
+            for i in 0..chunk {
+                self.left[pos + i] = flush_denormal(src_l[i]);
+                self.right[pos + i] = flush_denormal(src_r[i]);
+            }
+            pos += chunk;
+            if pos == len {
+                pos = 0;
+            }
+            read += chunk;
+            if read == len {
+                read = 0;
+            }
+            done += chunk;
+        }
+        self.pos = pos;
     }
 }
 

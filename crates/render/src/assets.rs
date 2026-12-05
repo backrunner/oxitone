@@ -11,9 +11,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use oxitone_core::error::{codes, OxitoneError};
-use oxitone_core::wire::{ProjectSnapshot, SampleRef};
+use oxitone_core::wire::{ProjectSnapshot, ResampleQuality, SampleRef};
 use oxitone_graph::compile::PlanSampleProvider;
-use oxitone_samples::{load_asset, prepare_cached, PreparedSample, SampleCache};
+use oxitone_samples::{load_asset, prepare_cached_with_quality, PreparedSample, SampleCache};
 
 /// Control-thread sample store shared by the plan compiler and instrument
 /// creation.
@@ -21,6 +21,7 @@ pub struct SampleStore {
     base_dir: Option<PathBuf>,
     cache: SampleCache,
     target_rate: Cell<u32>,
+    resample_quality: Cell<ResampleQuality>,
     prepared: RefCell<BTreeMap<String, Arc<PreparedSample>>>,
 }
 
@@ -33,6 +34,7 @@ impl SampleStore {
             base_dir,
             cache: SampleCache::new(),
             target_rate: Cell::new(48_000),
+            resample_quality: Cell::new(ResampleQuality::Sinc64),
             prepared: RefCell::new(BTreeMap::new()),
         }
     }
@@ -52,6 +54,13 @@ impl SampleStore {
     /// `RenderGraph::compile` before plan compilation.
     pub fn set_target_rate(&self, sample_rate: u32) {
         self.target_rate.set(sample_rate);
+    }
+
+    /// Sinc quality tier used when resampling decoded assets.
+    pub fn set_resample_quality(&self, quality: ResampleQuality) {
+        if self.resample_quality.replace(quality) != quality {
+            self.prepared.borrow_mut().clear();
+        }
     }
 
     /// Eagerly prepare every sample referenced by the snapshot so both
@@ -93,7 +102,13 @@ impl PlanSampleProvider for SampleStore {
         }
         let path = self.resolve(&sample.asset_uri);
         let decoded = load_asset(&path, sample)?;
-        let prepared = prepare_cached(&self.cache, sample, &decoded, self.target_rate.get())?;
+        let prepared = prepare_cached_with_quality(
+            &self.cache,
+            sample,
+            &decoded,
+            self.target_rate.get(),
+            self.resample_quality.get(),
+        )?;
         self.prepared
             .borrow_mut()
             .insert(sample.id.clone(), prepared.clone());
@@ -124,10 +139,13 @@ impl oxitone_mixer::effects::convolver::ImpulseProvider for SampleStore {
             .channels
             .first()
             .ok_or_else(|| OxitoneError::new(codes::INVALID_PROJECT, "impulse has no channels"))?;
-        if first.is_empty() || first.len() > oxitone_mixer::effects::convolver::MAX_IMPULSE_FRAMES {
+        let max_frames = oxitone_mixer::effects::convolver::max_impulse_frames_for_rate(f64::from(
+            sample.sample_rate,
+        ));
+        if first.is_empty() || first.len() > max_frames {
             return Err(OxitoneError::with_path(
                 codes::INVALID_PROJECT,
-                "impulse must contain 1..262144 resampled frames",
+                format!("impulse must contain 1..{max_frames} resampled frames"),
                 "effect.resources.impulse",
             ));
         }

@@ -129,7 +129,12 @@ pub fn filters(this: &Preview, cx: &mut Context<Preview>) -> Div {
         .gap_1()
         .border_b_1()
         .border_color(rgb(t.border));
-    for (index, label) in [(0, "All"), (1, "Instruments"), (2, "Effects")] {
+    for (index, label) in [
+        (0, "All"),
+        (1, "Instruments"),
+        (2, "Effects"),
+        (3, "Visualizers"),
+    ] {
         row = row.child(
             t.tool(
                 format!("plugin-type-{index}"),
@@ -238,6 +243,8 @@ pub fn list(this: &Preview, entries: &[&CatalogEntry], cx: &mut Context<Preview>
                             "VST3 offline"
                         } else if entry.kind == "instrument" {
                             "Instrument"
+                        } else if entry.kind == "visualizer" {
+                            "Visualizer"
                         } else {
                             "Effect"
                         }),

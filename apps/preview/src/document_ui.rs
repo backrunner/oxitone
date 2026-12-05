@@ -19,6 +19,7 @@ pub struct DocumentUi {
     pub playlist: crate::playlist_edit::PlaylistUi,
     pub mixer: crate::mixer_edit::MixerUi,
     pub tempo: crate::tempo_edit::TempoUi,
+    pub export: crate::export_state::ExportUi,
     pub edit_shared: bool,
     pub manager: crate::plugin_manager::ManagerUi,
     pub generators: crate::generator_state::GeneratorUi,

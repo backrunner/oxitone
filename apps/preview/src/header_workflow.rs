@@ -41,4 +41,20 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                     cx.notify();
                 })),
         )
+        .child(
+            t.icon_tool(
+                "export-audio",
+                Icon::Output,
+                "Export audio · ⇧⌘R",
+                this.document.export.open,
+            )
+            .opacity(if this.project.is_some() { 1. } else { 0.4 })
+            .on_click(cx.listener(|this, _, window, cx| {
+                if this.project.is_some() {
+                    this.document.export.open_for(this.project.as_deref());
+                    this.workspace_focus.focus(window);
+                    cx.notify();
+                }
+            })),
+        )
 }

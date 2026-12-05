@@ -124,8 +124,9 @@ GPUI Use disk / Keep draft 发送显示版本的 diskHash，磁盘再次变化�
 
 ## 插件目录和验证
 
-GPUI Plugins 用紧凑列表提供全部 47 个内置插件（7 音源 + 40 效果器）和已发现外部版本；主视图只有名称、
-音源/效果器类型、All/Instruments/Effects 筛选和搜索，不显示参数参考表、统计徽章或卡片。
+GPUI Plugins 用紧凑列表提供全部 52 个内置插件（7 音源 + 40 效果器 + 5 DAW 可视化分析插件）和已发现外部版本；主视图只有名称、
+音源/效果器/可视化类型、All/Instruments/Effects/Visualizers 筛选和搜索，不显示参数参考表、统计徽章或卡片。
+5 个可视化插件（`kind: "visualizer"`）仅能在 DAW（Channel/Bus insert）通过 `Project.configure` 添加与存储源码调用，不进入 `@oxitone/core` 的 `effect(...)` 或 `effectPluginIds`，并在引擎中以零延迟零修改音频透传。
 Used in project 按需显示已接受工程的使用位置与编辑/面板入口；Details 按需显示包版本、
 插件版本、许可、平台诊断、验证结果及包管理操作。重复名称附 vendor/version 以区分。
 未使用插件也可见；浏览不创建 DSP，不执行 npm JS 入口，不加载外部库。
@@ -204,7 +205,7 @@ Mixer。MIDI 按 Track 合并各声部的音符，保留既有 Track MIDI channe
 以后即使删除最后一个 clip 也保持 playlist。AutomationClip 保存稳定 id、laneId、trackId、
 非负 startBeat、正 durationBeats 和 enabled；authoring 省略时长时采用 lane.lastBeat、
 loop.lengthBeats 或 4 beats，snapshot 中总有显式时长。移动/启停走 revisioned builder。
-tempo lane 不可放入 Playlist；automation placements 要求 Track 使用 Project 时钟。
+项目 `tempo` lane 同样支持放入 Playlist（以 `PlaylistTempoEval` 遵循 FL Studio Hold 语义并禁止音频轨上有效 clip 重叠）；其余项目级自动化与含局部 `Track.tempo` 轨道上的 clip 仍被拒绝。
 
 Runtime 在控制线程将 enabled clips 和 enabled Tracks 的范围解析成有序、不重叠区间。
 每条 lane 最多 1024 placements，工程最多 65536。区间为 [start,end)，source 在片段本地

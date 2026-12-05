@@ -102,6 +102,12 @@ pub fn control_view(control: &Control, parameter: &ParameterDetail, theme: Theme
 
 pub fn value(parameter: &ParameterDetail) -> String {
     let v = parameter.value;
+    if parameter.spec.id == "targetLufs" {
+        return format!("{v:.1} LUFS");
+    }
+    if parameter.spec.id == "tiltDb" {
+        return format!("{v:+.1} dB/oct");
+    }
     if parameter.spec.id.ends_with("Ms") {
         return format!("{v:.1} ms");
     }

@@ -19,13 +19,22 @@ impl Voice {
 
     #[inline]
     pub fn matrix(&self, ctx: &VoiceContext<'_>) -> [f32; 11] {
-        if !ctx.advanced.enabled {
+        if ctx.advanced.route_count == 0 {
+            return [0.; 11];
+        }
+        let lfo1 = lfo_value(ctx.motion.shape, self.motion.phase) as f32;
+        self.matrix_with_lfo1(ctx, lfo1)
+    }
+
+    #[inline]
+    pub fn matrix_with_lfo1(&self, ctx: &VoiceContext<'_>, lfo1: f32) -> [f32; 11] {
+        if ctx.advanced.route_count == 0 {
             return [0.; 11];
         }
         let m = ctx.advanced.macros;
         ctx.advanced.evaluate(&[
             0.,
-            lfo_value(ctx.motion.shape, self.motion.phase) as f32,
+            lfo1,
             lfo_value(ctx.advanced.lfo2_shape, self.lfo2_phase) as f32,
             self.amp.level(),
             self.fenv.level(),
@@ -42,13 +51,39 @@ impl Voice {
 }
 
 impl OscState {
+    #[inline(always)]
+    pub fn render_basic_sample(
+        &mut self,
+        table: &oxitone_dsp::oscillator::Wavetable,
+        incs: &[f64],
+        active_mask: u8,
+    ) -> (f32, f32) {
+        let (mut left, mut right) = (0.0f32, 0.0f32);
+        for u in 0..self.count {
+            let sample = self.readers[u].next_with_inc(table, incs[u]);
+            if (active_mask & (1 << u)) != 0 {
+                left += sample * self.gain_l[u];
+                right += sample * self.gain_r[u];
+            }
+        }
+        (left, right)
+    }
+
+    #[inline(always)]
+    pub fn skip_samples(&mut self, incs: &[f64], steps: f64) {
+        for u in 0..self.count {
+            self.readers[u].skip(incs[u] * steps);
+        }
+    }
+
     #[inline]
     pub fn render_sample(
         &mut self,
         ctx: &VoiceContext<'_>,
         index: usize,
         position: f32,
-        frequency: f64,
+        incs: &[f64],
+        active_mask: u8,
         warp: f32,
         phase_mod: f64,
     ) -> (f32, f32) {
@@ -62,19 +97,12 @@ impl OscState {
             let (a, b, t) = banks::pair(ctx.advanced.banks[index], position);
             (&ctx.tables[a], &ctx.tables[b], t)
         };
+        let warp_mode = ctx.advanced.warp_modes[index];
         let (mut left, mut right) = (0., 0.);
         for u in 0..self.count {
-            let hz = frequency * self.ratios[u];
-            let sample = self.readers[u].next_warped(
-                a,
-                b,
-                blend,
-                hz,
-                ctx.advanced.warp_modes[index],
-                warp,
-                phase_mod,
-            );
-            if hz < ctx.sample_rate * 0.49 {
+            let sample = self.readers[u]
+                .next_warped_with_inc(a, b, blend, incs[u], warp_mode, warp, phase_mod);
+            if (active_mask & (1 << u)) != 0 {
                 left += sample * self.gain_l[u];
                 right += sample * self.gain_r[u];
             }

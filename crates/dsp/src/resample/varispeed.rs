@@ -1,28 +1,10 @@
-//! Windowed-sinc polyphase resampling, shared by sample decode, device-rate
-//! adaptation, and varispeed (`rate`/`repitch`) playback. Quality target is
-//! ≥ 100 dB SNR (03-audio-runtime-spec.md §数值精度); the playback position
-//! is an `f64` advanced once per output sample.
-//!
-//! The continuous kernel `φ(t) = sinc(2·fc·t)·kaiser(t/(T/2))` is tabulated
-//! at `SINC_PHASES` sub-sample phases (linear interpolation between table
-//! entries). Downsampling by `d > 1` stretches the kernel (`φ(t/d)`, `T·d`
-//! taps) so the cutoff tracks `fc/d`; tap weights are renormalized per
-//! output sample for exact unity DC gain.
-//!
-//! All buffers are allocated in `new`; `process`/`push_frame`/`produce` are
-//! RT-safe. Caller contract: at most `max_input_block` frames are pushed per
-//! `process` call, and `step` never exceeds `max_step`.
+//! Streaming windowed-sinc resampler and smoothed varispeed reader.
+
+use oxitone_core::wire::ResampleQuality;
 
 use crate::gain_pan::OnePoleSmoother;
 
-/// Base kernel taps (half-support 32 input samples).
-pub const SINC_TAPS: usize = 64;
-/// Kernel table resolution: entries per input-sample interval.
-pub const SINC_PHASES: usize = 512;
-/// Kernel cutoff, cycles per input sample (0.45 = 90% of Nyquist).
-pub const CUTOFF: f64 = 0.45;
-const KAISER_BETA: f64 = 10.0;
-const TABLE_LEN: usize = SINC_TAPS * SINC_PHASES + 1;
+use super::kernel::{dot_dual_f32, kernel_spec, KernelSpec, SINC_PHASES};
 
 /// Frames consumed/produced by a streaming call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,66 +13,18 @@ pub struct Processed {
     pub produced: usize,
 }
 
-fn bessel_i0(x: f64) -> f64 {
-    let y = x * x / 4.0;
-    let (mut sum, mut term) = (1.0f64, 1.0f64);
-    for k in 1..64u32 {
-        term *= y / (k * k) as f64;
-        sum += term;
-        if term < 1e-16 * sum {
-            break;
-        }
-    }
-    sum
-}
-
-fn sinc(x: f64) -> f64 {
-    if x == 0.0 {
-        1.0
-    } else {
-        let px = core::f64::consts::PI * x;
-        px.sin() / px
-    }
-}
-
-fn kaiser(u: f64) -> f64 {
-    if u.abs() >= 1.0 {
-        0.0
-    } else {
-        bessel_i0(KAISER_BETA * (1.0 - u * u).sqrt()) / bessel_i0(KAISER_BETA)
-    }
-}
-
-fn build_table() -> Vec<f32> {
-    let half = (SINC_TAPS / 2) as f64;
-    (0..TABLE_LEN)
-        .map(|i| {
-            let t = i as f64 / SINC_PHASES as f64 - half;
-            (sinc(2.0 * CUTOFF * t) * kaiser(t / half)) as f32
-        })
-        .collect()
-}
-
 fn even_ceil(x: f64) -> usize {
     let t = x.ceil() as usize;
     (t + 1) & !1
 }
 
-#[inline]
-fn kernel(table: &[f32], t: f64) -> f64 {
-    let idx =
-        ((t + (SINC_TAPS / 2) as f64) * SINC_PHASES as f64).clamp(0.0, (TABLE_LEN - 2) as f64);
-    let i = idx as usize;
-    let frac = idx - i as f64;
-    let a = table[i] as f64;
-    a + (table[i + 1] as f64 - a) * frac
-}
-
 /// Streaming windowed-sinc resampler over a mono `f32` stream.
 pub struct SincResampler {
-    table: Vec<f32>,
-    weights: Vec<f32>,
+    spec: KernelSpec,
+    /// Mirrored ring buffer (`2 * capacity`) so every `[j0..j0+taps]` window is
+    /// a single contiguous slice with zero wraparound branches.
     ring: Vec<f32>,
+    capacity: usize,
     mask: u64,
     written: u64,
     read_pos: f64,
@@ -99,21 +33,32 @@ pub struct SincResampler {
 }
 
 impl SincResampler {
-    /// Allocate tables/ring for `step <= max_step` and pushes of at most
-    /// `max_input_block` frames. Control thread only.
+    /// Allocate ring/scratch buffers for the default 64-tap kernel,
+    /// `step <= max_step`, and pushes of at most `max_input_block` frames.
     pub fn new(max_step: f64, max_input_block: usize) -> Self {
-        let max_taps = even_ceil(SINC_TAPS as f64 * max_step.max(1.0));
+        Self::with_quality(ResampleQuality::Sinc64, max_step, max_input_block)
+    }
+
+    /// Allocate ring/scratch buffers for the selected quality tier. Control thread only.
+    pub fn with_quality(quality: ResampleQuality, max_step: f64, max_input_block: usize) -> Self {
+        let spec = kernel_spec(quality);
+        let max_taps = even_ceil(spec.taps as f64 * max_step.max(1.0));
         let capacity = (max_taps + 2 * max_input_block + 8).next_power_of_two();
         Self {
-            table: build_table(),
-            weights: vec![0.0; max_taps],
-            ring: vec![0.0; capacity],
+            spec,
+            ring: vec![0.0; capacity * 2],
+            capacity,
             mask: capacity as u64 - 1,
             written: 0,
             read_pos: 0.0,
             max_taps,
             started: false,
         }
+    }
+
+    /// Base kernel tap count at unity/upsampling ratios.
+    pub fn base_taps(&self) -> usize {
+        self.spec.taps
     }
 
     /// Back to the initial state; keeps allocations. Control thread only.
@@ -126,8 +71,13 @@ impl SincResampler {
 
     /// Effective tap count for a step; `d = max(step, 1)` stretches the
     /// kernel so the anti-alias cutoff scales with the downsample factor.
+    #[inline]
     fn taps_for(&self, step: f64) -> usize {
-        even_ceil(SINC_TAPS as f64 * step.max(1.0)).min(self.max_taps)
+        if step <= 1.0 {
+            self.spec.taps
+        } else {
+            even_ceil(self.spec.taps as f64 * step).min(self.max_taps)
+        }
     }
 
     /// Group delay in input frames for a given step. The first produced
@@ -141,16 +91,18 @@ impl SincResampler {
         self.read_pos
     }
 
-    /// Push one input frame. RT-safe.
+    /// Push one input frame into both halves of the mirrored ring. RT-safe.
     #[inline]
     fn push_frame(&mut self, x: f32) {
-        self.ring[(self.written & self.mask) as usize] = x;
+        let idx = (self.written & self.mask) as usize;
+        self.ring[idx] = x;
+        self.ring[idx + self.capacity] = x;
         self.written += 1;
     }
 
     /// Whether a full kernel window of input is available. RT-safe.
     #[inline]
-    fn can_produce(&self, step: f64) -> bool {
+    pub fn can_produce(&self, step: f64) -> bool {
         if !self.started {
             return self.written >= self.taps_for(step) as u64;
         }
@@ -159,29 +111,56 @@ impl SincResampler {
     }
 
     /// Produce one output frame; `can_produce(step)` must hold. RT-safe.
+    #[inline]
     fn produce(&mut self, step: f64) -> f32 {
-        let d = step.max(1.0);
-        let taps = self.taps_for(step);
         if !self.started {
             self.read_pos = self.latency_input_frames(step);
             self.started = true;
         }
         let m = self.read_pos.floor() as u64;
         let frac = self.read_pos - m as f64;
-        let j0 = m + 1 - (taps / 2) as u64;
-        let mut sum = 0.0f64;
-        let table = &self.table;
-        for (k, w) in self.weights[..taps].iter_mut().enumerate() {
-            let t = (k as f64 + 1.0 - taps as f64 * 0.5 - frac) / d;
-            let v = kernel(table, t);
-            *w = v as f32;
-            sum += v;
-        }
-        let mut acc = 0.0f64;
-        for (k, &w) in self.weights[..taps].iter().enumerate() {
-            acc += w as f64 * self.ring[((j0 + k as u64) & self.mask) as usize] as f64;
-        }
         self.read_pos += step;
+
+        if step <= 1.0 {
+            let taps = self.spec.taps;
+            let j0 = m + 1 - (taps / 2) as u64;
+            let start = (j0 & self.mask) as usize;
+            let window = &self.ring[start..start + taps];
+            let pf = frac * SINC_PHASES as f64;
+            let p = (pf as usize).min(SINC_PHASES - 1);
+            let alpha = pf - p as f64;
+            let row_a = &self.spec.phase_taps[p * taps..(p + 1) * taps];
+            let row_b = &self.spec.phase_taps[(p + 1) * taps..(p + 2) * taps];
+            let (dot_a, dot_b) = dot_dual_f32(window, row_a, row_b);
+            let acc = dot_a + (dot_b - dot_a) * alpha;
+            let sum_a = self.spec.phase_sums[p];
+            let sum = sum_a + (self.spec.phase_sums[p + 1] - sum_a) * alpha;
+            return (acc / sum) as f32;
+        }
+
+        let d = step;
+        let taps = self.taps_for(step);
+        let j0 = m + 1 - (taps / 2) as u64;
+        let start = (j0 & self.mask) as usize;
+        let window = &self.ring[start..start + taps];
+        let table = self.spec.table;
+        let max_idx = (table.len() - 2) as f64;
+        let inv_d = 1.0 / d;
+        let step_idx = SINC_PHASES as f64 * inv_d;
+        let mut idx = ((1.0 - taps as f64 * 0.5 - frac) * inv_d + self.spec.taps as f64 * 0.5)
+            * SINC_PHASES as f64;
+        let mut sum = 0.0f64;
+        let mut acc = 0.0f64;
+        for &sample in window {
+            let clamped = idx.clamp(0.0, max_idx);
+            let i = clamped as usize;
+            let f = clamped - i as f64;
+            let a = table[i] as f64;
+            let w = a + (table[i + 1] as f64 - a) * f;
+            sum += w;
+            acc += w * sample as f64;
+            idx += step_idx;
+        }
         (acc / sum) as f32
     }
 
@@ -221,13 +200,34 @@ pub struct VarispeedReader {
 impl VarispeedReader {
     /// `max_rate` bounds the rate parameter (spec range 0.25..4).
     pub fn new(max_rate: f64, max_input_block: usize, sample_rate: f64, smoothing_ms: f64) -> Self {
+        Self::with_quality(
+            ResampleQuality::Sinc64,
+            max_rate,
+            max_input_block,
+            sample_rate,
+            smoothing_ms,
+        )
+    }
+
+    pub fn with_quality(
+        quality: ResampleQuality,
+        max_rate: f64,
+        max_input_block: usize,
+        sample_rate: f64,
+        smoothing_ms: f64,
+    ) -> Self {
         let mut rate = OnePoleSmoother::new(sample_rate, smoothing_ms);
         rate.snap(1.0);
         Self {
-            core: SincResampler::new(max_rate.max(1.0), max_input_block),
+            core: SincResampler::with_quality(quality, max_rate.max(1.0), max_input_block),
             rate,
             max_rate: max_rate.max(1.0),
         }
+    }
+
+    /// Base kernel tap count at unity/upsampling ratios.
+    pub fn base_taps(&self) -> usize {
+        self.core.base_taps()
     }
 
     /// Block-boundary (control-rate) rate update.

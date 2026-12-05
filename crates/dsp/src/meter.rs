@@ -38,10 +38,34 @@ impl Meter {
 
     /// Fold one block into the accumulator. RT-safe.
     pub fn add_block(&mut self, buf: &[f32]) {
-        for &x in buf {
-            self.peak = self.peak.max(x.abs());
-            self.sum_sq += (x as f64) * (x as f64);
+        let mut p0 = self.peak;
+        let mut p1 = 0.0f32;
+        let mut p2 = 0.0f32;
+        let mut p3 = 0.0f32;
+        let (mut s0, mut s1, mut s2, mut s3) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
+        let chunks = buf.chunks_exact(4);
+        let rem = chunks.remainder();
+        for c in chunks {
+            let (a0, a1, a2, a3) = (c[0], c[1], c[2], c[3]);
+            p0 = p0.max(a0.abs());
+            p1 = p1.max(a1.abs());
+            p2 = p2.max(a2.abs());
+            p3 = p3.max(a3.abs());
+            let (d0, d1, d2, d3) = (a0 as f64, a1 as f64, a2 as f64, a3 as f64);
+            s0 += d0 * d0;
+            s1 += d1 * d1;
+            s2 += d2 * d2;
+            s3 += d3 * d3;
         }
+        let mut peak = p0.max(p1).max(p2.max(p3));
+        let mut sum_sq = (s0 + s1) + (s2 + s3);
+        for &x in rem {
+            peak = peak.max(x.abs());
+            let d = x as f64;
+            sum_sq += d * d;
+        }
+        self.peak = peak;
+        self.sum_sq += sum_sq;
         self.frames += buf.len() as u64;
     }
 

@@ -54,7 +54,8 @@
             "mp3",
             "mp4",
             "m4a",
-            "ogg"
+            "ogg",
+            "aac"
           ]
         },
         "sourceSampleRate": {

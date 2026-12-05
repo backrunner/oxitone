@@ -31,6 +31,7 @@ struct CompiledSegment {
 #[derive(Debug, Clone)]
 pub struct CompiledTempoMap {
     segments: Vec<CompiledSegment>,
+    step_frames: Vec<u64>,
     sample_rate: u32,
 }
 
@@ -105,10 +106,26 @@ impl TempoMap {
             }
             compiled.push(cs);
         }
-        Ok(CompiledTempoMap {
+        let mut map = CompiledTempoMap {
             segments: compiled,
+            step_frames: Vec::new(),
             sample_rate,
-        })
+        };
+        let mut step_frames = Vec::new();
+        for i in 0..map.segments.len().saturating_sub(1) {
+            let seg = map.segments[i];
+            let next = map.segments[i + 1];
+            if seg.curve == TempoCurve::Step && (seg.b0 - next.b0).abs() > 1e-6 {
+                let frame = map.beat_to_frame(segments[i + 1].start_beat);
+                if frame > 0 {
+                    step_frames.push(frame);
+                }
+            }
+        }
+        step_frames.sort_unstable();
+        step_frames.dedup();
+        map.step_frames = step_frames;
+        Ok(map)
     }
 }
 
@@ -163,6 +180,11 @@ impl CompiledTempoMap {
     /// Sample rate the map was compiled for.
     pub fn sample_rate(&self) -> u32 {
         self.sample_rate
+    }
+
+    /// True when the tempo map is constant (single segment with unchanging BPM).
+    pub fn is_constant(&self) -> bool {
+        self.segments.len() <= 1
     }
 
     /// Absolute timecode to project-rate frames, with representability checked
@@ -254,6 +276,12 @@ impl CompiledTempoMap {
     /// BPM at a sample frame (`frame -> beat -> bpm`).
     pub fn bpm_at_frame(&self, frame: u64) -> f64 {
         self.bpm_at_beat(self.frame_to_beat(frame).to_f64())
+    }
+
+    /// Earliest tempo-step discontinuity frame strictly after `frame`, if any.
+    pub fn next_step_frame_after(&self, frame: u64) -> Option<u64> {
+        let idx = self.step_frames.partition_point(|&f| f <= frame);
+        self.step_frames.get(idx).copied()
     }
 
     /// `(min, max)` BPM over the closed beat interval `[start, end]`. Every

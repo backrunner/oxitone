@@ -6,6 +6,7 @@
 use std::io::Cursor;
 
 use oxitone_core::error::codes;
+use oxitone_core::wire::SampleFormat;
 use oxitone_core::OxitoneError;
 use symphonia::core::audio::SampleBuffer;
 use symphonia::core::codecs::DecoderOptions;
@@ -26,18 +27,40 @@ fn corrupt(message: impl Into<String>) -> OxitoneError {
     asset_err(codes::ASSET_UNAVAILABLE, message)
 }
 
-/// `gapless` honours the container's start and end trim (an Ogg stream's
-/// granule positions), so the decoded length is the encoded length. It is
-/// only asked for Ogg, so MP3/AAC imports keep their established lengths.
+/// `gapless` honours the container's start and end trim for Ogg Vorbis
+/// streams (`granule position`), while keeping MP3/AAC/M4A behavior unchanged.
 pub(crate) fn decode_compressed(
     bytes: &[u8],
-    gapless: bool,
+    format_kind: SampleFormat,
 ) -> Result<DecodedSample, OxitoneError> {
+    let gapless = format_kind == SampleFormat::Ogg;
+    let mut hint = Hint::new();
+    match format_kind {
+        SampleFormat::Flac => {
+            hint.with_extension("flac");
+        }
+        SampleFormat::Mp3 => {
+            hint.with_extension("mp3");
+        }
+        SampleFormat::Mp4 => {
+            hint.with_extension("mp4");
+        }
+        SampleFormat::M4a => {
+            hint.with_extension("m4a");
+        }
+        SampleFormat::Aac => {
+            hint.with_extension("aac");
+        }
+        SampleFormat::Ogg => {
+            hint.with_extension("ogg");
+        }
+        SampleFormat::Wav | SampleFormat::Aiff => {}
+    }
     let source = Cursor::new(bytes.to_vec());
     let mss = MediaSourceStream::new(Box::new(source), Default::default());
     let probed = symphonia::default::get_probe()
         .format(
-            &Hint::new(),
+            &hint,
             mss,
             &FormatOptions {
                 enable_gapless: gapless,
@@ -51,6 +74,11 @@ pub(crate) fn decode_compressed(
         .default_track()
         .ok_or_else(|| corrupt("container has no audio track"))?;
     let track_id = track.id;
+    let source_bit_depth = track
+        .codec_params
+        .bits_per_sample
+        .and_then(|b| u8::try_from(b).ok())
+        .filter(|&b| b > 0);
     let codec = track.codec_params.codec;
     let decoder_name = symphonia::default::get_codecs()
         .get_codec(codec)
@@ -96,6 +124,9 @@ pub(crate) fn decode_compressed(
     if channels == 0 {
         return Err(corrupt("compressed asset decoded to zero frames"));
     }
+    if !interleaved.iter().all(|v| v.is_finite()) {
+        return Err(corrupt("compressed asset decoded non-finite samples"));
+    }
     if gapless {
         // An Ogg stream's last granule position is its exact length; the
         // demuxer misses the end trim when the stream is a single page.
@@ -113,10 +144,10 @@ pub(crate) fn decode_compressed(
         loop_points: None,
         metadata: SampleMetadata {
             sha256: String::new(),
-            format: oxitone_core::wire::SampleFormat::Flac,
+            format: format_kind,
             source_sample_rate: sample_rate,
             source_channels: channels as u8,
-            source_bit_depth: None,
+            source_bit_depth,
             channel_layout_action: ChannelLayoutAction::Kept,
             decoder: Some(format!("symphonia {SYMPHONIA_VERSION}/{decoder_name}")),
         },

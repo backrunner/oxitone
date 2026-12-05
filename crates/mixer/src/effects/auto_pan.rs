@@ -38,6 +38,7 @@ struct Instance {
     phase: f64,
     mod_gain: [f64; 2],
     low: [f64; 2],
+    transport_beat: Option<(f64, f64, f64)>,
 }
 
 impl Instance {
@@ -48,6 +49,7 @@ impl Instance {
             phase: 0.,
             mod_gain: [1.; 2],
             low: [0.; 2],
+            transport_beat: None,
         }
     }
 }
@@ -58,10 +60,20 @@ impl PluginInstance for Instance {
         self.controls.set_rate(rate);
         self.reset();
     }
+    fn set_transport_beat(&mut self, beats: Option<(f64, f64, f64)>) {
+        self.transport_beat = beats;
+    }
     fn process(&mut self, ctx: &mut ProcessContext<'_>) {
         self.controls.events(ctx.parameter_events);
         let smooth_c = 1. - (-1. / (0.0015 * self.rate)).exp();
+        let beat_step = self
+            .transport_beat
+            .filter(|&(_, _, rb)| rb > 0.0 && ctx.frames > 0)
+            .map(|(s, e, rb)| (s, (e - s) / ctx.frames as f64, rb));
         for n in 0..ctx.frames {
+            if let Some((beat_start, per_frame, rate_beats)) = beat_step {
+                self.phase = ((beat_start + n as f64 * per_frame) / rate_beats).rem_euclid(1.0);
+            }
             let v = self.controls.next();
             let lp_c = 1. - (-std::f64::consts::TAU * v[5] / self.rate).exp();
             let out_g = super::db_to_linear(v[6]);
@@ -97,7 +109,9 @@ impl PluginInstance for Instance {
                 };
                 ctx.outputs[ch][n] = y as f32 * out_g;
             }
-            self.phase = (self.phase + 1. / (v[1].max(0.02) * self.rate)) % 1.0;
+            if beat_step.is_none() {
+                self.phase = (self.phase + 1. / (v[1].max(0.02) * self.rate)) % 1.0;
+            }
         }
     }
     fn reset(&mut self) {
