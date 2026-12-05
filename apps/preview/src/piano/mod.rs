@@ -1,0 +1,12 @@
+pub(crate) mod actions;
+pub(crate) mod divider;
+pub(crate) mod feedback;
+pub(crate) mod layout;
+#[cfg(test)]
+pub(crate) mod layout_tests;
+pub(crate) mod notes;
+pub(crate) mod paint;
+pub(crate) mod snap;
+pub(crate) mod state;
+pub(crate) mod toolbar;
+pub(crate) mod view;

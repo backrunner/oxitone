@@ -2,9 +2,9 @@
 use super::fft::{format_hz, hz_max, hz_to_note};
 use super::spectrogram::{SpectrogramState, BANDS, COLUMNS};
 use super::Params;
-use crate::plugin_window::PluginWindow;
-use crate::ui::alpha;
-use crate::ui_tokens::font;
+use crate::app::preview::alpha;
+use crate::plugin::panel::window::PluginWindow;
+use crate::ui::tokens::font;
 use gpui::{prelude::*, *};
 
 pub struct Prepared {
@@ -83,7 +83,7 @@ pub fn render(data: Prepared, this: &PluginWindow, cx: &mut Context<PluginWindow
                 .flex()
                 .justify_between()
                 .text_size(px(font::CAPTION))
-                .font(crate::theme::numeric_font(FontWeight::MEDIUM))
+                .font(crate::ui::theme::numeric_font(FontWeight::MEDIUM))
                 .text_color(rgb(t.muted))
                 .child(hover_text)
                 .child(format!(
@@ -179,7 +179,7 @@ fn plot_bounds(bounds: Bounds<Pixels>) -> Bounds<Pixels> {
 fn paint_axis(
     at: Bounds<Pixels>,
     f_max: f64,
-    t: crate::theme::Theme,
+    t: crate::ui::theme::Theme,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -201,7 +201,7 @@ fn paint_axis(
             Bounds::new(pos, size(at.size.width, px(1.0))),
             alpha(t.border, 0.35),
         ));
-        crate::plugin_graph_paint::text(
+        crate::plugin::plot::graph::paint::text(
             label,
             pos - point(px(32.0), px(6.0)),
             t.muted,
@@ -226,5 +226,5 @@ fn heat_color(u: f32, palette: i32, dark: bool) -> u32 {
     };
     let scaled = u.clamp(0.0, 1.0) * (stops.len() - 1) as f32;
     let idx = (scaled.floor() as usize).min(stops.len() - 2);
-    crate::theme::mix(stops[idx], stops[idx + 1], scaled - idx as f32)
+    crate::ui::theme::mix(stops[idx], stops[idx + 1], scaled - idx as f32)
 }

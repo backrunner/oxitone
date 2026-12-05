@@ -1,0 +1,16 @@
+pub(crate) mod actions;
+pub(crate) mod arrangement;
+pub(crate) mod brush;
+pub(crate) mod cache;
+pub(crate) mod channel_header;
+pub(crate) mod clipboard;
+pub(crate) mod clips;
+pub(crate) mod edit;
+pub(crate) mod group;
+pub(crate) mod keys;
+pub(crate) mod lane;
+pub(crate) mod projection;
+pub(crate) mod ruler;
+pub(crate) mod sample_waveform;
+pub(crate) mod tools;
+pub(crate) mod visible;

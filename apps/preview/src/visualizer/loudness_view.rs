@@ -1,9 +1,9 @@
 //! GPUI readout cards and history graph for ITU-R BS.1770-4 loudness metering.
 use super::loudness::{LoudnessState, MAX_HISTORY};
 use super::Params;
-use crate::plugin_window::PluginWindow;
-use crate::ui::alpha;
-use crate::ui_tokens::font;
+use crate::app::preview::alpha;
+use crate::plugin::panel::window::PluginWindow;
+use crate::ui::tokens::font;
 use gpui::{prelude::*, *};
 
 pub fn view(state: Option<&LoudnessState>, p: &Params<'_>, this: &PluginWindow) -> Div {
@@ -97,7 +97,7 @@ pub fn view(state: Option<&LoudnessState>, p: &Params<'_>, this: &PluginWindow) 
         )
 }
 
-fn card(label: &str, value: String, frac: f32, color: u32, t: crate::theme::Theme) -> Div {
+fn card(label: &str, value: String, frac: f32, color: u32, t: crate::ui::theme::Theme) -> Div {
     div()
         .flex_1()
         .min_w_0()
@@ -119,7 +119,7 @@ fn card(label: &str, value: String, frac: f32, color: u32, t: crate::theme::Them
         .child(
             div()
                 .text_size(px(font::SMALL))
-                .font(crate::theme::numeric_font(FontWeight::SEMIBOLD))
+                .font(crate::ui::theme::numeric_font(FontWeight::SEMIBOLD))
                 .text_color(rgb(if color == t.danger { t.danger } else { t.text }))
                 .truncate()
                 .child(value),
@@ -148,7 +148,7 @@ fn paint_history(
     min_lufs: f32,
     range_db: f32,
     target: f32,
-    t: crate::theme::Theme,
+    t: crate::ui::theme::Theme,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -161,7 +161,7 @@ fn paint_history(
             Bounds::new(pos, size(at.size.width, px(1.0))),
             alpha(t.border, 0.4),
         ));
-        crate::plugin_graph_paint::text(
+        crate::plugin::plot::graph::paint::text(
             &format!("{lufs:.0}"),
             pos - point(px(32.0), px(6.0)),
             t.muted,
@@ -197,7 +197,7 @@ fn paint_history(
     window.with_content_mask(Some(ContentMask { bounds: at }), |window| {
         let mom = trace_of(|pt| pt.0);
         if mom.len() >= 2 {
-            crate::plugin_visuals::trace(
+            crate::plugin::plot::visuals::trace(
                 at,
                 mom.into_iter(),
                 alpha(t.accent, 0.7).into(),
@@ -207,7 +207,7 @@ fn paint_history(
         }
         let short = trace_of(|pt| pt.1);
         if short.len() >= 2 {
-            crate::plugin_visuals::trace(
+            crate::plugin::plot::visuals::trace(
                 at,
                 short.into_iter(),
                 rgb(t.secondary).into(),

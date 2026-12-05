@@ -9,15 +9,17 @@ mod spectrogram_view;
 pub mod spectrum;
 mod spectrum_view;
 pub mod store;
+#[cfg(test)]
+mod tests;
 pub mod vectorscope;
 mod vectorscope_view;
 
 pub use store::{AnalyzerState, VisualizerStore};
 
-use crate::plugin_details::PluginDetails;
-use crate::plugin_layout::{Group, Page};
-use crate::plugin_window::PluginWindow;
-use crate::ui_tokens::font;
+use crate::plugin::details::PluginDetails;
+use crate::plugin::layout::model::{Group, Page};
+use crate::plugin::panel::window::PluginWindow;
+use crate::ui::tokens::font;
 use gpui::{prelude::*, *};
 use oxitone_core::wire::EffectRef;
 use oxitone_graph::PluginDescriptor;
@@ -84,14 +86,16 @@ pub fn pages(descriptor: &PluginDescriptor) -> Option<Vec<Page>> {
             .map(|(index, (title, ids))| {
                 let controls: Vec<_> = ids
                     .iter()
-                    .map(|id| crate::plugin_builtin_controls::control(descriptor, id))
+                    .map(|id| crate::plugin::controls::builtin::control(descriptor, id))
                     .collect();
                 Group {
                     id: format!("group-{index}"),
                     title: (*title).into(),
                     columns: controls
                         .iter()
-                        .filter(|c| !matches!(c, crate::plugin_layout::Control::Choice { .. }))
+                        .filter(|c| {
+                            !matches!(c, crate::plugin::layout::model::Control::Choice { .. })
+                        })
                         .count()
                         .clamp(1, 4) as u32,
                     controls,

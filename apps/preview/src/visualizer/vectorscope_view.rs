@@ -1,9 +1,9 @@
 //! GPUI canvas rendering for polar goniometer, Lissajous scope, and stereo meters.
 use super::vectorscope::{VectorscopeState, MAX_CHUNKS};
 use super::Params;
-use crate::plugin_window::PluginWindow;
-use crate::ui::alpha;
-use crate::ui_tokens::font;
+use crate::app::preview::alpha;
+use crate::plugin::panel::window::PluginWindow;
+use crate::ui::tokens::font;
 use gpui::{prelude::*, *};
 
 pub fn view(state: Option<&VectorscopeState>, p: &Params<'_>, this: &PluginWindow) -> Div {
@@ -48,7 +48,7 @@ pub fn view(state: Option<&VectorscopeState>, p: &Params<'_>, this: &PluginWindo
                             window.with_content_mask(Some(ContentMask { bounds }), |window| {
                                 for (age, chunk) in chunks.iter().enumerate() {
                                     let a = 0.14 + 0.78 * ((age + 1) as f32 / total as f32);
-                                    crate::plugin_visuals::trace(
+                                    crate::plugin::plot::visuals::trace(
                                         at,
                                         chunk.iter().map(|&[l, r]| {
                                             if mode == 1 {
@@ -123,7 +123,7 @@ fn metric_bipolar(
     readout: String,
     val: f32,
     color: u32,
-    t: crate::theme::Theme,
+    t: crate::ui::theme::Theme,
 ) -> Div {
     let clamped = val.clamp(-1.0, 1.0);
     let left = if clamped < 0.0 {
@@ -144,7 +144,7 @@ fn metric_bipolar(
                 .child(div().text_color(rgb(t.muted)).child(label.to_owned()))
                 .child(
                     div()
-                        .font(crate::theme::numeric_font(FontWeight::SEMIBOLD))
+                        .font(crate::ui::theme::numeric_font(FontWeight::SEMIBOLD))
                         .text_color(rgb(color))
                         .child(readout),
                 ),
@@ -181,7 +181,7 @@ fn metric_unipolar(
     readout: String,
     frac: f32,
     color: u32,
-    t: crate::theme::Theme,
+    t: crate::ui::theme::Theme,
 ) -> Div {
     div()
         .flex()
@@ -195,7 +195,7 @@ fn metric_unipolar(
                 .child(div().text_color(rgb(t.muted)).child(label.to_owned()))
                 .child(
                     div()
-                        .font(crate::theme::numeric_font(FontWeight::SEMIBOLD))
+                        .font(crate::ui::theme::numeric_font(FontWeight::SEMIBOLD))
                         .text_color(rgb(t.text))
                         .child(readout),
                 ),
@@ -219,7 +219,7 @@ fn metric_unipolar(
 fn paint_guides(
     at: Bounds<Pixels>,
     mode: i32,
-    t: crate::theme::Theme,
+    t: crate::ui::theme::Theme,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -237,14 +237,14 @@ fn paint_guides(
         ),
         alpha(t.border, 0.7),
     ));
-    crate::plugin_visuals::trace(
+    crate::plugin::plot::visuals::trace(
         at,
         [(0.15, 0.15), (0.85, 0.85)].into_iter(),
         alpha(t.border, 0.45).into(),
         1.0,
         window,
     );
-    crate::plugin_visuals::trace(
+    crate::plugin::plot::visuals::trace(
         at,
         [(0.85, 0.15), (0.15, 0.85)].into_iter(),
         alpha(t.border, 0.45).into(),
@@ -267,7 +267,7 @@ fn paint_guides(
         ]
     };
     for (text, x, y) in labels {
-        crate::plugin_graph_paint::text(
+        crate::plugin::plot::graph::paint::text(
             text,
             at.origin + point(at.size.width * x, at.size.height * y),
             t.muted,

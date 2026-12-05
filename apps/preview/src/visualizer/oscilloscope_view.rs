@@ -1,9 +1,9 @@
 //! GPUI canvas rendering for the real-time oscilloscope waveform analyzer.
 use super::oscilloscope::OscilloscopeState;
 use super::Params;
-use crate::plugin_window::PluginWindow;
-use crate::ui::alpha;
-use crate::ui_tokens::font;
+use crate::app::preview::alpha;
+use crate::plugin::panel::window::PluginWindow;
+use crate::ui::tokens::font;
 use gpui::{prelude::*, *};
 
 const ENVELOPE_COLS: usize = 256;
@@ -65,7 +65,7 @@ pub fn view(
                 .flex()
                 .justify_between()
                 .text_size(px(font::CAPTION))
-                .font(crate::theme::numeric_font(FontWeight::MEDIUM))
+                .font(crate::ui::theme::numeric_font(FontWeight::MEDIUM))
                 .text_color(rgb(t.muted))
                 .child(format!(
                     "Peak {} · RMS {} · DC {:+.4}",
@@ -153,7 +153,7 @@ fn paint_channel(
     }
     if frames.len() <= ENVELOPE_COLS * 2 {
         let denom = (frames.len() - 1) as f32;
-        crate::plugin_visuals::trace(
+        crate::plugin::plot::visuals::trace(
             at,
             frames
                 .iter()
@@ -193,15 +193,15 @@ fn paint_channel(
     if let Ok(path) = poly.build() {
         window.paint_path(path, alpha(color, 0.35));
     }
-    crate::plugin_visuals::trace(at, maxs.into_iter(), rgb(color).into(), 1.2, window);
-    crate::plugin_visuals::trace(at, mins.into_iter(), rgb(color).into(), 1.2, window);
+    crate::plugin::plot::visuals::trace(at, maxs.into_iter(), rgb(color).into(), 1.2, window);
+    crate::plugin::plot::visuals::trace(at, mins.into_iter(), rgb(color).into(), 1.2, window);
 }
 
 fn paint_grid(
     at: Bounds<Pixels>,
     beat_grid: bool,
     split: bool,
-    t: crate::theme::Theme,
+    t: crate::ui::theme::Theme,
     window: &mut Window,
     _cx: &mut App,
 ) {

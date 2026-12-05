@@ -1,0 +1,19 @@
+pub(crate) mod catalog;
+pub(crate) mod controls;
+pub(crate) mod details;
+#[cfg(test)]
+pub(crate) mod details_tests;
+pub(crate) mod edit;
+pub(crate) mod group_names;
+pub(crate) mod identity;
+pub(crate) mod layout;
+pub(crate) mod library;
+pub(crate) mod open;
+pub(crate) mod panel;
+pub(crate) mod parameters;
+pub(crate) mod picker;
+pub(crate) mod plot;
+pub(crate) mod resources;
+pub(crate) mod scroll;
+pub(crate) mod source_navigation;
+pub(crate) mod usage_list;

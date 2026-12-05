@@ -3,7 +3,7 @@ use super::{
     fft::FftScratch, loudness::LoudnessState, oscilloscope::OscilloscopeState,
     spectrogram::SpectrogramState, spectrum::SpectrumState, vectorscope::VectorscopeState, Params,
 };
-use crate::{model::ViewProject, plugin_details::DetailTarget};
+use crate::{engine::model::ViewProject, plugin::details::DetailTarget};
 use oxitone_core::wire::EffectRef;
 use oxitone_render::preview::InsertTapSlot;
 use std::collections::{HashMap, HashSet};

@@ -1,0 +1,12 @@
+pub(crate) mod daw;
+pub(crate) mod editing;
+pub(crate) mod mixer;
+pub(crate) mod navigation;
+pub(crate) mod plugins;
+pub(crate) mod pointer;
+pub(crate) mod presentation;
+pub(crate) mod runner;
+pub(crate) mod scroll;
+#[cfg(target_os = "macos")]
+pub(crate) mod surface;
+pub(crate) mod ui_review;

@@ -1,0 +1,12 @@
+pub(crate) mod builtin;
+pub(crate) mod controls;
+pub(crate) mod envelope;
+pub(crate) mod graph;
+pub(crate) mod graph_aux;
+pub(crate) mod install;
+pub(crate) mod library;
+pub(crate) mod lifecycle;
+pub(crate) mod synth;
+pub(crate) mod vst3;
+pub(crate) mod vst3_files;
+pub(crate) mod watch;

@@ -1,0 +1,9 @@
+pub(crate) mod code;
+pub(crate) mod configuration;
+pub(crate) mod daw;
+pub(crate) mod studio;
+pub(crate) mod title_transport;
+pub(crate) mod transport;
+pub(crate) mod view_menu;
+pub(crate) mod windows;
+pub(crate) mod workspace;

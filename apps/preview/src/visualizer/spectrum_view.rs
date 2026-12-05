@@ -2,9 +2,9 @@
 use super::fft::{format_hz, hz_max, hz_to_note};
 use super::spectrum::SpectrumState;
 use super::Params;
-use crate::plugin_window::PluginWindow;
-use crate::ui::alpha;
-use crate::ui_tokens::font;
+use crate::app::preview::alpha;
+use crate::plugin::panel::window::PluginWindow;
+use crate::ui::tokens::font;
 use gpui::{prelude::*, *};
 
 pub struct Prepared {
@@ -103,7 +103,7 @@ pub fn render(data: Prepared, this: &PluginWindow, cx: &mut Context<PluginWindow
                 .flex()
                 .justify_between()
                 .text_size(px(font::CAPTION))
-                .font(crate::theme::numeric_font(FontWeight::MEDIUM))
+                .font(crate::ui::theme::numeric_font(FontWeight::MEDIUM))
                 .text_color(rgb(t.muted))
                 .child(header_left)
                 .child(match mode {
@@ -152,7 +152,7 @@ pub fn render(data: Prepared, this: &PluginWindow, cx: &mut Context<PluginWindow
                             paint_grid(at, bounds, f_max, floor_db, t, window, cx);
                             window.with_content_mask(Some(ContentMask { bounds: at }), |window| {
                                 if !secondary.is_empty() {
-                                    crate::plugin_visuals::trace(
+                                    crate::plugin::plot::visuals::trace(
                                         at,
                                         secondary.iter().copied(),
                                         alpha(t.secondary, 0.85).into(),
@@ -161,7 +161,7 @@ pub fn render(data: Prepared, this: &PluginWindow, cx: &mut Context<PluginWindow
                                     );
                                 }
                                 if !hold.is_empty() {
-                                    crate::plugin_visuals::trace(
+                                    crate::plugin::plot::visuals::trace(
                                         at,
                                         hold.iter().copied(),
                                         alpha(t.gold, 0.75).into(),
@@ -170,14 +170,14 @@ pub fn render(data: Prepared, this: &PluginWindow, cx: &mut Context<PluginWindow
                                     );
                                 }
                                 if !primary.is_empty() {
-                                    crate::plugin_graph_paint::area(
+                                    crate::plugin::plot::graph::paint::area(
                                         at,
                                         &primary,
                                         1.0,
                                         alpha(t.accent, 0.16).into(),
                                         window,
                                     );
-                                    crate::plugin_visuals::trace(
+                                    crate::plugin::plot::visuals::trace(
                                         at,
                                         primary.iter().copied(),
                                         rgb(t.accent).into(),
@@ -226,7 +226,7 @@ fn paint_grid(
     bounds: Bounds<Pixels>,
     f_max: f64,
     floor_db: f32,
-    t: crate::theme::Theme,
+    t: crate::ui::theme::Theme,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -252,7 +252,7 @@ fn paint_grid(
             Bounds::new(pos, size(px(1.0), at.size.height)),
             alpha(t.border, 0.45),
         ));
-        crate::plugin_graph_paint::text(
+        crate::plugin::plot::graph::paint::text(
             label,
             pos + point(px(0.0), at.size.height + px(6.0)),
             t.muted,
@@ -271,7 +271,7 @@ fn paint_grid(
             Bounds::new(pos, size(at.size.width, px(1.0))),
             alpha(t.border, if db == 0.0 { 0.85 } else { 0.4 }),
         ));
-        crate::plugin_graph_paint::text(
+        crate::plugin::plot::graph::paint::text(
             &format!("{db:.0}"),
             pos - point(px(32.0), px(6.0)),
             t.muted,
