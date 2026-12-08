@@ -1,6 +1,6 @@
 use std::ffi::CStr;
 
-use oxitone_plugin::{ChannelLayout, ParamMapping, ParamRate, ParamSpec, PluginMeta};
+use oxitone_plugin::{ChannelLayout, ParamMapping, ParamRate, ParamSpec, ParamUnit, PluginMeta};
 
 const fn tone(
     id: &'static CStr,
@@ -24,10 +24,10 @@ const PARAMETERS: [ParamSpec; 12] = [
         .rate(ParamRate::Control)
         .automatable(true)
         .mapping(ParamMapping::Linear),
-    tone(c"kickTune", c"Kick Tune (Hz)", 32.0, 80.0, 48.0),
-    tone(c"kickSweep", c"Kick Sweep (Hz)", 0.0, 400.0, 130.0),
+    tone(c"kickTune", c"Kick Tune (Hz)", 32.0, 80.0, 48.0).unit(ParamUnit::Hz),
+    tone(c"kickSweep", c"Kick Sweep (Hz)", 0.0, 400.0, 130.0).unit(ParamUnit::Hz),
     tone(c"kickClick", c"Kick Click", 0.0, 1.0, 0.0),
-    tone(c"snareTune", c"Snare Body (Hz)", 100.0, 320.0, 185.0),
+    tone(c"snareTune", c"Snare Body (Hz)", 100.0, 320.0, 185.0).unit(ParamUnit::Hz),
     tone(c"snareSnap", c"Snare Snap", 0.0, 1.0, 0.0),
     tone(c"kickDecay", c"Kick Decay", 0.25, 2.0, 1.0),
     tone(c"snareDecay", c"Snare Decay", 0.25, 2.0, 1.0),

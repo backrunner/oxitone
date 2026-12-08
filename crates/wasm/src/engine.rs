@@ -1,15 +1,16 @@
 //! Host-independent, control-side ownership. Failed compilation never replaces a graph.
+use crate::assets::ImportedAsset;
 use oxitone_core::{codes, wire::ProjectSnapshot, OxitoneError};
 use oxitone_graph::PluginRegistry;
 use oxitone_render::{RenderGraph, RenderGraphOptions, SampleStore};
-use oxitone_samples::{prepare_cached, DecodedSample, SampleCache};
+use oxitone_samples::SampleCache;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
 pub struct Engine {
     pub registry: PluginRegistry,
-    pub assets: BTreeMap<String, DecodedSample>,
-    cache: SampleCache,
+    pub assets: BTreeMap<String, ImportedAsset>,
+    pub cache: SampleCache,
     pub graph: Option<RenderGraph>,
     pub snapshot: Option<ProjectSnapshot>,
     pub left: Vec<f32>,
@@ -23,19 +24,23 @@ pub fn invalid(message: impl Into<String>) -> OxitoneError {
 
 impl Engine {
     pub fn new() -> Result<Self, OxitoneError> {
+        #[cfg_attr(not(feature = "example-drums"), allow(unused_mut))]
         let mut registry = oxitone_render::builtin_registry()?;
-        let manifest = serde_json::from_str(include_str!("../../example-drums/manifest.json"))
-            .map_err(|e| invalid(e.to_string()))?;
-        // The entry is statically linked and valid for this instance's lifetime.
-        let drums = unsafe {
-            oxitone_render::plugins::from_entry(
-                oxitone_example_drums::oxitone_plugin_entry_v1(),
-                &manifest,
-                "statically-linked".into(),
-                None,
-            )?
-        };
-        registry.register(drums)?;
+        #[cfg(feature = "example-drums")]
+        {
+            let manifest = serde_json::from_str(include_str!("../../example-drums/manifest.json"))
+                .map_err(|e| invalid(e.to_string()))?;
+            // The entry is statically linked and valid for this instance's lifetime.
+            let drums = unsafe {
+                oxitone_render::plugins::from_entry(
+                    oxitone_example_drums::oxitone_plugin_entry_v2(),
+                    &manifest,
+                    "statically-linked".into(),
+                    None,
+                )?
+            };
+            registry.register(drums)?;
+        }
         Ok(Self {
             registry,
             assets: BTreeMap::new(),
@@ -57,7 +62,7 @@ impl Engine {
         oxitone_graph::validate::validate(snapshot, &self.registry)?;
         let mut prepared = Vec::with_capacity(snapshot.samples.len());
         for sample in &snapshot.samples {
-            let decoded = self
+            let asset = self
                 .assets
                 .get(&sample.sha256.to_ascii_lowercase())
                 .ok_or_else(|| {
@@ -66,19 +71,9 @@ impl Engine {
                         format!("upload sample bytes before compile: {}", sample.id),
                     )
                 })?;
-            if decoded.sample_rate != sample.sample_rate
-                || decoded.frames() != sample.frames
-                || decoded.channels.len() != sample.channels as usize
-                || decoded.metadata.format != sample.format
-            {
-                return Err(OxitoneError::new(
-                    codes::ASSET_UNAVAILABLE,
-                    format!("sample metadata mismatch: {}", sample.id),
-                ));
-            }
             prepared.push((
                 sample.id.clone(),
-                prepare_cached(&self.cache, sample, decoded, snapshot.sample_rate)?,
+                asset.prepare(&self.cache, sample, snapshot.sample_rate)?,
             ));
         }
         let store = SampleStore::from_prepared(prepared, snapshot.sample_rate);

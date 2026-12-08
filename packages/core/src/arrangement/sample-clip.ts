@@ -110,6 +110,30 @@ export class SampleClip {
     const b = this.spec.durationBeats;
     return b === undefined ? undefined : Number(b.numerator) / Number(b.denominator);
   }
+  get sourceOffsetBeats(): number {
+    const b = this.spec.sourceOffsetBeats;
+    return b === undefined ? 0 : Number(b.numerator) / Number(b.denominator);
+  }
+  set sourceOffsetBeats(value: number) {
+    if (!Number.isFinite(value) || value < 0) {
+      throw new OxitoneError(ErrorCode.InvalidProject, "sample clip sourceOffsetBeats must be finite and >= 0");
+    }
+    if (value === 0) {
+      const next = { ...this.spec };
+      delete next.sourceOffsetBeats;
+      this.project.assertMutable();
+      this.spec = parseAuthoring(sampleClipSpecSchema, next, "sampleClip");
+      this.project.touch();
+    } else {
+      this.update({ sourceOffsetBeats: beatToWire(value) });
+    }
+  }
+  /** @internal Mark this clip as a non-destructive source window so `durationBeats` does not rescale playback speed. */
+  markWindowed(): void {
+    if (this.spec.sourceOffsetBeats === undefined) {
+      this.update({ sourceOffsetBeats: beatToWire(0) });
+    }
+  }
   get gain(): number {
     return this.spec.gain ?? 1;
   }

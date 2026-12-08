@@ -4,7 +4,7 @@ use crate::meter::{BusMeter, TruePeakMeter};
 use crate::pdc::{plan_pdc, DelayLine};
 use oxitone_core::error::OxitoneError;
 use oxitone_core::wire::{EntityId, MixerChannelSpec};
-use oxitone_dsp::gain_pan::OnePoleSmoother;
+use oxitone_dsp::gain_pan::{LinearSmoother, OnePoleSmoother};
 use oxitone_graph::abi::HostContext;
 use oxitone_graph::registry::PluginRegistry;
 use oxitone_graph::topology::{build_mixer_routing, MASTER_MIXER_CHANNEL_ID};
@@ -28,7 +28,7 @@ impl MixerEngine {
         max_block_size: u32,
         channels: &[MixerChannelSpec],
         registry: &PluginRegistry,
-        resources: Option<&dyn crate::effects::convolver::ImpulseProvider>,
+        resources: Option<&dyn crate::effects::space::convolver::ImpulseProvider>,
     ) -> Result<Self, OxitoneError> {
         let routing = build_mixer_routing(channels)?;
         let specs: BTreeMap<&str, &MixerChannelSpec> =
@@ -44,7 +44,7 @@ impl MixerEngine {
         let mut insert_chains: BTreeMap<EntityId, Vec<InsertSlot>> = BTreeMap::new();
         for id in &routing.order {
             let (slots, latency) = match specs.get(id.as_str()) {
-                Some(spec) => super::insert_build::build(
+                Some(spec) => super::insert::build::build(
                     spec, channels, &routing, registry, &host, resources,
                 )?,
                 None => (Vec::new(), 0),
@@ -63,6 +63,11 @@ impl MixerEngine {
             let spec = specs.get(id.as_str());
             let mut level = OnePoleSmoother::new(sample_rate, 20.0);
             level.snap(spec.map(|s| s.level as f32).unwrap_or(1.0));
+            let mut balance = OnePoleSmoother::new(sample_rate, 5.0);
+            balance.snap(spec.map(|s| s.balance as f32).unwrap_or(0.0));
+            let mute = spec.and_then(|s| s.mute).unwrap_or(false);
+            let audible_target = if mute { 0.0 } else { 1.0 };
+            let mute_ramp_samples = ((sample_rate * 0.002).round() as u32).max(1);
             let sends = spec
                 .map(|s| {
                     s.sends
@@ -104,13 +109,16 @@ impl MixerEngine {
                 is_master,
                 inserts: insert_chains.remove(id).unwrap_or_default(),
                 level,
-                balance: spec.map(|s| s.balance as f32).unwrap_or(0.0),
-                mute: spec.and_then(|s| s.mute).unwrap_or(false),
+                balance,
+                audible_gain: LinearSmoother::new(audible_target),
+                audible_target,
+                mute_ramp_samples,
+                mute,
                 solo: spec.and_then(|s| s.solo).unwrap_or(false),
                 master_send_ratio: spec.and_then(|s| s.master_send_ratio).unwrap_or(1.0) as f32,
                 sends,
                 input_sends: Vec::new(),
-                input_delay: super::routes::delay(pdc.bus_input_latency[id] as usize, max_block),
+                input_delay: super::route::delay(pdc.bus_input_latency[id] as usize, max_block),
                 master_delay,
                 sum_l: vec![0.0; max_block],
                 sum_r: vec![0.0; max_block],
@@ -136,7 +144,7 @@ impl MixerEngine {
             stem_taps: None,
             stem_block: None,
         };
-        super::route_build::prepare(&mut engine, channels);
+        super::route::build::prepare(&mut engine, channels);
         engine.dag_levels = compute_dag_levels(&engine.buses);
         Ok(engine)
     }

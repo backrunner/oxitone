@@ -11,6 +11,27 @@ use super::{get_engine, guarded, internal_fault, to_napi_error, with_engine};
 
 const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
+#[napi(js_name = "inspectAudio")]
+pub fn inspect_audio(
+    engine_id: String,
+    snapshot_json: String,
+    options_json: String,
+) -> napi::Result<String> {
+    guarded(|| {
+        let snapshot = decode_project_snapshot(&snapshot_json)?;
+        let options = serde_json::from_str(&options_json).map_err(|e| {
+            OxitoneError::new(
+                codes::INVALID_PROJECT,
+                format!("invalid audio inspection options: {e}"),
+            )
+        })?;
+        with_engine(&engine_id, |engine| {
+            engine.inspect_audio(&snapshot, &options)
+        })
+        .map(|report| report.to_string())
+    })
+}
+
 fn base64_encode(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for chunk in bytes.chunks(3) {

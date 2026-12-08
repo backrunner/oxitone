@@ -149,7 +149,7 @@ fn expand_clip(
     let transpose = clip.transpose.unwrap_or(0);
     let notes = &pattern.notes;
     let mut order: Vec<usize> = (0..notes.len()).collect();
-    order.sort_by(|&a, &b| {
+    oxitone_core::sort::stable_sort_indices(&mut order, &mut |a, b| {
         beat_cmp(notes[a].start, notes[b].start)
             .then(
                 notes[a]

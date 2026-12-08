@@ -40,6 +40,7 @@ pub struct PluginWindow {
     pub page: String,
     pub stacked_waveforms: bool,
     pub choice_open: Option<String>,
+    pub resource_picker: Option<String>,
     pub graph_selected: Option<String>,
     pub expanded_groups: std::collections::HashSet<String>,
     pub plots: Arc<Vec<crate::plugin::plot::dispatch::Plot>>,
@@ -140,6 +141,7 @@ impl PluginWindow {
             source_ready: false,
             stacked_waveforms: true,
             choice_open: None,
+            resource_picker: None,
             graph_selected: None,
             expanded_groups: Default::default(),
             page: panel
@@ -192,6 +194,7 @@ impl PluginWindow {
                 .is_some_and(|p| p.pages.iter().any(|p| p.id == self.page))
         {
             self.choice_open = None;
+            self.resource_picker = None;
             self.graph_selected = None;
             self.visualizer_hover = None;
             self.expanded_groups.clear();

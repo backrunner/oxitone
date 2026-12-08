@@ -64,6 +64,11 @@
             "type": "number",
             "minimum": 0,
             "maximum": 4
+          },
+          "tuneCents": {
+            "type": "number",
+            "minimum": -100,
+            "maximum": 100
           }
         },
         "required": [

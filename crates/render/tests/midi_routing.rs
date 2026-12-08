@@ -122,6 +122,7 @@ fn setup(fail: bool) -> (RenderGraph, Arc<AtomicBool>, Arc<AtomicUsize>) {
                     output_layout: ChannelLayout::Stereo,
                     parameters: vec![],
                     capabilities: Default::default(),
+                    resources: Vec::new(),
                     state_schema: None,
                     max_polyphony: Some(16),
                 },

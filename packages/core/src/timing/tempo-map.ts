@@ -66,6 +66,94 @@ export class TempoMap {
     this.segments.push(copy);
   }
 
+  /** Replace the full map after validating segment order and BPM bounds. */
+  replace(segments: readonly TempoSegmentInput[]): void {
+    const first = segments[0];
+    if (first === undefined || first.startBeat !== 0) {
+      throw new OxitoneError(ErrorCode.TempoMapOrder, "tempo map must start at beat zero");
+    }
+    const backup = this.segments;
+    const backupRestored = this.restoredBeats;
+    try {
+      this.set(first.bpm, first.curve);
+      for (const segment of segments.slice(1)) this.add(segment);
+    } catch (error) {
+      this.segments = backup;
+      this.restoredBeats = backupRestored;
+      throw error;
+    }
+  }
+
+  /** Closed-form project beat to elapsed seconds (mirrors crates/transport/src/tempo.rs). */
+  beatToSeconds(beat: number): number {
+    if (!Number.isFinite(beat) || beat < 0) {
+      throw new OxitoneError(ErrorCode.InvalidProject, `beat must be finite and >= 0, got ${beat}`);
+    }
+    let elapsed = 0;
+    for (let i = 0; i < this.segments.length; i++) {
+      const seg = this.segments[i]!;
+      const next = this.segments[i + 1];
+      const end = next?.startBeat ?? Infinity;
+      const target = Math.min(beat, end);
+      const dx = target - seg.startBeat;
+      if (dx > 0) {
+        const b0 = seg.bpm;
+        const b1 = next?.bpm ?? b0;
+        const curve = next ? (seg.curve ?? "step") : "step";
+        const length = next ? next.startBeat - seg.startBeat : Infinity;
+        if (curve === "step" || b1 === b0) {
+          elapsed += (60 * dx) / b0;
+        } else if (curve === "linear") {
+          const bpm = b0 + ((b1 - b0) * dx) / length;
+          elapsed += ((60 * length) / (b1 - b0)) * Math.log(bpm / b0);
+        } else {
+          const lr = Math.log(b1 / b0);
+          const bpm = b0 * Math.exp((dx / length) * lr);
+          elapsed += ((60 * length) / (b0 * lr)) * (1 - b0 / bpm);
+        }
+      }
+      if (beat <= end) return elapsed;
+    }
+    return elapsed;
+  }
+
+  /** Closed-form elapsed seconds to project beat (inverse of beatToSeconds). */
+  secondsToBeat(seconds: number): number {
+    if (!Number.isFinite(seconds) || seconds < 0) {
+      throw new OxitoneError(ErrorCode.InvalidProject, `seconds must be finite and >= 0, got ${seconds}`);
+    }
+    let remaining = seconds;
+    for (let i = 0; i < this.segments.length; i++) {
+      const seg = this.segments[i]!;
+      const next = this.segments[i + 1];
+      const b0 = seg.bpm;
+      const b1 = next?.bpm ?? b0;
+      const curve = next ? (seg.curve ?? "step") : "step";
+      const length = next ? next.startBeat - seg.startBeat : Infinity;
+      let segSeconds = Infinity;
+      if (next !== undefined) {
+        if (curve === "step" || b1 === b0) segSeconds = (60 * length) / b0;
+        else if (curve === "linear") segSeconds = ((60 * length) / (b1 - b0)) * Math.log(b1 / b0);
+        else {
+          const lr = Math.log(b1 / b0);
+          segSeconds = ((60 * length) / (b0 * lr)) * (1 - b0 / b1);
+        }
+      }
+      if (remaining < segSeconds || next === undefined) {
+        if (curve === "step" || b1 === b0) return seg.startBeat + (remaining * b0) / 60;
+        if (curve === "linear") {
+          const bpm = b0 * Math.exp((remaining * (b1 - b0)) / (60 * length));
+          return seg.startBeat + (length * (bpm - b0)) / (b1 - b0);
+        }
+        const lr = Math.log(b1 / b0);
+        const bpm = b0 / (1 - (remaining * b0 * lr) / (60 * length));
+        return seg.startBeat + (length * Math.log(bpm / b0)) / lr;
+      }
+      remaining -= segSeconds;
+    }
+    return 0;
+  }
+
   /** Defensive copy of the current segments. */
   list(): TempoSegmentInput[] {
     return this.segments.map((segment) => ({ ...segment }));

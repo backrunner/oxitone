@@ -1,10 +1,10 @@
 //! Real VST3 callbacks through native control, with explicit frames and no device.
 use oxitone_vst3_host::{
-    control_wire::Command,
-    edit_wire::{Kind, Status},
     stream::{RealtimePort, Session, SessionOptions},
-    stream_wire::Start,
-    transport_wire::Transport,
+    wire::control::Command,
+    wire::edit::{Kind, Status},
+    wire::stream::Start,
+    wire::transport::Transport,
 };
 use std::{
     path::Path,

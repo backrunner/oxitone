@@ -6,7 +6,7 @@ import { checkSourceReads } from "../files/read-set.js";
 /** Resolve exactly one accepted source usage to the existing Preview processing instance. */
 export async function resolveVst3Instance(
   before: ProjectEvaluation,
-  site: EvaluatedConfigurationSite,
+  site: Pick<EvaluatedConfigurationSite, "config" | "usages">,
   snapshotRevision: string,
   runtime: Vst3Runtime | undefined,
   signal: AbortSignal,

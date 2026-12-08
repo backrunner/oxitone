@@ -1,0 +1,284 @@
+{
+  "schema": "oxitone-song-production-v1",
+  "song": "After the Horizon",
+  "date": "2026-12-07",
+  "baseCommit": "db31f3dfbe2e8c0bc3e909f5a31d1edba8708623",
+  "machine": {
+    "cpu": "Apple M5 Max",
+    "arch": "arm64",
+    "os": "macOS 27.2.1",
+    "node": "v26.13.1",
+    "rustc": "1.100.0"
+  },
+  "method": "Same masters, report fields, inspect taps and pulse measure as 2026-12-07-horizon-yamaha-piano.json, whose `after` is this record's `before`. Tuning was measured on the decoded recordings as the frequency of greatest energy within ±40 cents of each root's fundamental (its second partial below key 40) from 0.3 to 1.3 s after the key-down, scanned in 0.25-cent steps, for all five dynamics of both microphone pairs; rendered notes were measured the same way in 0.5-cent steps. Each pair's own trims come from its decoded recordings (first 0.6 s, the close pair at its channel width). The shared trims were fitted on single notes rendered through both piano channels before the bus effects (RMS 60 ms to 0.7 s after the key-down) against -32.8 dBFS for the fourth dynamic at velocity 0.88 around key 60, -0.168 dB per key, and 24·log10(v/0.88) dB at each dynamic's fit velocity. `offsetHistogram` is the share of master onset strength by time after the nearest earlier eighth note in 10 ms bins; the master runs 25 ms behind the grid because of the graph latency (1188 frames). Song-profile figures are three runs without other load; a fourth run under a load average of 5 to 6 showed six overruns at bar 80 that did not repeat. Nobody listened to either master for this record.",
+  "change": "The demo piano loads all five recorded dynamics of both microphone pairs (226 recordings with the rest of the song), maps them through a velocity curve (1-44, 45-74, 75-99, 100-115, 116-127), tunes every root back to A = 440 Hz with the new multisampler `tuneCents`, cuts each recording at 6 s with a 1.5 s fade-out, levels each pair per root and fits one shared trim per root and dynamic on the sum. The close pair plays at width 0.35 (was 0.15) and the hall pair at 0.4 of its fader (was 0.25). The piano sends 1 to the long hall (was 0.7) and 0.35 to the hall (was 0.1). The bus equalizer lifts 7 dB at 3 kHz (was 5) and 7 dB from 8 kHz (was 4), and the compressor runs at 3:1 with 6 dB make-up (was 4:1 with 7). The bookend piano notes that sound with the pluck or the pulse strike on the bar line (they rolled in 5 to 64 ms late). The piano bus fader lane rises 0.9 dB in the intro and 1.3 dB from the reprise.",
+  "tuningCents": {
+    "recordedRange": [
+      -2,
+      13
+    ],
+    "openingBefore": {
+      "F#2": 7,
+      "A3": 6
+    },
+    "openingAfter": {
+      "F#2": 0,
+      "A3": 0.5,
+      "pluckC#4": 0
+    },
+    "breakMelodyA5Before": 9.5
+  },
+  "before": {
+    "wavSha256": "61752be2d02e7bae8b97a86f0e62161bf110255067a7a4495b69ecf408694ed5",
+    "registeredSamples": 102,
+    "integratedLufs": -9.95,
+    "truePeakDbtp": -1.12,
+    "sectionRmsDbfs": {
+      "intro": -17.44,
+      "break": -16.08,
+      "reprise": -17.71,
+      "outro": -22.05
+    },
+    "sectionStereoCorrelation": [
+      0.76,
+      0.78,
+      0.84,
+      0.62,
+      0.78,
+      0.86,
+      0.82,
+      0.69,
+      0.65
+    ],
+    "bars41to48": {
+      "pianoBusRmsDbfs": [
+        -24,
+        -24.4,
+        -23.9,
+        -24.4,
+        -23.8,
+        -25,
+        -24,
+        -24.3
+      ],
+      "longHallRmsDbfs": [
+        -26.2,
+        -25.5,
+        -29.3,
+        -29.4,
+        -29,
+        -30.5,
+        -29.7,
+        -30.7
+      ],
+      "pianoBusSideBelowMidDb": 10.4
+    },
+    "pianoBusBreakBandDbfs": {
+      "below80": -43.9,
+      "below250": -32.4,
+      "below1k": -24.7,
+      "below4k": -31.6,
+      "below8k": -44.4,
+      "above8k": -57.7
+    },
+    "offsetHistogramBars42to48": {
+      "20-30ms": 0.49,
+      "30-40ms": 0.19,
+      "eachBinFrom60msUpTo": 0.02
+    },
+    "wasmMemoryMegabytes": 619.9
+  },
+  "after": {
+    "wavSha256": "e8e9fea90ba18a0ec5f8368af9d49904b82ec4dd0ae40f4a793ea32b2e2386de",
+    "tracks": 43,
+    "instrumentChannels": 44,
+    "mixerBuses": 24,
+    "notes": 3518,
+    "registeredSamples": 226,
+    "integratedLufs": -9.93,
+    "truePeakDbtp": -1.13,
+    "breakLandingDb": 5.6,
+    "arrivalLiftDb": [
+      19.2,
+      22.6
+    ],
+    "sectionRmsDbfs": {
+      "intro": -17.54,
+      "buildI": -13.68,
+      "dropI": -10.93,
+      "break": -16.39,
+      "buildII": -13.17,
+      "dropII": -11.05,
+      "finalChorus": -10.9,
+      "reprise": -17.76,
+      "outro": -22.9
+    },
+    "sectionStereoCorrelation": [
+      0.62,
+      0.77,
+      0.84,
+      0.51,
+      0.76,
+      0.86,
+      0.82,
+      0.61,
+      0.44
+    ],
+    "phraseRmsDbfs": {
+      "bars37to40": -11,
+      "bars41to44": -16.5,
+      "bars45to48": -17.7,
+      "bars49to52": -16.6,
+      "bars53to56": -15.1,
+      "bars57to60": -13.7,
+      "bars93to96": -11,
+      "bars97to100": -16.4
+    },
+    "bars41to48": {
+      "masterRmsDbfs": [
+        -13.6,
+        -18.3,
+        -18.1,
+        -18.4,
+        -17.5,
+        -17.7,
+        -17.4,
+        -18.2
+      ],
+      "pianoBusRmsDbfs": [
+        -24.4,
+        -24.6,
+        -24.6,
+        -25,
+        -24.8,
+        -25.2,
+        -24.3,
+        -24.7
+      ],
+      "longHallRmsDbfs": [
+        -24.2,
+        -27.2,
+        -26.8,
+        -27.9,
+        -27.2,
+        -28.2,
+        -27.4,
+        -28.6
+      ],
+      "hallRmsDbfs": [
+        -32,
+        -38.8,
+        -38.5,
+        -39.2,
+        -38.7,
+        -39.6,
+        -38.7,
+        -40.1
+      ],
+      "pianoBusPeakDbfs": -7.8,
+      "pianoBusSideBelowMidDb": 6.9,
+      "masterSideBelowMidDb": 4.4
+    },
+    "pianoBusBreakBandDbfs": {
+      "below80": -43.9,
+      "below250": -32.7,
+      "below1k": -25.3,
+      "below4k": -33.2,
+      "below8k": -46.3,
+      "above8k": -59.3
+    },
+    "introPianoBusRmsDbfs": -25.8,
+    "melodyThroughBusChain": {
+      "keys": [
+        69,
+        83
+      ],
+      "rmsDbfsAtVelocity": {
+        "0.3": [
+          -42.5,
+          -40.7
+        ],
+        "0.5": [
+          -38.2,
+          -37.8
+        ],
+        "0.7": [
+          -36.3,
+          -35.6
+        ],
+        "0.88": [
+          -35.5,
+          -34.7
+        ],
+        "0.97": [
+          -36.2,
+          -34.4
+        ]
+      },
+      "band2to4kHzRiseDb": 20,
+      "leftMinusRightDb": {
+        "key69": 6.1,
+        "otherMelodyKeysWithin": 2
+      }
+    },
+    "sharedTrimFit": {
+      "worstDeviationDb": 0.05
+    },
+    "pulse": {
+      "pianoBusBars42to44": {
+        "onGridShare": 0.71,
+        "onBeatShare": 0.83,
+        "beatOneShare": 0.43
+      },
+      "offsetHistogramBars42to48": {
+        "20-30ms": 0.41,
+        "30-40ms": 0.14,
+        "eachBinFrom60msUpTo": 0.03
+      },
+      "note": "The on-grid peak sits where it did. The added energy is spread evenly between the eighths: reverb, not a late note."
+    },
+    "tailRmsDbfs": {
+      "endMarker": -39.1,
+      "after2.75s": -83.7
+    },
+    "songProfile": {
+      "sampleRate": 48000,
+      "blockSize": 128,
+      "blocks": 4000,
+      "deadlineMs": 2.667,
+      "bar24": {
+        "p99MsRange": [
+          0.303,
+          0.39
+        ],
+        "maxMsUpTo": 0.595
+      },
+      "bar80": {
+        "p99MsRange": [
+          0.323,
+          0.394
+        ],
+        "maxMsUpTo": 0.518
+      },
+      "deadlineExceedances": 0,
+      "note": "Offline whole-graph process time. No audio device, callback or xrun measurement."
+    },
+    "wasm": {
+      "memoryBytes": 731381760,
+      "memoryMegabytes": 731.4,
+      "maxPcmDifference": 8.3e-7,
+      "p95Ms": 0.96,
+      "p99Ms": 1.27,
+      "processAllocations": 0
+    }
+  },
+  "checks": [
+    "pnpm example:horizon",
+    "pnpm example:horizon:stems",
+    "vitest run (26 tests)",
+    "pnpm example:horizon:wasm",
+    "cargo test -p oxitone-graph -p oxitone-instruments (multisampler)",
+    "vitest packages/core multisampler (3 tests)",
+    "song-profile bars 24 and 80"
+  ]
+}

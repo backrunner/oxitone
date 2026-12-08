@@ -27,6 +27,54 @@ pub fn view(this: &Preview, cx: &Context<Preview>) -> Div {
     let mut tools = div().flex().items_center().gap_2().child(row);
     if this.document.view.is_some() {
         let has_sample = this.selected_sample_clip_ref().is_some();
+        if this.document_ready() {
+            tools = tools
+                .child(
+                    this.theme
+                        .ghost("arrange-add-track", "+ Track")
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.document_request(
+                                crate::document::wire::DocumentOperation::Project {
+                                    edit: crate::document::project_edit::ProjectEdit::CreateTrack {
+                                        name: None,
+                                        channels: None,
+                                        tempo: None,
+                                    },
+                                },
+                            );
+                            this.workspace_focus.focus(window);
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    this.theme
+                        .ghost("arrange-add-pattern", "+ Pattern")
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.document_request(
+                                crate::document::wire::DocumentOperation::Project {
+                                    edit:
+                                        crate::document::project_edit::ProjectEdit::CreatePattern {
+                                            length_beats: 4.0,
+                                            name: None,
+                                        },
+                                },
+                            );
+                            this.workspace_focus.focus(window);
+                            cx.notify();
+                        })),
+                )
+                .when(this.document.playlist.selected.is_some(), |d| {
+                    d.child(
+                        this.theme
+                            .ghost("arrange-split", "Split")
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.split_selected_clip();
+                                this.workspace_focus.focus(window);
+                                cx.notify();
+                            })),
+                    )
+                });
+        }
         tools = tools.child(
             this.theme
                 .tool(

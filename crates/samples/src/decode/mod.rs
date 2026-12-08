@@ -1,8 +1,18 @@
 //! Format dispatch, content-hash verification, and channel-layout handling.
 
+#[cfg(feature = "decode-aac")]
+mod adts;
 mod aiff;
+#[cfg(any(
+    feature = "decode-flac",
+    feature = "decode-mp3",
+    feature = "decode-mp4",
+    feature = "decode-ogg",
+    feature = "decode-aac",
+))]
 mod compressed;
 #[cfg(test)]
+#[path = "../../tests/unit/decode/tests.rs"]
 mod tests;
 mod wav;
 
@@ -78,12 +88,58 @@ fn decode_impl(bytes: &[u8], format: SampleFormat) -> Result<DecodedSample, Oxit
     let mut decoded = match format {
         SampleFormat::Wav => wav::decode_wav(bytes)?,
         SampleFormat::Aiff => aiff::decode_aiff(bytes)?,
-        SampleFormat::Flac
-        | SampleFormat::Mp3
-        | SampleFormat::Mp4
-        | SampleFormat::M4a
-        | SampleFormat::Aac
-        | SampleFormat::Ogg => compressed::decode_compressed(bytes, format)?,
+        SampleFormat::Flac => {
+            #[cfg(feature = "decode-flac")]
+            {
+                compressed::decode_compressed(bytes, format)?
+            }
+            #[cfg(not(feature = "decode-flac"))]
+            {
+                return Err(unsupported("FLAC decoding is not enabled in this build"));
+            }
+        }
+        SampleFormat::Mp3 => {
+            #[cfg(feature = "decode-mp3")]
+            {
+                compressed::decode_compressed(bytes, format)?
+            }
+            #[cfg(not(feature = "decode-mp3"))]
+            {
+                return Err(unsupported("MP3 decoding is not enabled in this build"));
+            }
+        }
+        SampleFormat::Mp4 | SampleFormat::M4a => {
+            #[cfg(feature = "decode-mp4")]
+            {
+                compressed::decode_compressed(bytes, format)?
+            }
+            #[cfg(not(feature = "decode-mp4"))]
+            {
+                return Err(unsupported("MP4/M4A decoding is not enabled in this build"));
+            }
+        }
+        SampleFormat::Aac => {
+            #[cfg(feature = "decode-aac")]
+            {
+                compressed::decode_compressed(bytes, format)?
+            }
+            #[cfg(not(feature = "decode-aac"))]
+            {
+                return Err(unsupported("AAC decoding is not enabled in this build"));
+            }
+        }
+        SampleFormat::Ogg => {
+            #[cfg(feature = "decode-ogg")]
+            {
+                compressed::decode_compressed(bytes, format)?
+            }
+            #[cfg(not(feature = "decode-ogg"))]
+            {
+                return Err(unsupported(
+                    "Ogg Vorbis decoding is not enabled in this build",
+                ));
+            }
+        }
     };
     decoded.metadata.sha256 = sha256_hex(bytes);
     decoded.metadata.format = format;
@@ -95,31 +151,70 @@ fn decode_impl(bytes: &[u8], format: SampleFormat) -> Result<DecodedSample, Oxit
     Ok(decoded)
 }
 
-/// Fold `channels` (> 2, interleaved-planar) down to stereo: channels 0/1 map
-/// to L/R at unity gain, remaining channels fold alternately into L/R at
-/// 1/√2 (center and surrounds, standard import downmix).
+/// ITU-R BS.775-style fold of multi-channel audio (> 2 planar channels) to stereo:
+/// - 3ch (L, R, C): C folds equally to L and R at 1/√2.
+/// - 4ch (L, R, Ls, Rs): Ls → L, Rs → R at 1/√2.
+/// - 5ch (L, R, C, Ls, Rs): C equally to L/R, Ls → L, Rs → R at 1/√2.
+/// - 6ch (5.1: L, R, C, LFE, Ls, Rs) & 7+ch: C equally at 1/√2, LFE equally at 0.5,
+///   remaining surround pairs fold left/right at 1/√2 (odd trailing channel equally).
 pub(crate) fn downmix_to_stereo(channels: &[Vec<f32>]) -> Vec<Vec<f32>> {
-    const FOLD: f32 = 0.707_106_77;
+    const FOLD: f32 = std::f32::consts::FRAC_1_SQRT_2;
+    const LFE_FOLD: f32 = 0.5;
     let frames = channels[0].len();
     let mut left = channels[0].clone();
     let mut right = channels
         .get(1)
         .cloned()
         .unwrap_or_else(|| vec![0.0; frames]);
-    for (index, channel) in channels.iter().enumerate().skip(2) {
-        let target = if index % 2 == 0 {
-            &mut left
-        } else {
-            &mut right
-        };
-        for (dst, &src) in target.iter_mut().zip(channel.iter()) {
-            *dst += src * FOLD;
+    let add_both = |l: &mut [f32], r: &mut [f32], src: &[f32], gain: f32| {
+        for ((dl, dr), &s) in l.iter_mut().zip(r.iter_mut()).zip(src.iter()) {
+            let v = s * gain;
+            *dl += v;
+            *dr += v;
         }
+    };
+    let add_one = |dst: &mut [f32], src: &[f32], gain: f32| {
+        for (d, &s) in dst.iter_mut().zip(src.iter()) {
+            *d += s * gain;
+        }
+    };
+    match channels.len() {
+        3 => add_both(&mut left, &mut right, &channels[2], FOLD),
+        4 => {
+            add_one(&mut left, &channels[2], FOLD);
+            add_one(&mut right, &channels[3], FOLD);
+        }
+        5 => {
+            add_both(&mut left, &mut right, &channels[2], FOLD);
+            add_one(&mut left, &channels[3], FOLD);
+            add_one(&mut right, &channels[4], FOLD);
+        }
+        n if n >= 6 => {
+            add_both(&mut left, &mut right, &channels[2], FOLD);
+            add_both(&mut left, &mut right, &channels[3], LFE_FOLD);
+            let mut idx = 4;
+            while idx + 1 < n {
+                add_one(&mut left, &channels[idx], FOLD);
+                add_one(&mut right, &channels[idx + 1], FOLD);
+                idx += 2;
+            }
+            if idx < n {
+                add_both(&mut left, &mut right, &channels[idx], FOLD);
+            }
+        }
+        _ => {}
     }
     vec![left, right]
 }
 
 /// Split interleaved samples into per-channel planes.
+#[cfg(any(
+    feature = "decode-flac",
+    feature = "decode-mp3",
+    feature = "decode-mp4",
+    feature = "decode-ogg",
+    feature = "decode-aac",
+))]
 pub(crate) fn deinterleave(interleaved: &[f32], channels: usize) -> Vec<Vec<f32>> {
     let frames = interleaved.len() / channels;
     let mut out = vec![vec![0.0f32; frames]; channels];

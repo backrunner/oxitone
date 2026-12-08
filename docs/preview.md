@@ -49,20 +49,23 @@ checkout and installed workspace dependencies must remain.
 For the full melodic dubstep project, from the repository root:
 
 ```sh
-pnpm example:songs:prepare
-oxitone preview examples/drum-machine/src/full/melodic-dubstep.ts
+pnpm example:horizon:prepare
+oxitone daw examples/after-the-horizon
+oxitone preview examples/after-the-horizon
 ```
 
-The default watch mode follows imported arrangement, patch and mix files. Preview
-opens stopped; press Space or Play to listen. Absolute entry paths work outside the checkout.
+The default watch mode follows imported arrangement, patch and mix files. Directories containing
+`oxitone.json` resolve `entry`, `sourceRoots`, and `exclude` automatically (keeping `package.json`,
+assets, and save journals at the project root); direct `.ts` entry paths continue to work as well.
+Preview opens stopped; press Space or Play to listen. Absolute entry paths work outside the checkout.
 
 ## Single-file project builds
 
 ```sh
-oxitone build examples/drum-machine/src/full/melodic-dubstep.ts -o target/examples/after-the-horizon.mjs
+oxitone build examples/after-the-horizon -o target/examples/after-the-horizon.mjs
 oxitone preview target/examples/after-the-horizon.mjs
 # To rebuild the file on edits, run this in a separate terminal:
-oxitone build examples/drum-machine/src/full/melodic-dubstep.ts -o target/examples/after-the-horizon.mjs --watch
+oxitone build examples/after-the-horizon -o target/examples/after-the-horizon.mjs --watch
 ```
 
 Both `build` and `preview` use esbuild to combine local imports/exports, JSON and
@@ -82,20 +85,20 @@ The drum-machine project uses real dynamic instrument and effect libraries:
 
 ```sh
 pnpm example:drums
-pnpm preview examples/drum-machine/src/preview.ts
+pnpm preview examples/drum-machine/src/preview/song.ts
 ```
 
 To explore bus sends and sidechains, use the routed version of the same song:
 
 ```sh
-pnpm preview examples/drum-machine/src/mixer-preview.ts
+pnpm preview examples/drum-machine/src/preview/mixer.ts
 ```
 
 It routes instruments through Drum/Music buses, adds Room reverb and Tape echo returns,
 and includes pre/post-fader sends, an automated send and a drum sidechain into the
 Music bus compressor. The original song/export entry stays available separately.
 
-Change `examples/drum-machine/src/song.ts` while it plays. The runner watches local
+Change `examples/drum-machine/src/score/song.ts` while it plays. The runner watches local
 static imports, evaluates the project, and sends each changed snapshot to
 the native viewer. Compilation and graph swaps use the Rust engine; no JavaScript
 executes in its audio worker or CoreAudio callback.
@@ -324,7 +327,7 @@ and physical-device endurance are tracked separately from the current preview.
 
 ## Developer visual smoke
 
-`node scripts/smoke-ui.mjs` checks fourteen native-window scenarios across dark/light
+`node scripts/smoke/smoke-ui.mjs` checks fourteen native-window scenarios across dark/light
 appearance and standard/minimum sizes, including editing, internal windows, plugin
 configuration, plugin assignment, mixer controls, mixer insert reordering/slot menus, library navigation and failed-save recovery. Captures, per-scenario logs and the current
 run status are in `target/ui-review/`. Every scenario uses a disposable project and a
@@ -372,7 +375,7 @@ Capture the real GPUI window without starting audio playback:
 ```sh
 OXITONE_PREVIEW_CAPTURE="$PWD/target/preview-dark.png" \
 OXITONE_PREVIEW_APPEARANCE=dark \
-node packages/cli/dist/index.js preview examples/drum-machine/src/preview.ts \
+node packages/cli/dist/index.js preview examples/drum-machine/src/preview/song.ts \
   --no-watch --viewer target/release/oxitone-preview
 ```
 
@@ -382,7 +385,7 @@ adds a keyboard-dispatch and scroll/drag-controller smoke using measured view bo
 then captures the resulting selection and zoom. Use the drum example for this smoke.
 The process exits after capture and the CLI cleans up its socket.
 
-With `mixer-preview.ts`, `OXITONE_PREVIEW_CAPTURE_MIXER=split|expanded|chain` checks
+With `examples/drum-machine/src/preview/mixer.ts`, `OXITONE_PREVIEW_CAPTURE_MIXER=split|expanded|chain` checks
 send values/automation, follows an outgoing send and returns via an incoming route,
 and dispatches Home/End to verify independent inspector scrolling before capture.
 Use it separately from the navigation/plugin capture modes.
@@ -394,7 +397,7 @@ path while details remain open. Use the drum example, which has both kinds of pl
 `OXITONE_PREVIEW_CAPTURE_REVISION=2` waits for an accepted watch update before capture.
 
 After building the workspace, drum example and viewer, run the actual multiwindow
-watch smoke with `node scripts/smoke-preview-details.mjs` (optionally pass a viewer
+watch smoke with `node scripts/smoke/smoke-preview-details.mjs` (optionally pass a viewer
 path). It changes a private temporary entry after the windows open, verifies the new
 parameter value and revision in both windows, and writes `target/plugin-details-watch.png`.
 It removes the temporary entry and leaves the example source intact.
@@ -412,7 +415,7 @@ also works when a locked macOS desktop suppresses display-link ticks. Screenshot
 and controller checks do not replace physical mouse/trackpad, traffic-light,
 fullscreen and live system-appearance testing on an unlocked desktop.
 
-`OXITONE_PREVIEW_CAPTURE_EDITING=1 node scripts/smoke-daw.mjs` additionally checks
+`OXITONE_PREVIEW_CAPTURE_EDITING=1 node scripts/smoke/smoke-daw.mjs` additionally checks
 batch selection/move/duplicate/resize/Undo and cancellation, then sends targeted
 native mouse events through GPUI hit testing to resize the actual dividers, switch
 full-workspace editors and restore the split. Combine with

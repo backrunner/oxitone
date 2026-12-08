@@ -1,0 +1,9 @@
+pub(crate) mod controls;
+#[cfg(feature = "effects-full")]
+pub(crate) mod crossover;
+pub mod fractional;
+pub(crate) mod gain_ramp;
+pub mod lfo_duck;
+pub mod oversample;
+pub(crate) mod peak_window;
+pub(crate) mod wet_shape;

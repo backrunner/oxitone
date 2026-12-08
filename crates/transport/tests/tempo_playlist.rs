@@ -58,6 +58,7 @@ fn playlist_tempo_clips_follow_fl_hold_and_keep_base_tempo_before_first_clip() {
         track_id: "trk_tempo".into(),
         start_beat: b(4, 1),
         duration_beats: Some(b(4, 1)),
+        source_offset_beats: None,
         enabled: None,
     };
     let clip2 = AutomationClipSpec {
@@ -66,6 +67,7 @@ fn playlist_tempo_clips_follow_fl_hold_and_keep_base_tempo_before_first_clip() {
         track_id: "trk_tempo".into(),
         start_beat: b(12, 1),
         duration_beats: Some(b(4, 1)),
+        source_offset_beats: None,
         enabled: None,
     };
     let eval = PlaylistTempoEval::new(&base_map, &lane, &[&clip2, &clip1], 48_000, 0).unwrap();

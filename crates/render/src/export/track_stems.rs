@@ -44,7 +44,7 @@ pub(crate) fn render_track_stems(
         .iter()
         .filter(|t| t.enabled != Some(false))
         .collect();
-    tracks.sort_by(|a, b| a.id.cmp(&b.id));
+    oxitone_core::sort::stable_sort_by(&mut tracks, |a, b| a.id.cmp(&b.id));
     let tempo_table =
         oxitone_graph::compile::effective_tempo_table(snapshot, sample_rate, seed, tail_seconds)?;
     for track in tracks {

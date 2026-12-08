@@ -11,7 +11,8 @@
     },
     "./worker": "./dist/worker.js",
     "./worklet": "./dist/worklet.js",
-    "./oxitone.wasm": "./dist/oxitone.wasm"
+    "./oxitone.wasm": "./dist/oxitone.wasm",
+    "./oxitone-lite.wasm": "./dist/oxitone-lite.wasm"
   },
   "files": [
     "dist"

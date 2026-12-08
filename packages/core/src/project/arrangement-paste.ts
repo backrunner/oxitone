@@ -12,6 +12,7 @@ import { PatternClip } from "../arrangement/pattern-clip.js";
 import { SampleClip } from "../arrangement/sample-clip.js";
 import type { Project } from "./project.js";
 import { editPreflight } from "./edit-preflight.js";
+import { toTrackBeat } from "./arrangement-clock.js";
 import { parseAuthoring } from "../authoring-validation.js";
 
 type Paste = Extract<ArrangementSingleEdit, { action: "paste" }>;
@@ -25,22 +26,25 @@ function require<T>(value: T | undefined): T {
 }
 export function applyPaste(project: Project, edit: Paste): void {
   const track = require(project.tracks[edit.track]);
-  if (track.tempo !== undefined) throw new OxitoneError(ErrorCode.EditNotRepresentable, "Paste requires project tempo");
+  if (edit.kind === "automation" && track.tempo !== undefined) {
+    throw new OxitoneError(ErrorCode.EditNotRepresentable, "Automation clips require a Track following project tempo");
+  }
+  const localStart = toTrackBeat(project, track, edit.startBeat);
   if (edit.kind === "pattern") {
     const settings = parseAuthoring(patternPasteSchema, edit.settings, "arrange.paste.pattern");
     const pattern = require(project.patterns[edit.resource]);
     for (const index of edit.channels ?? []) track.use(require(project.channels[index]));
-    const clip = project.createPatternClip(track, pattern, edit.startBeat);
+    const clip = project.createPatternClip(track, pattern, localStart);
     const copy = PatternClip.fromSpec(project, track, pattern, {
       ...settings,
       id: clip.id,
       patternId: pattern.id,
       trackId: track.id,
-      startBeat: beatToWire(edit.startBeat),
+      startBeat: beatToWire(localStart),
       ...(settings.lastBeat === undefined
         ? {}
         : {
-            lastBeat: beatToWire(beatToNumber(settings.lastBeat) + edit.startBeat - beatToNumber(settings.startBeat)),
+            lastBeat: beatToWire(beatToNumber(settings.lastBeat) + localStart - beatToNumber(settings.startBeat)),
           }),
     });
     track.detachClip(clip);
@@ -48,13 +52,13 @@ export function applyPaste(project: Project, edit: Paste): void {
   } else if (edit.kind === "sample") {
     const settings = parseAuthoring(samplePasteSchema, edit.settings, "arrange.paste.sample");
     const sample = require(project.samples[edit.resource]);
-    const clip = project.createSampleClip(track, sample, project.beatsToBarBeat(edit.startBeat), {});
+    const clip = project.createSampleClip(track, sample, project.beatsToBarBeat(localStart), {});
     const copy = SampleClip.fromSpec(project, track, sample, {
       ...settings,
       id: clip.id,
       sampleId: sample.id,
       trackId: track.id,
-      startBeat: beatToWire(edit.startBeat),
+      startBeat: beatToWire(localStart),
     });
     track.detachSampleClip(clip);
     track.attachSampleClip(copy);
@@ -66,6 +70,7 @@ export function applyPaste(project: Project, edit: Paste): void {
       edit.startBeat,
       settings.durationBeats === undefined ? undefined : beatToNumber(settings.durationBeats),
     );
+    if (settings.sourceOffsetBeats !== undefined) clip.sourceOffsetBeats = beatToNumber(settings.sourceOffsetBeats);
     if (settings.enabled !== undefined) clip.enabled = settings.enabled;
   }
 }

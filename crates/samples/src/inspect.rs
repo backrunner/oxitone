@@ -131,4 +131,5 @@ fn detect_format(bytes: &[u8], path: &Path) -> Option<SampleFormat> {
 }
 
 #[cfg(test)]
+#[path = "../tests/unit/inspect/tests.rs"]
 mod tests;

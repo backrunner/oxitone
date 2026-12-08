@@ -57,7 +57,7 @@ pub fn resolve_slices(
                 sample.sample_rate,
                 *sensitivity,
             ));
-            starts.sort_unstable();
+            oxitone_core::sort::stable_sort(&mut starts);
             starts.dedup();
             starts.truncate(MAX_SLICES);
             Ok(starts
@@ -89,7 +89,7 @@ pub fn resolve_slices(
                 }
                 resolved.push((start, slice.end, slice.over));
             }
-            resolved.sort_by_key(|&(start, _, _)| start);
+            oxitone_core::sort::stable_sort_by_key(&mut resolved, |&(start, _, _)| start);
             for window in resolved.windows(2) {
                 if window[0].0 == window[1].0 {
                     return Err(err("$.state.slices", "duplicate slice start"));

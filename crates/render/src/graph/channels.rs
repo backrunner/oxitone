@@ -12,6 +12,7 @@ impl RenderGraph {
         frames: usize,
         cur: u64,
         position: &ProcessPosition,
+        observer: &mut impl Observer,
     ) -> Result<(), OxitoneError> {
         let any_solo = self.respect_solo && self.channels.iter().any(|c| c.solo);
         if self.plan.midi_routing.is_none() {
@@ -28,7 +29,8 @@ impl RenderGraph {
                         channel.process_instrument::<E>(frames, sample_rate, position)
                     })?;
                 }
-                self.mix_sample_clips(frames, cur);
+                observer.instruments(0, &self.channels, frames);
+                self.mix_sample_clips(frames, cur, observer);
                 {
                     let disjoint = crate::parallel::DisjointSlice::new(&mut self.channels);
                     pool.for_each(count, &|i| {
@@ -42,7 +44,8 @@ impl RenderGraph {
                 for channel in &mut self.channels {
                     channel.process_instrument::<E>(frames, self.sample_rate, position)?;
                 }
-                self.mix_sample_clips(frames, cur);
+                observer.instruments(0, &self.channels, frames);
+                self.mix_sample_clips(frames, cur, observer);
                 for channel in &mut self.channels {
                     let audible = !(channel.mute || (any_solo && !channel.solo));
                     channel.process_chain::<E>(frames, self.sample_rate, audible, position)?;
@@ -56,13 +59,14 @@ impl RenderGraph {
             channel.dry_l[..frames].fill(0.);
             channel.dry_r[..frames].fill(0.);
         }
-        self.mix_sample_clips(frames, cur);
+        self.mix_sample_clips(frames, cur, observer);
         let routing = self.plan.midi_routing.as_ref().unwrap();
         for &source in &routing.order {
             let channel = &mut self.channels[source];
             std::mem::swap(&mut channel.dry_l, &mut self.midi_clip_l);
             std::mem::swap(&mut channel.dry_r, &mut self.midi_clip_r);
             channel.process_instrument::<E>(frames, self.sample_rate, position)?;
+            observer.instruments(source, std::slice::from_ref(channel), frames);
             for i in 0..frames {
                 channel.dry_l[i] += self.midi_clip_l[i];
                 channel.dry_r[i] += self.midi_clip_r[i];
@@ -104,7 +108,7 @@ impl RenderGraph {
         Ok(())
     }
 
-    fn mix_sample_clips(&mut self, frames: usize, cur: u64) {
+    fn mix_sample_clips(&mut self, frames: usize, cur: u64, observer: &mut impl Observer) {
         // Sample clips: render dry, tone tilt, then mix into each owning
         // channel's pre-insert buffer with smoothed level/gain/pan.
         let tempo = &self.plan.tempo;
@@ -117,14 +121,15 @@ impl RenderGraph {
             clip_pan,
             ..
         } = self;
-        for clip in clips.iter_mut() {
+        for (index, clip) in clips.iter_mut().enumerate() {
             if !clip.render(cur, frames, tempo, clip_l, clip_r) {
                 continue;
             }
             clip.apply_tone(&mut clip_l[..frames], &mut clip_r[..frames]);
+            observer.clip(index, &clip_l[..frames], &clip_r[..frames]);
             if clip.level.is_settled() && clip.gain.is_settled() && clip.pan.is_settled() {
                 let g = clip.level.value() * clip.gain.value();
-                let (gl, gr) = equal_power_gains(clip.pan.value());
+                let (gl, gr) = stereo_balance_gains(clip.pan.value());
                 let gain_l = g * gl;
                 let gain_r = g * gr;
                 for &ch in &clip.channels {
@@ -142,7 +147,7 @@ impl RenderGraph {
                 for &ch in &clip.channels {
                     let node = &mut channels[ch];
                     for i in 0..frames {
-                        let (gain_l, gain_r) = equal_power_gains(clip_pan[i]);
+                        let (gain_l, gain_r) = stereo_balance_gains(clip_pan[i]);
                         node.dry_l[i] += clip_l[i] * clip_gain[i] * gain_l;
                         node.dry_r[i] += clip_r[i] * clip_gain[i] * gain_r;
                     }

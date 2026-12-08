@@ -14,12 +14,12 @@ mkdir -p target/readme-screenshots
 OXITONE_PREVIEW_CAPTURE="$PWD/target/readme-screenshots/preview-dark.png" \
   OXITONE_PREVIEW_CAPTURE_SIZE=1440x920 OXITONE_PREVIEW_APPEARANCE=dark \
   OXITONE_PREVIEW_CAPTURE_LAYOUT=readme \
-  node packages/cli/dist/index.js preview examples/drum-machine/src/preview.ts \
+  node packages/cli/dist/index.js preview examples/drum-machine/src/preview/song.ts \
   --no-watch --viewer "target/debug/Oxitone Preview.app"
 OXITONE_PREVIEW_CAPTURE="$PWD/target/readme-screenshots/preview-light.png" \
   OXITONE_PREVIEW_CAPTURE_SIZE=1440x920 OXITONE_PREVIEW_APPEARANCE=light \
   OXITONE_PREVIEW_CAPTURE_LAYOUT=readme \
-  node packages/cli/dist/index.js preview examples/drum-machine/src/preview.ts \
+  node packages/cli/dist/index.js preview examples/drum-machine/src/preview/song.ts \
   --no-watch --viewer "target/debug/Oxitone Preview.app"
 ```
 

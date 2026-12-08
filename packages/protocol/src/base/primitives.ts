@@ -28,7 +28,7 @@ export type Pitch = z.infer<typeof pitchSchema>;
  */
 export const frameWireSchema = z
   .string()
-  .regex(/^(0|[1-9]\d{0,19})$/, "frame must be an unsigned decimal string")
+  .regex(/^(0|[1-9]\d{0,19})$/, { error: "frame must be an unsigned decimal string", abort: true })
   .refine((s) => BigInt(s) <= 0xffff_ffff_ffff_ffffn, {
     message: "frame exceeds u64 range",
   });

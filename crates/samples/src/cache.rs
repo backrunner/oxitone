@@ -3,9 +3,12 @@
 //! touched from the audio callback.
 
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::SystemTime;
 
 use oxitone_core::canonical::to_canonical_json;
+use oxitone_core::error::codes;
 use oxitone_core::wire::{ResampleQuality, SampleRef};
 use oxitone_core::OxitoneError;
 
@@ -26,7 +29,7 @@ pub struct CacheKey {
 
 impl CacheKey {
     pub fn new(sample_ref: &SampleRef, target_sample_rate: u32) -> Result<Self, OxitoneError> {
-        Self::with_quality(sample_ref, target_sample_rate, ResampleQuality::Sinc64)
+        Self::with_quality(sample_ref, target_sample_rate, ResampleQuality::Sinc256)
     }
 
     pub fn with_quality(
@@ -48,15 +51,73 @@ fn edit_spec_hash(sample_ref: &SampleRef) -> Result<String, OxitoneError> {
     Ok(crate::sha256_hex(canonical.as_bytes()))
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct FileStamp {
+    len: u64,
+    modified: Option<SystemTime>,
+    content_sha256: String,
+}
+
 /// Memoized [`PreparedSample`] store for the compile/prepare phase.
 #[derive(Default)]
 pub struct SampleCache {
     inner: Mutex<HashMap<CacheKey, Arc<PreparedSample>>>,
+    verified_files: Mutex<HashMap<PathBuf, FileStamp>>,
 }
 
 impl SampleCache {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Check whether `path` still exists as an ordinary file matching the last
+    /// verified `(len, modified, sha256)` stamp. Missing files fail closed with
+    /// `AssetUnavailable`; modified files return `Ok(false)` to trigger re-decode.
+    pub fn is_file_verified(
+        &self,
+        path: &Path,
+        expected_sha256: &str,
+    ) -> Result<bool, OxitoneError> {
+        let meta = std::fs::metadata(path).map_err(|error| {
+            OxitoneError::with_path(
+                codes::ASSET_UNAVAILABLE,
+                format!("failed to stat sample: {error}"),
+                path.display().to_string(),
+            )
+        })?;
+        if !meta.is_file() {
+            return Err(OxitoneError::with_path(
+                codes::ASSET_UNAVAILABLE,
+                "sample path is not an ordinary file",
+                path.display().to_string(),
+            ));
+        }
+        let guard = self.verified_files.lock().expect("sample cache poisoned");
+        Ok(guard.get(path).is_some_and(|stamp| {
+            stamp.len == meta.len()
+                && stamp.modified == meta.modified().ok()
+                && stamp.content_sha256 == expected_sha256.to_ascii_lowercase()
+        }))
+    }
+
+    /// Record a freshly verified file's metadata stamp so later graph swaps can
+    /// reuse its cached `PreparedSample` without re-reading/decoding disk bytes.
+    pub fn record_file_verified(&self, path: PathBuf, expected_sha256: &str) {
+        if let Ok(meta) = std::fs::metadata(&path) {
+            if meta.is_file() {
+                self.verified_files
+                    .lock()
+                    .expect("sample cache poisoned")
+                    .insert(
+                        path,
+                        FileStamp {
+                            len: meta.len(),
+                            modified: meta.modified().ok(),
+                            content_sha256: expected_sha256.to_ascii_lowercase(),
+                        },
+                    );
+            }
+        }
     }
 
     pub fn get(&self, key: &CacheKey) -> Option<Arc<PreparedSample>> {
@@ -86,6 +147,10 @@ impl SampleCache {
 
     pub fn clear(&self) {
         self.inner.lock().expect("sample cache poisoned").clear();
+        self.verified_files
+            .lock()
+            .expect("sample cache poisoned")
+            .clear();
     }
 }
 
@@ -102,7 +167,7 @@ pub fn prepare_cached(
         sample_ref,
         decoded,
         target_sample_rate,
-        ResampleQuality::Sinc64,
+        ResampleQuality::Sinc256,
     )
 }
 
@@ -123,58 +188,5 @@ pub fn prepare_cached_with_quality(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::fixtures::{build_wav, sample_ref_for, sine_interleaved};
-    use oxitone_core::wire::{SampleEditSpec, SampleFormat};
-
-    fn decoded_fixture() -> (Vec<u8>, DecodedSample) {
-        let bytes = build_wav(
-            1,
-            44100,
-            16,
-            false,
-            &sine_interleaved(256, 1, 44100, 440.0),
-            None,
-        );
-        let decoded = crate::decode_bytes(&bytes, SampleFormat::Wav).unwrap();
-        (bytes, decoded)
-    }
-
-    #[test]
-    fn key_changes_with_edit_spec() {
-        let (bytes, _) = decoded_fixture();
-        let plain = sample_ref_for(&bytes, SampleFormat::Wav, 44100, 1, 256);
-        let mut trimmed = plain.clone();
-        trimmed.edits = Some(SampleEditSpec {
-            start_frame: Some(10),
-            end_frame: None,
-            level: None,
-            tone: None,
-            normalize: None,
-            fade_in: None,
-            fade_out: None,
-            crossfade: None,
-        });
-        let a = CacheKey::new(&plain, 48000).unwrap();
-        let b = CacheKey::new(&trimmed, 48000).unwrap();
-        let c = CacheKey::new(&plain, 44100).unwrap();
-        assert_ne!(a, b);
-        assert_ne!(a, c);
-        assert_eq!(a, CacheKey::new(&plain, 48000).unwrap());
-    }
-
-    #[test]
-    fn prepare_cached_returns_shared_arc() {
-        let (bytes, decoded) = decoded_fixture();
-        let reference = sample_ref_for(&bytes, SampleFormat::Wav, 44100, 1, 256);
-        let cache = SampleCache::new();
-        assert!(cache.is_empty());
-        let first = prepare_cached(&cache, &reference, &decoded, 44100).unwrap();
-        let second = prepare_cached(&cache, &reference, &decoded, 44100).unwrap();
-        assert!(Arc::ptr_eq(&first, &second));
-        assert_eq!(cache.len(), 1);
-        cache.clear();
-        assert!(cache.is_empty());
-    }
-}
+#[path = "../tests/unit/cache.rs"]
+mod tests;

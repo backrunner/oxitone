@@ -188,6 +188,7 @@ pub fn view(
         // order, and later (overlapping) clips still draw above it; the outset covers the
         // selection ring.
         let item = item
+            .child(crate::playlist::actions::left_edge(this, clip.clone(), cx))
             .child(crate::playlist::actions::edge(this, clip.clone(), cx))
             .on_mouse_down(
                 MouseButton::Right,

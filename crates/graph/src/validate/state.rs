@@ -63,7 +63,8 @@ pub(super) fn validate_states(
                 channel.instrument.instance_id.as_deref(),
             )
             .expect("instrument references are validated before state");
-        let Some(schema) = descriptor.state_schema else {
+        let schema = descriptor.state_schema.as_ref();
+        if schema.is_none() && !descriptor.capabilities.supports_state {
             return Err(invalid(
                 &path,
                 format!(
@@ -71,8 +72,8 @@ pub(super) fn validate_states(
                     channel.instrument.plugin_id
                 ),
             ));
-        };
-        if schema == SLICER_STATE_SCHEMA_ID {
+        }
+        if schema == Some(&SLICER_STATE_SCHEMA_ID) {
             if channel.instrument.parameters.contains_key("tempoFactor") {
                 return Err(invalid(
                     &path,
@@ -80,7 +81,7 @@ pub(super) fn validate_states(
                 ));
             }
             super::slicer_state::check_slicer_state(&path, state, &sample_ids, sample_frames)?;
-        } else if schema == crate::multisampler::SCHEMA_ID {
+        } else if schema == Some(&crate::multisampler::SCHEMA_ID) {
             let (bank, _) =
                 crate::multisampler::parse(state, channel.instrument.resources.as_ref(), &path)?;
             check_mapped_resources(
@@ -90,7 +91,7 @@ pub(super) fn validate_states(
                 &sample_ids,
                 "multisampler",
             )?;
-        } else if schema == crate::drumkit::SCHEMA_ID {
+        } else if schema == Some(&crate::drumkit::SCHEMA_ID) {
             let (kit, _) =
                 crate::drumkit::parse(state, channel.instrument.resources.as_ref(), &path)?;
             check_mapped_resources(

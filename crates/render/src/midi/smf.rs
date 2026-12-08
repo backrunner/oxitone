@@ -73,7 +73,7 @@ fn write_track(name: &str, events: &[TrackEvent], out: &mut Vec<u8>) {
     body.extend_from_slice(name.as_bytes());
 
     let mut sorted: Vec<&TrackEvent> = events.iter().collect();
-    sorted.sort_by_key(|e| (e.tick, e.rank, e.pitch, e.sequence));
+    oxitone_core::sort::stable_sort_by_key(&mut sorted, |e| (e.tick, e.rank, e.pitch, e.sequence));
     let mut last_tick = 0_u64;
     for event in sorted {
         write_varlen(event.tick - last_tick, &mut body);

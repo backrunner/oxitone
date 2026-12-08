@@ -15,6 +15,7 @@ export const noteSpecSchema = z.object({
   chance: z.number().finite().min(0).max(1).optional(),
   voice: z.number().int().nonnegative().optional(),
   tags: z.array(z.string()).optional(),
+  originKey: z.string().min(1).max(128).optional(),
 });
 export type NoteSpec = z.infer<typeof noteSpecSchema>;
 
@@ -39,11 +40,13 @@ export const patternClipSpecSchema = z
     trackId: entityIdSchema,
     startBeat: beatWireSchema,
     durationBeats: beatWireSchema.optional(),
+    sourceOffsetBeats: beatWireSchema.optional(),
     loopCount: z.number().int().min(1).optional(),
     lastBeat: beatWireSchema.optional(),
     transpose: z.number().int().optional(),
     velocityScale: z.number().finite().min(0).max(2).optional(),
     probability: z.number().finite().min(0).max(1).optional(),
+    sourceSeed: z.number().int().min(0).max(0xffffffff).optional(),
     enabled: z.boolean().optional(),
   })
   .refine((c) => !(c.loopCount !== undefined && c.lastBeat !== undefined), {
@@ -57,6 +60,7 @@ export const sampleClipSpecSchema = z.object({
   trackId: entityIdSchema,
   startBeat: beatWireSchema,
   durationBeats: beatWireSchema.optional(),
+  sourceOffsetBeats: beatWireSchema.optional(),
   gain: z.number().finite().min(0).max(2).optional(),
   pan: z.number().finite().min(-1).max(1).optional(),
   rate: z.number().finite().min(0.25).max(4).optional(),
@@ -136,6 +140,7 @@ export const automationClipSpecSchema = z.object({
   trackId: entityIdSchema,
   startBeat: beatWireSchema,
   durationBeats: beatWireSchema.optional(),
+  sourceOffsetBeats: beatWireSchema.optional(),
   enabled: z.boolean().optional(),
 });
 export type AutomationClipSpec = z.infer<typeof automationClipSpecSchema>;

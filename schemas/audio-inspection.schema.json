@@ -1,0 +1,655 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "formatVersion": {
+      "type": "number",
+      "const": 1
+    },
+    "directory": {
+      "type": "string"
+    },
+    "report": {
+      "type": "string"
+    },
+    "analysis": {
+      "type": "string",
+      "const": "analysis.json"
+    },
+    "overview": {
+      "type": "string"
+    },
+    "observations": {
+      "type": "string"
+    },
+    "catalog": {
+      "type": "string"
+    },
+    "events": {
+      "type": "string"
+    },
+    "measurements": {
+      "type": "string"
+    },
+    "projectId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d{0,19})$"
+    },
+    "snapshotSha256": {
+      "type": "string",
+      "minLength": 64,
+      "maxLength": 64
+    },
+    "sampleRate": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "blockSize": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "startFrame": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d{0,19})$"
+    },
+    "endFrame": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d{0,19})$"
+    },
+    "contentEndFrame": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d{0,19})$"
+    },
+    "graphLatencyFrames": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d{0,19})$"
+    },
+    "selection": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "mix"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "audition"
+            },
+            "trackIds": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "trackIds"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "compareWithout"
+            },
+            "trackIds": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "trackIds"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "compareBypass"
+            },
+            "instanceId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          "required": [
+            "kind",
+            "instanceId"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "probe"
+            },
+            "channelId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "notes": {
+              "minItems": 1,
+              "maxItems": 128,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "pitch": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 127
+                  },
+                  "velocity": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 1
+                  }
+                },
+                "required": [
+                  "pitch",
+                  "velocity"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "channelId"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "baselineRepeat": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "identical": {
+              "type": "boolean"
+            },
+            "peakDifferenceDbfs": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "rmsDifferenceDbfs": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "identical",
+            "peakDifferenceDbfs",
+            "rmsDifferenceDbfs"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "noteOnCount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "markers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "beat": {
+            "type": "object",
+            "properties": {
+              "numerator": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "denominator": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4294967295
+              }
+            },
+            "required": [
+              "numerator",
+              "denominator"
+            ],
+            "additionalProperties": false
+          },
+          "frame": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d{0,19})$"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "beat",
+          "frame"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "regions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "bar": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "startFrame": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d{0,19})$"
+          },
+          "endFrame": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d{0,19})$"
+          },
+          "startBeat": {
+            "type": "object",
+            "properties": {
+              "numerator": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "denominator": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4294967295
+              }
+            },
+            "required": [
+              "numerator",
+              "denominator"
+            ],
+            "additionalProperties": false
+          },
+          "bpm": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "timeSignature": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            ],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "required": [
+          "bar",
+          "startFrame",
+          "endFrame",
+          "startBeat",
+          "bpm",
+          "timeSignature"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "signals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "tap": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "stage": {
+                        "type": "string",
+                        "const": "master"
+                      }
+                    },
+                    "required": [
+                      "stage"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "stage": {
+                        "type": "string",
+                        "const": "instrument"
+                      },
+                      "channelId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      },
+                      "port": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "stage",
+                      "channelId"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "stage": {
+                        "type": "string",
+                        "const": "clip"
+                      },
+                      "clipId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      }
+                    },
+                    "required": [
+                      "stage",
+                      "clipId"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "stage": {
+                        "type": "string",
+                        "const": "postInserts"
+                      },
+                      "channelId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      }
+                    },
+                    "required": [
+                      "stage",
+                      "channelId"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "stage": {
+                        "type": "string",
+                        "const": "postFader"
+                      },
+                      "channelId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      }
+                    },
+                    "required": [
+                      "stage",
+                      "channelId"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "stage": {
+                        "type": "string",
+                        "const": "bus"
+                      },
+                      "busId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      }
+                    },
+                    "required": [
+                      "stage",
+                      "busId"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "stage": {
+                        "type": "string",
+                        "const": "masterSend"
+                      },
+                      "busId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      }
+                    },
+                    "required": [
+                      "stage",
+                      "busId"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "stage": {
+                    "type": "string",
+                    "enum": [
+                      "withoutTracks",
+                      "bypassed",
+                      "difference"
+                    ]
+                  }
+                },
+                "required": [
+                  "stage"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "signalIndex": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "latencyFrames": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d{0,19})$"
+          },
+          "digitalSilence": {
+            "type": "boolean"
+          },
+          "pcmSha256": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "rmsDbfs": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "peakDbfs": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "truePeakDbfs": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "integratedLufs": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "midRmsDbfs": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sideRmsDbfs": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "spectrum": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "audio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "tap",
+          "name",
+          "signalIndex",
+          "latencyFrames",
+          "digitalSilence",
+          "pcmSha256",
+          "rmsDbfs",
+          "peakDbfs",
+          "truePeakDbfs",
+          "integratedLufs",
+          "midRmsDbfs",
+          "sideRmsDbfs",
+          "spectrum",
+          "audio"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "formatVersion",
+    "directory",
+    "report",
+    "overview",
+    "observations",
+    "catalog",
+    "events",
+    "measurements",
+    "projectId",
+    "revision",
+    "snapshotSha256",
+    "sampleRate",
+    "blockSize",
+    "seed",
+    "startFrame",
+    "endFrame",
+    "contentEndFrame",
+    "graphLatencyFrames",
+    "selection",
+    "baselineRepeat",
+    "noteOnCount",
+    "markers",
+    "regions",
+    "signals"
+  ],
+  "additionalProperties": false
+}

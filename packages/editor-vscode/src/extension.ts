@@ -1,7 +1,8 @@
 import { chmod, mkdtemp, rm } from "node:fs/promises";
-import { dirname, isAbsolute, join } from "node:path";
+import { basename, dirname, isAbsolute, join } from "node:path";
 import * as vscode from "vscode";
 import { SourceFileSystem } from "./filesystem";
+import { OxitoneLanguageSupport } from "./language";
 import { LinkedSession, type SessionMemory } from "./linked-session";
 import { ConflictReview, Presentation } from "./presentation";
 import { connectionId, scheme } from "./uris";
@@ -9,7 +10,8 @@ import { connectionId, scheme } from "./uris";
 export function activate(context: vscode.ExtensionContext): void {
   const sessions = new Map<string, LinkedSession>();
   const presentation = new Presentation(sessions),
-    conflicts = new ConflictReview();
+    conflicts = new ConflictReview(),
+    language = new OxitoneLanguageSupport(sessions);
   const fileSystem = new SourceFileSystem(sessions);
   let persistence: ReturnType<typeof setTimeout> | undefined;
   const remember = () =>
@@ -19,6 +21,7 @@ export function activate(context: vscode.ExtensionContext): void {
     );
   const changed = () => {
     presentation.refresh();
+    language.refresh();
     if (persistence) clearTimeout(persistence);
     persistence = setTimeout(() => {
       void remember();
@@ -88,12 +91,13 @@ export function activate(context: vscode.ExtensionContext): void {
   command("oxitone.start", async () => {
     const active = vscode.window.activeTextEditor?.document;
     const entry =
-      active?.uri.scheme === "file" && /\.[cm]?tsx?$/.test(active.fileName)
+      active?.uri.scheme === "file" &&
+      (/\.[cm]?tsx?$/.test(active.fileName) || basename(active.fileName) === "oxitone.json")
         ? active.uri
         : (
             await vscode.window.showOpenDialog({
               canSelectMany: false,
-              filters: { TypeScript: ["ts", "mts", "cts", "tsx"] },
+              filters: { "Oxitone Project": ["ts", "mts", "cts", "tsx", "json"] },
             })
           )?.[0];
     if (!entry) return;
@@ -143,7 +147,7 @@ export function activate(context: vscode.ExtensionContext): void {
     context.subscriptions.push(ended);
     const session = connect(socket);
     await session.ready();
-    await session.openSource(entry.fsPath);
+    await session.openSource(session.view.document?.entry ?? entry.fsPath);
   });
   command("oxitone.openSource", openSource);
   command("oxitone.createSourceFile", async (requestedPath?: string) => {
@@ -164,6 +168,45 @@ export function activate(context: vscode.ExtensionContext): void {
     const fileName = isAbsolute(input) ? input : join(root, input);
     await session.createFile(fileName);
     await session.openSource(fileName);
+  });
+  command("oxitone.renameSourceFile", async (item?: { session?: LinkedSession; fileName?: string }) => {
+    const session = item?.session ?? (await choose());
+    if (!session) return;
+    await session.ready();
+    const root = session.view.document?.projectRoot;
+    if (!root) throw new Error("The DAW session is disconnected.");
+    const from =
+      item?.fileName ??
+      (await vscode.window.showQuickPick(
+        (session.view.document?.files ?? []).map((file) => file.path),
+        { title: "Select TypeScript source to rename" },
+      ));
+    if (!from) return;
+    const next = await vscode.window.showInputBox({
+      title: "Rename Oxitone TypeScript source",
+      prompt: "New path (absolute or relative to the project root)",
+      value: basename(from),
+      validateInput: (value) => (/(?<!\.d)\.(?:ts|mts)$/.test(value) ? undefined : "Use a .ts or .mts source file"),
+    });
+    if (!next) return;
+    const to = isAbsolute(next) ? next : join(dirname(from), next);
+    await session.renameFile(from, to);
+    await session.openSource(to);
+  });
+  command("oxitone.deleteSourceFile", async (item?: { session?: LinkedSession; fileName?: string }) => {
+    const session = item?.session ?? (await choose());
+    if (!session) return;
+    await session.ready();
+    const fileName =
+      item?.fileName ??
+      (await vscode.window.showQuickPick(
+        (session.view.document?.files ?? [])
+          .filter((file) => file.path !== session.view.document?.entry)
+          .map((file) => file.path),
+        { title: "Select TypeScript source to delete" },
+      ));
+    if (!fileName) return;
+    await session.deleteFile(fileName);
   });
   command("oxitone.installPlugin", async () => {
     const session = await choose();
@@ -218,6 +261,7 @@ export function activate(context: vscode.ExtensionContext): void {
     fileSystem,
     presentation,
     conflicts,
+    language,
     vscode.workspace.registerFileSystemProvider(scheme, fileSystem, { isCaseSensitive: true }),
     vscode.workspace.registerTextDocumentContentProvider("oxitone-review", conflicts),
     vscode.window.registerTreeDataProvider("oxitone.sources", presentation),

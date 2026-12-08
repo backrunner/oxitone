@@ -19,7 +19,7 @@ import type { Track } from "./track.js";
  */
 export class PatternClip {
   readonly id: string;
-  readonly pattern: Pattern;
+  private patternValue: Pattern;
   private trackValue: Track;
   private startBeatValue: number;
   private readonly project: Project;
@@ -28,19 +28,29 @@ export class PatternClip {
   private transposeValue = 0;
   private velocityScaleValue = 1;
   private probabilityValue = 1;
+  private sourceSeedValue: number | undefined;
   private enabledValue = true;
   private restoredSpec?: PatternClipSpec;
   private durationValue: PatternClipSpec["durationBeats"] | undefined;
+  private sourceOffsetValue: PatternClipSpec["sourceOffsetBeats"] | undefined;
 
   /** @internal Use `track.pattern(pattern).at(...)` instead. */
   constructor(project: Project, track: Track, pattern: Pattern, id: string, startBeat: number) {
     this.project = project;
     this.trackValue = track;
-    this.pattern = pattern;
+    this.patternValue = pattern;
     this.id = id;
     this.startBeatValue = startBeat;
   }
 
+  get pattern(): Pattern {
+    return this.patternValue;
+  }
+  /** @internal Rebind clip to an updated or detached Pattern instance. */
+  replacePattern(pattern: Pattern): void {
+    this.patternValue = pattern;
+    if (this.restoredSpec) this.restoredSpec.patternId = pattern.id;
+  }
   /** Current owner; use relocate() to update placement and Track membership. */
   get track(): Track {
     return this.trackValue;
@@ -66,14 +76,47 @@ export class PatternClip {
     clip.transposeValue = spec.transpose ?? 0;
     clip.velocityScaleValue = spec.velocityScale ?? 1;
     clip.probabilityValue = spec.probability ?? 1;
+    clip.sourceSeedValue = spec.sourceSeed;
     clip.enabledValue = spec.enabled ?? true;
     clip.durationValue = spec.durationBeats;
+    clip.sourceOffsetValue = spec.sourceOffsetBeats;
     clip.restoredSpec = spec;
     return clip;
   }
 
   get durationBeats(): number | undefined {
     return this.durationValue === undefined ? undefined : beatFromWire(this.durationValue);
+  }
+  get sourceOffsetBeats(): number {
+    return this.sourceOffsetValue === undefined ? 0 : beatFromWire(this.sourceOffsetValue);
+  }
+  set sourceOffsetBeats(value: number) {
+    this.project.assertMutable();
+    if (!Number.isFinite(value) || value < 0) {
+      throw new OxitoneError(ErrorCode.InvalidProject, "pattern clip sourceOffsetBeats must be finite and >= 0");
+    }
+    const wire = value === 0 ? undefined : beatToWire(value);
+    this.sourceOffsetValue = wire;
+    if (this.restoredSpec !== undefined) {
+      if (wire === undefined) delete this.restoredSpec.sourceOffsetBeats;
+      else this.restoredSpec.sourceOffsetBeats = wire;
+    }
+    this.project.touch();
+  }
+  get sourceSeed(): number | undefined {
+    return this.sourceSeedValue;
+  }
+  set sourceSeed(value: number | undefined) {
+    this.project.assertMutable();
+    if (value !== undefined && (!Number.isInteger(value) || value < 0 || value > 0xffffffff)) {
+      throw new OxitoneError(ErrorCode.InvalidProject, "pattern clip sourceSeed must be uint32");
+    }
+    this.sourceSeedValue = value;
+    if (this.restoredSpec !== undefined) {
+      if (value === undefined) delete this.restoredSpec.sourceSeed;
+      else this.restoredSpec.sourceSeed = value;
+    }
+    this.project.touch();
   }
 
   relocate(track: Track, beat: number): void {
@@ -176,6 +219,41 @@ export class PatternClip {
     return this;
   }
 
+  /** Clear explicit loop count so playback follows single length or lastBeat. */
+  clearLoopCount(): this {
+    this.project.assertMutable();
+    this.loopCountValue = undefined;
+    if (this.restoredSpec !== undefined) delete this.restoredSpec.loopCount;
+    this.project.touch();
+    return this;
+  }
+  /** Clear explicit exclusive end position. */
+  clearLastBeat(): this {
+    this.project.assertMutable();
+    this.lastBeatValue = undefined;
+    if (this.restoredSpec !== undefined) delete this.restoredSpec.lastBeat;
+    this.project.touch();
+    return this;
+  }
+  /** Set exclusive end beat directly (respects local track beat clocks). */
+  setLastBeat(beat: number): this {
+    this.project.assertMutable();
+    if (this.loopCountValue !== undefined) {
+      throw new OxitoneError(ErrorCode.InvalidProject, "loopCount and lastBeat are mutually exclusive", {
+        details: { path: "patternClip.lastBeat" },
+      });
+    }
+    if (!Number.isFinite(beat) || beat <= this.startBeat) {
+      throw new OxitoneError(ErrorCode.InvalidProject, `lastBeat ${beat} must be after startBeat ${this.startBeat}`, {
+        details: { path: "patternClip.lastBeat" },
+      });
+    }
+    this.lastBeatValue = beat;
+    if (this.restoredSpec !== undefined) this.restoredSpec.lastBeat = beatToWire(beat);
+    this.project.touch();
+    return this;
+  }
+
   /** Transpose all notes by `semitones` (integer). */
   transpose(semitones: number): this {
     this.project.assertMutable();
@@ -241,6 +319,9 @@ export class PatternClip {
       startBeat: beatToWire(this.startBeat),
     };
     if (this.durationValue !== undefined) spec.durationBeats = { ...this.durationValue };
+    if (this.sourceOffsetValue !== undefined && this.sourceOffsetValue.numerator > 0) {
+      spec.sourceOffsetBeats = { ...this.sourceOffsetValue };
+    }
     if (this.loopCountValue !== undefined) {
       spec.loopCount = this.loopCountValue;
     }
@@ -255,6 +336,9 @@ export class PatternClip {
     }
     if (this.probabilityValue !== 1) {
       spec.probability = this.probabilityValue;
+      spec.sourceSeed = this.sourceSeedValue ?? 0;
+    } else if (this.sourceSeedValue !== undefined) {
+      spec.sourceSeed = this.sourceSeedValue;
     }
     if (!this.enabledValue) {
       spec.enabled = false;

@@ -212,6 +212,23 @@ export class LinkedSession implements vscode.Disposable {
       });
     }
   }
+  async renameFile(fileName: string, nextFileName: string): Promise<void> {
+    await this.ready();
+    await this.flush();
+    const response = await this.editor.request({ kind: "renameFile", fileName, nextFileName });
+    if (!response.accepted) throw new Error(response.error?.message ?? "The DAW rejected renaming the source file");
+  }
+  async deleteFile(fileName: string): Promise<void> {
+    await this.ready();
+    await this.flush();
+    const response = await this.editor.request({ kind: "deleteFile", fileName });
+    if (!response.accepted) throw new Error(response.error?.message ?? "The DAW rejected deleting the source file");
+  }
+  async createDirectory(path: string): Promise<void> {
+    await this.ready();
+    const response = await this.editor.request({ kind: "createDirectory", path });
+    if (!response.accepted) throw new Error(response.error?.message ?? "The DAW rejected creating the directory");
+  }
   async installPlugin(packageName: string, version?: string): Promise<void> {
     await this.ready();
     const response = await this.editor.request({

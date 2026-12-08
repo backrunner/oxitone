@@ -1,6 +1,6 @@
 #![cfg(all(feature = "stream", target_os = "macos"))]
 use oxitone_vst3_host::{
-    manager_wire::ManagerOptions, schedule_wire::Schedule, stream::managed::Controller,
+    stream::managed::Controller, wire::manager::ManagerOptions, wire::schedule::Schedule,
 };
 #[path = "common/stream_fixture.rs"]
 mod fixture;

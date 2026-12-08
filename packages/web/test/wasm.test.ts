@@ -161,6 +161,31 @@ describe("actual import-free Wasm engine", () => {
     broken.samples[0]!.frames = "1";
     expect(() => e.compile(broken)).toThrow(/metadata mismatch/);
   });
+  it("prepares an imported sample again from its stored bytes at another engine rate", async () => {
+    const e = await engine();
+    e.compile(song());
+    const info = e.importSample(e.renderWav({ frames: 24000 }), "wav");
+    const peakAt = (sampleRate: number) => {
+      const p = new Project({ sampleRate }),
+        sample = p.addSample({ ...info, frames: BigInt(info.frames), assetUri: "memory:keys" });
+      p.addTrack()
+        .use(p.addChannel({ instrument: sampler(sample) }))
+        .add(new Pattern({ lengthBeats: 4, notes: [{ pitch: 60, start: 0, duration: 1, velocity: 1 }] }))
+        .at({ bar: 1 });
+      expect(e.compile(p).sampleRate).toBe(sampleRate);
+      // Compiling keeps the previous cursor; restart so the note at frame 0 is played.
+      e.transport({ command: "stop" });
+      e.transport({ command: "play" });
+      let peak = 0;
+      for (let i = 0; i < 100; i++) for (const v of e.process()[0]) peak = Math.max(peak, Math.abs(v));
+      return peak;
+    };
+    const first = peakAt(48000);
+    expect(first).toBeGreaterThan(0.01);
+    // The 44.1 kHz segment is not cached yet, so the engine has to decode the stored bytes again.
+    expect(peakAt(44100)).toBeGreaterThan(0.01);
+    expect(peakAt(48000)).toBe(first);
+  });
   it("executes the same statically linked C ABI drum instrument", async () => {
     const e = await engine(),
       p = new Project();

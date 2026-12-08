@@ -94,7 +94,7 @@ fn loader_rejects_incompatible_metadata_and_failed_lifecycle() {
     check(&opts, codes::PLUGIN_ABI_MISMATCH);
     opts.manifest.min_host_version = "invalid".into();
     check(&opts, codes::PLUGIN_MANIFEST_MISMATCH);
-    let wrong_abi = fixture::build_c("abi", &["FIXTURE_ABI=2"], false);
+    let wrong_abi = fixture::build_c("abi", &["FIXTURE_ABI=3"], false);
     check(&fixture::options(&wrong_abi), codes::PLUGIN_ABI_MISMATCH);
     let plugin = fixture::load(&fixture::options(path));
     assert!(plugin
@@ -143,6 +143,7 @@ fn rust_cdylib_notes_tail_and_reset() {
         kind: NoteEventKind::NoteOn,
         pitch: 64,
         velocity: 0.5,
+        event_token: 1,
     }];
     instance.process(&mut ProcessContext {
         frames: 8,

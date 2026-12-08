@@ -61,14 +61,19 @@ pub fn preview_sub_cycle(wave: usize) -> Vec<f32> {
 }
 
 #[cfg(test)]
+#[path = "../../tests/unit/wavetable/advanced.rs"]
 mod advanced_tests;
 #[cfg(test)]
+#[path = "../../tests/unit/wavetable/motion.rs"]
 mod motion_tests;
 #[cfg(test)]
+#[path = "../../tests/unit/wavetable/tests.rs"]
 mod tests;
 #[cfg(test)]
+#[path = "../../tests/unit/wavetable/tuning.rs"]
 mod tuning_tests;
 #[cfg(test)]
+#[path = "../../tests/unit/wavetable/voice.rs"]
 mod voice_tests;
 
 use std::sync::OnceLock;
@@ -86,7 +91,7 @@ static DESCRIPTOR: OnceLock<PluginDescriptor> = OnceLock::new();
 
 /// Process-lifetime descriptor shared by all instances.
 pub fn descriptor() -> &'static PluginDescriptor {
-    DESCRIPTOR.get_or_init(params::descriptor)
+    oxitone_graph::cached_descriptor(&DESCRIPTOR, params::descriptor)
 }
 
 /// Parameter specs in descriptor order (borrowed from the static descriptor).

@@ -32,7 +32,7 @@ impl Plugin for TestSynth {
             .reports_tail(true)
             .params(&SYNTH_PARAMS);
 
-    fn create(_host: HostContext) -> Option<Self> {
+    fn create(_host: HostContext<'_>) -> Option<Self> {
         Some(Self {
             gain: 0.5,
             freq: 1_000.0,
@@ -99,7 +99,7 @@ impl Plugin for TestSidechainFx {
     .sidechain_input(true)
     .params(&FX_PARAMS);
 
-    fn create(_host: HostContext) -> Option<Self> {
+    fn create(_host: HostContext<'_>) -> Option<Self> {
         Some(Self { mix: 0.0 })
     }
 
@@ -129,8 +129,8 @@ oxitone_plugin::declare_plugin_entry!(pub static FX_ENTRY: TestSidechainFx);
 fn safe_plugin_macros_and_manifest_generation() {
     let synth_entry = TestSynth::static_entry();
     assert!(!synth_entry.as_ptr().is_null());
-    assert_eq!(synth_entry.as_raw().abi_major, 1);
-    assert_eq!(oxitone_plugin_entry_v1(), synth_entry.as_ptr());
+    assert_eq!(synth_entry.as_raw().abi_major, 2);
+    assert_eq!(oxitone_plugin_entry_v2(), synth_entry.as_ptr());
 
     let fx_entry = TestSidechainFx::static_entry();
     assert_eq!(fx_entry.as_ptr(), FX_ENTRY.as_ptr());

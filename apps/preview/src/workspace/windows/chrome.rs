@@ -1,7 +1,25 @@
 //! Native title drag area stays separate from navigation and project actions.
 use crate::app::preview::Preview;
-use crate::ui::tokens::font;
+use crate::ui::tokens::{font, size as token_size};
 use gpui::{prelude::*, *};
+
+const TITLEBAR_BORDER: f32 = 1.;
+const MACOS_TRAFFIC_LIGHT_PADDING: f32 = 92.;
+
+/// Compute the top-left origin GPUI uses to place macOS traffic lights so they
+/// share the vertical midline of the titlebar's content interior (above the 1px
+/// bottom divider) and sit symmetrically in the top-left corner.
+pub(crate) fn traffic_light_position_for(button: Size<Pixels>) -> Point<Pixels> {
+    let inner = token_size::TITLEBAR - TITLEBAR_BORDER;
+    point(
+        px((inner - f32::from(button.width)) * 0.5),
+        px((inner - f32::from(button.height)) * 0.5),
+    )
+}
+
+pub(crate) fn traffic_light_position() -> Point<Pixels> {
+    traffic_light_position_for(crate::workspace::windows::drag::traffic_light_button_size())
+}
 
 impl Preview {
     pub(crate) fn header(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -32,7 +50,7 @@ impl Preview {
                     .h_full()
                     .pl(px(
                         if cfg!(target_os = "macos") && !window.is_fullscreen() {
-                            100.
+                            MACOS_TRAFFIC_LIGHT_PADDING
                         } else {
                             20.
                         },
@@ -80,3 +98,7 @@ impl Preview {
 }
 
 pub(crate) use crate::workspace::windows::drag::start_drag;
+
+#[cfg(test)]
+#[path = "../../../tests/unit/workspace/windows/chrome.rs"]
+mod tests;

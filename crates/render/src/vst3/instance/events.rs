@@ -1,10 +1,10 @@
 //! Graph events retain segment-relative sample offsets. State retains the latest control values.
 use oxitone_core::OxitoneError;
 use oxitone_graph::{NoteEventKind, ProcessContext};
-use oxitone_vst3_host::{stream_wire::MAX_EVENTS, wire::Event};
+use oxitone_vst3_host::{wire::stream::MAX_EVENTS, wire::Event};
 use std::collections::BTreeMap;
 #[cfg(test)]
-#[path = "event_tests.rs"]
+#[path = "../../../tests/unit/vst3/instance/event.rs"]
 mod tests;
 
 pub(super) fn translate(

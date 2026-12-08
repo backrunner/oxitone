@@ -1,12 +1,16 @@
 import { z } from "zod";
 import {
   engineOptionsSchema,
+  inspectAudioOptionsSchema,
+  audioInspectionSchema,
+  audioAnalysisSchema,
   patternSourceDocumentSchema,
   documentViewSchema,
   documentRequestSchema,
   documentMessageSchema,
   compileOptionsSchema,
   projectFileSchema,
+  sourceProjectConfigSchema,
   pluginManifestSchema,
   pluginInstallManifestSchema,
   pluginUiManifestSchema,
@@ -64,6 +68,9 @@ function writeSchema(rel: string, schema: z.ZodType): void {
 }
 
 export function generateSchemas(): void {
+  writeSchema("schemas/inspect-audio-options.schema.json", inspectAudioOptionsSchema);
+  writeSchema("schemas/audio-inspection.schema.json", audioInspectionSchema);
+  writeSchema("schemas/audio-analysis.schema.json", audioAnalysisSchema);
   writeSchema("schemas/vst3-edit-page.schema.json", vst3EditPageSchema);
   writeSchema("schemas/vst3-instance-inventory.schema.json", vst3InstanceInventorySchema);
   writeSchema("schemas/vst3-instance-request.schema.json", vst3InstanceRequestSchema);
@@ -77,6 +84,7 @@ export function generateSchemas(): void {
   writeSchema("schemas/document-message.schema.json", documentMessageSchema);
   writeSchema("schemas/project-snapshot.schema.json", projectSnapshotSchema);
   writeSchema("schemas/project-file.schema.json", projectFileSchema);
+  writeSchema("schemas/source-project-config.schema.json", sourceProjectConfigSchema);
   writeSchema("schemas/compile-options.schema.json", compileOptionsSchema);
   writeSchema("schemas/native-command.schema.json", nativeCommandSchema);
   writeSchema("schemas/native-event.schema.json", nativeEventSchema);

@@ -86,6 +86,17 @@ export class Channel {
   get name(): string | undefined {
     return this.spec.name;
   }
+  set name(value: string | undefined) {
+    if (value === undefined) {
+      const next = { ...this.spec };
+      delete next.name;
+      this.project?.assertMutable();
+      this.spec = parseAuthoring(channelSpecSchema, next, "channel");
+      this.project?.touch();
+    } else {
+      this.update({ name: value });
+    }
+  }
   get instrument(): InstrumentRef {
     return structuredClone(this.spec.instrument);
   }
@@ -210,6 +221,7 @@ export class Channel {
   }
   set effectChain(value: readonly EffectRef[]) {
     this.update({ effectChain: [...value] });
+    this.configurationSources.chain = value;
   }
 
   addEffect(effect: EffectRef): PluginInstance {

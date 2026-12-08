@@ -2,6 +2,7 @@
 
 use std::fmt::Write;
 
+use crate::abi::ResourceKind;
 use crate::descriptor::{ChannelLayout, PluginKind, PluginMeta};
 use crate::param::{ParamMapping, ParamRate, ParamUnit, Smoothing};
 
@@ -93,6 +94,44 @@ pub fn manifest_json_from_meta(meta: &PluginMeta) -> Result<String, &'static str
         meta.has_sidechain_input(),
         meta.has_reports_tail()
     );
+    if meta.has_supports_state() {
+        out.push_str(",\"supportsState\":true");
+    }
+    if meta.has_supports_resources() {
+        out.push_str(",\"supportsResources\":true");
+    }
+    if meta.has_config_migrate() {
+        out.push_str(",\"configMigrate\":true");
+    }
+    if let Some(schema) = meta.state_schema_cstr() {
+        let schema = schema.to_str().map_err(|_| "stateSchema must be UTF-8")?;
+        out.push_str(",\"stateSchema\":");
+        push_json_str(&mut out, schema);
+    }
+    if !meta.resources_slice().is_empty() {
+        out.push_str(",\"resources\":[");
+        for (idx, slot) in meta.resources_slice().iter().enumerate() {
+            if idx > 0 {
+                out.push(',');
+            }
+            let id = slot
+                .id()
+                .to_str()
+                .map_err(|_| "resource id must be UTF-8")?;
+            out.push_str("{\"id\":");
+            push_json_str(&mut out, id);
+            out.push_str(",\"kind\":");
+            push_json_str(
+                &mut out,
+                match slot.kind() {
+                    ResourceKind::SamplePcm => "samplePcm",
+                    ResourceKind::OpaqueBytes => "opaqueBytes",
+                },
+            );
+            let _ = write!(out, ",\"required\":{}}}", slot.is_required());
+        }
+        out.push(']');
+    }
     out.push_str(",\"parameters\":[");
     for (index, param) in meta.params_slice().iter().enumerate() {
         if index > 0 {

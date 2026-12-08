@@ -1,5 +1,7 @@
 # Oxitone 格式、资源和导出
 
+离线导出与 AI 观察共用渲染图。区间图像和独立的 `analysis.json` 来自同一遍测量。总混、音源端口、分组试听、A/B 和数字频谱的语义见[离线音频观察](26-audio-inspection.md)。
+
 发布目标中 DAW Save 写回普通可执行 TS 及显式依赖/资产，见
 [源码与保存事务设计](../designs/source-daw/02-source-writing.md)。下文 JSON 工程仍是现有
 snapshot 导出/恢复能力，不是未来 DAW Save 格式。新 Pattern source DAG 的独立往返接口见
@@ -59,26 +61,26 @@ CLI render/export-midi 同时接受这个工程目录或标准文件名 `oxitone
 
 ## Sample 导入策略
 
-导入阶段识别 WAV、AIFF（含 8/12/16/20/24-bit int 与 IEEE float32/float64）、FLAC、MP3/MP4/M4A 音频轨、ADTS AAC 和 Ogg Vorbis。压缩与低位深样本解码后统一提升到有限 `f32`，并与源采样率差异通过可配置 windowed-sinc（`64-sinc` / `256-sinc` / `512-sinc`）高质量重采样对齐。不能静默覆盖用户原文件；失败时给出 asset path、format 和稳定错误码：容器/编码/位深/声道布局无法表示时报 `SampleFormatUnsupported`，content hash 不匹配或资产不可读时报 `AssetUnavailable`。
+导入阶段识别 WAV、AIFF（含 8/12/16/20/24-bit int 与 IEEE float32/float64）、FLAC、MP3/MP4/M4A 音频轨、ADTS AAC（解析 ADTS 帧头并向 AAC 解码器注入 MPEG-4 AudioSpecificConfig）和 Ogg Vorbis。压缩与低位深样本解码后统一提升到有限 `f32`，并与源采样率差异通过可配置 windowed-sinc（`64-sinc` / `256-sinc` / `512-sinc`，默认 `256-sinc`）高质量重采样对齐。大于 2 声道采用 ITU-R BS.775 矩阵下混为立体声（中置 C 按 `1/√2` 等功率混入 L/R，5.1 LFE 按 `0.5` 等量混入 L/R，Ls/Rs 分别混入 L/R）。不能静默覆盖用户原文件；失败时给出 asset path、format 和稳定错误码：容器/编码/位深/声道布局无法表示时报 `SampleFormatUnsupported`，content hash 不匹配或资产不可读时报 `AssetUnavailable`。
 
 ## 多格式离线音频导出（`renderAudio` / `renderWav`）
 
-`renderAudio`（及兼容单/多格式选项的 `renderWav`）在单次图渲染 Pass 中流式编码并原子落盘多种目标格式，共享统一的 TPDF dither（`f64` 精度）、4x oversampled true-peak 与 EBU R128 loudness 计量：
+`renderAudio`（及兼容单/多格式选项的 `renderWav`）在单次图渲染 Pass 中流式编码并原子落盘多种目标格式，共享统一的 TPDF dither（`f64` 精度）、4x oversampled true-peak 与 EBU R128 loudness（`BiquadF64`）计量：
 
 - **WAV**：16-bit PCM、24-bit PCM 或 32-bit float little-endian，默认 32-bit float；超 4 GB 限制报 `WavTooLarge`。
 - **FLAC**：通过 `flacenc` 流式编码 16-bit / 24-bit 无损压缩（`float32` 输入自动量化为 24-bit + TPDF dither），支持 `compressionLevel: 0..=8`（默认 5）。
-- **MP3**：非 Wasm 原生宿主通过 `mp3lame-encoder` 支持 CBR（`bitrateKbps`，默认 192 kbps）和 MTRH VBR（`quality: 0..=9`）。
+- **MP3**：非 Wasm 原生宿主通过 `mp3lame-encoder` 支持 CBR（`bitrateKbps`，默认 192 kbps）和 MTRH VBR（`quality: 0..=9`）；结束使用 `FlushGap` 刷出全部编码尾并回写 Xing/LAME Info VBR tag，保证无缝解码不截断尾音。
 - **OGG Vorbis**：非 Wasm 原生宿主通过 `vorbis_rs` 支持 Quality VBR（`quality: -0.2..=1.0`，默认 0.5）。
 - **M4A / AAC（macOS）**：macOS 通过原生 `AudioToolbox` `ExtAudioFile` 编码 AAC-LC（MP4 `.m4a` 与 ADTS `.aac`）。
 - **超高采样率与编码上限适配**：当渲染 `sampleRate` 超过目标编码器支持的最高采样率（MP3 / M4A / AAC 上限 48 kHz / 44.1 kHz；FLAC Streamable Subset 上限 96 kHz / 88.2 kHz；OGG 上限 192 kHz / 176.4 kHz）时，导出管道自动在编码前插入 `Sinc512` `RateAdapter` 无混叠降采样，并在 `RenderFileReport.{format, sampleRate}` 返回实际格式与采样率，既保留工程高采样率 DSP 净空又保证多格式 `formats` 同 pass 成功导出。
 
-编辑只写 `SampleEditSpec`，保持原始资源不可变。`normalize`、fade、crossfade、trim 等在 prepare/offline cache 阶段应用；实时播放引用已经准备好的 PCM segment。
+编辑只写 `SampleEditSpec`，保持原始资源不可变。`trim → removeDc → declip → level → normalize → fadeIn/fadeOut → SRC` 在 prepare/offline cache 阶段顺序应用；实时播放引用已经准备好的 PCM segment。
 
 `@oxitone/samples#importSample` 默认调用 Rust `inspectSample` 进行只读导入，
-按文件签名识别 WAV/AIFF/FLAC/MP3/MP4/M4A/Ogg（`OggS`），完整解码后报告源文件 SHA-256、解码维度、
+按文件签名识别 WAV/AIFF/FLAC/MP3/MP4/M4A/ADTS AAC/Ogg（`OggS`），完整解码后报告源文件 SHA-256、解码维度、
 decoder 名称及声道转换。PCM 的采样率保持原值，SRC/trim 在 prepare 应用；大于 2 个
-声道按既有降混规则输出 stereo，帧数表示解码结果（压缩格式可包含 codec padding；Ogg
-按 granule position 裁去首尾 padding，帧数等于编码时的帧数，MP3/AAC 行为不变）。
+声道按 ITU-R BS.775 矩阵下混为 stereo，帧数表示解码结果（压缩格式启用 gapless 裁剪：Ogg
+按 granule position、MP3 按 Xing/LAME Info tag、MP4/M4A 按 `elst` 与 Apple `iTunSMPB` 原子裁去编码器 priming delay 与尾填充）。
 WAV/AIFF decoder 标识为 `oxitone-wav-v1`/`oxitone-aiff-v1`，压缩格式沿用
 `symphonia 0.5/<codec>`。文件系统路径支持 Unicode 和空格。
 
@@ -107,7 +109,7 @@ prepare 资源查找。缓存导入后可删除源文件，保存/移动/恢复�
 `@oxitone/soundpacks` 与 `oxitone soundpacks <list|install|verify>` 管理本地音源缓存（默认
 `~/.cache/oxitone/soundpacks/<assetPackId>/`，可通过 `$OXITONE_SOUNDPACK_DIR` 或 `--cache-dir` 覆盖）：
 
-- 16 套音源仅使用 `CC0-1.0`（16 个 preset）与 `CC-BY-3.0`（`salamander-grand`）；所有上游文件均固定 commit SHA、
+- 音源仅使用 `CC0-1.0`、`Unlicense`（`modern-edm-kit`，同属公有领域）、`CC-BY-3.0`（`salamander-grand`、`cp80-electric-grand`、`wurlitzer-ep200`、`pianet-t`）与 `CC-BY-4.0`（`pop-grand`、`concert-hall-grand`、`rhodes-stage`、`soprano-saxophone`、`alto-saxophone`、`baritone-saxophone`、`modern-rock-kit`）；所有上游文件均固定 commit SHA、
   字节长度、格式/采样率/声道/帧数与 lowercase SHA-256。
 - 下载写入同目录 `.partial` 临时文件，按声明字节上限流式校验长度与 SHA-256 后原子重命名；支持 `seedDirs`
   在校验 hash 后离线复用本地缓存。

@@ -3,9 +3,9 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { platform, arch, cpus } from "node:os";
 import { WasmEngine } from "../packages/web/dist/wasm.js";
-import { midiSnapshot } from "../examples/drum-machine/dist/full/midi-export.js";
+import { midiSnapshot } from "../examples/after-the-horizon/dist/export/midi-export.js";
 
-const root = resolve("target/examples/full-songs"),
+const root = resolve("target/examples/after-the-horizon"),
   out = resolve("target/examples/wasm");
 await mkdir(out, { recursive: true });
 const module = await WebAssembly.compile(await readFile("packages/web/dist/oxitone.wasm"));

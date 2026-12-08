@@ -32,6 +32,10 @@ export class AutomationClip {
   get laneId(): EntityId {
     return this.spec.laneId;
   }
+  /** @internal Rebind this clip to a detached AutomationLane. */
+  replaceLane(laneId: EntityId): void {
+    this.spec.laneId = laneId;
+  }
   get trackId(): EntityId {
     return this.spec.trackId;
   }
@@ -40,6 +44,18 @@ export class AutomationClip {
   }
   get durationBeats(): number {
     return beatFromWire(this.spec.durationBeats!);
+  }
+  get sourceOffsetBeats(): number {
+    return this.spec.sourceOffsetBeats === undefined ? 0 : beatFromWire(this.spec.sourceOffsetBeats);
+  }
+  set sourceOffsetBeats(value: number) {
+    this.project.assertMutable();
+    if (!Number.isFinite(value) || value < 0) {
+      throw new OxitoneError(ErrorCode.InvalidProject, "Automation clip sourceOffsetBeats must be finite and >= 0");
+    }
+    if (value === 0) delete this.spec.sourceOffsetBeats;
+    else this.spec.sourceOffsetBeats = beatToWire(value);
+    this.project.touch();
   }
   set durationBeats(value: number) {
     this.project.assertMutable();

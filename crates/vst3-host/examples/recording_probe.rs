@@ -1,10 +1,10 @@
 //! Actual processor PCM proves recording priority and restoration. No output devices.
 use oxitone_vst3_host::{
-    control_wire::Command,
-    edit_wire::{Kind, RecordingMode, Status},
     stream::{RealtimePort, Session, SessionOptions},
-    stream_wire::Start,
-    transport_wire::Transport,
+    wire::control::Command,
+    wire::edit::{Kind, RecordingMode, Status},
+    wire::stream::Start,
+    wire::transport::Transport,
     wire::Event,
 };
 use std::{

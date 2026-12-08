@@ -1,7 +1,7 @@
 //! Background processing of one graph segment and every physical VST3 audio bus.
 use super::*;
 use oxitone_graph::execution::IsolatedMode;
-use oxitone_vst3_host::{stream::Status, stream_wire::ProcessingMode, transport_wire::Transport};
+use oxitone_vst3_host::{stream::Status, wire::stream::ProcessingMode, wire::transport::Transport};
 use std::time::{Duration, Instant};
 
 impl Instance {
@@ -85,7 +85,8 @@ impl Instance {
             .map_or([&self.silence[..ctx.frames]; 2], |sc| {
                 [&sc[0][..ctx.frames], &sc[1][..ctx.frames]]
             });
-        let mut inputs = [[&self.silence[..ctx.frames]; 2]; oxitone_vst3_host::bus_wire::MAX_BUSES];
+        let mut inputs =
+            [[&self.silence[..ctx.frames]; 2]; oxitone_vst3_host::wire::bus::MAX_BUSES];
         for (target, [left, right]) in inputs.iter_mut().zip(&self.audio_inputs).skip(1) {
             *target = [&left[..ctx.frames], &right[..ctx.frames]];
         }
@@ -113,7 +114,7 @@ impl Instance {
         let deadline = Instant::now() + Duration::from_secs(1);
         loop {
             let count = self.audio_outputs.len();
-            let mut outputs: [[&mut [f32]; 2]; oxitone_vst3_host::bus_wire::MAX_BUSES] =
+            let mut outputs: [[&mut [f32]; 2]; oxitone_vst3_host::wire::bus::MAX_BUSES] =
                 std::array::from_fn(|_| [&mut [][..], &mut [][..]]);
             for (target, [left, right]) in outputs.iter_mut().zip(&mut self.audio_outputs) {
                 *target = [left, right];

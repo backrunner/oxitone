@@ -1,0 +1,17 @@
+#[cfg(feature = "effects-full")]
+pub mod bass_enhancer;
+#[cfg(feature = "effects-full")]
+pub mod bitcrush;
+#[cfg(feature = "effects-full")]
+pub mod clipper;
+#[cfg(feature = "effects-full")]
+pub mod compactor;
+#[cfg(feature = "effects-full")]
+pub mod distortion;
+#[cfg(feature = "effects-full")]
+pub mod exciter;
+pub mod saturator;
+#[cfg(feature = "effects-full")]
+pub mod tape;
+#[cfg(feature = "effects-full")]
+pub mod warmth;

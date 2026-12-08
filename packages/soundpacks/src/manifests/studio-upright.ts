@@ -31,6 +31,8 @@ export const studioUprightManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "438335",
+      startFrame: "487",
+      fadeInFrames: 22,
       normalizePeakDb: -8.37,
     },
     {
@@ -62,6 +64,7 @@ export const studioUprightManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "694281",
+      fadeInFrames: 22,
       normalizePeakDb: -7.13,
     },
     {
@@ -94,6 +97,7 @@ export const studioUprightManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "376927",
+      fadeInFrames: 22,
       normalizePeakDb: -5.01,
     },
     {
@@ -146,6 +150,7 @@ export const studioUprightManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "792055",
+      fadeInFrames: 22,
     },
     {
       file: "Upright1_Sus_C4_vl1_rr1.wav",
@@ -156,6 +161,7 @@ export const studioUprightManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "422668",
+      fadeInFrames: 22,
       normalizePeakDb: -6.29,
     },
     {
@@ -177,6 +183,7 @@ export const studioUprightManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "596487",
+      fadeInFrames: 22,
     },
     {
       file: "Upright1_Sus_C5_vl1_rr1.wav",
@@ -187,6 +194,7 @@ export const studioUprightManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "120744",
+      fadeInFrames: 22,
       normalizePeakDb: -4.02,
     },
     {
@@ -208,6 +216,7 @@ export const studioUprightManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "221718",
+      fadeInFrames: 22,
     },
     {
       file: "Upright1_Sus_C6_vl2_rr1.wav",
@@ -218,6 +227,7 @@ export const studioUprightManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "83884",
+      fadeInFrames: 22,
     },
     {
       file: "Upright1_Sus_C6_vl3_rr1.wav",
@@ -228,6 +238,7 @@ export const studioUprightManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "105143",
+      fadeInFrames: 22,
     },
     {
       file: "Upright1_Sus_G0_vl1_rr1.wav",
@@ -238,6 +249,7 @@ export const studioUprightManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "508846",
+      fadeInFrames: 22,
       normalizePeakDb: -8.09,
     },
     {
@@ -259,6 +271,7 @@ export const studioUprightManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "1089433",
+      fadeInFrames: 22,
     },
     {
       file: "Upright1_Sus_G1_vl1_rr1.wav",
@@ -301,6 +314,7 @@ export const studioUprightManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "492275",
+      fadeInFrames: 22,
       normalizePeakDb: -5.06,
     },
     {
@@ -332,6 +346,7 @@ export const studioUprightManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "556634",
+      fadeInFrames: 22,
       normalizePeakDb: -6.6,
     },
     {
@@ -343,6 +358,7 @@ export const studioUprightManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "502286",
+      fadeInFrames: 22,
       normalizePeakDb: -5.18,
     },
     {
@@ -354,6 +370,7 @@ export const studioUprightManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "587190",
+      fadeInFrames: 22,
     },
     {
       file: "Upright1_Sus_G4_vl1_rr1.wav",
@@ -375,6 +392,7 @@ export const studioUprightManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "281517",
+      fadeInFrames: 22,
     },
     {
       file: "Upright1_Sus_G4_vl3_rr1.wav",
@@ -385,6 +403,7 @@ export const studioUprightManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "273242",
+      fadeInFrames: 22,
     },
     {
       file: "Upright1_Sus_G5_vl1_rr1.wav",
@@ -395,6 +414,7 @@ export const studioUprightManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "54180",
+      fadeInFrames: 22,
       normalizePeakDb: -3.17,
     },
     {
@@ -406,6 +426,7 @@ export const studioUprightManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "169081",
+      fadeInFrames: 22,
       normalizePeakDb: -3.46,
     },
     {
@@ -417,6 +438,7 @@ export const studioUprightManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "151196",
+      fadeInFrames: 22,
     },
     {
       file: "Upright1_Sus_G6_vl1_rr1.wav",
@@ -438,6 +460,7 @@ export const studioUprightManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "61969",
+      fadeInFrames: 22,
     },
   ],
   regions: [
@@ -453,14 +476,14 @@ export const studioUprightManifest: SoundpackManifest = {
       rootKey: 24,
       keyRange: [21, 27],
       velocityRange: [66, 99],
-      gain: 2.7043,
+      gain: 3.5508,
     },
     {
       file: "Upright1_Sus_C0_vl3_rr1.wav",
       rootKey: 24,
       keyRange: [21, 27],
       velocityRange: [100, 127],
-      gain: 2.1897,
+      gain: 3.049,
     },
     {
       file: "Upright1_Sus_G0_vl1_rr1.wav",
@@ -474,14 +497,14 @@ export const studioUprightManifest: SoundpackManifest = {
       rootKey: 31,
       keyRange: [28, 33],
       velocityRange: [66, 99],
-      gain: 2.8936,
+      gain: 3.574,
     },
     {
       file: "Upright1_Sus_G0_vl3_rr1.wav",
       rootKey: 31,
       keyRange: [28, 33],
       velocityRange: [100, 127],
-      gain: 1.0529,
+      gain: 1.4188,
     },
     {
       file: "Upright1_Sus_C1_vl1_rr1.wav",
@@ -495,14 +518,14 @@ export const studioUprightManifest: SoundpackManifest = {
       rootKey: 36,
       keyRange: [34, 39],
       velocityRange: [66, 99],
-      gain: 1,
+      gain: 1.1858,
     },
     {
       file: "Upright1_Sus_C1_vl3_rr1.wav",
       rootKey: 36,
       keyRange: [34, 39],
       velocityRange: [100, 127],
-      gain: 0.9635,
+      gain: 1.2085,
     },
     {
       file: "Upright1_Sus_G1_vl1_rr1.wav",
@@ -516,35 +539,35 @@ export const studioUprightManifest: SoundpackManifest = {
       rootKey: 43,
       keyRange: [40, 45],
       velocityRange: [66, 99],
-      gain: 1,
+      gain: 1.1138,
     },
     {
       file: "Upright1_Sus_G1_vl3_rr1.wav",
       rootKey: 43,
       keyRange: [40, 45],
       velocityRange: [100, 127],
-      gain: 0.8311,
+      gain: 0.9599,
     },
     {
       file: "Upright1_Sus_C2_vl1_rr1.wav",
       rootKey: 48,
       keyRange: [46, 51],
       velocityRange: [1, 65],
-      gain: 1,
+      gain: 0.8219,
     },
     {
       file: "Upright1_Sus_C2_vl2_rr1.wav",
       rootKey: 48,
       keyRange: [46, 51],
       velocityRange: [66, 99],
-      gain: 3.1221,
+      gain: 3.8,
     },
     {
       file: "Upright1_Sus_C2_vl3_rr1.wav",
       rootKey: 48,
       keyRange: [46, 51],
       velocityRange: [100, 127],
-      gain: 0.9876,
+      gain: 1.2154,
     },
     {
       file: "Upright1_Sus_G2_vl1_rr1.wav",
@@ -558,14 +581,14 @@ export const studioUprightManifest: SoundpackManifest = {
       rootKey: 55,
       keyRange: [52, 57],
       velocityRange: [66, 99],
-      gain: 1.8785,
+      gain: 2.1208,
     },
     {
       file: "Upright1_Sus_G2_vl3_rr1.wav",
       rootKey: 55,
       keyRange: [52, 57],
       velocityRange: [100, 127],
-      gain: 0.6148,
+      gain: 0.7172,
     },
     {
       file: "Upright1_Sus_C3_vl1_rr1.wav",
@@ -579,14 +602,14 @@ export const studioUprightManifest: SoundpackManifest = {
       rootKey: 60,
       keyRange: [58, 63],
       velocityRange: [66, 99],
-      gain: 2.8703,
+      gain: 2.9818,
     },
     {
       file: "Upright1_Sus_C3_vl3_rr1.wav",
       rootKey: 60,
       keyRange: [58, 63],
       velocityRange: [100, 127],
-      gain: 0.7998,
+      gain: 0.8809,
     },
     {
       file: "Upright1_Sus_G3_vl1_rr1.wav",
@@ -600,14 +623,14 @@ export const studioUprightManifest: SoundpackManifest = {
       rootKey: 67,
       keyRange: [64, 69],
       velocityRange: [66, 99],
-      gain: 1,
+      gain: 1.1283,
     },
     {
       file: "Upright1_Sus_G3_vl3_rr1.wav",
       rootKey: 67,
       keyRange: [64, 69],
       velocityRange: [100, 127],
-      gain: 1.0137,
+      gain: 1.1988,
     },
     {
       file: "Upright1_Sus_C4_vl1_rr1.wav",
@@ -621,14 +644,14 @@ export const studioUprightManifest: SoundpackManifest = {
       rootKey: 72,
       keyRange: [70, 75],
       velocityRange: [66, 99],
-      gain: 2.2264,
+      gain: 2.4933,
     },
     {
       file: "Upright1_Sus_C4_vl3_rr1.wav",
       rootKey: 72,
       keyRange: [70, 75],
       velocityRange: [100, 127],
-      gain: 0.6415,
+      gain: 0.8025,
     },
     {
       file: "Upright1_Sus_G4_vl1_rr1.wav",
@@ -642,28 +665,28 @@ export const studioUprightManifest: SoundpackManifest = {
       rootKey: 79,
       keyRange: [76, 81],
       velocityRange: [66, 99],
-      gain: 1.5879,
+      gain: 1.7565,
     },
     {
       file: "Upright1_Sus_G4_vl3_rr1.wav",
       rootKey: 79,
       keyRange: [76, 81],
       velocityRange: [100, 127],
-      gain: 0.7682,
+      gain: 0.8966,
     },
     {
       file: "Upright1_Sus_C5_vl1_rr1.wav",
       rootKey: 84,
       keyRange: [82, 87],
       velocityRange: [1, 65],
-      gain: 1,
+      gain: 0.8123,
     },
     {
       file: "Upright1_Sus_C5_vl2_rr1.wav",
       rootKey: 84,
       keyRange: [82, 87],
       velocityRange: [66, 99],
-      gain: 3.3235,
+      gain: 3.8,
     },
     {
       file: "Upright1_Sus_C5_vl3_rr1.wav",
@@ -684,14 +707,14 @@ export const studioUprightManifest: SoundpackManifest = {
       rootKey: 91,
       keyRange: [88, 93],
       velocityRange: [66, 99],
-      gain: 1,
+      gain: 1.0911,
     },
     {
       file: "Upright1_Sus_G5_vl3_rr1.wav",
       rootKey: 91,
       keyRange: [88, 93],
       velocityRange: [100, 127],
-      gain: 1.3327,
+      gain: 1.3701,
     },
     {
       file: "Upright1_Sus_C6_vl2_rr1.wav",

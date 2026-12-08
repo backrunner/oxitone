@@ -10,8 +10,39 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 oxitone-core = { path = "../core" }
 oxitone-graph = { path = "../graph" }
-oxitone-render = { path = "../render" }
-oxitone-samples = { path = "../samples" }
-oxitone-example-drums = { path = "../example-drums" }
+oxitone-render = { path = "../render", default-features = false }
+oxitone-samples = { path = "../samples", default-features = false }
+oxitone-example-drums = { path = "../example-drums", optional = true }
 serde.workspace = true
 serde_json.workspace = true
+
+[features]
+default = ["full"]
+full = [
+    "compressed-decode",
+    "midi-export",
+    "wav-export",
+    "effects-full",
+    "instruments-full",
+    "visualizers",
+    "example-drums",
+]
+# Compact realtime player profile: WAV/AIFF PCM import, core mixing effects,
+# core instruments (wavetable/sampler/multisampler/drumkit), no symphonia/CJK
+# metadata tables, no offline MIDI/WAV exporters, and no DAW visualizers.
+lite = []
+compressed-decode = [
+    "oxitone-samples/compressed-decode",
+    "oxitone-render/compressed-decode",
+]
+decode-flac = ["oxitone-samples/decode-flac", "oxitone-render/decode-flac"]
+decode-mp3 = ["oxitone-samples/decode-mp3", "oxitone-render/decode-mp3"]
+decode-mp4 = ["oxitone-samples/decode-mp4", "oxitone-render/decode-mp4"]
+decode-ogg = ["oxitone-samples/decode-ogg", "oxitone-render/decode-ogg"]
+decode-aac = ["oxitone-samples/decode-aac", "oxitone-render/decode-aac"]
+midi-export = ["oxitone-render/midi-export"]
+wav-export = []
+effects-full = ["oxitone-render/effects-full"]
+instruments-full = ["oxitone-render/instruments-full"]
+visualizers = ["oxitone-render/visualizers"]
+example-drums = ["dep:oxitone-example-drums"]

@@ -18,7 +18,8 @@ pub struct Change {
     pub value: f64,
 }
 pub struct Gesture {
-    changes: Vec<Change>,
+    pub(crate) target: DetailTarget,
+    pub(crate) changes: Vec<Change>,
     bindings: Vec<Binding>,
     pointer: Point<Pixels>,
     site: String,
@@ -33,11 +34,6 @@ pub struct PluginEdit {
 impl PluginEdit {
     pub fn changes(&self) -> &[Change] {
         self.gesture.as_ref().map_or(&self.pending, |g| &g.changes)
-    }
-    pub fn cancel(&mut self) {
-        if self.gesture.take().is_some() {
-            self.stamp += 1;
-        }
     }
     pub fn clear_pending(&mut self) {
         if !self.pending.is_empty() {
@@ -87,6 +83,7 @@ impl Preview {
             return false;
         }
         self.document.plugin.gesture = Some(Gesture {
+            target: target.clone(),
             changes: bindings
                 .iter()
                 .map(|binding| Change {
@@ -105,6 +102,25 @@ impl Preview {
         self.document.plugin.stamp += 1;
         true
     }
+    fn preview_plugin_change(&self, target: &DetailTarget, change: &Change, value: f64) {
+        let param_id = if change.host {
+            let Some(slot) = target.slot() else {
+                return;
+            };
+            format!("insert.{slot}.{}", change.parameter)
+        } else {
+            target.parameter_path(&change.parameter)
+        };
+        self.preview_parameter(target.owner().to_owned(), param_id, value);
+    }
+    pub fn cancel_plugin_gesture(&mut self) {
+        if let Some(gesture) = self.document.plugin.gesture.take() {
+            self.document.plugin.stamp += 1;
+            for change in &gesture.changes {
+                self.preview_plugin_change(&gesture.target, change, change.before);
+            }
+        }
+    }
     pub fn move_plugin_parameter(&mut self, event: &MouseMoveEvent) {
         let Some(gesture) = &mut self.document.plugin.gesture else {
             return;
@@ -118,12 +134,27 @@ impl Preview {
             );
         }
         gesture.pointer = event.position;
+        let preview_items: Vec<_> = gesture
+            .changes
+            .iter()
+            .map(|c| (gesture.target.clone(), c.clone(), c.value))
+            .collect();
         self.document.plugin.stamp += 1;
+        for (target, change, value) in preview_items {
+            self.preview_plugin_change(&target, &change, value);
+        }
     }
     pub fn finish_plugin_parameter(&mut self) {
         let Some(gesture) = self.document.plugin.gesture.take() else {
             return;
         };
+        let unchanged = gesture.changes.iter().all(|c| c.value == c.before);
+        if unchanged {
+            for change in &gesture.changes {
+                self.preview_plugin_change(&gesture.target, change, change.before);
+            }
+            return;
+        }
         self.submit_plugin_changes(gesture.changes, gesture.site, gesture.usage);
     }
     pub fn set_plugin_parameter(

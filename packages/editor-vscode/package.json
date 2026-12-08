@@ -46,6 +46,14 @@
         "title": "Oxitone: Create TypeScript Source File"
       },
       {
+        "command": "oxitone.renameSourceFile",
+        "title": "Oxitone: Rename TypeScript Source File"
+      },
+      {
+        "command": "oxitone.deleteSourceFile",
+        "title": "Oxitone: Delete TypeScript Source File"
+      },
+      {
         "command": "oxitone.installPlugin",
         "title": "Oxitone: Install Plugin Package"
       },

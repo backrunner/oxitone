@@ -45,6 +45,7 @@ fn placement(id: &str, start: i64, duration: i64) -> AutomationClipSpec {
         track_id: "trk_a".into(),
         start_beat: beat(start, 1),
         duration_beats: Some(beat(duration, 1)),
+        source_offset_beats: None,
         enabled: None,
     }
 }

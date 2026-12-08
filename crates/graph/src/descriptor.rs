@@ -1,11 +1,14 @@
 //! Static plugin metadata (01-architecture.md §Plugin model, 08-plugin-abi.md
-//! §ABI v1). A descriptor is the single source of truth for a plugin's ID,
-//! version, channel layout, parameter specs, capabilities, and optional
-//! structured-state schema. Built-in and third-party plugins share this model.
+//! §ABI v2). A descriptor is the single source of truth for a plugin's ID,
+//! version, channel layout, parameter specs, resource slots, capabilities,
+//! and optional structured/opaque state schema.
+
+use std::borrow::Cow;
+use std::sync::OnceLock;
 
 use oxitone_core::error::{codes, OxitoneError};
 use oxitone_core::wire::{ParameterMapping, ParameterSmoothing, ParameterSpec, ParameterUnit};
-pub use oxitone_plugin::{ChannelLayout, PluginKind};
+pub use oxitone_plugin::{ChannelLayout, PluginKind, ResourceKind};
 
 /// Capability flags advertised by the descriptor (08-plugin-abi.md
 /// `capabilities`). Extend with new fields; never repurpose existing ones.
@@ -16,17 +19,44 @@ pub struct PluginCapabilities {
     /// Reports a meaningful tail via `tail_frames`; plugins without this flag
     /// are silent immediately after reset/switch.
     pub reports_tail: bool,
+    /// Accepts structured or opaque configuration state bytes at create/prepare.
+    pub supports_state: bool,
+    /// Declares named host-prepared resource slots (sample PCM or opaque bytes).
+    pub supports_resources: bool,
+    /// Exposes a control-thread `migrate_config` upgrade hook.
+    pub config_migrate: bool,
 }
 
-/// Versioned identifier of a plugin's structured-state schema
-/// (04-api-contracts.md §InstrumentRef.state). New schema versions use new IDs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct StateSchemaId(pub &'static str);
+/// Named host-prepared resource slot declared by a plugin descriptor.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResourceSlotDescriptor {
+    pub id: String,
+    pub kind: ResourceKind,
+    pub required: bool,
+}
 
-/// The only Phase 1 plugin using the structured-state channel.
+/// Versioned identifier of a plugin's structured/opaque state schema.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StateSchemaId(pub Cow<'static, str>);
+
+impl StateSchemaId {
+    pub const fn new(value: &'static str) -> Self {
+        Self(Cow::Borrowed(value))
+    }
+
+    pub fn owned(value: String) -> Self {
+        Self(Cow::Owned(value))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// Built-in Slicer plugin ID.
 pub const SLICER_PLUGIN_ID: &str = "oxitone.slicer";
 /// State schema of the built-in Slicer slice table (04-api-contracts.md).
-pub const SLICER_STATE_SCHEMA_ID: StateSchemaId = StateSchemaId("oxitone.slicer.slices@1");
+pub const SLICER_STATE_SCHEMA_ID: StateSchemaId = StateSchemaId::new("oxitone.slicer.slices@1");
 
 /// Immutable metadata owned by a plugin factory and borrowed by the registry.
 #[derive(Debug, Clone)]
@@ -39,8 +69,9 @@ pub struct PluginDescriptor {
     pub output_layout: ChannelLayout,
     pub parameters: Vec<ParameterSpec>,
     pub capabilities: PluginCapabilities,
-    /// Declared when the plugin accepts `InstrumentRef.state`; Phase 1 only
-    /// `oxitone.slicer` uses this channel.
+    /// Optional declared host-prepared resource slots (ABI v2).
+    pub resources: Vec<ResourceSlotDescriptor>,
+    /// Declared when the plugin accepts `InstrumentRef.state` / `EffectRef.state`.
     pub state_schema: Option<StateSchemaId>,
     /// Instruments only; `None` for effects.
     pub max_polyphony: Option<u32>,
@@ -70,9 +101,36 @@ impl PluginDescriptor {
         if self.kind == PluginKind::Effect && self.max_polyphony.is_some() {
             return Err(manifest_err("max_polyphony only applies to instruments"));
         }
+        if self.resources.len() > 32 {
+            return Err(manifest_err("at most 32 resource slots are supported"));
+        }
+        for (idx, slot) in self.resources.iter().enumerate() {
+            if slot.id.is_empty() {
+                return Err(manifest_err("resource slot id must be non-empty"));
+            }
+            if self.resources[..idx]
+                .iter()
+                .any(|other| other.id == slot.id)
+            {
+                return Err(manifest_err(format!(
+                    "duplicate resource slot {:?}",
+                    slot.id
+                )));
+            }
+        }
         validate_parameter_specs(&self.parameters)?;
         Ok(())
     }
+}
+
+/// Initialize a static plugin descriptor through a non-generic function
+/// pointer so built-in plugins share one `OnceLock::initialize` instantiation.
+#[inline(never)]
+pub fn cached_descriptor(
+    slot: &'static OnceLock<PluginDescriptor>,
+    build: fn() -> PluginDescriptor,
+) -> &'static PluginDescriptor {
+    slot.get_or_init(build)
 }
 
 fn manifest_err(message: impl Into<String>) -> OxitoneError {

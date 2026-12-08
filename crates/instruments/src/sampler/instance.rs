@@ -6,7 +6,8 @@
 
 use std::sync::Arc;
 
-use oxitone_dsp::gain_pan::OnePoleSmoother;
+use oxitone_core::wire::ResampleQuality;
+use oxitone_dsp::gain_pan::{stereo_balance_gains, OnePoleSmoother};
 use oxitone_graph::abi::{NoteEventKind, PluginInstance, ProcessContext};
 use oxitone_samples::PreparedSample;
 
@@ -19,6 +20,7 @@ const SMOOTH_MS: f64 = 5.0;
 pub struct SamplerInstance {
     sample_rate: f64,
     max_block: usize,
+    resample_quality: ResampleQuality,
     values: Vec<f64>,
     sample: Option<Arc<PreparedSample>>,
     bank: Option<crate::multisampler::Bank>,
@@ -36,14 +38,36 @@ impl SamplerInstance {
         values: Vec<f64>,
         sample: Option<Arc<PreparedSample>>,
     ) -> Self {
-        let mut instance = Self {
+        Self::with_quality(
+            ResampleQuality::Sinc256,
             sample_rate,
             max_block,
             values,
             sample,
+        )
+    }
+
+    pub fn with_quality(
+        resample_quality: ResampleQuality,
+        sample_rate: f64,
+        max_block: usize,
+        values: Vec<f64>,
+        sample: Option<Arc<PreparedSample>>,
+    ) -> Self {
+        let mut instance = Self {
+            sample_rate,
+            max_block,
+            resample_quality,
+            values,
+            sample,
             bank: None,
             voice_regions: [0; MAX_VOICES],
-            pool: SampleVoicePool::new(MAX_VOICES, sample_rate, max_block),
+            pool: SampleVoicePool::with_quality(
+                MAX_VOICES,
+                resample_quality,
+                sample_rate,
+                max_block,
+            ),
             level: OnePoleSmoother::new(sample_rate, SMOOTH_MS),
             pan: OnePoleSmoother::new(sample_rate, SMOOTH_MS),
             zeros: vec![0.0; max_block],
@@ -53,12 +77,14 @@ impl SamplerInstance {
     }
 
     pub(crate) fn with_bank(
+        resample_quality: ResampleQuality,
         sample_rate: f64,
         max_block: usize,
         values: Vec<f64>,
         bank: crate::multisampler::Bank,
     ) -> Self {
-        let mut instance = Self::new(sample_rate, max_block, values, None);
+        let mut instance =
+            Self::with_quality(resample_quality, sample_rate, max_block, values, None);
         instance.bank = Some(bank);
         instance
     }
@@ -181,20 +207,23 @@ impl SamplerInstance {
                 self.pool.release(i);
             }
         }
-        // Global level/pan after the voice sum; `pan` is a stereo balance
-        // (unity at center), the voice already panned mono→stereo.
-        let mut k = 0usize;
-        while k < frames {
-            let end = (k + 32).min(frames);
-            let pan = self.pan.value();
-            let (gl, gr) = (1.0 - pan.max(0.0), 1.0 + pan.min(0.0));
-            for j in k..end {
+        // Global level/pan after the voice sum; `pan` is a unity-center stereo
+        // balance smoothed per sample (hoisted when settled).
+        if self.level.is_settled() && self.pan.is_settled() {
+            let gain = self.level.value();
+            let (gl, gr) = stereo_balance_gains(self.pan.value());
+            let (gain_l, gain_r) = (gain * gl, gain * gr);
+            for j in 0..frames {
+                out_l[j] *= gain_l;
+                out_r[j] *= gain_r;
+            }
+        } else {
+            for j in 0..frames {
                 let gain = self.level.next_sample();
-                self.pan.next_sample();
+                let (gl, gr) = stereo_balance_gains(self.pan.next_sample());
                 out_l[j] *= gain * gl;
                 out_r[j] *= gain * gr;
             }
-            k = end;
         }
     }
 }
@@ -205,7 +234,12 @@ impl PluginInstance for SamplerInstance {
         if sample_rate != self.sample_rate || max_block != self.max_block {
             self.sample_rate = sample_rate;
             self.max_block = max_block;
-            self.pool = SampleVoicePool::new(MAX_VOICES, sample_rate, max_block);
+            self.pool = SampleVoicePool::with_quality(
+                MAX_VOICES,
+                self.resample_quality,
+                sample_rate,
+                max_block,
+            );
             self.level = OnePoleSmoother::new(sample_rate, SMOOTH_MS);
             self.pan = OnePoleSmoother::new(sample_rate, SMOOTH_MS);
             self.zeros = vec![0.0; max_block];

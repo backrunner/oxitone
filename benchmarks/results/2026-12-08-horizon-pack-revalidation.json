@@ -1,0 +1,111 @@
+{
+  "schema": "oxitone-song-production-v1",
+  "song": "After the Horizon",
+  "date": "2026-12-08",
+  "baseCommit": "db31f3dfbe2e8c0bc3e909f5a31d1edba8708623",
+  "machine": {
+    "cpu": "Apple M5 Max",
+    "arch": "arm64",
+    "os": "macOS 27.2.1",
+    "node": "v26.13.1",
+    "rustc": "1.100.0"
+  },
+  "method": "Before is the after of 2026-12-08-horizon-gain-staging.json. Meters are oxitone inspect taps over bars 1–112 (post-fader per instrument channel, post-fader per bus, and Master), compared signal by signal with the same audit of the previous revision. Piano levels come from single notes of every recorded root of all five dynamics rendered through both microphone channels without bus effects, RMS from 60 ms to 0.7 s after the key-down, against the target of piano-levels.ts; a bare render reads 10.57 dB above that target, the mean of the roots whose soundpack gains did not change. The per-pair change of the soundpacks is the region gain against the median gain of its dynamic plus the normalization gain over the 6 s that play. The time shift is a normalized cross-correlation of the two 24-bit masters over 1 s windows at 5, 37.9, 100 and 160 s. Song-profile figures are three runs at a load average of 3.4 to 5.3. Nobody listened to either master for this record.",
+  "change": "The engine's stereo balance passes a centred stage at unity and keeps the louder side of a panned stage at unity; each channel fader takes the equal-power gain of its louder side (1/√2 centred), times 1/√2 more for a sampled voice, every bus fader and bus-level lane takes 1/√2, and the master no longer sets √2. The limiter and maximizer reconstruction margin is 0.99 instead of 0.9, so the master ceilings (maximizer −1.5, limiter −1.3) and the chord, lead, bassline and piano bus limiters sit 0.83 dB lower. The pianos apply the start, DC removal, declipping, normalization and fades of their soundpacks, cut 6 s after the start; each pair's trims take the soundpacks' levelling back off. Faders restore violins (−3.76 dB), maracas (+2.42), tambourine (+2.29), bongos and congas (+1.96), rock crash (+1.94), rim (+1.24), toms (+1.23), hats (+0.63), guitar (+0.50), kick (+0.49), EDM snare (+0.49), cello (+0.40) and ghost strokes (+0.32).",
+  "before": {
+    "integratedLufs": -10.13,
+    "truePeakDbtp": -1.22,
+    "sectionRmsDbfs": {
+      "intro": -17.88,
+      "buildI": -13.7,
+      "dropI": -11.1,
+      "break": -16.91,
+      "buildII": -13.26,
+      "dropII": -11.18,
+      "finalChorus": -11.15,
+      "reprise": -18.24,
+      "outro": -23.4
+    },
+    "arrivalLiftDb": [17.2, 21.2],
+    "dropOnsetAfterGridFrames": [1442, 1441],
+    "wasmMemoryMegabytes": 731.4
+  },
+  "withNewPacksAndEngineOnly": {
+    "note": "Uniform 1/√2 stage factors and lowered ceilings, before the pan, piano and fader corrections.",
+    "largestSignalChangesDb": {
+      "Hands · maracas": -3.96,
+      "Hands · tambourine": -3.91,
+      "Hands · bongos and congas": -3.59,
+      "Violin Section · upper line": 3.01,
+      "EDM · rim click": -2.51,
+      "Rock · crash": -1.94,
+      "Clean Guitar · picking": -1.57,
+      "Star · glass bell": -1.17,
+      "Soft Piano · hall pair": 1.16,
+      "Grand Piano · close pair": 0.82
+    },
+    "pianoWorstRootDeviationDb": 5.7
+  },
+  "after": {
+    "wavSha256": "d7de621907275a89ad36d54e41898a13c79b97f02a5c800505bf1e8cd2f27528",
+    "integratedLufs": -10.11,
+    "truePeakDbtp": -1.29,
+    "sectionRmsDbfs": {
+      "intro": -17.87,
+      "buildI": -13.69,
+      "dropI": -11.07,
+      "break": -16.89,
+      "buildII": -13.25,
+      "dropII": -11.16,
+      "finalChorus": -11.12,
+      "reprise": -18.25,
+      "outro": -23.38
+    },
+    "sectionCrestDb": [16.28, 12.4, 9.57, 15.3, 11.79, 9.76, 9.71, 16.67, 18.46],
+    "sectionStereoCorrelation": [0.61, 0.75, 0.84, 0.49, 0.75, 0.87, 0.82, 0.6, 0.41],
+    "dropLowSideToMidDb": [-31.7, -31.0, -28.8],
+    "arrivalLiftDb": [16.27, 20.12],
+    "dropOnsetAfterGridFrames": [1682, 1681],
+    "timeShiftAgainstBeforeFrames": 240,
+    "correlationAgainstBeforeShifted": [0.9983, 0.9999],
+    "breakLandingDb": 5.92,
+    "buildToDropLiftDb": [2.62, 2.1],
+    "breakBelowDropIDb": 5.81,
+    "meters": {
+      "maxSignalChangeAgainstBeforeDb": 0.08,
+      "maxChannelTruePeakDbtp": -6.01,
+      "maxBusTruePeakDbtp": -4.62,
+      "masterPeakDbfs": -1.29
+    },
+    "piano": {
+      "worstRootDeviationDb": 0.05,
+      "regionGainRangeDb": [-16.7, 2.7]
+    },
+    "songProfile": {
+      "sampleRate": 48000,
+      "blockSize": 128,
+      "blocks": 4000,
+      "deadlineMs": 2.667,
+      "bar24": { "p99MsRange": [0.432, 0.441], "maxMsUpTo": 0.81 },
+      "bar80": { "p99MsRange": [0.347, 0.446], "maxMsUpTo": 0.63 },
+      "deadlineExceedances": 0,
+      "note": "Offline whole-graph process time. No audio device, callback or xrun measurement."
+    },
+    "wasm": {
+      "memoryMegabytes": 792.1,
+      "maxPcmDifference": 8.3e-7,
+      "processAllocations": 0
+    }
+  },
+  "checks": {
+    "render": "pnpm example:horizon passed (LUFS within 0.3 of −10, true peak under −1 dBTP, drop lifts, break margin)",
+    "stems": "pnpm example:horizon:stems passed",
+    "wasm": "pnpm example:horizon:wasm passed",
+    "vitest": "examples/after-the-horizon 30 passed",
+    "formatCheck": "passed",
+    "lint": "passed",
+    "typecheck": "passed",
+    "cargoFmt": "passed",
+    "cargoTest": "passed"
+  }
+}

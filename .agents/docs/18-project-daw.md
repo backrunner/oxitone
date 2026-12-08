@@ -1,15 +1,17 @@
 # Project Document、GPUI 编辑和插件目录
 
-本增量在 [17](17-project-source-session.md) 的选定 Pattern adapter 之上新增完整工程求值与
-GPUI 音符编辑通路。它是 [交付矩阵](../designs/source-daw/06-delivery.md) 的部分实现，
-不是全部 P0–P5 完成声明。Engine snapshot 支持 1.2，Preview 外壳兼容 1.0，插件仍为 ABI 1；
-Document control 独立协商 2.0，不将旧引擎数据重新标成 2.0。
+本增量在 [17](17-project-source-session.md) 之上交付完整工程 `Code <=> DAW` 编辑、插件 ABI 2 与实时预演闭环。
+Engine snapshot 支持 1.7，插件统一迁移至 **C ABI v2**（`oxitone_plugin_entry_v2`），Document control 独立协商 2.0。
 
 ## 启动与所有权
 
-`oxitone daw song.ts [--no-watch] [--viewer path]` 打开真实工程，Node `ProjectDocument`
+`oxitone daw <project-dir|oxitone.json|song.ts> [--no-watch] [--viewer path]` 打开真实工程，Node `ProjectDocument`
 拥有全部登记 TS 缓冲区、revision、accepted revision、跨文件 Undo/Redo、Save 和冲突。
-默认 root 为入口目录；API 的 sourceRoots 显式登记其他本地源码根。跳过 node_modules、
+当入口为目录、`oxitone.json` 或其 `sourceRoots` 内未被 `exclude` 排除的 `.ts` 文件时，自动解析
+`oxitone.json`（`formatVersion: 1`、`entry`、可选 `sourceRoots`、可选 `exclude`），固定
+`projectRoot` 为 manifest 所在目录（插件包、Generator、`assets/samples/` 与 `.oxitone-source-save`
+均落在项目根），源码发现与写所有权限定在 `sourceRoots` 内并拒绝 `exclude` 目录；无 manifest 时
+退回默认 root 为入口目录。不支持的 `formatVersion` 直接拒绝且不改写磁盘。API 的 `sourceRoots` 显式登记其他本地源码根。跳过 node_modules、
 生成目录、符号链接目录、未登记的嵌套 package。现有文件上限 4096，每份文本 8 MiB、
 全部文本 32 MiB，Undo 最多 128 个版本且总文本 32 MiB。源码发现和磁盘同步在读取阶段
 按 byte budget 分块读取，不先用无界 `readFile`/`Promise.all` 分配超限文件。超预算先拒绝，保持原草稿。
@@ -29,20 +31,15 @@ GPUI 的 Code/CreateFile 请求在非 building/saving/closed 状态可提交，�
 音乐编辑继续要求 accepted revision 与原生投影一致。源码诊断与 native 诊断隔离，
 未保存主窗口关闭保护与交互验收见 [09](09-preview-app.md)。
 
-Save 复用 SourceSaveStore 多文件 fsync journal、恢复、所有权和第三方 hash 检查；`createFile`
-允许在已登记根目录内创建 `.ts`/`.mts`，父目录须已存在；相对路径以 projectRoot 解析，
-拒绝已有路径、声明文件、依赖目录、未登记的嵌套 package、链接别名和超限输入。
-预算与代次检查在登记所有权前执行；并发新建不会覆盖更新后的文档。
-新模块的相对 import/re-export 可在 Save 前读取内存文本，`.js`→`.ts`、`.mjs`→`.mts`
-与保存后的解析优先级一致，extensionless 的 `.ts`/`index.ts` 遵循 esbuild 顺序；不扩展
-普通 Node/build 不支持的 extensionless `.mts`。未落盘模块记录不存在的读证据，外部创建使其失效。
-完整 tsconfig paths/package imports/条件导出等虚拟文件解析仍是后续门禁。
-VS Code 提供 Create TypeScript Source File 命令，使用服务给出的 projectRoot，创建后自动打开 linked buffer。
-创建、Undo/Redo 与已有文件共用历史；撤销已保存的新文件后，Save 发布删除，Redo 可再次创建。
-journal version 2 用 null 明确区分不存在和已有空文件，支持创建/修改/删除的 pre/postimage；
-先恢复日志再发现、读取和执行工程；只接受 journal 2，其他版本拒绝并保留恢复文件。新文件通过独占临时文件
-和无覆盖 hard-link 发布；日志记录临时名，恢复校验 inode 后清理 link/unlink 间强杀留下的别名。
-外部第三种镜像不覆盖；整文件删除/rename 的通用编辑器入口、新目录和资产创建仍未开放。
+Save 复用 SourceSaveStore 多文件 fsync journal、恢复、所有权和第三方 hash 检查；完整支持 `createFile`、
+`renameFile`、`deleteFile` 与 `createDirectory`（在已登记 `sourceRoots` 内校验边界、拒绝入口删除与逃逸路径，
+并在 Save/Undo/Redo 间保持 absent-file 所有权一致）。
+模块解析支持 `tsconfig.json` `paths` 别名、本地 TS 内存 overlay 与 AST 插桩结果 LRU 缓存（按 `fileName + sourceHash` 复用未改模块）。
+GPUI 内置 Code 面板提供新建/删除非入口模块操作；Mixer 与 Playlist 提供 Track/Channel/Bus 增删改、总线路由/Send 增删改（含 Pre/Sidechain/Master Send）、
+Track 局部 tempo 换算、共享 AutomationClip 自动分离、VST3 fallback 捕获、非破坏 `sourceOffsetBeats`/`trimStart`/`split`、
+`oxitone-random-v2` 音乐来源随机种子（解除概率音符与 `slice` 窗口编辑限制），以及 Sampler/Slicer/Convolver/ABI 2 插件的交互式资源分配向导。
+引擎在热换图间复用持久化 `SampleCache`（按文件 metadata + SHA-256 校验跳过重复解码/SRC），通过原子 `active_graph_generation` 确认换图，
+并支持携带 generation 标记的无锁实时参数预演（拖拽期间即时听感，Escape/取消恢复原值，陈旧 generation 事件在音频线程 O(1) 丢弃）。
 保存使旧监听任务失效，避免异步旧读结果回退已提交的 disk baseline。Save 不改变源码
 revision。所有权禁止写 npm 包、pnpm store、未登记链接依赖；没有隐藏音乐主文件。
 
@@ -69,8 +66,11 @@ Escape 取消；手势期间只改变本地预览，只有相关 response 结束
 
 定义范围的候选必须精确改变该 Pattern 的全部 placements。当前片段范围须有恰好一次
 执行的本地引用、包围该引用的已捕获 placement，以及全工程等价检查；其他 clip、Track、
-插件/资源/UI/路由/automation 和未使用 Pattern 不能顺带改变。未知映射或多次执行的
-helper/循环边界拒绝，不用源码出现次序猜测实例对应关系。
+插件/资源/UI/路由/automation 和未使用 Pattern 不能顺带改变。对于循环或通用 helper 构造、
+不存在单次执行 AST 边界的 leaf Pattern、插件配置或 AutomationLane，投影基于运行时最外层
+捕获的最终 Project return/default export 提供工程级回退边界，通过 builder 顺序的
+`Project.configure`（`patternNotes` / `patternLiteral` / `pluginParameters` / `automationRange`）
+写回入口表达式并复用同一全工程等价校验，仍不将执行实体 ID 写入用户源码；有直接 AST 边界时优先原位改写。
 
 稀疏编辑保留 chord/arp/repeat 等生成链；多次操作归约 `.edit`，已拆散 literal 直接更新。
 `planMaterialize` 求值和校验具体候选，不改变缓冲区、revision 或磁盘。View 中 review 带
@@ -263,7 +263,7 @@ CLI 覆盖多文件共享/局部 edit、真实 npm 工厂拆散及副作用、im
 `schemas/fixtures/document-requests.json` 固定 GPUI serde 发出的每种 DocumentOperation 与 Playlist action
 形状（f64 保留小数位），协议测试逐条解析且不得丢字段；Rust viewer 应以同一 fixture 做反序列化/序列化往返。
 目录测试通过真实 C 动态库 helper 验证成功/坏 hash/缺库/越界路径，并证明发现不执行包入口。
-`scripts/smoke-daw.mjs` 启动真实 GPUI，执行音符控制器、Save/Undo/Redo，随后新进程重开；
+`scripts/smoke/smoke-daw.mjs` 启动真实 GPUI，执行音符控制器、Save/Undo/Redo，随后新进程重开；
 强制 simulated sink，不打开系统输出。聚焦 source-daw benchmark 测完整工程操作。
 
 完整剩余门禁包括完整 Definition resolver/typed runtime Target、保持相位的 split／源偏移与 Playlist 绘制、多个 Playlist clip 的 automation 覆盖编辑、

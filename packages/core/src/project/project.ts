@@ -19,7 +19,8 @@ import { ProjectAutomation, type TempoClipCandidate } from "./automation.js";
 import { registerPattern } from "../patterns/registration.js";
 import { recordAutomation } from "./recording.js";
 import { automateParameter } from "./parameter-automation.js";
-import type { Pattern } from "../patterns/pattern.js";
+import { Pattern } from "../patterns/pattern.js";
+import { patternFromSource, patternSourceOf } from "../source/pattern-values.js";
 import { PatternClip } from "../arrangement/pattern-clip.js";
 import { ProjectTimeline } from "./timeline.js";
 import { snapshotProject } from "./snapshot.js";
@@ -33,6 +34,7 @@ import { configure } from "./edit.js";
 import { importAudio } from "./audio-import.js";
 import { importGenerated } from "./generated-import.js";
 import { useSample } from "./sample-use.js";
+import { detachBusReferences, detachChannelReferences } from "./remove.js";
 
 export type { Marker } from "./timeline.js";
 
@@ -303,12 +305,99 @@ export class Project extends ProjectTimeline {
   removeAutomationLane(lane: AutomationLane): void {
     this.automationStore.removeAutomationLane(lane);
   }
+  /** @internal Detach a shared automation clip onto a fresh lane with the edited source. */
+  detachAutomationClip(clip: AutomationClip, source: AutomationSource): AutomationLane {
+    return this.automationStore.detachAutomationClip(clip, source);
+  }
+  /** Create and register a new empty leaf Pattern owned by this project. */
+  addPattern(options: { lengthBeats: number; name?: string }): Pattern {
+    this.assertMutable();
+    const id = this.ids.nextUnused(ID_PREFIXES.pattern, this.entityIds);
+    const pattern = new Pattern({
+      id,
+      lengthBeats: options.lengthBeats,
+      ...(options.name === undefined ? {} : { name: options.name }),
+      notes: [],
+    });
+    registerPattern(this, pattern, this.patternsById, this.entityIds);
+    this.touch();
+    return pattern;
+  }
+  /** Remove a track along with its placed pattern, sample and automation clips. */
+  removeTrack(track: Track): void {
+    this.assertMutable();
+    const index = this.trackList.indexOf(track);
+    if (index < 0) throw new OxitoneError(ErrorCode.EditTargetMissing, "track belongs to another project");
+    this.automationStore.removeClipsForTrack(track.id);
+    this.trackList.splice(index, 1);
+    this.touch();
+  }
+  /** Remove a channel, detaching track bindings, MIDI routes and channel-scoped automation lanes. */
+  removeChannel(channel: Channel): void {
+    this.assertMutable();
+    const index = this.channelList.indexOf(channel);
+    if (index < 0) throw new OxitoneError(ErrorCode.EditTargetMissing, "channel belongs to another project");
+    detachChannelReferences(this, channel, this.patternsById.values(), this.automationStore);
+    this.channelList.splice(index, 1);
+    this.touch();
+  }
+  /** Remove a user mixer bus, rerouting channels to Master and dropping sends/lanes targeting it. */
+  removeMixerChannel(bus: MixerChannel): void {
+    this.assertMutable();
+    const index = this.mixerChannelList.indexOf(bus);
+    if (index < 0) throw new OxitoneError(ErrorCode.EditTargetMissing, "bus belongs to another project");
+    detachBusReferences(this, bus, this.automationStore);
+    this.mixerChannelList.splice(index, 1);
+    this.touch();
+  }
   /** @internal Reject overlapping enabled Playlist tempo clips on audible tracks. */
   assertTempoClipNoOverlap(
     candidate?: TempoClipCandidate,
     trackAudibleOverride?: { trackId: string; audible: boolean },
   ): void {
     this.automationStore.assertNoTempoClipOverlap(candidate, trackAudibleOverride);
+  }
+
+  /** @internal Replace a registered leaf pattern in place, updating clips and composite containers. */
+  replacePattern(previous: Pattern, next: Pattern): void {
+    this.assertMutable();
+    if (this.patternsById.get(previous.id) !== previous || previous.id !== next.id || next.parts.length > 0) {
+      throw new OxitoneError(ErrorCode.EditTargetMissing, "Pattern replacement requires a registered leaf Pattern");
+    }
+    this.patternsById.set(next.id, next);
+    for (const track of this.trackList) {
+      for (const clip of track.clips) if (clip.pattern === previous) clip.replacePattern(next);
+    }
+    for (const [id, candidate] of [...this.patternsById]) {
+      if (!candidate.parts.some((part) => part.pattern === previous)) continue;
+      const updated = new Pattern({
+        id,
+        ...(candidate.name === undefined ? {} : { name: candidate.name }),
+        lengthBeats: Math.max(candidate.lengthBeats, next.lengthBeats),
+        parts: candidate.parts.map((part) =>
+          part.pattern === previous ? { channelId: part.channelId, pattern: next } : part,
+        ),
+      });
+      this.patternsById.set(id, updated);
+      for (const track of this.trackList) {
+        for (const clip of track.clips) if (clip.pattern === candidate) clip.replacePattern(updated);
+      }
+    }
+    this.touch();
+  }
+
+  /** @internal Detach one clip onto a fresh project-owned pattern without affecting sibling placements. */
+  detachClipPattern(clip: PatternClip, next: Pattern): Pattern {
+    this.assertMutable();
+    const id = this.ids.nextUnused(ID_PREFIXES.pattern, this.entityIds);
+    const detached = patternFromSource(patternSourceOf(next), {
+      id,
+      ...(next.name === undefined ? {} : { name: next.name }),
+    });
+    registerPattern(this, detached, this.patternsById, this.entityIds);
+    clip.replacePattern(detached);
+    this.touch();
+    return detached;
   }
 
   /** @internal Create and attach a pattern clip; called by the draft API. */

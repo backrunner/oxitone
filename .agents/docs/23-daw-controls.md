@@ -6,8 +6,12 @@
 ## 工程事务
 
 `Project.configure(edit)` 支持 Channel/Bus level、pan/balance、mute、solo，Track enabled/mute/solo、
-静态 Project tempo，以及 instrument 替换和串联 insert 添加、替换、删除、重排。
-Document `project` operation 先校验 baseRevision，再使用捕获的最终 Project return/default export。
+静态 Project tempo、instrument 替换、串联 insert 添加/替换/删除/重排，以及面向无单次执行 AST
+边界的工程级回退操作：`pluginParameters`（原位修改参数/host mix/bypass 并保留 `instanceId` 与自动化绑定）、
+`patternNotes` / `patternLiteral`（按 builder 顺序编辑或拆散 leaf Pattern 及单 clip 脱离）与
+`automationRange`（按 builder 顺序对 lane 执行 `replaceRange`）。
+Document `project` operation 与回退写回均先校验 baseRevision，再按运行时求值顺序选择最外层捕获的
+最终 Project default export 或 return（避免错写进被调用的 helper 模块）。
 索引对应 builder 创建顺序，不对应 canonical snapshot 的 ID 排序；投影包含 channels 和
 mixerChannels 的顺序。GPUI 使用稳定执行引用查找当前索引，不将执行 ID 写入 TS。
 

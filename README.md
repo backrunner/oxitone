@@ -54,6 +54,13 @@ Deno uses the local `node_modules` installed by pnpm. Pure authoring works witho
 FFI permission. Native compilation and export require `--allow-ffi`. The same
 runtime can also launch the [CLI and its project workers](docs/preview.md).
 
+`pnpm example:horizon:prepare && pnpm example:horizon` prepares and renders the
+flagship example [After the Horizon](examples/after-the-horizon): a 3-minute, 112-bar
+melodic dubstep production with 43 tracks, 24 buses, layered native synths, a CC BY 4.0
+two-microphone grand piano, public-domain strings/guitar/drumkit recordings, and the Circuit
+drum plugin. Outputs go into
+`target/examples/after-the-horizon`.
+
 `pnpm example:drums` builds a local Rust drum-machine dynamic library and a C gain
 effect, verifies their native parameter/automation paths, and renders
 [Midnight Circuit](examples/drum-machine): a 16-bar song with drums, bass, chords and
@@ -91,14 +98,19 @@ zero-dependency **`oxitone-plugin`** ABI v1 SDK crate (`crates/plugin`). See
 
 ## Multi-sampled instruments, Serum-style wavetables, and additive synthesis
 
-- **49 soundpack presets (`oxitone/soundpacks` / `@oxitone/soundpacks`)**: `CC0-1.0` and `CC-BY-3.0`
-  multi-sampled pianos (`steinway-grand`, `salamander-grand`, `living-room-upright`, `studio-upright`,
-  `una-corda-soft`, `felt-piano`, `vintage-upright`, `fm-electric-piano`), guitars, basses, ukulele, kalimba,
-  pipe organ, harpsichord, solo & section strings, harp, woodwinds, brass, mallets (`vibraphone`, `marimba`,
-  `xylophone`, `glockenspiel`), pitched percussion (`timpani`, `tubular-bells`), and **7 sampled drum kits**
+- **81 soundpack presets (`oxitone/soundpacks` / `@oxitone/soundpacks`)**: `CC0-1.0`, `Unlicense`, `CC-BY-3.0` and
+  `CC-BY-4.0` multi-sampled pianos (`steinway-grand`, `salamander-grand`, `pop-grand`, `concert-hall-grand`,
+  `kawai-grand`, `cp80-electric-grand`, `rhodes-stage`, `wurlitzer-ep200`, `pianet-t`, `tx81z-piano`,
+  `living-room-upright`, `studio-upright`, `una-corda-soft`, `felt-piano`, `vintage-upright`, `fm-electric-piano`),
+  guitars (`classical`, `clean`, `jazz`, `overdrive`, `distortion`, `steel`), basses (`finger`, `picked`, `lately`,
+  `jazz`, `growl`, `electric-upright`, contrabass), plucked (`concert-harp`, `ukulele`, `kalimba`, `dan-tranh`),
+  keys (`pipe-organ`, `harpsichord`, `accordion`, `clavinet`, `celesta`), solo & section strings, woodwinds (full
+  soprano/alto/tenor/baritone saxophone family + `harmonica`), brass, mallets (`vibraphone`, `marimba`,
+  `xylophone`, `glockenspiel`, `handpan`, `balafon`, `wine-glasses`), pitched percussion (`timpani`, `tubular-bells`),
+  vintage synths (`analog-brass`, `string-machine`, `synth-choir`, `sweep-pad` via `synth()`), and **9 sampled drum kits**
   powered by the native `oxitone.drumkit@1.0.0` instrument (`studio-jazz-kit`, `lofi-acoustic-kit`,
-  `vintage-rock-kit`, `brush-indie-kit`, `analog-808-kit`, `synth-electro-kit`, `world-percussion-kit` via
-  `drumKit()` / `addDrumChannel()`).
+  `vintage-rock-kit`, `modern-rock-kit`, `brush-indie-kit`, `analog-808-kit`, `synth-electro-kit`,
+  `world-percussion-kit`, `modern-edm-kit` via `drumKit()` / `addDrumChannel()`).
 - **12 Serum-style morphing wavetable banks + 16 curated presets**: `wavetable()` plus `wavetablePreset()` /
   `createWavetableChannelPreset()` (`hypersawAnthem`, `serumPluck`, `neuroGrowlBass`, `reeseSubBass`,
   `acidSquelch303`, `vocalFormantPad`, `crystalGlassBell`, etc.).
@@ -135,9 +147,11 @@ After the workspace build above:
 
 ```sh
 pnpm build:preview
+pnpm example:horizon:prepare
+pnpm daw examples/after-the-horizon/src/song.ts
 pnpm preview examples/offline/src/preview.ts
 # The bundled drum-machine arrangement, after pnpm example:drums:
-pnpm preview examples/drum-machine/src/preview.ts
+pnpm preview examples/drum-machine/src/preview/song.ts
 ```
 
 `preview` opens a read-only view with play, pause, seek and loop controls. Watch is
@@ -178,8 +192,8 @@ pnpm example:web
 Open the displayed localhost URL and press Play. The browser demo includes synths,
 the same drum machine, effects, seek/pause, a live output scope, WAV download and
 source watch. Edit `examples/web/src/song.ts`; invalid updates retain the last good
-song. After `pnpm example:songs:prepare && pnpm example:songs`, the three-minute
-melodic dubstep demo is available in the browser; `pnpm example:songs:wasm`
+song. After `pnpm example:horizon:prepare && pnpm example:horizon`, the three-minute
+melodic dubstep demo is available in the browser; `pnpm example:horizon:wasm`
 renders and compares its complete Wasm output under `target/examples/wasm`.
 
 ## Development checks

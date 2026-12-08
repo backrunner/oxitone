@@ -38,8 +38,23 @@ light/dark appearance, an output waveform, parameter/graph updates and an 8-seco
 download. Edit `examples/web/src/song.ts` while playing: the server rebuilds and updates
 the accepted graph. Syntax, runtime and Rust validation failures retain the prior song.
 
-The Wasm artifact is generated at `packages/web/dist/oxitone.wasm`, also exported as
-`@oxitone/web/oxitone.wasm`. Package prepack builds it. No binary is checked into Git.
+The Wasm artifacts are generated at `packages/web/dist/oxitone.wasm` (full, exported as
+`@oxitone/web/oxitone.wasm`) and `packages/web/dist/oxitone-lite.wasm` (compact realtime
+player, exported as `@oxitone/web/oxitone-lite.wasm`). Package prepack builds both with the
+dedicated `wasm-release` profile (`opt-level = 3` for realtime DSP/render crates,
+`opt-level = "z"` for external dependencies and cold control/decode crates, fat LTO,
+`panic = "abort"`, symbol stripping, and path remapping). If Binaryen's `wasm-opt` is on
+`PATH`, `scripts/build-wasm.mjs` runs `wasm-opt -Os` automatically (set `OXITONE_WASM_OPT=0`
+to skip or `OXITONE_WASM_OPT=1` to require it). Use `pnpm build:wasm:lite` for the lite
+artifact only, or `node scripts/build-wasm.mjs --features <list> --out <path>` for custom
+Cargo feature subsets (`compressed-decode`, `decode-flac|mp3|mp4|ogg|aac`, `midi-export`,
+`wav-export`, `effects-full`, `instruments-full`, `visualizers`, `example-drums`).
+`oxitone-lite.wasm` keeps WAV/AIFF PCM import, core mixing effects (`eq`, `filter`,
+`compressor`, `gate`, `limiter`, `delay`, `reverb`, `chorus`, `saturator`, `utility`,
+`balance`), and core instruments (`wavetable`, `sampler`, `multisampler`, `drumkit`) while
+omitting Symphonia/`encoding_rs`, offline exporters, and DAW visualizers (browsers can
+decode compressed audio via `AudioContext.decodeAudioData` into PCM/WAV). No binary is
+checked into Git.
 
 ## Offline and non-browser runtimes
 
@@ -93,7 +108,7 @@ For a JavaScript-free host:
 ```sh
 python3 -m venv target/wasmtime
 target/wasmtime/bin/pip install wasmtime
-target/wasmtime/bin/python scripts/wasmtime-smoke.py
+target/wasmtime/bin/python scripts/smoke/wasmtime-smoke.py
 ```
 
 This executes the static drum plugin, checks 1,000 blocks and allocator counters,
@@ -117,10 +132,12 @@ await session.pause();
 await session.dispose();
 ```
 
-Bundle the package's `worker` and `worklet` entry points as separate ESM files.
-The example's esbuild configuration is a working reference. If you serve the package's
-unbundled files, resolve its module dependencies with your bundler; default URLs point
-beside `session.js`. Serve `.wasm` as `application/wasm`.
+Bundle the package's `worker` and `worklet` entry points as separate standalone ESM files
+(the Worker imports only the schema-free ABI bridge so it does not bundle Zod). The example's
+esbuild configuration minifies all outputs, splits shared chunks across the page app entries,
+and keeps `worker.js` and `worklet.js` self-contained. If you serve the package's unbundled
+files, resolve its module dependencies with your bundler; default URLs point beside
+`session.js`. Serve `.wasm` as `application/wasm`.
 
 Web Audio needs HTTPS (or localhost), cross-origin isolation and these response headers:
 
@@ -167,15 +184,14 @@ also launch Chromium with `--mute-audio`. They fail if a no-device sink is unava
 they never fall back to system output. DSP/worklet assertions inspect the real PCM
 before the silent sink. The interactive demo still plays only when you press Play.
 `OXITONE_WEB_FULL_SONGS=1` also exercises the prepared melodic dubstep song in the browser.
-After preparing and rendering the native song, `pnpm example:songs:wasm`
+After preparing and rendering the native song, `pnpm example:horizon:wasm`
 renders the full piano/electronic arrangement, checks every section for sound,
 compares every PCM sample against native output, and records process p95/p99 and memory
 counters. Output/report files go into `target/examples/wasm`.
 
 ABI limits: 16 MiB JSON, 64 MiB per asset upload, 256 MiB PCM per in-memory WAV export,
 1 GiB maximum Wasm linear memory. Long exports can be streamed by a raw host using
-`process`; the convenience WAV API is bounded. The current melodic dubstep song needs
-52 piano sample uploads (~256 MiB decoded); desktop Chromium is the tested browser.
+`process`; the convenience WAV API is bounded. The current melodic dubstep song registers 127 samples across the two piano parts, guitar, strings and two drum kits (about 416 MiB of decoded PCM at 48 kHz), and uses 920 MB of the 1 GiB Wasm memory after compilation, so its sampled key ranges cannot grow much further. Browser verification uses desktop Chromium.
 Wasm traps/OOM poison the instance and require recreation; they are distinct from
 recoverable validation errors. Mobile, Safari/Firefox, background-tab scheduling,
 multi-hour playback and device-loopback latency remain unverified. No Wasm plugin

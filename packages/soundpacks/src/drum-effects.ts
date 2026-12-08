@@ -18,7 +18,7 @@ export function buildDrumkitEffects(id: DrumKitSoundpackId): EffectRef[] {
         effect("compressor", { thresholdDb: -16, ratio: 2.5, attackMs: 14, releaseMs: 120, kneeDb: 6, makeupDb: 1.5 }),
         effect(
           "reverb",
-          { decaySeconds: 1.2, damping: 0.55, predelayMs: 14, highpassHz: 220, lowpassHz: 7200, width: 1.1 },
+          { decaySeconds: 1.2, damping: 0.55, predelayMs: 14, highpassHz: 220, lowpassHz: 7200, width: 1.0 },
           { mix: 0.14 },
         ),
       ];
@@ -38,7 +38,7 @@ export function buildDrumkitEffects(id: DrumKitSoundpackId): EffectRef[] {
         effect("compressor", { thresholdDb: -15, ratio: 4.0, attackMs: 18, releaseMs: 130, kneeDb: 4, makeupDb: 2.5 }),
         effect(
           "reverb",
-          { decaySeconds: 1.6, damping: 0.5, predelayMs: 22, highpassHz: 180, lowpassHz: 6800, width: 1.2 },
+          { decaySeconds: 1.6, damping: 0.5, predelayMs: 22, highpassHz: 180, lowpassHz: 6800, width: 1.0 },
           { mix: 0.18 },
         ),
       ];
@@ -53,7 +53,7 @@ export function buildDrumkitEffects(id: DrumKitSoundpackId): EffectRef[] {
         effect("tape", { driveDb: 1.8, wow: 0.02, flutter: 0.01, toneHz: 8500, outputDb: -0.5 }),
         effect(
           "reverb",
-          { decaySeconds: 1.4, damping: 0.52, predelayMs: 16, highpassHz: 200, lowpassHz: 8000, width: 1.15 },
+          { decaySeconds: 1.4, damping: 0.52, predelayMs: 16, highpassHz: 200, lowpassHz: 8000, width: 1.0 },
           { mix: 0.16 },
         ),
       ];
@@ -69,7 +69,7 @@ export function buildDrumkitEffects(id: DrumKitSoundpackId): EffectRef[] {
         effect("compressor", { thresholdDb: -15, ratio: 3.2, attackMs: 8, releaseMs: 110, kneeDb: 5, makeupDb: 1.8 }),
         effect(
           "reverb",
-          { decaySeconds: 1.0, damping: 0.5, predelayMs: 12, highpassHz: 260, lowpassHz: 8200, width: 1.1 },
+          { decaySeconds: 1.0, damping: 0.5, predelayMs: 12, highpassHz: 260, lowpassHz: 8200, width: 1.0 },
           { mix: 0.12 },
         ),
       ];
@@ -79,8 +79,37 @@ export function buildDrumkitEffects(id: DrumKitSoundpackId): EffectRef[] {
         effect("compressor", { thresholdDb: -18, ratio: 2.2, attackMs: 12, releaseMs: 130, kneeDb: 6, makeupDb: 1.2 }),
         effect(
           "reverb",
-          { decaySeconds: 1.5, damping: 0.48, predelayMs: 18, highpassHz: 200, lowpassHz: 7800, width: 1.15 },
+          { decaySeconds: 1.5, damping: 0.48, predelayMs: 18, highpassHz: 200, lowpassHz: 7800, width: 1.0 },
           { mix: 0.17 },
+        ),
+      ];
+    case "modern-edm-kit":
+      // The one-shots are already compressed. Shape the attack and hold the peaks, no room.
+      return [
+        effect("transientShaper", { attackDb: 2, sustainDb: -0.5, attackMs: 4, releaseMs: 100 }),
+        effect("clipper", { mode: 0, driveDb: 2, outputDb: -2 }),
+      ];
+    case "modern-rock-kit":
+      // Raw unprocessed close-mic + overhead rock drums: punchy EQ, transient snap, glue compression, tight live room.
+      return [
+        effect("eq", {
+          "band1.freqHz": 55,
+          "band1.gainDb": 1.5,
+          "band2.freqHz": 340,
+          "band2.q": 1.1,
+          "band2.gainDb": -2.0,
+          "band3.freqHz": 4200,
+          "band3.q": 0.8,
+          "band3.gainDb": 1.5,
+          "band4.freqHz": 9500,
+          "band4.gainDb": 1.2,
+        }),
+        effect("transientShaper", { attackDb: 2.5, sustainDb: 0.5, attackMs: 8, releaseMs: 140 }),
+        effect("compressor", { thresholdDb: -16, ratio: 3.5, attackMs: 16, releaseMs: 110, kneeDb: 5, makeupDb: 2.2 }),
+        effect(
+          "reverb",
+          { decaySeconds: 1.15, damping: 0.52, predelayMs: 16, highpassHz: 200, lowpassHz: 7500, width: 1.0 },
+          { mix: 0.14 },
         ),
       ];
   }

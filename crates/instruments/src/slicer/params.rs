@@ -46,7 +46,10 @@ pub fn descriptor() -> PluginDescriptor {
         capabilities: oxitone_graph::PluginCapabilities {
             sidechain_input: false,
             reports_tail: true,
+            supports_state: true,
+            ..Default::default()
         },
+        resources: Vec::new(),
         state_schema: Some(oxitone_graph::SLICER_STATE_SCHEMA_ID),
         max_polyphony: Some(super::state::MAX_SLICES as u32),
     }

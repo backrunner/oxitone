@@ -9,6 +9,7 @@ impl RenderGraph {
         out_l: &mut [f32],
         out_r: &mut [f32],
         first: bool,
+        observer: &mut impl Observer,
     ) -> Result<(), OxitoneError> {
         let frames = out_l.len().min(self.block_size);
         if !self.transport.running() {
@@ -115,7 +116,7 @@ impl RenderGraph {
         // Note dispatch (swing-aware) and instrument render.
         let eval_ctx = self.eval_ctx;
         let plan = &self.plan;
-        self.dispatcher.dispatch(
+        self.dispatcher.dispatch_observed(
             plan,
             &mut self.channels,
             &self.channel_index,
@@ -125,6 +126,7 @@ impl RenderGraph {
                 Some(binding) => binding_value_at(&plan.bindings[binding], event_beat, &eval_ctx),
                 None => plan.channels[channel].swing,
             },
+            |frame, event| observer.event(frame, event),
         );
         if let Some(preview) = &self.preview {
             let epoch = preview.epoch.load(std::sync::atomic::Ordering::Relaxed);
@@ -132,7 +134,7 @@ impl RenderGraph {
                 node.echo(cur, epoch, &channel.notes);
             }
         }
-        self.process_channels::<E>(frames, cur, &position)?;
+        self.process_channels::<E>(frames, cur, &position, observer)?;
         let sample_rate = self.sample_rate;
 
         // Mixer buses (inputs in channel order: part of the deterministic

@@ -1,6 +1,6 @@
 //! Per-voice stereo noise synthesis, modulated biquad filtering, ADSR envelopes, and LFO.
 
-use oxitone_dsp::biquad::{design, BiquadF64, BiquadKind};
+use oxitone_dsp::biquad::{design, resonance_q, BiquadF64, BiquadKind};
 use oxitone_dsp::envelope::Adsr;
 
 use crate::wavetable::lfo_value;
@@ -115,7 +115,7 @@ impl NoiseVoice {
                     ctx.sample_rate,
                 );
                 let base_cutoff = ctx.cutoff_chunks[chunk_idx];
-                let q = 0.5 + 9.5 * ctx.resonance_chunks[chunk_idx].clamp(0.0, 1.0);
+                let q = resonance_q(ctx.resonance_chunks[chunk_idx]);
 
                 let lfo = lfo_value(ctx.lfo_shape, self.lfo_phase);
                 self.lfo_phase = (self.lfo_phase + ctx.lfo_inc * step_len as f64).rem_euclid(1.0);

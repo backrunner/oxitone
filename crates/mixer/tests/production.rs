@@ -14,6 +14,8 @@ mod low_end;
 mod mastering;
 #[path = "production/mastering_suite.rs"]
 mod mastering_suite;
+#[path = "production/reverb.rs"]
+mod reverb;
 #[path = "production/spatial.rs"]
 mod spatial;
 #[path = "production/suite.rs"]

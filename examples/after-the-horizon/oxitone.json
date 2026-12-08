@@ -1,0 +1,6 @@
+{
+  "formatVersion": 1,
+  "entry": "src/song.ts",
+  "sourceRoots": ["src"],
+  "exclude": ["src/export"]
+}

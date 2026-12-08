@@ -1,5 +1,5 @@
 import { Project, type Sample } from "@oxitone/core";
-import { ErrorCode, OxitoneError } from "@oxitone/protocol";
+import { ErrorCode, OxitoneError, type SampleEditSpec } from "@oxitone/protocol";
 import { resolveSoundpackCacheDir, soundpackAssetPath, verifySoundpackFiles } from "./cache.js";
 import type { SoundpackFileSpec, SoundpackManifest, SoundpackRegionSpec } from "./types.js";
 
@@ -24,17 +24,45 @@ function validateKeyRange(
   return keyRange;
 }
 
+function buildSampleEdits(file: SoundpackFileSpec): SampleEditSpec | undefined {
+  const edits: SampleEditSpec = {
+    ...(file.startFrame === undefined ? {} : { startFrame: file.startFrame }),
+    ...(file.endFrame === undefined ? {} : { endFrame: file.endFrame }),
+    ...(file.removeDc === true ? { removeDc: true } : {}),
+    ...(file.declip === true ? { declip: true } : {}),
+    ...(file.normalizePeakDb === undefined ? {} : { normalize: { peakDb: file.normalizePeakDb } }),
+    ...(file.fadeInFrames === undefined || file.fadeInFrames <= 0
+      ? {}
+      : { fadeIn: { lengthFrames: String(file.fadeInFrames), curve: "linear" } }),
+    ...(file.fadeOutFrames === undefined || file.fadeOutFrames <= 0
+      ? {}
+      : { fadeOut: { lengthFrames: String(file.fadeOutFrames), curve: "equalPower" } }),
+  };
+  return Object.keys(edits).length > 0 ? edits : undefined;
+}
+
 function getOrAddSample(project: Project, assetUri: string, file: SoundpackFileSpec): Sample {
   let cache = projectSamples.get(project);
   if (!cache) {
     cache = new Map();
     projectSamples.set(project, cache);
   }
-  const key = `${assetUri}\0${file.sha256}\0${file.normalizePeakDb ?? ""}`;
+  const key = [
+    assetUri,
+    file.sha256,
+    file.startFrame ?? "",
+    file.endFrame ?? "",
+    file.removeDc ? "dc" : "",
+    file.declip ? "declip" : "",
+    file.fadeInFrames ?? "",
+    file.fadeOutFrames ?? "",
+    file.normalizePeakDb ?? "",
+  ].join("\0");
   const existing = cache.get(key);
   if (existing && project.samples.includes(existing)) {
     return existing;
   }
+  const edits = buildSampleEdits(file);
   const sample = project.addSample({
     assetUri,
     sha256: file.sha256,
@@ -42,7 +70,7 @@ function getOrAddSample(project: Project, assetUri: string, file: SoundpackFileS
     sampleRate: file.sampleRate,
     channels: file.channels,
     frames: BigInt(file.frames),
-    ...(file.normalizePeakDb === undefined ? {} : { edits: { normalize: { peakDb: file.normalizePeakDb } } }),
+    ...(edits === undefined ? {} : { edits }),
   });
   cache.set(key, sample);
   return sample;

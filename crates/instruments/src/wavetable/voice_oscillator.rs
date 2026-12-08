@@ -56,7 +56,7 @@ impl OscState {
         &mut self,
         table: &oxitone_dsp::oscillator::Wavetable,
         incs: &[f64],
-        active_mask: u8,
+        active_mask: u16,
     ) -> (f32, f32) {
         let (mut left, mut right) = (0.0f32, 0.0f32);
         for u in 0..self.count {
@@ -83,7 +83,7 @@ impl OscState {
         index: usize,
         position: f32,
         incs: &[f64],
-        active_mask: u8,
+        active_mask: u16,
         warp: f32,
         phase_mod: f64,
     ) -> (f32, f32) {

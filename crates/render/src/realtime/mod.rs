@@ -6,16 +6,20 @@ pub mod diagnostics;
 mod direct;
 pub mod layout;
 #[cfg(test)]
+#[path = "../../tests/unit/realtime/metronome.rs"]
 mod metronome_tests;
 #[cfg(test)]
+#[path = "../../tests/unit/realtime/retirement.rs"]
 mod retirement_tests;
 pub use crate::ring;
 mod session;
 mod sink;
 #[cfg(test)]
+#[path = "../../tests/unit/realtime/tests.rs"]
 mod tests;
 
 #[cfg(test)]
+#[path = "../../tests/unit/realtime/capacity.rs"]
 mod capacity_tests;
 pub(crate) mod wake;
 mod worker;

@@ -1,11 +1,19 @@
 import { z } from "zod";
 import { parameterSpecSchema } from "../authoring/parameter.js";
 
-/** Expected metadata supplied by a plugin's npm manifest. */
+/** Named prepared resource slot declared by an ABI v2 plugin. */
+export const pluginResourceSlotSchema = z.object({
+  id: z.string().min(1),
+  kind: z.enum(["samplePcm", "opaqueBytes"]),
+  required: z.boolean(),
+});
+export type PluginResourceSlot = z.infer<typeof pluginResourceSlotSchema>;
+
+/** Expected metadata supplied by a plugin's npm manifest (ABI v2). */
 export const pluginManifestSchema = z.object({
   pluginId: z.string().min(1),
   pluginVersion: z.string().min(1),
-  abiMajor: z.literal(1),
+  abiMajor: z.literal(2),
   abiMinor: z.number().int().nonnegative(),
   minHostVersion: z.string().min(1),
   kind: z.enum(["instrument", "effect"]),
@@ -14,6 +22,11 @@ export const pluginManifestSchema = z.object({
   parameters: z.array(parameterSpecSchema).max(256),
   sidechainInput: z.boolean(),
   reportsTail: z.boolean(),
+  supportsState: z.boolean().optional(),
+  supportsResources: z.boolean().optional(),
+  configMigrate: z.boolean().optional(),
+  stateSchema: z.string().min(1).optional(),
+  resources: z.array(pluginResourceSlotSchema).max(32).optional(),
   maxPolyphony: z.number().int().positive().max(65536).optional(),
 });
 export type PluginManifest = z.infer<typeof pluginManifestSchema>;
@@ -46,7 +59,7 @@ export const pluginInfoSchema = z.object({
   protocolVersion: z.string(),
   pluginId: z.string(),
   pluginVersion: z.string(),
-  abiMajor: z.literal(1).nullable(),
+  abiMajor: z.literal(2).nullable(),
   format: z.enum(["builtin", "oxi", "vst3"]),
   kind: z.enum(["instrument", "effect"]),
   parameters: z.array(parameterSpecSchema),

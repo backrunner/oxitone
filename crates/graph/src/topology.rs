@@ -82,7 +82,7 @@ pub fn build_mixer_routing(channels: &[MixerChannelSpec]) -> Result<MixerRouting
             });
         }
     }
-    edges.sort_by(|a, b| {
+    oxitone_core::sort::stable_sort_by(&mut edges, |a, b| {
         (&a.source, &a.destination, a.sidechain).cmp(&(&b.source, &b.destination, b.sidechain))
     });
     edges.dedup();

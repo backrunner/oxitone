@@ -16,7 +16,7 @@ import { defaultIdGenerator } from "../ids.js";
 import { freezeNote, sortNotes, type NoteInput } from "../notes/note.js";
 import { parseAuthoring } from "../authoring-validation.js";
 import { createSource, restoreSource, serializeSource, validateSourceNode } from "../source/graph.js";
-import { patternFromSource, patternSourceOf } from "../source/pattern-values.js";
+import { noteOriginKey, patternFromSource, patternSourceOf } from "../source/pattern-values.js";
 import { mergeSets, resolveEdits } from "../source/edits.js";
 import type { SourceEvent } from "../source/types.js";
 
@@ -170,6 +170,7 @@ export class Pattern {
       if (note.chance !== undefined) value.chance = note.chance;
       if (note.voice !== undefined) value.voice = note.voice;
       if (note.tags !== undefined) value.tags = [...note.tags];
+      if (note.originKey !== undefined) value.originKey = note.originKey;
       return value;
     });
     const pattern = new Pattern({
@@ -197,7 +198,9 @@ export class Pattern {
   /** Wire form with canonicalized beats. */
   toSpec(): PatternSpec {
     if (this.restoredSpec !== undefined) return structuredClone(this.restoredSpec);
-    const notes: NoteSpec[] = this.notes.map((note) => {
+    const hasProbabilistic = this.notes.some((note) => note.chance !== undefined && note.chance !== 1);
+    const events = hasProbabilistic && this.parts.length === 0 ? patternSourceOf(this).events : undefined;
+    const notes: NoteSpec[] = this.notes.map((note, index) => {
       const spec: NoteSpec = {
         pitch: note.pitch,
         start: beatToWire(note.start),
@@ -216,6 +219,11 @@ export class Pattern {
       }
       if (note.tags !== undefined) {
         spec.tags = [...note.tags];
+      }
+      if (note.originKey !== undefined) {
+        spec.originKey = note.originKey;
+      } else if (note.chance !== undefined && note.chance !== 1 && events?.[index]) {
+        spec.originKey = noteOriginKey(events[index]!.origin);
       }
       return spec;
     });

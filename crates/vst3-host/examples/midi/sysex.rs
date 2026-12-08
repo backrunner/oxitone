@@ -2,7 +2,7 @@
 use oxitone_core::midi_bytes::{append_sysex, MAX_MIDI_PAYLOAD_BYTES};
 use oxitone_vst3_host::{
     stream::{BlockContext, RealtimePort, Session, SessionOptions, Status},
-    stream_wire::Start,
+    wire::stream::Start,
     wire::Event,
 };
 use std::{

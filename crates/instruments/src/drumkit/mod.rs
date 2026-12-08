@@ -6,6 +6,7 @@ mod bank;
 mod instance;
 pub mod params;
 #[cfg(test)]
+#[path = "../../tests/unit/drumkit/tests.rs"]
 mod tests;
 
 use std::sync::OnceLock;
@@ -25,7 +26,7 @@ pub(crate) const MAX_VOICES: usize = 32;
 static DESCRIPTOR: OnceLock<PluginDescriptor> = OnceLock::new();
 
 pub fn descriptor() -> &'static PluginDescriptor {
-    DESCRIPTOR.get_or_init(params::descriptor)
+    oxitone_graph::cached_descriptor(&DESCRIPTOR, params::descriptor)
 }
 
 pub fn parameter_specs() -> &'static [ParameterSpec] {
@@ -66,6 +67,7 @@ impl DrumkitPlugin {
             });
         }
         Ok(DrumkitInstance::new(
+            samples.resample_quality(),
             host.sample_rate,
             host.max_block_size as usize,
             values,
@@ -81,6 +83,7 @@ impl Plugin for DrumkitPlugin {
 
     fn create(&self, host: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(DrumkitInstance::new(
+            oxitone_core::wire::ResampleQuality::Sinc256,
             host.sample_rate,
             host.max_block_size as usize,
             parameter_specs().iter().map(|p| p.default).collect(),

@@ -109,6 +109,26 @@ impl Preview {
         self.document.playlist.selection = ids;
     }
 }
+pub fn left_edge(this: &Preview, clip: Clip, cx: &Context<Preview>) -> impl IntoElement {
+    div()
+        .id(SharedString::from(format!("clip-left-edge-{}", clip.id)))
+        .absolute()
+        .left_0()
+        .top_0()
+        .w(px(6.))
+        .h_full()
+        .when(this.document_ready(), |d| {
+            d.cursor(CursorStyle::ResizeLeftRight)
+        })
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |this, event, window, cx| {
+                this.begin_clip(&clip, DragMode::TrimStart, event, window);
+                cx.stop_propagation();
+                cx.notify();
+            }),
+        )
+}
 pub fn edge(this: &Preview, clip: Clip, cx: &Context<Preview>) -> impl IntoElement {
     div()
         .id(SharedString::from(format!("clip-edge-{}", clip.id)))

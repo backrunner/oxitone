@@ -9,6 +9,7 @@ pub mod error;
 pub mod id;
 pub mod midi_bytes;
 pub mod pcg32;
+pub mod sort;
 pub mod version;
 pub mod wire;
 

@@ -100,9 +100,9 @@ pub enum AudioExportFormat {
 /// 256/512-tap high-fidelity offline tiers aligned with FL Studio).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum ResampleQuality {
-    #[default]
     #[serde(rename = "64-sinc")]
     Sinc64,
+    #[default]
     #[serde(rename = "256-sinc")]
     Sinc256,
     #[serde(rename = "512-sinc")]

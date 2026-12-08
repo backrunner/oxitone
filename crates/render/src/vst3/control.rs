@@ -2,7 +2,7 @@
 use super::{error, invalid};
 use oxitone_core::OxitoneError;
 use oxitone_graph::control::NativeControl;
-use oxitone_vst3_host::{control_wire::Request, stream::Controller};
+use oxitone_vst3_host::{stream::Controller, wire::control::Request};
 use std::{sync::Mutex, time::Duration};
 
 #[derive(Default)]

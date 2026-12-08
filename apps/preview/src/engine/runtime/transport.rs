@@ -1,6 +1,22 @@
 use super::*;
 
 impl Engine {
+    /// Transient real-time parameter auditioning during UI drag gestures.
+    /// Never mutates TypeScript source; generation-checked on the audio thread.
+    pub fn preview_parameter(&mut self, event: ParameterEventInput) {
+        if let Some(session) = &self.session {
+            let Some(index) = &self.param_index else {
+                return;
+            };
+            if let Ok(mut queued) = resolve_parameter_event(index, &event, session.cursor()) {
+                queued.generation = Some(self.graph_generation);
+                let _ = session.enqueue_parameter(queued);
+            }
+        } else if let Some(graph) = &mut self.graph {
+            let _ = graph.enqueue_parameter(&event);
+        }
+    }
+
     pub fn set_metronome(&mut self, enabled: bool) {
         let result = if let Some(session) = &self.session {
             session.set_metronome_enabled(enabled)

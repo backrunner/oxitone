@@ -137,7 +137,7 @@ pub(crate) fn conductor_events(
     }
 
     let mut markers: Vec<_> = snapshot.markers.iter().collect();
-    markers.sort_by(|a, b| a.id.cmp(&b.id));
+    oxitone_core::sort::stable_sort_by(&mut markers, |a, b| a.id.cmp(&b.id));
     for marker in markers {
         let name = marker.name.clone().unwrap_or_else(|| marker.id.clone());
         let mut data = vec![0xFF, 0x06];
@@ -153,6 +153,6 @@ pub(crate) fn conductor_events(
         sink.sequence += 1;
     }
 
-    sink.events.sort_by_key(|e| (e.tick, e.rank, e.sequence));
+    oxitone_core::sort::stable_sort_by_key(&mut sink.events, |e| (e.tick, e.rank, e.sequence));
     Ok((sink.events, sink.count))
 }

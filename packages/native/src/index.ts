@@ -52,6 +52,8 @@ import {
 import { call, native } from "./call.js";
 import { parseRequest, parameterFrame, encodeRequestSnapshot } from "./request.js";
 export { registerVst3, getVst3Instances, controlVst3Instance } from "./vst3.js";
+export { inspectAudio, readAudioAnalysis } from "./inspection.js";
+export type { AudioAnalysis, AudioInspection, AudioTap, InspectAudioOptions } from "@oxitone/protocol";
 
 export type {
   CompileOptions,

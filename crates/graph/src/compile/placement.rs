@@ -39,7 +39,7 @@ pub(super) fn compile(
             [start, start + c.duration_beats.unwrap().to_f64()]
         })
         .collect();
-    boundaries.sort_by(f64::total_cmp);
+    oxitone_core::sort::stable_sort_by(&mut boundaries, f64::total_cmp);
     boundaries.dedup();
     boundaries
         .windows(2)
@@ -59,7 +59,10 @@ pub(super) fn compile(
             Some(LanePlacement {
                 start: w[0],
                 end: w[1],
-                origin: winner.start_beat.to_f64(),
+                origin: winner.start_beat.to_f64()
+                    - winner
+                        .source_offset_beats
+                        .map_or(0.0, oxitone_core::beat::Beat::to_f64),
             })
         })
         .collect::<Vec<_>>()

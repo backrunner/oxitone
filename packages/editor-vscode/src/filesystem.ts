@@ -1,3 +1,4 @@
+import { basename, dirname, relative } from "node:path";
 import * as vscode from "vscode";
 import type { LinkedSession } from "./linked-session";
 import { sourcePath } from "./uris";
@@ -31,6 +32,17 @@ export class SourceFileSystem implements vscode.FileSystemProvider, vscode.Dispo
     return file.text;
   }
   async stat(uri: vscode.Uri): Promise<vscode.FileStat> {
+    const session = this.session(uri);
+    const path = sourcePath(uri);
+    const files = session.view.document?.files ?? [];
+    const exact = files.find((file) => file.path === path);
+    if (exact) {
+      return { type: vscode.FileType.File, ctime: 0, mtime: 0, size: Buffer.byteLength(exact.text) };
+    }
+    const prefix = path.endsWith("/") ? path : `${path}/`;
+    if (path === session.view.document?.projectRoot || files.some((file) => file.path.startsWith(prefix))) {
+      return { type: vscode.FileType.Directory, ctime: 0, mtime: 0, size: 0 };
+    }
     return { type: vscode.FileType.File, ctime: 0, mtime: 0, size: Buffer.byteLength(await this.text(uri)) };
   }
   async readFile(uri: vscode.Uri): Promise<Uint8Array> {
@@ -38,27 +50,79 @@ export class SourceFileSystem implements vscode.FileSystemProvider, vscode.Dispo
     this.session(uri).read(sourcePath(uri), text);
     return Buffer.from(text);
   }
-  async writeFile(uri: vscode.Uri, content: Uint8Array): Promise<void> {
+  async writeFile(
+    uri: vscode.Uri,
+    content: Uint8Array,
+    options: { create: boolean; overwrite: boolean },
+  ): Promise<void> {
     const session = this.session(uri);
-    if (!session.view.document?.files.some((file) => file.path === sourcePath(uri)))
-      throw vscode.FileSystemError.NoPermissions("Only existing project sources can be saved.");
+    const path = sourcePath(uri);
+    const decoded = new TextDecoder("utf-8", { fatal: true }).decode(content);
+    const exists = session.view.document?.files.some((file) => file.path === path) ?? false;
     try {
-      await session.save(sourcePath(uri), new TextDecoder("utf-8", { fatal: true }).decode(content));
+      if (!exists) {
+        if (!options.create) throw vscode.FileSystemError.FileNotFound(uri);
+        await session.createFile(path, decoded);
+        this.changes.fire([{ type: vscode.FileChangeType.Created, uri }]);
+        return;
+      }
+      if (!options.overwrite) throw vscode.FileSystemError.FileExists(uri);
+      await session.save(path, decoded);
+      this.changes.fire([{ type: vscode.FileChangeType.Changed, uri }]);
+    } catch (error) {
+      if (error instanceof vscode.FileSystemError) throw error;
+      throw vscode.FileSystemError.Unavailable(String(error));
+    }
+  }
+  readDirectory(uri: vscode.Uri): [string, vscode.FileType][] {
+    const session = this.session(uri);
+    const dir = sourcePath(uri);
+    const entries = new Map<string, vscode.FileType>();
+    for (const file of session.view.document?.files ?? []) {
+      const rel = relative(dir, file.path);
+      if (!rel || rel.startsWith("..")) continue;
+      const slash = rel.indexOf("/");
+      if (slash === -1) entries.set(basename(file.path), vscode.FileType.File);
+      else entries.set(rel.slice(0, slash), vscode.FileType.Directory);
+    }
+    return [...entries.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  }
+  async createDirectory(uri: vscode.Uri): Promise<void> {
+    const session = this.session(uri);
+    try {
+      await session.createDirectory(sourcePath(uri));
+      this.changes.fire([{ type: vscode.FileChangeType.Created, uri }]);
     } catch (error) {
       throw vscode.FileSystemError.Unavailable(String(error));
     }
   }
-  readDirectory(): [string, vscode.FileType][] {
-    return [];
+  async delete(uri: vscode.Uri): Promise<void> {
+    const session = this.session(uri);
+    try {
+      await session.deleteFile(sourcePath(uri));
+      this.changes.fire([{ type: vscode.FileChangeType.Deleted, uri }]);
+    } catch (error) {
+      throw vscode.FileSystemError.Unavailable(String(error));
+    }
   }
-  createDirectory(): never {
-    throw vscode.FileSystemError.NoPermissions("Create project files on disk, then reopen the DAW.");
-  }
-  delete(): never {
-    throw vscode.FileSystemError.NoPermissions("Linked sources cannot be deleted from the editor.");
-  }
-  rename(): never {
-    throw vscode.FileSystemError.NoPermissions("Linked sources cannot be renamed from the editor.");
+  async rename(oldUri: vscode.Uri, newUri: vscode.Uri): Promise<void> {
+    const session = this.session(oldUri);
+    if (oldUri.authority !== newUri.authority) {
+      throw vscode.FileSystemError.NoPermissions("Cannot move files across different Oxitone DAW sessions.");
+    }
+    try {
+      const parent = dirname(sourcePath(newUri));
+      if (parent !== dirname(sourcePath(oldUri))) {
+        await session.createDirectory(parent);
+      }
+      await session.renameFile(sourcePath(oldUri), sourcePath(newUri));
+      this.changes.fire([
+        { type: vscode.FileChangeType.Deleted, uri: oldUri },
+        { type: vscode.FileChangeType.Created, uri: newUri },
+      ]);
+    } catch (error) {
+      throw vscode.FileSystemError.Unavailable(String(error));
+    }
   }
   dispose(): void {
     this.changes.dispose();

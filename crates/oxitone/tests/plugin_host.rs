@@ -24,7 +24,7 @@ impl AbiPlugin for EmbeddedBeep {
         .max_polyphony(4)
         .params(&BEEP_PARAMS);
 
-    fn create(_host: oxitone_plugin::HostContext) -> Option<Self> {
+    fn create(_host: oxitone_plugin::HostContext<'_>) -> Option<Self> {
         Some(Self {
             amp: 0.0,
             gain: 0.5,
@@ -80,6 +80,7 @@ impl NativePulse {
                 output_layout: ChannelLayout::Stereo,
                 parameters: vec![],
                 capabilities: PluginCapabilities::default(),
+                resources: Vec::new(),
                 state_schema: None,
                 max_polyphony: Some(2),
             },
@@ -131,7 +132,7 @@ fn embedded_oxitone_plugin_and_native_trait_plugins_compile_and_render() {
 
     let info = engine.plugin_info("acme.beep", "1.0.0").unwrap();
     assert_eq!(info.format, PluginFormat::Oxi);
-    assert_eq!(info.abi_major, Some(1));
+    assert_eq!(info.abi_major, Some(2));
     assert_eq!(info.kind, "instrument");
 
     let snap = common::playable_snapshot("acme.beep", "1.0.0");

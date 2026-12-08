@@ -62,10 +62,10 @@ impl Preview {
                 if changed {
                     self.document.playlist.brush = None;
                     self.document.browser.drag = None;
-                    self.document.plugin.cancel();
+                    self.cancel_plugin_gesture();
                     self.document.error = None;
                     self.document.playlist.drag = None;
-                    self.document.mixer.gesture = None;
+                    self.cancel_mix_gesture();
                     self.document.mixer.insert.reset();
                     self.document.tempo.input = None;
                     self.document.notes.clear();

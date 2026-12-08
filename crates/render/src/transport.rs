@@ -6,7 +6,7 @@
 
 use oxitone_core::beat::Beat;
 use oxitone_core::error::{codes, OxitoneError};
-use oxitone_core::wire::MarkerSpec;
+use oxitone_core::wire::{MarkerSpec, RenderPosition, Timecode};
 use oxitone_graph::compile::RenderPlan;
 
 /// Transport states (02-domain-spec.md §Playback 与 Export 语义).
@@ -39,6 +39,18 @@ impl RangePoint {
             RangePoint::Beat(_) => "beat",
             RangePoint::Seconds(_) | RangePoint::Frames(_) => "timecode",
             RangePoint::Marker(_) => "marker",
+        }
+    }
+}
+
+impl From<&RenderPosition> for RangePoint {
+    fn from(position: &RenderPosition) -> Self {
+        match position {
+            RenderPosition::Bar { bar } => Self::Bar(*bar),
+            RenderPosition::Beat { beat } => Self::Beat(beat.to_f64()),
+            RenderPosition::Timecode(Timecode::Seconds { seconds }) => Self::Seconds(*seconds),
+            RenderPosition::Timecode(Timecode::Frames { frames }) => Self::Frames(*frames),
+            RenderPosition::Marker { marker } => Self::Marker(marker.clone()),
         }
     }
 }

@@ -31,6 +31,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "792372",
+      startFrame: "443",
     },
     {
       file: "Piano_UC-Sus_MicA_A-1_vl2.flac",
@@ -101,6 +102,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "798578",
+      startFrame: "571",
     },
     {
       file: "Piano_UC-Sus_MicA_A3_vl1.flac",
@@ -111,6 +113,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "558859",
+      startFrame: "486",
     },
     {
       file: "Piano_UC-Sus_MicA_A3_vl2.flac",
@@ -121,6 +124,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "662905",
+      startFrame: "605",
     },
     {
       file: "Piano_UC-Sus_MicA_A4_vl1.flac",
@@ -131,6 +135,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "371651",
+      startFrame: "566",
     },
     {
       file: "Piano_UC-Sus_MicA_A4_vl2.flac",
@@ -141,6 +146,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "512717",
+      startFrame: "486",
     },
     {
       file: "Piano_UC-Sus_MicA_A5_vl1.flac",
@@ -151,6 +157,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "307653",
+      startFrame: "559",
     },
     {
       file: "Piano_UC-Sus_MicA_A5_vl2.flac",
@@ -161,6 +168,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "429102",
+      startFrame: "796",
     },
     {
       file: "Piano_UC-Sus_MicA_A6_vl1.flac",
@@ -171,6 +179,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "329780",
+      startFrame: "791",
     },
     {
       file: "Piano_UC-Sus_MicA_A6_vl2.flac",
@@ -181,6 +190,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "355674",
+      startFrame: "653",
     },
     {
       file: "Piano_UC-Sus_MicA_B-1_vl1.flac",
@@ -221,6 +231,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "749608",
+      startFrame: "359",
     },
     {
       file: "Piano_UC-Sus_MicA_B1_vl1.flac",
@@ -231,6 +242,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "676612",
+      startFrame: "335",
     },
     {
       file: "Piano_UC-Sus_MicA_B1_vl2.flac",
@@ -241,6 +253,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "760240",
+      startFrame: "562",
     },
     {
       file: "Piano_UC-Sus_MicA_B2_vl1.flac",
@@ -251,6 +264,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "677028",
+      startFrame: "461",
     },
     {
       file: "Piano_UC-Sus_MicA_B2_vl2.flac",
@@ -261,6 +275,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "663654",
+      startFrame: "487",
     },
     {
       file: "Piano_UC-Sus_MicA_B3_vl1.flac",
@@ -271,6 +286,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "623102",
+      startFrame: "409",
     },
     {
       file: "Piano_UC-Sus_MicA_B3_vl2.flac",
@@ -281,6 +297,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "651592",
+      startFrame: "612",
     },
     {
       file: "Piano_UC-Sus_MicA_B4_vl1.flac",
@@ -291,6 +308,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "479509",
+      startFrame: "397",
     },
     {
       file: "Piano_UC-Sus_MicA_B4_vl2.flac",
@@ -301,6 +319,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "539610",
+      startFrame: "423",
     },
     {
       file: "Piano_UC-Sus_MicA_B5_vl1.flac",
@@ -311,6 +330,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "242044",
+      startFrame: "779",
     },
     {
       file: "Piano_UC-Sus_MicA_B5_vl2.flac",
@@ -321,6 +341,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "390174",
+      startFrame: "763",
     },
     {
       file: "Piano_UC-Sus_MicA_B6_vl1.flac",
@@ -331,6 +352,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "351044",
+      startFrame: "526",
     },
     {
       file: "Piano_UC-Sus_MicA_B6_vl2.flac",
@@ -341,6 +363,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "347870",
+      startFrame: "844",
     },
     {
       file: "Piano_UC-Sus_MicA_C0_vl1.flac",
@@ -381,6 +404,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "792077",
+      startFrame: "245",
     },
     {
       file: "Piano_UC-Sus_MicA_C2_vl1.flac",
@@ -391,6 +415,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "722141",
+      startFrame: "864",
     },
     {
       file: "Piano_UC-Sus_MicA_C2_vl2.flac",
@@ -401,6 +426,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "729738",
+      startFrame: "513",
     },
     {
       file: "Piano_UC-Sus_MicA_C3_vl1.flac",
@@ -411,6 +437,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "641452",
+      startFrame: "387",
     },
     {
       file: "Piano_UC-Sus_MicA_C3_vl2.flac",
@@ -421,6 +448,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "727796",
+      startFrame: "822",
     },
     {
       file: "Piano_UC-Sus_MicA_C4_vl1.flac",
@@ -431,6 +459,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "474774",
+      startFrame: "759",
     },
     {
       file: "Piano_UC-Sus_MicA_C4_vl2.flac",
@@ -441,6 +470,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "733469",
+      startFrame: "559",
     },
     {
       file: "Piano_UC-Sus_MicA_C5_vl1.flac",
@@ -451,6 +481,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "476187",
+      startFrame: "874",
     },
     {
       file: "Piano_UC-Sus_MicA_C5_vl2.flac",
@@ -461,6 +492,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "394856",
+      startFrame: "405",
     },
     {
       file: "Piano_UC-Sus_MicA_C6_vl1.flac",
@@ -471,6 +503,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "305390",
+      startFrame: "706",
     },
     {
       file: "Piano_UC-Sus_MicA_C6_vl2.flac",
@@ -481,6 +514,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "414619",
+      startFrame: "763",
     },
     {
       file: "Piano_UC-Sus_MicA_C7_vl1.flac",
@@ -491,6 +525,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "360569",
+      startFrame: "525",
     },
     {
       file: "Piano_UC-Sus_MicA_C7_vl2.flac",
@@ -501,6 +536,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "292707",
+      startFrame: "676",
     },
     {
       file: "Piano_UC-Sus_MicA_D0_vl1.flac",
@@ -551,6 +587,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "635323",
+      startFrame: "401",
     },
     {
       file: "Piano_UC-Sus_MicA_D2_vl2.flac",
@@ -561,6 +598,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "713285",
+      startFrame: "885",
     },
     {
       file: "Piano_UC-Sus_MicA_D3_vl1.flac",
@@ -571,6 +609,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "693619",
+      startFrame: "891",
     },
     {
       file: "Piano_UC-Sus_MicA_D3_vl2.flac",
@@ -581,6 +620,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "729054",
+      startFrame: "682",
     },
     {
       file: "Piano_UC-Sus_MicA_D4_vl1.flac",
@@ -591,6 +631,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "532923",
+      startFrame: "765",
     },
     {
       file: "Piano_UC-Sus_MicA_D4_vl2.flac",
@@ -601,6 +642,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "579170",
+      startFrame: "627",
     },
     {
       file: "Piano_UC-Sus_MicA_D5_vl1.flac",
@@ -611,6 +653,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "489773",
+      startFrame: "469",
     },
     {
       file: "Piano_UC-Sus_MicA_D5_vl2.flac",
@@ -621,6 +664,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "535370",
+      startFrame: "599",
     },
     {
       file: "Piano_UC-Sus_MicA_D6_vl1.flac",
@@ -631,6 +675,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "240723",
+      startFrame: "713",
     },
     {
       file: "Piano_UC-Sus_MicA_D6_vl2.flac",
@@ -641,6 +686,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "384039",
+      startFrame: "681",
     },
     {
       file: "Piano_UC-Sus_MicA_E0_vl1.flac",
@@ -671,6 +717,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "806084",
+      startFrame: "646",
     },
     {
       file: "Piano_UC-Sus_MicA_E1_vl2.flac",
@@ -681,6 +728,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "964842",
+      startFrame: "348",
     },
     {
       file: "Piano_UC-Sus_MicA_E2_vl1.flac",
@@ -691,6 +739,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "678816",
+      startFrame: "618",
     },
     {
       file: "Piano_UC-Sus_MicA_E2_vl2.flac",
@@ -701,6 +750,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "821876",
+      startFrame: "732",
     },
     {
       file: "Piano_UC-Sus_MicA_E3_vl1.flac",
@@ -711,6 +761,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "560637",
+      startFrame: "382",
     },
     {
       file: "Piano_UC-Sus_MicA_E3_vl2.flac",
@@ -721,6 +772,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "666978",
+      startFrame: "516",
     },
     {
       file: "Piano_UC-Sus_MicA_E4_vl1.flac",
@@ -731,6 +783,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "358137",
+      startFrame: "567",
     },
     {
       file: "Piano_UC-Sus_MicA_E4_vl2.flac",
@@ -741,6 +794,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "674288",
+      startFrame: "789",
     },
     {
       file: "Piano_UC-Sus_MicA_E5_vl1.flac",
@@ -751,6 +805,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "411837",
+      startFrame: "536",
     },
     {
       file: "Piano_UC-Sus_MicA_E5_vl2.flac",
@@ -761,6 +816,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "441850",
+      startFrame: "480",
     },
     {
       file: "Piano_UC-Sus_MicA_E6_vl1.flac",
@@ -771,6 +827,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "287224",
+      startFrame: "626",
     },
     {
       file: "Piano_UC-Sus_MicA_E6_vl2.flac",
@@ -781,6 +838,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "291323",
+      startFrame: "740",
     },
     {
       file: "Piano_UC-Sus_MicA_F0_vl1.flac",
@@ -841,6 +899,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "713942",
+      startFrame: "437",
     },
     {
       file: "Piano_UC-Sus_MicA_F3_vl1.flac",
@@ -851,6 +910,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "619168",
+      startFrame: "340",
     },
     {
       file: "Piano_UC-Sus_MicA_F3_vl2.flac",
@@ -861,6 +921,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "615338",
+      startFrame: "641",
     },
     {
       file: "Piano_UC-Sus_MicA_F4_vl1.flac",
@@ -871,6 +932,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "359758",
+      startFrame: "465",
     },
     {
       file: "Piano_UC-Sus_MicA_F4_vl2.flac",
@@ -881,6 +943,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "550670",
+      startFrame: "718",
     },
     {
       file: "Piano_UC-Sus_MicA_F5_vl1.flac",
@@ -891,6 +954,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "279476",
+      startFrame: "645",
     },
     {
       file: "Piano_UC-Sus_MicA_F5_vl2.flac",
@@ -901,6 +965,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "389290",
+      startFrame: "510",
     },
     {
       file: "Piano_UC-Sus_MicA_F6_vl1.flac",
@@ -911,6 +976,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "322627",
+      startFrame: "466",
     },
     {
       file: "Piano_UC-Sus_MicA_F6_vl2.flac",
@@ -921,6 +987,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "327535",
+      startFrame: "471",
     },
     {
       file: "Piano_UC-Sus_MicA_G0_vl1.flac",
@@ -941,6 +1008,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "889276",
+      startFrame: "436",
     },
     {
       file: "Piano_UC-Sus_MicA_G1_vl1.flac",
@@ -971,6 +1039,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "804729",
+      startFrame: "546",
     },
     {
       file: "Piano_UC-Sus_MicA_G2_vl2.flac",
@@ -981,6 +1050,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "661166",
+      startFrame: "445",
     },
     {
       file: "Piano_UC-Sus_MicA_G3_vl1.flac",
@@ -991,6 +1061,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "644140",
+      startFrame: "272",
     },
     {
       file: "Piano_UC-Sus_MicA_G3_vl2.flac",
@@ -1001,6 +1072,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "635794",
+      startFrame: "529",
     },
     {
       file: "Piano_UC-Sus_MicA_G4_vl1.flac",
@@ -1011,6 +1083,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "596401",
+      startFrame: "496",
     },
     {
       file: "Piano_UC-Sus_MicA_G4_vl2.flac",
@@ -1021,6 +1094,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "460198",
+      startFrame: "758",
     },
     {
       file: "Piano_UC-Sus_MicA_G5_vl1.flac",
@@ -1031,6 +1105,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "382767",
+      startFrame: "527",
     },
     {
       file: "Piano_UC-Sus_MicA_G5_vl2.flac",
@@ -1041,6 +1116,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "374054",
+      startFrame: "676",
     },
     {
       file: "Piano_UC-Sus_MicA_G6_vl1.flac",
@@ -1051,6 +1127,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "202629",
+      startFrame: "534",
     },
     {
       file: "Piano_UC-Sus_MicA_G6_vl2.flac",
@@ -1061,6 +1138,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "356209",
+      startFrame: "870",
     },
   ],
   regions: [
@@ -1272,21 +1350,21 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       rootKey: 71,
       keyRange: [71, 71],
       velocityRange: [1, 63],
-      gain: 1,
+      gain: 1.577,
     },
     {
       file: "Piano_UC-Sus_MicA_C4_vl1.flac",
       rootKey: 72,
       keyRange: [72, 73],
       velocityRange: [1, 63],
-      gain: 1,
+      gain: 3.2966,
     },
     {
       file: "Piano_UC-Sus_MicA_D4_vl1.flac",
       rootKey: 74,
       keyRange: [74, 75],
       velocityRange: [1, 63],
-      gain: 1,
+      gain: 0.7648,
     },
     {
       file: "Piano_UC-Sus_MicA_E4_vl1.flac",
@@ -1321,35 +1399,35 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       rootKey: 83,
       keyRange: [83, 83],
       velocityRange: [1, 63],
-      gain: 1,
+      gain: 1.9668,
     },
     {
       file: "Piano_UC-Sus_MicA_C5_vl1.flac",
       rootKey: 84,
       keyRange: [84, 85],
       velocityRange: [1, 63],
-      gain: 1,
+      gain: 0.4782,
     },
     {
       file: "Piano_UC-Sus_MicA_D5_vl1.flac",
       rootKey: 86,
       keyRange: [86, 87],
       velocityRange: [1, 63],
-      gain: 1,
+      gain: 0.6315,
     },
     {
       file: "Piano_UC-Sus_MicA_E5_vl1.flac",
       rootKey: 88,
       keyRange: [88, 88],
       velocityRange: [1, 63],
-      gain: 1,
+      gain: 1.5836,
     },
     {
       file: "Piano_UC-Sus_MicA_F5_vl1.flac",
       rootKey: 89,
       keyRange: [89, 90],
       velocityRange: [1, 63],
-      gain: 1,
+      gain: 1.2711,
     },
     {
       file: "Piano_UC-Sus_MicA_G5_vl1.flac",
@@ -1377,7 +1455,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       rootKey: 96,
       keyRange: [96, 97],
       velocityRange: [1, 63],
-      gain: 1,
+      gain: 0.7841,
     },
     {
       file: "Piano_UC-Sus_MicA_D6_vl1.flac",
@@ -1447,7 +1525,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       rootKey: 24,
       keyRange: [24, 25],
       velocityRange: [64, 127],
-      gain: 1,
+      gain: 1.2479,
     },
     {
       file: "Piano_UC-Sus_MicA_D0_vl2.flac",
@@ -1482,7 +1560,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       rootKey: 33,
       keyRange: [33, 34],
       velocityRange: [64, 127],
-      gain: 1,
+      gain: 1.2882,
     },
     {
       file: "Piano_UC-Sus_MicA_B0_vl2.flac",
@@ -1524,7 +1602,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       rootKey: 43,
       keyRange: [43, 44],
       velocityRange: [64, 127],
-      gain: 1,
+      gain: 1.0729,
     },
     {
       file: "Piano_UC-Sus_MicA_A1_vl2.flac",
@@ -1580,21 +1658,21 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       rootKey: 57,
       keyRange: [57, 58],
       velocityRange: [64, 127],
-      gain: 1,
+      gain: 1.6889,
     },
     {
       file: "Piano_UC-Sus_MicA_B2_vl2.flac",
       rootKey: 59,
       keyRange: [59, 59],
       velocityRange: [64, 127],
-      gain: 1,
+      gain: 1.4598,
     },
     {
       file: "Piano_UC-Sus_MicA_C3_vl2.flac",
       rootKey: 60,
       keyRange: [60, 61],
       velocityRange: [64, 127],
-      gain: 1,
+      gain: 0.6661,
     },
     {
       file: "Piano_UC-Sus_MicA_D3_vl2.flac",
@@ -1608,7 +1686,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       rootKey: 64,
       keyRange: [64, 64],
       velocityRange: [64, 127],
-      gain: 1,
+      gain: 1.5321,
     },
     {
       file: "Piano_UC-Sus_MicA_F3_vl2.flac",
@@ -1657,7 +1735,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       rootKey: 76,
       keyRange: [76, 76],
       velocityRange: [64, 127],
-      gain: 1,
+      gain: 0.6592,
     },
     {
       file: "Piano_UC-Sus_MicA_F4_vl2.flac",
@@ -1692,21 +1770,21 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       rootKey: 84,
       keyRange: [84, 85],
       velocityRange: [64, 127],
-      gain: 1,
+      gain: 1.3647,
     },
     {
       file: "Piano_UC-Sus_MicA_D5_vl2.flac",
       rootKey: 86,
       keyRange: [86, 87],
       velocityRange: [64, 127],
-      gain: 1,
+      gain: 0.7508,
     },
     {
       file: "Piano_UC-Sus_MicA_E5_vl2.flac",
       rootKey: 88,
       keyRange: [88, 88],
       velocityRange: [64, 127],
-      gain: 1,
+      gain: 1.4466,
     },
     {
       file: "Piano_UC-Sus_MicA_F5_vl2.flac",
@@ -1748,7 +1826,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       rootKey: 98,
       keyRange: [98, 99],
       velocityRange: [64, 127],
-      gain: 1,
+      gain: 1.3921,
     },
     {
       file: "Piano_UC-Sus_MicA_E6_vl2.flac",
@@ -1769,7 +1847,7 @@ export const unaCordaSoftManifest: SoundpackManifest = {
       rootKey: 103,
       keyRange: [103, 104],
       velocityRange: [64, 127],
-      gain: 1,
+      gain: 0.7913,
     },
     {
       file: "Piano_UC-Sus_MicA_A6_vl2.flac",

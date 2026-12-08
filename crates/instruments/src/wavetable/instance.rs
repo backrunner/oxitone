@@ -17,7 +17,8 @@ use super::voice::{Voice, VoiceContext, FILTER_CHUNK};
 
 const MAX_VOICES: usize = 64;
 const TABLE_LEN: usize = 2048;
-const TABLE_LEVELS: usize = 11;
+/// Ten octaves of harmonics, 1024 down to 1, at three mip levels per octave.
+pub(super) const TABLE_LEVELS: usize = 10 * oxitone_dsp::oscillator::LEVELS_PER_OCTAVE + 1;
 pub(super) const MAX_HELD: usize = 16;
 /// One-pole smoothing time for level/pan/mix/cutoff/resonance.
 const SMOOTH_MS: f64 = 5.0;

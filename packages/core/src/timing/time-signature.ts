@@ -66,6 +66,22 @@ export class TimeSignatureMap {
     this.segments.push({ ...segment });
   }
 
+  /** Replace the full time signature map, starting at bar 1. */
+  replace(segments: readonly TimeSignatureSegment[]): void {
+    const first = segments[0];
+    if (first === undefined || first.startBar !== 1) {
+      throw new OxitoneError(ErrorCode.InvalidProject, "time signature map must start at bar 1");
+    }
+    const backup = this.segments;
+    try {
+      this.set(first.numerator, first.denominator);
+      for (const segment of segments.slice(1)) this.add(segment);
+    } catch (error) {
+      this.segments = backup;
+      throw error;
+    }
+  }
+
   /** The signature in effect at the given bar. */
   atBar(bar: number): TimeSignatureSegment {
     let current = this.segments[0];

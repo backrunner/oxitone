@@ -44,8 +44,19 @@ export async function readProjectDisk(
     try {
       text = await readSourceText(path);
     } catch (error) {
-      if (baseline === undefined && (error as NodeJS.ErrnoException).code === "ENOENT") {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
         check();
+        if (baseline === undefined) continue;
+        if (files.get(path) === undefined) {
+          nextDisk.delete(path);
+          changed = true;
+        } else if (files.get(path) === baseline) {
+          nextFiles.delete(path);
+          nextDisk.delete(path);
+          changed = true;
+        } else {
+          conflicts.push({ path, baseline, disk: "", diskHash: sourceHash("") });
+        }
         continue;
       }
       throw error;

@@ -67,6 +67,7 @@ fn benchmark(c: &mut Criterion) {
                     kind: NoteEventKind::NoteOn,
                     pitch: 48 + i,
                     velocity: 0.6,
+                    event_token: i as u64 + 1,
                 })
                 .collect::<Vec<_>>();
             let (mut left, mut right) = ([0.; 128], [0.; 128]);

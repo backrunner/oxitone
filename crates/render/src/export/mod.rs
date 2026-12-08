@@ -5,6 +5,7 @@ mod aac_macos_ffi;
 #[cfg(target_os = "macos")]
 mod aac_macos_sink;
 pub mod atomic;
+#[cfg(not(target_family = "wasm"))]
 mod flac_sink;
 #[cfg(not(target_family = "wasm"))]
 mod mp3_sink;
@@ -28,6 +29,7 @@ use crate::wav::WavBitDepth;
 
 #[cfg(target_os = "macos")]
 use aac_macos_sink::AacMacOsExportSink;
+#[cfg(not(target_family = "wasm"))]
 use flac_sink::FlacExportSink;
 #[cfg(not(target_family = "wasm"))]
 use mp3_sink::Mp3ExportSink;
@@ -65,6 +67,7 @@ pub struct SinkConfig {
 /// Polymorphic offline streaming audio file sink.
 pub enum ExportSink {
     Wav(WavExportSink),
+    #[cfg(not(target_family = "wasm"))]
     Flac(FlacExportSink),
     #[cfg(not(target_family = "wasm"))]
     Mp3(Mp3ExportSink),
@@ -85,17 +88,28 @@ impl ExportSink {
                 cfg.max_block,
             )?)),
             AudioExportFormat::Flac => {
-                let bits = match cfg.wav_depth {
-                    WavBitDepth::Pcm16 => 16,
-                    WavBitDepth::Pcm24 | WavBitDepth::Float32 => 24,
-                };
-                Ok(Self::Flac(FlacExportSink::create(
-                    path,
-                    cfg.sample_rate,
-                    bits,
-                    cfg.compression_level.unwrap_or(5),
-                    cfg.dither_seed,
-                )?))
+                #[cfg(not(target_family = "wasm"))]
+                {
+                    let bits = match cfg.wav_depth {
+                        WavBitDepth::Pcm16 => 16,
+                        WavBitDepth::Pcm24 | WavBitDepth::Float32 => 24,
+                    };
+                    Ok(Self::Flac(FlacExportSink::create(
+                        path,
+                        cfg.sample_rate,
+                        bits,
+                        cfg.compression_level.unwrap_or(5),
+                        cfg.dither_seed,
+                    )?))
+                }
+                #[cfg(target_family = "wasm")]
+                {
+                    Err(OxitoneError::with_path(
+                        codes::INVALID_PROJECT,
+                        "FLAC encoding is unavailable on wasm targets",
+                        path.display().to_string(),
+                    ))
+                }
             }
             AudioExportFormat::Mp3 => {
                 #[cfg(not(target_family = "wasm"))]
@@ -160,6 +174,7 @@ impl ExportSink {
     pub fn write_block(&mut self, left: &[f32], right: &[f32]) -> Result<(), OxitoneError> {
         match self {
             Self::Wav(s) => s.write_block(left, right),
+            #[cfg(not(target_family = "wasm"))]
             Self::Flac(s) => s.write_block(left, right),
             #[cfg(not(target_family = "wasm"))]
             Self::Mp3(s) => s.write_block(left, right),
@@ -173,6 +188,7 @@ impl ExportSink {
     pub fn frames(&self) -> u64 {
         match self {
             Self::Wav(s) => s.frames(),
+            #[cfg(not(target_family = "wasm"))]
             Self::Flac(s) => s.frames(),
             #[cfg(not(target_family = "wasm"))]
             Self::Mp3(s) => s.frames(),
@@ -186,6 +202,7 @@ impl ExportSink {
     pub fn finish(self) -> Result<u64, OxitoneError> {
         match self {
             Self::Wav(s) => s.finish(),
+            #[cfg(not(target_family = "wasm"))]
             Self::Flac(s) => s.finish(),
             #[cfg(not(target_family = "wasm"))]
             Self::Mp3(s) => s.finish(),

@@ -3,13 +3,18 @@
 //! zero modification, zero latency, and zero tail; DAW sessions attach a
 //! lock-free [`crate::tap::AudioTap`] on the insert slot itself.
 
+#[cfg(feature = "visualizers")]
 use std::sync::OnceLock;
 
+#[cfg(feature = "visualizers")]
 use oxitone_core::wire::{ParameterMapping, ParameterSmoothing, ParameterUnit};
+use oxitone_graph::Plugin;
+#[cfg(feature = "visualizers")]
 use oxitone_graph::{
-    HostContext, Plugin, PluginCapabilities, PluginDescriptor, PluginInstance, ProcessContext,
+    HostContext, PluginCapabilities, PluginDescriptor, PluginInstance, ProcessContext,
 };
 
+#[cfg(feature = "visualizers")]
 use crate::effects::{descriptor, enum_param, param, pass_inputs};
 
 pub const VISUALIZER_PLUGIN_IDS: [&str; 5] = [
@@ -25,8 +30,10 @@ pub fn is_visualizer_plugin(plugin_id: &str) -> bool {
 }
 
 /// Shared passthrough instance used by all five built-in visualizers.
+#[cfg(feature = "visualizers")]
 pub struct PassthroughVisualizer;
 
+#[cfg(feature = "visualizers")]
 impl PluginInstance for PassthroughVisualizer {
     fn prepare(&mut self, _sample_rate: f64, _max_block_size: u32) {}
 
@@ -45,13 +52,16 @@ impl PluginInstance for PassthroughVisualizer {
     }
 }
 
+#[cfg(feature = "visualizers")]
 macro_rules! visualizer_plugin {
     ($name:ident, $cell:ident, $id:expr, $params:expr) => {
         pub struct $name;
         static $cell: OnceLock<PluginDescriptor> = OnceLock::new();
         impl Plugin for $name {
             fn descriptor(&self) -> &PluginDescriptor {
-                $cell.get_or_init(|| descriptor($id, $params, PluginCapabilities::default()))
+                oxitone_graph::cached_descriptor(&$cell, || {
+                    descriptor($id, $params, PluginCapabilities::default())
+                })
             }
 
             fn create(&self, _host: &HostContext) -> Box<dyn PluginInstance> {
@@ -61,6 +71,7 @@ macro_rules! visualizer_plugin {
     };
 }
 
+#[cfg(feature = "visualizers")]
 visualizer_plugin!(
     SpectrumPlugin,
     SPECTRUM_DESC,
@@ -103,6 +114,7 @@ visualizer_plugin!(
     ]
 );
 
+#[cfg(feature = "visualizers")]
 visualizer_plugin!(
     OscilloscopePlugin,
     OSCILLOSCOPE_DESC,
@@ -154,6 +166,7 @@ visualizer_plugin!(
     ]
 );
 
+#[cfg(feature = "visualizers")]
 visualizer_plugin!(
     VectorscopePlugin,
     VECTORSCOPE_DESC,
@@ -184,6 +197,7 @@ visualizer_plugin!(
     ]
 );
 
+#[cfg(feature = "visualizers")]
 visualizer_plugin!(
     SpectrogramPlugin,
     SPECTROGRAM_DESC,
@@ -217,6 +231,7 @@ visualizer_plugin!(
     ]
 );
 
+#[cfg(feature = "visualizers")]
 visualizer_plugin!(
     LoudnessPlugin,
     LOUDNESS_DESC,
@@ -258,11 +273,18 @@ visualizer_plugin!(
 
 /// Built-in DAW-only visualizers registered alongside instruments and effects.
 pub fn builtin_visualizer_plugins() -> Vec<Box<dyn Plugin>> {
-    vec![
-        Box::new(SpectrumPlugin),
-        Box::new(OscilloscopePlugin),
-        Box::new(VectorscopePlugin),
-        Box::new(SpectrogramPlugin),
-        Box::new(LoudnessPlugin),
-    ]
+    #[cfg(feature = "visualizers")]
+    {
+        vec![
+            Box::new(SpectrumPlugin),
+            Box::new(OscilloscopePlugin),
+            Box::new(VectorscopePlugin),
+            Box::new(SpectrogramPlugin),
+            Box::new(LoudnessPlugin),
+        ]
+    }
+    #[cfg(not(feature = "visualizers"))]
+    {
+        Vec::new()
+    }
 }

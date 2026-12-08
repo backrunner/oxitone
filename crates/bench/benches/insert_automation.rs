@@ -137,6 +137,7 @@ fn bench(c: &mut Criterion) {
             track_id: recording.tracks[0].id.clone(),
             start_beat: common::beat(1, 100),
             duration_beats: Some(common::beat(4, 5)),
+            source_offset_beats: None,
             enabled: None,
         });
         recording.automation.push(lane);

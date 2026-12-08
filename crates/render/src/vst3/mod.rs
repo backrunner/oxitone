@@ -9,7 +9,7 @@ use oxitone_core::{wire::AllowPlugins, OxitoneError};
 use oxitone_graph::{HostContext, Plugin, PluginDescriptor, PluginInstance};
 use oxitone_vst3_host::{
     stream::{Session, SessionOptions},
-    stream_wire::{Options, Start, STREAM_VERSION},
+    wire::stream::{Options, Start, STREAM_VERSION},
     wire::Source,
 };
 use serde::{Deserialize, Serialize};
@@ -122,11 +122,11 @@ impl RegistrationOptions {
                 block_size,
                 configuration: None,
                 parameters: BTreeMap::new(),
-                processing_mode: oxitone_vst3_host::stream_wire::ProcessingMode::Realtime,
+                processing_mode: oxitone_vst3_host::wire::stream::ProcessingMode::Realtime,
                 tempo: 120.0,
                 time_signature: [4, 4],
                 transport: None,
-                bus_activation: Some(oxitone_vst3_host::bus_wire::BusActivation {
+                bus_activation: Some(oxitone_vst3_host::wire::bus::BusActivation {
                     inputs: (0..self.metadata.audio_buses.inputs.len())
                         .map(|i| i == 0 || !self.metadata.is_instrument())
                         .collect(),

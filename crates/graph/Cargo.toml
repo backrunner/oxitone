@@ -8,6 +8,6 @@ license.workspace = true
 oxitone-core = { path = "../core" }
 oxitone-plugin = { version = "0.1.0", path = "../plugin" }
 oxitone-transport = { path = "../transport" }
-oxitone-samples = { path = "../samples" }
+oxitone-samples = { path = "../samples", default-features = false }
 serde_json.workspace = true
 serde.workspace = true

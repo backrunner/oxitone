@@ -159,7 +159,7 @@ pub(super) fn validate_automation(
 ) -> Result<(), OxitoneError> {
     let mut lanes_per_target = BTreeMap::<_, Vec<usize>>::new();
     let mut channels: Vec<_> = snapshot.channels.iter().collect();
-    channels.sort_by_key(|channel| &channel.id);
+    oxitone_core::sort::stable_sort_by(&mut channels, |a, b| a.id.cmp(&b.id));
     let channel_index = channels
         .iter()
         .enumerate()

@@ -53,7 +53,7 @@ impl PlaylistTempoEval {
         let ctx = EvalContext::default();
 
         let mut sorted: Vec<&AutomationClipSpec> = active_clips.to_vec();
-        sorted.sort_by(|a, b| {
+        oxitone_core::sort::stable_sort_by(&mut sorted, |a, b| {
             a.start_beat
                 .to_f64()
                 .total_cmp(&b.start_beat.to_f64())

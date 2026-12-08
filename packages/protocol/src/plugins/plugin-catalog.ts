@@ -44,7 +44,14 @@ export const pluginInstallManifestSchema = z
           license: z.string().max(256).optional(),
           manifest: pluginManifestSchema,
           platforms: z
-            .record(z.string(), z.object({ library: z.string().min(1), sha256: z.string().regex(/^[a-f0-9]{64}$/) }))
+            .record(
+              z.string(),
+              z.object({
+                package: z.string().min(1).max(256).optional(),
+                library: z.string().min(1),
+                sha256: z.string().regex(/^[a-f0-9]{64}$/),
+              }),
+            )
             .refine((value) => Object.keys(value).length <= 32),
         }),
       )

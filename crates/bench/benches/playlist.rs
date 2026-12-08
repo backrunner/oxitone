@@ -32,6 +32,7 @@ fn bench(c: &mut Criterion) {
                     track_id: s.tracks[0].id.clone(),
                     start_beat: common::beat(i, 64),
                     duration_beats: Some(common::beat(1, 8)),
+                    source_offset_beats: None,
                     enabled: None,
                 })
                 .collect(),

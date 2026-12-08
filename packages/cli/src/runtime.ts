@@ -36,14 +36,20 @@ function denoWorkerFlags(directories: string[]): string[] {
 }
 
 /** Execute a disposable worker using the same runtime that launched the CLI. */
-export function workerArguments(worker: URL, bundle: string, argument: string, cwd: string): string[] {
+export function workerArguments(
+  worker: URL,
+  bundle: string,
+  argument: string,
+  cwd: string,
+  directories: string[] = [],
+): string[] {
   const built = fileURLToPath(worker);
   const path = existsSync(built) ? built : built.replace(/\.js$/, ".ts");
   if (runtime === "deno") {
     // A file entry selects the installed CLI's Deno workspace. A location-independent
     // entry selects the author's cwd, including its npm: packages and deno.json.
     const entry = "data:text/javascript," + encodeURIComponent(`import ${JSON.stringify(pathToFileURL(path).href)}`);
-    return [...denoWorkerFlags([cwd, dirname(bundle), dirname(path)]), entry, bundle, argument];
+    return [...denoWorkerFlags([cwd, dirname(bundle), dirname(path), ...directories]), entry, bundle, argument];
   }
   const flags = runtime === "node" && path.endsWith(".ts") ? ["--import", require.resolve("tsx")] : [];
   return [...flags, path, bundle, argument];

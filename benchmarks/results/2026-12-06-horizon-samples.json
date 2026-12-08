@@ -1,0 +1,259 @@
+{
+  "schema": "oxitone-song-production-v1",
+  "song": "After the Horizon",
+  "date": "2026-12-06",
+  "baseCommit": "db31f3dfbe2e8c0bc3e909f5a31d1edba8708623",
+  "machine": {
+    "cpu": "Apple M5 Max",
+    "arch": "arm64",
+    "os": "macOS 27.2.1",
+    "node": "v26.13.1",
+    "rustc": "1.100.0"
+  },
+  "method": "Both masters are 48 kHz stereo PCM24 exports of the full song with a three-second tail. Loudness, true peak, section levels, four-bar phrase levels and pre-drop gaps come from the song's own render report. Per-bar bus levels come from `oxitone inspect` on the bars named, read at each bus after its inserts and fader. Octave-band RMS is a Hann-windowed 8192-point FFT sum per band over both channels of the bus. Side and mid levels are the RMS of (L-R)/2 and (L+R)/2 of the piano bus. The `before` master is the revision recorded in 2026-12-06-horizon-transitions.json. Candidate piano packs were compared on the decoded recordings of the notes the score plays: peak, RMS over the first half second, RMS after one and four seconds, quietest 100 ms and inter-channel correlation. The balance was tuned from these measurements. Nobody listened to either master for this record.",
+  "change": "Hats, ghost strokes and a side stick are recordings from the multi-velocity rock kit instead of single-sample electronic hits. A hand-percussion kit adds tambourine, bongos, congas and maracas on a new percussion bus. The tops bus has a 12 dB per octave low-pass with its own automation lane. Kick beater and click layers are higher and the kick sends to the drum room. Both pianos use the Steinway B soundpack instead of Salamander, registered for the played keys and two dynamics. The piano send to the long hall is 0.6 instead of 0.3 and the piano bus uses a three-band stereo imager instead of a left-microphone blend.",
+  "pianoCandidates": {
+    "salamanderGrand": {
+      "quietest100msDbfs": [
+        -75,
+        -99
+      ],
+      "interChannelCorrelation": [
+        -0.85,
+        0.71
+      ],
+      "rmsDropFirstHalfSecondToSecondSecondDb": [
+        9,
+        23
+      ],
+      "rootSpacingSemitones": 3
+    },
+    "steinwayGrand": {
+      "quietest100msDbfs": [
+        -92,
+        -107
+      ],
+      "interChannelCorrelation": [
+        -0.42,
+        0.81
+      ],
+      "rmsDropFirstHalfSecondToSecondSecondDb": [
+        9,
+        20
+      ],
+      "rootSpacingSemitones": 4
+    },
+    "unaCordaSoft": {
+      "peakSpreadAcrossKeysDb": 13.4,
+      "leftMinusRightDb": [
+        -11.8,
+        4.3
+      ],
+      "rootSpacingSemitones": 2,
+      "rejected": "uneven level and balance from key to key"
+    },
+    "note": "Ranges over the recordings measured for each pack: two to three dynamics on five to twelve of the keys the score plays."
+  },
+  "before": {
+    "wavSha256": "8a86fc320cc1f2f8328620a9d832ee30898ca9182602d7a4e67d02d8c477d92b",
+    "tracks": 39,
+    "instrumentChannels": 39,
+    "mixerBuses": 23,
+    "notes": 3166,
+    "registeredSamples": 127,
+    "integratedLufs": -9.28,
+    "truePeakDbtp": -1.49,
+    "sectionRmsDbfs": {
+      "intro": -18.5,
+      "dropI": -9.7,
+      "break": -17.9,
+      "dropII": -9.9,
+      "finalChorus": -9.7
+    },
+    "dropIBars25to32": {
+      "topsBusRmsDbfs": -30.3,
+      "topsBus8kHzOctaveDbfs": -32.4,
+      "topsBus16kHzOctaveDbfs": -35.5,
+      "kickBus2kHzOctaveDbfs": -39.1,
+      "kickBus4kHzOctaveDbfs": -42.5,
+      "kickBus8kHzOctaveDbfs": -47.6,
+      "fillBusGhostBarsRmsDbfs": [
+        -55.3,
+        -52.0
+      ]
+    },
+    "finalChorusBars81to88": {
+      "topsBusRmsDbfs": -26.0,
+      "topsBus8kHzOctaveDbfs": -29.4,
+      "topsBus16kHzOctaveDbfs": -31.5
+    },
+    "introBars6to8TopsBusRmsDbfs": [
+      -39.0,
+      -38.5,
+      -34.9
+    ],
+    "buildBars9to16TopsBusRmsDbfs": [
+      -34.4,
+      -34.4,
+      -34.3,
+      -34.1,
+      -34.0,
+      -34.0,
+      -34.0,
+      -34.0
+    ],
+    "pianoBusBars45to48RmsDbfs": [
+      -28.8,
+      -30.3,
+      -27.7,
+      -33.8
+    ],
+    "pianoBusBars105to112RmsDbfs": [
+      -28.4,
+      -34.2,
+      -28.6,
+      -32.6,
+      -28.3,
+      -34.5,
+      -26.1,
+      -34.5
+    ],
+    "longHallBelowPianoBusDb": [
+      11,
+      13
+    ],
+    "wasm": {
+      "memoryMegabytes": 920.5,
+      "maxPcmDifference": 7.2e-07
+    }
+  },
+  "after": {
+    "wavSha256": "8e4d4281faa84b8b9a1c0f2f9acd9af25c6b7ab02600e505d78e7ea80cc97685",
+    "tracks": 43,
+    "instrumentChannels": 43,
+    "mixerBuses": 24,
+    "notes": 3360,
+    "registeredSamples": 101,
+    "integratedLufs": -9.37,
+    "truePeakDbtp": -1.56,
+    "breakLandingDb": 6.8,
+    "sectionRmsDbfs": {
+      "intro": -17.15,
+      "buildI": -12.7,
+      "dropI": -9.63,
+      "break": -17.14,
+      "buildII": -12.37,
+      "dropII": -9.8,
+      "finalChorus": -9.61,
+      "reprise": -17.84,
+      "outro": -21.95
+    },
+    "dropCrestDb": 7.9,
+    "arrivalLiftDb": [
+      24.8,
+      26.8
+    ],
+    "phraseRmsDbfs": {
+      "bars37to40": -9.8,
+      "bars41to44": -16.6,
+      "bars45to48": -18.7,
+      "bars93to96": -9.8,
+      "bars97to100": -16.6,
+      "bars101to104": -19.7
+    },
+    "dropIBars25to32": {
+      "topsBusRmsDbfs": -35.2,
+      "topsBus8kHzOctaveDbfs": -38.4,
+      "topsBus16kHzOctaveDbfs": -43.7,
+      "kickBus2kHzOctaveDbfs": -36.8,
+      "kickBus4kHzOctaveDbfs": -37.5,
+      "kickBus8kHzOctaveDbfs": -44.1,
+      "fillBusGhostBarsRmsDbfs": [
+        -38.0,
+        -35.1,
+        -33.2,
+        -36.6,
+        -35.1,
+        -35.0
+      ],
+      "percussionBusRmsDbfs": [
+        -38.6,
+        -34.0,
+        -38.4,
+        -42.4,
+        -38.6,
+        -34.0,
+        -38.4,
+        -42.4
+      ]
+    },
+    "finalChorusBars81to88": {
+      "topsBusRmsDbfs": -29.9,
+      "topsBus8kHzOctaveDbfs": -35.2,
+      "topsBus16kHzOctaveDbfs": -41.6,
+      "percussionBusRmsDbfs": -35.8
+    },
+    "introBars6to8TopsBusRmsDbfs": [
+      -46.0,
+      -45.0,
+      -41.1
+    ],
+    "buildBars9to16TopsBusRmsDbfs": [
+      -40.2,
+      -39.7,
+      -39.3,
+      -38.9,
+      -38.6,
+      -38.4,
+      -38.4,
+      -38.4
+    ],
+    "pianoBusBars45to48RmsDbfs": [
+      -26.7,
+      -28.0,
+      -26.3,
+      -28.5
+    ],
+    "pianoBusBars105to112RmsDbfs": [
+      -26.7,
+      -29.4,
+      -27.1,
+      -28.6,
+      -27.0,
+      -26.7,
+      -24.7,
+      -31.1
+    ],
+    "longHallBelowPianoBusDb": {
+      "introBars1to4": 7.1,
+      "breakBars45to48": 4.8,
+      "outroBars105to112": 6.6
+    },
+    "pianoBusSideBelowMidDb": {
+      "introBars1to4": 10.1,
+      "breakBars45to48": 7.9,
+      "outroBars105to112": 8.3
+    },
+    "pianoBusCorrelation": {
+      "introBars1to4": 0.83,
+      "breakBars45to48": 0.72,
+      "outroBars105to112": 0.75
+    },
+    "wasm": {
+      "memoryBytes": 717488128,
+      "maxPcmDifference": 8.3e-07,
+      "p95Ms": 0.81,
+      "p99Ms": 0.92,
+      "blockSize": 128,
+      "processAllocations": 0,
+      "realtimeMultiple": 4.0,
+      "memoryMegabytes": 717.5
+    }
+  },
+  "checks": [
+    "pnpm example:songs",
+    "pnpm --filter @oxitone/example-drums songs:stems",
+    "vitest run (24 tests)",
+    "pnpm example:songs:wasm"
+  ]
+}

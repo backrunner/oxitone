@@ -39,6 +39,10 @@ pub struct SampleClipPlan {
     /// Clip window on the sample-frame timeline `[start_frame, end_frame)`.
     pub start_frame: u64,
     pub end_frame: u64,
+    /// Non-destructive source window offset in clip beats and rendered frames.
+    pub source_offset_beats: Beat,
+    pub source_offset_frames: u64,
+    pub origin_frame: u64,
     /// Declared or tempo-derived musical length of the prepared content.
     pub content_beats: f64,
     /// Beat length mapped to one full traversal of `sample.frames()` under `Stretch`/`Repitch`.
@@ -202,7 +206,7 @@ pub(crate) fn plan_sample_clip(
         clock,
     );
     let duration = clip.duration_beats.unwrap_or(Beat::from_f64(resolved)?);
-    let unit_beats = if clip.loop_spec.is_some() {
+    let unit_beats = if clip.loop_spec.is_some() || clip.source_offset_beats.is_some() {
         content_beats
     } else {
         duration.to_f64()
@@ -210,6 +214,17 @@ pub(crate) fn plan_sample_clip(
     let start_frame = clock.frame(clip.start_beat);
     let end_beat = clip.start_beat.checked_add(duration)?;
     let end_frame = clock.frame(end_beat);
+    let source_offset_beats = clip.source_offset_beats.unwrap_or(Beat::ZERO);
+    let (origin_frame, source_offset_frames) = if source_offset_beats == Beat::ZERO {
+        (start_frame, 0)
+    } else if !oxitone_transport::beat_cmp(clip.start_beat, source_offset_beats).is_lt() {
+        let origin_beat = clip.start_beat.checked_sub(source_offset_beats)?;
+        let origin = clock.frame(origin_beat);
+        (origin, start_frame.saturating_sub(origin))
+    } else {
+        let off_frames = clock.frame(source_offset_beats);
+        (start_frame.saturating_sub(off_frames), off_frames)
+    };
 
     if tempo_sync == TempoSync::Stretch {
         if content_frames == 0 {
@@ -282,6 +297,9 @@ pub(crate) fn plan_sample_clip(
         duration_beats: duration,
         start_frame,
         end_frame,
+        source_offset_beats,
+        source_offset_frames,
+        origin_frame,
         content_beats,
         unit_beats,
         gain: clip.gain.unwrap_or(1.0) as f32,

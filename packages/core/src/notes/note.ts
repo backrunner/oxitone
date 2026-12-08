@@ -11,6 +11,8 @@ export interface NoteInput {
   chance?: number;
   voice?: number;
   tags?: readonly string[];
+  /** Musical origin hash preserving probabilistic draw identity across edits and splits. */
+  originKey?: string;
 }
 
 function checkRange(value: number, min: number, max: number, path: string, integer = false): void {
@@ -73,6 +75,9 @@ export function freezeNote(note: NoteInput): Readonly<NoteInput> {
   }
   if (note.tags !== undefined) {
     copy.tags = Object.freeze([...note.tags]);
+  }
+  if (note.originKey !== undefined) {
+    copy.originKey = note.originKey;
   }
   return Object.freeze(copy);
 }

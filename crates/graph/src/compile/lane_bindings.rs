@@ -19,7 +19,7 @@ pub(crate) fn compile_bindings(
     solo_active: bool,
 ) -> Result<Vec<AutomationBinding>, OxitoneError> {
     let mut lanes: Vec<&_> = snapshot.automation.iter().collect();
-    lanes.sort_by(|a, b| {
+    oxitone_core::sort::stable_sort_by(&mut lanes, |a, b| {
         a.priority
             .unwrap_or(0)
             .cmp(&b.priority.unwrap_or(0))

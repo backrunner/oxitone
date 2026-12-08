@@ -177,10 +177,74 @@ fn single_pass_exports_wav_flac_mp3_ogg_and_downsamples_lossy_above_ceiling() {
         assert_eq!(aac_rep.sample_rate, 48_000);
         let aac_bytes = std::fs::read(&aac_rep.path).unwrap();
         assert!(aac_bytes.len() > 100);
-        // ADTS sync word 0xFFF.
+        // ADTS sync word 0xFFF, and round-trips through Oxitone's ADTS AAC decoder.
         assert_eq!(aac_bytes[0], 0xFF);
         assert_eq!(aac_bytes[1] & 0xF0, 0xF0);
+        let aac_dec = decode_bytes(&aac_bytes, SampleFormat::Aac).unwrap();
+        assert_eq!(aac_dec.sample_rate, 48_000);
+        assert!(aac_dec.channels[0].iter().any(|&x| x.abs() > 0.01));
     }
+}
+
+#[test]
+fn mp3_export_flushes_complete_tail_and_roundtrips_gaplessly() {
+    let dir = out_dir("mp3_gapless_roundtrip");
+    let mut snapshot = multi_track_snapshot();
+    snapshot.sample_rate = 48_000;
+    // Place a sharp note right near the end of the 4-beat bar (beat 3.75..4.0)
+    // so any ~31 ms tail truncation would erase it.
+    snapshot.patterns[0]
+        .notes
+        .push(note(72, (15, 4), (1, 4), 0.9));
+
+    let mp3_path = dir.join("tail_check.mp3");
+    let wav_path = dir.join("tail_check.wav");
+    let mut opts = RenderOptions::new(&wav_path);
+    opts.tail_seconds = Some(0.0);
+    opts.formats = vec![
+        RenderFormatTarget {
+            format: AudioExportFormat::Wav,
+            path: Some(wav_path.display().to_string()),
+            bit_depth: Some(WireBitDepth::Float32),
+            dither: Some(WireDither::None),
+            bitrate_kbps: None,
+            quality: None,
+            compression_level: None,
+        },
+        RenderFormatTarget {
+            format: AudioExportFormat::Mp3,
+            path: Some(mp3_path.display().to_string()),
+            bit_depth: None,
+            dither: None,
+            bitrate_kbps: Some(320),
+            quality: None,
+            compression_level: None,
+        },
+    ];
+    let registry = builtin_registry().unwrap();
+    let store = SampleStore::new(None);
+    render_audio(&snapshot, &registry, &store, &opts).unwrap();
+
+    let wav_dec = decode_bytes(&std::fs::read(&wav_path).unwrap(), SampleFormat::Wav).unwrap();
+    let mp3_dec = decode_bytes(&std::fs::read(&mp3_path).unwrap(), SampleFormat::Mp3).unwrap();
+    let expected = wav_dec.frames();
+    // With FlushGap + LAME Info tag + gapless decode, frame count matches exactly
+    // (within 1 granule tolerance) and the final 25 ms retains full audio energy.
+    assert!(
+        mp3_dec.frames().abs_diff(expected) <= 1152,
+        "mp3 frames {} vs wav frames {}",
+        mp3_dec.frames(),
+        expected
+    );
+    let tail_start = (mp3_dec.channels[0].len()).saturating_sub(1200);
+    let tail_peak = mp3_dec.channels[0][tail_start..]
+        .iter()
+        .map(|s| s.abs())
+        .fold(0.0f32, f32::max);
+    assert!(
+        tail_peak > 0.02,
+        "mp3 final 25ms truncated: peak={tail_peak}"
+    );
 }
 
 #[test]

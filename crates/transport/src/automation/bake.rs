@@ -164,7 +164,7 @@ pub(super) fn bake_curve_source(
             probes.push(probe);
         }
     }
-    boundaries.sort_by(f64::total_cmp);
+    oxitone_core::sort::stable_sort_by(&mut boundaries, f64::total_cmp);
     boundaries.dedup();
 
     if boundaries.len() > TEMPO_BAKE_MAX_SEGMENTS {

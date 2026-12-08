@@ -1,8 +1,8 @@
 //! Dynamic-controller conformance in a persistent helper; zero audio frames and no device.
 use oxitone_vst3_host::{
-    control_wire::Command,
     stream::{Session, SessionOptions, Status},
-    stream_wire::Start,
+    wire::control::Command,
+    wire::stream::Start,
 };
 use std::{path::Path, time::Duration};
 fn main() {

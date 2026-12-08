@@ -5,6 +5,7 @@
 
 use std::sync::Arc;
 
+use oxitone_core::wire::ResampleQuality;
 use oxitone_dsp::gain_pan::OnePoleSmoother;
 use oxitone_graph::abi::{NoteEventKind, PluginInstance, ProcessContext};
 use oxitone_samples::PreparedSample;
@@ -21,6 +22,7 @@ const SLICE_ADSR: (f64, f64, f32, f64) = (0.001, 0.0, 1.0, 0.005);
 pub struct SlicerInstance {
     sample_rate: f64,
     max_block: usize,
+    resample_quality: ResampleQuality,
     values: Vec<f64>,
     sample: Option<Arc<PreparedSample>>,
     slices: Vec<ResolvedSlice>,
@@ -45,16 +47,40 @@ impl SlicerInstance {
         trigger_note: u8,
         play_mode: PlayMode,
     ) -> Self {
-        let voices = slices.len().max(1);
-        let mut instance = Self {
+        Self::with_quality(
+            ResampleQuality::Sinc256,
             sample_rate,
             max_block,
             values,
             sample,
             slices,
+            trigger_note,
+            play_mode,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_quality(
+        resample_quality: ResampleQuality,
+        sample_rate: f64,
+        max_block: usize,
+        values: Vec<f64>,
+        sample: Option<Arc<PreparedSample>>,
+        slices: Vec<ResolvedSlice>,
+        trigger_note: u8,
+        play_mode: PlayMode,
+    ) -> Self {
+        let voices = slices.len().max(1);
+        let mut instance = Self {
+            sample_rate,
+            max_block,
+            resample_quality,
+            values,
+            sample,
+            slices,
             trigger_note: i32::from(trigger_note),
             play_mode,
-            pool: SampleVoicePool::new(voices, sample_rate, max_block),
+            pool: SampleVoicePool::with_quality(voices, resample_quality, sample_rate, max_block),
             slot_for_slice: [-1; MAX_SLICES],
             level: OnePoleSmoother::new(sample_rate, SMOOTH_MS),
             pan: OnePoleSmoother::new(sample_rate, SMOOTH_MS),
@@ -184,7 +210,12 @@ impl PluginInstance for SlicerInstance {
         if sample_rate != self.sample_rate || max_block != self.max_block {
             self.sample_rate = sample_rate;
             self.max_block = max_block;
-            self.pool = SampleVoicePool::new(self.slices.len().max(1), sample_rate, max_block);
+            self.pool = SampleVoicePool::with_quality(
+                self.slices.len().max(1),
+                self.resample_quality,
+                sample_rate,
+                max_block,
+            );
             self.slot_for_slice = [-1; MAX_SLICES];
             self.level = OnePoleSmoother::new(sample_rate, SMOOTH_MS);
             self.pan = OnePoleSmoother::new(sample_rate, SMOOTH_MS);

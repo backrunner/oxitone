@@ -22,6 +22,8 @@ pub struct ClipNode {
     pub channels: Vec<usize>,
     pub start_frame: u64,
     pub end_frame: u64,
+    pub origin_frame: u64,
+    pub source_offset_frames: u64,
     /// Loop end gate (clip `loop` count/lastBeat); `u64::MAX` when no loop.
     pub until_frame: u64,
     pub enabled: bool,
@@ -99,6 +101,8 @@ impl ClipNode {
             channels: plan.channels.clone(),
             start_frame: plan.start_frame,
             end_frame: plan.end_frame,
+            origin_frame: plan.origin_frame,
+            source_offset_frames: plan.source_offset_frames,
             until_frame: plan.loop_region.map(|l| l.until_frame).unwrap_or(u64::MAX),
             enabled: plan.enabled,
             tempo_sync: plan.tempo_sync,
@@ -165,7 +169,7 @@ impl ClipNode {
         let max_block = self.player.max_block().max(1);
         let mut done = 0_u64;
         while done < offset {
-            let abs_pos = self.start_frame + done;
+            let abs_pos = self.origin_frame + done;
             if abs_pos >= self.until_frame {
                 self.player.disable_loop();
             }
@@ -183,11 +187,11 @@ impl ClipNode {
             let unit_beats = self.unit_beats;
             let track_tempo = self.track_tempo;
             let sr = self.sample_rate;
-            let start_frame = self.start_frame;
+            let origin_frame = self.origin_frame;
             self.player
                 .skip_chunk_with_hop_ratio(n as usize, |rel, hop| {
                     grain_stretch_ratio(
-                        start_frame + rel,
+                        origin_frame + rel,
                         hop,
                         tempo,
                         track_tempo,
@@ -219,14 +223,14 @@ impl ClipNode {
         let unit_beats = self.unit_beats;
         let track_tempo = self.track_tempo;
         let sr = self.sample_rate;
-        let start_frame = self.start_frame;
+        let origin_frame = self.origin_frame;
         self.player.render_with_hop_ratio(
             n,
             &mut out_l[offset..offset + n],
             &mut out_r[offset..offset + n],
             |rel, hop| {
                 grain_stretch_ratio(
-                    start_frame + rel,
+                    origin_frame + rel,
                     hop,
                     tempo,
                     track_tempo,
@@ -261,8 +265,9 @@ impl ClipNode {
         }
         if !self.activated {
             self.activated = true;
-            if win_start > self.start_frame {
-                self.fast_forward(win_start - self.start_frame, tempo);
+            let skip = self.source_offset_frames + win_start.saturating_sub(self.start_frame);
+            if skip > 0 {
+                self.fast_forward(skip, tempo);
             }
         }
         if win_start < self.until_frame && win_end > self.until_frame {
@@ -295,10 +300,17 @@ impl ClipNode {
     }
 
     /// Apply the per-clip tone tilt filter in place (coefficients update at
-    /// block boundaries when `tone` changed). RT-safe.
+    /// block boundaries via `set_coeffs` to preserve filter state cleanly). RT-safe.
     pub fn apply_tone(&mut self, out_l: &mut [f32], out_r: &mut [f32]) {
         if (self.tone - self.tilt_tone).abs() > 1e-6 {
-            self.tilt = tilt_coeffs(f64::from(self.sample_rate), self.tone);
+            let sr = f64::from(self.sample_rate);
+            let gain = f64::from(self.tone) * TILT_MAX_DB;
+            let lo = design(BiquadKind::LowShelf, sr, TILT_HZ, TILT_Q, -gain);
+            let hi = design(BiquadKind::HighShelf, sr, TILT_HZ, TILT_Q, gain);
+            for ch in &mut self.tilt {
+                ch[0].set_coeffs(lo);
+                ch[1].set_coeffs(hi);
+            }
             self.tilt_tone = self.tone;
         }
         if self.tilt_tone.abs() < 1e-6 {

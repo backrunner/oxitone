@@ -74,17 +74,6 @@ export function materializePatternReference(request: PatternWriteRequest): Mater
     request.operations,
     request.lengthBeats === undefined ? {} : { lengthBeats: request.lengthBeats },
   );
-  if ([...base.notes, ...edited.notes].some((note) => note.chance !== undefined && note.chance !== 1)) {
-    throw new OxitoneError(
-      ErrorCode.EditNotRepresentable,
-      "probabilistic notes require the new runtime origin contract before materialization",
-    );
-  }
-  if (request.source.nodes.some((node) => node.kind === "slice"))
-    throw new OxitoneError(
-      ErrorCode.EditNotRepresentable,
-      "source windows require phase-preserving runtime materialization",
-    );
   const detached = new Pattern({
     lengthBeats: edited.lengthBeats,
     notes: edited.notes,

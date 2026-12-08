@@ -177,14 +177,6 @@ fn read_wav_f32(path: &std::path::Path) -> (Vec<f32>, Vec<f32>) {
     (left, right)
 }
 
-fn render_e2e(dir: &std::path::Path, name: &str, stems: StemMode) -> oxitone_render::RenderReport {
-    let snapshot = e2e_snapshot();
-    let store = SampleStore::new(None);
-    let mut options = RenderOptions::new(dir.join(name));
-    options.stems = stems;
-    render_wav(&snapshot, &builtin_registry().unwrap(), &store, &options).unwrap()
-}
-
 #[test]
 fn end_to_end_render_is_deterministic_and_metered() {
     let dir = out_dir("e2e");
@@ -230,7 +222,16 @@ fn end_to_end_render_is_deterministic_and_metered() {
 #[test]
 fn stems_sum_matches_master() {
     let dir = out_dir("e2e-stems");
-    let report = render_e2e(&dir, "stems", StemMode::MixerChannels);
+    let mut snapshot = e2e_snapshot();
+    // Keep the mixed bus sum below 0 dBFS so the master protection limiter stays
+    // at unity gain (06-format-and-export.md §Stem 导出).
+    for bus in &mut snapshot.mixer_channels {
+        bus.level = 0.5;
+    }
+    let store = SampleStore::new(None);
+    let mut options = RenderOptions::new(dir.join("stems"));
+    options.stems = StemMode::MixerChannels;
+    let report = render_wav(&snapshot, &builtin_registry().unwrap(), &store, &options).unwrap();
     // master + 3 buses.
     assert_eq!(report.files.len(), 4);
     let (master_l, master_r) = read_wav_f32(&dir.join("stems").join("master.wav"));
@@ -244,15 +245,13 @@ fn stems_sum_matches_master() {
         }
     }
     // Stem taps reconstruct the Master bus *input* sample-aligned; the
-    // master file additionally passes the master fader (equal-power
-    // balance: 1/sqrt(2) at center) and the limiter (unity gain here,
-    // graph-latency shift). Compensate both factors.
+    // master file additionally passes the master fader (unity balance at
+    // center) and the limiter (unity gain here, graph-latency shift).
     let latency = report.graph_latency_frames as usize;
-    let fader = std::f32::consts::FRAC_1_SQRT_2;
     let mut max_delta = 0.0f32;
     for i in latency..sum_l.len() {
-        max_delta = max_delta.max((sum_l[i - latency] * fader - master_l[i]).abs());
-        max_delta = max_delta.max((sum_r[i - latency] * fader - master_r[i]).abs());
+        max_delta = max_delta.max((sum_l[i - latency] - master_l[i]).abs());
+        max_delta = max_delta.max((sum_r[i - latency] - master_r[i]).abs());
     }
     assert!(max_delta < 2e-3, "stems vs master max delta {max_delta}");
 }

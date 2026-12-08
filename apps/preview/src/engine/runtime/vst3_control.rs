@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 
 #[cfg(test)]
-#[path = "vst3_control_tests.rs"]
+#[path = "../../../tests/unit/engine/runtime/vst3_control.rs"]
 mod tests;
 
 pub struct ControlJob {

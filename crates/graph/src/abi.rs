@@ -1,10 +1,23 @@
-//! Plugin ABI v1 as Rust traits (08-plugin-abi.md). Statically linked plugins
-//! implement [`Plugin`]; built-in instruments/effects and future dynamically
+//! Plugin ABI v2 as Rust traits (08-plugin-abi.md). Statically linked plugins
+//! implement [`Plugin`]; built-in instruments/effects and dynamically
 //! loaded `.dylib` plugins share this exact contract — there is no private
 //! built-in path. Dynamic loading uses the same semantics through the C ABI.
 
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
 use crate::descriptor::PluginDescriptor;
-pub use oxitone_plugin::abi::{NoteEvent, NoteEventKind};
+pub use oxitone_plugin::abi::{NoteEvent, NoteEventKind, ResetReason};
+use oxitone_samples::PreparedSample;
+
+/// Host-prepared immutable resource leased to an ABI v2 plugin instance until after `dispose`.
+#[derive(Clone)]
+pub enum PreparedResource {
+    SamplePcm(Arc<PreparedSample>),
+    OpaqueBytes(Arc<[u8]>),
+}
+
+pub type PluginResources = BTreeMap<String, PreparedResource>;
 
 /// Host information handed to `Plugin::create`. Carries the host's current
 /// audio configuration at creation time; `prepare` is authoritative and is
@@ -91,7 +104,7 @@ pub trait Plugin: Send + Sync {
         Ok(self.create(host))
     }
 
-    /// Control-only structured configuration for native Rust adapters. C ABI v1 is unchanged.
+    /// Control-only structured configuration for native Rust adapters and ABI v2 plugins.
     fn try_create_configured(
         &self,
         host: &HostContext,
@@ -105,6 +118,23 @@ pub trait Plugin: Send + Sync {
             ));
         }
         self.try_create(host)
+    }
+
+    /// Control-only creation with both structured/opaque state and prepared host resources (ABI v2).
+    fn try_create_with_resources(
+        &self,
+        host: &HostContext,
+        parameters: &std::collections::BTreeMap<String, f64>,
+        state: Option<&serde_json::Value>,
+        resources: &PluginResources,
+    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+        if !resources.is_empty() {
+            return Err(oxitone_core::OxitoneError::new(
+                "PluginCapabilityUnsupported",
+                "plugin does not accept host-prepared resources",
+            ));
+        }
+        self.try_create_configured(host, parameters, state)
     }
 }
 
@@ -222,6 +252,11 @@ pub trait PluginInstance: Send {
     /// Clear voices and delay lines on seek/loop. Realtime-safe: reuse only
     /// preallocated state, with no allocation, deallocation, locks, or I/O.
     fn reset(&mut self);
+
+    /// Realtime-safe reset carrying an explicit [`ResetReason`] (ABI v2).
+    fn reset_with_reason(&mut self, _reason: ResetReason) {
+        self.reset();
+    }
 
     /// Remaining tail length in frames; used by offline render and graph
     /// swap. Only meaningful when the descriptor sets `reports_tail`;

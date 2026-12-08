@@ -131,7 +131,7 @@ impl Preview {
                 self.plugin_windows
                     // Closing a panel cancels its unsubmitted pointer gesture.
                     .retain(|_, entity| entity.entity_id().as_u64() != serial);
-                self.document.plugin.cancel();
+                self.cancel_plugin_gesture();
                 self.document.windows.forget(id);
             }
         }

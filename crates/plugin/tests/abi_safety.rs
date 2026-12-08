@@ -2,7 +2,10 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::ffi::c_void;
 
-use oxitone_plugin::abi::{OxiHostContextV1, OxiParameterEventV1, OxiProcessContextV1, ABI_MAJOR};
+use oxitone_plugin::abi::{
+    OxiHostContextV2, OxiParameterEventV2, OxiProcessContextV2, OxiStateViewV2, ABI_MAJOR,
+    OXI_RESET_FLUSH,
+};
 use oxitone_plugin::{
     ChannelLayout, HostContext, NoteEvent, NoteEventKind, ParamSpec, Plugin, PluginFault,
     PluginMeta, ProcessBlock, StaticPluginEntry,
@@ -71,7 +74,7 @@ impl Plugin for PanicOrGain {
     .reports_tail(true)
     .params(&GAIN_PARAMS);
 
-    fn create(host: HostContext) -> Option<Self> {
+    fn create(host: HostContext<'_>) -> Option<Self> {
         if host.max_block_size == 13 {
             return None;
         }
@@ -131,9 +134,17 @@ fn process_reset_tail_and_latency_have_zero_heap_allocations() {
     let entry = PanicOrGain::static_entry().as_raw();
     assert_eq!(entry.abi_major, ABI_MAJOR);
 
-    let host = OxiHostContextV1 {
+    let host = OxiHostContextV2 {
+        struct_size: std::mem::size_of::<OxiHostContextV2>() as u32,
         sample_rate: 48_000.0,
         max_block_size: 16,
+        state: OxiStateViewV2 {
+            bytes: std::ptr::null(),
+            len: 0,
+            schema: std::ptr::null(),
+        },
+        resources: std::ptr::null(),
+        resource_count: 0,
     };
     let inst = unsafe { entry.create.unwrap()(&host) };
     assert!(!inst.is_null());
@@ -148,7 +159,7 @@ fn process_reset_tail_and_latency_have_zero_heap_allocations() {
     let inputs = [in_l.as_ptr(), in_r.as_ptr()];
     let sidechain = [sc_l.as_ptr(), sc_r.as_ptr()];
     let outputs = [out_l.as_mut_ptr(), out_r.as_mut_ptr()];
-    let params = [OxiParameterEventV1 {
+    let params = [OxiParameterEventV2 {
         frame_offset: 0,
         parameter_index: 0,
         value: 0.5,
@@ -158,8 +169,10 @@ fn process_reset_tail_and_latency_have_zero_heap_allocations() {
         kind: NoteEventKind::NoteOn,
         pitch: 60,
         velocity: 0.8,
+        event_token: 1,
     }];
-    let ctx = OxiProcessContextV1 {
+    let ctx = OxiProcessContextV2 {
+        struct_size: std::mem::size_of::<OxiProcessContextV2>() as u32,
         frames: 16,
         sample_rate: 48_000.0,
         inputs: inputs.as_ptr(),
@@ -183,7 +196,7 @@ fn process_reset_tail_and_latency_have_zero_heap_allocations() {
                 status |= entry.process.unwrap()(inst, &ctx);
                 tail = entry.tail_frames.unwrap()(inst);
                 latency = entry.latency_frames.unwrap()(inst);
-                entry.reset.unwrap()(inst);
+                entry.reset.unwrap()(inst, OXI_RESET_FLUSH);
             }
         }
     });
@@ -200,16 +213,32 @@ fn process_reset_tail_and_latency_have_zero_heap_allocations() {
 #[test]
 fn trampolines_reject_bad_pointers_overlapping_outputs_and_catch_panics() {
     let entry = TEST_ENTRY.as_raw();
-    let bad_host = OxiHostContextV1 {
+    let bad_host = OxiHostContextV2 {
+        struct_size: std::mem::size_of::<OxiHostContextV2>() as u32,
         sample_rate: 48_000.0,
         max_block_size: 13,
+        state: OxiStateViewV2 {
+            bytes: std::ptr::null(),
+            len: 0,
+            schema: std::ptr::null(),
+        },
+        resources: std::ptr::null(),
+        resource_count: 0,
     };
     assert!(unsafe { entry.create.unwrap()(std::ptr::null()) }.is_null());
     assert!(unsafe { entry.create.unwrap()(&bad_host) }.is_null());
 
-    let host = OxiHostContextV1 {
+    let host = OxiHostContextV2 {
+        struct_size: std::mem::size_of::<OxiHostContextV2>() as u32,
         sample_rate: 48_000.0,
         max_block_size: 8,
+        state: OxiStateViewV2 {
+            bytes: std::ptr::null(),
+            len: 0,
+            schema: std::ptr::null(),
+        },
+        resources: std::ptr::null(),
+        resource_count: 0,
     };
     let inst = unsafe { entry.create.unwrap()(&host) };
     assert!(!inst.is_null());
@@ -222,7 +251,8 @@ fn trampolines_reject_bad_pointers_overlapping_outputs_and_catch_panics() {
     let mut shared_out = [0.0f32; 8];
     let inputs = [in_buf.as_ptr(), in_buf.as_ptr()];
     let bad_outputs = [shared_out.as_mut_ptr(), shared_out.as_mut_ptr()];
-    let overlap_ctx = OxiProcessContextV1 {
+    let overlap_ctx = OxiProcessContextV2 {
+        struct_size: std::mem::size_of::<OxiProcessContextV2>() as u32,
         frames: 8,
         sample_rate: 48_000.0,
         inputs: inputs.as_ptr(),
@@ -242,12 +272,13 @@ fn trampolines_reject_bad_pointers_overlapping_outputs_and_catch_panics() {
     let mut out_l = [0.0f32; 8];
     let mut out_r = [0.0f32; 8];
     let outputs = [out_l.as_mut_ptr(), out_r.as_mut_ptr()];
-    let panic_param = [OxiParameterEventV1 {
+    let panic_param = [OxiParameterEventV2 {
         frame_offset: 0,
         parameter_index: 0,
         value: -1.0,
     }];
-    let panic_ctx = OxiProcessContextV1 {
+    let panic_ctx = OxiProcessContextV2 {
+        struct_size: std::mem::size_of::<OxiProcessContextV2>() as u32,
         frames: 8,
         sample_rate: 48_000.0,
         inputs: inputs.as_ptr(),
@@ -262,7 +293,7 @@ fn trampolines_reject_bad_pointers_overlapping_outputs_and_catch_panics() {
         sidechain_count: 0,
     };
     assert_eq!(unsafe { entry.process.unwrap()(inst, &panic_ctx) }, 1);
-    unsafe { entry.reset.unwrap()(inst) };
+    unsafe { entry.reset.unwrap()(inst, OXI_RESET_FLUSH) };
     unsafe { entry.dispose.unwrap()(inst) };
     unsafe { entry.dispose.unwrap()(std::ptr::null_mut::<c_void>()) };
 }

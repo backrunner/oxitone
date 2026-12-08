@@ -126,7 +126,9 @@ pub fn descriptor() -> PluginDescriptor {
         capabilities: PluginCapabilities {
             sidechain_input: false,
             reports_tail: true,
+            ..Default::default()
         },
+        resources: Vec::new(),
         state_schema: None,
         max_polyphony: Some(32),
     }

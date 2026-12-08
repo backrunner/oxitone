@@ -10,6 +10,7 @@ import type { ProjectEvaluation } from "../eval/project-evaluation.js";
 import { expressionAt, sourceHash, sourceProgram } from "../syntax/program.js";
 import { authoringImport, authoringTypeImport, mergeImportPatches } from "../syntax/imports.js";
 import { formatSourceExpression, reindentEmitted } from "../syntax/format.js";
+import { selectProjectSite } from "./project-site.js";
 
 /**
  * Emit ordinary captured Source/Lane builders for the Tracks `project` added, so recorded
@@ -22,13 +23,7 @@ export function recordingExpression(
   target: AutomationRecordingTarget | ParameterAutomationTarget,
   prefix = "recording",
 ): Map<string, string> {
-  const rank = (label: string) => (label === "default export" ? 0 : label === "return" ? 1 : 2);
-  const site = [...before.projectSites].sort((a, b) => rank(a.label) - rank(b.label) || b.anchor.end - a.anchor.end)[0];
-  if (!site || rank(site.label) > 1)
-    throw new OxitoneError(
-      ErrorCode.EditNotRepresentable,
-      "Automation edits require a captured Project return or default export",
-    );
+  const site = selectProjectSite(before, "Automation edits require a captured Project return or default export");
   const text = files.get(site.fileName)!;
   if (sourceHash(text) !== site.anchor.sourceHash)
     throw new OxitoneError(ErrorCode.SourceChanged, "Project source changed");

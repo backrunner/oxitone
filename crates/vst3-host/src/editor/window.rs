@@ -1,5 +1,5 @@
 //! AppKit lifetime and event dispatch for one vendor configuration view.
-use crate::silent_processing::SilentProcessing;
+use crate::host::silent_processing::SilentProcessing;
 use crate::{native, Result};
 use objc2::{
     define_class, msg_send,

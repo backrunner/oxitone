@@ -43,6 +43,23 @@ async function metadataPath(root: string, path: string): Promise<string> {
   return candidate;
 }
 
+async function resolveInstalledPackage(startDir: string, name: string): Promise<string | undefined> {
+  if (!npmPackageName.test(name)) return undefined;
+  let directory = startDir;
+  while (true) {
+    const candidate = join(directory, "node_modules", name, "package.json");
+    try {
+      await stat(candidate);
+      return candidate;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+    const parent = dirname(directory);
+    if (parent === directory) return undefined;
+    directory = parent;
+  }
+}
+
 /** Only declared dependencies with static oxitone.plugins metadata. Never import JS or load libraries. */
 export async function discoverProjectPlugins(
   root: string,
@@ -67,22 +84,7 @@ export async function discoverProjectPlugins(
     throw new OxitoneError(ErrorCode.BudgetExceeded, "plugin discovery dependency budget exceeded");
   const plugins: DiscoveredPlugin[] = [];
   for (const name of names) {
-    if (!npmPackageName.test(name)) continue;
-    let directory = root,
-      packagePath: string | undefined;
-    while (true) {
-      const candidate = join(directory, "node_modules", name, "package.json");
-      try {
-        await stat(candidate);
-        packagePath = candidate;
-        break;
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-      }
-      const parent = dirname(directory);
-      if (parent === directory) break;
-      directory = parent;
-    }
+    const packagePath = await resolveInstalledPackage(root, name);
     if (!packagePath) continue; // An absent arbitrary npm dependency is not necessarily an audio plugin.
     const input = await json(packagePath);
     const metadata = input.value as { version?: string; oxitone?: { plugins?: unknown } };
@@ -126,14 +128,30 @@ export async function discoverProjectPlugins(
           continue;
         }
         try {
-          const libraryPath = await metadataPath(packageRoot, platform.library);
+          let libraryBase = packageRoot;
+          let sourceBase = dirname(packagePath);
+          const itemEvidence = [...evidence];
+          if (platform.package !== undefined) {
+            if (!npmPackageName.test(platform.package))
+              throw new Error(`invalid platform package name ${platform.package}`);
+            const platformPkgPath =
+              (await resolveInstalledPackage(packageRoot, platform.package)) ??
+              (await resolveInstalledPackage(root, platform.package));
+            if (!platformPkgPath) throw new Error(`platform package ${platform.package} is not installed`);
+            const platformMeta = await json(platformPkgPath);
+            itemEvidence.push(...platformMeta.reads);
+            reads.push(...platformMeta.reads);
+            libraryBase = await realpath(dirname(platformPkgPath));
+            sourceBase = dirname(platformPkgPath);
+          }
+          const libraryPath = await metadataPath(libraryBase, platform.library);
           if (!(await stat(libraryPath)).isFile()) throw new Error("plugin library is not a regular file");
           entry.libraryPath = libraryPath;
           entry.sha256 = platform.sha256;
           plugins.push({
             entry,
-            reads: evidence,
-            sourceLibraryPath: resolve(dirname(packagePath), platform.library),
+            reads: itemEvidence,
+            sourceLibraryPath: resolve(sourceBase, platform.library),
             registration: { libraryPath, expectedHash: platform.sha256, manifest: plugin.manifest },
           });
         } catch (error) {

@@ -24,6 +24,7 @@ const ALLOCATED = [
   "tracks",
   "samples",
   "channels",
+  "mixerChannels",
   "automation",
   "patternClips",
   "sampleClips",
@@ -42,11 +43,23 @@ export function assertArrangement(
     // Both builders run the same edit after the same existing entities, so new identities correspond
     // by creation order. Canonical snapshots sort generated IDs, whose order is unrelated across builders.
     const old = new Set((before[key] ?? []).map((item) => item.id));
+    if (key === "mixerChannels") old.add("mix_master");
     const a = expected.order[key].filter((id) => !old.has(id));
     const b = actual.arrangementOrder[key].filter((id) => !old.has(id));
     if (a.length !== b.length) fail();
     a.forEach((id, i) => aliases.set(id, b[i]!));
   }
+  const oldMarkers = new Set(before.markers.map((marker) => marker.id));
+  const markerKey = (marker: ProjectSnapshot["markers"][number]) =>
+    canonicalEncode({ startBeat: marker.startBeat, name: marker.name ?? "" });
+  const newExpectedMarkers = expected.snapshot.markers
+    .filter((marker) => !oldMarkers.has(marker.id))
+    .sort((a, b) => markerKey(a).localeCompare(markerKey(b)));
+  const newActualMarkers = result.markers
+    .filter((marker) => !oldMarkers.has(marker.id))
+    .sort((a, b) => markerKey(a).localeCompare(markerKey(b)));
+  if (newExpectedMarkers.length !== newActualMarkers.length) fail();
+  newExpectedMarkers.forEach((marker, i) => aliases.set(marker.id, newActualMarkers[i]!.id));
   for (const channel of expected.snapshot.channels) {
     const other = result.channels.find((item) => item.id === aliases.get(channel.id));
     if (other && channel.instrument.instanceId && other.instrument.instanceId)
@@ -78,6 +91,7 @@ export function assertArrangement(
   ) as ProjectSnapshot;
   translated.revision = result.revision;
   for (const key of ALLOCATED) translated[key]?.sort((a, b) => a.id.localeCompare(b.id));
+  translated.markers.sort((a, b) => a.id.localeCompare(b.id));
   if (canonicalEncode(translated) !== canonicalEncode(result)) fail();
 }
 function fail(): never {

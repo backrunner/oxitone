@@ -81,7 +81,7 @@ fn compile(snapshot: &ProjectSnapshot, registry: &PluginRegistry) -> RenderGraph
 #[test]
 fn auxiliary_outputs_process_once_share_fader_and_align_with_main_insert_latency() {
     let (mut snapshot, registry, calls, activation) = setup();
-    let gain = oxitone_dsp::gain_pan::equal_power_gains(0.).0;
+    let gain = oxitone_dsp::gain_pan::stereo_balance_gains(0.).0;
     for selected in ["mix_main", "mix_one", "mix_two"] {
         for bus in &mut snapshot.mixer_channels {
             if bus.id != "mix_master" {
@@ -177,4 +177,45 @@ fn route_validation_rejects_unknown_indices_destinations_and_old_formats() {
             .kind,
         PluginKind::Instrument
     );
+}
+
+#[test]
+fn inspection_measures_each_active_port_before_the_main_insert() {
+    use serde_json::json;
+    let (snapshot, registry, calls, _) = setup();
+    let dir = tempfile::tempdir().unwrap();
+    let options=serde_json::from_value(json!({
+        "path":dir.path(),"end":{"frames":"128"},"includeAudio":true,
+        "taps":[{"stage":"instrument","channelId":"chn_a","port":0},{"stage":"instrument","channelId":"chn_a","port":1},
+            {"stage":"instrument","channelId":"chn_a","port":2},{"stage":"postInserts","channelId":"chn_a"}]
+    })).unwrap();
+    let r = oxitone_render::inspection::inspect_audio(
+        &snapshot,
+        &registry,
+        &SampleStore::new(None),
+        &options,
+        &[],
+    )
+    .unwrap();
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+    for (index, (frame, amplitude)) in [(7, 0.1f32), (7, 0.2), (7, 0.3), (12, 0.05)]
+        .into_iter()
+        .enumerate()
+    {
+        let signal = &r["signals"][index];
+        assert_eq!(signal["latencyFrames"], frame.to_string());
+        let wav = std::fs::read(
+            std::path::Path::new(r["directory"].as_str().unwrap())
+                .join(signal["audio"].as_str().unwrap()),
+        )
+        .unwrap();
+        for (i, sample) in wav[44..].chunks_exact(4).enumerate() {
+            let value = f32::from_le_bytes(sample.try_into().unwrap());
+            assert!(
+                (value - if i / 2 == frame { amplitude } else { 0. }).abs() < 1e-6,
+                "{index} frame {}",
+                i / 2
+            );
+        }
+    }
 }

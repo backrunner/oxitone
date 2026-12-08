@@ -121,6 +121,10 @@ impl SincResampler {
         let frac = self.read_pos - m as f64;
         self.read_pos += step;
 
+        if step == 1.0 && frac == 0.0 {
+            return self.ring[(m & self.mask) as usize];
+        }
+
         if step <= 1.0 {
             let taps = self.spec.taps;
             let j0 = m + 1 - (taps / 2) as u64;
@@ -152,13 +156,14 @@ impl SincResampler {
         let mut sum = 0.0f64;
         let mut acc = 0.0f64;
         for &sample in window {
-            let clamped = idx.clamp(0.0, max_idx);
-            let i = clamped as usize;
-            let f = clamped - i as f64;
-            let a = table[i] as f64;
-            let w = a + (table[i + 1] as f64 - a) * f;
-            sum += w;
-            acc += w * sample as f64;
+            if idx >= 0.0 && idx <= max_idx {
+                let i = idx as usize;
+                let f = idx - i as f64;
+                let a = table[i] as f64;
+                let w = a + (table[i + 1] as f64 - a) * f;
+                sum += w;
+                acc += w * sample as f64;
+            }
             idx += step_idx;
         }
         (acc / sum) as f32

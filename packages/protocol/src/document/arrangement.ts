@@ -14,6 +14,7 @@ export const samplePasteSchema = sampleClipSpecSchema.omit({ id: true, sampleId:
 export const automationPasteSchema = z.strictObject({
   startBeat: beatWireSchema,
   durationBeats: beatWireSchema.optional(),
+  sourceOffsetBeats: beatWireSchema.optional(),
   enabled: z.boolean().optional(),
 });
 
@@ -80,6 +81,21 @@ export const arrangementSingleEditSchema = z.discriminatedUnion("action", [
     resource: index,
     clip: index,
     enabled: z.boolean(),
+  }),
+  z.object({
+    action: z.literal("trimStart"),
+    kind: z.enum(["pattern", "sample", "automation"]),
+    resource: index,
+    clip: index,
+    startBeat: z.number().finite().nonnegative(),
+    durationBeats: z.number().finite().positive(),
+  }),
+  z.object({
+    action: z.literal("split"),
+    kind: z.enum(["pattern", "sample", "automation"]),
+    resource: index,
+    clip: index,
+    beat: z.number().finite().positive(),
   }),
 ]);
 /** Every clip index in a batch addresses the pre-edit builder order. One batch is one source undo. */

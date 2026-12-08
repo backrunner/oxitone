@@ -78,6 +78,16 @@ export function configurationCaptures(project: Project, captures: Captures) {
         if (capture.count === 1 && capture.values.has(instance))
           ownerCaptures.push({ handle, owner: owner.id, instanceId: instance.id });
     }
+  for (const [handle, capture] of captures) {
+    if (capture.count !== 1) continue;
+    const chainOwners = owners.filter((owner) => capture.values.has(owner.configurationSources.chain));
+    if (
+      chainOwners.length === 1 &&
+      !ownerCaptures.some((existing) => existing.handle === handle && existing.owner === chainOwners[0]!.id)
+    ) {
+      ownerCaptures.push({ handle, owner: chainOwners[0]!.id });
+    }
+  }
   const rackSites = [...captures]
     .filter(([, capture]) => capture.count === 1)
     .flatMap(([handle, capture]) => {

@@ -87,7 +87,7 @@ endPosition 后成为 stopped；后续新手势不混入。没有下一块时可
 纯观察 startEdits 日志不自动写源码，也不更改既有 automation 优先级。
 上述 startRecording 另提供 Touch/Write 覆盖与 SDK 区间合并；DAW 录制与源码事务见本文开头。
 
-`node scripts/smoke-vst3-edits.mjs` 使用真实 IComponentHandler 回调、精确原生音频包与
+`node scripts/vst3/smoke-vst3-edits.mjs` 使用真实 IComponentHandler 回调、精确原生音频包与
 SDK/N-API 模拟输出，验证分页、暂停、seek、停止、丢失和换图失效；Recording Gain 类独立
 检查实际参数样本偏移、Touch/Write 覆盖与释放。SDK take 的 Source 与独立手写阶梯曲线
 逐字节 WAV 对拍，并验证 Save/reopen；主限幅器延迟与 FIR 过渡显式计入增益比较。
@@ -116,11 +116,11 @@ wrapper 并执行完整候选验证；成功形成一条可 Undo/Redo/Save 的�
 最后接受的工程。此入口只允许可隔离的一个配置使用，不猜测共享定义应该修改哪些实例。
 厂商窗口仍属于 helper 主线程，慢 UI 调用可阻塞该 helper 的音频；不声称 UI/DSP 并行。
 
-`node scripts/smoke-vst3-configuration.mjs` 包含 source-built Dense 插件的真实 Preview/
+`node scripts/vst3/smoke-vst3-configuration.mjs` 包含 source-built Dense 插件的真实 Preview/
 DawRunner 捕获、Undo/Redo/Save/reopen 回归，不打开音频设备。真实 VestiGain 可运行：
 
 ```sh
-OXITONE_VST3_FIXTURE=/path/VestiGain.vst3 node scripts/smoke-vst3-live-daw.mjs --editor
+OXITONE_VST3_FIXTURE=/path/VestiGain.vst3 node scripts/vst3/smoke-vst3-live-daw.mjs --editor
 ```
 
 该检查使用 headless Preview、模拟 sink 与实际原生厂商窗口，验证两次独立 addEffect 使用、
@@ -244,7 +244,7 @@ instrument 节点使用，经 routeMidi 连接下游音源；本节点的乐器�
 独立 stereo WAV API 和只消费 PCM 的 ScheduledPort/Manager 拒绝零音频输出；使用工程图
 把 MIDI 连到音源后导出，不能用静音 WAV 冒充 MIDI 生成结果。
 
-验证：`node scripts/smoke-vst3-midi.mjs` 使用真实原生 fixture，分别进行 400 次音频/MIDI 与
+验证：`node scripts/vst3/smoke-vst3-midi.mjs` 使用真实原生 fixture，分别进行 400 次音频/MIDI 与
 400 次纯 MIDI port 往返，再对照两级 MIDI-only 链、自主生成器的离线 PCM 和模拟 sink。
 包含故障注入、reset、配置恢复、运行中捕获、无输入能力拒绝、保存/恢复与源码事务；
 不打开硬件音频输出。
@@ -270,7 +270,7 @@ restart 和故障清除旧消息与 payload。helper 从插件 outputData 复制
 不持有厂商指针。错误或超预算输出终止当前插件，不截断后继续运行；未启用捕获的实例仍忽略
 未路由输出。ScheduledPort 支持 SysEx 输入，仍拒绝 MIDI 输出捕获。
 
-`node scripts/smoke-vst3-midi.mjs` 包含满载 SysEx echo、输出指针失效后的数据、格式/预算
+`node scripts/vst3/smoke-vst3-midi.mjs` 包含满载 SysEx echo、输出指针失效后的数据、格式/预算
 故障、MIDI-only 透传到音源、扇出、mute、保存恢复与模拟 loop/seek。端口和短段拼包有零
 allocation/free 测试。详细证据见 [接入记录](../reports/2026-09-21-vst3-sysex.md)。
 
@@ -369,7 +369,7 @@ RealtimePort.submit_buses/receive_buses 是完整总线接口；双声道接口�
   开发时可运行 `cargo build -p oxitone-vst3-host --features host,stream`。
   显式覆盖路径错误时不回退；普通消费工程不搜索 cwd/PATH。平台包构建使用锁定的 host+stream，
   prepack 核对 Mach-O 架构与执行权限；CI 每个 macOS 架构打包并在仓库外验证 SDK 自动定位及启动。
-  `scripts/smoke-vst3-package.mjs` 保留审查 tarball 到 target/ci；此开发工作不发布 npm 包。
+  `scripts/vst3/smoke-vst3-package.mjs` 保留审查 tarball 到 target/ci；此开发工作不发布 npm 包。
 - 每次 inspection/render/editor 都启动独立 helper。Node 进程不加载 VST3 动态库；helper 的 stdout
   和 stderr 不属于协议，结果通过专用管道返回。超时、取消、退出码异常和超过 8 MiB 的响应
   都会终止进程并映射为稳定错误。
@@ -479,7 +479,7 @@ reactivate，重建零样本总线缓冲，重新查询参数表和控制器值�
 预设与显式参数覆盖先按 ID 合并再入队；全部参数失效通知在前一次 flush 已清空队列后
 重新同步，避免重复 4096 项参数占满队列后静默丢值。零样本调用的音频指针/总线数为空，
 宿主仍按最新物理布局持有并验证缓冲表。验证使用拒绝任何非零音频处理的原生 fixture；
-`node scripts/smoke-vst3-configuration.mjs --benchmark` 同时记录含 helper 启动的控制面耗时，
+`node scripts/vst3/smoke-vst3-configuration.mjs --benchmark` 同时记录含 helper 启动的控制面耗时，
 3 次预热、30 个样本。它不代表音频 callback 性能。
 
 `editVst3Plugin(source, options?, host?)` 打开独立 helper 主线程拥有的 AppKit/IPlugView 窗口。
@@ -555,8 +555,8 @@ header direction 字的 bit 2 添加 processing reset，回复必须原样确认
 版本 1/2/3/4/5/6/7 与未来版本均拒绝；inspection/render 仍为 helper protocol 1，configuration/preset
 仍为 format 1。导出最后一段只处理真实剩余帧数。
 
-验证入口：`node scripts/smoke-vst3-project.mjs`（VestiGain 工程 PCM/模拟设备）与
-`node scripts/smoke-vst3-daw.mjs`（VestiMIDISynth 源码分配/保存/恢复/MIDI 音符）。
+验证入口：`node scripts/vst3/smoke-vst3-project.mjs`（VestiGain 工程 PCM/模拟设备）与
+`node scripts/vst3/smoke-vst3-daw.mjs`（VestiMIDISynth 源码分配/保存/恢复/MIDI 音符）。
 分别要求 OXITONE_VST3_FIXTURE，后者还要求 OXITONE_VST3_INSTRUMENT；始终无硬件音频输出。
 
 ## DAW 操作与状态边界
@@ -613,7 +613,7 @@ Undo/Redo/Save、输出篡改和原输出删除后重开。原生 feature 另测
 ```sh
 cargo build --release -p oxitone-vst3-host --features host
 pnpm --filter @oxitone/vst3 build
-OXITONE_VST3_FIXTURE=/path/VestiGain.vst3 node scripts/smoke-vst3.mjs
+OXITONE_VST3_FIXTURE=/path/VestiGain.vst3 node scripts/vst3/smoke-vst3.mjs
 # GUI：先 build CLI 和 pnpm build:preview --debug，再给上面命令加 --gui
 # Benchmark：加 --benchmark；OXITONE_VST3_BENCH_OUTPUT 指定归档 JSON 路径
 ```
@@ -634,7 +634,7 @@ TS 只声明初始化契约；没有 JS PCM 循环。工程图通过下述独立
 ```sh
 cargo build --release -p oxitone-vst3-host --features host,stream \
   --bin oxitone-vst3-host --example vst3-stream-probe
-OXITONE_VST3_FIXTURE=/path/VestiGain.vst3 node scripts/smoke-vst3.mjs --stream
+OXITONE_VST3_FIXTURE=/path/VestiGain.vst3 node scripts/vst3/smoke-vst3.mjs --stream
 ```
 
 Rust 调用方式是控制线程 `Session::spawn(absolute_helper_path, start, options)`，返回一个
@@ -737,7 +737,7 @@ macOS 对已关闭 peer 的 SO_RCVTIMEO 可能返回 EINVAL，即使最后一条
 IO 线程只有在零等待 poll 确认 POLLHUP 后才继续读取已缓存的响应；其余失败仍报错，
 原总 deadline 始终保留。这避免把 helper 发回的具体初始化错误误报为进程崩溃。
 
-`node scripts/smoke-vst3-transport.mjs` 从仓库源码构建无设备 VST3 conformance fixture，
+`node scripts/vst3/smoke-vst3-transport.mjs` 从仓库源码构建无设备 VST3 conformance fixture，
 实际 processor 在 PCM 中输出处理帧计数和上下文字段；交错短块、暂停、tempo 变化、回跳
 与 cycle 清除均逐样本验证。`OXITONE_VST3_TRANSPORT_REPORT` 指定报告；这是 SDK 路径验证，
 不能作为 Engine 图、DAW loop、厂商 editor 或真实设备 callback 验收。
@@ -785,7 +785,7 @@ close/drop 对应 Session。此契约是调用侧调度配置，scheduleVersion 
 ```sh
 cargo build --release -p oxitone-vst3-host --features host,stream \
   --bin oxitone-vst3-host --example vst3-schedule-probe
-OXITONE_VST3_FIXTURE=/path/VestiGain.vst3 node scripts/smoke-vst3.mjs --schedule
+OXITONE_VST3_FIXTURE=/path/VestiGain.vst3 node scripts/vst3/smoke-vst3.mjs --schedule
 ```
 
 `OXITONE_VST3_SCHEDULE_REPORT` 指定报告。probe 每 128 帧周期调用 17+111 两段、用不同
@@ -847,7 +847,7 @@ helper 回收，以及交换/故障/过期清理的零分配与零释放。真�
 ```sh
 cargo build --release -p oxitone-vst3-host --features host,stream \
   --bin oxitone-vst3-host --example vst3-managed-probe
-OXITONE_VST3_FIXTURE=/path/VestiGain.vst3 node scripts/smoke-vst3.mjs --managed
+OXITONE_VST3_FIXTURE=/path/VestiGain.vst3 node scripts/vst3/smoke-vst3.mjs --managed
 ```
 
 `OXITONE_VST3_MANAGED_REPORT` 指定结果；32 次真实进程初始化、31 次旧实例回收、各 epoch
@@ -878,7 +878,7 @@ VestiGain / Vesti MIDI Synth，可运行以下联合回归；不打开音频设�
 ```sh
 OXITONE_VST3_FIXTURE=/path/VestiGain.vst3 \
 OXITONE_VST3_INSTRUMENT=/path/VestiMIDISynth.vst3 \
-node scripts/smoke-vst3-instrument.mjs
+node scripts/vst3/smoke-vst3-instrument.mjs
 ```
 
 该脚本检验复音 note-on/off、音源到效果器的实际 PCM、两个实例的独立参数、播放前修改与

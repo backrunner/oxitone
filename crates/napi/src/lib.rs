@@ -23,10 +23,13 @@ mod vst3;
 mod vst3_control;
 
 #[cfg(test)]
+#[path = "../tests/unit/tests.rs"]
 mod tests;
 #[cfg(test)]
+#[path = "../tests/unit/tests_common.rs"]
 mod tests_common;
 #[cfg(test)]
+#[path = "../tests/unit/tests_realtime.rs"]
 mod tests_realtime;
 
 pub use export::{export_midi, render_wav_command};

@@ -71,6 +71,7 @@ pub fn note(pitch: u8, start: (i64, u32), duration: (i64, u32), velocity: f64) -
         chance: None,
         voice: None,
         tags: None,
+        origin_key: None,
     }
 }
 
@@ -200,11 +201,13 @@ pub fn pattern_clip(
         track_id: track.into(),
         start_beat: beat(start.0, start.1),
         duration_beats: Some(beat(duration.0, duration.1)),
+        source_offset_beats: None,
         loop_count: None,
         last_beat: None,
         transpose: None,
         velocity_scale: None,
         probability: None,
+        source_seed: None,
         enabled: None,
     }
 }

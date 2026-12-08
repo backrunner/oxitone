@@ -4,7 +4,7 @@ use crate::{
     ui::theme::Theme,
 };
 use gpui::{prelude::*, *};
-use oxitone_dsp::biquad::{design, BiquadCoeffs, BiquadKind};
+use oxitone_dsp::biquad::{design, resonance_q, BiquadCoeffs, BiquadKind};
 
 pub fn response_db(c: BiquadCoeffs, frequency: f64, sample_rate: f64) -> f64 {
     let w = std::f64::consts::TAU * frequency / sample_rate;
@@ -22,7 +22,7 @@ pub fn filter(values: &[f64], theme: Theme, sample_rate: f64) -> Div {
         BiquadKind::Bandpass,
     ][mode.min(2)];
     let cutoff = values[1].clamp(10., sample_rate / 2. - 1.);
-    let coeffs = design(kind, sample_rate, cutoff, 0.5 + 9.5 * values[2], 0.);
+    let coeffs = design(kind, sample_rate, cutoff, resonance_q(values[2]), 0.);
     let maximum = 20_000f64.min(sample_rate * 0.49);
     let names = ["LOW PASS · 12 dB", "HIGH PASS · 12 dB", "BAND PASS"];
     div()
@@ -159,7 +159,7 @@ pub fn interactive_filter(
         BiquadKind::Bandpass,
     ][(p(mode).value as usize).min(2)];
     let gain = response_db(
-        design(kind, sample_rate, hz, 0.5 + 9.5 * p(resonance).value, 0.),
+        design(kind, sample_rate, hz, resonance_q(p(resonance).value), 0.),
         hz,
         sample_rate,
     );
@@ -190,31 +190,5 @@ pub fn interactive_filter(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{design, response_db, BiquadKind};
-    #[test]
-    fn source_response_agrees_with_butterworth_cutoff_and_stopbands() {
-        let rate = 48000.;
-        let low = design(
-            BiquadKind::Lowpass,
-            rate,
-            1000.,
-            std::f64::consts::FRAC_1_SQRT_2,
-            0.,
-        );
-        let high = design(
-            BiquadKind::Highpass,
-            rate,
-            1000.,
-            std::f64::consts::FRAC_1_SQRT_2,
-            0.,
-        );
-        for c in [low, high] {
-            assert!((response_db(c, 1000., rate) + 3.0103).abs() < 0.001);
-        }
-        assert!(response_db(low, 20., rate).abs() < 0.01);
-        assert!(response_db(high, 20., rate) < -60.);
-        assert!(response_db(low, 10000., rate) < -40.);
-        assert!(response_db(high, 10000., rate).abs() < 0.01);
-    }
-}
+#[path = "../../../tests/unit/plugin/plot/response_view.rs"]
+mod tests;

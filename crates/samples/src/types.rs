@@ -65,6 +65,25 @@ pub struct PreparedSample {
 }
 
 impl PreparedSample {
+    pub fn from_pcm(channels: Vec<Vec<f32>>, sample_rate: u32) -> Self {
+        let source_channels = channels.len().min(u8::MAX as usize) as u8;
+        Self {
+            channels,
+            sample_rate,
+            loop_points: None,
+            musical_length_beats: None,
+            metadata: SampleMetadata {
+                sha256: String::new(),
+                format: SampleFormat::Wav,
+                source_sample_rate: sample_rate,
+                source_channels,
+                source_bit_depth: None,
+                channel_layout_action: ChannelLayoutAction::Kept,
+                decoder: None,
+            },
+        }
+    }
+
     pub fn frames(&self) -> u64 {
         self.channels.first().map_or(0, |c| c.len() as u64)
     }

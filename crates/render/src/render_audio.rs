@@ -56,7 +56,7 @@ pub fn render_audio(
             seed: options.seed,
             tail_seconds: Some(tail_seconds),
             respect_solo: options.respect_solo,
-            resample_quality: options.resample_quality.or(Some(ResampleQuality::Sinc64)),
+            resample_quality: options.resample_quality.or(Some(ResampleQuality::Sinc256)),
         },
         master_limiter: options.master_limiter,
         respect_solo: options.respect_solo,

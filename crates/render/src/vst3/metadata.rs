@@ -8,12 +8,12 @@ use oxitone_graph::{
     ChannelLayout, PluginCapabilities, PluginDescriptor, PluginKind, StateSchemaId,
 };
 use oxitone_vst3_host::{
-    stream_wire::Ready,
+    wire::stream::Ready,
     wire::{Configuration, Source},
 };
 use serde::Deserialize;
 #[cfg(test)]
-#[path = "metadata_tests.rs"]
+#[path = "../../tests/unit/vst3/metadata.rs"]
 mod tests;
 
 #[derive(Clone, Deserialize)]
@@ -28,7 +28,7 @@ pub(super) struct Metadata {
     pub sha256: String,
     pub input_channels: usize,
     output_channels: usize,
-    pub audio_buses: oxitone_vst3_host::bus_wire::AudioBuses,
+    pub audio_buses: oxitone_vst3_host::wire::bus::AudioBuses,
     pub note_input: bool,
     pub note_output: bool,
     parameters: Vec<Parameter>,
@@ -168,8 +168,11 @@ impl Metadata {
             capabilities: PluginCapabilities {
                 sidechain_input: !instrument && self.audio_buses.inputs.len() >= 2,
                 reports_tail: true,
+                supports_state: true,
+                ..Default::default()
             },
-            state_schema: Some(StateSchemaId("oxitone.vst3.configuration@1")),
+            resources: Vec::new(),
+            state_schema: Some(StateSchemaId::new("oxitone.vst3.configuration@1")),
             max_polyphony: instrument.then_some(128),
         };
         descriptor.validate()?;

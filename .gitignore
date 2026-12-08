@@ -1,20 +1,46 @@
+# Dependencies & build outputs
 node_modules/
 dist/
 target/
+coverage/
+*.tsbuildinfo
 *.node
+*.wasm
+
+# Generated native & VST3 packaging artifacts
 packages/vst3-host-darwin-*/bin/
 packages/vst3-host-darwin-*/LICENSES/
 crates/napi/index.js
 crates/napi/index.d.ts
 packages/native-generated/index.js
 packages/native-generated/index.d.ts
-*.tsbuildinfo
-.DS_Store
-coverage/
+
+# Temporary, log, profiling & runtime scratch files
+tmp/
+.tmp/
+*.log
+*.profraw
 .oxitone-source-save/
 .oxitone-save-*.tmp
+__pycache__/
+*.py[cod]
+
+# OS, environment, editor & local tool state
+.DS_Store
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/
+.codegraph/
+.claude/
+.cursor/
+
+# Benchmarks & generated audio/MIDI artifacts
 benches/results/
 benchmarks/results/*
 !benchmarks/results/*.json
 *.wav
+*.flac
+*.mid
 !benches/golden/**/*.wav

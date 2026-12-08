@@ -149,5 +149,9 @@ export type {
   RenderFormatTarget,
   RenderFileReport,
   RenderOptions,
+  InspectAudioOptions,
+  AudioAnalysis,
+  AudioInspection,
+  AudioTap,
   RenderReport,
 } from "@oxitone/protocol";

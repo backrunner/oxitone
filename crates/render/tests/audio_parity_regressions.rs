@@ -113,6 +113,7 @@ fn playlist_tempo_clip_holds_final_bpm_and_drives_scheduled_notes() {
         track_id: "trk_tempo".into(),
         start_beat: beat(2, 1),
         duration_beats: Some(beat(3, 1)),
+        source_offset_beats: None,
         enabled: None,
     }]);
 

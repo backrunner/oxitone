@@ -1,0 +1,296 @@
+{
+  "date": "2026-12-05",
+  "host": {
+    "cpu": "Apple M5 Max",
+    "os": "macOS 27.2.1",
+    "audioDevice": null
+  },
+  "performance": {
+    "project": "After the Horizon",
+    "bars": [
+      25,
+      27
+    ],
+    "sampleRate": 48000,
+    "blockSize": 128,
+    "frames": 164572,
+    "noteOnCount": 46,
+    "signals": 15,
+    "snapshotSha256": "f5823966fa8163694ddb35cd9aa5fe9149ae78ee85995ce0d627265c502fa4c8",
+    "pcmSha256": "7453b988fffeb9e0aec561612c7058999d14120eb7835741b679c86ac0c862b9",
+    "matchesFullFloat32ExportCrop": true,
+    "kickRemovalDifferenceRmsDbfs": -22.28558657837914,
+    "baselineRepeat": {
+      "identical": true,
+      "peakDifferenceDbfs": null,
+      "rmsDifferenceDbfs": null
+    }
+  },
+  "renderBenchmark": {
+    "mode": "Release, offline in-memory graph, no output device",
+    "sampleRate": 48000,
+    "blockSize": 128,
+    "tracks": 24,
+    "graphLatencyFrames": 612,
+    "warmupBlocks": 128,
+    "measuredBlocks": 4000,
+    "blockP95Ms": 0.138292,
+    "blockP99Ms": 0.162708,
+    "deadlineMs": 2.666667,
+    "blocksOverDeadline": 0,
+    "pluginFaults": 0,
+    "deviceCallbackP95Ms": null,
+    "deviceCallbackP99Ms": null,
+    "xruns": null
+  },
+  "reading": {
+    "fixtures": 8,
+    "performance": "Same pitch and velocity. Independently swap source IDs A and B for the late entry, decay and indirect bus. All eight assignments occur once.",
+    "developmentCases": [
+      "one",
+      "two",
+      "three",
+      "four"
+    ],
+    "heldOutAssignments": [
+      "five",
+      "six",
+      "seven",
+      "eight"
+    ],
+    "questions": [
+      "Which source first enters at bar 2?",
+      "Which source decays during the held note?",
+      "Which source reaches Master only via a send?"
+    ],
+    "conditions": {
+      "spectrum": "Master spectrum with fixed axes",
+      "evidence": "Same spectrum plus measured numbers and scheduled bar/routing arrays",
+      "observations": "Same spectrum plus unedited observations.md",
+      "audio": "Same spectrum and observations plus 1.25 seconds per source, ordered A then B"
+    },
+    "budgets": {
+      "maxInputTokens": 3072,
+      "maxOutputTokens": 100,
+      "temperature": 0,
+      "requestsPerCondition": 8
+    },
+    "evaluation": "Same prompt and model within a comparison. A, B and unknown are accepted. Exact-match scoring. Structured decoding permits all 27 answer triples. A missing JSON object is unscorable. Order rotates by fixture. Source and audio clip hashes, text inputs and spectrum pixels reproduced on the final build.",
+    "runs": [
+      {
+        "model": "mlx-community/Qwen3-VL-2B-Instruct-4bit@9c4f5209e57b31f4b9dfba735de3fb983739c9cc",
+        "weightsSha256": "4750d95a2162829e127a94e83ac350d498d02070aab216c4687da48804a06ffb",
+        "mlxVlm": "0.8.3",
+        "responseFormat": "free generation with JSON requested",
+        "conditions": {
+          "spectrum": {
+            "correctOf24": 12,
+            "byTaskOf8": {
+              "late": 4,
+              "decays": 4,
+              "indirect": 4
+            },
+            "validRepliesOf8": 8,
+            "abstentions": 0,
+            "heldOutCorrectOf12": 6,
+            "inputTokens": 4592,
+            "outputTokens": 240
+          },
+          "evidence": {
+            "correctOf24": 12,
+            "byTaskOf8": {
+              "late": 4,
+              "decays": 4,
+              "indirect": 4
+            },
+            "validRepliesOf8": 8,
+            "abstentions": 0,
+            "heldOutCorrectOf12": 6,
+            "inputTokens": 6248,
+            "outputTokens": 240
+          },
+          "observations": {
+            "correctOf24": 21,
+            "byTaskOf8": {
+              "late": 8,
+              "decays": 6,
+              "indirect": 7
+            },
+            "validRepliesOf8": 8,
+            "abstentions": 0,
+            "heldOutCorrectOf12": 10,
+            "inputTokens": 9936,
+            "outputTokens": 240
+          }
+        }
+      },
+      {
+        "model": "mlx-community/Qwen3-VL-2B-Instruct-4bit@9c4f5209e57b31f4b9dfba735de3fb983739c9cc",
+        "weightsSha256": "4750d95a2162829e127a94e83ac350d498d02070aab216c4687da48804a06ffb",
+        "mlxVlm": "0.8.3",
+        "responseFormat": "constrained JSON",
+        "conditions": {
+          "spectrum": {
+            "correctOf24": 12,
+            "byTaskOf8": {
+              "late": 4,
+              "decays": 4,
+              "indirect": 4
+            },
+            "validRepliesOf8": 8,
+            "abstentions": 0,
+            "heldOutCorrectOf12": 6,
+            "inputTokens": 4592,
+            "outputTokens": 168
+          },
+          "evidence": {
+            "correctOf24": 11,
+            "byTaskOf8": {
+              "late": 5,
+              "decays": 3,
+              "indirect": 3
+            },
+            "validRepliesOf8": 8,
+            "abstentions": 0,
+            "heldOutCorrectOf12": 6,
+            "inputTokens": 6248,
+            "outputTokens": 168
+          },
+          "observations": {
+            "correctOf24": 17,
+            "byTaskOf8": {
+              "late": 8,
+              "decays": 5,
+              "indirect": 4
+            },
+            "validRepliesOf8": 8,
+            "abstentions": 0,
+            "heldOutCorrectOf12": 9,
+            "inputTokens": 9936,
+            "outputTokens": 168
+          }
+        }
+      },
+      {
+        "model": "mlx-community/gemma-3n-E2B-it-4bit@66e7276cfc589073b4f92ebed58c05301f990222",
+        "weightsSha256": "8d5af4ae73617d12496301ebad11226f9056c4b0d51dbb9ef9409234fb87d6fa",
+        "mlxVlm": "0.8.3",
+        "responseFormat": "free generation with JSON requested",
+        "conditions": {
+          "spectrum": {
+            "correctOf24": 0,
+            "byTaskOf8": {
+              "late": 0,
+              "decays": 0,
+              "indirect": 0
+            },
+            "validRepliesOf8": 0,
+            "abstentions": 0,
+            "heldOutCorrectOf12": 0,
+            "inputTokens": 3000,
+            "outputTokens": 800
+          },
+          "evidence": {
+            "correctOf24": 0,
+            "byTaskOf8": {
+              "late": 0,
+              "decays": 0,
+              "indirect": 0
+            },
+            "validRepliesOf8": 0,
+            "abstentions": 0,
+            "heldOutCorrectOf12": 0,
+            "inputTokens": 4668,
+            "outputTokens": 713
+          },
+          "observations": {
+            "correctOf24": 0,
+            "byTaskOf8": {
+              "late": 0,
+              "decays": 0,
+              "indirect": 0
+            },
+            "validRepliesOf8": 0,
+            "abstentions": 0,
+            "heldOutCorrectOf12": 0,
+            "inputTokens": 8592,
+            "outputTokens": 800
+          },
+          "audio": {
+            "correctOf24": 0,
+            "byTaskOf8": {
+              "late": 0,
+              "decays": 0,
+              "indirect": 0
+            },
+            "validRepliesOf8": 0,
+            "abstentions": 0,
+            "heldOutCorrectOf12": 0,
+            "inputTokens": 10392,
+            "outputTokens": 8
+          }
+        }
+      },
+      {
+        "model": "mlx-community/gemma-3n-E2B-it-4bit@66e7276cfc589073b4f92ebed58c05301f990222",
+        "weightsSha256": "8d5af4ae73617d12496301ebad11226f9056c4b0d51dbb9ef9409234fb87d6fa",
+        "mlxVlm": "0.8.3",
+        "responseFormat": "constrained JSON",
+        "conditions": {
+          "spectrum": {
+            "correctOf24": 12,
+            "byTaskOf8": {
+              "late": 4,
+              "decays": 4,
+              "indirect": 4
+            },
+            "validRepliesOf8": 8,
+            "abstentions": 0,
+            "heldOutCorrectOf12": 6,
+            "inputTokens": 3000,
+            "outputTokens": 160
+          },
+          "evidence": {
+            "correctOf24": 12,
+            "byTaskOf8": {
+              "late": 4,
+              "decays": 4,
+              "indirect": 4
+            },
+            "validRepliesOf8": 8,
+            "abstentions": 0,
+            "heldOutCorrectOf12": 6,
+            "inputTokens": 4668,
+            "outputTokens": 160
+          },
+          "observations": {
+            "correctOf24": 15,
+            "byTaskOf8": {
+              "late": 4,
+              "decays": 4,
+              "indirect": 7
+            },
+            "validRepliesOf8": 8,
+            "abstentions": 0,
+            "heldOutCorrectOf12": 8,
+            "inputTokens": 8592,
+            "outputTokens": 160
+          },
+          "audio": {
+            "correctOf24": 12,
+            "byTaskOf8": {
+              "late": 4,
+              "decays": 4,
+              "indirect": 4
+            },
+            "validRepliesOf8": 8,
+            "abstentions": 0,
+            "heldOutCorrectOf12": 6,
+            "inputTokens": 10392,
+            "outputTokens": 160
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,18 +1,22 @@
 //! Versioned control messages, intentionally separate from the block processor.
+use crate::assets::ImportedAsset;
 use crate::engine::{invalid, Engine};
+#[cfg(feature = "wav-export")]
+use oxitone_core::pcg32::{hash64, Hash64Part};
 use oxitone_core::{
-    pcg32::{hash64, Hash64Part},
     wire::{ProjectSnapshot, SampleFormat},
     Beat, OxitoneError,
 };
-use oxitone_render::{
-    midi::{export_midi, MidiExportOptions},
-    wav::{WavBitDepth, WavWriter},
-    ParameterEventInput,
-};
+#[cfg(feature = "midi-export")]
+use oxitone_render::midi::{export_midi, MidiExportOptions};
+#[cfg(feature = "wav-export")]
+use oxitone_render::wav::{WavBitDepth, WavWriter};
+use oxitone_render::ParameterEventInput;
 use serde::Deserialize;
 use serde_json::{json, Value};
+#[cfg(feature = "wav-export")]
 use std::io::Cursor;
+#[cfg(feature = "wav-export")]
 use std::path::Path;
 
 #[derive(Deserialize)]
@@ -55,8 +59,12 @@ enum Command {
         dither: Option<bool>,
     },
     ExportMidi {
+        #[cfg(feature = "midi-export")]
         #[serde(default)]
         options: MidiExportOptions,
+        #[cfg(not(feature = "midi-export"))]
+        #[serde(default)]
+        options: Value,
     },
     ResolveBeatDuration {
         snapshot: ProjectSnapshot,
@@ -86,11 +94,8 @@ impl Engine {
         match request.command {
             Command::Compile { snapshot } => self.compile(snapshot),
             Command::ImportSample { format } => {
-                let decoded = oxitone_samples::decode_bytes(bytes, format)?;
-                let info = json!({ "sha256": decoded.metadata.sha256, "format": format,
-                    "sampleRate": decoded.sample_rate, "channels": decoded.channels.len(),
-                    "frames": decoded.frames().to_string() });
-                self.assets.insert(decoded.metadata.sha256.clone(), decoded);
+                let (sha256, asset, info) = ImportedAsset::import(bytes, format)?;
+                self.assets.insert(sha256, asset);
                 Ok(info)
             }
             Command::State => self.state(),
@@ -148,20 +153,38 @@ impl Engine {
                 start_frame,
                 bit_depth,
                 dither,
-            } => self.wav(
-                frames,
-                frame(start_frame)?.unwrap_or(0),
-                bit_depth.unwrap_or(32),
-                dither.unwrap_or(true),
-            ),
+            } => {
+                #[cfg(feature = "wav-export")]
+                {
+                    self.wav(
+                        frames,
+                        frame(start_frame)?.unwrap_or(0),
+                        bit_depth.unwrap_or(32),
+                        dither.unwrap_or(true),
+                    )
+                }
+                #[cfg(not(feature = "wav-export"))]
+                {
+                    let _ = (frames, start_frame, bit_depth, dither);
+                    Err(invalid("WAV export is not enabled in this Wasm build"))
+                }
+            }
             Command::ExportMidi { options } => {
-                let snapshot = self
-                    .snapshot
-                    .as_ref()
-                    .ok_or_else(|| invalid("compile a project first"))?;
-                let exported = export_midi(snapshot, &options).map_err(|e| e.error)?;
-                self.binary = exported.bytes;
-                Ok(json!({ "bytes": self.binary.len(), "diagnostics": exported.diagnostics }))
+                #[cfg(feature = "midi-export")]
+                {
+                    let snapshot = self
+                        .snapshot
+                        .as_ref()
+                        .ok_or_else(|| invalid("compile a project first"))?;
+                    let exported = export_midi(snapshot, &options).map_err(|e| e.error)?;
+                    self.binary = exported.bytes;
+                    Ok(json!({ "bytes": self.binary.len(), "diagnostics": exported.diagnostics }))
+                }
+                #[cfg(not(feature = "midi-export"))]
+                {
+                    let _ = options;
+                    Err(invalid("MIDI export is not enabled in this Wasm build"))
+                }
             }
             Command::ResolveBeatDuration {
                 snapshot,
@@ -183,6 +206,7 @@ impl Engine {
         }
     }
 
+    #[cfg(feature = "wav-export")]
     fn wav(
         &mut self,
         frames: u32,

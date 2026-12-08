@@ -1,0 +1,7829 @@
+{
+  "lately-bass": {
+    "loop": "forward",
+    "files": {
+      "F#1.wav": {
+        "declip": true,
+        "normalizePeakDb": -1
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 0.9441
+      },
+      "1": {
+        "gain": 1.0593
+      },
+      "2": {
+        "gain": 0.9441
+      },
+      "3": {
+        "gain": 0.9441
+      },
+      "4": {
+        "gain": 0.9441
+      },
+      "5": {
+        "gain": 0.9441
+      },
+      "6": {
+        "gain": 0.9441
+      },
+      "7": {
+        "gain": 0.9441
+      },
+      "8": {
+        "gain": 0.9441
+      },
+      "9": {
+        "gain": 0.9441
+      },
+      "10": {
+        "gain": 0.9441
+      }
+    }
+  },
+  "jazz-bass": {
+    "files": {
+      "a4_ff_rr1.wav": {
+        "declip": true,
+        "normalizePeakDb": -1
+      },
+      "ab4_ff_rr1.wav": {
+        "declip": true,
+        "normalizePeakDb": -1
+      },
+      "b1_ff_rr1.wav": {
+        "declip": true,
+        "normalizePeakDb": -1
+      },
+      "b2_ff_rr1.wav": {
+        "declip": true,
+        "normalizePeakDb": -1
+      },
+      "d1_ff_rr1.wav": {
+        "normalizePeakDb": -1
+      },
+      "d3_ff_rr1.wav": {
+        "declip": true,
+        "normalizePeakDb": -1
+      },
+      "f2_ff_rr1.wav": {
+        "declip": true,
+        "normalizePeakDb": -1
+      },
+      "f4_ff_rr1.wav": {
+        "declip": true,
+        "normalizePeakDb": -1
+      }
+    },
+    "regions": {
+      "3": {
+        "gain": 1.2441
+      },
+      "19": {
+        "gain": 1.0593
+      },
+      "29": {
+        "gain": 0.9693
+      },
+      "34": {
+        "gain": 1.0593
+      },
+      "39": {
+        "gain": 0.9807
+      },
+      "44": {
+        "gain": 1.0593
+      },
+      "47": {
+        "gain": 1.0136
+      },
+      "52": {
+        "gain": 1.0211
+      },
+      "54": {
+        "gain": 1.0593
+      },
+      "59": {
+        "gain": 1.0593
+      },
+      "62": {
+        "gain": 0.8524
+      },
+      "63": {
+        "gain": 1.1027
+      },
+      "64": {
+        "gain": 1.1326
+      },
+      "67": {
+        "gain": 1.1207
+      },
+      "68": {
+        "gain": 1.2012
+      },
+      "78": {
+        "gain": 0.958
+      },
+      "79": {
+        "gain": 0.9771
+      },
+      "84": {
+        "gain": 1.0593
+      },
+      "88": {
+        "gain": 0.9378
+      },
+      "89": {
+        "gain": 1.0593
+      },
+      "94": {
+        "gain": 1.0593
+      }
+    }
+  },
+  "growl-bass": {
+    "files": {
+      "a2_ff_rr1.wav": {
+        "declip": true,
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "a3_f_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "a3_ff_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "a3_p_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "a4_ff_rr1.wav": {
+        "declip": true,
+        "normalizePeakDb": -1
+      },
+      "c3_ff_rr1.wav": {
+        "declip": true,
+        "normalizePeakDb": -1
+      },
+      "c4_ff_rr1.wav": {
+        "normalizePeakDb": -1
+      },
+      "c5_ff_rr1.wav": {
+        "declip": true,
+        "normalizePeakDb": -1
+      },
+      "db2_ff_rr1.wav": {
+        "declip": true,
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "e2_ff_rr1.wav": {
+        "declip": true,
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "eb3_ff_rr1.wav": {
+        "declip": true,
+        "normalizePeakDb": -1
+      },
+      "eb4_ff_rr1.wav": {
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "eb5_ff_rr1.wav": {
+        "declip": true,
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "gb2_ff_rr1.wav": {
+        "declip": true,
+        "normalizePeakDb": -1
+      },
+      "gb3_f_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "gb3_ff_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "gb4_ff_rr1.wav": {
+        "normalizePeakDb": -1
+      }
+    },
+    "regions": {
+      "2": {
+        "gain": 0.9804
+      },
+      "3": {
+        "gain": 1.065
+      },
+      "7": {
+        "gain": 1.0593
+      },
+      "11": {
+        "gain": 1.0593
+      },
+      "15": {
+        "gain": 1.0593
+      },
+      "19": {
+        "gain": 1.0593
+      },
+      "22": {
+        "gain": 0.9441
+      },
+      "23": {
+        "gain": 1.0593
+      },
+      "35": {
+        "gain": 1.0593
+      },
+      "39": {
+        "gain": 1.0593
+      },
+      "42": {
+        "gain": 1.0465
+      },
+      "43": {
+        "gain": 1.0593
+      },
+      "47": {
+        "gain": 1.0593
+      },
+      "49": {
+        "gain": 0.9387
+      },
+      "50": {
+        "gain": 0.8909
+      },
+      "51": {
+        "gain": 1.0593
+      },
+      "55": {
+        "gain": 1.0679
+      }
+    }
+  },
+  "electric-upright-bass": {
+    "files": {
+      "A1_1_f.wav": {
+        "fadeInFrames": 22
+      },
+      "C2_1_f.wav": {
+        "fadeInFrames": 22
+      },
+      "C2_1_mf.wav": {
+        "fadeInFrames": 22
+      },
+      "C3_1_mf.wav": {
+        "fadeInFrames": 22
+      },
+      "Gb0_1_f.wav": {
+        "fadeInFrames": 22
+      },
+      "Gb1_1_f.wav": {
+        "fadeInFrames": 22
+      },
+      "Gb2_1_f.wav": {
+        "fadeInFrames": 22
+      }
+    },
+    "regions": {
+      "18": {
+        "gain": 1.1856
+      },
+      "22": {
+        "gain": 1.4085
+      },
+      "28": {
+        "gain": 1.282
+      },
+      "29": {
+        "gain": 1.2843
+      },
+      "34": {
+        "gain": 0.79
+      }
+    }
+  },
+  "finger-electric-bass": {
+    "files": {
+      "A.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "A#.flac": {
+        "declip": true,
+        "normalizePeakDb": -1
+      },
+      "B.flac": {
+        "declip": true,
+        "normalizePeakDb": -1
+      },
+      "C.flac": {
+        "declip": true,
+        "normalizePeakDb": -1
+      },
+      "C#.flac": {
+        "declip": true,
+        "normalizePeakDb": -1
+      },
+      "D.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "D#.flac": {
+        "declip": true,
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "E.flac": {
+        "removeDc": true,
+        "declip": true,
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "F.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "F#.flac": {
+        "declip": true,
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "G.flac": {
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "G#.flac": {
+        "normalizePeakDb": -1
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 1.0593
+      },
+      "1": {
+        "gain": 1.0593
+      },
+      "2": {
+        "gain": 1.0593
+      },
+      "3": {
+        "gain": 1.0593
+      },
+      "4": {
+        "gain": 1.0593
+      },
+      "5": {
+        "gain": 1.0593
+      },
+      "6": {
+        "gain": 1.0593
+      },
+      "7": {
+        "gain": 1.0593
+      },
+      "8": {
+        "gain": 1.0593
+      },
+      "9": {
+        "gain": 1.0593
+      },
+      "10": {
+        "gain": 1.0592
+      },
+      "11": {
+        "gain": 1.0593
+      }
+    }
+  },
+  "picked-electric-bass": {
+    "files": {
+      "A.flac": {
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "A#.flac": {
+        "normalizePeakDb": -1
+      },
+      "B.flac": {
+        "normalizePeakDb": -1
+      },
+      "C.flac": {
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "C#.flac": {
+        "normalizePeakDb": -1
+      },
+      "D.flac": {
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "D#.flac": {
+        "normalizePeakDb": -1
+      },
+      "E.flac": {
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "E2.flac": {
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "F.flac": {
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "F#.flac": {
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "G.flac": {
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "G#.flac": {
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 1.0593
+      },
+      "1": {
+        "gain": 1.0593
+      },
+      "2": {
+        "gain": 1.0593
+      },
+      "3": {
+        "gain": 1.0593
+      },
+      "4": {
+        "gain": 1.0593
+      },
+      "5": {
+        "gain": 1.0593
+      },
+      "6": {
+        "gain": 1.0593
+      },
+      "7": {
+        "gain": 1.0593
+      },
+      "8": {
+        "gain": 1.0593
+      },
+      "9": {
+        "gain": 1.0593
+      },
+      "10": {
+        "gain": 1.0593
+      },
+      "11": {
+        "gain": 1.0593
+      },
+      "12": {
+        "gain": 1.0593
+      }
+    }
+  },
+  "contrabass-sustain": {
+    "files": {
+      "BKCtbss_SusVib_C#2_v3_rr1.wav": {
+        "normalizePeakDb": -12.82
+      },
+      "BKCtbss_SusVib_E1_v1_rr1.wav": {
+        "startFrame": "322"
+      },
+      "BKCtbss_SusVib_E2_v3_rr1.wav": {
+        "normalizePeakDb": -13.22
+      },
+      "BKCtbss_SusVib_F#1_v1_rr1.wav": {
+        "startFrame": "311"
+      },
+      "BKCtbss_SusVib_F#1_v3_rr1.wav": {
+        "normalizePeakDb": -14.7
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 0.5159
+      },
+      "1": {
+        "gain": 0.461
+      },
+      "3": {
+        "gain": 1.6647
+      },
+      "4": {
+        "gain": 0.6489
+      },
+      "5": {
+        "gain": 1.5411
+      },
+      "6": {
+        "gain": 2.748
+      },
+      "7": {
+        "gain": 1.2874
+      },
+      "8": {
+        "gain": 1.7901
+      },
+      "9": {
+        "gain": 1.8247
+      },
+      "10": {
+        "gain": 0.6007
+      },
+      "12": {
+        "gain": 2.0038
+      },
+      "14": {
+        "gain": 1.5652
+      },
+      "15": {
+        "gain": 1.8624
+      },
+      "16": {
+        "gain": 2.3496
+      },
+      "18": {
+        "gain": 2.1753
+      },
+      "19": {
+        "gain": 3.4058
+      },
+      "20": {
+        "gain": 2.0202
+      },
+      "21": {
+        "gain": 3.8
+      },
+      "22": {
+        "gain": 2.3515
+      },
+      "23": {
+        "gain": 1.1638
+      },
+      "24": {
+        "gain": 2.9655
+      },
+      "25": {
+        "gain": 3.6748
+      }
+    }
+  },
+  "contrabass-pizzicato": {
+    "files": {
+      "BKCtbss_Pizz_E0_v1_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "BKCtbss_Pizz_F#0_v1_rr1.wav": {
+        "startFrame": "448",
+        "fadeInFrames": 22
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 0.7534,
+        "tuneCents": 9.6
+      },
+      "1": {
+        "gain": 0.6587,
+        "tuneCents": -44.6
+      },
+      "2": {
+        "tuneCents": 12.7
+      },
+      "3": {
+        "gain": 1.5181
+      },
+      "4": {
+        "gain": 0.4166,
+        "tuneCents": 13.8
+      },
+      "5": {
+        "gain": 1.5897,
+        "tuneCents": -6
+      },
+      "7": {
+        "gain": 0.9223,
+        "tuneCents": 12.5
+      },
+      "8": {
+        "gain": 1.6451
+      },
+      "10": {
+        "gain": 2.0783,
+        "tuneCents": 12.5
+      },
+      "11": {
+        "gain": 0.629,
+        "tuneCents": 35.5
+      },
+      "13": {
+        "gain": 0.9834
+      },
+      "14": {
+        "gain": 3.1913,
+        "tuneCents": 10.1
+      },
+      "15": {
+        "gain": 3.8,
+        "tuneCents": 28.1
+      },
+      "16": {
+        "gain": 2.7271,
+        "tuneCents": 8
+      },
+      "17": {
+        "gain": 3.8,
+        "tuneCents": 10.9
+      },
+      "18": {
+        "gain": 3.4917
+      },
+      "19": {
+        "gain": 3.8,
+        "tuneCents": 12.5
+      }
+    }
+  },
+  "concert-hall-grand": {
+    "files": {
+      "Headroom_Decca_L1_054.flac": {
+        "normalizePeakDb": -18.94
+      },
+      "Headroom_Decca_L1_060.flac": {
+        "normalizePeakDb": -17.42
+      },
+      "Headroom_Decca_L1_072.flac": {
+        "normalizePeakDb": -15.46
+      },
+      "Headroom_Decca_L1_084.flac": {
+        "normalizePeakDb": -19.82
+      },
+      "Headroom_Decca_L1_087.flac": {
+        "normalizePeakDb": -22.37
+      },
+      "Headroom_Decca_L1_105.flac": {
+        "normalizePeakDb": -24.11
+      },
+      "Headroom_Decca_L1_108.flac": {
+        "startFrame": "279",
+        "normalizePeakDb": -22.95
+      },
+      "Headroom_Decca_L2_027.flac": {
+        "startFrame": "318"
+      },
+      "Headroom_Decca_L2_060.flac": {
+        "normalizePeakDb": -10.41
+      },
+      "Headroom_Decca_L2_096.flac": {
+        "normalizePeakDb": -15.12
+      },
+      "Headroom_Decca_L3_060.flac": {
+        "normalizePeakDb": -9.66
+      },
+      "Headroom_Decca_L3_087.flac": {
+        "startFrame": "242"
+      },
+      "Headroom_Decca_L5_057.flac": {
+        "startFrame": "450"
+      }
+    },
+    "regions": {
+      "10": {
+        "gain": 2.473
+      },
+      "11": {
+        "gain": 2
+      },
+      "13": {
+        "gain": 2
+      },
+      "15": {
+        "gain": 1.4913
+      },
+      "17": {
+        "gain": 2
+      },
+      "21": {
+        "gain": 2
+      },
+      "22": {
+        "gain": 2
+      },
+      "28": {
+        "gain": 2
+      },
+      "29": {
+        "gain": 2
+      },
+      "43": {
+        "gain": 2
+      },
+      "45": {
+        "gain": 1.3757
+      },
+      "47": {
+        "gain": 3.1586
+      },
+      "55": {
+        "gain": 2
+      },
+      "57": {
+        "gain": 3.7776
+      },
+      "58": {
+        "gain": 2.9046
+      },
+      "59": {
+        "gain": 3.2506
+      },
+      "66": {
+        "gain": 2.2555
+      },
+      "73": {
+        "gain": 2
+      },
+      "75": {
+        "gain": 1.1279
+      },
+      "77": {
+        "gain": 2.9453
+      },
+      "79": {
+        "gain": 1.9974
+      },
+      "80": {
+        "gain": 1.8432
+      },
+      "81": {
+        "gain": 1.928
+      },
+      "84": {
+        "gain": 2.1518
+      },
+      "88": {
+        "gain": 3.254
+      },
+      "89": {
+        "gain": 2.6152
+      },
+      "99": {
+        "gain": 1.8231
+      },
+      "103": {
+        "gain": 2.3434
+      },
+      "105": {
+        "gain": 0.8
+      },
+      "106": {
+        "gain": 1.8446
+      },
+      "107": {
+        "gain": 2.0398
+      },
+      "108": {
+        "gain": 1.2827
+      },
+      "109": {
+        "gain": 1.5276
+      },
+      "113": {
+        "gain": 1.5135
+      },
+      "115": {
+        "gain": 1.5505
+      },
+      "116": {
+        "gain": 1.4742
+      },
+      "118": {
+        "gain": 2.0622
+      },
+      "119": {
+        "gain": 1.5043
+      },
+      "120": {
+        "gain": 1.8752
+      },
+      "121": {
+        "gain": 1.7717
+      },
+      "122": {
+        "gain": 1.7345
+      },
+      "123": {
+        "gain": 1.6434
+      },
+      "124": {
+        "gain": 1.387
+      },
+      "125": {
+        "gain": 1.6478
+      },
+      "126": {
+        "gain": 1.542
+      },
+      "127": {
+        "gain": 1.7031
+      },
+      "128": {
+        "gain": 1.783
+      },
+      "129": {
+        "gain": 1.4442
+      },
+      "130": {
+        "gain": 1.4276
+      },
+      "131": {
+        "gain": 1.4753
+      },
+      "132": {
+        "gain": 1.7489
+      },
+      "133": {
+        "gain": 2.1554
+      },
+      "134": {
+        "gain": 1.6726
+      },
+      "135": {
+        "gain": 0.7223
+      },
+      "136": {
+        "gain": 1.631
+      },
+      "137": {
+        "gain": 1.6129
+      },
+      "143": {
+        "gain": 1.7686
+      },
+      "145": {
+        "gain": 1.785
+      },
+      "148": {
+        "gain": 1.3416
+      }
+    }
+  },
+  "cp80-electric-grand": {
+    "files": {
+      "027-D#1-F.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "027-D#1-FF.flac": {
+        "fadeOutFrames": 882,
+        "normalizePeakDb": -1
+      },
+      "027-D#1-MP.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "027-D#1-PP.flac": {
+        "fadeOutFrames": 6615
+      },
+      "034-A#1-MP.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "034-A#1-PP.flac": {
+        "fadeInFrames": 22,
+        "fadeOutFrames": 3528
+      },
+      "035-B1-F.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "035-B1-FF.flac": {
+        "fadeInFrames": 22,
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "042-F#2-F.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "042-F#2-FF.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "042-F#2-MP.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "042-F#2-PP.flac": {
+        "fadeOutFrames": 3528
+      },
+      "046-A#2-F.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "046-A#2-FF.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "046-A#2-MP.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "050-D3-F.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "050-D3-FF.flac": {
+        "normalizePeakDb": -1
+      },
+      "050-D3-MP.flac": {
+        "fadeInFrames": 22,
+        "fadeOutFrames": 3528
+      },
+      "050-D3-PP.flac": {
+        "fadeOutFrames": 3528
+      },
+      "053-F3-FF.flac": {
+        "normalizePeakDb": -1
+      },
+      "057-A3-F.flac": {
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "057-A3-FF.flac": {
+        "normalizePeakDb": -1
+      },
+      "057-A3-MP.flac": {
+        "declip": true,
+        "fadeInFrames": 22,
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "057-A3-PP.flac": {
+        "fadeInFrames": 22,
+        "fadeOutFrames": 3528
+      },
+      "060-C4-FF.flac": {
+        "normalizePeakDb": -1
+      },
+      "060-C4-MP.flac": {
+        "declip": true,
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "063-D#4-F.flac": {
+        "fadeInFrames": 22,
+        "fadeOutFrames": 3528
+      },
+      "063-D#4-FF.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "063-D#4-MP.flac": {
+        "fadeInFrames": 22,
+        "fadeOutFrames": 3528
+      },
+      "063-D#4-PP.flac": {
+        "fadeInFrames": 22,
+        "fadeOutFrames": 3528
+      },
+      "065-F4-F.flac": {
+        "fadeInFrames": 22,
+        "fadeOutFrames": 3528
+      },
+      "065-F4-FF.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "065-F4-MP.flac": {
+        "fadeInFrames": 22
+      },
+      "065-F4-PP.flac": {
+        "fadeInFrames": 22,
+        "fadeOutFrames": 3528
+      },
+      "068-G#4-F.flac": {
+        "fadeInFrames": 22,
+        "fadeOutFrames": 3528
+      },
+      "068-G#4-FF.flac": {
+        "normalizePeakDb": -1
+      },
+      "068-G#4-MP.flac": {
+        "fadeInFrames": 22,
+        "fadeOutFrames": 3528
+      },
+      "068-G#4-PP.flac": {
+        "fadeInFrames": 22,
+        "fadeOutFrames": 3528
+      },
+      "072-C5-F.flac": {
+        "fadeInFrames": 22
+      },
+      "072-C5-FF.flac": {
+        "normalizePeakDb": -1
+      },
+      "072-C5-PP.flac": {
+        "fadeInFrames": 22
+      },
+      "076-E5-F.flac": {
+        "fadeInFrames": 22
+      },
+      "076-E5-FF.flac": {
+        "normalizePeakDb": -1
+      },
+      "076-E5-MP.flac": {
+        "fadeInFrames": 22
+      },
+      "080-G#5-F.flac": {
+        "fadeInFrames": 22
+      },
+      "080-G#5-FF.flac": {
+        "normalizePeakDb": -1
+      },
+      "080-G#5-MP.flac": {
+        "fadeInFrames": 22
+      },
+      "080-G#5-PP.flac": {
+        "fadeInFrames": 22
+      },
+      "082-A#5-F.flac": {
+        "fadeInFrames": 22
+      },
+      "082-A#5-FF.flac": {
+        "normalizePeakDb": -1
+      },
+      "082-A#5-MP.flac": {
+        "fadeInFrames": 22
+      },
+      "085-C#6-F.flac": {
+        "fadeInFrames": 22
+      },
+      "085-C#6-FF.flac": {
+        "normalizePeakDb": -1
+      },
+      "085-C#6-MP.flac": {
+        "fadeInFrames": 22
+      },
+      "085-C#6-PP.flac": {
+        "fadeInFrames": 22
+      },
+      "088-E6-F.flac": {
+        "fadeInFrames": 22
+      },
+      "088-E6-FF.flac": {
+        "normalizePeakDb": -1
+      },
+      "088-E6-MP.flac": {
+        "fadeInFrames": 22
+      },
+      "091-G6-F.flac": {
+        "fadeInFrames": 22
+      },
+      "091-G6-FF.flac": {
+        "normalizePeakDb": -1
+      },
+      "091-G6-MP.flac": {
+        "fadeInFrames": 22
+      },
+      "091-G6-PP.flac": {
+        "fadeInFrames": 22
+      },
+      "095-B6-F.flac": {
+        "fadeInFrames": 22
+      },
+      "095-B6-FF.flac": {
+        "normalizePeakDb": -1
+      },
+      "095-B6-MP.flac": {
+        "fadeInFrames": 22
+      },
+      "097-C#7-F.flac": {
+        "fadeInFrames": 22
+      },
+      "097-C#7-FF.flac": {
+        "normalizePeakDb": -1
+      },
+      "097-C#7-MP.flac": {
+        "fadeInFrames": 22
+      },
+      "097-C#7-PP.flac": {
+        "fadeInFrames": 22
+      },
+      "102-F#7-F.flac": {
+        "fadeInFrames": 22
+      },
+      "102-F#7-FF.flac": {
+        "normalizePeakDb": -1
+      },
+      "102-F#7-MP.flac": {
+        "fadeInFrames": 22
+      },
+      "102-F#7-PP.flac": {
+        "fadeInFrames": 22
+      },
+      "107-B7-F.flac": {
+        "fadeInFrames": 22
+      },
+      "107-B7-FF.flac": {
+        "normalizePeakDb": -1
+      },
+      "107-B7-MP.flac": {
+        "fadeInFrames": 22
+      },
+      "107-B7-PP.flac": {
+        "fadeInFrames": 22
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 0.6381
+      },
+      "14": {
+        "gain": 0.5371
+      },
+      "15": {
+        "gain": 0.7584
+      },
+      "16": {
+        "gain": 0.7863
+      },
+      "17": {
+        "gain": 0.7882
+      },
+      "18": {
+        "gain": 0.7009
+      },
+      "20": {
+        "gain": 0.5521
+      },
+      "21": {
+        "gain": 0.5623
+      },
+      "22": {
+        "gain": 0.5623
+      },
+      "28": {
+        "gain": 0.6456
+      },
+      "29": {
+        "gain": 0.6749
+      },
+      "30": {
+        "gain": 0.7272
+      },
+      "31": {
+        "gain": 0.7397
+      },
+      "32": {
+        "gain": 0.5643
+      },
+      "33": {
+        "gain": 0.6553
+      },
+      "34": {
+        "gain": 0.7244
+      },
+      "35": {
+        "gain": 0.6199
+      },
+      "37": {
+        "gain": 0.8712
+      },
+      "38": {
+        "gain": 0.7863
+      },
+      "39": {
+        "gain": 0.7863
+      },
+      "40": {
+        "gain": 0.8423
+      },
+      "41": {
+        "gain": 0.7604
+      },
+      "42": {
+        "gain": 0.6699
+      },
+      "43": {
+        "gain": 0.6171
+      },
+      "44": {
+        "gain": 0.6296
+      },
+      "45": {
+        "gain": 0.6542
+      },
+      "46": {
+        "gain": 0.6485
+      },
+      "47": {
+        "gain": 0.6803
+      },
+      "48": {
+        "gain": 0.6407
+      },
+      "49": {
+        "gain": 0.7081
+      },
+      "50": {
+        "gain": 0.7893
+      },
+      "51": {
+        "gain": 0.7905
+      },
+      "52": {
+        "gain": 0.8438
+      },
+      "53": {
+        "gain": 0.8491
+      },
+      "54": {
+        "gain": 0.7166
+      },
+      "55": {
+        "gain": 0.6896
+      },
+      "56": {
+        "gain": 0.7574
+      },
+      "57": {
+        "gain": 0.5731
+      },
+      "58": {
+        "gain": 0.5807
+      },
+      "59": {
+        "gain": 1
+      },
+      "60": {
+        "gain": 0.933
+      },
+      "61": {
+        "gain": 0.8389
+      },
+      "62": {
+        "gain": 1
+      },
+      "63": {
+        "gain": 0.8737
+      },
+      "64": {
+        "gain": 1
+      },
+      "65": {
+        "gain": 0.7058
+      },
+      "66": {
+        "gain": 0.7987
+      },
+      "67": {
+        "gain": 0.9062
+      },
+      "68": {
+        "gain": 0.8919
+      },
+      "69": {
+        "gain": 0.8953
+      },
+      "70": {
+        "gain": 0.8545
+      },
+      "71": {
+        "gain": 0.9391
+      },
+      "72": {
+        "gain": 1
+      },
+      "73": {
+        "gain": 1
+      },
+      "74": {
+        "gain": 1
+      },
+      "75": {
+        "gain": 0.9317
+      },
+      "76": {
+        "gain": 0.8128
+      },
+      "77": {
+        "gain": 0.8431
+      },
+      "78": {
+        "gain": 0.7535
+      },
+      "79": {
+        "gain": 0.5413
+      },
+      "80": {
+        "gain": 0.7
+      }
+    }
+  },
+  "studio-jazz-kit": {
+    "files": {
+      "oh_hh_pedal_vl1_rr1.flac": {
+        "startFrame": "1250"
+      },
+      "oh_hh_pedal_vl2_rr1.flac": {
+        "startFrame": "2029"
+      },
+      "oh_hh_pedal_vl3_rr1.flac": {
+        "startFrame": "993"
+      },
+      "oh_kick_snoff_vl2_rr1.flac": {
+        "startFrame": "241"
+      },
+      "oh_kick_snoff_vl4_rr1.flac": {
+        "startFrame": "254"
+      },
+      "oh_snare_center_vl11.flac": {
+        "startFrame": "255"
+      },
+      "oh_snare_center_vl16.flac": {
+        "startFrame": "273"
+      },
+      "oh_snare_center_vl7.flac": {
+        "startFrame": "267"
+      }
+    }
+  },
+  "lofi-acoustic-kit": {
+    "files": {
+      "lofi_crash_crash_vl1_rr1.flac": {
+        "startFrame": "296"
+      },
+      "lofi_crash_crash_vl3_rr1.flac": {
+        "startFrame": "272"
+      },
+      "lofi_flatride_ride_vl2_rr1.flac": {
+        "startFrame": "255"
+      },
+      "lofi_hh_closed_vl1_rr1.flac": {
+        "startFrame": "341"
+      },
+      "lofi_hh_closed_vl2_rr1.flac": {
+        "startFrame": "309"
+      },
+      "lofi_hh_closed_vl3_rr1.flac": {
+        "startFrame": "297"
+      },
+      "lofi_hh_closed_vl4_rr1.flac": {
+        "startFrame": "251"
+      },
+      "lofi_hh_open_vl1_rr1.flac": {
+        "startFrame": "298"
+      },
+      "lofi_hh_open_vl2_rr1.flac": {
+        "startFrame": "306"
+      },
+      "lofi_hh_open_vl4_rr1.flac": {
+        "startFrame": "257"
+      },
+      "lofi_hh_pedal_vl1_rr1.flac": {
+        "startFrame": "1959"
+      },
+      "lofi_hh_pedal_vl3_rr1.flac": {
+        "startFrame": "1125"
+      },
+      "lofi_htom_center_vl12.flac": {
+        "startFrame": "307"
+      },
+      "lofi_htom_center_vl5.flac": {
+        "startFrame": "310"
+      },
+      "lofi_kick_snoff_vl2_rr1.flac": {
+        "startFrame": "316"
+      },
+      "lofi_kick_snoff_vl4_rr1.flac": {
+        "startFrame": "323"
+      },
+      "lofi_kick_snon_vl1_rr1.flac": {
+        "startFrame": "468"
+      },
+      "lofi_kick_snon_vl2_rr1.flac": {
+        "startFrame": "270"
+      },
+      "lofi_ltom_center_vl12.flac": {
+        "startFrame": "308"
+      },
+      "lofi_ltom_center_vl5.flac": {
+        "startFrame": "353"
+      },
+      "lofi_ride_ride_vl1_rr1.flac": {
+        "startFrame": "245"
+      },
+      "lofi_snare_center_vl12.flac": {
+        "startFrame": "390"
+      },
+      "lofi_snare_center_vl16.flac": {
+        "startFrame": "406"
+      },
+      "lofi_snare_center_vl3.flac": {
+        "startFrame": "360"
+      },
+      "lofi_snare_center_vl8.flac": {
+        "startFrame": "359"
+      },
+      "lofi_snare_crossstick_vl2.flac": {
+        "startFrame": "369"
+      },
+      "lofi_snare_crossstick_vl5.flac": {
+        "startFrame": "358"
+      },
+      "lofi_snare_rimshot_vl3.flac": {
+        "startFrame": "326"
+      },
+      "lofi_snare_rimshot_vl7.flac": {
+        "startFrame": "292"
+      }
+    }
+  },
+  "vintage-rock-kit": {
+    "files": {
+      "k_nodamp_vl3_rr1.flac": {
+        "fadeInFrames": 22
+      },
+      "t22_vl5_rr1.flac": {
+        "fadeInFrames": 22
+      },
+      "t22_vl7_rr1.flac": {
+        "fadeInFrames": 22
+      }
+    },
+    "regions": {
+      "5": {
+        "gain": 0.9663
+      },
+      "26": {
+        "gain": 0.9804
+      }
+    }
+  },
+  "brush-indie-kit": {
+    "files": {
+      "hh_foot_vl7_rr1.wav": {
+        "removeDc": true
+      },
+      "snare_dig_vl10_rr1_top.wav": {
+        "declip": true,
+        "normalizePeakDb": -1
+      }
+    },
+    "regions": {
+      "13": {
+        "gain": 1.0593
+      },
+      "30": {
+        "gain": 1.0019
+      }
+    }
+  },
+  "synth-electro-kit": {
+    "files": {
+      "Clap01.flac": {
+        "normalizePeakDb": -1
+      },
+      "Claves01.flac": {
+        "normalizePeakDb": -1
+      },
+      "ClosedHiHat02-01.flac": {
+        "normalizePeakDb": -1
+      },
+      "Cymbal01-01.flac": {
+        "normalizePeakDb": -1
+      },
+      "Cymbal01-02.flac": {
+        "normalizePeakDb": -1
+      },
+      "Cymbal02.flac": {
+        "normalizePeakDb": -1.1
+      },
+      "HighTom02-01.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "HighTom02-02.flac": {
+        "normalizePeakDb": -1
+      },
+      "Kick04.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "Kick06.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "LowTom02-01.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "LowTom02-02.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "MidTom02-01.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "MidTom02-02.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "OpenHiHat02-01.flac": {
+        "normalizePeakDb": -1
+      },
+      "Shaker04.flac": {
+        "normalizePeakDb": -1
+      },
+      "ShakerLong01.flac": {
+        "normalizePeakDb": -1
+      },
+      "Snare09.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "Snare14.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 1.0562
+      },
+      "1": {
+        "gain": 1.0562
+      },
+      "2": {
+        "gain": 0.8389
+      },
+      "3": {
+        "gain": 1.0561
+      },
+      "4": {
+        "gain": 1.0562
+      },
+      "5": {
+        "gain": 1.0562
+      },
+      "6": {
+        "gain": 1.0562
+      },
+      "7": {
+        "gain": 1.0562
+      },
+      "8": {
+        "gain": 1.0562
+      },
+      "9": {
+        "gain": 1.0562
+      },
+      "10": {
+        "gain": 1.0562
+      },
+      "11": {
+        "gain": 1.0562
+      },
+      "12": {
+        "gain": 0.9413
+      },
+      "13": {
+        "gain": 1.0561
+      },
+      "14": {
+        "gain": 0.8389
+      },
+      "15": {
+        "gain": 1.0562
+      },
+      "16": {
+        "gain": 0.7563
+      },
+      "17": {
+        "gain": 1.0562
+      },
+      "18": {
+        "gain": 0.4718
+      },
+      "19": {
+        "gain": 0.6664
+      }
+    }
+  },
+  "world-percussion-kit": {
+    "files": {
+      "Bongos_1_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "Bongos_2_08.flac": {
+        "normalizePeakDb": -1
+      },
+      "CajonFlamenco_101.flac": {
+        "normalizePeakDb": -1
+      },
+      "CajonFlamenco_104.flac": {
+        "normalizePeakDb": -1
+      },
+      "CajonFlamenco_106.flac": {
+        "normalizePeakDb": -1
+      },
+      "CajonFlamenco_203.flac": {
+        "normalizePeakDb": -1
+      },
+      "Castanets_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "Claves_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "Claves_02.flac": {
+        "normalizePeakDb": -1
+      },
+      "Darbuka_doom_01_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "Darbuka_pa_03_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "Darbuka_tak_02_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "EggShaker_fast_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "EggShaker_fast_04.flac": {
+        "normalizePeakDb": -1.04
+      },
+      "HandClap_01_02.flac": {
+        "normalizePeakDb": -1
+      },
+      "HandClap_01_06.flac": {
+        "normalizePeakDb": -1
+      },
+      "HighConga_v3_01_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "LowConga_v4_01_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "Maracas_01_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "Maracas_02_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "MutedConga_High_v2_01_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "Tambourine_01_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "Tambourine_05.flac": {
+        "normalizePeakDb": -1.18
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 1.0079
+      },
+      "1": {
+        "gain": 1.0079
+      },
+      "2": {
+        "gain": 1.0137
+      },
+      "3": {
+        "gain": 1.0079
+      },
+      "4": {
+        "gain": 1.008
+      },
+      "5": {
+        "gain": 1.008
+      },
+      "6": {
+        "gain": 1.0079
+      },
+      "7": {
+        "gain": 1.0137
+      },
+      "8": {
+        "gain": 1.0079
+      },
+      "9": {
+        "gain": 0.998
+      },
+      "10": {
+        "gain": 1.0137
+      },
+      "11": {
+        "gain": 1.035
+      },
+      "12": {
+        "gain": 1.0137
+      },
+      "13": {
+        "gain": 1.0137
+      },
+      "14": {
+        "gain": 1.0137
+      },
+      "15": {
+        "gain": 1.0079
+      },
+      "16": {
+        "gain": 1.0079
+      },
+      "17": {
+        "gain": 1.0137
+      },
+      "18": {
+        "gain": 1.0137
+      },
+      "19": {
+        "gain": 1.0137
+      },
+      "20": {
+        "gain": 1.0137
+      },
+      "21": {
+        "gain": 1.0137
+      },
+      "22": {
+        "gain": 1.0137
+      }
+    }
+  },
+  "modern-edm-kit": {
+    "files": {
+      "10_bd_switchangel.wav": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "10_ht_mot4i.wav": {
+        "fadeInFrames": 22
+      },
+      "10_lt_mot4i.wav": {
+        "fadeInFrames": 22
+      },
+      "10_misc_switchangel_ludens.wav": {
+        "fadeInFrames": 22
+      },
+      "10_mt_mot4i.wav": {
+        "fadeInFrames": 22
+      },
+      "10_perc_switchangel.wav": {
+        "fadeInFrames": 22
+      },
+      "10_rim_switchangel.wav": {
+        "normalizePeakDb": -1
+      },
+      "10_sd_switchangel-bounce-2.wav": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "11_cp_mot4i.wav": {
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "11_cr_mot4i.wav": {
+        "fadeInFrames": 22
+      },
+      "11_hh_mot4i.wav": {
+        "fadeInFrames": 22
+      },
+      "11_misc_switchangel_ludens.wav": {
+        "removeDc": true,
+        "fadeInFrames": 22
+      },
+      "11_oh_switchangel.wav": {
+        "fadeInFrames": 22
+      },
+      "11_sd_switchangel_3.wav": {
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "12_hh_switchangel.wav": {
+        "fadeInFrames": 22
+      },
+      "12_misc_switchangel_ludens.wav": {
+        "fadeInFrames": 22
+      },
+      "13_bd_mot4i.wav": {
+        "removeDc": true,
+        "fadeInFrames": 22
+      },
+      "13_misc_switchangel_ludens.wav": {
+        "fadeInFrames": 22
+      },
+      "13_sd_switchangel_2.wav": {
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "14_misc_switchangel_ludens.wav": {
+        "removeDc": true
+      },
+      "15_bd_switchangel.wav": {
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "17_bd_switchangel.wav": {
+        "declip": true,
+        "normalizePeakDb": -1
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 1.1097
+      },
+      "1": {
+        "gain": 1.0593
+      },
+      "2": {
+        "gain": 0.956
+      },
+      "3": {
+        "gain": 1.0593
+      },
+      "4": {
+        "gain": 1.0593
+      },
+      "5": {
+        "gain": 1.0583
+      },
+      "6": {
+        "gain": 1.0593
+      },
+      "7": {
+        "gain": 1.0593
+      },
+      "9": {
+        "gain": 1.0593
+      },
+      "20": {
+        "gain": 1.6552
+      },
+      "27": {
+        "gain": 0.9997
+      },
+      "30": {
+        "gain": 1.0021
+      }
+    }
+  },
+  "modern-rock-kit": {
+    "files": {
+      "-OH_D3_20_one-1KRF.flac": {
+        "fadeInFrames": 22
+      },
+      "-OH_D3_20_one-6XRU.flac": {
+        "fadeInFrames": 22
+      },
+      "-OH_D3_20_one-SCPM.flac": {
+        "fadeInFrames": 22
+      },
+      "-OH_D3_30_one-AATE.flac": {
+        "fadeInFrames": 22
+      },
+      "-OH_D3_30_one-E1OL.flac": {
+        "fadeInFrames": 22
+      },
+      "-OH_D3_30_one-G8NW.flac": {
+        "fadeInFrames": 22
+      },
+      "-OH_D3_30_one-ZWA5.flac": {
+        "fadeInFrames": 22
+      },
+      "OH_D3_10_one-6447.flac": {
+        "fadeInFrames": 22
+      },
+      "OH_D3_10_one-KI3W.flac": {
+        "fadeInFrames": 22
+      },
+      "OH_D3_10_one-KXMA.flac": {
+        "fadeInFrames": 22
+      },
+      "OH_D3_20_one-8T96.flac": {
+        "fadeInFrames": 22
+      },
+      "OH_D3_30_one-2TAZ.flac": {
+        "fadeInFrames": 22
+      },
+      "OH_D3_30_one-BN9R.flac": {
+        "fadeInFrames": 22
+      },
+      "OH_D3_30_one-W5TF.flac": {
+        "fadeInFrames": 22
+      },
+      "OH_E2_10_one-TCLW.flac": {
+        "fadeInFrames": 22
+      },
+      "OH_E3_10_one-DJ89.flac": {
+        "fadeInFrames": 22
+      },
+      "TopOne_Black_D2_50_one-94P3.flac": {
+        "normalizePeakDb": -1
+      }
+    },
+    "regions": {
+      "6": {
+        "gain": 0.5624
+      },
+      "42": {
+        "gain": 1.165
+      }
+    }
+  },
+  "fm-electric-piano": {
+    "files": {
+      "C2v100.flac": {
+        "normalizePeakDb": -1
+      },
+      "C2v60.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "C2v80.flac": {
+        "normalizePeakDb": -1
+      },
+      "C3v60.flac": {
+        "normalizePeakDb": -1
+      },
+      "C3v80.flac": {
+        "normalizePeakDb": -1
+      },
+      "C4v100.flac": {
+        "normalizePeakDb": -1
+      },
+      "C4v60.flac": {
+        "normalizePeakDb": -1
+      },
+      "C4v80.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "C5v100.flac": {
+        "normalizePeakDb": -1
+      },
+      "C5v60.flac": {
+        "normalizePeakDb": -1
+      },
+      "C5v80.flac": {
+        "normalizePeakDb": -1
+      },
+      "C6v100.flac": {
+        "normalizePeakDb": -1
+      },
+      "C6v60.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "C6v80.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "C7v100.flac": {
+        "normalizePeakDb": -1
+      },
+      "C7v60.flac": {
+        "normalizePeakDb": -1
+      },
+      "C7v80.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "F#1v100.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#1v60.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#1v80.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#2v100.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#2v60.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "F#2v80.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#3v100.flac": {
+        "removeDc": true
+      },
+      "F#3v60.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#3v80.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#4v100.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#4v60.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#4v80.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#5v100.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#5v60.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#5v80.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#6v100.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#6v60.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#6v80.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 0.7722
+      },
+      "1": {
+        "gain": 0.7987
+      },
+      "2": {
+        "gain": 0.9239
+      },
+      "3": {
+        "gain": 0.918
+      },
+      "4": {
+        "gain": 0.5425
+      },
+      "5": {
+        "gain": 0.7555
+      },
+      "6": {
+        "gain": 0.6993
+      },
+      "7": {
+        "gain": 0.574
+      },
+      "8": {
+        "gain": 0.518
+      },
+      "9": {
+        "gain": 0.7781
+      },
+      "10": {
+        "gain": 1.0593
+      },
+      "11": {
+        "gain": 0.737
+      },
+      "12": {
+        "gain": 0.7483
+      },
+      "13": {
+        "gain": 0.898
+      },
+      "14": {
+        "gain": 1.058
+      },
+      "15": {
+        "gain": 1.0455
+      },
+      "16": {
+        "gain": 1.058
+      },
+      "17": {
+        "gain": 0.6226
+      },
+      "18": {
+        "gain": 1.058
+      },
+      "19": {
+        "gain": 0.8866
+      },
+      "20": {
+        "gain": 0.8619
+      },
+      "21": {
+        "gain": 1.0412
+      },
+      "22": {
+        "gain": 0.8766
+      },
+      "23": {
+        "gain": 0.7356
+      },
+      "24": {
+        "gain": 1.0581
+      },
+      "25": {
+        "gain": 1.0581
+      },
+      "26": {
+        "gain": 1.0581
+      },
+      "27": {
+        "gain": 1.1102
+      },
+      "28": {
+        "gain": 0.9551
+      },
+      "29": {
+        "gain": 1.0581
+      },
+      "30": {
+        "gain": 1.058
+      },
+      "31": {
+        "gain": 1.058
+      },
+      "32": {
+        "gain": 1.0581
+      },
+      "33": {
+        "gain": 1.0581
+      },
+      "34": {
+        "gain": 1.058
+      },
+      "35": {
+        "gain": 1.0581
+      }
+    }
+  },
+  "classical-guitar": {
+    "files": {
+      "A#1.flac": {
+        "normalizePeakDb": -1
+      },
+      "A4.flac": {
+        "normalizePeakDb": -1
+      },
+      "A5.flac": {
+        "normalizePeakDb": -1
+      },
+      "B2.flac": {
+        "normalizePeakDb": -1
+      },
+      "B3.flac": {
+        "normalizePeakDb": -1
+      },
+      "B5.flac": {
+        "normalizePeakDb": -1
+      },
+      "C#2.flac": {
+        "normalizePeakDb": -1
+      },
+      "C#4.flac": {
+        "normalizePeakDb": -1
+      },
+      "C4.flac": {
+        "normalizePeakDb": -1
+      },
+      "D#2.flac": {
+        "normalizePeakDb": -1
+      },
+      "D#4.flac": {
+        "normalizePeakDb": -1
+      },
+      "D#5.flac": {
+        "normalizePeakDb": -1
+      },
+      "D4.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#3.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#4.flac": {
+        "normalizePeakDb": -1
+      },
+      "F3.flac": {
+        "normalizePeakDb": -1
+      },
+      "F4.flac": {
+        "normalizePeakDb": -1
+      },
+      "G#1.flac": {
+        "normalizePeakDb": -1
+      },
+      "G#3.flac": {
+        "normalizePeakDb": -1
+      },
+      "G1.flac": {
+        "normalizePeakDb": -1
+      },
+      "G2.flac": {
+        "normalizePeakDb": -1
+      },
+      "G4.flac": {
+        "normalizePeakDb": -1
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 1.0539
+      },
+      "1": {
+        "gain": 1.0541
+      },
+      "2": {
+        "gain": 0.9503
+      },
+      "3": {
+        "gain": 1.0541
+      },
+      "4": {
+        "gain": 0.9503
+      },
+      "5": {
+        "gain": 0.9503
+      },
+      "6": {
+        "gain": 1.0542
+      },
+      "7": {
+        "gain": 0.9503
+      },
+      "8": {
+        "gain": 1.0541
+      },
+      "9": {
+        "gain": 0.9503
+      },
+      "10": {
+        "gain": 0.9503
+      },
+      "11": {
+        "gain": 1.0539
+      },
+      "12": {
+        "gain": 0.9503
+      },
+      "13": {
+        "gain": 1.0548
+      },
+      "14": {
+        "gain": 0.9503
+      },
+      "15": {
+        "gain": 0.9503
+      },
+      "16": {
+        "gain": 0.9503
+      },
+      "17": {
+        "gain": 1.0541
+      },
+      "18": {
+        "gain": 1.0563
+      },
+      "19": {
+        "gain": 0.9503
+      },
+      "20": {
+        "gain": 1.0541
+      },
+      "21": {
+        "gain": 0.9503
+      },
+      "22": {
+        "gain": 0.9503
+      },
+      "23": {
+        "gain": 1.0539
+      },
+      "24": {
+        "gain": 1.0534
+      },
+      "25": {
+        "gain": 1.0551
+      },
+      "26": {
+        "gain": 1.0553
+      },
+      "27": {
+        "gain": 1.0534
+      },
+      "28": {
+        "gain": 0.9503
+      },
+      "29": {
+        "gain": 1.0543
+      },
+      "30": {
+        "gain": 1.0584
+      },
+      "31": {
+        "gain": 1.0566
+      },
+      "32": {
+        "gain": 1.0593
+      },
+      "33": {
+        "gain": 0.9503
+      },
+      "34": {
+        "gain": 0.9503
+      },
+      "35": {
+        "gain": 0.9503
+      },
+      "36": {
+        "gain": 0.9503
+      },
+      "37": {
+        "gain": 0.9503
+      },
+      "38": {
+        "gain": 1.057
+      },
+      "39": {
+        "gain": 0.9503
+      },
+      "40": {
+        "gain": 0.9503
+      },
+      "41": {
+        "gain": 0.9503
+      },
+      "42": {
+        "gain": 0.9503
+      },
+      "43": {
+        "gain": 0.9503
+      },
+      "44": {
+        "gain": 1.0574
+      },
+      "45": {
+        "gain": 0.9503
+      },
+      "46": {
+        "gain": 1.0541
+      },
+      "47": {
+        "gain": 0.9503
+      }
+    }
+  },
+  "clean-electric-guitar": {
+    "files": {
+      "A2_s2_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "B3_s5_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "B4_s6_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "C#6_s6_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "C2_s1_01.flac": {
+        "declip": true,
+        "normalizePeakDb": -1
+      },
+      "C3_s2_02.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "D5_s6_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "E3_s3_01.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "E4_s6_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "F2_s1_01.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "G#5_s6_03.flac": {
+        "normalizePeakDb": -1
+      },
+      "G3_s4_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "G4_s6_01.flac": {
+        "normalizePeakDb": -1
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 1.0593
+      },
+      "1": {
+        "gain": 1.0592
+      },
+      "2": {
+        "gain": 1.0585
+      },
+      "3": {
+        "gain": 1.059
+      },
+      "4": {
+        "gain": 1.0588
+      },
+      "5": {
+        "gain": 1.0533
+      },
+      "6": {
+        "gain": 1.0516
+      },
+      "7": {
+        "gain": 1.0473
+      },
+      "8": {
+        "gain": 1.0591
+      },
+      "9": {
+        "gain": 1.0592
+      },
+      "10": {
+        "gain": 1.0544
+      },
+      "11": {
+        "gain": 1.0593
+      },
+      "12": {
+        "gain": 1.0593
+      }
+    }
+  },
+  "jazz-electric-guitar": {
+    "files": {
+      "A2_s2_01.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "B3_s5_01.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "B4_s6_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "C#6_s6_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "C2_s1_01.flac": {
+        "declip": true,
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "C3_s2_02.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "D5_s6_01.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "E3_s3_01.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "E4_s6_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "F2_s1_01.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "G#5_s6_03.flac": {
+        "normalizePeakDb": -1
+      },
+      "G3_s4_01.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "G4_s6_01.flac": {
+        "normalizePeakDb": -1
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 1.0592
+      },
+      "1": {
+        "gain": 1.0593
+      },
+      "2": {
+        "gain": 1.0553
+      },
+      "3": {
+        "gain": 1.0592
+      },
+      "4": {
+        "gain": 1.0576
+      },
+      "5": {
+        "gain": 1.0593
+      },
+      "6": {
+        "gain": 1.0591
+      },
+      "7": {
+        "gain": 1.0528
+      },
+      "8": {
+        "gain": 1.0593
+      },
+      "9": {
+        "gain": 1.0566
+      },
+      "10": {
+        "gain": 1.057
+      },
+      "11": {
+        "gain": 1.052
+      },
+      "12": {
+        "gain": 1.0516
+      }
+    }
+  },
+  "ukulele": {
+    "regions": {
+      "0": {
+        "gain": 1.2675
+      },
+      "14": {
+        "gain": 0.601
+      }
+    }
+  },
+  "kalimba": {
+    "files": {
+      "Mbira6_Normal_MainSpirit_A4_k1_vl3_rr2.wav": {
+        "normalizePeakDb": -7.02
+      }
+    },
+    "regions": {
+      "0": {
+        "tuneCents": 9.1
+      },
+      "1": {
+        "tuneCents": -19.8
+      },
+      "3": {
+        "gain": 1.8727,
+        "tuneCents": -8.7
+      },
+      "4": {
+        "tuneCents": -25.8
+      },
+      "5": {
+        "gain": 2.8696,
+        "tuneCents": -18.1
+      },
+      "6": {
+        "gain": 2.0265,
+        "tuneCents": -20.1
+      },
+      "7": {
+        "gain": 0.4494,
+        "tuneCents": -27.5
+      },
+      "8": {
+        "gain": 3.5982,
+        "tuneCents": -35.6
+      },
+      "9": {
+        "gain": 2,
+        "tuneCents": 37.1
+      },
+      "10": {
+        "gain": 1.7783,
+        "tuneCents": -54.7
+      }
+    }
+  },
+  "overdrive-guitar": {
+    "files": {
+      "A#5_s6_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "A2_s2_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "A2_s2_soft_01.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "B3_s5_01.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "B3_s5_soft_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "B4_s6_01.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "C#4_s5_01.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "C#4_s5_soft_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "C#6_s6_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "C2_s1_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "C2_s1_soft_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "C3_s2_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "C3_s2_soft_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "C5_s6_01.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "D3_s3_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "D3_s3_soft_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "D5_s6_01.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "E2_s1_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "E2_s1_soft_01.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "E3_s3_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "E3_s3_soft_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "E4_s6_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "E4_s6_soft_01.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "F2_s1_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "F2_s1_soft_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "F5_s6_01.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "G#5_s6_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "G3_s4_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "G3_s4_soft_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "G4_s6_01.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 0.8396
+      },
+      "1": {
+        "gain": 1.0593
+      },
+      "2": {
+        "gain": 0.835
+      },
+      "3": {
+        "gain": 1.0593
+      },
+      "4": {
+        "gain": 1.0593
+      },
+      "5": {
+        "gain": 1.0593
+      },
+      "6": {
+        "gain": 0.8182
+      },
+      "7": {
+        "gain": 1.0593
+      },
+      "8": {
+        "gain": 0.7595
+      },
+      "9": {
+        "gain": 1.0593
+      },
+      "10": {
+        "gain": 0.891
+      },
+      "11": {
+        "gain": 1.0593
+      },
+      "12": {
+        "gain": 0.9838
+      },
+      "13": {
+        "gain": 1.0593
+      },
+      "14": {
+        "gain": 0.7236
+      },
+      "15": {
+        "gain": 1.0593
+      },
+      "16": {
+        "gain": 0.8615
+      },
+      "17": {
+        "gain": 1.0593
+      },
+      "18": {
+        "gain": 1.0593
+      },
+      "19": {
+        "gain": 1.0593
+      },
+      "20": {
+        "gain": 0.8174
+      },
+      "21": {
+        "gain": 1.0593
+      },
+      "22": {
+        "gain": 1.0593
+      },
+      "23": {
+        "gain": 1.0593
+      },
+      "24": {
+        "gain": 1.0593
+      },
+      "25": {
+        "gain": 1.0593
+      },
+      "26": {
+        "gain": 1.0593
+      },
+      "27": {
+        "gain": 1.0593
+      },
+      "28": {
+        "gain": 1.0593
+      },
+      "29": {
+        "gain": 1.0593
+      }
+    }
+  },
+  "distortion-guitar": {
+    "files": {
+      "A#5_s6_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "A2_s2_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "A2_s2_soft_01.flac": {
+        "startFrame": "458",
+        "normalizePeakDb": -1
+      },
+      "B3_s5_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "B3_s5_soft_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "B4_s6_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "C#4_s5_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "C#4_s5_soft_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "C#6_s6_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "C2_s1_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "C2_s1_soft_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "C3_s2_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "C3_s2_soft_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "C5_s6_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "D3_s3_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "D3_s3_soft_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "D5_s6_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "E2_s1_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "E2_s1_soft_01.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "E3_s3_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "E3_s3_soft_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "E4_s6_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "E4_s6_soft_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "F2_s1_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "F2_s1_soft_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "F5_s6_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "G#5_s6_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "G3_s4_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "G3_s4_soft_01.flac": {
+        "startFrame": "366",
+        "normalizePeakDb": -1
+      },
+      "G4_s6_01.flac": {
+        "normalizePeakDb": -1
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 0.7843
+      },
+      "1": {
+        "gain": 1.0593
+      },
+      "2": {
+        "gain": 0.6847
+      },
+      "3": {
+        "gain": 1.0593
+      },
+      "4": {
+        "gain": 0.8751
+      },
+      "5": {
+        "gain": 1.0593
+      },
+      "6": {
+        "gain": 0.7263
+      },
+      "7": {
+        "gain": 1.0593
+      },
+      "8": {
+        "gain": 0.8034
+      },
+      "9": {
+        "gain": 1.0593
+      },
+      "10": {
+        "gain": 0.9827
+      },
+      "11": {
+        "gain": 1.0593
+      },
+      "12": {
+        "gain": 0.9008
+      },
+      "13": {
+        "gain": 1.0593
+      },
+      "14": {
+        "gain": 0.8223
+      },
+      "15": {
+        "gain": 1.0593
+      },
+      "16": {
+        "gain": 0.8027
+      },
+      "17": {
+        "gain": 1.0593
+      },
+      "18": {
+        "gain": 0.7932
+      },
+      "19": {
+        "gain": 1.0593
+      },
+      "20": {
+        "gain": 0.8402
+      },
+      "21": {
+        "gain": 1.0593
+      },
+      "22": {
+        "gain": 1.0593
+      },
+      "23": {
+        "gain": 1.0593
+      },
+      "24": {
+        "gain": 1.0593
+      },
+      "25": {
+        "gain": 1.0593
+      },
+      "26": {
+        "gain": 1.0593
+      },
+      "27": {
+        "gain": 1.0593
+      },
+      "28": {
+        "gain": 1.0593
+      },
+      "29": {
+        "gain": 1.0593
+      }
+    }
+  },
+  "steel-guitar": {
+    "files": {
+      "c3_f_rr1.wav": {
+        "declip": true,
+        "normalizePeakDb": -1
+      },
+      "e2_f_rr1.wav": {
+        "declip": true,
+        "normalizePeakDb": -1
+      }
+    },
+    "regions": {
+      "3": {
+        "gain": 0.9599
+      },
+      "7": {
+        "gain": 1.0593
+      },
+      "19": {
+        "gain": 1.0593
+      },
+      "30": {
+        "gain": 0.9701
+      },
+      "31": {
+        "gain": 1.0146
+      },
+      "46": {
+        "gain": 0.9545
+      },
+      "47": {
+        "gain": 1.0446
+      },
+      "50": {
+        "gain": 1.1861
+      },
+      "51": {
+        "gain": 1.1438
+      },
+      "59": {
+        "gain": 1.3106
+      },
+      "62": {
+        "gain": 1.1257
+      },
+      "63": {
+        "gain": 1.2743
+      },
+      "67": {
+        "gain": 0.8078
+      },
+      "70": {
+        "gain": 1.0365
+      }
+    }
+  },
+  "kawai-grand": {
+    "files": {
+      "GPiano_sus_C0_v1_rr1_Player.wav": {
+        "startFrame": "242"
+      },
+      "GPiano_sus_C1_v1_rr1_Player.wav": {
+        "startFrame": "367"
+      },
+      "GPiano_sus_D#0_v1_rr1_Player.wav": {
+        "startFrame": "345",
+        "fadeInFrames": 22
+      },
+      "GPiano_sus_E3_v1_rr1_Player.wav": {
+        "startFrame": "342",
+        "fadeInFrames": 22
+      }
+    },
+    "regions": {
+      "9": {
+        "gain": 1.0161
+      },
+      "10": {
+        "gain": 3.4304
+      },
+      "21": {
+        "gain": 1.0101
+      },
+      "25": {
+        "gain": 1.4177
+      },
+      "26": {
+        "gain": 3.0993
+      },
+      "27": {
+        "gain": 1.879
+      },
+      "33": {
+        "gain": 1.1056
+      },
+      "37": {
+        "gain": 1.0844
+      },
+      "43": {
+        "gain": 2.6006
+      },
+      "49": {
+        "gain": 1.2841
+      },
+      "51": {
+        "gain": 2.3192
+      },
+      "60": {
+        "gain": 0.6296
+      },
+      "61": {
+        "gain": 0.7354
+      },
+      "66": {
+        "gain": 0.9594
+      },
+      "67": {
+        "gain": 2.4052
+      },
+      "68": {
+        "gain": 1.5962
+      },
+      "69": {
+        "gain": 1.6858
+      },
+      "70": {
+        "gain": 1.933
+      },
+      "71": {
+        "gain": 1.6474
+      },
+      "80": {
+        "gain": 1.578
+      },
+      "82": {
+        "gain": 1.1957
+      },
+      "89": {
+        "gain": 2.132
+      },
+      "90": {
+        "gain": 0.5514
+      },
+      "91": {
+        "gain": 1.5329
+      },
+      "92": {
+        "gain": 3.4959
+      },
+      "94": {
+        "gain": 1.3752
+      },
+      "95": {
+        "gain": 1.6467
+      },
+      "96": {
+        "gain": 3.8
+      },
+      "97": {
+        "gain": 2.0824
+      }
+    }
+  },
+  "living-room-upright": {
+    "files": {
+      "A0vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "A0vL.flac": {
+        "normalizePeakDb": -1
+      },
+      "A1vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "A1vL.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "A2vL.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "A3vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "A3vL.flac": {
+        "normalizePeakDb": -1
+      },
+      "A4vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "A4vL.flac": {
+        "normalizePeakDb": -1
+      },
+      "A5vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "A5vL.flac": {
+        "normalizePeakDb": -1
+      },
+      "A6vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "A6vL.flac": {
+        "normalizePeakDb": -1
+      },
+      "A7vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "A7vL.flac": {
+        "normalizePeakDb": -1
+      },
+      "B0vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "B1vH.flac": {
+        "fadeOutFrames": 882,
+        "normalizePeakDb": -1
+      },
+      "B2vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "B3vH.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "B4vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "B5vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "B6vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "B7vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "C1vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "C1vL.flac": {
+        "normalizePeakDb": -1
+      },
+      "C2vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "C2vL.flac": {
+        "removeDc": true,
+        "normalizePeakDb": -1
+      },
+      "C3vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "C3vL.flac": {
+        "normalizePeakDb": -1
+      },
+      "C4vL.flac": {
+        "normalizePeakDb": -1
+      },
+      "C5vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "C5vL.flac": {
+        "normalizePeakDb": -1
+      },
+      "C6vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "C6vL.flac": {
+        "normalizePeakDb": -1
+      },
+      "C7vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "C7vL.flac": {
+        "normalizePeakDb": -1
+      },
+      "C8vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "C8vL.flac": {
+        "normalizePeakDb": -1
+      },
+      "D#1vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "D#1vL.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "D#2vH.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "D#2vL.flac": {
+        "normalizePeakDb": -1
+      },
+      "D#3vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "D#3vL.flac": {
+        "normalizePeakDb": -1
+      },
+      "D#4vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "D#4vL.flac": {
+        "normalizePeakDb": -1
+      },
+      "D#5vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "D#5vL.flac": {
+        "normalizePeakDb": -1
+      },
+      "D#6vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "D#6vL.flac": {
+        "normalizePeakDb": -1
+      },
+      "D#7vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "D#7vL.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#1vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#1vL.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#2vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#2vL.flac": {
+        "fadeOutFrames": 882,
+        "normalizePeakDb": -1
+      },
+      "F#3vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#3vL.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#4vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#4vL.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#5vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#5vL.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#6vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#6vL.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#7vH.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#7vL.flac": {
+        "normalizePeakDb": -1
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 0.8334
+      },
+      "1": {
+        "gain": 1.0592
+      },
+      "2": {
+        "gain": 0.9125
+      },
+      "3": {
+        "gain": 0.9591
+      },
+      "4": {
+        "gain": 1.0593
+      },
+      "5": {
+        "gain": 1.0592
+      },
+      "6": {
+        "gain": 0.7839
+      },
+      "7": {
+        "gain": 1.0592
+      },
+      "8": {
+        "gain": 1.0593
+      },
+      "9": {
+        "gain": 1.0593
+      },
+      "10": {
+        "gain": 0.9525
+      },
+      "11": {
+        "gain": 0.9374
+      },
+      "12": {
+        "gain": 1.0592
+      },
+      "13": {
+        "gain": 1.0593
+      },
+      "14": {
+        "gain": 1.0592
+      },
+      "15": {
+        "gain": 0.7075
+      },
+      "16": {
+        "gain": 1.0592
+      },
+      "17": {
+        "gain": 1.0593
+      },
+      "18": {
+        "gain": 1.0583
+      },
+      "19": {
+        "gain": 0.9002
+      },
+      "20": {
+        "gain": 0.7638
+      },
+      "21": {
+        "gain": 1.0592
+      },
+      "22": {
+        "gain": 0.9643
+      },
+      "23": {
+        "gain": 1.0058
+      },
+      "24": {
+        "gain": 1.0592
+      },
+      "25": {
+        "gain": 1.0592
+      },
+      "26": {
+        "gain": 0.7979
+      },
+      "27": {
+        "gain": 0.9429
+      },
+      "28": {
+        "gain": 1.0593
+      },
+      "29": {
+        "gain": 1.0592
+      },
+      "30": {
+        "gain": 1.0592
+      },
+      "31": {
+        "gain": 1.0593
+      },
+      "32": {
+        "gain": 1.0592
+      },
+      "33": {
+        "gain": 1.0593
+      },
+      "34": {
+        "gain": 1.0592
+      },
+      "35": {
+        "gain": 1.0593
+      },
+      "36": {
+        "gain": 1.0592
+      },
+      "37": {
+        "gain": 1.0592
+      },
+      "38": {
+        "gain": 1.0593
+      },
+      "39": {
+        "gain": 1.0592
+      },
+      "40": {
+        "gain": 1.0592
+      },
+      "41": {
+        "gain": 1.0592
+      },
+      "42": {
+        "gain": 1.0593
+      },
+      "43": {
+        "gain": 1.0592
+      },
+      "44": {
+        "gain": 1.0593
+      },
+      "45": {
+        "gain": 1.0593
+      },
+      "46": {
+        "gain": 1.0592
+      },
+      "47": {
+        "gain": 1.0592
+      },
+      "48": {
+        "gain": 1.0592
+      },
+      "49": {
+        "gain": 1.0592
+      },
+      "50": {
+        "gain": 1.0592
+      },
+      "51": {
+        "gain": 1.0593
+      },
+      "52": {
+        "gain": 1.0593
+      },
+      "53": {
+        "gain": 1.0593
+      },
+      "54": {
+        "gain": 1.0592
+      },
+      "55": {
+        "gain": 1.0593
+      },
+      "56": {
+        "gain": 1.0592
+      },
+      "57": {
+        "gain": 1.0592
+      },
+      "58": {
+        "gain": 1.0592
+      },
+      "59": {
+        "gain": 1.0593
+      },
+      "60": {
+        "gain": 1.0592
+      },
+      "61": {
+        "gain": 1.0592
+      },
+      "62": {
+        "gain": 1.0593
+      },
+      "63": {
+        "gain": 1.0593
+      },
+      "64": {
+        "gain": 1.0593
+      },
+      "65": {
+        "gain": 1.0593
+      }
+    }
+  },
+  "vibraphone": {
+    "files": {
+      "Vibes_soft_A2_v1_rr1_Main.wav": {
+        "startFrame": "223"
+      },
+      "Vibes_soft_C3_v1_rr2_Main.wav": {
+        "startFrame": "223"
+      },
+      "Vibes_soft_F2_v1_rr1_Main.wav": {
+        "startFrame": "271"
+      }
+    },
+    "regions": {
+      "3": {
+        "gain": 2.7677
+      },
+      "5": {
+        "gain": 1.0163
+      },
+      "7": {
+        "gain": 1.6739
+      },
+      "9": {
+        "gain": 2.9214
+      },
+      "11": {
+        "gain": 2.5557
+      },
+      "13": {
+        "gain": 1.6602
+      },
+      "15": {
+        "gain": 2.5464
+      },
+      "17": {
+        "gain": 2.2494
+      },
+      "19": {
+        "gain": 1.7333
+      },
+      "21": {
+        "gain": 2.2049
+      }
+    }
+  },
+  "marimba": {
+    "regions": {
+      "0": {
+        "gain": 2.8843
+      },
+      "2": {
+        "gain": 1.3803
+      },
+      "5": {
+        "gain": 3.4168
+      },
+      "7": {
+        "gain": 2.8453
+      },
+      "8": {
+        "gain": 2.5606
+      }
+    }
+  },
+  "xylophone": {
+    "keyRange": [55, 108],
+    "regions": {
+      "0": {
+        "rootKey": 72,
+        "keyRange": [70, 75],
+        "gain": 1.4637,
+        "tuneCents": -12.2
+      },
+      "1": {
+        "rootKey": 84,
+        "keyRange": [82, 87],
+        "gain": 1.4637,
+        "tuneCents": -15.4
+      },
+      "2": {
+        "rootKey": 96,
+        "keyRange": [94, 99],
+        "gain": 1.4637,
+        "tuneCents": -16.6
+      },
+      "3": {
+        "rootKey": 108,
+        "keyRange": [106, 108],
+        "gain": 1.4637,
+        "tuneCents": -15.7
+      },
+      "4": {
+        "rootKey": 67,
+        "keyRange": [55, 69],
+        "gain": 1.4637,
+        "tuneCents": -12.7
+      },
+      "5": {
+        "rootKey": 79,
+        "keyRange": [76, 81],
+        "gain": 1.4637,
+        "tuneCents": -13.7
+      },
+      "6": {
+        "rootKey": 91,
+        "keyRange": [88, 93],
+        "gain": 1.4637,
+        "tuneCents": -16.1
+      },
+      "7": {
+        "rootKey": 103,
+        "keyRange": [100, 105],
+        "gain": 1.4637,
+        "tuneCents": -20.3
+      }
+    }
+  },
+  "glockenspiel": {
+    "keyRange": [67, 108],
+    "files": {
+      "glock_medium_C5.wav": {
+        "normalizePeakDb": -10.42
+      },
+      "glock_medium_C6.wav": {
+        "normalizePeakDb": -10.51
+      },
+      "glock_medium_C7.wav": {
+        "normalizePeakDb": -10.37
+      },
+      "glock_medium_G4.wav": {
+        "normalizePeakDb": -10.02
+      },
+      "glock_medium_G5.wav": {
+        "normalizePeakDb": -10.41
+      },
+      "glock_medium_G6.wav": {
+        "normalizePeakDb": -10.54
+      }
+    },
+    "regions": {
+      "0": {
+        "rootKey": 84,
+        "keyRange": [82, 87],
+        "gain": 2,
+        "tuneCents": -11.8
+      },
+      "1": {
+        "rootKey": 96,
+        "keyRange": [94, 99],
+        "gain": 2,
+        "tuneCents": -15.3
+      },
+      "2": {
+        "rootKey": 108,
+        "keyRange": [106, 108],
+        "gain": 2,
+        "tuneCents": -24.1
+      },
+      "3": {
+        "rootKey": 79,
+        "keyRange": [67, 81],
+        "gain": 2,
+        "tuneCents": -8.2
+      },
+      "4": {
+        "rootKey": 91,
+        "keyRange": [88, 93],
+        "gain": 2,
+        "tuneCents": -11.9
+      },
+      "5": {
+        "rootKey": 103,
+        "keyRange": [100, 105],
+        "gain": 2,
+        "tuneCents": -15.7
+      }
+    }
+  },
+  "timpani": {
+    "files": {
+      "Timpani1_Hit_v1_rr1_Sum.wav": {
+        "startFrame": "908"
+      },
+      "Timpani5_Hit_v1_rr1_Sum.wav": {
+        "startFrame": "605",
+        "normalizePeakDb": -16.39
+      }
+    },
+    "regions": {
+      "1": {
+        "gain": 1.3723
+      },
+      "2": {
+        "gain": 0.6891
+      },
+      "4": {
+        "gain": 1.6903
+      },
+      "7": {
+        "gain": 3.8
+      },
+      "9": {
+        "gain": 3.8
+      },
+      "10": {
+        "gain": 1.7297
+      },
+      "11": {
+        "gain": 1.3436
+      },
+      "12": {
+        "gain": 0.9912
+      },
+      "13": {
+        "gain": 2.0197
+      }
+    }
+  },
+  "tubular-bells": {
+    "regions": {
+      "0": {
+        "gain": 1.5853
+      },
+      "1": {
+        "gain": 2.6588
+      },
+      "2": {
+        "gain": 1.2586
+      }
+    }
+  },
+  "harpsichord": {
+    "regions": {
+      "24": {
+        "gain": 0.7843
+      },
+      "25": {
+        "gain": 3.3447
+      }
+    }
+  },
+  "pipe-organ": {
+    "files": {
+      "Rode_Man3Open_01.wav": {
+        "startFrame": "1534"
+      },
+      "Rode_Man3Open_04.wav": {
+        "startFrame": "1271"
+      },
+      "Rode_Man3Open_07.wav": {
+        "startFrame": "1548"
+      },
+      "Rode_Man3Open_10.wav": {
+        "startFrame": "1500"
+      },
+      "Rode_Man3Open_13.wav": {
+        "startFrame": "1626"
+      },
+      "Rode_Man3Open_16.wav": {
+        "startFrame": "1511"
+      },
+      "Rode_Man3Open_19.wav": {
+        "startFrame": "1403"
+      },
+      "Rode_Man3Open_22.wav": {
+        "startFrame": "1437"
+      },
+      "Rode_Man3Open_25.wav": {
+        "startFrame": "1631"
+      },
+      "Rode_Man3Open_28.wav": {
+        "startFrame": "1353"
+      },
+      "Rode_Man3Open_31.wav": {
+        "startFrame": "1212"
+      },
+      "Rode_Man3Open_34.wav": {
+        "startFrame": "1413"
+      },
+      "Rode_Man3Open_37.wav": {
+        "startFrame": "1521"
+      },
+      "Rode_Man3Open_40.wav": {
+        "startFrame": "1691"
+      },
+      "Rode_Man3Open_43.wav": {
+        "startFrame": "1522"
+      },
+      "Rode_Man3Open_46.wav": {
+        "startFrame": "1494"
+      },
+      "Rode_Man3Open_49.wav": {
+        "startFrame": "1482"
+      },
+      "Rode_Man3Open_52.wav": {
+        "startFrame": "1615"
+      },
+      "Rode_Man3Open_55.wav": {
+        "startFrame": "1632"
+      },
+      "Rode_Man3Open_58.wav": {
+        "startFrame": "1301"
+      },
+      "Rode_Man3Open_61.wav": {
+        "startFrame": "1617"
+      }
+    }
+  },
+  "pianet-t": {
+    "files": {
+      "47_B2_FF.flac": {
+        "startFrame": "331"
+      },
+      "57_A3_FF.flac": {
+        "startFrame": "504"
+      }
+    },
+    "regions": {
+      "16": {
+        "gain": 0.9886
+      },
+      "17": {
+        "gain": 1.0154
+      },
+      "18": {
+        "gain": 1.0337
+      },
+      "19": {
+        "gain": 0.9382
+      },
+      "20": {
+        "gain": 0.9513
+      },
+      "23": {
+        "gain": 0.9582
+      },
+      "24": {
+        "gain": 0.9733
+      },
+      "25": {
+        "gain": 0.972
+      },
+      "26": {
+        "gain": 0.9266
+      },
+      "27": {
+        "gain": 0.9543
+      },
+      "28": {
+        "gain": 0.8974
+      },
+      "29": {
+        "gain": 0.8572
+      },
+      "30": {
+        "gain": 0.8887
+      },
+      "31": {
+        "gain": 0.9077
+      },
+      "32": {
+        "gain": 0.9507
+      }
+    }
+  },
+  "pop-grand": {
+    "files": {
+      "Headroom_Close_L1_039.flac": {
+        "normalizePeakDb": -24.43
+      },
+      "Headroom_Close_L1_060.flac": {
+        "normalizePeakDb": -21.61
+      },
+      "Headroom_Close_L1_069.flac": {
+        "normalizePeakDb": -19.62
+      },
+      "Headroom_Close_L1_078.flac": {
+        "normalizePeakDb": -23.28
+      },
+      "Headroom_Close_L1_087.flac": {
+        "normalizePeakDb": -21.33
+      },
+      "Headroom_Close_L1_093.flac": {
+        "normalizePeakDb": -18.07
+      },
+      "Headroom_Close_L1_108.flac": {
+        "normalizePeakDb": -21.42
+      }
+    },
+    "regions": {
+      "6": {
+        "gain": 2
+      },
+      "12": {
+        "gain": 2.612
+      },
+      "13": {
+        "gain": 2
+      },
+      "16": {
+        "gain": 2
+      },
+      "19": {
+        "gain": 2
+      },
+      "22": {
+        "gain": 2
+      },
+      "23": {
+        "gain": 2.6549
+      },
+      "24": {
+        "gain": 2
+      },
+      "29": {
+        "gain": 2
+      },
+      "33": {
+        "gain": 2.1303
+      },
+      "45": {
+        "gain": 2.5116
+      },
+      "46": {
+        "gain": 2.5365
+      },
+      "50": {
+        "gain": 2.9607
+      },
+      "53": {
+        "gain": 1.3485
+      },
+      "55": {
+        "gain": 2.3053
+      },
+      "57": {
+        "gain": 2.6899
+      },
+      "59": {
+        "gain": 3.0543
+      },
+      "64": {
+        "gain": 1.8869
+      },
+      "66": {
+        "gain": 2.1341
+      },
+      "75": {
+        "gain": 1.7225
+      },
+      "76": {
+        "gain": 1.763
+      },
+      "79": {
+        "gain": 2.1142
+      },
+      "80": {
+        "gain": 2.7668
+      },
+      "81": {
+        "gain": 1.909
+      },
+      "82": {
+        "gain": 1.748
+      },
+      "83": {
+        "gain": 1.3172
+      },
+      "84": {
+        "gain": 2.4281
+      },
+      "85": {
+        "gain": 1.2237
+      },
+      "89": {
+        "gain": 2.8229
+      },
+      "106": {
+        "gain": 1.7562
+      },
+      "109": {
+        "gain": 2.1221
+      },
+      "110": {
+        "gain": 1.827
+      },
+      "111": {
+        "gain": 1.0913
+      },
+      "112": {
+        "gain": 1.7056
+      },
+      "114": {
+        "gain": 1.757
+      },
+      "116": {
+        "gain": 1.3929
+      },
+      "119": {
+        "gain": 1.923
+      },
+      "121": {
+        "gain": 1.2114
+      },
+      "139": {
+        "gain": 1.6467
+      },
+      "143": {
+        "gain": 1.183
+      },
+      "149": {
+        "gain": 2.2302
+      }
+    }
+  },
+  "oboe": {
+    "files": {
+      "Oboe_Vib_A#4_v3_Main.wav": {
+        "normalizePeakDb": -16.38
+      }
+    },
+    "regions": {
+      "1": {
+        "gain": 1.4799
+      },
+      "2": {
+        "gain": 0.9312
+      },
+      "3": {
+        "gain": 0.8114
+      },
+      "4": {
+        "gain": 1.6955
+      },
+      "7": {
+        "gain": 0.5459
+      },
+      "9": {
+        "gain": 3.5135
+      },
+      "10": {
+        "gain": 2.6047
+      },
+      "11": {
+        "gain": 2
+      },
+      "12": {
+        "gain": 3.8
+      },
+      "13": {
+        "gain": 2.2932
+      },
+      "14": {
+        "gain": 3.7406
+      },
+      "15": {
+        "gain": 2.7807
+      },
+      "16": {
+        "gain": 1.6594
+      },
+      "17": {
+        "gain": 3.2978
+      }
+    }
+  },
+  "bassoon": {
+    "regions": {
+      "0": {
+        "gain": 0.7853
+      },
+      "1": {
+        "gain": 0.8658
+      },
+      "2": {
+        "gain": 0.9374
+      },
+      "3": {
+        "gain": 0.5917
+      },
+      "7": {
+        "gain": 0.9086
+      },
+      "9": {
+        "gain": 2.3469
+      },
+      "11": {
+        "gain": 3.8
+      },
+      "12": {
+        "gain": 3.095
+      },
+      "13": {
+        "gain": 1.9066
+      },
+      "14": {
+        "gain": 1.6724
+      },
+      "15": {
+        "gain": 1.9302
+      },
+      "16": {
+        "gain": 3.0853
+      },
+      "17": {
+        "gain": 1.9185
+      },
+      "18": {
+        "gain": 3.0124
+      },
+      "19": {
+        "gain": 3.8
+      },
+      "20": {
+        "gain": 2.2221
+      }
+    }
+  },
+  "tenor-saxophone": {
+    "regions": {
+      "4": {
+        "gain": 1.3146
+      },
+      "8": {
+        "gain": 0.7143
+      }
+    }
+  },
+  "trombone": {
+    "files": {
+      "tenortbn_sus_D#1_v3_1.wav": {
+        "normalizePeakDb": -17.08
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 0.6964
+      },
+      "2": {
+        "gain": 0.4755
+      },
+      "11": {
+        "gain": 3.8
+      },
+      "13": {
+        "gain": 3.8
+      },
+      "16": {
+        "gain": 1.3076
+      },
+      "18": {
+        "gain": 1.3833
+      },
+      "19": {
+        "gain": 1.1369
+      },
+      "21": {
+        "gain": 0.7738
+      },
+      "23": {
+        "gain": 3.3823
+      },
+      "24": {
+        "gain": 3.3051
+      },
+      "25": {
+        "gain": 2
+      },
+      "27": {
+        "gain": 3.516
+      },
+      "28": {
+        "gain": 3.3563
+      }
+    }
+  },
+  "tuba": {
+    "files": {
+      "Tuba3_sus_A#0_v1_rr1_Mid.wav": {
+        "fadeInFrames": 22
+      },
+      "Tuba3_sus_A#1_v1_rr1_Mid.wav": {
+        "endFrame": "396900",
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -12.1
+      },
+      "Tuba3_sus_A#2_v2_rr1_Mid.wav": {
+        "fadeInFrames": 22
+      },
+      "Tuba3_sus_D#1_v3_rr1_Mid.wav": {
+        "fadeInFrames": 22
+      },
+      "Tuba3_sus_D2_v1_rr1_Mid.wav": {
+        "startFrame": "1048"
+      },
+      "Tuba3_sus_D3_v1_rr1_Mid.wav": {
+        "fadeInFrames": 22
+      }
+    },
+    "regions": {
+      "2": {
+        "gain": 0.4285
+      },
+      "4": {
+        "gain": 1.5782
+      },
+      "8": {
+        "gain": 0.7848
+      },
+      "9": {
+        "gain": 1.6149
+      },
+      "11": {
+        "gain": 0.737
+      },
+      "13": {
+        "gain": 1.5498
+      },
+      "16": {
+        "gain": 3.0469
+      },
+      "19": {
+        "gain": 2.112
+      },
+      "21": {
+        "gain": 1.9158
+      },
+      "22": {
+        "gain": 1.2544
+      }
+    }
+  },
+  "rhodes-stage": {
+    "regions": {
+      "0": {
+        "gain": 0.6976
+      },
+      "1": {
+        "gain": 0.7665
+      },
+      "2": {
+        "gain": 0.6182
+      },
+      "4": {
+        "gain": 0.7678
+      },
+      "5": {
+        "gain": 0.7433
+      },
+      "14": {
+        "gain": 1.1787
+      },
+      "15": {
+        "gain": 0.7521
+      },
+      "16": {
+        "gain": 0.7639
+      },
+      "17": {
+        "gain": 0.752
+      },
+      "18": {
+        "gain": 0.7784
+      },
+      "19": {
+        "gain": 0.8327
+      },
+      "20": {
+        "gain": 0.8553
+      },
+      "21": {
+        "gain": 1.0413
+      },
+      "22": {
+        "gain": 0.8603
+      },
+      "23": {
+        "gain": 0.8033
+      },
+      "24": {
+        "gain": 0.8735
+      },
+      "26": {
+        "gain": 0.9776
+      },
+      "28": {
+        "gain": 1.1382
+      },
+      "29": {
+        "gain": 1.1348
+      },
+      "30": {
+        "gain": 0.8304
+      },
+      "31": {
+        "gain": 0.9988
+      },
+      "32": {
+        "gain": 1.0175
+      },
+      "33": {
+        "gain": 0.8203
+      },
+      "34": {
+        "gain": 0.9789
+      },
+      "35": {
+        "gain": 0.9489
+      },
+      "36": {
+        "gain": 1.2209
+      },
+      "37": {
+        "gain": 0.986
+      },
+      "38": {
+        "gain": 0.9539
+      },
+      "39": {
+        "gain": 0.9801
+      },
+      "40": {
+        "gain": 0.8912
+      },
+      "41": {
+        "gain": 1.0969
+      },
+      "42": {
+        "gain": 0.8912
+      },
+      "43": {
+        "gain": 1.277
+      },
+      "44": {
+        "gain": 1.2733
+      },
+      "45": {
+        "gain": 1.1859
+      },
+      "46": {
+        "gain": 1.3124
+      },
+      "47": {
+        "gain": 1.2993
+      },
+      "48": {
+        "gain": 1.013
+      },
+      "49": {
+        "gain": 1.1576
+      },
+      "50": {
+        "gain": 1.4061
+      },
+      "51": {
+        "gain": 1.3842
+      },
+      "52": {
+        "gain": 1.2612
+      },
+      "53": {
+        "gain": 1.4335
+      },
+      "54": {
+        "gain": 1.3529
+      },
+      "55": {
+        "gain": 1.0146
+      },
+      "56": {
+        "gain": 2.1139
+      },
+      "57": {
+        "gain": 1.562
+      },
+      "58": {
+        "gain": 2.0508
+      },
+      "59": {
+        "gain": 1.9973
+      },
+      "60": {
+        "gain": 1.8369
+      },
+      "61": {
+        "gain": 1.6124
+      },
+      "62": {
+        "gain": 2.1362
+      },
+      "63": {
+        "gain": 1.3377
+      },
+      "64": {
+        "gain": 1.7611
+      },
+      "65": {
+        "gain": 1.5184
+      },
+      "66": {
+        "gain": 1.388
+      },
+      "67": {
+        "gain": 1.4513
+      },
+      "68": {
+        "gain": 2.2751
+      },
+      "69": {
+        "gain": 2.2329
+      },
+      "70": {
+        "gain": 1.853
+      },
+      "71": {
+        "gain": 2.3719
+      },
+      "72": {
+        "gain": 1.7526
+      },
+      "73": {
+        "gain": 2.301
+      },
+      "74": {
+        "gain": 2.2386
+      }
+    }
+  },
+  "salamander-grand": {
+    "files": {
+      "A0v13.flac": {
+        "startFrame": "382"
+      },
+      "A4v5.flac": {
+        "startFrame": "252"
+      },
+      "A5v13.flac": {
+        "startFrame": "252"
+      },
+      "A5v2.flac": {
+        "startFrame": "449"
+      },
+      "A5v5.flac": {
+        "startFrame": "434"
+      },
+      "A6v13.flac": {
+        "startFrame": "318"
+      },
+      "A6v2.flac": {
+        "startFrame": "294"
+      },
+      "A6v9.flac": {
+        "startFrame": "252"
+      },
+      "A7v13.flac": {
+        "startFrame": "249"
+      },
+      "A7v2.flac": {
+        "startFrame": "366"
+      },
+      "A7v5.flac": {
+        "startFrame": "256"
+      },
+      "A7v9.flac": {
+        "startFrame": "293"
+      },
+      "C1v13.flac": {
+        "startFrame": "491"
+      },
+      "C1v5.flac": {
+        "startFrame": "567"
+      },
+      "C3v13.flac": {
+        "startFrame": "339"
+      },
+      "C4v13.flac": {
+        "startFrame": "355"
+      },
+      "C4v2.flac": {
+        "startFrame": "313"
+      },
+      "C5v2.flac": {
+        "startFrame": "342"
+      },
+      "C5v5.flac": {
+        "startFrame": "351"
+      },
+      "C6v13.flac": {
+        "startFrame": "268"
+      },
+      "C6v2.flac": {
+        "startFrame": "515"
+      },
+      "C7v13.flac": {
+        "startFrame": "361"
+      },
+      "C7v2.flac": {
+        "startFrame": "289"
+      },
+      "D#3v9.flac": {
+        "startFrame": "244"
+      },
+      "D#4v5.flac": {
+        "startFrame": "274"
+      },
+      "D#5v2.flac": {
+        "startFrame": "373"
+      },
+      "D#5v5.flac": {
+        "startFrame": "355"
+      },
+      "D#5v9.flac": {
+        "startFrame": "266"
+      },
+      "D#7v2.flac": {
+        "startFrame": "289"
+      },
+      "D#7v9.flac": {
+        "startFrame": "289"
+      },
+      "F#1v9.flac": {
+        "startFrame": "323"
+      },
+      "F#3v2.flac": {
+        "startFrame": "255"
+      },
+      "F#4v2.flac": {
+        "startFrame": "260"
+      },
+      "F#5v2.flac": {
+        "startFrame": "377"
+      },
+      "F#5v5.flac": {
+        "startFrame": "488"
+      },
+      "F#5v9.flac": {
+        "startFrame": "391"
+      },
+      "F#6v2.flac": {
+        "startFrame": "246"
+      }
+    },
+    "regions": {
+      "12": {
+        "gain": 3.0043
+      },
+      "13": {
+        "gain": 0.943
+      },
+      "15": {
+        "gain": 1.5437
+      },
+      "20": {
+        "gain": 2.4708
+      },
+      "21": {
+        "gain": 0.947
+      },
+      "25": {
+        "gain": 2.1634
+      },
+      "28": {
+        "gain": 2.7471
+      },
+      "42": {
+        "gain": 1.949
+      },
+      "43": {
+        "gain": 0.8734
+      },
+      "45": {
+        "gain": 1.5974
+      },
+      "50": {
+        "gain": 1.5402
+      },
+      "51": {
+        "gain": 1.9066
+      },
+      "52": {
+        "gain": 0.8921
+      },
+      "72": {
+        "gain": 1.5282
+      },
+      "103": {
+        "gain": 0.8744
+      }
+    }
+  },
+  "soprano-saxophone": {
+    "regions": {
+      "29": {
+        "gain": 1.4682
+      },
+      "33": {
+        "gain": 1.0188
+      },
+      "34": {
+        "gain": 1.2342
+      },
+      "35": {
+        "gain": 0.9641
+      },
+      "36": {
+        "gain": 0.9623
+      },
+      "37": {
+        "gain": 1.1129
+      },
+      "38": {
+        "gain": 1.3608
+      },
+      "39": {
+        "gain": 1.0543
+      },
+      "40": {
+        "gain": 1.026
+      },
+      "41": {
+        "gain": 0.9093
+      },
+      "42": {
+        "gain": 1.1058
+      },
+      "43": {
+        "gain": 1.2256
+      },
+      "44": {
+        "gain": 1.0377
+      },
+      "45": {
+        "gain": 1.0279
+      },
+      "46": {
+        "gain": 1.0013
+      },
+      "49": {
+        "gain": 0.7595
+      },
+      "50": {
+        "gain": 1.1337
+      },
+      "51": {
+        "gain": 1.0528
+      },
+      "53": {
+        "gain": 1.0567
+      },
+      "54": {
+        "gain": 1.0506
+      },
+      "55": {
+        "gain": 1.1831
+      },
+      "56": {
+        "gain": 1.1186
+      },
+      "57": {
+        "gain": 1.0675
+      },
+      "58": {
+        "gain": 0.9481
+      },
+      "59": {
+        "gain": 0.8675
+      },
+      "60": {
+        "gain": 1.0435
+      },
+      "62": {
+        "gain": 1.2631
+      }
+    }
+  },
+  "alto-saxophone": {
+    "regions": {
+      "33": {
+        "gain": 0.4802
+      },
+      "35": {
+        "gain": 0.9765
+      },
+      "36": {
+        "gain": 1.157
+      },
+      "38": {
+        "gain": 1.0329
+      },
+      "39": {
+        "gain": 1.0456
+      },
+      "40": {
+        "gain": 1.0373
+      },
+      "41": {
+        "gain": 0.8559
+      },
+      "42": {
+        "gain": 1.1297
+      },
+      "43": {
+        "gain": 1.0602
+      },
+      "44": {
+        "gain": 1.0922
+      },
+      "45": {
+        "gain": 1.3552
+      },
+      "46": {
+        "gain": 1.1708
+      },
+      "47": {
+        "gain": 1.4257
+      },
+      "48": {
+        "gain": 1.4161
+      },
+      "49": {
+        "gain": 0.9765
+      },
+      "50": {
+        "gain": 1.2378
+      },
+      "51": {
+        "gain": 1.1861
+      },
+      "52": {
+        "gain": 1.0074
+      },
+      "53": {
+        "gain": 0.83
+      },
+      "54": {
+        "gain": 1.0108
+      },
+      "55": {
+        "gain": 1.2157
+      },
+      "56": {
+        "gain": 1.2305
+      },
+      "57": {
+        "gain": 1.3211
+      },
+      "58": {
+        "gain": 1.1879
+      },
+      "59": {
+        "gain": 1.2252
+      },
+      "60": {
+        "gain": 0.9787
+      },
+      "61": {
+        "gain": 0.9749
+      },
+      "63": {
+        "gain": 1.1687
+      },
+      "64": {
+        "gain": 1.0861
+      },
+      "65": {
+        "gain": 1.0294
+      }
+    }
+  },
+  "baritone-saxophone": {
+    "regions": {
+      "34": {
+        "gain": 1.1577
+      },
+      "35": {
+        "gain": 1.087
+      },
+      "36": {
+        "gain": 1.4854
+      },
+      "37": {
+        "gain": 1.1172
+      },
+      "38": {
+        "gain": 1.2621
+      },
+      "39": {
+        "gain": 1.1211
+      },
+      "41": {
+        "gain": 1.1882
+      },
+      "42": {
+        "gain": 1.1871
+      },
+      "43": {
+        "gain": 1.1292
+      },
+      "44": {
+        "gain": 1.2458
+      },
+      "45": {
+        "gain": 1.2692
+      },
+      "47": {
+        "gain": 1.0542
+      },
+      "48": {
+        "gain": 1.0168
+      },
+      "49": {
+        "gain": 0.9598
+      },
+      "50": {
+        "gain": 1.093
+      },
+      "51": {
+        "gain": 1.0686
+      },
+      "52": {
+        "gain": 1.3244
+      },
+      "53": {
+        "gain": 1.1001
+      },
+      "54": {
+        "gain": 1.1186
+      },
+      "55": {
+        "gain": 1.0529
+      },
+      "56": {
+        "gain": 1.2061
+      },
+      "57": {
+        "gain": 1.0535
+      },
+      "59": {
+        "gain": 1.1125
+      },
+      "60": {
+        "gain": 1.0354
+      },
+      "61": {
+        "gain": 1.3231
+      },
+      "65": {
+        "gain": 1.1159
+      },
+      "66": {
+        "gain": 0.7969
+      },
+      "67": {
+        "gain": 1.5335
+      },
+      "68": {
+        "gain": 1.2999
+      },
+      "69": {
+        "gain": 1.0782
+      },
+      "70": {
+        "gain": 1.5382
+      },
+      "71": {
+        "gain": 1.257
+      },
+      "72": {
+        "gain": 1.3261
+      },
+      "73": {
+        "gain": 1.347
+      },
+      "74": {
+        "gain": 1.4738
+      },
+      "75": {
+        "gain": 1.2435
+      },
+      "76": {
+        "gain": 1.3075
+      },
+      "77": {
+        "gain": 1.4401
+      },
+      "78": {
+        "gain": 1.4844
+      },
+      "79": {
+        "gain": 1.3033
+      },
+      "84": {
+        "gain": 1.1656
+      },
+      "85": {
+        "gain": 0.9128
+      },
+      "86": {
+        "gain": 1.317
+      },
+      "88": {
+        "gain": 1.1463
+      },
+      "89": {
+        "gain": 1.0896
+      },
+      "90": {
+        "gain": 1.3431
+      },
+      "91": {
+        "gain": 1.0981
+      },
+      "92": {
+        "gain": 1.2975
+      },
+      "93": {
+        "gain": 1.2862
+      },
+      "94": {
+        "gain": 1.1731
+      },
+      "95": {
+        "gain": 1.4288
+      },
+      "96": {
+        "gain": 1.1312
+      },
+      "97": {
+        "gain": 1.0297
+      },
+      "98": {
+        "gain": 0.9033
+      },
+      "99": {
+        "gain": 1.1327
+      },
+      "100": {
+        "gain": 0.8611
+      },
+      "101": {
+        "gain": 1.2293
+      }
+    }
+  },
+  "steinway-grand": {
+    "regions": {
+      "7": {
+        "gain": 0.8949
+      },
+      "8": {
+        "gain": 0.9661
+      },
+      "11": {
+        "gain": 0.971
+      },
+      "44": {
+        "gain": 1.1415
+      },
+      "47": {
+        "gain": 0.9487
+      },
+      "48": {
+        "gain": 0.7112
+      },
+      "49": {
+        "gain": 0.7216
+      },
+      "52": {
+        "gain": 1.0825
+      },
+      "53": {
+        "gain": 1.2204
+      },
+      "59": {
+        "gain": 1.2217
+      },
+      "60": {
+        "gain": 0.812
+      },
+      "61": {
+        "gain": 1.0897
+      },
+      "62": {
+        "gain": 1.268
+      },
+      "64": {
+        "gain": 1.2668
+      },
+      "65": {
+        "gain": 1.2017
+      }
+    }
+  },
+  "solo-violin": {
+    "regions": {
+      "0": {
+        "gain": 1.5897
+      },
+      "1": {
+        "gain": 0.8193
+      },
+      "5": {
+        "gain": 0.8118
+      },
+      "6": {
+        "gain": 0.9853
+      },
+      "8": {
+        "gain": 0.8998
+      },
+      "9": {
+        "gain": 1.2718
+      },
+      "10": {
+        "gain": 0.9628
+      },
+      "11": {
+        "gain": 0.8506
+      },
+      "12": {
+        "gain": 1.4317
+      },
+      "13": {
+        "gain": 0.945
+      },
+      "15": {
+        "gain": 3.8
+      },
+      "16": {
+        "gain": 2.9225
+      },
+      "17": {
+        "gain": 2.4497
+      },
+      "18": {
+        "gain": 2.9466
+      },
+      "19": {
+        "gain": 2.4699
+      },
+      "20": {
+        "gain": 2.6129
+      },
+      "21": {
+        "gain": 2.1024
+      },
+      "22": {
+        "gain": 3.0727
+      },
+      "23": {
+        "gain": 2.66
+      },
+      "24": {
+        "gain": 3.071
+      },
+      "25": {
+        "gain": 3.8
+      },
+      "26": {
+        "gain": 3.7737
+      },
+      "27": {
+        "gain": 3.8
+      },
+      "28": {
+        "gain": 3.4362
+      }
+    }
+  },
+  "viola-section-sustain": {
+    "files": {
+      "ViolaEns_susvib_A3_v1_1.wav": {
+        "startFrame": "1996"
+      },
+      "ViolaEns_susvib_B2_v1_1.wav": {
+        "startFrame": "954"
+      },
+      "ViolaEns_susvib_B4_v1_1.wav": {
+        "startFrame": "1818"
+      },
+      "ViolaEns_susvib_D5_v1_1.wav": {
+        "startFrame": "1955"
+      },
+      "ViolaEns_susvib_E2_v1_1.wav": {
+        "startFrame": "1298"
+      },
+      "ViolaEns_susvib_E4_v1_1.wav": {
+        "startFrame": "1831"
+      },
+      "ViolaEns_susvib_F3_v1_1.wav": {
+        "startFrame": "1110"
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 0.6224
+      },
+      "2": {
+        "gain": 0.836
+      },
+      "4": {
+        "gain": 0.8886
+      },
+      "7": {
+        "gain": 0.9375
+      },
+      "8": {
+        "gain": 0.7764
+      },
+      "9": {
+        "gain": 0.8524
+      },
+      "13": {
+        "gain": 1.8133
+      },
+      "15": {
+        "gain": 3.6898
+      },
+      "16": {
+        "gain": 2.7002
+      },
+      "17": {
+        "gain": 2.4227
+      },
+      "18": {
+        "gain": 2.3295
+      },
+      "19": {
+        "gain": 2.432
+      },
+      "20": {
+        "gain": 3.356
+      },
+      "21": {
+        "gain": 2.4737
+      },
+      "22": {
+        "gain": 2.389
+      },
+      "23": {
+        "gain": 2.3769
+      }
+    }
+  },
+  "viola-section-pizzicato": {
+    "files": {
+      "ViolaEns_pizz_A3_v1_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "ViolaEns_pizz_C2_v1_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "ViolaEns_pizz_D3_v1_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "ViolaEns_pizz_E4_v2_rr1.wav": {
+        "normalizePeakDb": -7.02
+      },
+      "ViolaEns_pizz_G4_v1_rr1.wav": {
+        "fadeInFrames": 22
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 0.797
+      },
+      "1": {
+        "gain": 0.7029
+      },
+      "2": {
+        "gain": 0.7579
+      },
+      "3": {
+        "gain": 2.3845
+      },
+      "7": {
+        "gain": 1.8245
+      },
+      "8": {
+        "gain": 0.859
+      },
+      "9": {
+        "gain": 0.8832
+      },
+      "12": {
+        "gain": 2.7678
+      },
+      "13": {
+        "gain": 1.6581
+      },
+      "14": {
+        "gain": 2.456
+      },
+      "15": {
+        "gain": 3.0745
+      },
+      "16": {
+        "gain": 2.4886
+      },
+      "18": {
+        "gain": 2.2724
+      },
+      "19": {
+        "gain": 2
+      },
+      "20": {
+        "gain": 3.0206
+      },
+      "21": {
+        "gain": 3.7302
+      },
+      "22": {
+        "gain": 1.692
+      }
+    }
+  },
+  "violin-section-sustain": {
+    "files": {
+      "VlnEns_susVib_A3_v1.wav": {
+        "startFrame": "1802"
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 0.5797
+      },
+      "1": {
+        "gain": 0.7296
+      },
+      "2": {
+        "gain": 0.8767
+      },
+      "4": {
+        "gain": 0.9486
+      },
+      "5": {
+        "gain": 0.7393
+      },
+      "6": {
+        "gain": 0.8492
+      },
+      "7": {
+        "gain": 0.7536
+      },
+      "8": {
+        "gain": 0.7397
+      },
+      "9": {
+        "gain": 0.8445
+      },
+      "11": {
+        "gain": 3.8
+      },
+      "12": {
+        "gain": 3.8
+      },
+      "13": {
+        "gain": 3.8
+      },
+      "14": {
+        "gain": 2.8687
+      },
+      "15": {
+        "gain": 3.3538
+      },
+      "16": {
+        "gain": 3.8
+      },
+      "17": {
+        "gain": 3.6234
+      },
+      "18": {
+        "gain": 3.8
+      },
+      "19": {
+        "gain": 3.8
+      },
+      "20": {
+        "gain": 3.8
+      },
+      "21": {
+        "gain": 3.0788
+      }
+    }
+  },
+  "violin-section-pizzicato": {
+    "regions": {
+      "1": {
+        "gain": 1.3647
+      },
+      "3": {
+        "gain": 1.2687
+      },
+      "4": {
+        "gain": 0.7304
+      },
+      "5": {
+        "gain": 1.7847
+      },
+      "7": {
+        "gain": 0.7327
+      },
+      "8": {
+        "gain": 0.7421
+      },
+      "10": {
+        "gain": 2.59
+      },
+      "14": {
+        "gain": 1.9829
+      },
+      "15": {
+        "gain": 1.27
+      },
+      "16": {
+        "gain": 2.6919
+      },
+      "19": {
+        "gain": 2.7167
+      },
+      "20": {
+        "gain": 3.0304
+      }
+    }
+  },
+  "cello-section-sustain": {
+    "files": {
+      "susvib_B1_v1_1.wav": {
+        "startFrame": "1309"
+      },
+      "susvib_C1_v1_1.wav": {
+        "startFrame": "1042"
+      },
+      "susvib_D4_v1_1.wav": {
+        "startFrame": "5884"
+      }
+    },
+    "regions": {
+      "17": {
+        "gain": 1.3504
+      },
+      "19": {
+        "gain": 1.4298
+      },
+      "22": {
+        "gain": 1.2694
+      },
+      "25": {
+        "gain": 1.4656
+      },
+      "26": {
+        "gain": 1.6143
+      }
+    }
+  },
+  "cello-section-pizzicato": {
+    "regions": {
+      "0": {
+        "gain": 0.9686
+      },
+      "2": {
+        "gain": 1.5039
+      },
+      "5": {
+        "gain": 2.3528
+      },
+      "7": {
+        "gain": 1.4961
+      },
+      "10": {
+        "gain": 1.3386
+      },
+      "13": {
+        "gain": 3.2653
+      },
+      "14": {
+        "gain": 2.3701
+      },
+      "15": {
+        "gain": 3.1366
+      },
+      "16": {
+        "gain": 2.1183
+      },
+      "17": {
+        "gain": 1.66
+      },
+      "19": {
+        "gain": 1.7775
+      },
+      "20": {
+        "gain": 2.6374
+      },
+      "21": {
+        "gain": 2.054
+      },
+      "22": {
+        "gain": 2.3605
+      },
+      "24": {
+        "gain": 3.0358
+      },
+      "25": {
+        "gain": 3.4011
+      }
+    }
+  },
+  "studio-upright": {
+    "files": {
+      "Upright1_Sus_C0_vl1_rr1.wav": {
+        "startFrame": "487",
+        "fadeInFrames": 22
+      },
+      "Upright1_Sus_C1_vl1_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "Upright1_Sus_C2_vl1_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "Upright1_Sus_C3_vl3_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "Upright1_Sus_C4_vl1_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "Upright1_Sus_C4_vl3_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "Upright1_Sus_C5_vl1_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "Upright1_Sus_C5_vl3_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "Upright1_Sus_C6_vl2_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "Upright1_Sus_C6_vl3_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "Upright1_Sus_G0_vl1_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "Upright1_Sus_G0_vl3_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "Upright1_Sus_G2_vl1_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "Upright1_Sus_G3_vl1_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "Upright1_Sus_G3_vl2_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "Upright1_Sus_G3_vl3_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "Upright1_Sus_G4_vl2_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "Upright1_Sus_G4_vl3_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "Upright1_Sus_G5_vl1_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "Upright1_Sus_G5_vl2_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "Upright1_Sus_G5_vl3_rr1.wav": {
+        "fadeInFrames": 22
+      },
+      "Upright1_Sus_G6_vl3_rr2.wav": {
+        "fadeInFrames": 22
+      }
+    },
+    "regions": {
+      "1": {
+        "gain": 3.5508
+      },
+      "2": {
+        "gain": 3.049
+      },
+      "4": {
+        "gain": 3.574
+      },
+      "5": {
+        "gain": 1.4188
+      },
+      "7": {
+        "gain": 1.1858
+      },
+      "8": {
+        "gain": 1.2085
+      },
+      "10": {
+        "gain": 1.1138
+      },
+      "11": {
+        "gain": 0.9599
+      },
+      "12": {
+        "gain": 0.8219
+      },
+      "13": {
+        "gain": 3.8
+      },
+      "14": {
+        "gain": 1.2154
+      },
+      "16": {
+        "gain": 2.1208
+      },
+      "17": {
+        "gain": 0.7172
+      },
+      "19": {
+        "gain": 2.9818
+      },
+      "20": {
+        "gain": 0.8809
+      },
+      "22": {
+        "gain": 1.1283
+      },
+      "23": {
+        "gain": 1.1988
+      },
+      "25": {
+        "gain": 2.4933
+      },
+      "26": {
+        "gain": 0.8025
+      },
+      "28": {
+        "gain": 1.7565
+      },
+      "29": {
+        "gain": 0.8966
+      },
+      "30": {
+        "gain": 0.8123
+      },
+      "31": {
+        "gain": 3.8
+      },
+      "34": {
+        "gain": 1.0911
+      },
+      "35": {
+        "gain": 1.3701
+      }
+    }
+  },
+  "synth-choir": {
+    "files": {
+      "C2.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "C3.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "C4.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "C5.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "C6.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "C7.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "F#2.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "F#3.flac": {
+        "declip": true,
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "F#4.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "F#5.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "F#6.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "F#7.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1.11
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 1.0216
+      },
+      "1": {
+        "gain": 1.0217
+      },
+      "2": {
+        "gain": 1.0217
+      },
+      "3": {
+        "gain": 1.0217
+      },
+      "4": {
+        "gain": 1.0217
+      },
+      "5": {
+        "gain": 1.0217
+      },
+      "6": {
+        "gain": 1.0217
+      },
+      "7": {
+        "gain": 1.0217
+      },
+      "8": {
+        "gain": 1.0217
+      },
+      "9": {
+        "gain": 1.0217
+      },
+      "10": {
+        "gain": 1.0217
+      },
+      "11": {
+        "gain": 1.0347
+      }
+    }
+  },
+  "sweep-pad": {
+    "files": {
+      "C2.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "C3.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "C4.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "C5.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "C6.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "E2.flac": {
+        "declip": true,
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "E3.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "E4.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "E5.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "G#2.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "G#3.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "G#4.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "G#5.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 1.0593
+      },
+      "1": {
+        "gain": 1.0592
+      },
+      "2": {
+        "gain": 1.0582
+      },
+      "3": {
+        "gain": 1.0592
+      },
+      "4": {
+        "gain": 1.0592
+      },
+      "5": {
+        "gain": 1.0592
+      },
+      "6": {
+        "gain": 1.0592
+      },
+      "7": {
+        "gain": 1.0592
+      },
+      "8": {
+        "gain": 1.0592
+      },
+      "9": {
+        "gain": 1.0592
+      },
+      "10": {
+        "gain": 1.0592
+      },
+      "11": {
+        "gain": 1.0592
+      },
+      "12": {
+        "gain": 1.0593
+      }
+    }
+  },
+  "celesta": {
+    "regions": {
+      "0": {
+        "rootKey": 48,
+        "keyRange": [36, 54]
+      },
+      "1": {
+        "rootKey": 60,
+        "keyRange": [55, 66]
+      },
+      "2": {
+        "rootKey": 72,
+        "keyRange": [67, 78]
+      },
+      "3": {
+        "rootKey": 84,
+        "keyRange": [79, 90]
+      },
+      "4": {
+        "rootKey": 96,
+        "keyRange": [91, 108]
+      }
+    }
+  },
+  "tx81z-piano": {
+    "regions": {
+      "0": {
+        "gain": 1.4721
+      }
+    }
+  },
+  "una-corda-soft": {
+    "files": {
+      "Piano_UC-Sus_MicA_A-1_vl1.flac": {
+        "startFrame": "443"
+      },
+      "Piano_UC-Sus_MicA_A2_vl2.flac": {
+        "startFrame": "571"
+      },
+      "Piano_UC-Sus_MicA_A3_vl1.flac": {
+        "startFrame": "486"
+      },
+      "Piano_UC-Sus_MicA_A3_vl2.flac": {
+        "startFrame": "605"
+      },
+      "Piano_UC-Sus_MicA_A4_vl1.flac": {
+        "startFrame": "566"
+      },
+      "Piano_UC-Sus_MicA_A4_vl2.flac": {
+        "startFrame": "486"
+      },
+      "Piano_UC-Sus_MicA_A5_vl1.flac": {
+        "startFrame": "559"
+      },
+      "Piano_UC-Sus_MicA_A5_vl2.flac": {
+        "startFrame": "796"
+      },
+      "Piano_UC-Sus_MicA_A6_vl1.flac": {
+        "startFrame": "791"
+      },
+      "Piano_UC-Sus_MicA_A6_vl2.flac": {
+        "startFrame": "653"
+      },
+      "Piano_UC-Sus_MicA_B0_vl2.flac": {
+        "startFrame": "359"
+      },
+      "Piano_UC-Sus_MicA_B1_vl1.flac": {
+        "startFrame": "335"
+      },
+      "Piano_UC-Sus_MicA_B1_vl2.flac": {
+        "startFrame": "562"
+      },
+      "Piano_UC-Sus_MicA_B2_vl1.flac": {
+        "startFrame": "461"
+      },
+      "Piano_UC-Sus_MicA_B2_vl2.flac": {
+        "startFrame": "487"
+      },
+      "Piano_UC-Sus_MicA_B3_vl1.flac": {
+        "startFrame": "409"
+      },
+      "Piano_UC-Sus_MicA_B3_vl2.flac": {
+        "startFrame": "612"
+      },
+      "Piano_UC-Sus_MicA_B4_vl1.flac": {
+        "startFrame": "397"
+      },
+      "Piano_UC-Sus_MicA_B4_vl2.flac": {
+        "startFrame": "423"
+      },
+      "Piano_UC-Sus_MicA_B5_vl1.flac": {
+        "startFrame": "779"
+      },
+      "Piano_UC-Sus_MicA_B5_vl2.flac": {
+        "startFrame": "763"
+      },
+      "Piano_UC-Sus_MicA_B6_vl1.flac": {
+        "startFrame": "526"
+      },
+      "Piano_UC-Sus_MicA_B6_vl2.flac": {
+        "startFrame": "844"
+      },
+      "Piano_UC-Sus_MicA_C1_vl2.flac": {
+        "startFrame": "245"
+      },
+      "Piano_UC-Sus_MicA_C2_vl1.flac": {
+        "startFrame": "864"
+      },
+      "Piano_UC-Sus_MicA_C2_vl2.flac": {
+        "startFrame": "513"
+      },
+      "Piano_UC-Sus_MicA_C3_vl1.flac": {
+        "startFrame": "387"
+      },
+      "Piano_UC-Sus_MicA_C3_vl2.flac": {
+        "startFrame": "822"
+      },
+      "Piano_UC-Sus_MicA_C4_vl1.flac": {
+        "startFrame": "759"
+      },
+      "Piano_UC-Sus_MicA_C4_vl2.flac": {
+        "startFrame": "559"
+      },
+      "Piano_UC-Sus_MicA_C5_vl1.flac": {
+        "startFrame": "874"
+      },
+      "Piano_UC-Sus_MicA_C5_vl2.flac": {
+        "startFrame": "405"
+      },
+      "Piano_UC-Sus_MicA_C6_vl1.flac": {
+        "startFrame": "706"
+      },
+      "Piano_UC-Sus_MicA_C6_vl2.flac": {
+        "startFrame": "763"
+      },
+      "Piano_UC-Sus_MicA_C7_vl1.flac": {
+        "startFrame": "525"
+      },
+      "Piano_UC-Sus_MicA_C7_vl2.flac": {
+        "startFrame": "676"
+      },
+      "Piano_UC-Sus_MicA_D2_vl1.flac": {
+        "startFrame": "401"
+      },
+      "Piano_UC-Sus_MicA_D2_vl2.flac": {
+        "startFrame": "885"
+      },
+      "Piano_UC-Sus_MicA_D3_vl1.flac": {
+        "startFrame": "891"
+      },
+      "Piano_UC-Sus_MicA_D3_vl2.flac": {
+        "startFrame": "682"
+      },
+      "Piano_UC-Sus_MicA_D4_vl1.flac": {
+        "startFrame": "765"
+      },
+      "Piano_UC-Sus_MicA_D4_vl2.flac": {
+        "startFrame": "627"
+      },
+      "Piano_UC-Sus_MicA_D5_vl1.flac": {
+        "startFrame": "469"
+      },
+      "Piano_UC-Sus_MicA_D5_vl2.flac": {
+        "startFrame": "599"
+      },
+      "Piano_UC-Sus_MicA_D6_vl1.flac": {
+        "startFrame": "713"
+      },
+      "Piano_UC-Sus_MicA_D6_vl2.flac": {
+        "startFrame": "681"
+      },
+      "Piano_UC-Sus_MicA_E1_vl1.flac": {
+        "startFrame": "646"
+      },
+      "Piano_UC-Sus_MicA_E1_vl2.flac": {
+        "startFrame": "348"
+      },
+      "Piano_UC-Sus_MicA_E2_vl1.flac": {
+        "startFrame": "618"
+      },
+      "Piano_UC-Sus_MicA_E2_vl2.flac": {
+        "startFrame": "732"
+      },
+      "Piano_UC-Sus_MicA_E3_vl1.flac": {
+        "startFrame": "382"
+      },
+      "Piano_UC-Sus_MicA_E3_vl2.flac": {
+        "startFrame": "516"
+      },
+      "Piano_UC-Sus_MicA_E4_vl1.flac": {
+        "startFrame": "567"
+      },
+      "Piano_UC-Sus_MicA_E4_vl2.flac": {
+        "startFrame": "789"
+      },
+      "Piano_UC-Sus_MicA_E5_vl1.flac": {
+        "startFrame": "536"
+      },
+      "Piano_UC-Sus_MicA_E5_vl2.flac": {
+        "startFrame": "480"
+      },
+      "Piano_UC-Sus_MicA_E6_vl1.flac": {
+        "startFrame": "626"
+      },
+      "Piano_UC-Sus_MicA_E6_vl2.flac": {
+        "startFrame": "740"
+      },
+      "Piano_UC-Sus_MicA_F2_vl2.flac": {
+        "startFrame": "437"
+      },
+      "Piano_UC-Sus_MicA_F3_vl1.flac": {
+        "startFrame": "340"
+      },
+      "Piano_UC-Sus_MicA_F3_vl2.flac": {
+        "startFrame": "641"
+      },
+      "Piano_UC-Sus_MicA_F4_vl1.flac": {
+        "startFrame": "465"
+      },
+      "Piano_UC-Sus_MicA_F4_vl2.flac": {
+        "startFrame": "718"
+      },
+      "Piano_UC-Sus_MicA_F5_vl1.flac": {
+        "startFrame": "645"
+      },
+      "Piano_UC-Sus_MicA_F5_vl2.flac": {
+        "startFrame": "510"
+      },
+      "Piano_UC-Sus_MicA_F6_vl1.flac": {
+        "startFrame": "466"
+      },
+      "Piano_UC-Sus_MicA_F6_vl2.flac": {
+        "startFrame": "471"
+      },
+      "Piano_UC-Sus_MicA_G0_vl2.flac": {
+        "startFrame": "436"
+      },
+      "Piano_UC-Sus_MicA_G2_vl1.flac": {
+        "startFrame": "546"
+      },
+      "Piano_UC-Sus_MicA_G2_vl2.flac": {
+        "startFrame": "445"
+      },
+      "Piano_UC-Sus_MicA_G3_vl1.flac": {
+        "startFrame": "272"
+      },
+      "Piano_UC-Sus_MicA_G3_vl2.flac": {
+        "startFrame": "529"
+      },
+      "Piano_UC-Sus_MicA_G4_vl1.flac": {
+        "startFrame": "496"
+      },
+      "Piano_UC-Sus_MicA_G4_vl2.flac": {
+        "startFrame": "758"
+      },
+      "Piano_UC-Sus_MicA_G5_vl1.flac": {
+        "startFrame": "527"
+      },
+      "Piano_UC-Sus_MicA_G5_vl2.flac": {
+        "startFrame": "676"
+      },
+      "Piano_UC-Sus_MicA_G6_vl1.flac": {
+        "startFrame": "534"
+      },
+      "Piano_UC-Sus_MicA_G6_vl2.flac": {
+        "startFrame": "870"
+      }
+    },
+    "regions": {
+      "29": {
+        "gain": 1.577
+      },
+      "30": {
+        "gain": 3.2966
+      },
+      "31": {
+        "gain": 0.7648
+      },
+      "36": {
+        "gain": 1.9668
+      },
+      "37": {
+        "gain": 0.4782
+      },
+      "38": {
+        "gain": 0.6315
+      },
+      "39": {
+        "gain": 1.5836
+      },
+      "40": {
+        "gain": 1.2711
+      },
+      "44": {
+        "gain": 0.7841
+      },
+      "54": {
+        "gain": 1.2479
+      },
+      "59": {
+        "gain": 1.2882
+      },
+      "65": {
+        "gain": 1.0729
+      },
+      "73": {
+        "gain": 1.6889
+      },
+      "74": {
+        "gain": 1.4598
+      },
+      "75": {
+        "gain": 0.6661
+      },
+      "77": {
+        "gain": 1.5321
+      },
+      "84": {
+        "gain": 0.6592
+      },
+      "89": {
+        "gain": 1.3647
+      },
+      "90": {
+        "gain": 0.7508
+      },
+      "91": {
+        "gain": 1.4466
+      },
+      "97": {
+        "gain": 1.3921
+      },
+      "100": {
+        "gain": 0.7913
+      }
+    }
+  },
+  "vintage-upright": {
+    "files": {
+      "A#0.flac": {
+        "normalizePeakDb": -1
+      },
+      "A#2.flac": {
+        "normalizePeakDb": -1
+      },
+      "A#3.flac": {
+        "normalizePeakDb": -1
+      },
+      "A#5.flac": {
+        "normalizePeakDb": -1
+      },
+      "A#6.flac": {
+        "normalizePeakDb": -1
+      },
+      "A#7.flac": {
+        "normalizePeakDb": -1
+      },
+      "A0.flac": {
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "A1.flac": {
+        "normalizePeakDb": -1
+      },
+      "A2.flac": {
+        "normalizePeakDb": -1
+      },
+      "A3.flac": {
+        "declip": true,
+        "normalizePeakDb": -1
+      },
+      "A4.flac": {
+        "normalizePeakDb": -1
+      },
+      "A5.flac": {
+        "normalizePeakDb": -1
+      },
+      "A6.flac": {
+        "normalizePeakDb": -1
+      },
+      "A7.flac": {
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "B0.flac": {
+        "normalizePeakDb": -1
+      },
+      "B2.flac": {
+        "normalizePeakDb": -1
+      },
+      "B3.flac": {
+        "normalizePeakDb": -1
+      },
+      "B4.flac": {
+        "normalizePeakDb": -1
+      },
+      "B5.flac": {
+        "normalizePeakDb": -1
+      },
+      "B6.flac": {
+        "normalizePeakDb": -1
+      },
+      "B7.flac": {
+        "normalizePeakDb": -1
+      },
+      "C#2.flac": {
+        "normalizePeakDb": -1
+      },
+      "C#3.flac": {
+        "normalizePeakDb": -1
+      },
+      "C#4.flac": {
+        "normalizePeakDb": -1
+      },
+      "C#5.flac": {
+        "normalizePeakDb": -1
+      },
+      "C#6.flac": {
+        "normalizePeakDb": -1
+      },
+      "C#7.flac": {
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "C1.flac": {
+        "normalizePeakDb": -1
+      },
+      "C2.flac": {
+        "normalizePeakDb": -1
+      },
+      "C3.flac": {
+        "normalizePeakDb": -1
+      },
+      "C4.flac": {
+        "normalizePeakDb": -1
+      },
+      "C5.flac": {
+        "normalizePeakDb": -1
+      },
+      "C6.flac": {
+        "normalizePeakDb": -1
+      },
+      "C7.flac": {
+        "normalizePeakDb": -1
+      },
+      "D#1.flac": {
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "D#2.flac": {
+        "normalizePeakDb": -1
+      },
+      "D#4.flac": {
+        "normalizePeakDb": -1
+      },
+      "D#5.flac": {
+        "normalizePeakDb": -1
+      },
+      "D#6.flac": {
+        "normalizePeakDb": -1
+      },
+      "D#7.flac": {
+        "normalizePeakDb": -1
+      },
+      "D2.flac": {
+        "normalizePeakDb": -1
+      },
+      "D3.flac": {
+        "normalizePeakDb": -1
+      },
+      "D4.flac": {
+        "normalizePeakDb": -1
+      },
+      "D5.flac": {
+        "normalizePeakDb": -1
+      },
+      "D6.flac": {
+        "normalizePeakDb": -1
+      },
+      "D7.flac": {
+        "normalizePeakDb": -1
+      },
+      "E1.flac": {
+        "fadeInFrames": 22,
+        "normalizePeakDb": -1
+      },
+      "E2.flac": {
+        "normalizePeakDb": -1
+      },
+      "E3.flac": {
+        "normalizePeakDb": -1
+      },
+      "E4.flac": {
+        "normalizePeakDb": -1
+      },
+      "E5.flac": {
+        "normalizePeakDb": -1
+      },
+      "E6.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#1.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#3.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#5.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#6.flac": {
+        "normalizePeakDb": -1
+      },
+      "F#7.flac": {
+        "normalizePeakDb": -1
+      },
+      "F1.flac": {
+        "normalizePeakDb": -1
+      },
+      "F2.flac": {
+        "normalizePeakDb": -1
+      },
+      "F3.flac": {
+        "normalizePeakDb": -1
+      },
+      "F4.flac": {
+        "normalizePeakDb": -1
+      },
+      "F5.flac": {
+        "normalizePeakDb": -1
+      },
+      "F6.flac": {
+        "normalizePeakDb": -1
+      },
+      "F7.flac": {
+        "normalizePeakDb": -1
+      },
+      "G#0.flac": {
+        "normalizePeakDb": -1
+      },
+      "G#1.flac": {
+        "normalizePeakDb": -1
+      },
+      "G#2.flac": {
+        "normalizePeakDb": -1
+      },
+      "G#3.flac": {
+        "normalizePeakDb": -1
+      },
+      "G#4.flac": {
+        "normalizePeakDb": -1
+      },
+      "G#5.flac": {
+        "normalizePeakDb": -1
+      },
+      "G#6.flac": {
+        "normalizePeakDb": -1
+      },
+      "G#7.flac": {
+        "normalizePeakDb": -1
+      },
+      "G1.flac": {
+        "normalizePeakDb": -1
+      },
+      "G3.flac": {
+        "normalizePeakDb": -1
+      },
+      "G4.flac": {
+        "normalizePeakDb": -1
+      },
+      "G5.flac": {
+        "normalizePeakDb": -1
+      },
+      "G6.flac": {
+        "normalizePeakDb": -1
+      },
+      "G7.flac": {
+        "normalizePeakDb": -1
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 1.0592
+      },
+      "1": {
+        "gain": 1.0591
+      },
+      "2": {
+        "gain": 1.0592
+      },
+      "3": {
+        "gain": 1.0591
+      },
+      "4": {
+        "gain": 1.0592
+      },
+      "5": {
+        "gain": 1.0592
+      },
+      "6": {
+        "gain": 1.0592
+      },
+      "7": {
+        "gain": 1.059
+      },
+      "8": {
+        "gain": 1.0592
+      },
+      "9": {
+        "gain": 1.0592
+      },
+      "10": {
+        "gain": 1.0592
+      },
+      "11": {
+        "gain": 1.0591
+      },
+      "12": {
+        "gain": 1.0593
+      },
+      "13": {
+        "gain": 1.0592
+      },
+      "14": {
+        "gain": 1.0593
+      },
+      "15": {
+        "gain": 1.0592
+      },
+      "16": {
+        "gain": 1.0591
+      },
+      "17": {
+        "gain": 1.0592
+      },
+      "18": {
+        "gain": 1.0592
+      },
+      "19": {
+        "gain": 1.0592
+      },
+      "20": {
+        "gain": 1.0592
+      },
+      "21": {
+        "gain": 1.0592
+      },
+      "22": {
+        "gain": 1.0593
+      },
+      "23": {
+        "gain": 1.0592
+      },
+      "24": {
+        "gain": 1.0592
+      },
+      "25": {
+        "gain": 1.0592
+      },
+      "26": {
+        "gain": 1.0592
+      },
+      "27": {
+        "gain": 1.0593
+      },
+      "28": {
+        "gain": 1.0592
+      },
+      "29": {
+        "gain": 1.0592
+      },
+      "30": {
+        "gain": 1.0593
+      },
+      "31": {
+        "gain": 1.0592
+      },
+      "32": {
+        "gain": 1.0593
+      },
+      "33": {
+        "gain": 1.0591
+      },
+      "34": {
+        "gain": 1.0592
+      },
+      "35": {
+        "gain": 1.0591
+      },
+      "36": {
+        "gain": 1.0592
+      },
+      "37": {
+        "gain": 1.0592
+      },
+      "38": {
+        "gain": 1.0592
+      },
+      "39": {
+        "gain": 1.0591
+      },
+      "40": {
+        "gain": 1.0593
+      },
+      "41": {
+        "gain": 1.0592
+      },
+      "42": {
+        "gain": 1.0593
+      },
+      "43": {
+        "gain": 1.0592
+      },
+      "44": {
+        "gain": 1.0592
+      },
+      "45": {
+        "gain": 1.0593
+      },
+      "46": {
+        "gain": 1.0593
+      },
+      "47": {
+        "gain": 1.0592
+      },
+      "48": {
+        "gain": 1.0592
+      },
+      "49": {
+        "gain": 1.0592
+      },
+      "50": {
+        "gain": 1.0591
+      },
+      "51": {
+        "gain": 1.0592
+      },
+      "52": {
+        "gain": 1.0592
+      },
+      "53": {
+        "gain": 1.0593
+      },
+      "54": {
+        "gain": 1.0592
+      },
+      "55": {
+        "gain": 1.0591
+      },
+      "56": {
+        "gain": 1.0592
+      },
+      "57": {
+        "gain": 1.0592
+      },
+      "58": {
+        "gain": 1.0592
+      },
+      "59": {
+        "gain": 1.0592
+      },
+      "60": {
+        "gain": 1.0592
+      },
+      "61": {
+        "gain": 1.0591
+      },
+      "62": {
+        "gain": 1.0593
+      },
+      "63": {
+        "gain": 1.0593
+      },
+      "64": {
+        "gain": 1.0593
+      },
+      "65": {
+        "gain": 1.0592
+      },
+      "66": {
+        "gain": 1.0592
+      },
+      "67": {
+        "gain": 1.0592
+      },
+      "68": {
+        "gain": 1.0592
+      },
+      "69": {
+        "gain": 1.0592
+      },
+      "70": {
+        "gain": 1.0592
+      },
+      "71": {
+        "gain": 1.0592
+      },
+      "72": {
+        "gain": 1.0593
+      },
+      "73": {
+        "gain": 1.0592
+      },
+      "74": {
+        "gain": 1.0593
+      },
+      "75": {
+        "gain": 1.0593
+      },
+      "76": {
+        "gain": 1.0592
+      },
+      "77": {
+        "gain": 1.0593
+      }
+    }
+  },
+  "concert-harp": {
+    "files": {
+      "KSHarp_A2_mf.wav": {
+        "startFrame": "1591"
+      },
+      "KSHarp_A4_mf.wav": {
+        "startFrame": "746"
+      },
+      "KSHarp_A6_mf.wav": {
+        "startFrame": "1245",
+        "normalizePeakDb": -18.47
+      },
+      "KSHarp_B1_mf.wav": {
+        "startFrame": "1287",
+        "normalizePeakDb": -33.19
+      },
+      "KSHarp_B3_mf.wav": {
+        "startFrame": "1357"
+      },
+      "KSHarp_B5_mf.wav": {
+        "startFrame": "850"
+      },
+      "KSHarp_B6_mf.wav": {
+        "startFrame": "889",
+        "normalizePeakDb": -14.59
+      },
+      "KSHarp_C3_mf.wav": {
+        "normalizePeakDb": -28.63
+      },
+      "KSHarp_C5_mf.wav": {
+        "startFrame": "914"
+      },
+      "KSHarp_D2_mf.wav": {
+        "startFrame": "1850"
+      },
+      "KSHarp_D4_mf.wav": {
+        "startFrame": "768"
+      },
+      "KSHarp_D6_mf.wav": {
+        "startFrame": "620"
+      },
+      "KSHarp_D7_f.wav": {
+        "startFrame": "2165"
+      },
+      "KSHarp_E1_f.wav": {
+        "startFrame": "788"
+      },
+      "KSHarp_E3_mf.wav": {
+        "startFrame": "2139",
+        "normalizePeakDb": -19.23
+      },
+      "KSHarp_E5_mf.wav": {
+        "startFrame": "964"
+      },
+      "KSHarp_F2_mf.wav": {
+        "startFrame": "1442",
+        "normalizePeakDb": -30.25
+      },
+      "KSHarp_F4_mf.wav": {
+        "startFrame": "352"
+      },
+      "KSHarp_F6_mf.wav": {
+        "startFrame": "376",
+        "normalizePeakDb": -18.39
+      },
+      "KSHarp_F7_f.wav": {
+        "startFrame": "1429"
+      },
+      "KSHarp_G1_mp.wav": {
+        "startFrame": "1334",
+        "normalizePeakDb": -30.2
+      },
+      "KSHarp_G3_mf.wav": {
+        "startFrame": "2748"
+      },
+      "KSHarp_G5_mf.wav": {
+        "startFrame": "818"
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 2
+      },
+      "3": {
+        "gain": 2
+      },
+      "4": {
+        "gain": 2
+      },
+      "7": {
+        "gain": 2
+      },
+      "8": {
+        "gain": 3.1818
+      },
+      "10": {
+        "gain": 2.4343
+      },
+      "13": {
+        "gain": 2
+      },
+      "15": {
+        "gain": 2
+      },
+      "17": {
+        "gain": 2
+      },
+      "20": {
+        "gain": 1.446
+      },
+      "21": {
+        "gain": 1.7373
+      },
+      "22": {
+        "gain": 2.4946
+      }
+    }
+  },
+  "flute": {
+    "files": {
+      "LDFlute_susvib_A3_v1_1.wav": {
+        "normalizePeakDb": -8.17
+      },
+      "LDFlute_susvib_A4_v1_1.wav": {
+        "normalizePeakDb": -8.75
+      },
+      "LDFlute_susvib_C3_v1_1.wav": {
+        "normalizePeakDb": -16.82
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 2
+      },
+      "1": {
+        "gain": 2
+      },
+      "2": {
+        "gain": 1.6604
+      },
+      "3": {
+        "gain": 2
+      },
+      "4": {
+        "gain": 0.9424
+      },
+      "5": {
+        "gain": 3.8
+      },
+      "8": {
+        "gain": 3.4413
+      },
+      "9": {
+        "gain": 0.9279
+      },
+      "10": {
+        "gain": 3.8
+      },
+      "12": {
+        "gain": 1.6234
+      }
+    }
+  },
+  "clarinet": {
+    "regions": {
+      "0": {
+        "gain": 0.9857
+      },
+      "1": {
+        "gain": 0.7809
+      },
+      "2": {
+        "gain": 0.784
+      },
+      "3": {
+        "gain": 1.3852
+      },
+      "4": {
+        "gain": 0.786
+      },
+      "5": {
+        "gain": 0.7217
+      },
+      "6": {
+        "gain": 0.6862
+      },
+      "7": {
+        "gain": 0.8303
+      },
+      "8": {
+        "gain": 1.2024
+      },
+      "9": {
+        "gain": 0.6336
+      },
+      "10": {
+        "gain": 1.1259
+      },
+      "11": {
+        "gain": 1.2569
+      },
+      "12": {
+        "gain": 1.0469
+      },
+      "13": {
+        "gain": 1.1049
+      },
+      "14": {
+        "gain": 1.3126
+      },
+      "15": {
+        "gain": 1.1663
+      },
+      "16": {
+        "gain": 1.1326
+      },
+      "17": {
+        "gain": 0.6232
+      },
+      "18": {
+        "gain": 2.3333
+      },
+      "19": {
+        "gain": 1.1445
+      },
+      "20": {
+        "gain": 0.9105
+      },
+      "21": {
+        "gain": 1.182
+      },
+      "22": {
+        "gain": 3.8
+      },
+      "23": {
+        "gain": 3.1443
+      },
+      "24": {
+        "gain": 3.5503
+      },
+      "25": {
+        "gain": 3.2983
+      },
+      "26": {
+        "gain": 3.8
+      },
+      "27": {
+        "gain": 3.4145
+      },
+      "28": {
+        "gain": 1.6372
+      },
+      "29": {
+        "gain": 1.5941
+      },
+      "30": {
+        "gain": 3.8
+      },
+      "31": {
+        "gain": 3.8
+      },
+      "32": {
+        "gain": 3.0986
+      }
+    }
+  },
+  "french-horn": {
+    "files": {
+      "MOHorn_sus_A#1_v2_1.wav": {
+        "normalizePeakDb": -9.16
+      },
+      "MOHorn_sus_A#1_v3_1.wav": {
+        "normalizePeakDb": -15.67
+      },
+      "MOHorn_sus_D2_v1_1.wav": {
+        "startFrame": "1168"
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 3.0339
+      },
+      "2": {
+        "gain": 0.5311
+      },
+      "3": {
+        "gain": 0.6912
+      },
+      "5": {
+        "gain": 0.4649
+      },
+      "8": {
+        "gain": 1.2783
+      },
+      "10": {
+        "gain": 1.7701
+      },
+      "11": {
+        "gain": 2
+      },
+      "12": {
+        "gain": 0.4268
+      },
+      "13": {
+        "gain": 1.2074
+      },
+      "15": {
+        "gain": 0.6389
+      },
+      "17": {
+        "gain": 1.3933
+      },
+      "18": {
+        "gain": 1.2471
+      },
+      "19": {
+        "gain": 3.4359
+      },
+      "21": {
+        "gain": 3.8
+      },
+      "22": {
+        "gain": 3.7323
+      },
+      "23": {
+        "gain": 1.7395
+      },
+      "26": {
+        "gain": 2.3354
+      },
+      "27": {
+        "gain": 2.1417
+      },
+      "28": {
+        "gain": 1.6851
+      }
+    }
+  },
+  "trumpet": {
+    "files": {
+      "Sum_SHTrumpet_susvib_C5_v1_rr1.wav": {
+        "fadeInFrames": 22
+      }
+    },
+    "regions": {
+      "1": {
+        "gain": 0.6884
+      },
+      "4": {
+        "gain": 0.8079
+      },
+      "9": {
+        "gain": 1.2984
+      },
+      "10": {
+        "gain": 1.8464
+      },
+      "11": {
+        "gain": 3.7799
+      },
+      "12": {
+        "gain": 3.8
+      },
+      "13": {
+        "gain": 2.6633
+      },
+      "14": {
+        "gain": 3.1198
+      },
+      "15": {
+        "gain": 3.8
+      },
+      "16": {
+        "gain": 2.9788
+      },
+      "17": {
+        "gain": 2.4525
+      },
+      "18": {
+        "gain": 3.0116
+      },
+      "19": {
+        "gain": 2.6832
+      },
+      "20": {
+        "gain": 2.1168
+      },
+      "21": {
+        "gain": 2.7338
+      }
+    }
+  },
+  "handpan": {
+    "files": {
+      "A3_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "A4_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "Bb4_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "C5_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "D4_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "D5_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "E4_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "F4_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "G4_01.flac": {
+        "normalizePeakDb": -1
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 1.0592
+      },
+      "1": {
+        "gain": 1.0593
+      },
+      "2": {
+        "gain": 1.0593
+      },
+      "3": {
+        "gain": 1.0592
+      },
+      "4": {
+        "gain": 1.0593
+      },
+      "5": {
+        "gain": 1.0593
+      },
+      "6": {
+        "gain": 1.0593
+      },
+      "7": {
+        "gain": 0.6641
+      },
+      "8": {
+        "gain": 1.0593
+      }
+    }
+  },
+  "accordion": {
+    "files": {
+      "Button Accordion HN A4.flac": {
+        "fadeInFrames": 22,
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "Button Accordion HN A5.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "Button Accordion HN B3.flac": {
+        "removeDc": true,
+        "fadeInFrames": 22,
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "Button Accordion HN B4.flac": {
+        "fadeInFrames": 22,
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "Button Accordion HN B5.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "Button Accordion HN C5.flac": {
+        "fadeInFrames": 22,
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "Button Accordion HN C6.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "Button Accordion HN D4.flac": {
+        "fadeInFrames": 22,
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "Button Accordion HN D5.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "Button Accordion HN D6.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "Button Accordion HN E5.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "Button Accordion HN E6.flac": {
+        "fadeInFrames": 22,
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "Button Accordion HN F#4.flac": {
+        "fadeInFrames": 22,
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "Button Accordion HN F#5.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "Button Accordion HN G4.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "Button Accordion HN G5.flac": {
+        "fadeInFrames": 22,
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "Button Accordion HN G6.flac": {
+        "removeDc": true,
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 1.0592
+      },
+      "1": {
+        "gain": 1.0592
+      },
+      "2": {
+        "gain": 1.0592
+      },
+      "3": {
+        "gain": 1.0592
+      },
+      "4": {
+        "gain": 1.0593
+      },
+      "5": {
+        "gain": 1.0592
+      },
+      "6": {
+        "gain": 1.0592
+      },
+      "7": {
+        "gain": 1.0579
+      },
+      "8": {
+        "gain": 1.0486
+      },
+      "9": {
+        "gain": 1.0592
+      },
+      "10": {
+        "gain": 1.0592
+      },
+      "11": {
+        "gain": 1.0592
+      },
+      "12": {
+        "gain": 1.0592
+      },
+      "13": {
+        "gain": 1.0592
+      },
+      "14": {
+        "gain": 1.0592
+      },
+      "15": {
+        "gain": 1.0592
+      },
+      "16": {
+        "gain": 1.0468
+      }
+    }
+  },
+  "dan-tranh": {
+    "files": {
+      "B2_mf_1.wav": {
+        "fadeInFrames": 22
+      },
+      "B4_f_1.wav": {
+        "fadeInFrames": 22
+      },
+      "D#2_mf_1.wav": {
+        "fadeInFrames": 22
+      },
+      "F#2_mf_1.wav": {
+        "fadeInFrames": 22
+      },
+      "G#2_f_1.wav": {
+        "fadeInFrames": 22
+      },
+      "G#2_mf_1.wav": {
+        "fadeInFrames": 22
+      },
+      "G#3_f_1.wav": {
+        "startFrame": "271"
+      }
+    },
+    "regions": {
+      "2": {
+        "gain": 2.7879
+      },
+      "4": {
+        "gain": 1.5957
+      },
+      "7": {
+        "gain": 2.0241
+      },
+      "8": {
+        "gain": 1.8335
+      },
+      "10": {
+        "gain": 2.0532
+      },
+      "11": {
+        "gain": 1.2575
+      },
+      "14": {
+        "gain": 1.6435
+      },
+      "17": {
+        "gain": 1.076
+      },
+      "19": {
+        "gain": 2.4954
+      },
+      "20": {
+        "gain": 1.4315
+      },
+      "26": {
+        "gain": 1.4776
+      },
+      "32": {
+        "gain": 1.8892
+      },
+      "34": {
+        "gain": 2.0814
+      },
+      "35": {
+        "gain": 1.1387
+      },
+      "38": {
+        "gain": 1.7874
+      },
+      "42": {
+        "gain": 1.3641
+      },
+      "43": {
+        "gain": 2.5684
+      },
+      "44": {
+        "gain": 2.0813
+      },
+      "46": {
+        "gain": 3.0013
+      },
+      "47": {
+        "gain": 2.5594
+      }
+    }
+  },
+  "harmonica": {
+    "files": {
+      "Hohner-Super64_Normal _G5.wav": {
+        "fadeInFrames": 22
+      }
+    },
+    "regions": {
+      "7": {
+        "gain": 1.7537
+      },
+      "9": {
+        "gain": 1.7765
+      }
+    }
+  },
+  "balafon": {
+    "files": {
+      "EthnicXylo_tradM_C#3_vl1_rr1_Mid.wav": {
+        "startFrame": "304"
+      },
+      "EthnicXylo_tradM_C#3_vl2_rr1_Mid.wav": {
+        "startFrame": "292"
+      },
+      "EthnicXylo_tradM_C4_vl1_rr1_Mid.wav": {
+        "startFrame": "288"
+      },
+      "EthnicXylo_tradM_C4_vl2_rr1_Mid.wav": {
+        "startFrame": "273"
+      },
+      "EthnicXylo_tradM_C5_vl1_rr1_Mid.wav": {
+        "startFrame": "292"
+      },
+      "EthnicXylo_tradM_C5_vl2_rr1_Mid.wav": {
+        "startFrame": "282"
+      },
+      "EthnicXylo_tradM_F3_vl1_rr1_Mid.wav": {
+        "startFrame": "290"
+      },
+      "EthnicXylo_tradM_F3_vl2_rr1_Mid.wav": {
+        "startFrame": "279"
+      },
+      "EthnicXylo_tradM_F4_vl1_rr1_Mid.wav": {
+        "startFrame": "309"
+      },
+      "EthnicXylo_tradM_F4_vl2_rr1_Mid.wav": {
+        "startFrame": "283"
+      },
+      "EthnicXylo_tradM_F5_vl1_rr1_Mid.wav": {
+        "startFrame": "289"
+      },
+      "EthnicXylo_tradM_F5_vl2_rr1_Mid.wav": {
+        "startFrame": "238"
+      }
+    },
+    "regions": {
+      "2": {
+        "gain": 1.7544
+      },
+      "5": {
+        "gain": 1.5726
+      },
+      "6": {
+        "gain": 1.3861
+      },
+      "11": {
+        "gain": 3.3736
+      },
+      "12": {
+        "gain": 0.7294
+      }
+    }
+  },
+  "wine-glasses": {
+    "files": {
+      "A#4-B4_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "A#5_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "A5_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "B4_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "B5_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "C#5_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "C#6_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "C5_01.flac": {
+        "normalizePeakDb": -1.02
+      },
+      "C6_01.flac": {
+        "normalizePeakDb": -1.21
+      },
+      "D#5_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "D#6_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "D5_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "D6_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "E5_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "E6_01.flac": {
+        "normalizePeakDb": -1.1
+      },
+      "F#5_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "F5_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "F6_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "G#5_01.flac": {
+        "normalizePeakDb": -1
+      },
+      "G5_01.flac": {
+        "normalizePeakDb": -1
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 1.0106
+      },
+      "1": {
+        "gain": 1.0106
+      },
+      "2": {
+        "gain": 1.013
+      },
+      "3": {
+        "gain": 1.0106
+      },
+      "4": {
+        "gain": 1.0107
+      },
+      "5": {
+        "gain": 1.0107
+      },
+      "6": {
+        "gain": 1.0106
+      },
+      "7": {
+        "gain": 1.0106
+      },
+      "8": {
+        "gain": 1.0106
+      },
+      "9": {
+        "gain": 1.0106
+      },
+      "10": {
+        "gain": 0.4491
+      },
+      "11": {
+        "gain": 1.0107
+      },
+      "12": {
+        "gain": 1.0106
+      },
+      "13": {
+        "gain": 1.0107
+      },
+      "14": {
+        "gain": 1.0354
+      },
+      "15": {
+        "gain": 1.0106
+      },
+      "16": {
+        "gain": 1.0107
+      },
+      "17": {
+        "gain": 1.0107
+      },
+      "18": {
+        "gain": 1.0223
+      },
+      "19": {
+        "gain": 1.0106
+      }
+    }
+  },
+  "wurlitzer-ep200": {
+    "files": {
+      "a1f.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "a1ff.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "a1mp.flac": {
+        "declip": true,
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "a1pp.flac": {
+        "removeDc": true,
+        "declip": true,
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "a2mp.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "ab2pp.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "ab3f.flac": {
+        "fadeOutFrames": 3528
+      },
+      "ab3ff.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "ab3mp.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "ab3pp.flac": {
+        "declip": true,
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "ab4f.flac": {
+        "fadeOutFrames": 3528
+      },
+      "ab6f.flac": {
+        "fadeInFrames": 22,
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "ab6mp.flac": {
+        "removeDc": true,
+        "fadeInFrames": 22,
+        "fadeOutFrames": 3528
+      },
+      "b2f.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "b2ff.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "b4mp.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "c2f.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "c2ff.flac": {
+        "fadeOutFrames": 3528
+      },
+      "db4f.flac": {
+        "fadeOutFrames": 3528
+      },
+      "db4ff.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "db4mp.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "db4pp.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "db5f.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "db5ff.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "db5mp.flac": {
+        "removeDc": true,
+        "fadeOutFrames": 3528
+      },
+      "db5pp.flac": {
+        "removeDc": true,
+        "fadeOutFrames": 3947
+      },
+      "db6f.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "db6mp.flac": {
+        "removeDc": true,
+        "fadeInFrames": 22,
+        "fadeOutFrames": 3528
+      },
+      "e2mp.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "e3f.flac": {
+        "fadeOutFrames": 3528
+      },
+      "e3ff.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "e4ff.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "eb3mp.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "eb3pp.flac": {
+        "declip": true,
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "f2f.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "f2ff.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "g4ff.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "g4pp.flac": {
+        "fadeOutFrames": 6615,
+        "normalizePeakDb": -1
+      },
+      "g5f.flac": {
+        "fadeInFrames": 22,
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      },
+      "g5ff.flac": {
+        "fadeOutFrames": 3528
+      },
+      "g5mp.flac": {
+        "removeDc": true,
+        "fadeOutFrames": 3528
+      },
+      "gb4mp.flac": {
+        "fadeOutFrames": 3528,
+        "normalizePeakDb": -1
+      }
+    },
+    "regions": {
+      "0": {
+        "gain": 0.2819
+      },
+      "1": {
+        "gain": 0.2994
+      },
+      "2": {
+        "gain": 0.6857
+      },
+      "3": {
+        "gain": 0.6531
+      },
+      "4": {
+        "gain": 0.3694
+      },
+      "5": {
+        "gain": 0.4723
+      },
+      "6": {
+        "gain": 0.6165
+      },
+      "7": {
+        "gain": 0.5374
+      },
+      "8": {
+        "gain": 0.5367
+      },
+      "9": {
+        "gain": 0.5242
+      },
+      "10": {
+        "gain": 0.5195
+      },
+      "11": {
+        "gain": 0.4661
+      },
+      "12": {
+        "gain": 0.6913
+      },
+      "13": {
+        "gain": 0.6504
+      },
+      "14": {
+        "gain": 0.8343
+      },
+      "15": {
+        "gain": 0.6569
+      },
+      "16": {
+        "gain": 0.6949
+      },
+      "17": {
+        "gain": 0.889
+      },
+      "18": {
+        "gain": 0.6165
+      },
+      "19": {
+        "gain": 0.5374
+      },
+      "20": {
+        "gain": 0.6022
+      },
+      "21": {
+        "gain": 0.5882
+      },
+      "22": {
+        "gain": 0.5829
+      },
+      "23": {
+        "gain": 0.7894
+      },
+      "24": {
+        "gain": 0.8485
+      },
+      "25": {
+        "gain": 0.6531
+      },
+      "26": {
+        "gain": 0.6309
+      },
+      "28": {
+        "gain": 0.6544
+      },
+      "31": {
+        "gain": 0.5623
+      },
+      "32": {
+        "gain": 0.5626
+      },
+      "33": {
+        "gain": 0.7854
+      },
+      "34": {
+        "gain": 0.7007
+      },
+      "35": {
+        "gain": 1
+      },
+      "36": {
+        "gain": 1.0072
+      },
+      "37": {
+        "gain": 0.6574
+      },
+      "38": {
+        "gain": 0.7528
+      },
+      "39": {
+        "gain": 0.6871
+      },
+      "40": {
+        "gain": 1
+      },
+      "41": {
+        "gain": 1
+      },
+      "42": {
+        "gain": 0.6003
+      },
+      "43": {
+        "gain": 0.6025
+      },
+      "44": {
+        "gain": 0.7485
+      },
+      "46": {
+        "gain": 0.8813
+      },
+      "47": {
+        "gain": 0.7862
+      }
+    }
+  }
+}

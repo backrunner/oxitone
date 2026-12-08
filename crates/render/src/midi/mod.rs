@@ -174,7 +174,7 @@ pub fn export_midi(
         .iter()
         .filter(|t| t.audible(false))
         .collect();
-    tracks.sort_by(|a, b| a.id.cmp(&b.id));
+    oxitone_core::sort::stable_sort_by(&mut tracks, |a, b| a.id.cmp(&b.id));
 
     let mut note_tracks: Vec<(&oxitone_core::wire::TrackSpec, Vec<expand::ExpandedNote>)> =
         Vec::new();
@@ -191,7 +191,7 @@ pub fn export_midi(
     for track in tracks {
         let mut track_clips = Vec::with_capacity(track.pattern_clip_ids.len());
         let mut clip_ids: Vec<&str> = track.pattern_clip_ids.iter().map(String::as_str).collect();
-        clip_ids.sort_unstable();
+        oxitone_core::sort::stable_sort(&mut clip_ids);
         for clip_id in clip_ids {
             let clip = clips.get(clip_id).ok_or_else(|| {
                 OxitoneError::with_path(
@@ -238,7 +238,7 @@ pub fn export_midi(
     let bytes = smf::write_smf(ppq, &smf_tracks);
 
     let mut lanes: Vec<_> = snapshot.automation.iter().collect();
-    lanes.sort_by(|a, b| a.id.cmp(&b.id));
+    oxitone_core::sort::stable_sort_by(&mut lanes, |a, b| a.id.cmp(&b.id));
     let skipped_automation = lanes
         .into_iter()
         .filter(|lane| lane.target.entity_id != snapshot.id || lane.target.parameter_id != "tempo")

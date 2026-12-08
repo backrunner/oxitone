@@ -69,7 +69,7 @@ oxitone/
   apps/
     preview/              # oxitone-preview: GPUI read-only viewer; links engine crates directly
   schemas/                # JSON schema / protocol fixtures
-  examples/               # small executable projects; offline is a private TS workspace package
+  examples/               # executable projects: after-the-horizon (flagship), drum-machine, offline, web
   benches/                # scenario manifests and golden assets
   .agents/
 ```

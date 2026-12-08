@@ -86,11 +86,25 @@ impl Default for Oscillator {
     }
 }
 
+/// Mip levels per octave. Octave-spaced levels can leave the top harmonic as low as half of
+/// Nyquist, which removes everything above 12 kHz at 48 kHz for some pitches. A third of an
+/// octave keeps it above 0.79 × Nyquist for every pitch.
+pub const LEVELS_PER_OCTAVE: usize = 3;
+
+/// Harmonics kept by mip level `level` of an `n`-sample cycle.
+fn level_harmonics(n: usize, level: usize) -> usize {
+    let scale = 2f64.powf(-(level as f64) / LEVELS_PER_OCTAVE as f64);
+    (((n / 2) as f64 * scale).floor() as usize).max(1)
+}
+
 /// Band-limited wavetable with precomputed mip levels. Level k keeps
-/// harmonics `1..=N >> (k + 1)`; each level stores `N + 1` samples with the
-/// wrap point duplicated so reads never branch on the table edge.
+/// harmonics `1..=(N / 2) / 2^(k / 3)`; each table stores `N + 1` samples with the
+/// wrap point duplicated so reads never branch on the table edge. Levels that keep the
+/// same harmonics share one table.
 pub struct Wavetable {
-    levels: Vec<Vec<f32>>,
+    tables: Vec<Vec<f32>>,
+    /// Table index and harmonic count of each level.
+    levels: Vec<(usize, usize)>,
     table_len: usize,
     sample_rate: f64,
 }
@@ -105,10 +119,20 @@ impl Wavetable {
         sample_rate: f64,
     ) -> Self {
         assert!(n >= 4 && level_count > 0);
-        let mut levels = Vec::with_capacity(level_count);
+        let mut tables: Vec<Vec<f32>> = Vec::new();
+        let mut levels: Vec<(usize, usize)> = Vec::with_capacity(level_count);
         for k in 0..level_count {
+            let harmonics = level_harmonics(n, k);
+            let kept = harmonics.min(partials.len());
+            if levels
+                .last()
+                .is_some_and(|&(_, h)| h.min(partials.len()) == kept)
+            {
+                levels.push((tables.len() - 1, harmonics));
+                continue;
+            }
             let mut table = vec![0f32; n + 1];
-            for (index, &(s, c)) in partials.iter().take(n >> (k + 1)).enumerate() {
+            for (index, &(s, c)) in partials.iter().take(kept).enumerate() {
                 let angle = TAU * (index + 1) as f64 / n as f64;
                 let (step_sin, step_cos) = angle.sin_cos();
                 let (mut sin, mut cos) = (0., 1.);
@@ -121,15 +145,17 @@ impl Wavetable {
                 }
             }
             table[n] = table[0];
-            levels.push(table);
+            levels.push((tables.len(), harmonics));
+            tables.push(table);
         }
-        let peak = levels[0].iter().fold(0f32, |p, x| p.max(x.abs())).max(1.);
-        for table in &mut levels {
+        let peak = tables[0].iter().fold(0f32, |p, x| p.max(x.abs())).max(1.);
+        for table in &mut tables {
             for value in table {
                 *value /= peak;
             }
         }
         Self {
+            tables,
             levels,
             table_len: n,
             sample_rate,
@@ -150,9 +176,14 @@ impl Wavetable {
                 *im_h += x as f64 * ang.sin();
             }
         }
-        let mut levels = Vec::with_capacity(levels_count);
+        let mut tables: Vec<Vec<f32>> = Vec::new();
+        let mut levels: Vec<(usize, usize)> = Vec::with_capacity(levels_count);
         for k in 0..levels_count {
-            let hmax = (n >> (k + 1)).min(n / 2);
+            let hmax = level_harmonics(n, k);
+            if levels.last().is_some_and(|&(_, h)| h == hmax) {
+                levels.push((tables.len() - 1, hmax));
+                continue;
+            }
             let mut table = Vec::with_capacity(n + 1);
             for i in 0..n {
                 let mut v = re[0] / n as f64;
@@ -163,9 +194,11 @@ impl Wavetable {
                 table.push(v as f32);
             }
             table.push(table[0]);
-            levels.push(table);
+            levels.push((tables.len(), hmax));
+            tables.push(table);
         }
         Self {
+            tables,
             levels,
             table_len: n,
             sample_rate,
@@ -176,17 +209,19 @@ impl Wavetable {
     /// `freq_hz`. Called from `prepare`, never per sample.
     pub fn select_level(&self, freq_hz: f64) -> usize {
         let nyquist = self.sample_rate / 2.0;
-        for k in 0..self.levels.len() {
-            let harmonics = (self.table_len >> (k + 1)).max(1) as f64;
-            if harmonics * freq_hz < nyquist {
-                return k;
-            }
-        }
-        self.levels.len() - 1
+        self.levels
+            .iter()
+            .position(|&(_, harmonics)| harmonics as f64 * freq_hz < nyquist)
+            .unwrap_or(self.levels.len() - 1)
     }
 
     pub fn level_table(&self, level: usize) -> &[f32] {
-        &self.levels[level.min(self.levels.len() - 1)]
+        &self.tables[self.levels[level.min(self.levels.len() - 1)].0]
+    }
+
+    /// Harmonics kept by `level`.
+    pub fn level_harmonics(&self, level: usize) -> usize {
+        self.levels[level.min(self.levels.len() - 1)].1
     }
 
     pub fn level_count(&self) -> usize {
@@ -199,5 +234,5 @@ mod reader;
 pub use reader::WavetableReader;
 
 #[cfg(test)]
-#[path = "oscillator_tests.rs"]
+#[path = "../tests/unit/oscillator.rs"]
 mod tests;

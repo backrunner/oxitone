@@ -25,6 +25,7 @@ fn note(pitch: u8, velocity: f64, duration: (i64, u32)) -> NoteSpec {
         chance: None,
         voice: None,
         tags: None,
+        origin_key: None,
     }
 }
 
@@ -45,11 +46,13 @@ fn pattern_clip() -> PatternClipSpec {
         track_id: "trk_0001".to_string(),
         start_beat: beat(0, 1),
         duration_beats: Some(beat(4, 1)),
+        source_offset_beats: None,
         loop_count: None,
         last_beat: None,
         transpose: None,
         velocity_scale: None,
         probability: None,
+        source_seed: None,
         enabled: None,
     }
 }
@@ -76,6 +79,7 @@ fn sample_clip() -> SampleClipSpec {
         track_id: "trk_0001".to_string(),
         start_beat: beat(0, 1),
         duration_beats: Some(beat(8, 1)),
+        source_offset_beats: None,
         gain: None,
         pan: None,
         rate: None,
@@ -240,12 +244,7 @@ fn sample_edit_domains() {
     let edits = |start: Option<u64>, end: Option<u64>| SampleEditSpec {
         start_frame: start,
         end_frame: end,
-        level: None,
-        tone: None,
-        normalize: None,
-        fade_in: None,
-        fade_out: None,
-        crossfade: None,
+        ..Default::default()
     };
 
     let mut s = base_snapshot();

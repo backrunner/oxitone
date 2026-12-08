@@ -5,7 +5,7 @@ use std::sync::Arc;
 use oxitone_core::wire::{AllowPlugins, ParameterSpec, PluginManifest, RegisteredPlugin};
 use oxitone_core::{codes, OxitoneError, PROTOCOL_VERSION};
 use oxitone_graph::{Plugin, PluginKind};
-use oxitone_plugin::abi::OxiPluginEntryV1;
+use oxitone_plugin::abi::OxiPluginEntryV2;
 use oxitone_plugin::{manifest_json_from_meta, StaticPluginEntry};
 use oxitone_render::plugins::CPlugin;
 use serde::Serialize;
@@ -142,13 +142,13 @@ impl Engine {
         self.register_c_plugin_inner(loaded)
     }
 
-    /// Register a statically linked C ABI v1 entry pointer with an explicit manifest.
+    /// Register a statically linked C ABI v2 entry pointer with an explicit manifest.
     ///
     /// # Safety
-    /// `entry` and its descriptor/callbacks must obey Plugin ABI v1 for the lifetime of this engine.
+    /// `entry` and its descriptor/callbacks must obey Plugin ABI v2 for the lifetime of this engine.
     pub unsafe fn register_c_entry(
         &mut self,
-        entry: *const OxiPluginEntryV1,
+        entry: *const OxiPluginEntryV2,
         manifest: &PluginManifest,
         sha256: impl Into<String>,
     ) -> Result<RegisteredPlugin, OxitoneError> {
@@ -252,14 +252,17 @@ impl Engine {
             protocol_version: PROTOCOL_VERSION,
             plugin_id: descriptor.plugin_id.clone(),
             plugin_version: descriptor.plugin_version.clone(),
-            abi_major: (format != PluginFormat::Vst3).then_some(1),
+            abi_major: (format != PluginFormat::Vst3).then_some(2),
             format,
             kind: match descriptor.kind {
                 PluginKind::Instrument => "instrument",
                 PluginKind::Effect => "effect",
             },
             parameters: descriptor.parameters.clone(),
-            state_schema: descriptor.state_schema.map(|id| id.0.to_string()),
+            state_schema: descriptor
+                .state_schema
+                .as_ref()
+                .map(|id| id.as_str().to_string()),
         })
     }
 

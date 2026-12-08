@@ -1,4 +1,12 @@
-# 计划与实现核对（更新至 2026-09-09）
+# 计划与实现核对（更新至 2026-12-07）
+
+2026-12-07 完整能力收口增量：
+
+- **Code <=> DAW 全结构编辑与文件生命周期**：新增 20 项 `ProjectEdit` 结构/路由/时间线/Clip 属性编辑（Track/Channel/Bus/Pattern CRUD、路由与 Send/Master Send、TempoMap/TimeSignatureMap/Markers、PatternClip/SampleClip 属性），打通 Track 局部 tempo 换算、共享 AutomationClip 自动分离、VST3 fallback 捕获、`renameFile`/`deleteFile`/`createDirectory` 全文件生命周期，以及 GPUI Mixer 路由/增删、Playlist 增删与 Code 面板新建/删除标签交互。
+- **实时性能与增量求值**：热换图跨图复用持久化 `SampleCache`（文件 metadata + SHA-256 校验跳过重复解码/SRC）；新增原子 `active_graph_generation` 换图确认与带 generation 标记的无锁实时参数拖拽预演（Escape 取消回滚原值，陈旧事件在音频线程 O(1) 丢弃）；TS 求值新增 `tsconfig.json` `paths` 解析与 AST 插桩结果 LRU 缓存。
+- **音乐来源随机与非破坏窗口**：实现 `oxitone-random-v2`（`NoteSpec.originKey` + `PatternClipSpec.sourceSeed`）、`sourceOffsetBeats`、非破坏左边缘裁剪 `trimStart` 与保持相位的 `split`（Pattern/Sample Off+Repitch+Stretch/Automation 均经位一致/相位连续回归验证），并解除概率音符与 `slice` 窗口的编辑限制。
+- **C Plugin ABI v2、插件管理、GPUI 资源向导与 VS Code 增强**：整体迁移至 `oxitone_plugin_entry_v2`（`abiMajor: 2`、`event_token`、`OxiResourceViewV2` 托管 lease、`OxiStateViewV2`、`validate_config`/`migrate_config`、`reset(reason)`），完成 `example.drums`/Wasm/C+Rust conformance 迁移与零分配验证；支持跨包平台插件发现（`platform.package`）与 `node_modules` 残留回滚报告；新增 GPUI Sampler/Slicer/Convolver/ABI 2 交互式资源选择器；VS Code 扩展补齐 `oxitone:` 文件系统 `rename`/`delete`/`createDirectory`/`readDirectory` 与实时诊断/补全；新增模拟 sink 高频热换图 + 实时参数洪峰 + 传输压力测试（`realtime_stress`）。
+- **明确区分的外部硬件/凭据门禁**：仅剩需要外部物理环境或凭据的发布门禁未在本地自动化运行——Apple Developer 代码签名/公证、npm 平台包正式发布、最低 macOS 13 物理机与真实 CoreAudio 设备热插拔/长时 soak 验收。
 
 发布前清理：源码编辑统一使用 ProjectDocument，已删除早期单 Pattern 文档、专用 evaluator/
 worker、旧 exports 和 source-session 基准。journal 只接受 version 2，事务只接受单调 stream ID，
@@ -64,7 +72,181 @@ GPUI 插件添加/替换仍待完成。VS Code linked buffers、未保存同步�
 
 ## 审查与性能记录的解释
 
-当前 demo（2026-09-08，build/drop 鼓组与段落平衡）：
+- 全面扩展全乐器 soundpack 资产库，新增 23 套高质量多力度/多采样乐器与鼓组资产包（所有采样保持上游无损原始数据，音色与空间全部通过 Oxitone 内置 `effect(...)` 效果链塑形），总曲库由 58 扩充至 **81 个 manifest（80 个固定 commit/SHA-256 资产包 + `felt-piano`）**，新增 `synth` 分类与 `synth()` 快捷构造器：
+  - 摇滚/流行/电子乐队（7 套）：`overdrive-guitar` / `distortion-guitar`（FreePats FSBS dist1/dist2，CC0）、`lately-bass`（FreePats TX81Z Lately Bass，CC0）、`soprano-saxophone` / `alto-saxophone` / `baritone-saxophone`（`sfzinstruments/MTG.SoloSax`，CC-BY-4.0，补齐完整萨克斯家族并自动修正巴萨低音半音调音偏移）、`modern-rock-kit`（`sfzinstruments/WilkinsonAudio.NakedDrums`，CC-BY-4.0，近场底鼓/军鼓 + 立体声吊麦通鼓/镲片，`oxitone.drumkit@1.0.0` 现含 9 套鼓组）。
+  - 世界民族与特色乐器（6 套，全 CC0）：`handpan`（FreePats Hang D-Minor，中点扩展为全半音可奏区间 `[52..79]`）、`accordion`（FreePats Button Accordion HN，`defaults.transpose: -0.25` 精确校准至 A440 标准音高）、`dan-tranh`（VCSL 越南 16 弦筝）、`harmonica`（VCSL Hohner Super 64 半音阶口琴）、`balafon`（VCSL 西非巴拉风）、`wine-glasses`（FreePats 20 根音水晶酒杯）。
+  - 复古模拟合成器与经典键盘（6 套，全 CC0）：`analog-brass` / `string-machine` / `clavinet` / `celesta`（`User1362/cc0-obxf-multisamples` 24-bit/48kHz 立体声采样）、`synth-choir`（FreePats Synth Pad Choir 12 根音三全音分布）、`sweep-pad`（FreePats 13 根音模拟 Sweep Pad）。
+  - 深度贝斯与钢弦吉他（4 套，全 CC0）：`jazz-bass`（`karoryfer.fashionbass` 5 力度层）、`growl-bass`（`karoryfer.growlybass` 4 力度层并按实测基频下移 1 八度校准至标准演奏音高 `[21..67]`）、`electric-upright-bass`（`karoryfer.ergo` 3 力度层电立式贝斯）、`steel-guitar`（`karoryfer.emilyguitar` 4 力度层复古钢弦民谣吉他）。
+- 新增八套原声与经典电声钢琴 soundpack 资产包（保留上游未破坏原始采样，通过内置 Oxitone 效果链塑形），曲库扩充至 58 个 manifest（57 个资产包 + `felt-piano`，共 16 款钢琴），`SoundpackLicense` 增加 `CC-BY-4.0`：
+  - `pop-grand` 与 `concert-hall-grand`：取自 `sfzinstruments/BengtNilsson.HeadroomPiano`（`CC-BY-4.0`，固定 commit）的 Yamaha C3 近场拾音（Close Mic，150 FLAC）与 Decca Tree 厅堂拾音（150 FLAC），各 30 根音 × 5 力度层；`piano()` 新增 `pop`/`edm`/`house`/`bright`/`headroom` 与 `hall`/`concert-hall`/`decca` 风格别名。
+  - `kawai-grand` 与 `tx81z-piano`：取自 `sgossner/VCSL`（`CC0-1.0`，固定 commit）的 Kawai Grand Player 近场拾音（98 WAV）与 Yamaha TX81Z 硬件 FM Piano 1（66 WAV，22 根音 × 3 力度层）；`piano()` 新增 `kawai`/`stage` 与 `tx81z`/`rave` 风格别名。
+  - `cp80-electric-grand`、`wurlitzer-ep200` 与 `pianet-t`：取自 `sfzinstruments/GregSullivan.E-Pianos`（`CC-BY-3.0`，固定 commit）的 Yamaha CP80（81 FLAC）、Wurlitzer EP200（42 FLAC）与 Hohner Pianet T（33 attack FLAC）；`piano()` 新增 `cp80`/`electric-grand`、`wurlitzer`/`wurli`/`reed`、`pianet` 风格别名。
+  - `rhodes-stage`：取自 `sfzinstruments/jlearman.jRhodes3d`（`CC-BY-4.0` 采样 / `CC0` 音乐使用，固定 commit）的 1977 Fender Rhodes Mark I Stage 73 全长立体声采样（65 FLAC，5 力度层）；`piano()` 新增 `rhodes`/`tine`/`stage-73` 风格别名。
+
+当前 demo（2026-12-08，音色包修订后的混音复核）：
+
+- 引擎的立体声平衡在居中时为单位增益（原等功率律每级 −3.01 dB），偏置时较响一侧为单位增益。
+  `gain-staging.ts` 的 `channelStage` 为每个 channel 推子补回：居中合成器 `STAGE`（1/√2），采样器与
+  鼓组再乘一级 voice 的 `STAGE`，偏置 channel 取较响一侧的等功率增益；bus 推子与 bus 电平自动化乘
+  `STAGE`，master 不再设 √2 电平。limiter/maximizer 重建余量由 0.92 dB 改为 0.09 dB，master 两级
+  ceiling 各降 0.83 dB（maximizer −1.5、limiter −1.3）。
+- `piano.ts` 按音色包为每个录音给出的 startFrame、removeDc、declip、normalizePeakDb、淡入淡出处理，
+  并在起点后 6 s 截断。音色包对部分根音改了 region 增益并归一化最弱力度层；各话筒对的 trim 减去
+  这一变化（region 增益相对该力度层中位数之差加归一化增益），所有层所有根音与目标相差 ≤0.05 dB。
+- 小提琴（+3.8 dB）、手鼓三件（−2 至 −2.4 dB）、rock crash（−1.9）、rim、toms、hats、kick、snare、
+  吉他、大提琴、ghost 因录音变化移动的电平由推子恢复。
+- 测量（[归档](../../benchmarks/results/2026-12-08-horizon-pack-revalidation.json)）：−10.11 LUFS、
+  −1.29 dBTP；每个 channel 与 bus 与上一轮相差 ≤0.08 dB，channel ≤ −6.01 dBTP，bus ≤ −4.62 dBTP；
+  各段相差 ≤0.03 dB。数值来自渲染 PCM，没有人工试听。
+
+此前一轮 demo（2026-12-08，增益结构、分组压缩与无削波母带）：
+
+- `gain-staging.ts`：每个乐器 channel 峰值 ≤ −6 dBTP，每条 bus ≤ −4.5 dBTP，master 输入（各 bus 之和）
+  −6.3 dBTP；此前 supersaw +3.3 dBFS、Circuit 军鼓 +1.9 dBTP、growl bus +0.4 dBFS、总和 +3.3 dBTP，
+  由 master 削波器与引擎保护限幅器掩盖。各组 channel 降 `BUS_TRIM_DB`（钢琴 1.5…和弦 9.5 dB），
+  bus 首个 utility 补回，使电平相关的 multiband/饱和/削波/限幅处理工作点不变；kick/snare 削波器输出
+  与其他鼓 bus 送组量各低 5 dB，组首 utility 补回；所有 bus 以 `MIX_BUS_DB`（−8 dB）送 master。
+- growl bus 的 kick sidechain 同时到达该 bus 的全部检测器，原末级 limiter 检测的是 kick，从未动作；
+  改为无 push 的 maximizer（无 sidechain 输入）在 −3.1 dBFS 保持 growl 峰值。
+- 和弦（2:1，约 2.3 dB GR）、lead（3:1，约 3.7 dB）、弦乐/吉他（2:1，break 约 2.8 dB）新增压缩器。
+  master：20 Hz 高通、280 Hz 削减、2:1 glue（drop 约 1.6–1.8 dB GR）、M/S 宽度 1.1（原 crossover imager
+  使 drop 峰值抬高 2.7 dB）、maximizer（`character` 0，push 12 dB，ceiling −0.7，release 25 ms，拟合
+  `MASTER_LOUDNESS_LUFS` −10）、limiter −0.5 dB 兜底；不再削波。Drop I 的 5 ms 增益匹配残差 −35 dB，
+  旧链同输入 −11 dB。图延迟 1188 → 1500 帧。
+- 测量（[归档](../../benchmarks/results/2026-12-08-horizon-gain-staging.json)）：−10.13 LUFS、−1.22 dBTP；
+  各段与上一轮差 ≤0.35 dB（break、reprise、outro 低约 0.5 dB），Build II→Undertow 抬升 2.1 dB；
+  song-profile p99 0.36–0.45 ms、0 超时；Wasm 731 MB、与原生最大 PCM 差 3.3e-6。数值来自渲染 PCM，没有人工试听。
+
+此前一轮 demo（2026-12-07，Yamaha C3 五力度层、调音与混响）：
+
+- multisampler region 新增可选 `tuneCents`（−100…100，语义同 SFZ `tune`），引擎以
+  `rootKey − tuneCents/100` 作为该区根音；Rust/TS 校验与 JSON schema 同步，未设置时 wire 不变。
+- 两组话筒均加载五个力度层；`VELOCITY_CURVE` 把各层下移（1–44/45–74/75–99/100–115/116–127），
+  伴奏落在第二、三层，旋律落在最响两层。录音按根音测得 −2…+13 cent 的拉伸调律，
+  `piano-tuning.ts` 取五层两对话筒十次读数的均值逐区回调到 A=440；开头 F# 与 A 由 +7/+6 cent 变为 0。
+  各录音截至 6 s 并在最后 1.5 s 淡出（最长音符 3.2 s），Wasm 编译后 731 MB。每对话筒先按自身录音
+  逐根音拉平，再以两对相加的渲染拟合一组共用修正（所有层所有根音与目标相差 ≤0.05 dB）。近场宽度
+  0.35、厅堂对推子 0.4（约低 1 dB）；long hall 发送 1、hall 0.35；EQ 3 kHz/8 kHz 各 +7 dB，压缩 3:1。
+  开头与 Lift 中与 pluck/脉冲同响的钢琴音落在小节线上（此前滞后 5–64 ms）。
+- 测量（[归档](../../benchmarks/results/2026-12-07-horizon-piano-dynamics.json)）：−9.93 LUFS、
+  −1.13 dBTP；小节 41–48 钢琴总线 −24.3…−25.2 dBFS，side−mid −6.9 dB（此前 −10.4），long hall
+  回送比总线低 2.3 dB（此前 4.2）；旋律经总线从力度 0.3 到 0.97 升约 7 dB，2–4 kHz 升约 20 dB。
+  数值来自渲染 PCM，没有人工试听。
+
+此前一轮 demo（2026-12-07，Yamaha C3 双话筒钢琴）：
+
+- 两架钢琴改用 `pop-grand`（近场）与 `concert-hall-grand`（Decca tree 厅堂）——同一台 Yamaha C3、同一批击键
+  的两组话筒（`CC-BY-4.0`，Bengt Nilsson）。每条钢琴轨同时驱动两个 channel：近场对宽度 0.15，
+  `piano-levels.ts` 逐根音修正电平；厅堂对 160 Hz 高通，推子为近场的 1/4（录音高 7 dB，净低约 5 dB）。
+  两组话筒相距约 12 ms 形成梳状滤波，近场修正量在两对相加后的引擎渲染上拟合（击键后 60 ms–0.7 s，
+  三轮收敛到每键 −0.17 dB 的直线 ±0.1 dB）。只加载 firm（L3）与 hard（L5）两层，hard 仅用于键 68–83、
+  力度 ≥106 的旋律。总线：65 Hz 高通、EQ（200/280 Hz −4/−3.5 dB，3 kHz +5 dB，8 kHz +4 dB）、
+  10 ms release limiter 先压平 C5/A5/C6 偏高的击槌、4:1 压缩、−8 dBFS limiter。
+- 测量（[归档](../../benchmarks/results/2026-12-07-horizon-yamaha-piano.json)）：−9.95 LUFS、−1.12 dBTP；
+  小节 41–48 钢琴总线 −23.8…−25.0 dBFS，side−mid −10.4 dB（Steinway −4.0 dB）；旋律键 69–83 经总线
+  −35.1…−33.1 dBFS，随音高平滑下降；钢琴总线正拍占比 85%、第一拍 40%（Steinway 83%/32%）。
+  Wasm 实例保留编码字节、仅在 prepared cache 未命中时解码，编译后 620 MB（此前 906 MB 时整曲渲染在
+  1 GiB 上限下 trap），与 native 最大 PCM 差 7.2e-7，处理阶段无分配。数值来自渲染 PCM，没有人工试听。
+
+此前一轮 demo（2026-12-07，drop 收尾、桥段、钢琴与 EDM 鼓组）：
+
+- 新增 soundpack `modern-edm-kit`：取自公有领域的 `tidalcycles/uzu-drumkit`（Unlicense，固定 commit）的
+  28 个电子鼓 one-shot，按 GM 键位映射，军鼓、clap 与闭镲各有两层力度；`drumKit()` 新增 `edm`/`modern`
+  风格别名，`SoundpackLicense` 增加 `Unlicense`。曲库现为 50 个 manifest。
+- demo 的 drop 不再淡出：每个乐句最后一小节保留完整 fill，下一段的第一拍落一个满力度 kick、两个 crash、
+  新和弦的 supersaw、impact 与下行 sine，并整体送入 hall；此前四小节逐渐退出的律动、长 pitch dive 和
+  不在网格上的钢琴弱起被删除。桥段钢琴重写在八分音符网格上，沿用开头 pulse 的 3+3+2 分组，每个小节线
+  都有低音；小节 53–56 由远处的 kick（每小节第一拍）和第二、四拍的踩镲带回脉冲，吉他改为正拍八分音符，
+  Build II 前四小节钢琴在回归的律动上演奏 hook。钢琴改用 Steinway B 的 medium 与 hard 两层（不再加载
+  soft 层），总线以 EQ、4:1 压缩和 −9 dBFS limiter 取代 exciter。Kick、采样军鼓、clap、踩镲、tom、
+  rim click、ride 和一层 crash 来自 `modern-edm-kit`，kick 与军鼓分别调到 C#2 和 F#3；Circuit 只保留
+  军鼓 body 与 build 的滚奏。采样 kick 在低力度下音量下降很少，build 的滚奏段由推子自动化减半。
+- 工程为 43 轨、42 instrument channels、24 mixer buses、3518 notes、80 个注册采样。
+  离线 48 kHz/24-bit：182.20 s、−10.10 LUFS、−1.14 dBTP；三个 drop 段 RMS −10.9/−11.1/−10.9 dBFS、
+  crest 9.7–9.9 dB；pre-drop gap 到落点 20.6/23.5 dB；Drop I 之后的四小节乐句比 drop 末句低 6.3 dB。
+  以 master 上每个八分音符 ±30 ms 内的起音能量衡量脉冲位置：小节 45–52 落在八分网格上的比例由 27% 升到
+  73%，其中落在四个正拍上的比例由 44% 升到 67%；小节 53–56 的正拍比例由 31% 升到 66%。小节 41–48 的
+  钢琴总线为 −24.6…−25.5 dBFS（此前 −25.1…−27.7），side−mid 由 −7.7 dB 升到 −4.0 dB；鼓组在小节 41
+  为 −20.8 dBFS，之后静音（此前在小节 41–44 由 −22.1 淡出到 −33.7 dBFS）。Drop I 的 kick、军鼓和鼓组
+  总线与此前相差不超过 0.7 dB。Wasm 全曲与 native 的最大 PCM 差为 8.3e-7，编译后占用 767.4 MB
+  （此前 725.4 MB，上限 1 GiB），处理阶段无分配。`song-profile` 在 bar 24/80：p95 0.300/0.326 ms、
+  p99 0.340/0.377 ms、max 0.499/0.488 ms（deadline 2.667 ms，无超时；离线整图处理，未测设备 callback
+  与 xrun）。备选钢琴（Salamander）与鼓采样按录音测量后取舍；数值来自渲染 PCM，本轮没有人工试听。
+  [测量归档](../../benchmarks/results/2026-12-07-horizon-break-piano-kit.json)。
+
+此前引擎与 demo（2026-12-06，音质：干净度、高频与空间）：
+
+- 引擎（对所有工程生效）：Reverb 由每声道 4 comb + 2 allpass 改为 8 线 FDN（输入扩散、Hadamard 反馈、
+  线长漂移、逐线 RT60 与阻尼），参数与默认值不变、冲激响应能量与旧实现相差 0.4 dB 以内；Limiter/Maximizer 的增益
+  经 lookahead 内的两级滑动平均到位，不再阶跃；oversampler 改为 Kaiser half-band（20 kHz 内平坦，
+  折叠带抑制 ≥ 64 dB，延迟不变）；wavetable mip 由每八度一级改为三级；Wavetable/Noise 的
+  `resonance: 0` 为 Butterworth（Q 0.707，此前 0.5）。
+- 测量（合成测试信号，离线渲染）：混响冲激响应 100 ms 处回声密度 0.77（此前 0.23，噪声为 1.0），
+  尾音最强共振高出邻域 14 dB（此前 22–43 dB，同衰减噪声 10.8 dB），首个声音在 predelay 后 11 ms
+  （此前 37 ms）；62+97 Hz 强低频下 −37 dBFS 的 3 kHz 探测音周围的杂散：limiter −31.9 dB（此前
+  −23.9 dB），maximizer `character: 0` −24.4 dB（此前 −18.3 dB）；默认 saw 在 110–880 Hz 各音高
+  的谐波延伸到 18–20 kHz（此前 12–14 kHz 以上缺失），10 kHz 处滤波器衰减 0.1 dB（此前 0.9 dB）。
+- demo：鼓组 clipper 多削 3 dB 并降低输出，和弦、lead、bassline、growl 总线各以 limiter 收尾；master
+  去掉 60 Hz 与 11 kHz 搁架，maximizer `character` 由 0.35 改为 0、release 120 ms、ceiling −0.4 dB；
+  和弦与 lead 的滤波器、高搁架和到 hall 的发送提高，lead 的 unison 展开；混响返回 `width` 回到 1；
+  钢琴总线加 exciter。master 峰值控制对 Drop I 造成的失真由 −21.7 dB 降到 −27.0 dB（8/16 kHz 倍频程
+  由 −15.7/−15.6 dB 降到 −19.8/−19.5 dB，均相对同一线性混音）。
+- 工程为 43 轨、43 instrument channels、24 mixer buses、3360 notes、101 个注册采样。
+  离线 48 kHz/24-bit：182.20 s、−10.12 LUFS、−1.12 dBTP；三个 drop 段 RMS −10.8/−10.9/−10.8 dBFS、
+  crest 9.6–9.7 dB（此前 −9.6 dBFS、7.9 dB：响度降低 0.75 LU 以换取干净度）；Drop I 的 16 kHz 倍频程
+  +3.4 dB、500 Hz–4 kHz 的 side−mid 由 −7.4…−9.9 dB 升到 −6.3…−7.5 dB，hall 返回 +8.9 dB。Wasm 全曲与 native 的最大 PCM 差为
+  8.3e-7，编译后占用 725.4 MB（上限 1 GiB），处理阶段无分配。每 128 帧：reverb 2.8 → 5.0 µs，
+  limiter 7.8 → 8.5 µs，maximizer 9.4 → 10.2 µs。数值来自渲染 PCM，本轮没有人工试听。
+  [测量归档](../../benchmarks/results/2026-12-06-sound-quality.json)。
+
+此前 demo（2026-12-06，采样、鼓细节与钢琴混响）：
+
+- 踩镲、ghost 军鼓和 side stick 改用 rock kit 的多力度录音；新增 `world-percussion-kit` 的铃鼓、
+  bongo/conga 和两种 maracas 击法，以及独立的 Percussion 总线。Tops 总线新增一条不低于 2.5 kHz 的
+  低通自动化，`drum-motion.ts` 的表由四列变为五列。Kick 的 beater 与 click 层提高，并少量送入鼓房间。
+  钢琴由 Salamander 改为 `steinway-grand`（CC0），只注册乐谱用到的键位与力度层；demo 不再自带
+  钢琴下载器，Salamander 的 hash 清单移到 `scripts/soundpacks/salamander-assets.json` 供 soundpack 同步脚本使用。
+  钢琴到长混响的发送由 0.3 提到 0.6，总线上的左话筒混合改为分频立体声宽度。
+- 工程为 43 轨、43 instrument channels、24 mixer buses、3360 notes、101 个注册采样。
+  离线 48 kHz/24-bit：182.20 s、−9.37 LUFS、−1.56 dBTP；三个 drop 段 RMS −9.6/−9.8/−9.6 dBFS、
+  crest 7.9 dB；pre-drop gap 到落点 24.8/26.8 dB。Drop I 的 tops 总线降低 5 dB（8 kHz 倍频程 −6 dB、
+  16 kHz −8 dB），小节 6–8 的踩镲降低 6–7 dB；ghost 所在小节的 fill 总线由低于 −52 dBFS 升到
+  −33…−38 dBFS；长混响返回比钢琴总线低 5–7 dB（此前 11–13 dB）；小节 45–48 钢琴总线逐小节相差
+  2.2 dB（此前 6.1 dB）。Wasm 全曲与 native 的最大 PCM 差为 8.3e-7，编译后占用 717.5 MB
+  （此前 920.5 MB，上限 1 GiB），处理阶段无分配。备选钢琴按录音逐键测量后取舍；数值来自渲染 PCM，
+  本轮没有人工试听。[测量归档](../../benchmarks/results/2026-12-06-horizon-samples.json)。
+
+此前 demo（2026-12-06，鼓组进出、钢琴与高频）：
+
+- 鼓组进入和退出时经过同一张表里的四个自动化量：kick/snare/fill 总线末端的低通、tops 推子、
+  鼓组推子和鼓组到 hall 的发送。Drop 内低通保持 20 kHz、发送为 0。Drop I 之后加入一个 crash
+  和四小节逐渐退出的半拍律动。新增 3.8 秒、不受 ducking 影响的长混响总线，承载钢琴、弦乐、
+  吉他和 pluck，每个 drop 最后一小节的和弦与 lead 也送入其中。两个混响返回在 drop 前的空拍关闭。
+  桥段钢琴把延音踏板写进音长，旋律保持在同一个录音力度层。Ducking 深度随触发它的力度缩放。
+- 工程为 39 轨、39 instrument channels、23 mixer buses、3166 notes、127 个注册采样。
+  离线 48 kHz/24-bit：182.20 s、−9.28 LUFS、−1.49 dBTP；三个 drop 段 RMS −9.7/−9.9/−9.7 dBFS、
+  crest 8.0 dB；pre-drop gap 到落点 24.7/26.7 dB。Drop I 之后的四小节乐句比 drop 末句低 7.2 dB
+  （此前 9.6 dB）；小节 5–8 的鼓组为 −30/−29/−25/−22 dBFS（此前 −27/−26/−21/−19）；
+  Drop I 中声道 16 kHz 倍频程降低 3.0 dB、8 kHz 降低 1.0 dB。Wasm 全曲与 native 的最大 PCM 差为
+  7.2e-7，编译后占用 920.5 MB（上限 1 GiB），处理阶段无分配。数值来自渲染 PCM 与频谱图，
+  本轮没有人工试听。[测量归档](../../benchmarks/results/2026-12-06-horizon-transitions.json)。
+
+此前 demo（2026-12-06，150 BPM 重写）：
+
+- _After the Horizon_ 改为 F# minor、150 BPM、112 bars、九个段落：39 轨、39 instrument
+  channels、22 mixer buses、3150 notes、127 个注册采样。Drop I 陈述并上行应答 hook；
+  Drop II 先由 lead/voice 与三个 growl bass 逐小节对答八小节，再进入带八度 lead、
+  十六分琶音和 ride 的十六小节终段副歌。鼓组经 group bus 汇总，mid bass 由 kick
+  sidechain 压缩，master 以 hard clipper、20 Hz 高通和 maximizer 收尾。
+- 离线 48 kHz/24-bit：182.20 s、−8.99 LUFS、−1.37 dBTP；三个 drop 段 RMS −9.8/−9.9/−9.8
+  dBFS、crest 8.2–8.3 dB；pre-drop gap 到落点 23.6/24.7 dB。Wasm 全曲与 native 的最大
+  PCM 差为 7.2e-7，编译后占用 920 MB（上限 1 GiB）。数值来自渲染 PCM 与频谱图，
+  本轮没有人工试听。
+- 同轮修复 wavetable unison 超过 8 voices 时的 `u8` Nyquist mask 溢出，并在
+  `docs/effects.md` 记录 `multibandDynamics` 应使用 `depth` 而非 insert `mix`。
+  [测量归档](../../benchmarks/results/2026-12-06-horizon-energetic.json)。
+
+此前 demo（2026-09-08，build/drop 鼓组与段落平衡）：
 
 - 保留 F# minor、140 BPM、104 bars 和两个 Drop 的全部主旋律音符，扩展为 36 轨、
   36 instrument channels、16 mixer buses、5239 notes。底鼓主体/攻击、军鼓 crack/
@@ -74,7 +256,7 @@ GPUI 插件添加/替换仍待完成。VS Code linked buffers、未保存同步�
   留出短暂空隙。钢琴装饰音独立到 0.5 level（原共享 1.15），降低力度并收暗音色。
   Limiter 在 Drop 使用 8 dB 输入；intro/build 16、break 12、reprise 10、outro 14 dB，
   在空隙中切换，避免既压平鼓组、又让安静段落过弱。研究来源与访问限制见
-  [制作说明](../../examples/drum-machine/src/full/PRODUCTION.md)。
+  [制作说明](../../examples/after-the-horizon/PRODUCTION.md)。
 - Native 全曲 181.286 s、−13.07 LUFS、−2.21 dBTP；Build→Drop section RMS 增幅
   4.49/4.96 dB，Drop crest 10.43/10.32 dB、low side/mid <−22.1 dB。全曲军鼓
   150 Hz–6 kHz 窗口的中位增幅从 −1.11/−1.04 改善到 +0.66/+0.95 dB；其余声部
@@ -176,7 +358,7 @@ GPUI 插件添加/替换仍待完成。VS Code linked buffers、未保存同步�
   通过（222 TS / 456 Rust tests）；后续布局收紧、DSP 测试拆分也通过各自定向检查。
   覆盖各调制路径实际改变 PCM、默认兼容、noise/reset 确定性、64/128/256 block parity、
   非对齐起音、mono/legato glide、65-note 抢占/参数事件/seek 的 allocations=frees=0。
-- `node scripts/smoke-preview-panels.mjs --synth` 通过：合成器可视化与实际 dylib 效果器
+- `node scripts/smoke/smoke-preview-panels.mjs --synth` 通过：合成器可视化与实际 dylib 效果器
   多窗口在 syntax/runtime/native 拒绝时保留 last-good；坏参数绑定保留合法布局，
   修复后同时更新参数、Mix 与布局。实际 demo 亮暗主题/调制页截图保存在 target。
 - 最终全曲 183.00 / 181.286 s、−17.48 / −16.15 LUFS、−4.22 / −3.60 dBTP；
@@ -549,7 +731,7 @@ GPUI 插件添加/替换仍待完成。VS Code linked buffers、未保存同步�
 - 真实 GPUI 深/浅色截图检查了动态音源、gain 效果器/库信息与 27 参数 Wavetable；
   键盘滚动、重复打开、关闭重开均通过。截图模式按 AppKit 生命周期分步操作，避免创建同一
   dispatch 立即销毁造成旧窗口的初始原生绘制残留；不修改 GPUI 依赖或隐藏错误日志。
-- `scripts/smoke-preview-details.mjs` 在真实鼓机/gain dylib 详情均打开后修改临时 TS 入口，
+- `scripts/smoke/smoke-preview-details.mjs` 在真实鼓机/gain dylib 详情均打开后修改临时 TS 入口，
   两窗口跟随 revision 2，volume 从 0.85 变为 0.42。Release unsigned `.app` 重建及 plist
   检查通过，最终 bundle 再执行 watch 冒烟；主窗口的 AppKit close 路径可在详情仍打开时退出。
 - [专项基准](../../benchmarks/results/2026-09-07-plugin-details.json)：Apple M4 / 48 kHz /

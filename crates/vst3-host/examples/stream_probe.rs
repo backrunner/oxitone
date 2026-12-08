@@ -3,7 +3,7 @@
 fn main() {
     use oxitone_vst3_host::{
         stream::{Session, SessionOptions, Status},
-        stream_wire::Start,
+        wire::stream::Start,
         wire::Event,
     };
     use std::{

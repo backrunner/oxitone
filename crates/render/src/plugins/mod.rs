@@ -1,4 +1,4 @@
-//! Control-thread dynamic loading and owned C ABI instances.
+//! Control-thread dynamic loading and owned C ABI v2 instances.
 mod instance;
 mod validate;
 
@@ -11,13 +11,17 @@ pub type NativeLibrary = libloading::Library;
 #[cfg(target_family = "wasm")]
 pub enum NativeLibrary {}
 use oxitone_core::{codes, OxitoneError};
-use oxitone_graph::abi_c::OxiPluginEntryV1;
-use oxitone_graph::{HostContext, Plugin, PluginDescriptor, PluginInstance};
+use oxitone_graph::abi_c::{OxiPluginEntryV2, OxiStateViewV2};
+use oxitone_graph::{HostContext, Plugin, PluginDescriptor, PluginInstance, PluginResources};
 use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
+use std::ffi::CString;
 use std::fs::File;
 use std::io::Read;
 use std::path::Path;
 use std::sync::{atomic::AtomicU64, Arc};
+
+const MAX_MIGRATED_CONFIG_BYTES: usize = 1024 * 1024;
 
 pub struct CPlugin {
     shared: Arc<LoadedPlugin>,
@@ -26,7 +30,7 @@ pub struct CPlugin {
 
 pub(super) struct LoadedPlugin {
     descriptor: PluginDescriptor,
-    entry: OxiPluginEntryV1,
+    entry: OxiPluginEntryV2,
     faults: AtomicU64,
     // Every instance retains this owner until after dispose has run.
     _library: Option<NativeLibrary>,
@@ -77,10 +81,10 @@ fn verify_signature(path: &Path) -> Result<(), OxitoneError> {
     ))
 }
 
-/// Load explicitly trusted native code. All I/O and validation run here.
+/// Load explicitly trusted native code (ABI v2). All I/O and validation run here.
 ///
 /// # Safety
-/// The library and its dependencies must obey the C ABI, including valid
+/// The library and its dependencies must obey the C ABI v2, including valid
 /// pointers, exclusive instance access, realtime-safe process/reset and no
 /// unwinding across C calls. Loading arbitrary native code cannot be sandboxed.
 #[cfg(not(target_family = "wasm"))]
@@ -103,27 +107,24 @@ pub unsafe fn load_plugin(
     if policy == AllowPlugins::SignedOnly {
         verify_signature(&path)?;
     }
-    // SAFETY: caller explicitly trusts this native module. Library lifetime
-    // is transferred to LoadedPlugin, shared by all of its instances.
     let library = unsafe { NativeLibrary::new(&path) }
         .map_err(|e| OxitoneError::new(codes::ASSET_UNAVAILABLE, e.to_string()))?;
     let entry = unsafe {
         let symbol = library
-            .get::<unsafe extern "C" fn() -> *const OxiPluginEntryV1>(b"oxitone_plugin_entry_v1\0")
+            .get::<unsafe extern "C" fn() -> *const OxiPluginEntryV2>(b"oxitone_plugin_entry_v2\0")
             .map_err(|e| OxitoneError::new(codes::PLUGIN_ABI_MISMATCH, e.to_string()))?;
         symbol()
     };
     unsafe { from_entry(entry, &options.manifest, sha256, Some(library)) }
 }
 
-/// Adapt a statically linked C entry with the same validation as dlopen.
-/// This is intended for conformance fixtures and hosts that embed a C plugin.
+/// Adapt a statically linked C ABI v2 entry with the same validation as dlopen.
 ///
 /// # Safety
-/// Entry and its function pointers must obey the ABI and remain valid for
+/// Entry and its function pointers must obey the ABI v2 and remain valid for
 /// every resulting instance. `library` must retain any dynamically loaded code.
 pub unsafe fn from_entry(
-    entry: *const OxiPluginEntryV1,
+    entry: *const OxiPluginEntryV2,
     manifest: &oxitone_core::wire::PluginManifest,
     sha256: String,
     library: Option<NativeLibrary>,
@@ -150,6 +151,87 @@ impl CPlugin {
             .faults
             .load(std::sync::atomic::Ordering::Relaxed)
     }
+
+    /// Control-thread validation of a structured/opaque JSON state payload.
+    pub fn validate_config(&self, state: &serde_json::Value) -> Result<(), OxitoneError> {
+        if !self.shared.descriptor.capabilities.supports_state {
+            return Err(OxitoneError::new(
+                "PluginConfigInvalid",
+                "plugin does not support configuration state",
+            ));
+        }
+        let bytes = serde_json::to_vec(state)
+            .map_err(|e| OxitoneError::new("PluginConfigInvalid", e.to_string()))?;
+        let schema_cstr = self
+            .shared
+            .descriptor
+            .state_schema
+            .as_ref()
+            .map(|s| CString::new(s.as_str()))
+            .transpose()
+            .map_err(|_| OxitoneError::new("PluginConfigInvalid", "state schema contains NUL"))?;
+        instance::run_validate_config(&self.shared, &bytes, schema_cstr.as_ref())
+    }
+
+    /// Control-thread bounded configuration migration from an older plugin version.
+    pub fn migrate_config(
+        &self,
+        from_version: &str,
+        state: &serde_json::Value,
+    ) -> Result<serde_json::Value, OxitoneError> {
+        let Some(migrate_fn) = self.shared.entry.migrate_config else {
+            return Err(OxitoneError::new(
+                "PluginCapabilityUnsupported",
+                "plugin does not expose migrate_config",
+            ));
+        };
+        let from_c = CString::new(from_version)
+            .map_err(|_| OxitoneError::new("PluginConfigInvalid", "from_version contains NUL"))?;
+        let bytes = serde_json::to_vec(state)
+            .map_err(|e| OxitoneError::new("PluginConfigInvalid", e.to_string()))?;
+        let schema_cstr = self
+            .shared
+            .descriptor
+            .state_schema
+            .as_ref()
+            .map(|s| CString::new(s.as_str()))
+            .transpose()
+            .map_err(|_| OxitoneError::new("PluginConfigInvalid", "state schema contains NUL"))?;
+        let view = OxiStateViewV2 {
+            bytes: if bytes.is_empty() {
+                std::ptr::null()
+            } else {
+                bytes.as_ptr()
+            },
+            len: bytes.len() as u64,
+            schema: schema_cstr
+                .as_ref()
+                .map_or(std::ptr::null(), |s| s.as_ptr()),
+        };
+        let mut out_buf = vec![0u8; MAX_MIGRATED_CONFIG_BYTES];
+        let mut out_len = 0u32;
+        let status = unsafe {
+            migrate_fn(
+                from_c.as_ptr(),
+                &view,
+                out_buf.as_mut_ptr(),
+                out_buf.len() as u32,
+                &mut out_len,
+            )
+        };
+        if status != 0 || out_len as usize > out_buf.len() {
+            return Err(OxitoneError::new(
+                "PluginConfigInvalid",
+                "plugin config migration failed or exceeded buffer budget",
+            ));
+        }
+        serde_json::from_slice(&out_buf[..out_len as usize]).map_err(|e| {
+            OxitoneError::new(
+                "PluginConfigInvalid",
+                format!("migrated config is not valid JSON: {e}"),
+            )
+        })
+    }
 }
 
 impl Plugin for CPlugin {
@@ -161,9 +243,38 @@ impl Plugin for CPlugin {
             .expect("use try_create to handle native plugin allocation failures")
     }
     fn try_create(&self, host: &HostContext) -> Result<Box<dyn PluginInstance>, OxitoneError> {
-        Ok(Box::new(instance::CInstance::new(
+        Ok(Box::new(instance::CInstance::new_configured(
             self.shared.clone(),
             host,
+            None,
+            &PluginResources::new(),
+        )?))
+    }
+    fn try_create_configured(
+        &self,
+        host: &HostContext,
+        _parameters: &BTreeMap<String, f64>,
+        state: Option<&serde_json::Value>,
+    ) -> Result<Box<dyn PluginInstance>, OxitoneError> {
+        Ok(Box::new(instance::CInstance::new_configured(
+            self.shared.clone(),
+            host,
+            state,
+            &PluginResources::new(),
+        )?))
+    }
+    fn try_create_with_resources(
+        &self,
+        host: &HostContext,
+        _parameters: &BTreeMap<String, f64>,
+        state: Option<&serde_json::Value>,
+        resources: &PluginResources,
+    ) -> Result<Box<dyn PluginInstance>, OxitoneError> {
+        Ok(Box::new(instance::CInstance::new_configured(
+            self.shared.clone(),
+            host,
+            state,
+            resources,
         )?))
     }
 }

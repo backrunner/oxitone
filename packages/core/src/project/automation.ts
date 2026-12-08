@@ -161,4 +161,72 @@ export class ProjectAutomation {
     this.lanes.splice(index, 1);
     this.project.touch();
   }
+  /** Detach a shared clip onto a fresh lane with the edited source without mutating sibling clips. */
+  detachAutomationClip(clip: AutomationClip, source: AutomationSource): AutomationLane {
+    this.project.assertMutable();
+    if (!this.clips.includes(clip)) {
+      throw new OxitoneError(ErrorCode.EditTargetMissing, "automation clip belongs to another project");
+    }
+    const base = this.lanes.find((lane) => lane.id === clip.laneId);
+    if (!base) throw new OxitoneError(ErrorCode.EditTargetMissing, "automation lane no longer exists");
+    if (base.target.entityId === this.project.id && base.target.parameterId === "tempo") {
+      throw new OxitoneError(
+        ErrorCode.EditScopeConflict,
+        "tempo automation clips share the project's single tempo lane",
+      );
+    }
+    const spec = base.toSpec();
+    const sameTarget = this.lanes.filter(
+      (lane) =>
+        lane.target.entityId === base.target.entityId &&
+        lane.target.parameterId === base.target.parameterId &&
+        lane.target.scope === base.target.scope,
+    );
+    const maxPriority = sameTarget.reduce((max, lane) => Math.max(max, lane.toSpec().priority ?? 0), 0);
+    const options: AutomationLaneOptions = {
+      playback: "playlist",
+      ...(spec.combine !== undefined ? { combine: spec.combine } : {}),
+      priority: spec.combine === undefined ? maxPriority + 1 : (spec.priority ?? 0),
+      ...(spec.lastBeat === undefined ? {} : { lastBeat: spec.lastBeat.numerator / spec.lastBeat.denominator }),
+      ...(spec.loop === undefined
+        ? {}
+        : {
+            loop: {
+              lengthBeats: spec.loop.lengthBeats.numerator / spec.loop.lengthBeats.denominator,
+              ...(spec.loop.startBeat === undefined
+                ? {}
+                : { startBeat: spec.loop.startBeat.numerator / spec.loop.startBeat.denominator }),
+              ...(spec.loop.count === undefined ? {} : { count: spec.loop.count }),
+              ...(spec.loop.lastBeat === undefined
+                ? {}
+                : { lastBeat: spec.loop.lastBeat.numerator / spec.loop.lastBeat.denominator }),
+            },
+          }),
+    };
+    const detached = this.addAutomationLane(base.target, source, options);
+    clip.replaceLane(detached.id);
+    this.project.touch();
+    return detached;
+  }
+  /** Remove every automation clip placed on a removed track. */
+  removeClipsForTrack(trackId: string): void {
+    for (let i = this.clips.length - 1; i >= 0; i--) {
+      if (this.clips[i]!.trackId === trackId) this.clips.splice(i, 1);
+    }
+  }
+  /** Remove every automation lane (and its clips) targeting any entity in `entityIds`. */
+  removeLanesForEntities(entityIds: ReadonlySet<string>): void {
+    const removedLaneIds = new Set<string>();
+    for (let i = this.lanes.length - 1; i >= 0; i--) {
+      const lane = this.lanes[i]!;
+      if (entityIds.has(lane.target.entityId)) {
+        removedLaneIds.add(lane.id);
+        this.lanes.splice(i, 1);
+      }
+    }
+    if (removedLaneIds.size === 0) return;
+    for (let i = this.clips.length - 1; i >= 0; i--) {
+      if (removedLaneIds.has(this.clips[i]!.laneId)) this.clips.splice(i, 1);
+    }
+  }
 }

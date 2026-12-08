@@ -25,6 +25,8 @@ pub struct NoteSpec {
     pub voice: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tags: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin_key: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -56,6 +58,8 @@ pub struct PatternClipSpec {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duration_beats: Option<Beat>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_offset_beats: Option<Beat>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub loop_count: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_beat: Option<Beat>,
@@ -65,6 +69,8 @@ pub struct PatternClipSpec {
     pub velocity_scale: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub probability: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_seed: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enabled: Option<bool>,
 }
@@ -86,6 +92,8 @@ pub struct SampleClipSpec {
     pub start_beat: Beat,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duration_beats: Option<Beat>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_offset_beats: Option<Beat>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gain: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -224,6 +232,8 @@ pub struct AutomationClipSpec {
     pub start_beat: Beat,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duration_beats: Option<Beat>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_offset_beats: Option<Beat>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enabled: Option<bool>,
 }

@@ -145,22 +145,30 @@ pub(crate) fn isolate_track_snapshot(
     tempo_table: &[oxitone_core::wire::TempoSegment],
     track_id: &str,
 ) -> ProjectSnapshot {
-    let removed_tempo_ids: Vec<String> = snapshot
-        .automation
-        .iter()
-        .filter(|l| l.target.entity_id == snapshot.id && l.target.parameter_id == "tempo")
-        .map(|l| l.id.clone())
-        .collect();
     let mut isolated = snapshot.clone();
-    isolated.tempo_map = tempo_table.to_vec();
-    isolated
-        .automation
-        .retain(|lane| lane.target.entity_id != snapshot.id || lane.target.parameter_id != "tempo");
-    if let Some(clips) = &mut isolated.automation_clips {
-        clips.retain(|c| !removed_tempo_ids.contains(&c.lane_id));
-    }
+    freeze_tempo(&mut isolated, tempo_table.to_vec());
     for other in &mut isolated.tracks {
         other.enabled = Some(other.id == track_id);
     }
     isolated
+}
+
+/// Preserve the original performance clock when changing which clips feed the graph.
+pub(crate) fn freeze_tempo(
+    isolated: &mut ProjectSnapshot,
+    tempo_table: Vec<oxitone_core::wire::TempoSegment>,
+) {
+    let removed_tempo_ids: Vec<String> = isolated
+        .automation
+        .iter()
+        .filter(|l| l.target.entity_id == isolated.id && l.target.parameter_id == "tempo")
+        .map(|l| l.id.clone())
+        .collect();
+    isolated.tempo_map = tempo_table;
+    isolated
+        .automation
+        .retain(|lane| lane.target.entity_id != isolated.id || lane.target.parameter_id != "tempo");
+    if let Some(clips) = &mut isolated.automation_clips {
+        clips.retain(|c| !removed_tempo_ids.contains(&c.lane_id));
+    }
 }

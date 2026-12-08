@@ -1,0 +1,205 @@
+{
+  "schema": "oxitone-song-production-v1",
+  "song": "After the Horizon",
+  "date": "2026-12-08",
+  "baseCommit": "db31f3dfbe2e8c0bc3e909f5a31d1edba8708623",
+  "machine": {
+    "cpu": "Apple M5 Max",
+    "arch": "arm64",
+    "os": "macOS 27.2.1",
+    "node": "v26.13.1",
+    "rustc": "1.100.0"
+  },
+  "method": "Before is the after of 2026-12-07-horizon-piano-dynamics.json. Meters are oxitone inspect taps over bars 1–112: post-fader per instrument channel, post-fader per bus, and Master. The sum of the buses was measured with the master chain removed; at −6 dBFS the engine protection limiter does not act. The before figures were measured the same way, with a −12 dB utility appended to the master chain and undone numerically. Gain reduction is the change in a bus RMS when one insert is bypassed, through an inspect entry that loads the built project and bypasses or adds inserts. The residue is computed over Drop I (bars 25–40, float32 master WAVs from inspect): the master is aligned to the same mix without peak control (correlation lag search), and the best gain of the reference is removed in each 5 ms block per channel. It measures distortion plus gain modulation faster than 5 ms. The old chain was emulated on the new mix with a +8 dB utility that undoes the new master send. Song-profile figures are three runs at a load average of 5 to 8. Nobody listened to either master for this record.",
+  "change": "Gain staging (channel trims at −6 dBTP, bus input trims, master send −8 dB); compressors on the chord, lead and string buses; the growl bus ends in a no-push maximizer instead of a limiter that detected the kick sidechain; master: 20 Hz high-pass, 280 Hz cut, 2:1 glue, M/S width 1.1, maximizer with 12 dB push fitted to −10 LUFS, limiter at −0.5 dB. Removed: master hard clipper and crossover stereo imager.",
+  "before": {
+    "integratedLufs": -9.93,
+    "truePeakDbtp": -1.13,
+    "sectionRmsDbfs": {
+      "intro": -17.54,
+      "buildI": -13.68,
+      "dropI": -10.93,
+      "break": -16.39,
+      "buildII": -13.17,
+      "dropII": -11.05,
+      "finalChorus": -10.9,
+      "reprise": -17.76,
+      "outro": -22.9
+    },
+    "arrivalLiftDb": [
+      19.2,
+      22.6
+    ],
+    "breakLandingDb": 5.6,
+    "meters": {
+      "hottestChannels": {
+        "Sky · wide supersaw": 3.3,
+        "Circuit · snare body": 1.9,
+        "Body · centre saws": -1.7,
+        "Foundation · harmonic bassline": -1.8,
+        "Horizon · center lead": -2.1
+      },
+      "hottestBuses": {
+        "Mid bass · kick sidechain": 0.5,
+        "Snare · backbeat": -1.4,
+        "Kick · detector": -3.1,
+        "Drums · glue": -4.5
+      },
+      "sumOfBusesTruePeakDbtp": 3.33,
+      "unit": "dBTP"
+    },
+    "masterChain": [
+      "eq",
+      "busCompressor (≈0.2 dB GR)",
+      "stereoImager (+2.7 dB drop peaks)",
+      "clipper hard drive 3",
+      "filter 20 Hz",
+      "maximizer character 0"
+    ],
+    "dropIResidueDb": -11.1,
+    "growlLimiterGainReductionDb": 0,
+    "songProfile": {
+      "sampleRate": 48000,
+      "blockSize": 128,
+      "blocks": 4000,
+      "deadlineMs": 2.667,
+      "bar24": {
+        "p99MsRange": [
+          0.303,
+          0.39
+        ],
+        "maxMsUpTo": 0.595
+      },
+      "bar80": {
+        "p99MsRange": [
+          0.323,
+          0.394
+        ],
+        "maxMsUpTo": 0.518
+      },
+      "deadlineExceedances": 0,
+      "note": "Offline whole-graph process time. No audio device, callback or xrun measurement."
+    }
+  },
+  "after": {
+    "wavSha256": "728a6de314db815a60d3c9f194e19b9bad247a029a4bc2186ec0931640160a10",
+    "integratedLufs": -10.13,
+    "truePeakDbtp": -1.22,
+    "sectionRmsDbfs": {
+      "intro": -17.88,
+      "buildI": -13.7,
+      "dropI": -11.1,
+      "break": -16.91,
+      "buildII": -13.26,
+      "dropII": -11.18,
+      "finalChorus": -11.15,
+      "reprise": -18.24,
+      "outro": -23.4
+    },
+    "sectionCrestDb": [
+      16.27,
+      12.47,
+      9.66,
+      15.29,
+      11.77,
+      9.75,
+      9.66,
+      16.65,
+      18.47
+    ],
+    "sectionStereoCorrelation": [
+      0.61,
+      0.75,
+      0.84,
+      0.49,
+      0.75,
+      0.87,
+      0.82,
+      0.6,
+      0.41
+    ],
+    "dropLowSideToMidDb": [
+      -31.5,
+      -30.7,
+      -28.7
+    ],
+    "arrivalLiftDb": [
+      17.2,
+      21.2
+    ],
+    "breakLandingDb": 5.9,
+    "buildIIToDropIILiftDb": 2.08,
+    "meters": {
+      "maxChannelTruePeakDbtp": -6.1,
+      "maxBusTruePeakDbtp": -4.5,
+      "sumOfBusesTruePeakDbtp": -6.27,
+      "masterPeakDbfs": -1.23
+    },
+    "gainReductionDb": {
+      "chordCompressorDrops": 2.3,
+      "leadCompressorDrops": 3.7,
+      "stringCompressorBreak": 2.8,
+      "masterGlueDrops": [
+        1.6,
+        1.8
+      ],
+      "masterGlueBreak": 0.3,
+      "drumGroupCompressor": 1.2
+    },
+    "dropIResidueDb": -35,
+    "graphLatencyFrames": 1500,
+    "songProfile": {
+      "sampleRate": 48000,
+      "blockSize": 128,
+      "blocks": 4000,
+      "deadlineMs": 2.667,
+      "bar24": {
+        "p99MsRange": [
+          0.392,
+          0.41
+        ],
+        "maxMsUpTo": 0.533
+      },
+      "bar80": {
+        "p99MsRange": [
+          0.356,
+          0.447
+        ],
+        "maxMsUpTo": 0.596
+      },
+      "deadlineExceedances": 0,
+      "note": "Offline whole-graph process time. No audio device, callback or xrun measurement."
+    },
+    "wasm": {
+      "memoryMegabytes": 731.4,
+      "maxPcmDifference": 0.0000033,
+      "processAllocations": 0
+    }
+  },
+  "alternativesMeasured": {
+    "maximizer character 0.3": {
+      "dropIResidueDb": -26.9
+    },
+    "hard clipper 3 dB before maximizer": {
+      "lufsGain": 0.3
+    },
+    "maximizer release 35 ms push 12.5": {
+      "integratedLufs": -10.02,
+      "buildIIToDropIILiftDb": 1.93,
+      "note": "failed the 2 dB lift check"
+    },
+    "maximizer push 15": {
+      "note": "lifts quiet sections, break 3.4 dB under Drop I"
+    }
+  },
+  "checks": [
+    "pnpm example:horizon",
+    "pnpm example:horizon:stems",
+    "vitest run (28 tests)",
+    "pnpm example:horizon:wasm",
+    "prettier --check .",
+    "eslint .",
+    "pnpm typecheck",
+    "song-profile bars 24 and 80 (3 runs)"
+  ]
+}

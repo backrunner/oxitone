@@ -26,7 +26,7 @@ async function load() {
   if (select.value === "glass") candidate = createSong(session.context.sampleRate);
   else {
     const response = await fetch(`/songs/${select.value}.snapshot.json`);
-    if (!response.ok) throw new Error("Run pnpm example:songs first to render the full song.");
+    if (!response.ok) throw new Error("Run pnpm example:horizon first to render the full song.");
     const snapshot = (await response.json()) as ProjectSnapshot;
     snapshot.sampleRate = session.context.sampleRate;
     for (const sample of snapshot.samples) {

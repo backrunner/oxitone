@@ -134,7 +134,7 @@ impl Preview {
             return;
         }
         if key.key == "escape" && self.document.plugin.gesture.is_some() {
-            self.document.plugin.cancel();
+            self.cancel_plugin_gesture();
             cx.stop_propagation();
             cx.notify();
             return;
@@ -259,7 +259,7 @@ impl Preview {
             self.document.playlist.drag = None;
             self.document.browser.drag = None;
             self.document.playlist.brush = None;
-            self.document.mixer.gesture = None;
+            self.cancel_mix_gesture();
             cx.stop_propagation();
             cx.notify();
             return;

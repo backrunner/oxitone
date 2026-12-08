@@ -35,6 +35,10 @@ pub use oxitone_graph::{
 #[cfg(not(target_family = "wasm"))]
 pub use oxitone_io_macos::OutputDeviceInfo;
 pub use oxitone_plugin::StaticPluginEntry;
+#[cfg(not(target_family = "wasm"))]
+pub use oxitone_render::inspection::{
+    AudioTap, InspectAudioOptions, ProbeNote, Selection as InspectionSelection,
+};
 pub use oxitone_render::midi::{
     ChannelAssignment, ChannelSource, MidiDiagnostics, MidiExportError, MidiExportOptions,
     MidiExportResult, SkippedAutomation,

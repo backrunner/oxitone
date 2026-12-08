@@ -1,5 +1,5 @@
 //! Spectral tilt + filter magnitude response and envelope plot for `oxitone.noise@1.0.0`.
-use oxitone_dsp::biquad::{design, BiquadKind};
+use oxitone_dsp::biquad::{design, resonance_q, BiquadKind};
 
 use crate::plugin::plot::dispatch::{Input, Plot, Trace};
 use crate::plugin::plot::response_view::response_db;
@@ -24,7 +24,7 @@ fn spectrum_plot(p: &Input<'_>) -> Plot {
         BiquadKind::Highpass,
         BiquadKind::Bandpass,
     ][mode];
-    let q = 0.5 + 9.5 * p.v("filter.resonance").clamp(0.0, 1.0);
+    let q = resonance_q(p.v("filter.resonance"));
     let coeffs = design(kind, p.sample_rate.max(8000.0), cutoff, q, 0.0);
 
     let mut plot = Plot::new(

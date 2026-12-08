@@ -1,8 +1,8 @@
 //! Real VST3 fixture observes the processor context and total processed samples. No devices.
 use oxitone_vst3_host::{
     stream::{Session, SessionOptions},
-    stream_wire::Start,
-    transport_wire::Transport,
+    wire::stream::Start,
+    wire::transport::Transport,
 };
 use std::{
     path::Path,
@@ -43,7 +43,7 @@ fn main() {
             let control = session.controller();
             let state = control
                 .request(
-                    oxitone_vst3_host::control_wire::Command::Capture {},
+                    oxitone_vst3_host::wire::control::Command::Capture {},
                     Duration::from_secs(2),
                 )
                 .unwrap();

@@ -1,9 +1,9 @@
-//! Safe `const`-constructible parameter specifications for Oxitone Plugin ABI v1.
+//! Safe `const`-constructible parameter specifications for Oxitone Plugin ABI v2.
 
 use std::ffi::CStr;
 
 use crate::abi::{
-    OxiParamSpecV1, OXI_AUDIO_RATE, OXI_BEATS, OXI_CONTROL_RATE, OXI_DB, OXI_ENUM, OXI_HZ,
+    OxiParamSpecV2, OXI_AUDIO_RATE, OXI_BEATS, OXI_CONTROL_RATE, OXI_DB, OXI_ENUM, OXI_HZ,
     OXI_MAP_BIPOLAR, OXI_MAP_DEFAULT, OXI_MAP_ENUM, OXI_MAP_LINEAR, OXI_MAP_LOG, OXI_NORMALIZED,
     OXI_SECONDS, OXI_SEMITONES, OXI_SMOOTH_LINEAR, OXI_SMOOTH_NONE, OXI_SMOOTH_ONE_POLE,
 };
@@ -143,7 +143,7 @@ impl ParamSpec {
         self.mapping
     }
 
-    pub(crate) const fn to_raw(&self) -> OxiParamSpecV1 {
+    pub(crate) const fn to_raw(&self) -> OxiParamSpecV2 {
         assert!(
             !self.id.to_bytes().is_empty(),
             "parameter id must be non-empty"
@@ -192,7 +192,7 @@ impl ParamSpec {
             _ => {}
         }
 
-        OxiParamSpecV1 {
+        OxiParamSpecV2 {
             id: self.id.as_ptr(),
             label: self.label.as_ptr(),
             unit: match self.unit {

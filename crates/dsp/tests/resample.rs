@@ -126,3 +126,19 @@ fn output_is_chunk_size_invariant() {
     let n = a.len().min(b.len());
     assert_eq!(&a[..n], &b[..n]);
 }
+
+#[test]
+fn unity_ratio_passes_20khz_bit_identically() {
+    let input = sine(20_000.0, 48_000.0, 4096, 0.75);
+    let (out, _) = run_fixed_ratio(&input, 1.0, 512);
+    // Exact unity passthrough: output[i] == input[i + 31] (delay = taps/2 - 1) with zero LPF loss.
+    let delay = 31usize;
+    let body = 200..2000;
+    let max_err = body
+        .map(|i| (out[i] - input[i + delay]).abs())
+        .fold(0.0f32, f32::max);
+    assert!(
+        max_err == 0.0,
+        "unity step must pass 20 kHz bit-identically, max_err={max_err}"
+    );
+}

@@ -19,6 +19,7 @@ use std::{
 
 pub enum Command {
     Metronome(bool),
+    PreviewParam(oxitone_render::ParameterEventInput),
     Document(crate::document::wire::DocumentRequest),
     Frame(Frame, Option<Sender<Value>>),
     Vst3Control {
@@ -60,6 +61,7 @@ impl Backend {
                 while !engine_stop.load(Ordering::Relaxed) {
                     match receiver.recv_timeout(Duration::from_millis(33)) {
                         Ok(Command::Metronome(enabled)) => engine.set_metronome(enabled),
+                        Ok(Command::PreviewParam(event)) => engine.preview_parameter(event),
                         Ok(Command::Document(request)) => {
                             if document_requests.len() < 64 {
                                 document_requests.push_back(request);

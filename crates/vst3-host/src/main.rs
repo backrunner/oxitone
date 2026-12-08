@@ -10,7 +10,7 @@ fn main() {
         use std::os::fd::FromRawFd;
         // Rust control-side spawn supplies a dedicated duplex socket at fd 3.
         let mut socket = unsafe { std::os::unix::net::UnixStream::from_raw_fd(3) };
-        oxitone_vst3_host::stream_server::run(&mut socket);
+        oxitone_vst3_host::stream::server::run(&mut socket);
         return;
     }
     #[cfg(unix)]
@@ -50,13 +50,13 @@ fn run() -> oxitone_vst3_host::Result<serde_json::Value> {
     }
     if value.get("operation").and_then(|v| v.as_str()) == Some("listClasses") {
         let request = serde_json::from_value(value).map_err(oxitone_vst3_host::invalid)?;
-        return oxitone_vst3_host::discovery::execute(request);
+        return oxitone_vst3_host::host::discovery::execute(request);
     }
     if value.get("operation").and_then(|v| v.as_str()) == Some("configure") {
         let request = serde_json::from_value(value).map_err(oxitone_vst3_host::invalid)?;
-        return oxitone_vst3_host::configure::execute(request);
+        return oxitone_vst3_host::host::configure::execute(request);
     }
     let request: Request = serde_json::from_value(value).map_err(oxitone_vst3_host::invalid)?;
     request.validate()?;
-    oxitone_vst3_host::hosting::execute(request)
+    oxitone_vst3_host::host::hosting::execute(request)
 }

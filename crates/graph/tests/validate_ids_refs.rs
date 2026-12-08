@@ -95,6 +95,7 @@ fn add_pattern(snapshot: &mut oxitone_core::wire::ProjectSnapshot) {
             chance: None,
             voice: None,
             tags: None,
+            origin_key: None,
         }],
         parts: None,
     });
@@ -109,11 +110,13 @@ fn dangling_clip_references_are_rejected() {
         track_id: "trk_0001".to_string(),
         start_beat: beat(0, 1),
         duration_beats: None,
+        source_offset_beats: None,
         loop_count: None,
         last_beat: None,
         transpose: None,
         velocity_scale: None,
         probability: None,
+        source_seed: None,
         enabled: None,
     });
     let (code, _, path) = err_code(&snapshot);
@@ -144,11 +147,13 @@ fn snapshot_pattern_clip() -> PatternClipSpec {
         track_id: "trk_0001".to_string(),
         start_beat: beat(0, 1),
         duration_beats: Some(beat(4, 1)),
+        source_offset_beats: None,
         loop_count: None,
         last_beat: None,
         transpose: None,
         velocity_scale: None,
         probability: None,
+        source_seed: None,
         enabled: None,
     }
 }
@@ -162,6 +167,7 @@ fn dangling_sample_clip_and_track_membership_references() {
         track_id: "trk_0001".to_string(),
         start_beat: beat(0, 1),
         duration_beats: None,
+        source_offset_beats: None,
         gain: None,
         pan: None,
         rate: None,
@@ -309,6 +315,7 @@ fn samples_validate_with_clips() {
         track_id: "trk_0001".to_string(),
         start_beat: beat(0, 1),
         duration_beats: Some(beat(8, 1)),
+        source_offset_beats: None,
         gain: Some(1.0),
         pan: None,
         rate: None,

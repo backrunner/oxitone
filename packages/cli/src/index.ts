@@ -8,7 +8,7 @@ import { resolve, parse } from "node:path";
 
 function usage(): never {
   console.error(
-    "Usage: oxitone doctor | oxitone soundpacks <list|install|verify> | oxitone <render|export-midi> <snapshot.json|project-directory> <output> [render options] | oxitone build <entry.ts> [-o project.mjs] [--watch] | oxitone <daw|preview> <entry.ts> [--no-watch] [--viewer path]",
+    "Usage: oxitone inspect <project> <directory> [--help] | oxitone doctor | oxitone soundpacks <list|install|verify> | oxitone <render|export-midi> <snapshot.json|project-directory> <output> [render options] | oxitone build <entry.ts> [-o project.mjs] [--watch] | oxitone <daw|preview> <entry.ts> [--no-watch] [--viewer path]",
   );
   process.exit(2);
 }
@@ -18,7 +18,7 @@ async function main(argv: string[]): Promise<void> {
   if (!command) usage();
   if (command === "--help" || command === "-h") {
     console.log(
-      "Oxitone: daw <entry.ts> [--no-watch] [--viewer path] · build <entry.ts> [-o project.mjs] [--watch] · preview <entry.ts|project.mjs> [--no-watch] [--watch-path path] [--viewer path] · render <project> <wav> · export-midi <project> <mid> · soundpacks <list|install|verify> · doctor",
+      "Oxitone: inspect <project> <directory> (inspect --help for ranges and taps) · daw <entry.ts> [--no-watch] [--viewer path] · build <entry.ts> [-o project.mjs] [--watch] · preview <entry.ts|project.mjs> [--no-watch] [--watch-path path] [--viewer path] · render <project> <wav> · export-midi <project> <mid> · soundpacks <list|install|verify> · doctor",
     );
     return;
   }
@@ -27,9 +27,16 @@ async function main(argv: string[]): Promise<void> {
     await runSoundpacksCommand(argv.slice(1));
     return;
   }
+  if (command === "inspect") {
+    const { runInspection } = await import("./inspection/command.js");
+    await runInspection(argv.slice(1));
+    return;
+  }
   if (command === "build") {
     if (!input || input.startsWith("-")) usage();
-    let destination = resolve(`${parse(input).name}.mjs`),
+    const { resolveSourceProject } = await import("./source/files/project-config.js");
+    const resolved = await resolveSourceProject(input);
+    let destination = resolve(`${parse(resolved.entry).name}.mjs`),
       watch = false;
     for (let i = 2; i < argv.length; i++) {
       if (argv[i] === "--watch") watch = true;
@@ -40,7 +47,7 @@ async function main(argv: string[]): Promise<void> {
       } else usage();
     }
     const { bundleProject } = await import("./bundle.js");
-    await bundleProject(input, destination, watch);
+    await bundleProject(resolved.entry, destination, watch, resolved.projectRoot);
     return;
   }
   if (command === "preview" || command === "daw") {

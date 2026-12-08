@@ -1,0 +1,91 @@
+import { wavetable } from "@oxitone/core";
+import { hzPerBeat } from "../score/form.js";
+
+/** The only source below 90 Hz apart from the kick: one sine, mono, no detune. */
+export const subBass = () =>
+  wavetable({
+    oscA: { level: 0 },
+    oscB: { level: 0 },
+    sub: { wave: "sine", octave: 0, level: 1 },
+    voiceMode: "mono",
+    amp: { attack: 0.006, decay: 0.1, sustain: 1, release: 0.05 },
+  });
+
+/** A low-passed saw and square one octave above the sub give the root a pitch on small speakers. */
+export const foundationBass = () =>
+  wavetable({
+    oscA: { wave: "saw", unison: 3, detune: 9, spread: 0.18, phaseSpread: 0.5 },
+    oscB: { wave: "square", level: 0.7 },
+    mix: 0.34,
+    voiceMode: "mono",
+    filter: { cutoff: 520, resonance: 0.08 },
+    filterEnvelope: { amount: 14, attack: 0.005, decay: 0.24, sustain: 0.3 },
+    amp: { attack: 0.005, decay: 0.2, sustain: 0.82, release: 0.06 },
+  });
+
+/**
+ * "Yoi": the growl table scans upward on every note while oscillator B phase-modulates A.
+ * Macro 1 offsets the scan so the score can change the vowel from note to note.
+ */
+export const yoiBass = () =>
+  wavetable({
+    oscA: { bank: "growl", position: 0.08, unison: 3, detune: 9, spread: 0.3, phaseSpread: 0.3 },
+    oscB: { bank: "vowel", position: 0.4, octave: 1, level: 0.35 },
+    mix: 0.22,
+    fm: 0.3,
+    voiceMode: "mono",
+    filter: { cutoff: 3600, resonance: 0.22 },
+    modEnvelope: { attack: 0.11, decay: 0.16, sustain: 0.18, release: 0.06 },
+    macros: [0],
+    modulation: [
+      { source: "modEnv", target: "positionA", amount: 0.72 },
+      { source: "modEnv", target: "cutoff", amount: 0.26 },
+      { source: "modEnv", target: "fm", amount: 0.3 },
+      { source: "macro1", target: "positionA", amount: 0.6 },
+      { source: "macro1", target: "positionB", amount: 0.5 },
+    ],
+    amp: { attack: 0.004, decay: 0.2, sustain: 0.8, release: 0.045 },
+  });
+
+/** "Wub": a tempo-locked LFO opens and closes the filter. The score steps its rate. */
+export const wubBass = () =>
+  wavetable({
+    oscA: { bank: "acidReso", position: 0.3, unison: 3, detune: 14, spread: 0.35, phaseSpread: 0.4 },
+    oscB: { wave: "square", unison: 2, detune: 6, level: 0.8 },
+    mix: 0.4,
+    voiceMode: "mono",
+    filter: { cutoff: 420, resonance: 0.3 },
+    lfo: { shape: "ramp", rateHz: hzPerBeat * 2, cutoff: 42, positionA: 0.35 },
+    amp: { attack: 0.004, decay: 0.2, sustain: 0.85, release: 0.04 },
+  });
+
+/** "Screech": a hard-sync sweep an octave up that falls back to the note. */
+export const screechBass = () =>
+  wavetable({
+    oscA: { bank: "hardSync", position: 0.9, unison: 2, detune: 11, spread: 0.4, octave: 1 },
+    oscB: { bank: "fmMetallic", position: 0.5, octave: 1, level: 0.6 },
+    mix: 0.3,
+    fm: 0.42,
+    voiceMode: "mono",
+    filter: { type: "bandpass", cutoff: 1800, resonance: 0.18 },
+    modEnvelope: { attack: 0.002, decay: 0.2, sustain: 0, release: 0.05, decayCurve: -0.4 },
+    modulation: [
+      { source: "modEnv", target: "pitch", amount: 0.5 },
+      { source: "modEnv", target: "positionA", amount: -0.7 },
+      { source: "modEnv", target: "cutoff", amount: 0.5 },
+    ],
+    amp: { attack: 0.003, decay: 0.18, sustain: 0.6, release: 0.04 },
+  });
+
+/** Slow detuned saws that swell under the builds and the end of the break. */
+export const reeseBass = () =>
+  wavetable({
+    oscA: { wave: "saw", unison: 3, detune: 13, spread: 0.46, phaseSpread: 0.45 },
+    oscB: { wave: "triangle", level: 0.6 },
+    mix: 0.3,
+    voiceMode: "legato",
+    glide: 0.04,
+    filter: { cutoff: 460, resonance: 0.09 },
+    lfo: { shape: "triangle", rateHz: hzPerBeat / 8, cutoff: 4 },
+    amp: { attack: 0.075, decay: 0.25, sustain: 0.72, release: 0.19 },
+  });

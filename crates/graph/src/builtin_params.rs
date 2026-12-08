@@ -23,6 +23,8 @@ pub enum BuiltinEntityKind {
 pub const NON_AUTOMATABLE_SAMPLE_FIELDS: &[&str] = &[
     "startFrame",
     "endFrame",
+    "removeDc",
+    "declip",
     "normalize",
     "fadeIn",
     "fadeOut",

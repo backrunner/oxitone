@@ -1,0 +1,46 @@
+import { form } from "./form.js";
+
+/** The sub root, piano left hand, sustained inner voices and supersaw voicing are scored independently. */
+export interface Chord {
+  /** Sub root between E1 and D2, where a sine still reads on small speakers. */
+  bass: number;
+  left: number;
+  inner: readonly [number, number, number];
+  /** Every chorus voicing keeps E5 on top as a pedal under the lead. */
+  sky: readonly [number, number, number, number];
+}
+
+const fSharp: Chord = { bass: 30, left: 54, inner: [57, 61, 64], sky: [61, 66, 69, 76] };
+// D keeps its inner voices on A–D–F#. The major seventh belongs above, to the lead and violins:
+// a C#4 inside the chord would rub a semitone against the D4 of the centre saws and the piano.
+const dMajor: Chord = { bass: 38, left: 50, inner: [57, 62, 66], sky: [57, 66, 69, 76] };
+const aMajor: Chord = { bass: 33, left: 57, inner: [59, 61, 64], sky: [61, 64, 69, 76] };
+const aOverCSharp: Chord = { ...aMajor, bass: 37, left: 49 };
+const eMajor: Chord = { bass: 28, left: 52, inner: [59, 64, 68], sky: [59, 64, 68, 76] };
+const bMinor: Chord = { bass: 35, left: 59, inner: [57, 62, 66], sky: [62, 66, 69, 74] };
+const eSuspended: Chord = { ...eMajor, inner: [59, 64, 69], sky: [59, 64, 69, 76] };
+const eAddNine: Chord = { ...eMajor, inner: [59, 64, 66] };
+
+const chorus = [fSharp, dMajor, aMajor, eMajor];
+const bridge = [dMajor, aOverCSharp, fSharp, eMajor, dMajor, aOverCSharp, bMinor, eSuspended];
+/** The last eight bars of the final chorus lift through VI and VII before landing on the tonic. */
+const climax = [dMajor, eMajor, fSharp, eMajor];
+const outro = [dMajor, dMajor, aOverCSharp, aOverCSharp, eSuspended, eMajor, fSharp, fSharp];
+
+/** Two bars per chord. Suspensions mark the last bars before each section change. */
+export function harmonyAt(bar: number): Chord {
+  if (bar >= form.outro) return outro[Math.min(bar - form.outro, outro.length - 1)]!;
+  if (bar === form.buildII + 12 || bar === form.buildII + 13) return bMinor;
+  if (bar === 6 || bar === form.dropI - 2 || bar === form.dropII - 2 || bar === form.outro - 2) return eSuspended;
+  if (bar === form.breakdown - 1 || bar === form.reprise - 1) return eAddNine;
+  if (bar === form.buildII - 1) return eMajor;
+  if (bar >= form.breakdown && bar < form.buildII) return bridge[Math.floor((bar - form.breakdown) / 2)]!;
+  if (bar >= form.finale + 8 && bar < form.reprise) return climax[Math.floor((bar - form.finale - 8) / 2)]!;
+  return chorus[Math.floor(bar / 2) % chorus.length]!;
+}
+
+/** Fifth and octave above the bassline, for the centred low saw layer. */
+export function powerChord(bar: number): readonly [number, number] {
+  const { bass } = harmonyAt(bar);
+  return [bass + 19, bass + 24];
+}

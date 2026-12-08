@@ -21,6 +21,7 @@ import {
   soundpackEffects,
   soundpackInstrument,
   strings,
+  synth,
   woodwind,
 } from "../src/index.js";
 
@@ -137,23 +138,78 @@ describe("soundpack instrument builders and channel voicings", () => {
     expect(dedup.samples.length).toBe(countAfterSoft);
     expect(soft.resources).toEqual(felt.resources);
 
+    expect(piano(dedup, "pop", { keyRange: [60, 65] }).pluginId).toBe("oxitone.multisampler");
+    expect(piano(dedup, "edm", { keyRange: [60, 65] }).resources).toEqual(
+      piano(dedup, "pop-grand", { keyRange: [60, 65] }).resources,
+    );
+    expect(piano(dedup, "hall", { keyRange: [60, 65] }).pluginId).toBe("oxitone.multisampler");
+    expect(piano(dedup, "kawai", { keyRange: [60, 65] }).pluginId).toBe("oxitone.multisampler");
+    expect(piano(dedup, "cp80", { keyRange: [60, 65] }).pluginId).toBe("oxitone.multisampler");
+    expect(piano(dedup, "rhodes", { keyRange: [60, 65] }).pluginId).toBe("oxitone.multisampler");
+    expect(piano(dedup, "wurli", { keyRange: [60, 65] }).pluginId).toBe("oxitone.multisampler");
+    expect(piano(dedup, "pianet", { keyRange: [60, 65] }).pluginId).toBe("oxitone.multisampler");
+    expect(piano(dedup, "tx81z", { keyRange: [60, 65] }).pluginId).toBe("oxitone.multisampler");
     expect(piano(dedup, "upright", { keyRange: [60, 65] }).pluginId).toBe("oxitone.multisampler");
     expect(piano(dedup, "felt", { keyRange: [60, 65] }).parameters.start).toBe(0.018);
     expect(strings(dedup, "violin-sustain").pluginId).toBe("oxitone.multisampler");
     expect(strings(dedup, "solo-violin").pluginId).toBe("oxitone.multisampler");
     expect(woodwind(dedup, "flute").pluginId).toBe("oxitone.multisampler");
     expect(woodwind(dedup, "saxophone").pluginId).toBe("oxitone.multisampler");
+    expect(woodwind(dedup, "soprano-sax").pluginId).toBe("oxitone.multisampler");
+    expect(woodwind(dedup, "alto-sax").pluginId).toBe("oxitone.multisampler");
+    expect(woodwind(dedup, "baritone-sax").pluginId).toBe("oxitone.multisampler");
+    expect(woodwind(dedup, "harmonica").pluginId).toBe("oxitone.multisampler");
     expect(brass(dedup, "trumpet").pluginId).toBe("oxitone.multisampler");
     expect(brass(dedup, "trombone").pluginId).toBe("oxitone.multisampler");
     expect(guitar(dedup, "classical").pluginId).toBe("oxitone.multisampler");
     expect(guitar(dedup, "clean").pluginId).toBe("oxitone.multisampler");
+    expect(guitar(dedup, "overdrive").pluginId).toBe("oxitone.multisampler");
+    expect(guitar(dedup, "distortion").pluginId).toBe("oxitone.multisampler");
+    expect(guitar(dedup, "steel").pluginId).toBe("oxitone.multisampler");
     expect(bass(dedup, "finger").pluginId).toBe("oxitone.multisampler");
+    expect(bass(dedup, "lately").pluginId).toBe("oxitone.multisampler");
+    expect(bass(dedup, "jazz").pluginId).toBe("oxitone.multisampler");
+    expect(bass(dedup, "growl").pluginId).toBe("oxitone.multisampler");
+    expect(bass(dedup, "eub").pluginId).toBe("oxitone.multisampler");
     expect(bass(dedup, "contrabass-sustain").pluginId).toBe("oxitone.multisampler");
     expect(plucked(dedup, "ukulele").pluginId).toBe("oxitone.multisampler");
+    expect(plucked(dedup, "dan-tranh").pluginId).toBe("oxitone.multisampler");
     expect(keys(dedup, "pipe-organ").pluginId).toBe("oxitone.multisampler");
+    expect(keys(dedup, "accordion").parameters.transpose).toBe(-0.25);
+    expect(keys(dedup, "clavinet").pluginId).toBe("oxitone.multisampler");
+    expect(keys(dedup, "celesta").pluginId).toBe("oxitone.multisampler");
     expect(mallet(dedup, "vibraphone").pluginId).toBe("oxitone.multisampler");
+    expect(mallet(dedup, "handpan").pluginId).toBe("oxitone.multisampler");
+    expect(mallet(dedup, "balafon").pluginId).toBe("oxitone.multisampler");
+    expect(mallet(dedup, "wine-glasses").pluginId).toBe("oxitone.multisampler");
+    expect(synth(dedup, "analog-brass").pluginId).toBe("oxitone.multisampler");
+    expect(synth(dedup, "string-machine").pluginId).toBe("oxitone.multisampler");
+    expect(synth(dedup, "choir").pluginId).toBe("oxitone.multisampler");
+    expect(synth(dedup, "pad").pluginId).toBe("oxitone.multisampler");
     expect(percussion(dedup, "timpani").pluginId).toBe("oxitone.multisampler");
     expect(harp(dedup).pluginId).toBe("oxitone.multisampler");
+
+    // Calibrated preprocessing, fine tuning, looping, and mono-compatible effect widths.
+    const xyloState = multisamplerStateSchema.parse(mallet(dedup, "xylophone").state);
+    expect(xyloState.regions.every((r) => (r.tuneCents ?? 0) < 0)).toBe(true);
+    const latelyRef = bass(dedup, "lately");
+    expect(latelyRef.parameters.loop).toBe(1);
+    const tubaProj = new Project({ name: "TubaEdits", seed: 4 });
+    soundpackInstrument(tubaProj, "tuba", { cacheDir: "/tmp/sp" });
+    const tubaTrimmed = tubaProj.samples.find((s) => s.assetUri.endsWith("Tuba3_sus_A#1_v1_rr1_Mid.wav"));
+    expect(tubaTrimmed?.edits?.endFrame).toBe("396900");
+    expect(tubaTrimmed?.edits?.fadeOut?.lengthFrames).toBe("3528");
+    const wurliProj = new Project({ name: "WurliEdits", seed: 5 });
+    soundpackInstrument(wurliProj, "wurlitzer-ep200", { cacheDir: "/tmp/sp" });
+    expect(wurliProj.samples.every((s) => s.edits?.fadeOut !== undefined)).toBe(true);
+    expect(wurliProj.samples.some((s) => s.edits?.declip === true)).toBe(true);
+    for (const id of SOUNDPACK_IDS) {
+      for (const fx of soundpackEffects(id)) {
+        if (fx.pluginId === "oxitone.reverb" || fx.pluginId === "oxitone.chorus") {
+          expect(fx.parameters.width ?? 1).toBeLessThanOrEqual(1);
+        }
+      }
+    }
   });
 
   it("rejects invalid arguments before mutating project revision or registering samples", async () => {
@@ -182,7 +238,9 @@ describe("soundpack instrument builders and channel voicings", () => {
     await writeFile(wavPath, wavBytes);
     const sha256 = createHash("sha256").update(wavBytes).digest("hex");
 
-    const renderWith = async (id: "steinway-grand" | "felt-piano") => {
+    const renderWith = async (
+      id: "steinway-grand" | "pop-grand" | "kawai-grand" | "cp80-electric-grand" | "felt-piano",
+    ) => {
       const project = new Project({ name: id, seed: 11 });
       const sample = project.addSample({
         assetUri: wavPath,
@@ -210,9 +268,18 @@ describe("soundpack instrument builders and channel voicings", () => {
     };
 
     const grand = await renderWith("steinway-grand");
+    const pop = await renderWith("pop-grand");
+    const kawai = await renderWith("kawai-grand");
+    const cp80 = await renderWith("cp80-electric-grand");
     const felt = await renderWith("felt-piano");
     expect(grand.report.files[0]!.peakDbfs).toBeGreaterThan(-40);
+    expect(pop.report.files[0]!.peakDbfs).toBeGreaterThan(-40);
+    expect(kawai.report.files[0]!.peakDbfs).toBeGreaterThan(-40);
+    expect(cp80.report.files[0]!.peakDbfs).toBeGreaterThan(-40);
     expect(felt.report.files[0]!.peakDbfs).toBeGreaterThan(-45);
     expect(felt.brightness).toBeLessThan(grand.brightness);
+    expect(pop.brightness).toBeGreaterThan(grand.brightness);
+    expect(kawai.brightness).toBeGreaterThan(grand.brightness);
+    expect(cp80.brightness).toBeGreaterThan(felt.brightness);
   });
 });

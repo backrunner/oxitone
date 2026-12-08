@@ -89,7 +89,7 @@ pub fn compile(
         return Ok(None);
     }
     let mut channels: Vec<_> = channels.iter().collect();
-    channels.sort_by(|a, b| a.id.cmp(&b.id));
+    oxitone_core::sort::stable_sort_by(&mut channels, |a, b| a.id.cmp(&b.id));
     let ids: BTreeMap<_, _> = channels
         .iter()
         .enumerate()
@@ -164,7 +164,9 @@ pub fn compile(
             });
         }
         // Instance declaration order is stable even when ID spelling changes.
-        channel_routes.sort_by_key(|r| r.insert.map_or(0, |i| i + 1));
+        oxitone_core::sort::stable_sort_by_key(&mut channel_routes, |r| {
+            r.insert.map_or(0, |i| i + 1)
+        });
         routes.push(channel_routes);
     }
     let mut ready: BTreeSet<_> = incoming

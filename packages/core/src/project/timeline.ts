@@ -40,6 +40,18 @@ export abstract class ProjectTimeline extends ProjectPlayback {
     this.touch();
     return this;
   }
+  setTempoMap(segments: readonly TempoSegmentInput[]): this {
+    this.assertMutable();
+    this.tempos.replace(segments);
+    this.touch();
+    return this;
+  }
+  beatToSeconds(beat: number): number {
+    return this.tempos.beatToSeconds(beat);
+  }
+  secondsToBeat(seconds: number): number {
+    return this.tempos.secondsToBeat(seconds);
+  }
   get tempoMap(): TempoSegmentInput[] {
     return this.tempos.list();
   }
@@ -56,6 +68,12 @@ export abstract class ProjectTimeline extends ProjectPlayback {
   addTimeSignature(segment: TimeSignatureSegment): this {
     this.assertMutable();
     this.signatures.add(segment);
+    this.touch();
+    return this;
+  }
+  setTimeSignatureMap(segments: readonly TimeSignatureSegment[]): this {
+    this.assertMutable();
+    this.signatures.replace(segments);
     this.touch();
     return this;
   }
@@ -91,6 +109,27 @@ export abstract class ProjectTimeline extends ProjectPlayback {
     this.markerList.push(marker);
     this.touch();
     return { ...marker, startBeat: beat };
+  }
+  setMarkers(markers: readonly { name?: string; startBeat: number }[]): this {
+    this.assertMutable();
+    const next: MarkerSpec[] = markers.map((entry) => {
+      const startBeat = beatToWire(entry.startBeat);
+      const existing = this.markerList.find(
+        (m) =>
+          m.startBeat.numerator === startBeat.numerator &&
+          m.startBeat.denominator === startBeat.denominator &&
+          m.name === entry.name,
+      );
+      return {
+        id: existing ? existing.id : this.claimId("mrk_"),
+        startBeat,
+        ...(entry.name === undefined ? {} : { name: entry.name }),
+      };
+    });
+    this.markerList.length = 0;
+    this.markerList.push(...next);
+    this.touch();
+    return this;
   }
   get markers(): readonly Marker[] {
     return this.markerList.map((marker) => ({

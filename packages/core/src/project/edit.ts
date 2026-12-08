@@ -2,6 +2,8 @@ import { projectEditSchema, ErrorCode, OxitoneError, type ProjectEdit } from "@o
 import type { Project } from "./project.js";
 import { orderEffects } from "../channels/effect-order.js";
 import { parseAuthoring } from "../authoring-validation.js";
+import { applyAutomationRange, applyPatternLiteral, applyPatternNotes, applyPluginParameters } from "./edit-sources.js";
+import { applyStructureEdit } from "./edit-structure.js";
 
 /** Apply a validated control-side configuration without writing source or contacting audio devices. */
 export function configure(project: Project, input: ProjectEdit): void {
@@ -44,6 +46,23 @@ export function configure(project: Project, input: ProjectEdit): void {
     if (input.kind === "instrument") channel.configurationSources.instrument = input.config;
     return;
   }
+  if (edit.kind === "pluginParameters") {
+    applyPluginParameters(project, edit);
+    return;
+  }
+  if (edit.kind === "patternNotes") {
+    applyPatternNotes(project, edit);
+    return;
+  }
+  if (edit.kind === "patternLiteral") {
+    applyPatternLiteral(project, edit);
+    return;
+  }
+  if (edit.kind === "automationRange") {
+    applyAutomationRange(project, edit);
+    return;
+  }
+  if (applyStructureEdit(project, edit)) return;
   if (edit.kind === "effect") {
     const owner = require(edit.owner === "channel" ? project.channels[edit.index] : project.mixerChannels[edit.index]);
     const sources = [...owner.configurationSources.chain];
@@ -72,6 +91,7 @@ export function configure(project: Project, input: ProjectEdit): void {
     owner.configurationSources.chain = sources;
     return;
   }
+  if (edit.kind !== "channel" && edit.kind !== "bus") return;
   const owner = require(edit.kind === "channel" ? project.channels[edit.index] : project.mixerChannels[edit.index]);
   const values = edit.values;
   // All scalar ranges have been checked before the first mutation.

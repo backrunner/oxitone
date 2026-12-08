@@ -6,7 +6,7 @@ import { resolveVst3Instance } from "./vst3-instance-target.js";
 /** Audition or capture the exact accepted processing instance. */
 export async function controlVst3Instance(
   before: ProjectEvaluation,
-  site: EvaluatedConfigurationSite,
+  site: Pick<EvaluatedConfigurationSite, "config" | "usages">,
   snapshotRevision: string,
   command: Vst3ControlCommand,
   runtime: Vst3Runtime | undefined,

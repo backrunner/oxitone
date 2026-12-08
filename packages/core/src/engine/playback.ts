@@ -7,6 +7,8 @@ import {
   type MidiExportReport,
   type ProjectSnapshot,
   type RenderOptions,
+  type InspectAudioOptions,
+  type AudioInspection,
   type RenderReport,
   registerPluginOptionsSchema,
   registerVst3OptionsSchema,
@@ -21,6 +23,7 @@ import {
   createEngine,
   dispose as nativeDispose,
   renderAudio as nativeRenderAudio,
+  inspectAudio as nativeInspectAudio,
   renderWav as nativeRenderWav,
   exportMidi as nativeExportMidi,
   registerPlugin as nativeRegisterPlugin,
@@ -190,6 +193,17 @@ export abstract class ProjectPlayback {
     const snapshot = this.snapshot();
     return withTempEngine(
       (engine) => nativeRenderAudio(engine, snapshot, { assetBaseDir: this.assetBaseDir, ...options }),
+      { allowPlugins: this.policy },
+      this.pluginList,
+      this.vst3List,
+    );
+  }
+
+  /** Capture offline audio and events with the project's registered plugins and assets. */
+  async inspectAudio(options: InspectAudioOptions): Promise<AudioInspection> {
+    const snapshot = this.snapshot();
+    return withTempEngine(
+      (engine) => nativeInspectAudio(engine, snapshot, { assetBaseDir: this.assetBaseDir, ...options }),
       { allowPlugins: this.policy },
       this.pluginList,
       this.vst3List,

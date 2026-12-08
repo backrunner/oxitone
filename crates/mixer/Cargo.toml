@@ -8,3 +8,8 @@ license.workspace = true
 oxitone-core = { path = "../core" }
 oxitone-dsp = { path = "../dsp" }
 oxitone-graph = { path = "../graph" }
+
+[features]
+default = ["effects-full", "visualizers"]
+effects-full = []
+visualizers = []

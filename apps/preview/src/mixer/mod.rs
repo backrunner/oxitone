@@ -1,17 +1,11 @@
-pub(crate) mod actions;
-pub(crate) mod automation;
 pub(crate) mod chain;
-pub(crate) mod control;
-pub(crate) mod edit;
-pub(crate) mod effect_order;
-pub(crate) mod flow;
-pub(crate) mod header;
+pub(crate) mod editing;
 pub(crate) mod inserts;
 pub(crate) mod inspector;
-pub(crate) mod knob;
-pub(crate) mod meter;
 pub(crate) mod model;
-pub(crate) mod plugin_drop;
 pub(crate) mod routing;
 pub(crate) mod strip;
-pub(crate) mod view;
+
+pub(crate) use editing::{actions, automation, control, edit, plugin_drop};
+pub(crate) use inspector::flow;
+pub(crate) use strip::{board as view, header, knob, meter};

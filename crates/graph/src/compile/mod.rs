@@ -116,7 +116,7 @@ pub fn compile_plan(
     let tail_seconds = options.tail_seconds.unwrap_or(0.0);
 
     let mut channel_specs: Vec<&_> = snapshot.channels.iter().collect();
-    channel_specs.sort_by(|a, b| a.id.cmp(&b.id));
+    oxitone_core::sort::stable_sort_by(&mut channel_specs, |a, b| a.id.cmp(&b.id));
     let channel_index: BTreeMap<&str, usize> = channel_specs
         .iter()
         .enumerate()
@@ -125,14 +125,14 @@ pub fn compile_plan(
 
     // Track membership (sorted track IDs) → sorted channel indices.
     let mut tracks: Vec<&_> = snapshot.tracks.iter().collect();
-    tracks.sort_by(|a, b| a.id.cmp(&b.id));
+    oxitone_core::sort::stable_sort_by(&mut tracks, |a, b| a.id.cmp(&b.id));
     let track_channels = |track_id: &str| -> Vec<usize> {
         tracks
             .iter()
             .find(|t| t.id == track_id)
             .map(|t| {
                 let mut ids: Vec<&str> = t.channel_ids.iter().map(String::as_str).collect();
-                ids.sort_unstable();
+                oxitone_core::sort::stable_sort(&mut ids);
                 ids.iter()
                     .filter_map(|id| channel_index.get(id).copied())
                     .collect()
@@ -157,7 +157,7 @@ pub fn compile_plan(
         .map(|s| (s.id.as_str(), s))
         .collect();
     let mut sample_clips: Vec<_> = snapshot.sample_clips.iter().collect();
-    sample_clips.sort_by(|a, b| a.id.cmp(&b.id));
+    oxitone_core::sort::stable_sort_by(&mut sample_clips, |a, b| a.id.cmp(&b.id));
     let tempo = TempoMap::compile(
         &effective_tempo_table(snapshot, sample_rate, seed, tail_seconds)?,
         sample_rate,
@@ -176,7 +176,7 @@ pub fn compile_plan(
         for track in tracks.iter().filter(|t| t.audible(any_track_solo)) {
             let mut clip_ids: Vec<&str> =
                 track.pattern_clip_ids.iter().map(String::as_str).collect();
-            clip_ids.sort_unstable();
+            oxitone_core::sort::stable_sort(&mut clip_ids);
             for clip_id in clip_ids {
                 let clip = snapshot
                     .pattern_clips

@@ -32,7 +32,9 @@ octave −4…4 (default −1) and wave `sine/triangle/saw/square/pulse/rounded`
 default sine). Pulse is a DC-free 25% duty wave; rounded uses odd 1/n³ partials.
 Existing sine Sub preserves its analytic phase path. A/B octave never transposes
 Sub. Global pitch modulation/glide affects all three. Frequencies above 0.49 of
-the sample rate are suppressed. Bank/warp/FM mip headroom reduces high-frequency
+the sample rate are suppressed. Mip levels are a third of an octave apart, so the highest
+harmonic of any note lies above 0.79 of Nyquist. Filter `resonance` 0 is a Butterworth
+response (Q 0.707), flat below the cutoff. Bank/warp/FM mip headroom reduces high-frequency
 content but is not a guarantee of alias-free audio-rate FM at extreme settings.
 
 Two note-triggered LFOs, amp/filter/modulation envelopes, velocity, key tracking,
@@ -72,129 +74,43 @@ crossovers. Upward gain fades out from −60 to −72 dB; digital silence stays 
 `oxitone.delay` adds pingPong (0/1, default 0), highpassHz 20…2000 (20 bypasses
 feedback highpass), ducking 0…1 (default 0). Its time smoother advances once per
 stereo frame; this fixes the old channel timing mismatch.
-Drums append kickTune/kickSweep/kickClick, snareTune/snareSnap, four pad decay
-multipliers and hatTone; exact metadata is mirrored in the C descriptor and manifest.
+Circuit applies parameter events in the physical ranges advertised by its descriptor.
+`kickTune` (32–80 Hz) sets the settled fundamental, `kickSweep` (0–400 Hz) sets the initial pitch excursion and
+`snareTune` (100–320 Hz) sets the first membrane mode. The kick has a short attack-noise envelope, the snare
+has separate head and wire decays, and metallic hat partials advance at independent frequencies. A closed hat
+shortens an active open hat to a five-millisecond fade. Native and Wasm share this DSP and the parameter units.
 
 ## Production and acceptance
 
-Use an original F# minor hook, eight-bar phrasing, builds, contrasting drops and
-an ending. Drops layer highpassed supersaws, a central lead and separate mono sub
-and mid-bass parts. Duck music and effect returns at the kick/snare pattern;
-arrange density before loudness. Track EQ, controlled nonlinear processing,
-band-limited echo/reverb sends, bus dynamics and peak limiting are explicit code.
-Export a full master and reference analysis: section loudness, true peak, spectrum,
-stereo correlation, mono low-end and native/Wasm parity. Objective measurements
-and silent tests do not establish subjective equivalence to commercial releases.
+_After the Horizon_ is a 112-bar F# minor project at 150 BPM with nine sections: intro (bars 1–8), Build I (9–24), Drop I (25–40), break (41–56), Build II (57–72), the bass phrase of Drop II (73–80), final chorus (81–96), reprise (97–104) and outro (105–112). `form.ts` is the single source for these bar numbers. The opening pluck states C#–E–F# in a 3+3+2 eighth-note grouping over F#2 and A3 on soft piano. Piano answers in the following bar. The first kick, hats and snare enter in bars 5, 6 and 7 behind a low-pass that is fully open at bar 13.
 
-### After the Horizon arrangement revision
+Drop I states the eight-bar lead hook and answers it up to C#6. Drop II opens with eight bars in which the lead and voice call in the odd bars and three growl voices answer in the even bars, one voice at a time, with the sub re-articulating on every syllable. The final chorus restates the hook with an octave lead, a sixteenth arpeggio and ride, then changes harmony to D–E–F#m–E while the lead reaches E6. Outside the bass phrase a growl may speak only after the bassline of that bar has ended. Sustained inner voices carry common notes across section boundaries.
 
-Keep the existing eight-bar hook's pitches, note starts, lengths and velocities in
-both drops. Preserve the F# minor chord progression, 140 BPM and 104-bar form.
-The arrangement develops four-bar accompaniment cells:
-Drop I introduces shuffled tops and chord plucks after the first statement;
-Drop II adds glass answers, longer final chords and a high harmonic halo. The
-eighth-bar turnaround removes late saw/kick accents to expose bass and delay tails.
-FM/formant answers have separate onsets; sub notes connect beneath the syncopation.
-A rounded Reese and offbeat plucks develop the bridge/reprise. Noise lifts and
-downlifters use different envelopes, with pad/lift fades before each drop.
+The sixteen-bar piano and cello bridge moves through D and A/C# and closes with Bm7–Esus4–E. Cello answers the held piano line and anticipates the A/C# bass in the second half. The guitar keeps its offbeat pulse into Build II, where bridge fragments lead to Bm7 and Esus4–E. Each build is eight bars of groove and eight bars of rise. The roll accelerates from quarters to thirty-seconds, and no note of any track sounds in the last 0.9 beat before a drop. At the reprise the piano calls and the pluck answers. Kit and voice leave in stages.
 
-Saw brightness follows chord attacks, gain recovery follows the actual kick/snare
-events, and phrase delay throws automate a send before the return (preserving its
-tail). Keep saw widening above the bass region; the mono sub is separately filtered.
-Selected processing: Multiband Dynamics on saw/midbass, nonlinear filtering on FM
-bass, short convolution drum room, light tape/transient shaping, filtered ducked
-hall/echo, detector-highpassed master glue, bass centering and lookahead limiting.
-Master fader trim/fades occur after inserts and are included in exported true-peak
-acceptance; the insert ceiling alone is not the delivery ceiling.
+The Circuit kick anchors beat one and selected pickups. Use its snare on beat three. A high-passed sampled
+clap may follow the snare. Hats, ghost strokes and side stick are recordings from the rock kit, which also supplies toms and crash. Spread the hat strokes of a bar over at least two recorded dynamics, keep ghost strokes inside the quietest snare dynamic, and place no ghost stroke or side-stick click on a kick or on the backbeat. A hand-percussion kit supplies tambourine, bongos, congas and maracas. The electro kit supplies the clap layer, ride and a second crash. All hats share a choke group. A soundpack key range registers every sample inside it, and the Wasm build must fit all registered samples and the offline render in 1 GiB, so keep each range to the keys the score plays. Every
+scored sample pitch and velocity must select a region with the intended articulation. Reserve MIDI channel 10
+for Circuit and sampled drums in the exported copy. Native and Wasm playback retain independent channels.
 
-The offline render checks finite PCM, duration, −18…−9 integrated LUFS, <−0.8 dBTP,
-positive section correlation, small DC, drop crest >6 dB and low side/mid <−20 dB.
-Each drop must exceed its build's section RMS by 2–8 dB. Four-bar energy measurements
-are included in report.json. These are regression bounds, not a loudness target
-for every project or proof of subjective mix quality. Final evidence is archived
-in the benchmark archive; the earlier 20-track version is recorded in
-`benchmarks/results/2026-09-08-horizon-arrangement.json`.
+Kick, snare, tops, fills and percussion send to one drum group and keep `masterSendRatio` at 0. Use actual kick and backbeat onsets for the gain envelopes of sub, bassline, chords, lead and hall, and key the growl bus compressor from the kick bus. Kicks in the eight-bar rise stay out of the envelope list. Scale each dip by the velocity of the hit that causes it.
 
-### Piano and bass-weight revision
+The kit enters and leaves through five automated values kept in one table in `drum-motion.ts`: a low-pass at the end of the kick, snare, fill and percussion buses, a 12 dB per octave low-pass at the end of the tops bus, the fader of the tops bus, the fader of the drum group and the group's send to the hall. Every low-pass is 20 kHz and the hall send is 0 inside every drop phrase. The low-pass of the tops bus never falls below 2.5 kHz. After Drop I a crash marks bar 41 and the half-time groove continues for four bars with falling velocities. These kicks stay out of the envelope list. The snare leaves after bar 42, the hats after bar 43 and the kick after bar 44.
 
-Soft Piano uses quiet recorded velocity layers in the intro and theme, with Grand
-Piano voicings in the break/reprise. Salamander Grand Piano v3 recordings by
-Alexander Holm (CC BY 3.0), distributed as FLAC by sfzinstruments/kinwie, are pinned
-to revision `3382bf9496bba2486f5ab0de55a264d1dfc38404`. Explicit prepare downloads
-120 files (layers 2/5/9/13, minor-third roots A0–C8), verifies their sizes/SHA-256,
-and writes attribution. No ordinary build/test downloads. The demo registers only
-52 files in keys 48–84 (~256 MiB decoded PCM); sample bytes stay outside Git.
-CI uses tiny local fixtures for native piano layer selection and graph validation.
+A second reverb return with a longer decay and no ducking carries the piano, strings, guitar and pluck. The piano sends more to it than any other bus. The chord and lead buses send to it only during the last bar of Drop I and of the final chorus. Both reverb returns close during the empty beat before each drop. The bridge piano holds its left hand for the two bars of each chord and holds a melody note until just before the next one when they are less than a beat apart. Its melody stays inside one recorded dynamic layer.
+Keep low bass central and use filtered sends for the snare room, hall and lead echo. Set the amount of `multibandDynamics` with `depth` and leave the insert `mix` at 1: a dry/wet mix sums the input with the phase-shifted crossover output and cancels around the crossover frequencies. The piano uses one set of
+recorded attacks per part and a stereo imager on its bus that narrows the bass strings most. The last F# minor piano chord spans bars 111–112 and decays into the export tail. Peaks are held on the buses that make them: the drum group ends in a hard clipper and the chord, lead, bassline and growl buses each end in a limiter. The master ends with a hard clipper driven by 3 dB, a 20 Hz high-pass that removes the DC offset left by clipping, and the maximizer with `character: 0`. Reverb returns keep `width` at 1. The master holds its working level, which includes the center pan law after the limiter.
 
-Drop sub is sustained and uses a separate bus, with a short kick-only gain envelope
-recovering after 0.28 beats (120 ms). A separate filtered harmonic bassline supports
-small-speaker translation; Reese, FM turbine, vowel and sync-warp stabs use distinct
-rhythmic roles. Avoid combining phase warp and FM in these patches: conservative
-bandlimiting compounds their mip headroom and removes carrier partials. No engine
-anti-alias safeguards are relaxed. Supersaws include middle-register thirds, a
-central body, sustained gates and brighter automated filtering. Snare has a clap
-layer, and kick duration leaves room for bass recovery. Original drop hook,
-140 BPM and 104-bar form are preserved. MIDI alone uses explicit timbre-family
-channel sharing; independent patches/CCs and same-pitch overlaps cannot be faithfully
-reproduced on shared MIDI channels.
+Explicit preparation verifies seven selected CC0 packs. Both pianos are built from the `steinway-grand` pack and register only the keys and dynamics their scores play: the soft piano the quietest dynamic down to E2, the bridge piano the two quieter dynamics. A piano note may lie at most two semitones from its recorded root.
+The score bounds the registered regions. Tests use local fixtures, and real-asset validation runs offline.
+See the [demo production notes](../../examples/after-the-horizon/PRODUCTION.md).
 
-Public technique references, used for principles rather than copied patches:
-
-- Au5, [Supersaw Killer](https://www.youtube.com/watch?v=IhvO8grER5s): stereo,
-  additional oscillators, filtering and chord voicings.
-- Au5, [Cracked Bass Drops Technique](https://www.youtube.com/watch?v=t3__vw0vaV8):
-  alternating bass gestures and rhythmic flow.
-- Au5, [1 Minute Reese](https://www.youtube.com/watch?v=W87uuuGcq9c): Reese layering.
-- [Virtual Riot / Modestep interview](https://splice.com/blog/virtual-riot/):
-  drum fills, one-shots, top detail and processing experimentation.
-
-### Build/drop percussion revision
-
-The 36-track melodic dubstep revision preserves the hook while adding separate
-kick attack, snare body/noise tail/staggered clap, ride/shaker/tom/crash/reverse,
-build pulse/roll/riser and pulse/edge chord layers. Snare stays on beat 3, with
-independent tops and snare processing. Build rolls subdivide 1→1/2→1/4→1/8 beats;
-snare tuning rises, tails shorten, low end recedes, and the last beat leaves a
-short gap before the drop. Piano ornaments use a separate quieter, darker channel.
-All sound generation still uses existing Rust instruments/effects and the C ABI
-drum implementation; no protocol, RT DSP or wavetable anti-alias behavior changes.
-
-Offline acceptance adds separate kick/snare/tops bus analysis and event windows
-for the pre-drop gap, downbeat and 15–200 ms snare sustain, supplementing whole-song
-LUFS and section crest. Require >12 dB gap/arrival rise and positive median
-150 Hz–6 kHz snare-window contrast in both drops. Limiter input is 8 dB in drops;
-section automation restores quieter passages (intro/build 16, break 12, reprise 10,
-outro 14 dB), switching down inside the gap instead of over-limiting the drum stack.
-Research/implementation rationale and the limits of the
-available tutorial material are explicit in `examples/drum-machine/src/full/PRODUCTION.md`.
-Current evidence: `benchmarks/results/2026-09-08-horizon-drum-energy.json`.
-
-### Multi-engine, orchestral soundpack, and mastering suite revision
-
-The 53-track / 49-channel revision expands _After the Horizon_ across all six
-instrument engines (`oxitone.wavetable`, `oxitone.additive`, `oxitone.noise`,
-`oxitone.multisampler`, `oxitone.drumkit`, and `example.drums`) while preserving the
-140 BPM tempo, 104-bar F# minor form, and verbatim `Lead · horizon theme` notes in
-both drops. Intimate Soft/Felt/Grand pianos (Salamander Grand Piano v3) are paired
-with CC0 Clean Electric Guitar post-rock arpeggios, Concert Harp cascades, Violin &
-Cello sustain sections, Orchestral Timpani, and `synth-electro-kit` /
-`vintage-rock-kit` drum layers via `@oxitone/soundpacks` (bounded to ~482 MiB total
-decoded PCM for Wasm parity; CI compilation tests use deterministic `fixtureSongAssets`).
-
-Drops stack dual-cluster `supersawCluster` chords, `analog`+`pwm` center body,
-`pwm`+`glassBell` sheen, `hardSync` transient edge, 28-partial vocal-formant
-`additive` choir, rhythmically gated uncorrelated stereo `noise`, and a 24-partial
-combed `additive` shimmer halo, topped by a 3-layer lead (`supersawCluster`/`hardSync` +
-28-partial vocal-reed `additive` + `foldSine`/`glassBell` octave air) and a 6-layer
-bass conversation (`subBus` mono sine + `lowBus` `bassEnhancer` foundation +
-sidechained `fmMetallic` turbine, `growl`/`vowel` talking bass, `acidReso` neuro
-turnaround chugs, `hardSync` laser zaps, and wide Reese). Group buses and spatial
-returns (`hall`, pitch-shifted `shimmerVerb`, `echo`, and automated turnaround
-`throws`) follow smooth multi-stage S-curve ducking envelopes, feeding an 8-stage
-mastering chain (`filter` → `spectralBalancer` → `dynamicEq` → `busCompressor` →
-`warmth` → `stereoImager` → `maximizer` → macro-staged `limiter` at unity fader) so
-Drop I and Drop II command the peak dynamic arc within all existing LUFS, true-peak,
-crest, mono-bass, pre-drop arrival, and snare-contrast bounds.
+The full render verifies duration, section correlation and DC, integrated loudness between −10.5 and −7.5 LUFS,
+and true peak below −1 dBTP. Drop I and the bass phrase must each have crest above 6.5 dB, low side/mid below −20 dB after a fourth-order 150 Hz low-pass and section RMS
+2–8 dB above the preceding build. The final chorus may sit at most 1 dB below the bass phrase, and the break at least 5 dB below Drop I. The first four bars of the break sit 3–14 dB below the preceding four-bar phrase. Require more than 12 dB between the pre-drop gap and the arrival, and more
+than 1.5 dB of median 150 Hz–6 kHz contrast after the beat-three snare. The first and last quarter-seconds of the three-second export tail check that the final chord rings and settles. Intro stems check the piano, pluck and drum group. Mixer stems check the drum group, sub, bassline, inner harmony, saw chords and lead in the first eight bars of Drop I and of the final chorus, and the growl bus and voice in the bass phrase. The break stems include two bars of lead-in and check the balance of piano, acoustic ensemble and sustained harmony in bars 41–48. The Wasm render compares every master
+PCM sample against native and records processing percentiles and allocation counts.
+The [transition measurements](../../benchmarks/results/2026-12-06-horizon-transitions.json) compare the kit entries and exits, the piano and the top octaves with the preceding master. The [150 BPM rework measurements](../../benchmarks/results/2026-12-06-horizon-energetic.json) compare that master with the 104-bar one before it. The [mix and processing measurements](../../benchmarks/results/2026-12-05-horizon-mix.json), the [arrangement comparison](../../benchmarks/results/2026-12-05-horizon-arrangement.json) and the [whole-song comparison](../../benchmarks/results/2026-12-06-horizon-whole-song.json) document the earlier 140 BPM revisions.
 
 Capability references:
 

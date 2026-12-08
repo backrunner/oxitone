@@ -231,6 +231,7 @@ export type {
   PatternSourceDocument,
 } from "./authoring/pattern-source.js";
 export * from "./document/source-daw.js";
+export * from "./document/source-project.js";
 export * from "./document/arrangement.js";
 export * from "./document/project-edit.js";
 export * from "./plugins/plugin-catalog.js";
@@ -240,3 +241,5 @@ export * from "./plugins/vst3-buses.js";
 export * from "./authoring/automation-recording.js";
 export * from "./authoring/parameter-automation.js";
 export * from "./document/vst3-recording.js";
+export * from "./engine/inspection.js";
+export { audioAnalysisSchema, type AudioAnalysis } from "./engine/audio-analysis.js";

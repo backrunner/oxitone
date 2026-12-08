@@ -8,5 +8,9 @@ license.workspace = true
 oxitone-core = { path = "../core" }
 oxitone-graph = { path = "../graph" }
 oxitone-dsp = { path = "../dsp" }
-oxitone-samples = { path = "../samples" }
+oxitone-samples = { path = "../samples", default-features = false }
 serde_json = { workspace = true }
+
+[features]
+default = ["instruments-full"]
+instruments-full = []

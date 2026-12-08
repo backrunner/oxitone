@@ -2,8 +2,9 @@
 //! one-shot or gate trigger, mutual choke groups, per-pad pan/tuning,
 //! per-role level/tune/decay macros, and stereo tone tilt EQ. RT-safe.
 
+use oxitone_core::wire::ResampleQuality;
 use oxitone_dsp::envelope::AdsrStage;
-use oxitone_dsp::gain_pan::OnePoleSmoother;
+use oxitone_dsp::gain_pan::{stereo_balance_gains, OnePoleSmoother};
 use oxitone_graph::abi::{NoteEventKind, PluginInstance, ProcessContext};
 
 use super::bank::{role_decay, role_level, role_tune, DrumBank, StereoTiltEq};
@@ -18,6 +19,7 @@ const GATE_RELEASE_S: f64 = 0.025;
 pub struct DrumkitInstance {
     sample_rate: f64,
     max_block: usize,
+    resample_quality: ResampleQuality,
     values: Vec<f64>,
     bank: DrumBank,
     voice_regions: [usize; MAX_VOICES],
@@ -32,6 +34,7 @@ pub struct DrumkitInstance {
 
 impl DrumkitInstance {
     pub(crate) fn new(
+        resample_quality: ResampleQuality,
         sample_rate: f64,
         max_block: usize,
         values: Vec<f64>,
@@ -41,12 +44,18 @@ impl DrumkitInstance {
         let mut instance = Self {
             sample_rate,
             max_block,
+            resample_quality,
             values,
             bank,
             voice_regions: [0; MAX_VOICES],
             voice_choke_groups: [0; MAX_VOICES],
             voice_choked: [false; MAX_VOICES],
-            pool: SampleVoicePool::new(MAX_VOICES, sample_rate, max_block),
+            pool: SampleVoicePool::with_quality(
+                MAX_VOICES,
+                resample_quality,
+                sample_rate,
+                max_block,
+            ),
             tilt: StereoTiltEq::new(sample_rate, tone),
             level: OnePoleSmoother::new(sample_rate, SMOOTH_MS),
             pan: OnePoleSmoother::new(sample_rate, SMOOTH_MS),
@@ -182,18 +191,21 @@ impl DrumkitInstance {
         }
         let tone = self.values[p::TONE] as f32;
         self.tilt.process(self.sample_rate, tone, out_l, out_r);
-        let mut k = 0usize;
-        while k < frames {
-            let end = (k + 32).min(frames);
-            let pan = self.pan.value();
-            let (gl, gr) = (1.0 - pan.max(0.0), 1.0 + pan.min(0.0));
-            for j in k..end {
+        if self.level.is_settled() && self.pan.is_settled() {
+            let gain = self.level.value();
+            let (gl, gr) = stereo_balance_gains(self.pan.value());
+            let (gain_l, gain_r) = (gain * gl, gain * gr);
+            for j in 0..frames {
+                out_l[j] *= gain_l;
+                out_r[j] *= gain_r;
+            }
+        } else {
+            for j in 0..frames {
                 let gain = self.level.next_sample();
-                self.pan.next_sample();
+                let (gl, gr) = stereo_balance_gains(self.pan.next_sample());
                 out_l[j] *= gain * gl;
                 out_r[j] *= gain * gr;
             }
-            k = end;
         }
     }
 }
@@ -204,7 +216,12 @@ impl PluginInstance for DrumkitInstance {
         if sample_rate != self.sample_rate || max_block != self.max_block {
             self.sample_rate = sample_rate;
             self.max_block = max_block;
-            self.pool = SampleVoicePool::new(MAX_VOICES, sample_rate, max_block);
+            self.pool = SampleVoicePool::with_quality(
+                MAX_VOICES,
+                self.resample_quality,
+                sample_rate,
+                max_block,
+            );
             self.tilt = StereoTiltEq::new(sample_rate, self.values[p::TONE] as f32);
             self.level = OnePoleSmoother::new(sample_rate, SMOOTH_MS);
             self.pan = OnePoleSmoother::new(sample_rate, SMOOTH_MS);

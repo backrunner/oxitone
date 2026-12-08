@@ -48,7 +48,7 @@ export class DawRunner {
       });
     });
     if (this.options.watch !== false)
-      this.stopWatching = watchProjectDocument(this.document, this.entry, (error) =>
+      this.stopWatching = watchProjectDocument(this.document, this.document.view.entry ?? this.entry, (error) =>
         this.send({ protocolVersion: "1.0", type: "diagnostic", code: "SourceChanged", message: String(error) }),
       );
     // Reverse requests ride correlated native replies. Presentation events never count as command responses.

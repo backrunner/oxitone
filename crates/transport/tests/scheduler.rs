@@ -33,6 +33,7 @@ fn note(pitch: u8, start: (i64, u32), duration: (i64, u32), velocity: f64) -> No
         chance: None,
         voice: None,
         tags: None,
+        origin_key: None,
     }
 }
 
@@ -53,11 +54,13 @@ fn clip(start: (i64, u32)) -> PatternClipSpec {
         track_id: "track1".to_string(),
         start_beat: beat(start.0, start.1),
         duration_beats: None,
+        source_offset_beats: None,
         loop_count: None,
         last_beat: None,
         transpose: None,
         velocity_scale: None,
         probability: None,
+        source_seed: None,
         enabled: None,
     }
 }

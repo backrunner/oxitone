@@ -1,10 +1,10 @@
 //! Real helper restart/state handoff conformance. No device or system audio is opened.
 use oxitone_vst3_host::{
-    control_wire::{Command, RestartReason},
-    edit_wire::{RecordingMode, Status as CaptureStatus},
     stream::{BlockContext, RealtimePort, Session, SessionOptions, Status},
-    stream_wire::Start,
-    transport_wire::Transport,
+    wire::control::{Command, RestartReason},
+    wire::edit::{RecordingMode, Status as CaptureStatus},
+    wire::stream::Start,
+    wire::transport::Transport,
     wire::Event,
 };
 use std::{

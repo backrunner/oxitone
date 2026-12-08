@@ -155,6 +155,21 @@ fn decode_samples(fmt: &Fmt, data: &[u8]) -> Result<Vec<Vec<f32>>, OxitoneError>
     Ok(out)
 }
 
+fn valid_chunk_at(bytes: &[u8], offset: usize) -> bool {
+    if offset + 8 > bytes.len() {
+        return false;
+    }
+    let id = &bytes[offset..offset + 4];
+    if !id.iter().all(|b| (0x20..=0x7e).contains(b)) {
+        return false;
+    }
+    let size = le_u32(&bytes[offset + 4..offset + 8]) as usize;
+    offset
+        .checked_add(8)
+        .and_then(|start| start.checked_add(size))
+        .is_some_and(|end| end <= bytes.len())
+}
+
 pub(crate) fn decode_wav(bytes: &[u8]) -> Result<DecodedSample, OxitoneError> {
     if bytes.len() < 12 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
         return Err(unsupported("not a RIFF/WAVE file"));
@@ -182,7 +197,17 @@ pub(crate) fn decode_wav(bytes: &[u8]) -> Result<DecodedSample, OxitoneError> {
             b"smpl" => smpl = Some(&bytes[offset + 8..end]),
             _ => {}
         }
-        offset = end + (size & 1);
+        offset = if (size & 1) == 1 {
+            if valid_chunk_at(bytes, end + 1) {
+                end + 1
+            } else if bytes.get(end).is_some_and(|&b| b != 0) && valid_chunk_at(bytes, end) {
+                end
+            } else {
+                end + 1
+            }
+        } else {
+            end
+        };
     }
     let fmt =
         fmt.ok_or_else(|| asset_err(codes::ASSET_UNAVAILABLE, "WAV file without fmt chunk"))?;

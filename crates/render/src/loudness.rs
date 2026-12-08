@@ -10,7 +10,7 @@
 //! Gating: 400 ms blocks with 75 % overlap, absolute gate −70 LUFS,
 //! relative gate −10 LU, stereo channels weighted 1.0.
 
-use oxitone_dsp::biquad::{design, Biquad, BiquadKind};
+use oxitone_dsp::biquad::{design, BiquadF64, BiquadKind};
 use oxitone_mixer::TruePeakMeter;
 
 const SHELF_HZ: f64 = 1681.974450955533;
@@ -27,7 +27,7 @@ const RELATIVE_GATE_LU: f64 = 10.0;
 /// for the 100 ms hop push (control-rate bookkeeping on the render thread,
 /// bounded by the render length).
 pub struct FileMeter {
-    k: [[Biquad; 2]; 2],
+    k: [[BiquadF64; 2]; 2],
     hop: usize,
     hop_pos: usize,
     acc: [f64; 2],
@@ -40,7 +40,7 @@ pub struct FileMeter {
 impl FileMeter {
     pub fn new(sample_rate: u32, max_block: usize) -> Self {
         let sr = f64::from(sample_rate);
-        let stage = |kind, hz, q, gain| Biquad::new(design(kind, sr, hz, q, gain));
+        let stage = |kind, hz, q, gain| BiquadF64::new(design(kind, sr, hz, q, gain));
         Self {
             k: [
                 [
@@ -79,8 +79,8 @@ impl FileMeter {
             let yl = k_l[1].next(sl);
             let sr = k_r[0].next(xr);
             let yr = k_r[1].next(sr);
-            acc_l += (yl as f64) * (yl as f64);
-            acc_r += (yr as f64) * (yr as f64);
+            acc_l += f64::from(yl) * f64::from(yl);
+            acc_r += f64::from(yr) * f64::from(yr);
             self.hop_pos += 1;
             if self.hop_pos == self.hop {
                 self.hop_pos = 0;
@@ -151,57 +151,5 @@ impl FileMeter {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Render `frames` of a stereo sine through the meter.
-    fn meter_sine(sample_rate: u32, seconds: f64, amplitude: f32, hz: f64) -> FileMeter {
-        let mut meter = FileMeter::new(sample_rate, 128);
-        let total = (seconds * f64::from(sample_rate)) as usize;
-        let mut done = 0;
-        while done < total {
-            let n = (total - done).min(128);
-            let l: Vec<f32> = (0..n)
-                .map(|i| {
-                    amplitude
-                        * (2.0 * std::f32::consts::PI * hz as f32 * (done + i) as f32
-                            / sample_rate as f32)
-                            .sin()
-                })
-                .collect();
-            let r = l.clone();
-            meter.add_block(&l, &r);
-            done += n;
-        }
-        meter
-    }
-
-    #[test]
-    fn integrated_loudness_of_1khz_sine_matches_r128_reference() {
-        // BS.1770 reference: a 1 kHz sine at 0.5 FS per channel measures
-        // about -6.0 LUFS integrated (stereo, equal weights).
-        let meter = meter_sine(48_000, 4.0, 0.5, 1000.0);
-        let (peak, _tp, lufs) = meter.finish();
-        assert!((peak - (-6.02)).abs() < 0.1, "peak {peak}");
-        assert!((lufs - (-6.0)).abs() < 0.3, "lufs {lufs}");
-    }
-
-    #[test]
-    fn silence_reports_minus_infinity() {
-        let meter = FileMeter::new(48_000, 128);
-        let (peak, tp, lufs) = meter.finish();
-        assert!(peak.is_infinite() && peak < 0.0);
-        assert!(tp.is_infinite() && tp < 0.0);
-        assert!(lufs.is_infinite() && lufs < 0.0);
-    }
-
-    #[test]
-    fn louder_signal_measures_louder() {
-        let quiet = meter_sine(48_000, 4.0, 0.1, 440.0);
-        let loud = meter_sine(48_000, 4.0, 0.8, 440.0);
-        let (_, _, quiet_lufs) = quiet.finish();
-        let (_, _, loud_lufs) = loud.finish();
-        let delta = loud_lufs - quiet_lufs;
-        assert!((delta - 18.06).abs() < 0.5, "delta {delta}");
-    }
-}
+#[path = "../tests/unit/loudness.rs"]
+mod tests;

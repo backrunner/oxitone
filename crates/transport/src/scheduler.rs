@@ -55,7 +55,7 @@ impl Scheduler {
         for source in sources {
             expand_source(source, tempo, seed, &mut sequence, &mut events)?;
         }
-        events.sort_by_key(|e| (e.frame, e.priority, e.sequence));
+        oxitone_core::sort::stable_sort_by_key(&mut events, |e| (e.frame, e.priority, e.sequence));
         Ok(Self { events })
     }
 
@@ -160,7 +160,7 @@ fn expand_source(
     let transpose = clip.transpose.unwrap_or(0);
     let notes = &source.pattern.notes;
     let mut order: Vec<usize> = (0..notes.len()).collect();
-    order.sort_by(|&a, &b| {
+    oxitone_core::sort::stable_sort_indices(&mut order, &mut |a, b| {
         beat_cmp(notes[a].start, notes[b].start)
             .then(
                 notes[a]
@@ -214,32 +214,57 @@ fn expand_source(
         }
     }
 
-    let mut iteration = 0_u64;
+    let offset = clip.source_offset_beats.unwrap_or(Beat::ZERO);
+    let visible_duration = end.checked_sub(start)?;
+    let source_end = offset.checked_add(visible_duration)?;
+    let first_iter = ((i128::from(offset.numerator()) * i128::from(pattern_len.denominator()))
+        / (i128::from(offset.denominator()) * i128::from(pattern_len.numerator())))
+    .max(0) as u64;
+    let mut iteration = first_iter;
     loop {
         let iter_offset = pattern_len.checked_mul(Beat::new(iteration as i64, 1)?)?;
-        let iter_start = start.checked_add(iter_offset)?;
-        if !beat_cmp(iter_start, end).is_lt() {
+        if !beat_cmp(iter_offset, source_end).is_lt() {
             break;
         }
         for &ni in &order {
             let note = &notes[ni];
-            let on_beat = iter_start.checked_add(note.start)?;
-            if !beat_cmp(on_beat, end).is_lt() {
+            let src_on = iter_offset.checked_add(note.start)?;
+            if beat_cmp(src_on, offset).is_lt() || !beat_cmp(src_on, source_end).is_lt() {
                 continue;
             }
             let probability = clip.probability.unwrap_or(1.0) * note.chance.unwrap_or(1.0);
             if probability < 1.0 {
                 let p = probability;
-                let draw_seed = hash64(&[
-                    Hash64Part::Int(seed),
-                    Hash64Part::Str(clip.id.clone()),
-                    Hash64Part::Int(iteration),
-                    Hash64Part::Int(ni as u64),
-                ]);
+                let draw_seed = if note.origin_key.is_some() || clip.source_seed.is_some() {
+                    let coord = note.origin_key.clone().unwrap_or_else(|| {
+                        format!(
+                            "lit:{}:{}:{}:{}",
+                            note.start.numerator(),
+                            note.start.denominator(),
+                            note.pitch,
+                            note.voice.unwrap_or(0),
+                        )
+                    });
+                    hash64(&[
+                        Hash64Part::Str("oxitone-random-v2".into()),
+                        Hash64Part::Int(seed),
+                        Hash64Part::Int(u64::from(clip.source_seed.unwrap_or(0))),
+                        Hash64Part::Str(coord),
+                        Hash64Part::Int(iteration),
+                    ])
+                } else {
+                    hash64(&[
+                        Hash64Part::Int(seed),
+                        Hash64Part::Str(clip.id.clone()),
+                        Hash64Part::Int(iteration),
+                        Hash64Part::Int(ni as u64),
+                    ])
+                };
                 if Pcg32::new(draw_seed).next_f64() >= p {
                     continue;
                 }
             }
+            let on_beat = start.checked_add(src_on.checked_sub(offset)?)?;
             let off_beat = on_beat.checked_add(note.duration)?;
             let off_beat = if beat_cmp(off_beat, end).is_gt() {
                 end

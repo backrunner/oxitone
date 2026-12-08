@@ -2,7 +2,7 @@ import ts from "typescript";
 import { ErrorCode, OxitoneError } from "@oxitone/protocol";
 import { sourceHash, sourceProgram } from "../syntax/program.js";
 import type { ExpressionAnchor } from "../editing/pattern-writer.js";
-import { captureImport } from "./project-capture-module.js";
+import { captureImport, captureSpecifier } from "./project-capture-module.js";
 
 export interface SourceSite {
   handle: string;
@@ -12,18 +12,56 @@ export interface SourceSite {
   scope: "definition" | "reference";
 }
 
-/** Only complete value boundaries: never wrap callees, receivers, lvalues, optional chains or direct eval. */
-export function instrumentProjectSource(
-  fileName: string,
-  text: string,
-  key: string,
-  offset: number,
-): { text: string; sites: SourceSite[] } {
-  const { file } = sourceProgram(fileName, text);
+interface AnalyzedEntry {
+  readonly start: number;
+  readonly end: number;
+  readonly label: string;
+  readonly scope: SourceSite["scope"];
+}
+
+interface AnalyzedSource {
+  readonly hash: string;
+  readonly binding: string;
+  readonly importAt: number;
+  readonly entries: readonly AnalyzedEntry[];
+}
+
+const MAX_ANALYZED_CACHE = 256;
+const analyzedCache = new Map<string, AnalyzedSource>();
+
+function analyzeProjectSource(fileName: string, text: string): AnalyzedSource {
   const hash = sourceHash(text);
-  const sites: SourceSite[] = [];
-  const patches: { at: number; text: string; close: boolean }[] = [];
-  const imported = captureImport(file, key);
+  const cacheKey = `${fileName}\0${hash}`;
+  const cached = analyzedCache.get(cacheKey);
+  if (cached) {
+    analyzedCache.delete(cacheKey);
+    analyzedCache.set(cacheKey, cached);
+    return cached;
+  }
+  const { file } = sourceProgram(fileName, text);
+  const imported = captureImport(file, "");
+  const entries: AnalyzedEntry[] = [];
+  const seen = new Set<string>();
+  const add = (expression: ts.Expression, label: string, scope: SourceSite["scope"]) => {
+    // Primitive literals cannot identify an authoring object. Dense plugin state must not
+    // spend the object-boundary budget on thousands of individual numeric parameters.
+    if (
+      ts.isStringLiteralLike(expression) ||
+      ts.isNumericLiteral(expression) ||
+      ts.isBigIntLiteral(expression) ||
+      [ts.SyntaxKind.TrueKeyword, ts.SyntaxKind.FalseKeyword, ts.SyntaxKind.NullKeyword].includes(expression.kind)
+    )
+      return;
+    // Functions are not Pattern values, and wrapping anonymous definitions alters inferred names.
+    if (ts.isArrowFunction(expression) || ts.isFunctionExpression(expression) || ts.isClassExpression(expression))
+      return;
+    const start = expression.getStart(file),
+      end = expression.end;
+    const spanKey = `${start}:${end}`;
+    if (seen.has(spanKey)) return;
+    seen.add(spanKey);
+    entries.push({ start, end, label, scope });
+  };
   const visit = (node: ts.Node): void => {
     let expression: ts.Expression | undefined;
     let label = "reference",
@@ -55,39 +93,55 @@ export function instrumentProjectSource(
     if (expression) add(expression, label, scope);
     ts.forEachChild(node, visit);
   };
-  const add = (expression: ts.Expression, label: string, scope: SourceSite["scope"]) => {
-    // Primitive literals cannot identify an authoring object. Dense plugin state must not
-    // spend the object-boundary budget on thousands of individual numeric parameters.
-    if (
-      ts.isStringLiteralLike(expression) ||
-      ts.isNumericLiteral(expression) ||
-      ts.isBigIntLiteral(expression) ||
-      [ts.SyntaxKind.TrueKeyword, ts.SyntaxKind.FalseKeyword, ts.SyntaxKind.NullKeyword].includes(expression.kind)
-    )
-      return;
-    // Functions are not Pattern values, and wrapping anonymous definitions alters inferred names.
-    if (ts.isArrowFunction(expression) || ts.isFunctionExpression(expression) || ts.isClassExpression(expression))
-      return;
-    const start = expression.getStart(file),
-      end = expression.end;
-    if (sites.some((site) => site.anchor.start === start && site.anchor.end === end)) return;
-    if (offset + sites.length >= 4096)
-      throw new OxitoneError(ErrorCode.BudgetExceeded, "project exceeds 4096 source boundaries");
-    const handle = String(offset + sites.length);
+  visit(file);
+  const analyzed: AnalyzedSource = { hash, binding: imported.binding, importAt: imported.at, entries };
+  if (analyzedCache.size >= MAX_ANALYZED_CACHE) {
+    const oldest = analyzedCache.keys().next().value;
+    if (oldest !== undefined) analyzedCache.delete(oldest);
+  }
+  analyzedCache.set(cacheKey, analyzed);
+  return analyzed;
+}
+
+/** Only complete value boundaries: never wrap callees, receivers, lvalues, optional chains or direct eval. */
+export function instrumentProjectSource(
+  fileName: string,
+  text: string,
+  key: string,
+  offset: number,
+): { text: string; sites: SourceSite[] } {
+  const analyzed = analyzeProjectSource(fileName, text);
+  if (offset + analyzed.entries.length > 4096)
+    throw new OxitoneError(ErrorCode.BudgetExceeded, "project exceeds 4096 source boundaries");
+  const sites: SourceSite[] = [];
+  const patches: { at: number; text: string; close: boolean }[] = [];
+  for (let i = 0; i < analyzed.entries.length; i++) {
+    const entry = analyzed.entries[i]!;
+    const handle = String(offset + i);
     sites.push({
       handle,
       fileName,
-      anchor: { sourceHash: hash, start, end, expression: text.slice(start, end) },
-      label,
-      scope,
+      anchor: {
+        sourceHash: analyzed.hash,
+        start: entry.start,
+        end: entry.end,
+        expression: text.slice(entry.start, entry.end),
+      },
+      label: entry.label,
+      scope: entry.scope,
     });
     patches.push(
-      { at: start, text: `${imported.binding}(${JSON.stringify(handle)},(`, close: false },
-      { at: end, text: "))", close: true },
+      { at: entry.start, text: `${analyzed.binding}(${JSON.stringify(handle)},(`, close: false },
+      { at: entry.end, text: "))", close: true },
     );
-  };
-  visit(file);
-  if (sites.length) patches.push({ at: imported.at, text: imported.text, close: false });
+  }
+  if (sites.length) {
+    patches.push({
+      at: analyzed.importAt,
+      text: `\nimport { capture as ${analyzed.binding} } from ${JSON.stringify(captureSpecifier(key))};\n`,
+      close: false,
+    });
+  }
   // Compute the file hash once; AST anchors are independently checked again before any write.
   patches.sort((a, b) => b.at - a.at || Number(a.close) - Number(b.close));
   let result = text;

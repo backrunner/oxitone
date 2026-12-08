@@ -1,0 +1,13 @@
+After the Horizon / 地平线之后 is an original Oxitone composition.
+
+The piano is the Headroom Piano by Bengt Nilsson: a Yamaha C3 grand recorded with close microphones and a Decca tree in the hall, in the FLAC/SFZ distribution by sfzinstruments/kinwie. It is licensed under CC BY 4.0. The song shortens each recording to 6 seconds with a fade-out and plays it with per-note tuning and level trims, filters, equalization, compression and reverb.
+https://github.com/sfzinstruments/BengtNilsson.HeadroomPiano
+https://creativecommons.org/licenses/by/4.0/
+
+The cello and violin are from Versilian Studios' VSCO 2 Community Edition. The guitar and the hand percussion are from FreePats. The crash is from Karoryfer Samples' Big Rusty Drums. These recordings are in the public domain under CC0 1.0.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The EDM drum kit is from the uzu-drumkit collection of the TidalCycles project, released under the Unlicense.
+https://unlicense.org/
+
+The prepare command writes source URLs, revisions and credits for the selected soundpacks to target/examples/after-the-horizon/CREDITS.txt.

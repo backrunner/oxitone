@@ -15,7 +15,7 @@ impl Adaptive {
     fn new(effect: bool) -> Self {
         let inner = probe::Probe::new(effect, false, None);
         let mut descriptor = inner.descriptor().clone();
-        descriptor.state_schema = Some(StateSchemaId("fixture.dynamic@1"));
+        descriptor.state_schema = Some(StateSchemaId::new("fixture.dynamic@1"));
         Self { inner, descriptor }
     }
 }

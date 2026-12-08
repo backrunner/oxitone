@@ -142,6 +142,7 @@ pub fn view(
                         )
                         .child(
                             div()
+                                .flex_1()
                                 .min_w_0()
                                 .truncate()
                                 .text_size(px(font::BODY))
@@ -153,7 +154,30 @@ pub fn view(
                                         .clone()
                                         .unwrap_or_else(|| format!("Track {}", index + 1)),
                                 ),
-                        ),
+                        )
+                        .when(this.document_ready(), |d| {
+                            let remove_id = track.id.clone();
+                            d.child(
+                                theme
+                                    .ghost(
+                                        SharedString::from(format!("track-remove-{remove_id}")),
+                                        "×",
+                                    )
+                                    .h(px(18.))
+                                    .px(px(4.))
+                                    .text_size(px(10.))
+                                    .opacity(0.65)
+                                    .tooltip(move |_, cx| {
+                                        crate::ui::controls::tip(theme, "Remove track", cx)
+                                    })
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        this.workspace_focus.focus(window);
+                                        remove_track(this, &remove_id);
+                                        cx.stop_propagation();
+                                        cx.notify();
+                                    })),
+                            )
+                        }),
                 )
                 .child(div().flex().items_center().gap_2().child(controls).when(
                     !channels.is_empty(),
@@ -189,6 +213,20 @@ pub fn view(
                     ),
             ),
         )
+}
+fn remove_track(this: &mut Preview, id: &str) {
+    let Some(index) = this
+        .document
+        .view
+        .as_ref()
+        .and_then(|v| v.arrangement_order.as_ref())
+        .and_then(|o| o.tracks.iter().position(|t| t == id))
+    else {
+        return;
+    };
+    this.document_request(DocumentOperation::Project {
+        edit: ProjectEdit::RemoveTrack { index },
+    });
 }
 fn toggle(this: &mut Preview, id: &str, control: Control, value: bool) {
     let Some(index) = this

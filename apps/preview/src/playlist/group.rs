@@ -125,6 +125,13 @@ impl Preview {
                     resource,
                     duration_beats: c.length,
                 },
+                DragMode::TrimStart => ArrangementEdit::TrimStart {
+                    kind: c.kind,
+                    clip,
+                    resource,
+                    start_beat: c.start,
+                    duration_beats: c.length,
+                },
             });
         }
         self.submit_placements(edits, next);

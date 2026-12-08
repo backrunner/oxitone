@@ -193,7 +193,7 @@ Engine 1.4 的乐器辅助输出也进入 Mixer 的 Routing/Signal Flow 和目�
   主窗口内处理，浮层占用实测 desktop，保持标题栏播放控件可用。Arrange 隐藏浮层，再次打开
   编辑器恢复其状态；⌘/Ctrl+W 关闭当前内部窗口。手势命中不穿透窗口；Playlist 拖放还验证
   滚动视口边界，并在释放时重新计算目标。`OXITONE_PREVIEW_CAPTURE_WINDOWS=1` 配合
-  `scripts/smoke-daw.mjs` 验证六个内部视图共存、真实标题/边角/最大化按钮与 Browser 拖放保存，
+  `scripts/smoke/smoke-daw.mjs` 验证六个内部视图共存、真实标题/边角/最大化按钮与 Browser 拖放保存，
   同时断言系统窗口数量为 1。完整音频及来源契约见 [18](18-project-daw.md)。
   Add VST3 的 Scan installed VST3 列出用户与系统目录中的 bundle；选择路径后显式 Discover
   plugins 枚举 factory，不在浏览时加载。Native editor 则在隔离 helper 的主线程开独立静音
@@ -278,7 +278,7 @@ voice；启动 realtime session 后改变 sampleRate/blockSize 需重启。大�
 
 ## 测试
 
-`node scripts/smoke-builtin-panels.mjs` 在临时工程逐个打开全部 52 个内置插件（7 音源 + 40 效果器 + 5 可视化插槽），使用 simulated sink。
+`node scripts/smoke/smoke-builtin-panels.mjs` 在临时工程逐个打开全部 52 个内置插件（7 音源 + 40 效果器 + 5 可视化插槽），使用 simulated sink。
 `--light`/`--narrow` 检查主题和窄窗；`--only=wavetable|additive|noise|drumkit --page=...` 检查多页插件分页；
 `--edit` 通过真实 NSEvent 验证旋钮命中、拖动投影、
 共享 preset 的实例隔离、撤销/重做、Escape、Mix/bypass 与保存重开。
@@ -292,7 +292,7 @@ Mixer、Track/BPM、片段复制/长度/启停/删除和插件实例选择的当
 `OXITONE_PREVIEW_CAPTURE_EDITING=1` 的钢琴分支增加原生力度绘制、跨越末尾插入、
 长度的 Undo/Redo、保存重开和力度区右键隔离。多声部的播放指针使用外层 Pattern 周期。
 
-- `node scripts/smoke-ui.mjs` 串行运行两套主题、1440×920 与 1060×720 的真实窗口场景，
+- `node scripts/smoke/smoke-ui.mjs` 串行运行两套主题、1440×920 与 1060×720 的真实窗口场景，
   PNG、日志及结果写入 `target/ui-review/`。包括钢琴/曲线编辑、内部窗口、插件配置及关闭保存，
   每次在临时工程编辑后重新打开验证源码。DAW 始终使用 simulated sink。
   Studio 场景还检查标题栏播放/暂停/停止的真实命中、停止回 cue、最小窗口的控件边界、
@@ -302,7 +302,7 @@ Mixer、Track/BPM、片段复制/长度/启停/删除和插件实例选择的当
   拖动重排、右键菜单旁通、从 Library 行拖到通道条追加及拖到 Chain insert 替换、旋钮纵向拖动和
   Create automation clip（编辑器打开新 lane），首个 insert 为长名称以检查换行，并保留打开的槽位菜单供截图审查；Controls 场景覆盖通道条 rack 的拖动、
   右键删除与单击打开。
-- `OXITONE_PREVIEW_CAPTURE_UI_REVIEW=1` 配合 `scripts/smoke-daw.mjs` 验证弹层输入隔离、
+- `OXITONE_PREVIEW_CAPTURE_UI_REVIEW=1` 配合 `scripts/smoke/smoke-daw.mjs` 验证弹层输入隔离、
   插件 Edit configuration 的真实按钮命中、错误代码恢复、AppKit 关闭拦截、保存锁失败后保留草稿，
   最后保存关闭并重开核对。`OXITONE_PREVIEW_CAPTURE_OUTPUT` 可指定该脚本的 PNG 路径与相邻 `.log`。
   错误草稿中的 Add package/Enter 用捕获的控制队列验证安装请求和失败反馈，不调用 npm 或网络。
@@ -318,10 +318,10 @@ Mixer、Track/BPM、片段复制/长度/启停/删除和插件实例选择的当
 - `OXITONE_PREVIEW_CAPTURE_SCROLL=1` 是 `benchmarks/playlist-scroll.mjs [--long]` 使用的帧耗时基准：工程就绪后关闭 Patterns 窗口，分别在适配缩放与 16 px/beat 下水平、垂直、对角往返平移编排区各 40 步，再把钢琴窗停靠到音符最多的 Pattern、以 48 px/beat 横向往返平移 120 帧，逐帧计时真实 NSView 重绘（render、layout、paint 与提交），输出 mean/p50/p95/p99/max 后关闭窗口；不截图、不播放。
 - `OXITONE_PREVIEW_CAPTURE_NAVIGATION=1` 在截图模式加入 GPUI 键盘分发、基于真实布局边界的滚轮/拖动控制器冒烟，验证钢琴缩放/滚动、Mixer 选择及滚动。它不等于物理鼠标/触控板与系统交通灯、拖动、全屏验收；后者仍需未锁屏桌面。
 - `OXITONE_PREVIEW_CAPTURE_PLUGIN=instrument|synth|effect|info` 在截图模式打开音源和效果器详情，验证重复打开复用、分步关闭重开和键盘滚动；分别截图第一个音源、第一个 Wavetable、第一个 Channel effect 或其插件信息。关闭主窗口走 AppKit 的正常 should-close 路径，验证详情仍打开时 session 可以退出。`OXITONE_PREVIEW_CAPTURE_REVISION` 指定截图前必须接受的最低 revision（默认 1）。
-- `node scripts/smoke-preview-details.mjs [viewer]` 使用真实鼓机/gain dylib，在详情窗口已打开后修改临时入口的 volume，断言所有窗口跟随 revision 2、音源显示新值并成功截图；不修改示例文件，不启动播放。需要先构建 workspace、鼓机示例动态库与 viewer。
-- `node scripts/smoke-preview-panels.mjs [viewer]` 覆盖多窗口语法/runtime/native 失败、坏布局局部回退、Mix 与源码同步、UI import 更新和恢复。截图开关 `OXITONE_PREVIEW_CAPTURE_WATCH=1` 仅在插件截图模式输出观察状态并延长等待；`OXITONE_PREVIEW_CAPTURE_PAGE` 与 `OXITONE_PREVIEW_CAPTURE_PLUGIN_SIZE=440x400` 检查分页和窄窗口。
+- `node scripts/smoke/smoke-preview-details.mjs [viewer]` 使用真实鼓机/gain dylib，在详情窗口已打开后修改临时入口的 volume，断言所有窗口跟随 revision 2、音源显示新值并成功截图；不修改示例文件，不启动播放。需要先构建 workspace、鼓机示例动态库与 viewer。
+- `node scripts/smoke/smoke-preview-panels.mjs [viewer]` 覆盖多窗口语法/runtime/native 失败、坏布局局部回退、Mix 与源码同步、UI import 更新和恢复。截图开关 `OXITONE_PREVIEW_CAPTURE_WATCH=1` 仅在插件截图模式输出观察状态并延长等待；`OXITONE_PREVIEW_CAPTURE_PAGE` 与 `OXITONE_PREVIEW_CAPTURE_PLUGIN_SIZE=440x400` 检查分页和窄窗口。
   此测试主动注入故障，期间出现的错误 UI 是验收内容；脚本逐阶段标记预期故障，成功后
   总结恢复结果。完整 stdout/stderr 写入 `target/*-panels-watch.log`，`--verbose` 可实时
   输出；真正失败仍输出原始日志并返回非零，不屏蔽产品诊断。
-- `OXITONE_PREVIEW_CAPTURE_MIXER=split|expanded|chain` 搭配 `examples/drum-machine/src/mixer-preview.ts` 验证发送比例/自动化、发送目标与输入反向导航、右侧独立键盘滚动；与 navigation/plugin capture 模式分别运行。该可运行示例独立于原始歌曲导出，包含 Drum/Music bus、Reverb/Delay return、pre/post send 和 sidechain，不伪造 UI 数据。
+- `OXITONE_PREVIEW_CAPTURE_MIXER=split|expanded|chain` 搭配 `examples/drum-machine/src/preview/mixer.ts` 验证发送比例/自动化、发送目标与输入反向导航、右侧独立键盘滚动；与 navigation/plugin capture 模式分别运行。该可运行示例独立于原始歌曲导出，包含 Drum/Music bus、Reverb/Delay return、pre/post send 和 sidechain，不伪造 UI 数据。
 - `OXITONE_PREVIEW_CAPTURE_TRANSPORT=1` 必须与其他 capture 冒烟分别运行。它使用真实 GPUI 键盘分发、基于实测布局的鼠标控制器和真实 Rust engine + simulated sink，验证时间线／钢琴点击、双击与 Alt 播放、cue 重播/停止、循环边界、连续定位与多窗口快捷键，断言 snapshot 不变。该模式会播放模拟输出，始终不打开音频设备；普通截图不启动播放。它不证明物理鼠标命中、设备 callback 或 xrun 长测结果。

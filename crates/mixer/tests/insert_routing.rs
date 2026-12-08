@@ -12,11 +12,7 @@ fn aligns_direct_input_auxiliary_input_and_early_output_across_the_serial_chain(
         let mut engine = MixerEngine::build(48000., BLOCK as u32, &specs, &registry()).unwrap();
         assert_eq!(engine.graph_latency_frames(), 21);
         let audio = render(&mut engine, source);
-        let expected = if source == "owner" {
-            1.
-        } else {
-            std::f32::consts::FRAC_1_SQRT_2
-        };
+        let expected = 2.;
         for (frame, sample) in audio.iter().enumerate() {
             assert!(
                 (sample - if frame == 21 { expected } else { 0. }).abs() < 1e-6,
@@ -31,10 +27,10 @@ fn aligns_direct_input_auxiliary_input_and_early_output_across_the_serial_chain(
 #[test]
 fn auxiliary_obeys_wet_mix_bypass_and_owner_fader_but_not_master_send_ratio() {
     for (mix, bypass, level, mute, expected) in [
-        (1., false, 1., false, 0.5),
-        (0.25, false, 1., false, 0.125),
+        (1., false, 1., false, 1.0),
+        (0.25, false, 1., false, 0.25),
         (1., true, 1., false, 0.),
-        (1., false, 0.5, false, 0.25),
+        (1., false, 0.5, false, 0.5),
         (1., false, 1., true, 0.),
     ] {
         let mut specs = routed();
@@ -81,9 +77,9 @@ fn stems_include_auxiliary_master_routes_exactly_once() {
     engine.capture_stem_segment(0, BLOCK);
     let stem = engine.stem_output("owner").unwrap().0;
     for (sample, tap) in left.iter().zip(stem) {
-        assert!((sample - tap * std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-6);
+        assert!((sample - tap).abs() < 1e-6);
     }
-    assert!((left[21] - 1.).abs() < 1e-6);
+    assert!((left[21] - 2.).abs() < 1e-6);
 }
 
 #[test]
@@ -134,7 +130,7 @@ fn broadcast_sidechain_catches_up_to_the_target_insert_position() {
     let audio = render(&mut engine, "source");
     for (frame, sample) in audio.iter().enumerate() {
         assert!(
-            (sample - if frame == 21 { 1. } else { 0. }).abs() < 1e-6,
+            (sample - if frame == 21 { 2. } else { 0. }).abs() < 1e-6,
             "sidechain frame {frame}: {sample}"
         );
     }

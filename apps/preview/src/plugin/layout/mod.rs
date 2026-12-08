@@ -8,5 +8,6 @@ pub(crate) mod noise;
 pub(crate) mod registry;
 pub(crate) mod synth;
 #[cfg(test)]
+#[path = "../../../tests/unit/plugin/layout/tests.rs"]
 pub(crate) mod tests;
 pub(crate) mod validation;

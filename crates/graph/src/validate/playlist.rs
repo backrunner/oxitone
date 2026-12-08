@@ -106,7 +106,9 @@ pub(super) fn validate_playlist(snapshot: &ProjectSnapshot) -> Result<(), Oxiton
                 (idx, start, end)
             })
             .collect();
-        active.sort_by(|a, b| a.1.total_cmp(&b.1).then_with(|| a.2.total_cmp(&b.2)));
+        oxitone_core::sort::stable_sort_by(&mut active, |a, b| {
+            a.1.total_cmp(&b.1).then_with(|| a.2.total_cmp(&b.2))
+        });
         for pair in active.windows(2) {
             if pair[0].2 > pair[1].1 {
                 return Err(invalid(

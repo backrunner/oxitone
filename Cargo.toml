@@ -39,6 +39,26 @@ lto = "thin"
 codegen-units = 1
 panic = "unwind"
 
+[profile.wasm-release]
+inherits = "release"
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.wasm-release.package."*"]
+opt-level = "z"
+
+[profile.wasm-release.package.oxitone-core]
+opt-level = "z"
+
+[profile.wasm-release.package.oxitone-graph]
+opt-level = "z"
+
+[profile.wasm-release.package.oxitone-samples]
+opt-level = "z"
+
 [profile.bench]
 debug = true
 

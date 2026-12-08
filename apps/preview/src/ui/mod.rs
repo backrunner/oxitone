@@ -8,5 +8,6 @@ pub(crate) mod parameter_view;
 pub(crate) mod scrollbar;
 pub(crate) mod theme;
 #[cfg(test)]
+#[path = "../../tests/unit/ui/theme.rs"]
 pub(crate) mod theme_tests;
 pub(crate) mod tokens;

@@ -49,6 +49,7 @@ impl DirectCore {
         mirror: Arc<TransportMirror>,
         channels: usize,
     ) -> Self {
+        mirror.store_generation(graph.generation());
         let block_size = graph.block_size();
         Self {
             graph: Some(graph),
@@ -80,7 +81,9 @@ impl DirectCore {
             }
             WorkerMsg::Param(event) => {
                 if let Some(graph) = self.graph.as_mut() {
-                    graph.insert_queued_parameter(event);
+                    if event.generation.is_none_or(|gen| gen == graph.generation()) {
+                        graph.insert_queued_parameter(event);
+                    }
                 }
             }
             WorkerMsg::ReplaceGraph(mut graph) => {
@@ -91,11 +94,13 @@ impl DirectCore {
                     graph.transport.loop_region = old.transport.loop_region;
                 }
                 self.fault_latched = false;
+                let generation = graph.generation();
                 let state = graph.state();
                 let cursor = graph.transport().cursor;
                 if let Some(old) = self.graph.replace(graph) {
                     let _ = self.retired.push(WorkerMsg::ReplaceGraph(old));
                 }
+                self.mirror.store_generation(generation);
                 self.mirror.store(state, cursor);
             }
             // Device rebuilds are handled by the monitor thread tearing

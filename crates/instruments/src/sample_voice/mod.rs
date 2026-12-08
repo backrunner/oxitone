@@ -32,25 +32,22 @@
 //! keeps feeding zeros until the reader window has passed the last frame
 //! (`drained`), so the tail is not truncated by the group delay.
 
+use oxitone_core::wire::ResampleQuality;
 use oxitone_dsp::envelope::Adsr;
-use oxitone_dsp::resample::{VarispeedReader, SINC_TAPS};
+use oxitone_dsp::resample::VarispeedReader;
 
 /// Playback-rate clamps for pitch/override/tempo-factor products.
 pub const MIN_RATE: f64 = 0.125;
 pub const MAX_RATE: f64 = 16.0;
 /// Rate-smoother time constant; settles within ~50 samples at 48 kHz.
 const RATE_SMOOTHING_MS: f64 = 0.05;
-
-/// Preroll zero frames fed at rate 1.0 (the rate-1 kernel is `SINC_TAPS` taps).
-const STARTUP_ZEROS: u64 = SINC_TAPS as u64;
-/// Output frames produced by the preroll and discarded: the reader starts
-/// reading at `taps/2 - 1`, so this leaves the first kept frame centered on
-/// stream frame 0.
-const STARTUP_DISCARD: u64 = STARTUP_ZEROS - (STARTUP_ZEROS / 2 - 1);
-/// Maximum per-produced-frame rate increase; keeps the stretched kernel
-/// behind the read position (`32 * step - 1 <= read_pos` holds inductively
-/// once `read_pos >= 32`, which startup guarantees).
-const RATE_RAMP_PER_FRAME: f64 = 1.0 / 32.0;
+/// End-of-sample click-guard fade duration (2 ms) for non-looped streams.
+const END_FADE_SECONDS: f64 = 0.002;
+/// Loop-boundary crossfade duration (4 ms) for looped streams.
+const LOOP_XFADE_SECONDS: f64 = 0.004;
+/// Minimum stream length before applying automatic end-of-sample micro-fade
+/// (leaves short synthetic impulse fixtures untouched).
+const MIN_END_FADE_STREAM_LEN: u64 = 512;
 
 /// Everything needed to (re)trigger a voice. Control-rate data only.
 #[derive(Debug, Clone, Copy)]
@@ -81,7 +78,9 @@ struct RateRamp {
 
 pub struct SampleVoice {
     readers: [VarispeedReader; 2],
-    reverse_buf: Vec<f32>,
+    sample_rate: f64,
+    base_taps: u64,
+    feed_buf: Vec<f32>,
     buf_l: Vec<f32>,
     buf_r: Vec<f32>,
     pub amp: Adsr,
@@ -102,22 +101,39 @@ pub struct SampleVoice {
     discard_remaining: u64,
     stream_pos: u64,
     stream_len: u64,
+    end_fade_frames: u64,
     loop_region: Option<(u64, u64)>,
+    loop_xfade: u64,
+    xfade_left: u64,
     reverse: bool,
     drained: bool,
 }
 
 impl SampleVoice {
-    /// Preallocate readers and scratch for `max_block` frames. Control thread.
-    pub fn new(sample_rate: f64, max_block: usize) -> Self {
+    /// Preallocate readers and scratch for `max_block` frames at `quality`. Control thread.
+    pub fn with_quality(quality: ResampleQuality, sample_rate: f64, max_block: usize) -> Self {
+        let l = VarispeedReader::with_quality(
+            quality,
+            MAX_RATE,
+            max_block,
+            sample_rate,
+            RATE_SMOOTHING_MS,
+        );
+        let r = VarispeedReader::with_quality(
+            quality,
+            MAX_RATE,
+            max_block,
+            sample_rate,
+            RATE_SMOOTHING_MS,
+        );
+        let base_taps = l.base_taps() as u64;
         Self {
-            readers: [
-                VarispeedReader::new(MAX_RATE, max_block, sample_rate, RATE_SMOOTHING_MS),
-                VarispeedReader::new(MAX_RATE, max_block, sample_rate, RATE_SMOOTHING_MS),
-            ],
-            reverse_buf: vec![0.0; max_block],
-            buf_l: vec![0.0; max_block],
-            buf_r: vec![0.0; max_block],
+            readers: [l, r],
+            sample_rate,
+            base_taps,
+            feed_buf: vec![0.0; max_block.max(1)],
+            buf_l: vec![0.0; max_block.max(1)],
+            buf_r: vec![0.0; max_block.max(1)],
             amp: Adsr::new(sample_rate),
             note: 0,
             active: false,
@@ -135,7 +151,10 @@ impl SampleVoice {
             discard_remaining: 0,
             stream_pos: 0,
             stream_len: 0,
+            end_fade_frames: 0,
             loop_region: None,
+            loop_xfade: 0,
+            xfade_left: 0,
             reverse: false,
             drained: true,
         }
@@ -148,21 +167,39 @@ impl SampleVoice {
         for reader in &mut self.readers {
             reader.reset();
         }
-        self.preroll = STARTUP_ZEROS;
+        let target = start.rate.clamp(MIN_RATE, MAX_RATE);
+        let preroll = ((self.base_taps as f64) * target.max(1.0)).ceil() as u64;
+        self.preroll = preroll;
         self.zeros_fed = 0;
-        self.discard_remaining = STARTUP_DISCARD;
+        self.discard_remaining = preroll - (self.base_taps / 2 - 1);
         self.rate = 1.0;
         self.rate_initialized = false;
         self.ramp = None;
-        self.target_rate = start.rate.clamp(MIN_RATE, MAX_RATE);
+        self.target_rate = target;
         self.gain = start.gain;
         self.pan = start.pan;
         self.base = start.base;
         self.stream_pos = 0;
         self.stream_len = start.stream_len;
-        self.loop_region = start
+        let loop_region = start
             .loop_region
             .filter(|&(s, e)| s < e && e <= start.stream_len);
+        self.loop_region = loop_region;
+        self.loop_xfade = match loop_region {
+            Some((s, e)) if e - s >= 64 => {
+                let want = (self.sample_rate * LOOP_XFADE_SECONDS).round() as u64;
+                want.clamp(16, 256).min((e - s) / 4)
+            }
+            _ => 0,
+        };
+        self.xfade_left = 0;
+        self.end_fade_frames =
+            if loop_region.is_none() && start.stream_len >= MIN_END_FADE_STREAM_LEN {
+                let want = (self.sample_rate * END_FADE_SECONDS * target.max(0.25)).round() as u64;
+                want.clamp(16, 256).min(start.stream_len / 4)
+            } else {
+                0
+            };
         self.reverse = start.reverse;
         self.drained = start.stream_len == 0;
         let (a, d, s, r) = start.adsr;
@@ -176,14 +213,17 @@ impl SampleVoice {
     /// Control-rate rate update (tempo factor / repitch). Before startup
     /// completes this only records the target; afterwards it applies the
     /// rate directly or through a bounded ramp (see module docs).
+    #[cfg_attr(not(feature = "instruments-full"), allow(dead_code))]
     pub fn set_rate(&mut self, rate: f64) {
         self.target_rate = rate.clamp(MIN_RATE, MAX_RATE);
         if !self.rate_initialized {
             return;
         }
         let read_pos = self.readers[0].position();
-        if self.target_rate > self.rate && 32.0 * self.target_rate - 1.0 > read_pos + 1.0 {
-            let total = ((self.target_rate - self.rate) / RATE_RAMP_PER_FRAME)
+        let half = (self.base_taps / 2) as f64;
+        if self.target_rate > self.rate && half * self.target_rate - 1.0 > read_pos + 1.0 {
+            let ramp_per_frame = 1.0 / half;
+            let total = ((self.target_rate - self.rate) / ramp_per_frame)
                 .ceil()
                 .max(1.0) as u32;
             self.ramp = Some(RateRamp {

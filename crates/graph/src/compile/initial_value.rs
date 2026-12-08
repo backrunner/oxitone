@@ -9,9 +9,9 @@ pub(super) fn normalized(
     spec: &ParameterSpec,
 ) -> f64 {
     let mut channels: Vec<_> = snapshot.channels.iter().collect();
-    channels.sort_by(|a, b| a.id.cmp(&b.id));
+    oxitone_core::sort::stable_sort_by(&mut channels, |a, b| a.id.cmp(&b.id));
     let mut clips: Vec<_> = snapshot.sample_clips.iter().collect();
-    clips.sort_by(|a, b| a.id.cmp(&b.id));
+    oxitone_core::sort::stable_sort_by(&mut clips, |a, b| a.id.cmp(&b.id));
     let bus = |id: &str| snapshot.mixer_channels.iter().find(|m| m.id == id);
     let value = match target {
         BindingTarget::ChannelLevel(i) => Some(channels[*i].level),

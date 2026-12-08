@@ -17,11 +17,11 @@ fn warmth_generates_even_harmonics_shapes_body_and_aligns_latency() {
     assert!(amplitude(&t_out[0][12000..], 600.) > 0.02);
 
     let mut dry = configured("oxitone.warmth", &[("amount", 0.)]);
-    assert_eq!(dry.latency_frames(), 24);
+    assert_eq!(dry.latency_frames(), 48);
     let mut imp = vec![0.0f32; 512];
     imp[0] = 0.5;
     let d_out = render(dry.as_mut(), &imp, &imp, 128);
-    assert!((d_out[0][24] - 0.5).abs() < 1e-6);
+    assert!((d_out[0][48] - 0.5).abs() < 1e-6);
 
     let sub = sine(80., 0.25, 24000);
     let mut body = configured(

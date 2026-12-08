@@ -565,6 +565,11 @@ impl RealtimeSession {
         Ok(())
     }
 
+    /// Graph generation currently active on the render thread (ack for hot swaps).
+    pub fn active_graph_generation(&self) -> u64 {
+        self.shared.mirror.generation()
+    }
+
     /// Current cursor as the render thread reports it.
     pub fn cursor(&self) -> u64 {
         self.shared.mirror.load().1

@@ -49,12 +49,12 @@ fn main() {
             plugin.create(&host),
         ));
     }
-    let length = oxitone_mixer::effects::convolver::MAX_IMPULSE_FRAMES;
+    let length = oxitone_mixer::effects::space::convolver::MAX_IMPULSE_FRAMES;
     let impulse: Vec<_> = (0..length)
         .map(|i| (i as f32 * 0.183).sin() * (-(i as f32) / 24000.).exp() * 0.002)
         .collect();
-    let instance = oxitone_mixer::effects::convolver::from_impulse(
-        oxitone_mixer::effects::convolver::Impulse {
+    let instance = oxitone_mixer::effects::space::convolver::from_impulse(
+        oxitone_mixer::effects::space::convolver::Impulse {
             channels: [impulse.clone(), impulse],
             sample_rate: 48000.,
         },

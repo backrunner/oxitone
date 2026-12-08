@@ -1,8 +1,8 @@
 //! Live VestiGain controls and PCM in the same helper. No audio device is opened.
 use oxitone_vst3_host::{
-    control_wire::Command,
     stream::{Session, SessionOptions, Status},
-    stream_wire::Start,
+    wire::control::Command,
+    wire::stream::Start,
 };
 use std::{
     path::Path,

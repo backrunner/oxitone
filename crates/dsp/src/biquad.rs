@@ -30,6 +30,14 @@ pub struct BiquadCoeffs {
     pub a2: f64,
 }
 
+/// Q of a synthesizer filter for a resonance of 0..1. Zero is a Butterworth response, flat up to
+/// the cutoff with no droop below it. One is a 20 dB peak.
+#[inline]
+pub fn resonance_q(resonance: f64) -> f64 {
+    use std::f64::consts::FRAC_1_SQRT_2;
+    FRAC_1_SQRT_2 + (10.0 - FRAC_1_SQRT_2) * resonance.clamp(0.0, 1.0)
+}
+
 /// RBJ audio-eq-cookbook design. `gain_db` is used by Peak/LowShelf/
 /// HighShelf. `cutoff_hz` is clamped to (0, 0.49 * fs], `q` to > 1e-3.
 /// Control-thread/prepare only (transcendental math).
@@ -250,5 +258,5 @@ fn flush_small(x: f64) -> f64 {
 }
 
 #[cfg(test)]
-#[path = "biquad_tests.rs"]
+#[path = "../tests/unit/biquad.rs"]
 mod tests;

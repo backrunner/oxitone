@@ -49,6 +49,7 @@ export interface EvaluatedEffectOwnerSite extends SourceSite {
 export interface ProjectEvaluation {
   frame: PreviewSnapshotFrame;
   sites: EvaluatedSite[];
+  patternSources: Readonly<Record<string, PatternSourceDocument>>;
   automationSites: EvaluatedAutomationSite[];
   configurationSites: EvaluatedConfigurationSite[];
   rackSites: EvaluatedRackSite[];
@@ -65,6 +66,7 @@ export async function evaluateSourceProject(
   signal: AbortSignal,
   readPaths: readonly string[] = [],
   removed: readonly string[] = [],
+  assetBaseDir?: string,
 ): Promise<ProjectEvaluation> {
   const key = `__oxitone_project_${randomUUID().replaceAll("-", "")}`;
   const reads = new Map<string, SourceRead>();
@@ -87,9 +89,10 @@ export async function evaluateSourceProject(
   const directory = await mkdtemp(join(tmpdir(), "oxitone-document-project-"));
   try {
     const bundle = join(directory, "project.mjs");
-    await writeFile(bundle, bundleCode(result, entry));
+    await writeFile(bundle, bundleCode(result, entry, assetBaseDir));
     const value = (await runEvaluationProcess(bundle, key, dirname(entry), signal, 10_000, "project-worker")) as {
       sites: { handle: string; patternId: string; invocations: number; source: unknown }[];
+      patternSources?: Record<string, unknown>;
       reads: SourceRead[];
       placements: { handle: string; clipId: string }[];
       arrangementOrder: ProjectEvaluation["arrangementOrder"];
@@ -177,7 +180,7 @@ export async function evaluateSourceProject(
           );
         });
         const usages =
-          anchor.scope === "definition" || finalProject
+          anchor.scope === "definition" || finalProject || site.usages.length === 1
             ? site.usages
             : site.usages.filter((usage) =>
                 owners.some(
@@ -224,16 +227,23 @@ export async function evaluateSourceProject(
         const anchor = sites.find((site) => site.handle === capture.handle);
         return anchor ? [{ ...anchor, owner: capture.owner }] : [];
       });
+    const patternSources: Record<string, PatternSourceDocument> = {};
+    for (const [id, rawSource] of Object.entries(value.patternSources ?? {})) {
+      patternSources[id] = Pattern.fromSource(rawSource).toSource();
+    }
     return {
       frame,
       sites: captured,
+      patternSources,
       automationSites,
       configurationSites,
       rackSites,
       effectOwnerSites,
       reads: [...reads.values()],
       arrangementOrder: value.arrangementOrder,
-      projectSites: sites.filter((site) => value.projectCaptures.includes(site.handle)),
+      projectSites: value.projectCaptures
+        .map((handle) => sites.find((site) => site.handle === handle))
+        .filter((site): site is SourceSite => site !== undefined),
     };
   } finally {
     await rm(directory, { recursive: true, force: true });

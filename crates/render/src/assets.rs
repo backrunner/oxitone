@@ -13,13 +13,15 @@ use std::sync::Arc;
 use oxitone_core::error::{codes, OxitoneError};
 use oxitone_core::wire::{ProjectSnapshot, ResampleQuality, SampleRef};
 use oxitone_graph::compile::PlanSampleProvider;
-use oxitone_samples::{load_asset, prepare_cached_with_quality, PreparedSample, SampleCache};
+use oxitone_samples::{
+    load_asset, prepare_cached_with_quality, CacheKey, PreparedSample, SampleCache,
+};
 
 /// Control-thread sample store shared by the plan compiler and instrument
 /// creation.
 pub struct SampleStore {
     base_dir: Option<PathBuf>,
-    cache: SampleCache,
+    cache: Arc<SampleCache>,
     target_rate: Cell<u32>,
     resample_quality: Cell<ResampleQuality>,
     prepared: RefCell<BTreeMap<String, Arc<PreparedSample>>>,
@@ -30,11 +32,17 @@ impl SampleStore {
     /// as-is. Without a base dir, relative URIs resolve against the process
     /// working directory.
     pub fn new(base_dir: Option<PathBuf>) -> Self {
+        Self::with_shared_cache(base_dir, Arc::new(SampleCache::new()))
+    }
+
+    /// Share a persistent [`SampleCache`] across graph rebuilds so unchanged
+    /// audio assets skip disk reads, decoding and resampling during live swaps.
+    pub fn with_shared_cache(base_dir: Option<PathBuf>, cache: Arc<SampleCache>) -> Self {
         Self {
             base_dir,
-            cache: SampleCache::new(),
+            cache,
             target_rate: Cell::new(48_000),
-            resample_quality: Cell::new(ResampleQuality::Sinc64),
+            resample_quality: Cell::new(ResampleQuality::Sinc256),
             prepared: RefCell::new(BTreeMap::new()),
         }
     }
@@ -101,6 +109,16 @@ impl PlanSampleProvider for SampleStore {
             ));
         }
         let path = self.resolve(&sample.asset_uri);
+        let key =
+            CacheKey::with_quality(sample, self.target_rate.get(), self.resample_quality.get())?;
+        if let Some(hit) = self.cache.get(&key) {
+            if self.cache.is_file_verified(&path, &sample.sha256)? {
+                self.prepared
+                    .borrow_mut()
+                    .insert(sample.id.clone(), hit.clone());
+                return Ok(hit);
+            }
+        }
         let decoded = load_asset(&path, sample)?;
         let prepared = prepare_cached_with_quality(
             &self.cache,
@@ -109,6 +127,7 @@ impl PlanSampleProvider for SampleStore {
             self.target_rate.get(),
             self.resample_quality.get(),
         )?;
+        self.cache.record_file_verified(path, &sample.sha256);
         self.prepared
             .borrow_mut()
             .insert(sample.id.clone(), prepared.clone());
@@ -120,13 +139,17 @@ impl oxitone_instruments::SampleProvider for SampleStore {
     fn prepared_sample(&self, sample_id: &str) -> Option<Arc<PreparedSample>> {
         self.prepared.borrow().get(sample_id).cloned()
     }
+
+    fn resample_quality(&self) -> ResampleQuality {
+        self.resample_quality.get()
+    }
 }
 
-impl oxitone_mixer::effects::convolver::ImpulseProvider for SampleStore {
+impl oxitone_mixer::effects::space::convolver::ImpulseProvider for SampleStore {
     fn impulse(
         &self,
         sample_id: &str,
-    ) -> Result<oxitone_mixer::effects::convolver::Impulse, OxitoneError> {
+    ) -> Result<oxitone_mixer::effects::space::convolver::Impulse, OxitoneError> {
         let samples = self.prepared.borrow();
         let sample = samples.get(sample_id).ok_or_else(|| {
             OxitoneError::with_path(
@@ -139,9 +162,9 @@ impl oxitone_mixer::effects::convolver::ImpulseProvider for SampleStore {
             .channels
             .first()
             .ok_or_else(|| OxitoneError::new(codes::INVALID_PROJECT, "impulse has no channels"))?;
-        let max_frames = oxitone_mixer::effects::convolver::max_impulse_frames_for_rate(f64::from(
-            sample.sample_rate,
-        ));
+        let max_frames = oxitone_mixer::effects::space::convolver::max_impulse_frames_for_rate(
+            f64::from(sample.sample_rate),
+        );
         if first.is_empty() || first.len() > max_frames {
             return Err(OxitoneError::with_path(
                 codes::INVALID_PROJECT,
@@ -149,12 +172,25 @@ impl oxitone_mixer::effects::convolver::ImpulseProvider for SampleStore {
                 "effect.resources.impulse",
             ));
         }
-        Ok(oxitone_mixer::effects::convolver::Impulse {
+        Ok(oxitone_mixer::effects::space::convolver::Impulse {
             channels: [
                 first.clone(),
                 sample.channels.get(1).unwrap_or(first).clone(),
             ],
             sample_rate: sample.sample_rate as f64,
         })
+    }
+
+    fn prepared_sample(&self, sample_id: &str) -> Result<Arc<PreparedSample>, OxitoneError> {
+        self.prepared
+            .borrow()
+            .get(sample_id)
+            .cloned()
+            .ok_or_else(|| {
+                OxitoneError::new(
+                    codes::ASSET_UNAVAILABLE,
+                    format!("prepared sample {sample_id:?} is unavailable"),
+                )
+            })
     }
 }

@@ -2,6 +2,7 @@ pub(crate) mod catalog;
 pub(crate) mod controls;
 pub(crate) mod details;
 #[cfg(test)]
+#[path = "../../tests/unit/plugin/details.rs"]
 pub(crate) mod details_tests;
 pub(crate) mod edit;
 pub(crate) mod group_names;

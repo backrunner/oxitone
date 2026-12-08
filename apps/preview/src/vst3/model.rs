@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 #[cfg(test)]
-#[path = "model_tests.rs"]
+#[path = "../../tests/unit/vst3/model.rs"]
 mod tests;
 
 #[derive(Clone, Debug, Deserialize)]

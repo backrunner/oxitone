@@ -1190,6 +1190,118 @@
           "trackName": "Tempo"
         }
       }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/66",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "renameFile",
+        "fileName": "src/old.ts",
+        "nextFileName": "src/new.ts"
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/67",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "deleteFile",
+        "fileName": "src/unused.ts"
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/68",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "createDirectory",
+        "path": "src/parts"
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/69",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "project",
+        "edit": {
+          "kind": "busSend",
+          "index": 1,
+          "destinationIndex": 2,
+          "ratio": 0.5,
+          "preFader": true,
+          "sidechain": false
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/70",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "project",
+        "edit": {
+          "kind": "channelRoute",
+          "index": 0,
+          "mixerChannelIndex": 1,
+          "swing": 0.15
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/71",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "project",
+        "edit": {
+          "kind": "patternClip",
+          "clip": 0,
+          "transpose": 5,
+          "velocityScale": 0.9,
+          "loopCount": null
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/72",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "arrangement",
+        "edit": {
+          "action": "trimStart",
+          "kind": "sample",
+          "resource": 0,
+          "clip": 0,
+          "startBeat": 2.0,
+          "durationBeats": 6.0
+        }
+      }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/73",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "arrangement",
+        "edit": {
+          "action": "split",
+          "kind": "pattern",
+          "resource": 0,
+          "clip": 0,
+          "beat": 4.0
+        }
+      }
     }
   ]
 }

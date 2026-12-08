@@ -21,6 +21,8 @@ export interface ProjectSourceLoader {
   read(path: string): Promise<string>;
   /** Resolve enrolled drafts with the same precedence as saved TypeScript modules. */
   resolveLocal?(specifier: string, directory: string, diskPath?: string): Promise<string | undefined>;
+  /** Resolve tsconfig paths or package subpath aliases pointing to owned project modules. */
+  resolveAlias?(specifier: string, directory: string, diskPath?: string): Promise<string | undefined>;
 }
 export function projectBuildOptions(entry: string, sourceLoader?: ProjectSourceLoader): BuildOptions {
   const sources: Plugin = {
@@ -73,11 +75,20 @@ export function projectBuildOptions(entry: string, sourceLoader?: ProjectSourceL
             }
           }
         }
+        if (sourceLoader?.resolveAlias) {
+          const aliasPath = await sourceLoader.resolveAlias(
+            args.path,
+            args.resolveDir,
+            found.errors.length ? undefined : found.path,
+          );
+          if (aliasPath) return { path: aliasPath };
+        }
         if (found.errors.length) return { errors: found.errors };
         if (!found.path) return { errors: [{ text: `Cannot resolve ${args.path}` }] };
-        // Deno refuses to execute raw TypeScript inside node_modules. Compile those npm entries
-        // with the project so their relative imports, source URLs and read evidence are preserved.
-        return args.path.startsWith("#") || (runtime === "deno" && /\.[cm]?tsx?$/.test(found.path))
+        // Inline local TypeScript modules (e.g. tsconfig.json paths) and subpath imports so Node
+        // executes transpiled ESM and preserves source URLs and read evidence.
+        const isLocalTs = /\.[cm]?tsx?$/.test(found.path) && !found.path.split(/[\\/]/).includes("node_modules");
+        return args.path.startsWith("#") || isLocalTs || (runtime === "deno" && /\.[cm]?tsx?$/.test(found.path))
           ? { path: found.path }
           : { path: pathToFileURL(found.path).href, external: true };
       });
@@ -132,13 +143,13 @@ export function projectBuildOptions(entry: string, sourceLoader?: ProjectSourceL
   };
 }
 
-export function bundleCode(result: BuildResult, entry: string): string {
+export function bundleCode(result: BuildResult, entry: string, assetBaseDir = dirname(resolve(entry))): string {
   if (result.outputFiles?.length !== 1) throw new Error("Project build must produce exactly one JavaScript file");
   const code = result.outputFiles[0]!.text;
   const hasOrigin = Object.values(result.metafile!.outputs).some((o) => o.exports.includes("__oxitoneSourceDirectory"));
   return hasOrigin
     ? code
-    : `${code}\nexport const __oxitoneSourceDirectory = ${JSON.stringify(dirname(resolve(entry)))};\n`;
+    : `${code}\nexport const __oxitoneSourceDirectory = ${JSON.stringify(resolve(assetBaseDir))};\n`;
 }
 
 /** Publish only a successful complete bundle; failed rebuilds leave the previous file intact. */
@@ -153,7 +164,12 @@ export async function writeBundle(path: string, text: string): Promise<void> {
   }
 }
 
-export async function bundleProject(entry: string, output: string, watch = false): Promise<void> {
+export async function bundleProject(
+  entry: string,
+  output: string,
+  watch = false,
+  assetBaseDir?: string,
+): Promise<void> {
   entry = resolve(entry);
   output = resolve(output);
   if (entry === output || !output.endsWith(".mjs")) throw new Error("Build output must be a separate .mjs file");
@@ -164,7 +180,7 @@ export async function bundleProject(entry: string, output: string, watch = false
     if (Object.keys(result.metafile!.inputs).some((path) => resolve(options.absWorkingDir!, path) === output)) {
       throw new Error("Build output cannot overwrite an imported source file");
     }
-    await writeBundle(output, bundleCode(result, entry));
+    await writeBundle(output, bundleCode(result, entry, assetBaseDir));
     console.error(`Oxitone build · ${output}`);
   };
   if (!watch) {

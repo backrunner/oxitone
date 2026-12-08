@@ -2,6 +2,14 @@
 import type { SoundpackManifest } from "../types.js";
 import { salamanderGrandManifest } from "./salamander-grand.js";
 import { steinwayGrandManifest } from "./steinway-grand.js";
+import { popGrandManifest } from "./pop-grand.js";
+import { concertHallGrandManifest } from "./concert-hall-grand.js";
+import { kawaiGrandManifest } from "./kawai-grand.js";
+import { cp80ElectricGrandManifest } from "./cp80-electric-grand.js";
+import { rhodesStageManifest } from "./rhodes-stage.js";
+import { wurlitzerEp200Manifest } from "./wurlitzer-ep200.js";
+import { pianetTManifest } from "./pianet-t.js";
+import { tx81zPianoManifest } from "./tx81z-piano.js";
 import { livingRoomUprightManifest } from "./living-room-upright.js";
 import { studioUprightManifest } from "./studio-upright.js";
 import { unaCordaSoftManifest } from "./una-corda-soft.js";
@@ -41,6 +49,28 @@ import { xylophoneManifest } from "./mallets-percussion.js";
 import { glockenspielManifest } from "./mallets-percussion.js";
 import { timpaniManifest } from "./mallets-percussion.js";
 import { tubularBellsManifest } from "./mallets-percussion.js";
+import { sopranoSaxophoneManifest } from "./saxophones.js";
+import { altoSaxophoneManifest } from "./saxophones.js";
+import { baritoneSaxophoneManifest } from "./saxophones.js";
+import { handpanManifest } from "./world-instruments.js";
+import { accordionManifest } from "./world-instruments.js";
+import { danTranhManifest } from "./world-instruments.js";
+import { harmonicaManifest } from "./world-instruments.js";
+import { balafonManifest } from "./world-instruments.js";
+import { wineGlassesManifest } from "./world-instruments.js";
+import { overdriveGuitarManifest } from "./guitars-rock.js";
+import { distortionGuitarManifest } from "./guitars-rock.js";
+import { steelGuitarManifest } from "./guitars-rock.js";
+import { latelyBassManifest } from "./basses-extra.js";
+import { jazzBassManifest } from "./basses-extra.js";
+import { growlBassManifest } from "./basses-extra.js";
+import { electricUprightBassManifest } from "./basses-extra.js";
+import { analogBrassManifest } from "./synths-vintage.js";
+import { stringMachineManifest } from "./synths-vintage.js";
+import { synthChoirManifest } from "./synths-vintage.js";
+import { sweepPadManifest } from "./synths-vintage.js";
+import { clavinetManifest } from "./synths-vintage.js";
+import { celestaManifest } from "./synths-vintage.js";
 import { studioJazzKitManifest } from "./drum-kits.js";
 import { lofiAcousticKitManifest } from "./drum-kits.js";
 import { vintageRockKitManifest } from "./drum-kits.js";
@@ -48,6 +78,8 @@ import { brushIndieKitManifest } from "./drum-kits.js";
 import { analog808KitManifest } from "./drum-kits.js";
 import { synthElectroKitManifest } from "./drum-kits.js";
 import { worldPercussionKitManifest } from "./drum-kits.js";
+import { modernEdmKitManifest } from "./drum-kits.js";
+import { modernRockKitManifest } from "./drum-kits.js";
 
 export const feltPianoManifest: SoundpackManifest = {
   ...unaCordaSoftManifest,
@@ -64,6 +96,14 @@ export const feltPianoManifest: SoundpackManifest = {
 export const SOUNDPACK_MANIFESTS: readonly SoundpackManifest[] = [
   salamanderGrandManifest,
   steinwayGrandManifest,
+  popGrandManifest,
+  concertHallGrandManifest,
+  kawaiGrandManifest,
+  cp80ElectricGrandManifest,
+  rhodesStageManifest,
+  wurlitzerEp200Manifest,
+  pianetTManifest,
+  tx81zPianoManifest,
   livingRoomUprightManifest,
   studioUprightManifest,
   unaCordaSoftManifest,
@@ -104,6 +144,28 @@ export const SOUNDPACK_MANIFESTS: readonly SoundpackManifest[] = [
   glockenspielManifest,
   timpaniManifest,
   tubularBellsManifest,
+  sopranoSaxophoneManifest,
+  altoSaxophoneManifest,
+  baritoneSaxophoneManifest,
+  handpanManifest,
+  accordionManifest,
+  danTranhManifest,
+  harmonicaManifest,
+  balafonManifest,
+  wineGlassesManifest,
+  overdriveGuitarManifest,
+  distortionGuitarManifest,
+  steelGuitarManifest,
+  latelyBassManifest,
+  jazzBassManifest,
+  growlBassManifest,
+  electricUprightBassManifest,
+  analogBrassManifest,
+  stringMachineManifest,
+  synthChoirManifest,
+  sweepPadManifest,
+  clavinetManifest,
+  celestaManifest,
   studioJazzKitManifest,
   lofiAcousticKitManifest,
   vintageRockKitManifest,
@@ -111,4 +173,6 @@ export const SOUNDPACK_MANIFESTS: readonly SoundpackManifest[] = [
   analog808KitManifest,
   synthElectroKitManifest,
   worldPercussionKitManifest,
+  modernEdmKitManifest,
+  modernRockKitManifest,
 ];

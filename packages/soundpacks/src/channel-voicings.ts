@@ -78,7 +78,7 @@ export function addSoundpackChannel(
   });
 }
 
-/** Add a ready-to-compose Channel backed by one of the 7 sampled `oxitone.drumkit` soundpacks. */
+/** Add a ready-to-compose Channel backed by one of the 9 sampled `oxitone.drumkit` soundpacks. */
 export function addDrumChannel(
   project: Project,
   style: DrumKitStyle = "studio-jazz-kit",

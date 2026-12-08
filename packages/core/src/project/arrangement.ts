@@ -7,6 +7,8 @@ import {
   type ArrangementSingleEdit,
 } from "@oxitone/protocol";
 import { arrangeBatch } from "./arrangement-batch.js";
+import { toTrackBeat, toTrackDuration } from "./arrangement-clock.js";
+import { applySplit, applyTrimStart } from "./arrangement-window.js";
 import { applyPaste, pasteArrangement } from "./arrangement-paste.js";
 import type { Project } from "./project.js";
 import { copyClip } from "../arrangement/copy.js";
@@ -24,6 +26,18 @@ function applyArrangement(project: Project, edit: ArrangementSingleEdit): void {
     applyPaste(project, edit);
     return;
   }
+  if (edit.action === "trimStart") {
+    project.assertMutable();
+    applyTrimStart(project, edit);
+    project.touch();
+    return;
+  }
+  if (edit.action === "split") {
+    project.assertMutable();
+    applySplit(project, edit);
+    project.touch();
+    return;
+  }
   const require = <T>(value: T | undefined): T => {
     if (value === undefined)
       throw new OxitoneError(ErrorCode.EditTargetMissing, "Playlist resource or Track no longer exists");
@@ -31,9 +45,13 @@ function applyArrangement(project: Project, edit: ArrangementSingleEdit): void {
   };
   project.assertMutable();
   const track = "track" in edit ? require(project.tracks[edit.track]) : undefined;
-  if (track?.tempo !== undefined)
-    throw new OxitoneError(ErrorCode.EditNotRepresentable, "Playlist editing requires a Track following project tempo");
   if (edit.kind === "automation") {
+    if (track?.tempo !== undefined) {
+      throw new OxitoneError(
+        ErrorCode.EditNotRepresentable,
+        "Automation clips require a Track following project tempo",
+      );
+    }
     const lane = require(project.automationLanes[edit.resource]);
     if (edit.action === "place") {
       project.createAutomationClip(lane, require(project.tracks[edit.track]), edit.startBeat, edit.durationBeats);
@@ -61,37 +79,30 @@ function applyArrangement(project: Project, edit: ArrangementSingleEdit): void {
       const clip = require(project.tracks.flatMap((t) => t.clips)[edit.clip]);
       if (clip.pattern !== require(project.patterns[edit.resource]))
         throw new OxitoneError(ErrorCode.EditTargetMissing, "Pattern clip resource changed");
-      if ("track" in edit && clip.track.tempo !== undefined)
-        throw new OxitoneError(
-          ErrorCode.EditNotRepresentable,
-          "Moving or copying a clip requires project tempo at both ends",
-        );
       if (edit.action === "remove") clip.track.detachClip(clip);
       else if (edit.action === "enable") clip.enabled(edit.enabled);
       else if (edit.action === "resize") {
-        if (clip.track.tempo !== undefined)
-          throw new OxitoneError(ErrorCode.EditNotRepresentable, "Resize requires project tempo");
-        if (clip.lastBeat !== undefined) clip.last(project.beatsToBarBeat(clip.startBeat + edit.durationBeats));
-        else clip.durationBeats = edit.durationBeats;
-      } else if (edit.action === "duplicate") copyClip(project, clip, track!, edit.startBeat);
-      else if (edit.action === "move") clip.relocate(track!, edit.startBeat);
+        const localDuration = toTrackDuration(project, clip.track, clip.startBeat, edit.durationBeats);
+        if (clip.lastBeat !== undefined) clip.setLastBeat(clip.startBeat + localDuration);
+        else clip.durationBeats = localDuration;
+      } else if (edit.action === "duplicate") {
+        copyClip(project, clip, track!, toTrackBeat(project, track!, edit.startBeat));
+      } else if (edit.action === "move") {
+        clip.relocate(track!, toTrackBeat(project, track!, edit.startBeat));
+      }
     } else {
       const clip = require(project.sampleClips[edit.clip]);
       if (clip.toSpec().sampleId !== require(project.samples[edit.resource]).id)
         throw new OxitoneError(ErrorCode.EditTargetMissing, "Sample clip resource changed");
-      if ("track" in edit && clip.track.tempo !== undefined)
-        throw new OxitoneError(
-          ErrorCode.EditNotRepresentable,
-          "Moving or copying a clip requires project tempo at both ends",
-        );
       if (edit.action === "remove") clip.track.detachSampleClip(clip);
       else if (edit.action === "enable") clip.enabled = edit.enabled;
       else if (edit.action === "fitSample") {
-        if (clip.track.tempo !== undefined)
-          throw new OxitoneError(ErrorCode.EditNotRepresentable, "Fit requires project tempo");
-        clip.fitBeats(edit.durationBeats);
-      } else if (edit.action === "duplicate") copyClip(project, clip, track!, edit.startBeat);
-      else if (edit.action === "move") clip.relocate(track!, edit.startBeat);
+        clip.fitBeats(toTrackDuration(project, clip.track, clip.startBeat, edit.durationBeats));
+      } else if (edit.action === "duplicate") {
+        copyClip(project, clip, track!, toTrackBeat(project, track!, edit.startBeat));
+      } else if (edit.action === "move") {
+        clip.relocate(track!, toTrackBeat(project, track!, edit.startBeat));
+      }
     }
     project.touch();
     return;
@@ -105,12 +116,18 @@ function applyArrangement(project: Project, edit: ArrangementSingleEdit): void {
         if (channel) track!.use(channel);
       }
     }
-    const clip = project.createPatternClip(track!, pattern, edit.startBeat);
-    if (edit.durationBeats !== undefined) clip.durationBeats = edit.durationBeats;
+    const localStart = toTrackBeat(project, track!, edit.startBeat);
+    const clip = project.createPatternClip(track!, pattern, localStart);
+    if (edit.durationBeats !== undefined) {
+      clip.durationBeats = toTrackDuration(project, track!, localStart, edit.durationBeats);
+    }
   } else {
     const sample = require(project.samples[edit.resource]);
-    project.createSampleClip(track!, sample, project.beatsToBarBeat(edit.startBeat), {
-      ...(edit.durationBeats !== undefined ? { durationBeats: edit.durationBeats } : {}),
+    const localStart = toTrackBeat(project, track!, edit.startBeat);
+    const localDuration =
+      edit.durationBeats === undefined ? undefined : toTrackDuration(project, track!, localStart, edit.durationBeats);
+    project.createSampleClip(track!, sample, project.beatsToBarBeat(localStart), {
+      ...(localDuration !== undefined ? { durationBeats: localDuration } : {}),
     });
   }
 }

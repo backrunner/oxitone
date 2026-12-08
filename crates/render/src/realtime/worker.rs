@@ -92,6 +92,7 @@ pub struct Reconfig {
 pub struct TransportMirror {
     state: AtomicU8,
     cursor: AtomicU64,
+    active_generation: AtomicU64,
 }
 
 impl TransportMirror {
@@ -104,6 +105,14 @@ impl TransportMirror {
         };
         self.state.store(code, Ordering::Relaxed);
         self.cursor.store(cursor, Ordering::Relaxed);
+    }
+
+    pub(crate) fn store_generation(&self, generation: u64) {
+        self.active_generation.store(generation, Ordering::Release);
+    }
+
+    pub fn generation(&self) -> u64 {
+        self.active_generation.load(Ordering::Acquire)
     }
 
     pub fn load(&self) -> (TransportState, u64) {
@@ -163,8 +172,16 @@ impl ResamplerPair {
     ) -> Self {
         let step = project_rate / device_rate;
         Self {
-            left: SincResampler::new(step.max(1.0), block_size),
-            right: SincResampler::new(step.max(1.0), block_size),
+            left: SincResampler::with_quality(
+                oxitone_core::wire::ResampleQuality::Sinc256,
+                step.max(1.0),
+                block_size,
+            ),
+            right: SincResampler::with_quality(
+                oxitone_core::wire::ResampleQuality::Sinc256,
+                step.max(1.0),
+                block_size,
+            ),
             step,
             out_left: vec![0.0; dev_block_frames + 8],
             out_right: vec![0.0; dev_block_frames + 8],
@@ -244,6 +261,7 @@ impl WorkerCore {
         dev_block_frames: usize,
     ) -> Self {
         graph.controls.activate();
+        mirror.store_generation(graph.generation());
         let block_size = graph.block_size();
         let deadline = Duration::from_secs_f64(block_size as f64 / graph.sample_rate());
         Self {
@@ -303,7 +321,9 @@ impl WorkerCore {
             }
             WorkerMsg::Param(event) => {
                 if let Some(graph) = self.graph.as_mut() {
-                    graph.insert_queued_parameter(event);
+                    if event.generation.is_none_or(|gen| gen == graph.generation()) {
+                        graph.insert_queued_parameter(event);
+                    }
                 }
             }
             WorkerMsg::ReplaceGraph(mut graph) => {
@@ -316,12 +336,14 @@ impl WorkerCore {
                 }
                 self.fault_latched = false;
                 graph.controls.activate();
+                let generation = graph.generation();
                 let state = graph.state();
                 let cursor = graph.transport().cursor;
                 if let Some(old) = self.graph.replace(graph) {
                     // The sole producer checked capacity before taking this command.
                     let _ = self.retired.push(WorkerMsg::ReplaceGraph(old));
                 }
+                self.mirror.store_generation(generation);
                 self.mirror.store(state, cursor);
             }
             WorkerMsg::Reconfigure(mut reconfig) => {

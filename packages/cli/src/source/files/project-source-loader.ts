@@ -8,6 +8,7 @@ import { instrumentProjectSource, type SourceSite } from "../plugins/project-ins
 import { readSourceText } from "./project-files.js";
 import { sourceHash } from "../syntax/program.js";
 import { trackPackageManifests } from "./package-manifests.js";
+import { resolveTsconfigPathCandidates } from "./tsconfig-paths.js";
 
 /** Enrolled text overlays and negative read evidence for modules not saved yet. */
 export async function projectSourceLoader(
@@ -27,40 +28,58 @@ export async function projectSourceLoader(
     const source = await ownership.assertWritable(path);
     owned.set(source.realPath, { path, text });
   }
+  const resolveCandidateTarget = async (target: string, diskPath?: string): Promise<string | undefined> => {
+    const suffix = extname(target);
+    const extensions = [".tsx", ".ts", ".jsx", ".js", ".css", ".json"];
+    const candidates =
+      suffix === ".js"
+        ? [".ts", ".tsx", ".js", ".jsx"].map((ext) => target.slice(0, -3) + ext)
+        : suffix === ".mjs"
+          ? [target.slice(0, -4) + ".mts", target]
+          : suffix
+            ? [target]
+            : [target, ...extensions.map((ext) => target + ext)];
+    const indexes = suffix ? [] : extensions.map((ext) => join(target, "index" + ext));
+    // Directory package entry resolution comes after file resolution and before index fallback.
+    if (diskPath && !candidates.includes(diskPath) && !indexes.includes(diskPath)) candidates.push(diskPath);
+    candidates.push(...indexes);
+    for (const path of candidates) {
+      let canonical: string;
+      try {
+        canonical = join(await realpath(dirname(path)), basename(path));
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
+        throw error;
+      }
+      if (removedPaths.has(canonical)) continue;
+      if (canonical === diskPath) return undefined;
+      if (owned.has(canonical)) return canonical;
+      if (diskPath && removedPaths.has(diskPath)) {
+        try {
+          if ((await stat(path)).isFile()) return await realpath(path);
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+        }
+      }
+    }
+    return undefined;
+  };
   return {
     async resolveLocal(specifier, directory, diskPath) {
-      const target = resolve(directory, specifier),
-        suffix = extname(target);
-      const extensions = [".tsx", ".ts", ".jsx", ".js", ".css", ".json"];
-      const candidates =
-        suffix === ".js"
-          ? [".ts", ".tsx", ".js", ".jsx"].map((ext) => target.slice(0, -3) + ext)
-          : suffix === ".mjs"
-            ? [target.slice(0, -4) + ".mts", target]
-            : suffix
-              ? [target]
-              : [target, ...extensions.map((ext) => target + ext)];
-      const indexes = suffix ? [] : extensions.map((ext) => join(target, "index" + ext));
-      // Directory package entry resolution comes after file resolution and before index fallback.
-      if (diskPath && !candidates.includes(diskPath) && !indexes.includes(diskPath)) candidates.push(diskPath);
-      candidates.push(...indexes);
-      for (const path of candidates) {
-        let canonical: string;
+      return resolveCandidateTarget(resolve(directory, specifier), diskPath);
+    },
+    async resolveAlias(specifier, directory, diskPath) {
+      const targets = await resolveTsconfigPathCandidates(specifier, directory);
+      for (const target of targets) {
+        const hit = await resolveCandidateTarget(target, diskPath);
+        if (hit) return hit;
+      }
+      if (diskPath) {
         try {
-          canonical = join(await realpath(dirname(path)), basename(path));
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
-          throw error;
-        }
-        if (removedPaths.has(canonical)) continue;
-        if (canonical === diskPath) return undefined;
-        if (owned.has(canonical)) return canonical;
-        if (diskPath && removedPaths.has(diskPath)) {
-          try {
-            if ((await stat(path)).isFile()) return await realpath(path);
-          } catch (error) {
-            if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-          }
+          const canonical = await realpath(diskPath);
+          if (owned.has(canonical) && !removedPaths.has(canonical)) return canonical;
+        } catch {
+          /* diskPath may be virtual or absent */
         }
       }
       return undefined;

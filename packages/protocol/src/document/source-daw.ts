@@ -13,8 +13,8 @@ import {
   generatorCommandSchema,
   generatorJobViewSchema,
 } from "../plugins/generator.js";
+import { automationRangeEditSchema, type AutomationRangeEdit } from "../authoring/automation-edit.js";
 import { automationSourceSchema } from "../authoring/automation-source.js";
-import { curveSchema } from "../authoring/curve.js";
 import {
   configurationEditSchema,
   configurationSiteSchema,
@@ -70,22 +70,7 @@ export const automationSiteSchema = z.object({
   source: automationSourceSchema,
 });
 export type AutomationSite = z.infer<typeof automationSiteSchema>;
-export const automationRangeEditSchema = z.object({
-  start: z.number().finite().nonnegative(),
-  end: z.number().finite().positive(),
-  fadeBeats: z.number().finite().nonnegative().optional(),
-  points: z
-    .array(
-      z.object({
-        beat: z.number().finite().nonnegative(),
-        value: z.number().finite().min(0).max(1),
-        curve: curveSchema.optional(),
-      }),
-    )
-    .min(1)
-    .max(4096),
-});
-export type AutomationRangeEdit = z.infer<typeof automationRangeEditSchema>;
+export { automationRangeEditSchema, type AutomationRangeEdit };
 export const materializationReviewSchema = z.object({
   planId: handle,
   baseRevision: revision,
@@ -185,6 +170,9 @@ export const documentRequestSchema = z.object({
     z.object({ kind: z.literal("cancelMaterialize"), planId: handle }),
     z.object({ kind: z.literal("code"), fileName: z.string(), text: z.string().max(8 * 1024 * 1024) }),
     z.object({ kind: z.literal("createFile"), fileName: z.string(), text: z.string().max(8 * 1024 * 1024) }),
+    z.object({ kind: z.literal("renameFile"), fileName: z.string(), nextFileName: z.string() }),
+    z.object({ kind: z.literal("deleteFile"), fileName: z.string() }),
+    z.object({ kind: z.literal("createDirectory"), path: z.string() }),
     z.object({
       kind: z.literal("resolveConflict"),
       fileName: z.string(),

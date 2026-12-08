@@ -8,7 +8,6 @@ import {
   ErrorCode,
   OxitoneError,
   projectEditSchema,
-  type ArrangementEdit,
   type ProjectEdit,
   type ProjectSnapshot,
   type RegisterPluginOptions,
@@ -18,6 +17,8 @@ import type { ProjectEvaluation } from "../eval/project-evaluation.js";
 import { formatSourceExpression, reindentEmitted } from "../syntax/format.js";
 import { hasComments, readLiteral } from "../syntax/literals.js";
 import { expressionAt, sourceHash, sourceProgram } from "../syntax/program.js";
+import { mergeProjectEdit } from "./project-edit-merge.js";
+import { selectProjectSite } from "./project-site.js";
 
 export type BuilderOrder = ProjectEvaluation["arrangementOrder"];
 /** A candidate's canonical snapshot plus the builder order its re-evaluated source must reproduce. */
@@ -73,13 +74,7 @@ export function appendProjectEdit(
   edit: unknown,
   registration?: RegisterPluginOptions | RegisterVst3Options,
 ): { files: Map<string, string>; registration?: RegisterPluginOptions; vst3Registration?: RegisterVst3Options } {
-  const rank = (label: string) => (label === "default export" ? 0 : label === "return" ? 1 : 2);
-  const site = [...before.projectSites].sort((a, b) => rank(a.label) - rank(b.label) || b.anchor.end - a.anchor.end)[0];
-  if (!site || rank(site.label) > 1)
-    throw new OxitoneError(
-      ErrorCode.EditNotRepresentable,
-      "Editing requires a captured Project return or default export",
-    );
+  const site = selectProjectSite(before);
   const text = files.get(site.fileName)!;
   if (sourceHash(text) !== site.anchor.sourceHash)
     throw new OxitoneError(ErrorCode.SourceChanged, "Project source changed");
@@ -104,22 +99,8 @@ export function appendProjectEdit(
           ? projectEditSchema.parse(readLiteral(expression.arguments[0]!))
           : arrangementEditSchema.parse(readLiteral(expression.arguments[0]!));
       const next = method === "configure" ? projectEditSchema.parse(edit) : arrangementEditSchema.parse(edit);
-      if (scalarTarget(previous) !== undefined && scalarTarget(previous) === scalarTarget(next)) {
-        let merged =
-          "values" in previous && "values" in next
-            ? { ...next, values: { ...previous.values, ...next.values } }
-            : "kind" in previous && "kind" in next && previous.kind === "track" && next.kind === "track"
-              ? {
-                  ...next,
-                  enabled: next.enabled ?? previous.enabled,
-                  mute: next.mute ?? previous.mute,
-                  solo: next.solo ?? previous.solo,
-                }
-              : next;
-        if ("kind" in previous && "kind" in next && previous.kind === "effectOrder" && next.kind === "effectOrder") {
-          if (previous.order.length !== next.order.length) throw new Error("chain size changed");
-          merged = { ...next, order: next.order.map((index) => previous.order[index]!) };
-        }
+      const merged = mergeProjectEdit(previous, next);
+      if (merged !== undefined) {
         let receiver: ts.Expression = expression.expression.expression;
         while (ts.isParenthesizedExpression(receiver) && receiver.getText() === `(${receiver.expression.getText()})`)
           receiver = receiver.expression;
@@ -163,16 +144,6 @@ export function appendProjectEdit(
     ...(evaluatedRegistration ? { registration: evaluatedRegistration } : {}),
     ...(vst3Registration ? { vst3Registration } : {}),
   };
-}
-function scalarTarget(edit: ProjectEdit | ArrangementEdit): string | undefined {
-  if ("action" in edit)
-    return ["resize", "fitSample", "enable"].includes(edit.action) && "clip" in edit
-      ? `${edit.kind}/${edit.action}/${edit.resource}/${edit.clip}`
-      : undefined;
-  if (edit.kind === "tempo") return "tempo";
-  if (edit.kind === "effectOrder") return `${edit.kind}/${edit.owner}/${edit.index}`;
-  if (edit.kind === "channel" || edit.kind === "bus" || edit.kind === "track") return `${edit.kind}/${edit.index}`;
-  return undefined;
 }
 export function writeProjectEdit(before: ProjectEvaluation, files: ReadonlyMap<string, string>, edit: ProjectEdit) {
   const project = restoreProject(before);

@@ -112,6 +112,7 @@ fn sample_and_playlist_automation_share_track_gating() {
         track_id: "trk_a".into(),
         start_beat: beat(0, 1),
         duration_beats: Some(beat(4, 1)),
+        source_offset_beats: None,
         enabled: None,
     }]);
     for (mute, solo_b, respect, active) in [

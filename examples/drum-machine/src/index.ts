@@ -5,9 +5,9 @@ import { fileURLToPath } from "node:url";
 import { Project } from "@oxitone/core";
 import { beatToWire, encodeProjectSnapshot } from "@oxitone/protocol";
 import { compile, createEngine, dispose, exportMidi, getPluginDiagnostics, registerPlugin, renderWav } from "oxitone";
-import { buildPlugins } from "./plugins.js";
-import { createDrumSong } from "./song.js";
-import { hashFile, verifyPlugins } from "./verify.js";
+import { buildPlugins } from "./plugins/build.js";
+import { createDrumSong } from "./score/song.js";
+import { hashFile, verifyPlugins } from "./export/verify.js";
 
 const output = resolve(
   process.argv[2] ?? fileURLToPath(new URL("../../../target/examples/drum-machine", import.meta.url)),

@@ -32,6 +32,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "1237349",
+      startFrame: "382",
     },
     {
       file: "A0v2.flac",
@@ -212,6 +213,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "649058",
+      startFrame: "252",
     },
     {
       file: "A4v9.flac",
@@ -232,6 +234,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "489585",
+      startFrame: "252",
     },
     {
       file: "A5v2.flac",
@@ -242,6 +245,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "328465",
+      startFrame: "449",
     },
     {
       file: "A5v5.flac",
@@ -252,6 +256,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "413185",
+      startFrame: "434",
     },
     {
       file: "A5v9.flac",
@@ -272,6 +277,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "316621",
+      startFrame: "318",
     },
     {
       file: "A6v2.flac",
@@ -282,6 +288,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "280522",
+      startFrame: "294",
     },
     {
       file: "A6v5.flac",
@@ -302,6 +309,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "322352",
+      startFrame: "252",
     },
     {
       file: "A7v13.flac",
@@ -312,6 +320,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "182026",
+      startFrame: "249",
     },
     {
       file: "A7v2.flac",
@@ -322,6 +331,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "169910",
+      startFrame: "366",
     },
     {
       file: "A7v5.flac",
@@ -332,6 +342,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "182559",
+      startFrame: "256",
     },
     {
       file: "A7v9.flac",
@@ -342,6 +353,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "175449",
+      startFrame: "293",
     },
     {
       file: "C1v13.flac",
@@ -352,6 +364,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "1127832",
+      startFrame: "491",
     },
     {
       file: "C1v2.flac",
@@ -372,6 +385,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "1136364",
+      startFrame: "567",
     },
     {
       file: "C1v9.flac",
@@ -432,6 +446,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "776566",
+      startFrame: "339",
     },
     {
       file: "C3v2.flac",
@@ -472,6 +487,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "748347",
+      startFrame: "355",
     },
     {
       file: "C4v2.flac",
@@ -482,6 +498,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "652399",
+      startFrame: "313",
     },
     {
       file: "C4v5.flac",
@@ -522,6 +539,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "692905",
+      startFrame: "342",
     },
     {
       file: "C5v5.flac",
@@ -532,6 +550,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "763101",
+      startFrame: "351",
     },
     {
       file: "C5v9.flac",
@@ -552,6 +571,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "290697",
+      startFrame: "268",
     },
     {
       file: "C6v2.flac",
@@ -562,6 +582,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "234979",
+      startFrame: "515",
     },
     {
       file: "C6v5.flac",
@@ -592,6 +613,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "218123",
+      startFrame: "361",
     },
     {
       file: "C7v2.flac",
@@ -602,6 +624,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "198769",
+      startFrame: "289",
     },
     {
       file: "C7v5.flac",
@@ -782,6 +805,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "769132",
+      startFrame: "244",
     },
     {
       file: "D#4v13.flac",
@@ -812,6 +836,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "711051",
+      startFrame: "274",
     },
     {
       file: "D#4v9.flac",
@@ -842,6 +867,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "611200",
+      startFrame: "373",
     },
     {
       file: "D#5v5.flac",
@@ -852,6 +878,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "605969",
+      startFrame: "355",
     },
     {
       file: "D#5v9.flac",
@@ -862,6 +889,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "631309",
+      startFrame: "266",
     },
     {
       file: "D#6v13.flac",
@@ -922,6 +950,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "244486",
+      startFrame: "289",
     },
     {
       file: "D#7v5.flac",
@@ -942,6 +971,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "229845",
+      startFrame: "289",
     },
     {
       file: "F#1v13.flac",
@@ -982,6 +1012,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "1118755",
+      startFrame: "323",
     },
     {
       file: "F#2v13.flac",
@@ -1042,6 +1073,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "664057",
+      startFrame: "255",
     },
     {
       file: "F#3v5.flac",
@@ -1082,6 +1114,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "640062",
+      startFrame: "260",
     },
     {
       file: "F#4v5.flac",
@@ -1122,6 +1155,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "543850",
+      startFrame: "377",
     },
     {
       file: "F#5v5.flac",
@@ -1132,6 +1166,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "570449",
+      startFrame: "488",
     },
     {
       file: "F#5v9.flac",
@@ -1142,6 +1177,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "575827",
+      startFrame: "391",
     },
     {
       file: "F#6v13.flac",
@@ -1162,6 +1198,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       sampleRate: 48000,
       channels: 2,
       frames: "208427",
+      startFrame: "246",
     },
     {
       file: "F#6v5.flac",
@@ -1314,14 +1351,14 @@ export const salamanderGrandManifest: SoundpackManifest = {
       rootKey: 57,
       keyRange: [56, 58],
       velocityRange: [1, 31],
-      gain: 1.2,
+      gain: 3.0043,
     },
     {
       file: "C4v2.flac",
       rootKey: 60,
       keyRange: [59, 61],
       velocityRange: [1, 31],
-      gain: 1.2,
+      gain: 0.943,
     },
     {
       file: "D#4v2.flac",
@@ -1335,7 +1372,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       rootKey: 66,
       keyRange: [65, 67],
       velocityRange: [1, 31],
-      gain: 1.2,
+      gain: 1.5437,
     },
     {
       file: "A4v2.flac",
@@ -1370,14 +1407,14 @@ export const salamanderGrandManifest: SoundpackManifest = {
       rootKey: 81,
       keyRange: [80, 82],
       velocityRange: [1, 31],
-      gain: 1.2,
+      gain: 2.4708,
     },
     {
       file: "C6v2.flac",
       rootKey: 84,
       keyRange: [83, 85],
       velocityRange: [1, 31],
-      gain: 1.2,
+      gain: 0.947,
     },
     {
       file: "D#6v2.flac",
@@ -1405,7 +1442,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       rootKey: 96,
       keyRange: [95, 97],
       velocityRange: [1, 31],
-      gain: 1.2,
+      gain: 2.1634,
     },
     {
       file: "D#7v2.flac",
@@ -1426,7 +1463,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       rootKey: 105,
       keyRange: [104, 106],
       velocityRange: [1, 31],
-      gain: 1.2,
+      gain: 2.7471,
     },
     {
       file: "C8v2.flac",
@@ -1524,14 +1561,14 @@ export const salamanderGrandManifest: SoundpackManifest = {
       rootKey: 57,
       keyRange: [56, 58],
       velocityRange: [32, 63],
-      gain: 1.2,
+      gain: 1.949,
     },
     {
       file: "C4v5.flac",
       rootKey: 60,
       keyRange: [59, 61],
       velocityRange: [32, 63],
-      gain: 1.2,
+      gain: 0.8734,
     },
     {
       file: "D#4v5.flac",
@@ -1545,7 +1582,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       rootKey: 66,
       keyRange: [65, 67],
       velocityRange: [32, 63],
-      gain: 1.2,
+      gain: 1.5974,
     },
     {
       file: "A4v5.flac",
@@ -1580,21 +1617,21 @@ export const salamanderGrandManifest: SoundpackManifest = {
       rootKey: 81,
       keyRange: [80, 82],
       velocityRange: [32, 63],
-      gain: 1.2,
+      gain: 1.5402,
     },
     {
       file: "C6v5.flac",
       rootKey: 84,
       keyRange: [83, 85],
       velocityRange: [32, 63],
-      gain: 1.2,
+      gain: 1.9066,
     },
     {
       file: "D#6v5.flac",
       rootKey: 87,
       keyRange: [86, 88],
       velocityRange: [32, 63],
-      gain: 1.2,
+      gain: 0.8921,
     },
     {
       file: "F#6v5.flac",
@@ -1734,7 +1771,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       rootKey: 57,
       keyRange: [56, 58],
       velocityRange: [64, 95],
-      gain: 1.2,
+      gain: 1.5282,
     },
     {
       file: "C4v9.flac",
@@ -1951,7 +1988,7 @@ export const salamanderGrandManifest: SoundpackManifest = {
       rootKey: 60,
       keyRange: [59, 61],
       velocityRange: [96, 127],
-      gain: 1.2,
+      gain: 0.8744,
     },
     {
       file: "D#4v13.flac",

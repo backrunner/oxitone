@@ -27,7 +27,7 @@ pub use tempo::{CompiledTempoMap, TempoMap};
 pub use timesig::{CompiledTimeSignatureMap, TimeSignatureMap};
 pub use track_clock::TrackClock;
 
-pub(crate) fn beat_cmp(a: Beat, b: Beat) -> Ordering {
+pub fn beat_cmp(a: Beat, b: Beat) -> Ordering {
     (a.numerator() as i128 * b.denominator() as i128)
         .cmp(&(b.numerator() as i128 * a.denominator() as i128))
 }

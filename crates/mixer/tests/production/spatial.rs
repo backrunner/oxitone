@@ -26,7 +26,7 @@ fn spreader_creates_high_band_stereo_while_preserving_mono_sum_and_centered_bass
 
 #[test]
 fn convolution_impulse_matches_custom_stereo_resource_and_rejects_bad_resources() {
-    use oxitone_mixer::effects::convolver::{from_impulse, Impulse, MAX_IMPULSE_FRAMES};
+    use oxitone_mixer::effects::space::convolver::{from_impulse, Impulse, MAX_IMPULSE_FRAMES};
     let mut left = vec![0.; 777];
     left[0] = 0.5;
     left[521] = -0.25;

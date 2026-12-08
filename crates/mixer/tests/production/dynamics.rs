@@ -63,6 +63,42 @@ fn mastering_limiter_holds_lookahead_peaks_and_bounds_reconstructed_output() {
 }
 
 #[test]
+fn limiting_a_loud_bass_leaves_a_quiet_high_tone_clean() {
+    // Two bass notes beat against each other, so 4 dB of limiting moves the gain all the time.
+    // Whatever that adds around the 3 kHz probe is heard as grit on every quiet detail of a mix.
+    // A gain that steps instead of ramping measures 8 to 10 dB worse than these floors allow.
+    let second = RATE as usize;
+    let tone = |hz: f64, amp: f64| sine(hz, amp, 2 * second);
+    let (low, high, probe) = (tone(60., 0.8), tone(100., 0.6), tone(3010., 0.01));
+    let input: Vec<f32> = (0..2 * second)
+        .map(|n| low[n] + high[n] + probe[n])
+        .collect();
+    for (id, params, floor_db) in [
+        ("oxitone.limiter", &[][..], -32.),
+        (
+            "oxitone.maximizer",
+            &[("thresholdDb", 0.), ("character", 0.)][..],
+            -38.,
+        ),
+    ] {
+        let mut instance = configured(id, params);
+        let out = render(instance.as_mut(), &input, &input, 128);
+        let settled = &out[0][second..];
+        let probe = amplitude(settled, 3010.);
+        // Every product of the three tones lies on a multiple of 10 Hz.
+        let junk: f64 = (-40..=40)
+            .filter(|step| *step != 0)
+            .map(|step| amplitude(settled, 3010. + 10. * step as f64).powi(2))
+            .sum();
+        let relative_db = 10. * (junk / probe.powi(2)).log10();
+        assert!(
+            relative_db < floor_db,
+            "{id}: {relative_db} dB against the probe"
+        );
+    }
+}
+
+#[test]
 fn gate_range_and_hysteresis_hold_a_quiet_signal_without_chatter() {
     let mut instance = configured(
         "oxitone.gate",

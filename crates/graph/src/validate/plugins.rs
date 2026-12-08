@@ -64,8 +64,61 @@ fn check_parameters(
     Ok(())
 }
 
+fn check_declared_resources(
+    path: &str,
+    descriptor: &PluginDescriptor,
+    snapshot: &ProjectSnapshot,
+    resources: Option<&BTreeMap<String, String>>,
+) -> Result<(), OxitoneError> {
+    if descriptor.resources.is_empty() {
+        return Ok(());
+    }
+    let map = resources;
+    for slot in &descriptor.resources {
+        let bound = map.and_then(|m| m.get(&slot.id));
+        if slot.required && bound.is_none() {
+            return Err(OxitoneError::with_path(
+                codes::INVALID_PROJECT,
+                format!(
+                    "plugin {:?} requires resource slot {:?}",
+                    descriptor.plugin_id, slot.id
+                ),
+                format!("{path}.resources.{}", slot.id),
+            ));
+        }
+        if let Some(sample_id) = bound {
+            if !snapshot.samples.iter().any(|s| &s.id == sample_id) {
+                return Err(OxitoneError::with_path(
+                    codes::INVALID_PROJECT,
+                    format!(
+                        "resource slot {:?} references unknown sample {sample_id:?}",
+                        slot.id
+                    ),
+                    format!("{path}.resources.{}", slot.id),
+                ));
+            }
+        }
+    }
+    if let Some(map) = map {
+        for key in map.keys() {
+            if !descriptor.resources.iter().any(|slot| &slot.id == key) {
+                return Err(OxitoneError::with_path(
+                    codes::INVALID_PROJECT,
+                    format!(
+                        "unknown resource slot {key:?} on plugin {:?}",
+                        descriptor.plugin_id
+                    ),
+                    format!("{path}.resources.{key}"),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn check_instrument<'a>(
     registry: &'a PluginRegistry,
+    snapshot: &ProjectSnapshot,
     path: &str,
     instrument: &InstrumentRef,
 ) -> Result<&'a PluginDescriptor, OxitoneError> {
@@ -84,6 +137,7 @@ fn check_instrument<'a>(
         ));
     }
     check_vst3_resources(path, &instrument.plugin_id, instrument.resources.as_ref())?;
+    check_declared_resources(path, descriptor, snapshot, instrument.resources.as_ref())?;
     check_parameters(path, descriptor, &instrument.parameters)?;
     Ok(descriptor)
 }
@@ -108,7 +162,10 @@ fn check_effect(
             path,
         ));
     }
-    if effect.state.is_some() && descriptor.state_schema.is_none() {
+    if effect.state.is_some()
+        && descriptor.state_schema.is_none()
+        && !descriptor.capabilities.supports_state
+    {
         return Err(OxitoneError::with_path(
             codes::INVALID_PROJECT,
             "effect declares no state schema and cannot carry state",
@@ -128,6 +185,7 @@ fn check_effect(
         }
     }
     check_vst3_resources(path, &effect.plugin_id, effect.resources.as_ref())?;
+    check_declared_resources(path, descriptor, snapshot, effect.resources.as_ref())?;
     check_parameters(path, descriptor, &effect.parameters)
 }
 
@@ -152,7 +210,12 @@ pub(super) fn validate_plugins(
 ) -> Result<(), OxitoneError> {
     for (i, channel) in snapshot.channels.iter().enumerate() {
         let path = format!("$.channels[{i}]");
-        check_instrument(registry, &format!("{path}.instrument"), &channel.instrument)?;
+        check_instrument(
+            registry,
+            snapshot,
+            &format!("{path}.instrument"),
+            &channel.instrument,
+        )?;
         let plugin = registry
             .lookup_instance(
                 &channel.instrument.plugin_id,

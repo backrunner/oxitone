@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 use oxitone_core::{wire::ParameterSpec, OxitoneError};
-use oxitone_dsp::gain_pan::{equal_power_gains, OnePoleSmoother};
+use oxitone_dsp::gain_pan::{stereo_balance_gains, OnePoleSmoother};
 use oxitone_graph::abi::{NoteEvent, PluginInstance, ProcessContext};
 use oxitone_graph::execution::{Execution, ProcessPosition};
 use oxitone_mixer::DelayLine;
@@ -29,7 +29,7 @@ pub struct ChannelNode {
     /// Third-party instrument initial values (built-ins receive their
     /// config at creation via `create_builtin_instance`).
     pub instrument_initial: Vec<(usize, f64)>,
-    pub(crate) slicer_tempo: Option<crate::slicer_tempo::SlicerTempo>,
+    pub(crate) slicer_tempo: Option<crate::build::slicer_tempo::SlicerTempo>,
     pub inserts: Vec<InsertNode>,
     pub level: OnePoleSmoother,
     pub pan: OnePoleSmoother,
@@ -204,9 +204,9 @@ impl ChannelNode {
             }
         }
 
-        // Fader: smoothed level, smoothed equal-power pan, mute/solo gate.
+        // Fader: smoothed level, smoothed unity-center stereo balance, mute/solo gate.
         if self.level.is_settled() && self.pan.is_settled() {
-            let (gl, gr) = equal_power_gains(self.pan.value());
+            let (gl, gr) = stereo_balance_gains(self.pan.value());
             let gain = if audible { self.level.value() } else { 0.0 };
             let gain_l = gain * gl;
             let gain_r = gain * gr;
@@ -232,7 +232,7 @@ impl ChannelNode {
         } else {
             for n in 0..frames {
                 let level = self.level.next_sample();
-                let (gain_l, gain_r) = equal_power_gains(self.pan.next_sample());
+                let (gain_l, gain_r) = stereo_balance_gains(self.pan.next_sample());
                 let gain = if audible { level } else { 0.0 };
                 let gl = gain * gain_l;
                 let gr = gain * gain_r;

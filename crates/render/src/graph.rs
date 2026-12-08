@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-use oxitone_dsp::gain_pan::equal_power_gains;
+use oxitone_dsp::gain_pan::stereo_balance_gains;
 use oxitone_graph::abi::PluginInstance;
 use oxitone_graph::compile::{binding_value_at, RenderPlan};
 use oxitone_mixer::{IndexedChannelInput, MixerEngine};
@@ -33,6 +33,8 @@ pub struct MixerBeatParam {
 }
 
 mod channels;
+pub(crate) mod observe;
+use observe::Observer;
 mod initialize;
 mod position;
 /// Compiled, playable/renderable graph. `process_block` is RT-safe: every
@@ -102,6 +104,11 @@ impl RenderGraph {
         &mut self.transport
     }
 
+    /// Monotonic generation identifying this compiled graph instance.
+    pub fn generation(&self) -> u64 {
+        self.controls.generation()
+    }
+
     /// PDC + channel-alignment + master-limiter latency, in frames.
     pub fn graph_latency_frames(&self) -> u64 {
         self.graph_latency
@@ -140,7 +147,7 @@ impl RenderGraph {
             })
             .map(|channel| channel.mixer_channel_id.clone())
             .collect();
-        buses.sort();
+        oxitone_core::sort::stable_sort(&mut buses);
         buses.dedup();
         buses
     }
@@ -158,9 +165,13 @@ impl RenderGraph {
             loop_iteration: 0,
         };
         for channel in &mut self.channels {
-            channel.instrument.reset();
+            channel
+                .instrument
+                .reset_with_reason(oxitone_graph::ResetReason::Seek);
             for insert in &mut channel.inserts {
-                insert.instance.reset();
+                insert
+                    .instance
+                    .reset_with_reason(oxitone_graph::ResetReason::Seek);
                 insert.dry_delay.reset();
             }
             channel.comp.reset();

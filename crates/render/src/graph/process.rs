@@ -15,7 +15,7 @@ impl RenderGraph {
             self.faulted = true;
             return;
         }
-        let _ = self.process_with::<Realtime>(out_l, out_r);
+        let _ = self.process_with::<Realtime>(out_l, out_r, &mut ());
     }
 
     /// Background/offline entry point. External processing may wait; never call from a callback.
@@ -24,7 +24,7 @@ impl RenderGraph {
         out_l: &mut [f32],
         out_r: &mut [f32],
     ) -> Result<(), OxitoneError> {
-        let result = self.process_with::<Isolated>(out_l, out_r);
+        let result = self.process_with::<Isolated>(out_l, out_r, &mut ());
         if result.is_err() {
             out_l.fill(0.0);
             out_r.fill(0.0);
@@ -46,7 +46,16 @@ impl RenderGraph {
         out_l: &mut [f32],
         out_r: &mut [f32],
     ) -> Result<(), OxitoneError> {
-        let result = self.process_with::<Offline>(out_l, out_r);
+        self.process_observed_block(out_l, out_r, &mut ())
+    }
+
+    pub(crate) fn process_observed_block(
+        &mut self,
+        out_l: &mut [f32],
+        out_r: &mut [f32],
+        observer: &mut impl Observer,
+    ) -> Result<(), OxitoneError> {
+        let result = self.process_with::<Offline>(out_l, out_r, observer);
         if result.is_err() {
             out_l.fill(0.0);
             out_r.fill(0.0);
@@ -62,6 +71,7 @@ impl RenderGraph {
         &mut self,
         out_l: &mut [f32],
         out_r: &mut [f32],
+        observer: &mut impl Observer,
     ) -> Result<(), OxitoneError> {
         let frames = out_l.len().min(out_r.len()).min(self.block_size);
         out_l.fill(0.0);
@@ -116,12 +126,19 @@ impl RenderGraph {
                     }
                 }
             }
+            observer.offset(offset);
             self.process_segment::<E>(
                 &mut out_l[offset..offset + count],
                 &mut out_r[offset..offset + count],
                 offset == 0,
+                observer,
             )?;
             self.mixer.capture_stem_segment(offset, count);
+            observer.output(
+                self,
+                &out_l[offset..offset + count],
+                &out_r[offset..offset + count],
+            );
             self.metro_block_l[offset..offset + count].copy_from_slice(&self.metro_l[..count]);
             self.metro_block_r[offset..offset + count].copy_from_slice(&self.metro_r[..count]);
             if self.transport.cursor < cur + count as u64 {

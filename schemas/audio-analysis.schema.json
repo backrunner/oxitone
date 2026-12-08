@@ -1,0 +1,2821 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "formatVersion": {
+      "type": "number",
+      "const": 1
+    },
+    "catalog": {
+      "type": "object",
+      "properties": {
+        "formatVersion": {
+          "type": "number",
+          "const": 1
+        },
+        "clock": {
+          "type": "string"
+        },
+        "eventSource": {
+          "type": "string"
+        },
+        "markers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "beat": {
+                "type": "object",
+                "properties": {
+                  "numerator": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "denominator": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4294967295
+                  }
+                },
+                "required": [
+                  "numerator",
+                  "denominator"
+                ],
+                "additionalProperties": false
+              },
+              "frame": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,19})$"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "beat",
+              "frame"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "authoredTempoMap": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "startBeat": {
+                "type": "object",
+                "properties": {
+                  "numerator": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "denominator": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4294967295
+                  }
+                },
+                "required": [
+                  "numerator",
+                  "denominator"
+                ],
+                "additionalProperties": false
+              },
+              "bpm": {
+                "type": "number",
+                "minimum": 20,
+                "maximum": 999
+              },
+              "curve": {
+                "type": "string",
+                "enum": [
+                  "step",
+                  "linear",
+                  "exponential"
+                ]
+              }
+            },
+            "required": [
+              "startBeat",
+              "bpm"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "timeSignatureMap": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "startBar": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "numerator": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "denominator": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "startBar",
+              "numerator",
+              "denominator"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "channelIds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z0-9_-]+$"
+                }
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "mute": {
+                "type": "boolean"
+              },
+              "tempo": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "channelIds",
+              "enabled",
+              "mute",
+              "tempo"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "channels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "instrument": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "instanceId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9_-]+$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "parameters": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "number"
+                }
+              },
+              "resources": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "level": {
+                "type": "number"
+              },
+              "pan": {
+                "type": "number"
+              },
+              "mute": {
+                "type": "boolean"
+              },
+              "mixerChannelId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "trackIds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z0-9_-]+$"
+                }
+              },
+              "outputRoutes": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "pattern": "^[A-Za-z0-9_-]+$"
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "midiRoutes": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "pattern": "^[A-Za-z0-9_-]+$"
+                    },
+                    "additionalProperties": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "inserts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "instanceId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "pattern": "^[A-Za-z0-9_-]+$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "pluginId": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "bypass": {
+                      "type": "boolean"
+                    },
+                    "mix": {
+                      "type": "number"
+                    },
+                    "parameters": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  "required": [
+                    "instanceId",
+                    "pluginId",
+                    "version",
+                    "bypass",
+                    "mix",
+                    "parameters"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "instrument",
+              "version",
+              "instanceId",
+              "parameters",
+              "resources",
+              "level",
+              "pan",
+              "mute",
+              "mixerChannelId",
+              "trackIds",
+              "outputRoutes",
+              "midiRoutes",
+              "inserts"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "buses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "level": {
+                "type": "number"
+              },
+              "balance": {
+                "type": "number"
+              },
+              "mute": {
+                "type": "boolean"
+              },
+              "masterSendRatio": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "sends": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "destinationId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "pattern": "^[A-Za-z0-9_-]+$"
+                    },
+                    "ratio": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "preFader": {
+                      "type": "boolean"
+                    },
+                    "sidechain": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "destinationId",
+                    "ratio"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "insertRoutes": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "pattern": "^[A-Za-z0-9_-]+$"
+                    },
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "inputs": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "pattern": "^(?:[1-9]|1[0-5])$"
+                          },
+                          "additionalProperties": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128,
+                            "pattern": "^[A-Za-z0-9_-]+$"
+                          }
+                        },
+                        "outputs": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "pattern": "^(?:[1-9]|1[0-5])$"
+                          },
+                          "additionalProperties": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128,
+                            "pattern": "^[A-Za-z0-9_-]+$"
+                          }
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "inserts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "instanceId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "pattern": "^[A-Za-z0-9_-]+$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "pluginId": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "bypass": {
+                      "type": "boolean"
+                    },
+                    "mix": {
+                      "type": "number"
+                    },
+                    "parameters": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  "required": [
+                    "instanceId",
+                    "pluginId",
+                    "version",
+                    "bypass",
+                    "mix",
+                    "parameters"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "level",
+              "balance",
+              "mute",
+              "masterSendRatio",
+              "sends",
+              "insertRoutes",
+              "inserts"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "sampleClips": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "trackId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "sampleId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "startFrame": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,19})$"
+              },
+              "endFrame": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,19})$"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "tempoSync": {
+                "type": "string",
+                "enum": [
+                  "off",
+                  "stretch",
+                  "repitch"
+                ]
+              },
+              "loop": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "startBeat": {
+                        "type": "object",
+                        "properties": {
+                          "numerator": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "denominator": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 4294967295
+                          }
+                        },
+                        "required": [
+                          "numerator",
+                          "denominator"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "lengthBeats": {
+                        "type": "object",
+                        "properties": {
+                          "numerator": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "denominator": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 4294967295
+                          }
+                        },
+                        "required": [
+                          "numerator",
+                          "denominator"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "count": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "lastBeat": {
+                        "type": "object",
+                        "properties": {
+                          "numerator": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "denominator": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 4294967295
+                          }
+                        },
+                        "required": [
+                          "numerator",
+                          "denominator"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "lengthBeats"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "rate": {
+                "type": "number"
+              },
+              "gain": {
+                "type": "number"
+              },
+              "pan": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "id",
+              "trackId",
+              "sampleId",
+              "startFrame",
+              "endFrame",
+              "enabled",
+              "tempoSync",
+              "loop",
+              "rate",
+              "gain",
+              "pan"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "samples": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "frames": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,19})$"
+              },
+              "sampleRate": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "channels": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "const": 1
+                  },
+                  {
+                    "type": "number",
+                    "const": 2
+                  }
+                ]
+              },
+              "edits": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "startFrame": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9]\\d{0,19})$"
+                      },
+                      "endFrame": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9]\\d{0,19})$"
+                      },
+                      "level": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 2
+                      },
+                      "tone": {
+                        "type": "number",
+                        "minimum": -1,
+                        "maximum": 1
+                      },
+                      "removeDc": {
+                        "type": "boolean"
+                      },
+                      "declip": {
+                        "type": "boolean"
+                      },
+                      "normalize": {
+                        "type": "object",
+                        "properties": {
+                          "peakDb": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "peakDb"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "fadeIn": {
+                        "type": "object",
+                        "properties": {
+                          "lengthFrames": {
+                            "type": "string",
+                            "pattern": "^(0|[1-9]\\d{0,19})$"
+                          },
+                          "curve": {
+                            "type": "string",
+                            "enum": [
+                              "linear",
+                              "equalPower",
+                              "exponential"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "lengthFrames"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "fadeOut": {
+                        "type": "object",
+                        "properties": {
+                          "lengthFrames": {
+                            "type": "string",
+                            "pattern": "^(0|[1-9]\\d{0,19})$"
+                          },
+                          "curve": {
+                            "type": "string",
+                            "enum": [
+                              "linear",
+                              "equalPower",
+                              "exponential"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "lengthFrames"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "crossfade": {
+                        "type": "object",
+                        "properties": {
+                          "lengthFrames": {
+                            "type": "string",
+                            "pattern": "^(0|[1-9]\\d{0,19})$"
+                          },
+                          "curve": {
+                            "type": "string",
+                            "enum": [
+                              "linear",
+                              "equalPower",
+                              "exponential"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "lengthFrames"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "sha256",
+              "frames",
+              "sampleRate",
+              "channels",
+              "edits"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "automation": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "target": {
+                "type": "object",
+                "properties": {
+                  "entityId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9_-]+$"
+                  },
+                  "parameterId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "plugin",
+                      "effectHost"
+                    ]
+                  }
+                },
+                "required": [
+                  "entityId",
+                  "parameterId"
+                ],
+                "additionalProperties": false
+              },
+              "source": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "combine": {
+                "type": "string",
+                "enum": [
+                  "replace",
+                  "add",
+                  "multiply",
+                  "max"
+                ]
+              },
+              "priority": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              "playback": {
+                "type": "string",
+                "enum": [
+                  "global",
+                  "playlist"
+                ]
+              },
+              "loop": {
+                "type": "object",
+                "properties": {
+                  "startBeat": {
+                    "type": "object",
+                    "properties": {
+                      "numerator": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "denominator": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 4294967295
+                      }
+                    },
+                    "required": [
+                      "numerator",
+                      "denominator"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "lengthBeats": {
+                    "type": "object",
+                    "properties": {
+                      "numerator": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "denominator": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 4294967295
+                      }
+                    },
+                    "required": [
+                      "numerator",
+                      "denominator"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "lastBeat": {
+                    "type": "object",
+                    "properties": {
+                      "numerator": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "denominator": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 4294967295
+                      }
+                    },
+                    "required": [
+                      "numerator",
+                      "denominator"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "lengthBeats"
+                ],
+                "additionalProperties": false
+              },
+              "lastBeat": {
+                "type": "object",
+                "properties": {
+                  "numerator": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "denominator": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4294967295
+                  }
+                },
+                "required": [
+                  "numerator",
+                  "denominator"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "id",
+              "target",
+              "source"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "automationClips": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9_-]+$"
+                  },
+                  "laneId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9_-]+$"
+                  },
+                  "trackId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9_-]+$"
+                  },
+                  "startBeat": {
+                    "type": "object",
+                    "properties": {
+                      "numerator": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "denominator": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 4294967295
+                      }
+                    },
+                    "required": [
+                      "numerator",
+                      "denominator"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "durationBeats": {
+                    "type": "object",
+                    "properties": {
+                      "numerator": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "denominator": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 4294967295
+                      }
+                    },
+                    "required": [
+                      "numerator",
+                      "denominator"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "sourceOffsetBeats": {
+                    "type": "object",
+                    "properties": {
+                      "numerator": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "denominator": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 4294967295
+                      }
+                    },
+                    "required": [
+                      "numerator",
+                      "denominator"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "laneId",
+                  "trackId",
+                  "startBeat"
+                ],
+                "additionalProperties": false
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hostParameterEvents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "entityId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "parameterId": {
+                "type": "string"
+              },
+              "value": {
+                "type": "number"
+              },
+              "atFrame": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^(0|[1-9]\\d{0,19})$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "entityId",
+              "parameterId",
+              "value",
+              "atFrame"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "formatVersion",
+        "clock",
+        "eventSource",
+        "markers",
+        "authoredTempoMap",
+        "timeSignatureMap",
+        "tracks",
+        "channels",
+        "buses",
+        "sampleClips",
+        "samples",
+        "automation",
+        "automationClips",
+        "hostParameterEvents"
+      ],
+      "additionalProperties": false
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "frame": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,19})$"
+              },
+              "trackId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "channelId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "pitch": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 127
+              },
+              "velocity": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "noteOn",
+                  "noteOff"
+                ]
+              },
+              "scheduledFrameBeforeSwing": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,19})$"
+              }
+            },
+            "required": [
+              "frame",
+              "trackId",
+              "channelId",
+              "pitch",
+              "velocity",
+              "kind",
+              "scheduledFrameBeforeSwing"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "frame": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,19})$"
+              },
+              "trackId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "channelId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "pitch": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 127
+              },
+              "velocity": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "heldAtStart"
+              },
+              "onFrame": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,19})$"
+              }
+            },
+            "required": [
+              "frame",
+              "trackId",
+              "channelId",
+              "pitch",
+              "velocity",
+              "kind",
+              "onFrame"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "projectId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d{0,19})$"
+    },
+    "snapshotSha256": {
+      "type": "string",
+      "minLength": 64,
+      "maxLength": 64
+    },
+    "sampleRate": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "blockSize": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "startFrame": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d{0,19})$"
+    },
+    "endFrame": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d{0,19})$"
+    },
+    "contentEndFrame": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d{0,19})$"
+    },
+    "graphLatencyFrames": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d{0,19})$"
+    },
+    "selection": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "mix"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "audition"
+            },
+            "trackIds": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "trackIds"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "compareWithout"
+            },
+            "trackIds": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "trackIds"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "compareBypass"
+            },
+            "instanceId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          "required": [
+            "kind",
+            "instanceId"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "probe"
+            },
+            "channelId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "notes": {
+              "minItems": 1,
+              "maxItems": 128,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "pitch": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 127
+                  },
+                  "velocity": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 1
+                  }
+                },
+                "required": [
+                  "pitch",
+                  "velocity"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "channelId"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "baselineRepeat": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "identical": {
+              "type": "boolean"
+            },
+            "peakDifferenceDbfs": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "rmsDifferenceDbfs": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "identical",
+            "peakDifferenceDbfs",
+            "rmsDifferenceDbfs"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "noteOnCount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "regions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "bar": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "startFrame": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d{0,19})$"
+          },
+          "endFrame": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d{0,19})$"
+          },
+          "startBeat": {
+            "type": "object",
+            "properties": {
+              "numerator": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "denominator": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4294967295
+              }
+            },
+            "required": [
+              "numerator",
+              "denominator"
+            ],
+            "additionalProperties": false
+          },
+          "bpm": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "timeSignature": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            ],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "required": [
+          "bar",
+          "startFrame",
+          "endFrame",
+          "startBeat",
+          "bpm",
+          "timeSignature"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "signals": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "tap": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "stage": {
+                        "type": "string",
+                        "const": "master"
+                      }
+                    },
+                    "required": [
+                      "stage"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "stage": {
+                        "type": "string",
+                        "const": "instrument"
+                      },
+                      "channelId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      },
+                      "port": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "stage",
+                      "channelId"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "stage": {
+                        "type": "string",
+                        "const": "clip"
+                      },
+                      "clipId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      }
+                    },
+                    "required": [
+                      "stage",
+                      "clipId"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "stage": {
+                        "type": "string",
+                        "const": "postInserts"
+                      },
+                      "channelId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      }
+                    },
+                    "required": [
+                      "stage",
+                      "channelId"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "stage": {
+                        "type": "string",
+                        "const": "postFader"
+                      },
+                      "channelId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      }
+                    },
+                    "required": [
+                      "stage",
+                      "channelId"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "stage": {
+                        "type": "string",
+                        "const": "bus"
+                      },
+                      "busId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      }
+                    },
+                    "required": [
+                      "stage",
+                      "busId"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "stage": {
+                        "type": "string",
+                        "const": "masterSend"
+                      },
+                      "busId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      }
+                    },
+                    "required": [
+                      "stage",
+                      "busId"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "stage": {
+                    "type": "string",
+                    "enum": [
+                      "withoutTracks",
+                      "bypassed",
+                      "difference"
+                    ]
+                  }
+                },
+                "required": [
+                  "stage"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "signalIndex": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "latencyFrames": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d{0,19})$"
+          },
+          "digitalSilence": {
+            "type": "boolean"
+          },
+          "pcmSha256": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "rmsDbfs": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "peakDbfs": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "truePeakDbfs": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "integratedLufs": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "midRmsDbfs": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sideRmsDbfs": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "spectrum": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "audio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "regions": {
+            "minItems": 1,
+            "maxItems": 64,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rmsDbfs": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "peakDbfs": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "midRmsDbfs": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "sideRmsDbfs": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "rmsDbfs",
+                "peakDbfs",
+                "midRmsDbfs",
+                "sideRmsDbfs"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "columnRmsDbfs": {
+            "minItems": 1,
+            "maxItems": 512,
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "bandPeaksDbfs": {
+            "anyOf": [
+              {
+                "minItems": 6,
+                "maxItems": 6,
+                "type": "array",
+                "items": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "columnBandPeaksDbfs": {
+            "anyOf": [
+              {
+                "minItems": 1,
+                "maxItems": 512,
+                "type": "array",
+                "items": {
+                  "minItems": 6,
+                  "maxItems": 6,
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spectrogramDbfs": {
+            "anyOf": [
+              {
+                "minItems": 1,
+                "maxItems": 512,
+                "type": "array",
+                "items": {
+                  "minItems": 80,
+                  "maxItems": 80,
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "tap",
+          "name",
+          "signalIndex",
+          "latencyFrames",
+          "digitalSilence",
+          "pcmSha256",
+          "rmsDbfs",
+          "peakDbfs",
+          "truePeakDbfs",
+          "integratedLufs",
+          "midRmsDbfs",
+          "sideRmsDbfs",
+          "spectrum",
+          "audio",
+          "regions",
+          "columnRmsDbfs",
+          "bandPeaksDbfs",
+          "columnBandPeaksDbfs",
+          "spectrogramDbfs"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "format": {
+      "type": "string",
+      "const": "oxitone.audio-analysis"
+    },
+    "projectName": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "columnEdgesFrames": {
+      "minItems": 2,
+      "maxItems": 513,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(0|[1-9]\\d{0,19})$"
+      }
+    },
+    "spectrum": {
+      "type": "object",
+      "properties": {
+        "windows": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "crossoverHz": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "hopFrames": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "bands": {
+          "type": "number",
+          "const": 80
+        },
+        "frequencyScale": {
+          "type": "string",
+          "const": "log"
+        },
+        "rangeHz": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "displayDbfs": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "bandPeakBoundariesHz": {
+          "minItems": 5,
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "bandCentersHz": {
+          "minItems": 80,
+          "maxItems": 80,
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "matrixAxes": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "string",
+              "const": "timeColumn"
+            },
+            {
+              "type": "string",
+              "const": "frequencyBand"
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "resolutionDb": {
+          "type": "number",
+          "const": 0.1
+        },
+        "method": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "windows",
+        "crossoverHz",
+        "hopFrames",
+        "bands",
+        "frequencyScale",
+        "rangeHz",
+        "displayDbfs",
+        "bandPeakBoundariesHz",
+        "bandCentersHz",
+        "matrixAxes",
+        "resolutionDb",
+        "method"
+      ],
+      "additionalProperties": false
+    },
+    "trackActivity": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "trackId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "noteOnCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "columns": {
+            "minItems": 1,
+            "maxItems": 512,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            }
+          }
+        },
+        "required": [
+          "trackId",
+          "noteOnCount",
+          "columns"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "formatVersion",
+    "catalog",
+    "events",
+    "projectId",
+    "revision",
+    "snapshotSha256",
+    "sampleRate",
+    "blockSize",
+    "seed",
+    "startFrame",
+    "endFrame",
+    "contentEndFrame",
+    "graphLatencyFrames",
+    "selection",
+    "baselineRepeat",
+    "noteOnCount",
+    "regions",
+    "signals",
+    "format",
+    "projectName",
+    "columnEdgesFrames",
+    "spectrum",
+    "trackActivity"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "__schema0": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "constant"
+            },
+            "value": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "curve"
+            },
+            "interpolation": {
+              "type": "string",
+              "enum": [
+                "step",
+                "linear",
+                "smooth",
+                "exponential",
+                "bezier"
+              ]
+            },
+            "points": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "beat": {
+                    "type": "object",
+                    "properties": {
+                      "numerator": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "denominator": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 4294967295
+                      }
+                    },
+                    "required": [
+                      "numerator",
+                      "denominator"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "value": {
+                    "type": "number"
+                  },
+                  "curve": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "step",
+                              "linear",
+                              "smooth",
+                              "exponential"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "bezier"
+                          },
+                          "out": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "in": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "out",
+                          "in"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "beat",
+                  "value"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "interpolation",
+            "points"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "gate"
+            },
+            "periodBeats": {
+              "type": "object",
+              "properties": {
+                "numerator": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "denominator": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4294967295
+                }
+              },
+              "required": [
+                "numerator",
+                "denominator"
+              ],
+              "additionalProperties": false
+            },
+            "duty": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "phase": {
+              "type": "object",
+              "properties": {
+                "numerator": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "denominator": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4294967295
+                }
+              },
+              "required": [
+                "numerator",
+                "denominator"
+              ],
+              "additionalProperties": false
+            },
+            "on": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "off": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "required": [
+            "kind",
+            "periodBeats",
+            "duty"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "chance"
+                },
+                "probability": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "seed": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "smoothBeats": {
+                  "type": "object",
+                  "properties": {
+                    "numerator": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "denominator": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 4294967295
+                    }
+                  },
+                  "required": [
+                    "numerator",
+                    "denominator"
+                  ],
+                  "additionalProperties": false
+                },
+                "randomPhase": {
+                  "type": "string",
+                  "enum": [
+                    "absolute",
+                    "restart"
+                  ]
+                },
+                "rate": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "intervalBeats": {
+                  "not": {}
+                }
+              },
+              "required": [
+                "kind",
+                "probability",
+                "seed",
+                "rate"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "chance"
+                },
+                "probability": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "seed": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "smoothBeats": {
+                  "type": "object",
+                  "properties": {
+                    "numerator": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "denominator": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 4294967295
+                    }
+                  },
+                  "required": [
+                    "numerator",
+                    "denominator"
+                  ],
+                  "additionalProperties": false
+                },
+                "randomPhase": {
+                  "type": "string",
+                  "enum": [
+                    "absolute",
+                    "restart"
+                  ]
+                },
+                "rate": {
+                  "not": {}
+                },
+                "intervalBeats": {
+                  "type": "object",
+                  "properties": {
+                    "numerator": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "denominator": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 4294967295
+                    }
+                  },
+                  "required": [
+                    "numerator",
+                    "denominator"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "kind",
+                "probability",
+                "seed",
+                "intervalBeats"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "wave"
+            },
+            "wave": {
+              "type": "string",
+              "enum": [
+                "sine",
+                "cos",
+                "triangle",
+                "saw",
+                "ramp",
+                "square"
+              ]
+            },
+            "periodBeats": {
+              "type": "object",
+              "properties": {
+                "numerator": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "denominator": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4294967295
+                }
+              },
+              "required": [
+                "numerator",
+                "denominator"
+              ],
+              "additionalProperties": false
+            },
+            "phase": {
+              "type": "object",
+              "properties": {
+                "numerator": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "denominator": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4294967295
+                }
+              },
+              "required": [
+                "numerator",
+                "denominator"
+              ],
+              "additionalProperties": false
+            },
+            "min": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "max": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "pulseWidth": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "required": [
+            "kind",
+            "wave",
+            "periodBeats"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "replaceRange"
+            },
+            "base": {
+              "$ref": "#/$defs/__schema0"
+            },
+            "replacement": {
+              "$ref": "#/$defs/__schema0"
+            },
+            "startBeat": {
+              "type": "object",
+              "properties": {
+                "numerator": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "denominator": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4294967295
+                }
+              },
+              "required": [
+                "numerator",
+                "denominator"
+              ],
+              "additionalProperties": false
+            },
+            "endBeat": {
+              "type": "object",
+              "properties": {
+                "numerator": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "denominator": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4294967295
+                }
+              },
+              "required": [
+                "numerator",
+                "denominator"
+              ],
+              "additionalProperties": false
+            },
+            "fadeBeats": {
+              "type": "object",
+              "properties": {
+                "numerator": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "denominator": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4294967295
+                }
+              },
+              "required": [
+                "numerator",
+                "denominator"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "kind",
+            "base",
+            "replacement",
+            "startBeat",
+            "endBeat"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "map"
+            },
+            "input": {
+              "$ref": "#/$defs/__schema0"
+            },
+            "min": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "max": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "required": [
+            "kind",
+            "input",
+            "min",
+            "max"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "unary"
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "clamp",
+                "invert",
+                "quantize",
+                "scale",
+                "offset"
+              ]
+            },
+            "input": {
+              "$ref": "#/$defs/__schema0"
+            },
+            "steps": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 9007199254740991
+            },
+            "amount": {
+              "type": "number"
+            },
+            "min": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "max": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "required": [
+            "kind",
+            "op",
+            "input"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "binary"
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "mix",
+                "add",
+                "multiply",
+                "min",
+                "max"
+              ]
+            },
+            "left": {
+              "$ref": "#/$defs/__schema0"
+            },
+            "right": {
+              "$ref": "#/$defs/__schema0"
+            },
+            "amount": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "required": [
+            "kind",
+            "op",
+            "left",
+            "right"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

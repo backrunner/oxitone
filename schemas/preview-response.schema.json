@@ -2788,6 +2788,1335 @@
                               "index"
                             ],
                             "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "pluginParameters"
+                              },
+                              "owner": {
+                                "type": "string",
+                                "enum": [
+                                  "channel",
+                                  "bus"
+                                ]
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "slot": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "parameters": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 256
+                                },
+                                "additionalProperties": {
+                                  "type": "number"
+                                }
+                              },
+                              "replaceParameters": {
+                                "type": "boolean"
+                              },
+                              "host": {
+                                "type": "object",
+                                "properties": {
+                                  "mix": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  },
+                                  "bypass": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "additionalProperties": false
+                              },
+                              "state": {}
+                            },
+                            "required": [
+                              "kind",
+                              "owner",
+                              "index"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "patternNotes"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "clip": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "operations": {
+                                "maxItems": 100000,
+                                "type": "array",
+                                "items": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "select": {
+                                          "$ref": "#/$defs/__schema0"
+                                        },
+                                        "expect": {
+                                          "type": "object",
+                                          "properties": {
+                                            "pitch": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 127
+                                            },
+                                            "start": {
+                                              "type": "number",
+                                              "minimum": 0
+                                            },
+                                            "duration": {
+                                              "type": "number",
+                                              "exclusiveMinimum": 0
+                                            },
+                                            "velocity": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "offVelocity": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "chance": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "voice": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "tags": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          },
+                                          "additionalProperties": false
+                                        },
+                                        "set": {
+                                          "type": "object",
+                                          "properties": {
+                                            "pitch": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 127
+                                            },
+                                            "start": {
+                                              "type": "number",
+                                              "minimum": 0
+                                            },
+                                            "duration": {
+                                              "type": "number",
+                                              "exclusiveMinimum": 0
+                                            },
+                                            "velocity": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "offVelocity": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "chance": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "voice": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "tags": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          },
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "required": [
+                                        "select",
+                                        "set"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "select": {
+                                          "$ref": "#/$defs/__schema0"
+                                        },
+                                        "expect": {
+                                          "type": "object",
+                                          "properties": {
+                                            "pitch": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 127
+                                            },
+                                            "start": {
+                                              "type": "number",
+                                              "minimum": 0
+                                            },
+                                            "duration": {
+                                              "type": "number",
+                                              "exclusiveMinimum": 0
+                                            },
+                                            "velocity": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "offVelocity": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "chance": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "voice": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "tags": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          },
+                                          "additionalProperties": false
+                                        },
+                                        "shift": {
+                                          "type": "object",
+                                          "properties": {
+                                            "pitch": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "start": {
+                                              "type": "number"
+                                            },
+                                            "duration": {
+                                              "type": "number"
+                                            },
+                                            "velocity": {
+                                              "type": "number"
+                                            }
+                                          },
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "required": [
+                                        "select",
+                                        "shift"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "select": {
+                                          "$ref": "#/$defs/__schema0"
+                                        },
+                                        "expect": {
+                                          "type": "object",
+                                          "properties": {
+                                            "pitch": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 127
+                                            },
+                                            "start": {
+                                              "type": "number",
+                                              "minimum": 0
+                                            },
+                                            "duration": {
+                                              "type": "number",
+                                              "exclusiveMinimum": 0
+                                            },
+                                            "velocity": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "offVelocity": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "chance": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "voice": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "tags": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          },
+                                          "additionalProperties": false
+                                        },
+                                        "remove": {
+                                          "type": "boolean",
+                                          "const": true
+                                        }
+                                      },
+                                      "required": [
+                                        "select",
+                                        "remove"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "insert": {
+                                          "type": "object",
+                                          "properties": {
+                                            "pitch": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 127
+                                            },
+                                            "start": {
+                                              "type": "number",
+                                              "minimum": 0
+                                            },
+                                            "duration": {
+                                              "type": "number",
+                                              "exclusiveMinimum": 0
+                                            },
+                                            "velocity": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "offVelocity": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "chance": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "voice": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "tags": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "pitch",
+                                            "start",
+                                            "duration",
+                                            "velocity"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "required": [
+                                        "insert"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  ]
+                                }
+                              },
+                              "lengthBeats": {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index",
+                              "operations"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "patternLiteral"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "clip": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "lengthBeats": {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              "name": {
+                                "type": "string",
+                                "maxLength": 256
+                              },
+                              "notes": {
+                                "maxItems": 100000,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "pitch": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 127
+                                    },
+                                    "start": {
+                                      "type": "number",
+                                      "minimum": 0
+                                    },
+                                    "duration": {
+                                      "type": "number",
+                                      "exclusiveMinimum": 0
+                                    },
+                                    "velocity": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    "offVelocity": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    "chance": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    "voice": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "tags": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "pitch",
+                                    "start",
+                                    "duration",
+                                    "velocity"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index",
+                              "lengthBeats",
+                              "notes"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "automationRange"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "clip": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "edit": {
+                                "type": "object",
+                                "properties": {
+                                  "start": {
+                                    "type": "number",
+                                    "minimum": 0
+                                  },
+                                  "end": {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0
+                                  },
+                                  "fadeBeats": {
+                                    "type": "number",
+                                    "minimum": 0
+                                  },
+                                  "points": {
+                                    "minItems": 1,
+                                    "maxItems": 4096,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "beat": {
+                                          "type": "number",
+                                          "minimum": 0
+                                        },
+                                        "value": {
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        },
+                                        "curve": {
+                                          "anyOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "kind": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "step",
+                                                    "linear",
+                                                    "smooth",
+                                                    "exponential"
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "kind"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "kind": {
+                                                  "type": "string",
+                                                  "const": "bezier"
+                                                },
+                                                "out": {
+                                                  "type": "array",
+                                                  "prefixItems": [
+                                                    {
+                                                      "type": "number"
+                                                    },
+                                                    {
+                                                      "type": "number"
+                                                    }
+                                                  ],
+                                                  "items": false,
+                                                  "minItems": 2,
+                                                  "maxItems": 2
+                                                },
+                                                "in": {
+                                                  "type": "array",
+                                                  "prefixItems": [
+                                                    {
+                                                      "type": "number"
+                                                    },
+                                                    {
+                                                      "type": "number"
+                                                    }
+                                                  ],
+                                                  "items": false,
+                                                  "minItems": 2,
+                                                  "maxItems": 2
+                                                }
+                                              },
+                                              "required": [
+                                                "kind",
+                                                "out",
+                                                "in"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "beat",
+                                        "value"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "start",
+                                  "end",
+                                  "points"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index",
+                              "edit"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "createPattern"
+                              },
+                              "lengthBeats": {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "lengthBeats"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "createTrack"
+                              },
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              },
+                              "channels": {
+                                "maxItems": 256,
+                                "type": "array",
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "tempo": {
+                                "type": "number",
+                                "minimum": 20,
+                                "maximum": 999
+                              }
+                            },
+                            "required": [
+                              "kind"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "renameTrack"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "name": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "removeTrack"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "trackChannels"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "channels": {
+                                "maxItems": 256,
+                                "type": "array",
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index",
+                              "channels"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "trackTempo"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "bpm": {
+                                "anyOf": [
+                                  {
+                                    "type": "number",
+                                    "minimum": 20,
+                                    "maximum": 999
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index",
+                              "bpm"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "createChannel"
+                              },
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              },
+                              "mixerChannelIndex": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "instrument": {
+                                "type": "object",
+                                "properties": {
+                                  "pluginId": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "pluginVersion": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "parameters": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "resources": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "state": {}
+                                },
+                                "required": [
+                                  "pluginId",
+                                  "pluginVersion",
+                                  "parameters"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "kind"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "renameChannel"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "name": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "removeChannel"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "channelRoute"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "mixerChannelIndex": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "swing": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "createBus"
+                              },
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              }
+                            },
+                            "required": [
+                              "kind"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "renameBus"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "name": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "removeBus"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "busSend"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "destinationIndex": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "ratio": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 2
+                              },
+                              "preFader": {
+                                "type": "boolean"
+                              },
+                              "sidechain": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index",
+                              "destinationIndex",
+                              "ratio"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "removeBusSend"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "destinationIndex": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index",
+                              "destinationIndex"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "busMasterSend"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "ratio": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 2
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index",
+                              "ratio"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "tempoMap"
+                              },
+                              "segments": {
+                                "minItems": 1,
+                                "maxItems": 4096,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "startBeat": {
+                                      "type": "number",
+                                      "minimum": 0
+                                    },
+                                    "bpm": {
+                                      "type": "number",
+                                      "minimum": 20,
+                                      "maximum": 999
+                                    },
+                                    "curve": {
+                                      "type": "string",
+                                      "enum": [
+                                        "step",
+                                        "linear",
+                                        "exponential"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "startBeat",
+                                    "bpm"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "segments"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "timeSignatureMap"
+                              },
+                              "segments": {
+                                "minItems": 1,
+                                "maxItems": 4096,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "startBar": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "numerator": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "denominator": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "startBar",
+                                    "numerator",
+                                    "denominator"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "segments"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "markers"
+                              },
+                              "markers": {
+                                "maxItems": 4096,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "type": "string",
+                                      "maxLength": 256
+                                    },
+                                    "startBeat": {
+                                      "type": "number",
+                                      "minimum": 0
+                                    }
+                                  },
+                                  "required": [
+                                    "startBeat"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "markers"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "patternClip"
+                              },
+                              "clip": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "transpose": {
+                                "type": "integer",
+                                "minimum": -60,
+                                "maximum": 60
+                              },
+                              "velocityScale": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 2
+                              },
+                              "probability": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              },
+                              "sourceSeed": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 4294967295
+                              },
+                              "sourceOffsetBeats": {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              "loopCount": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "lastBeat": {
+                                "anyOf": [
+                                  {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "clip"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "sampleClip"
+                              },
+                              "clip": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "gain": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 4
+                              },
+                              "pan": {
+                                "type": "number",
+                                "minimum": -1,
+                                "maximum": 1
+                              },
+                              "rate": {
+                                "type": "number",
+                                "minimum": 0.125,
+                                "maximum": 8
+                              },
+                              "tempoSync": {
+                                "type": "string",
+                                "enum": [
+                                  "off",
+                                  "stretch",
+                                  "repitch"
+                                ]
+                              },
+                              "sourceOffsetBeats": {
+                                "type": "number",
+                                "minimum": 0
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "clip"
+                            ],
+                            "additionalProperties": false
                           }
                         ]
                       }
@@ -3106,6 +4435,26 @@
                                             ],
                                             "additionalProperties": false
                                           },
+                                          "sourceOffsetBeats": {
+                                            "type": "object",
+                                            "properties": {
+                                              "numerator": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 9007199254740991
+                                              },
+                                              "denominator": {
+                                                "type": "integer",
+                                                "minimum": 1,
+                                                "maximum": 4294967295
+                                              }
+                                            },
+                                            "required": [
+                                              "numerator",
+                                              "denominator"
+                                            ],
+                                            "additionalProperties": false
+                                          },
                                           "loopCount": {
                                             "type": "integer",
                                             "minimum": 1,
@@ -3146,6 +4495,11 @@
                                             "minimum": 0,
                                             "maximum": 1
                                           },
+                                          "sourceSeed": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 4294967295
+                                          },
                                           "enabled": {
                                             "type": "boolean"
                                           }
@@ -3179,6 +4533,26 @@
                                             "additionalProperties": false
                                           },
                                           "durationBeats": {
+                                            "type": "object",
+                                            "properties": {
+                                              "numerator": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 9007199254740991
+                                              },
+                                              "denominator": {
+                                                "type": "integer",
+                                                "minimum": 1,
+                                                "maximum": 4294967295
+                                              }
+                                            },
+                                            "required": [
+                                              "numerator",
+                                              "denominator"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          "sourceOffsetBeats": {
                                             "type": "object",
                                             "properties": {
                                               "numerator": {
@@ -3332,6 +4706,26 @@
                                             "additionalProperties": false
                                           },
                                           "durationBeats": {
+                                            "type": "object",
+                                            "properties": {
+                                              "numerator": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 9007199254740991
+                                              },
+                                              "denominator": {
+                                                "type": "integer",
+                                                "minimum": 1,
+                                                "maximum": 4294967295
+                                              }
+                                            },
+                                            "required": [
+                                              "numerator",
+                                              "denominator"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          "sourceOffsetBeats": {
                                             "type": "object",
                                             "properties": {
                                               "numerator": {
@@ -3668,6 +5062,89 @@
                                   "enabled"
                                 ],
                                 "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "action": {
+                                    "type": "string",
+                                    "const": "trimStart"
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "pattern",
+                                      "sample",
+                                      "automation"
+                                    ]
+                                  },
+                                  "resource": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "clip": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "startBeat": {
+                                    "type": "number",
+                                    "minimum": 0
+                                  },
+                                  "durationBeats": {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0
+                                  }
+                                },
+                                "required": [
+                                  "action",
+                                  "kind",
+                                  "resource",
+                                  "clip",
+                                  "startBeat",
+                                  "durationBeats"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "action": {
+                                    "type": "string",
+                                    "const": "split"
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "pattern",
+                                      "sample",
+                                      "automation"
+                                    ]
+                                  },
+                                  "resource": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "clip": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "beat": {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0
+                                  }
+                                },
+                                "required": [
+                                  "action",
+                                  "kind",
+                                  "resource",
+                                  "clip",
+                                  "beat"
+                                ],
+                                "additionalProperties": false
                               }
                             ]
                           },
@@ -3758,6 +5235,26 @@
                                                   ],
                                                   "additionalProperties": false
                                                 },
+                                                "sourceOffsetBeats": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "numerator": {
+                                                      "type": "integer",
+                                                      "minimum": 0,
+                                                      "maximum": 9007199254740991
+                                                    },
+                                                    "denominator": {
+                                                      "type": "integer",
+                                                      "minimum": 1,
+                                                      "maximum": 4294967295
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "numerator",
+                                                    "denominator"
+                                                  ],
+                                                  "additionalProperties": false
+                                                },
                                                 "loopCount": {
                                                   "type": "integer",
                                                   "minimum": 1,
@@ -3798,6 +5295,11 @@
                                                   "minimum": 0,
                                                   "maximum": 1
                                                 },
+                                                "sourceSeed": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 4294967295
+                                                },
                                                 "enabled": {
                                                   "type": "boolean"
                                                 }
@@ -3831,6 +5333,26 @@
                                                   "additionalProperties": false
                                                 },
                                                 "durationBeats": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "numerator": {
+                                                      "type": "integer",
+                                                      "minimum": 0,
+                                                      "maximum": 9007199254740991
+                                                    },
+                                                    "denominator": {
+                                                      "type": "integer",
+                                                      "minimum": 1,
+                                                      "maximum": 4294967295
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "numerator",
+                                                    "denominator"
+                                                  ],
+                                                  "additionalProperties": false
+                                                },
+                                                "sourceOffsetBeats": {
                                                   "type": "object",
                                                   "properties": {
                                                     "numerator": {
@@ -3984,6 +5506,26 @@
                                                   "additionalProperties": false
                                                 },
                                                 "durationBeats": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "numerator": {
+                                                      "type": "integer",
+                                                      "minimum": 0,
+                                                      "maximum": 9007199254740991
+                                                    },
+                                                    "denominator": {
+                                                      "type": "integer",
+                                                      "minimum": 1,
+                                                      "maximum": 4294967295
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "numerator",
+                                                    "denominator"
+                                                  ],
+                                                  "additionalProperties": false
+                                                },
+                                                "sourceOffsetBeats": {
                                                   "type": "object",
                                                   "properties": {
                                                     "numerator": {
@@ -4318,6 +5860,89 @@
                                         "resource",
                                         "clip",
                                         "enabled"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "action": {
+                                          "type": "string",
+                                          "const": "trimStart"
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "pattern",
+                                            "sample",
+                                            "automation"
+                                          ]
+                                        },
+                                        "resource": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "clip": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "startBeat": {
+                                          "type": "number",
+                                          "minimum": 0
+                                        },
+                                        "durationBeats": {
+                                          "type": "number",
+                                          "exclusiveMinimum": 0
+                                        }
+                                      },
+                                      "required": [
+                                        "action",
+                                        "kind",
+                                        "resource",
+                                        "clip",
+                                        "startBeat",
+                                        "durationBeats"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "action": {
+                                          "type": "string",
+                                          "const": "split"
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "pattern",
+                                            "sample",
+                                            "automation"
+                                          ]
+                                        },
+                                        "resource": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "clip": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "beat": {
+                                          "type": "number",
+                                          "exclusiveMinimum": 0
+                                        }
+                                      },
+                                      "required": [
+                                        "action",
+                                        "kind",
+                                        "resource",
+                                        "clip",
+                                        "beat"
                                       ],
                                       "additionalProperties": false
                                     }
@@ -5510,6 +7135,61 @@
                       "kind",
                       "fileName",
                       "text"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "renameFile"
+                      },
+                      "fileName": {
+                        "type": "string"
+                      },
+                      "nextFileName": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "fileName",
+                      "nextFileName"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "deleteFile"
+                      },
+                      "fileName": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "fileName"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "createDirectory"
+                      },
+                      "path": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "path"
                     ],
                     "additionalProperties": false
                   },
@@ -7284,6 +8964,1335 @@
                               "index"
                             ],
                             "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "pluginParameters"
+                              },
+                              "owner": {
+                                "type": "string",
+                                "enum": [
+                                  "channel",
+                                  "bus"
+                                ]
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "slot": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "parameters": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 256
+                                },
+                                "additionalProperties": {
+                                  "type": "number"
+                                }
+                              },
+                              "replaceParameters": {
+                                "type": "boolean"
+                              },
+                              "host": {
+                                "type": "object",
+                                "properties": {
+                                  "mix": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  },
+                                  "bypass": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "additionalProperties": false
+                              },
+                              "state": {}
+                            },
+                            "required": [
+                              "kind",
+                              "owner",
+                              "index"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "patternNotes"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "clip": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "operations": {
+                                "maxItems": 100000,
+                                "type": "array",
+                                "items": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "select": {
+                                          "$ref": "#/$defs/__schema0"
+                                        },
+                                        "expect": {
+                                          "type": "object",
+                                          "properties": {
+                                            "pitch": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 127
+                                            },
+                                            "start": {
+                                              "type": "number",
+                                              "minimum": 0
+                                            },
+                                            "duration": {
+                                              "type": "number",
+                                              "exclusiveMinimum": 0
+                                            },
+                                            "velocity": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "offVelocity": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "chance": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "voice": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "tags": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          },
+                                          "additionalProperties": false
+                                        },
+                                        "set": {
+                                          "type": "object",
+                                          "properties": {
+                                            "pitch": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 127
+                                            },
+                                            "start": {
+                                              "type": "number",
+                                              "minimum": 0
+                                            },
+                                            "duration": {
+                                              "type": "number",
+                                              "exclusiveMinimum": 0
+                                            },
+                                            "velocity": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "offVelocity": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "chance": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "voice": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "tags": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          },
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "required": [
+                                        "select",
+                                        "set"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "select": {
+                                          "$ref": "#/$defs/__schema0"
+                                        },
+                                        "expect": {
+                                          "type": "object",
+                                          "properties": {
+                                            "pitch": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 127
+                                            },
+                                            "start": {
+                                              "type": "number",
+                                              "minimum": 0
+                                            },
+                                            "duration": {
+                                              "type": "number",
+                                              "exclusiveMinimum": 0
+                                            },
+                                            "velocity": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "offVelocity": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "chance": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "voice": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "tags": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          },
+                                          "additionalProperties": false
+                                        },
+                                        "shift": {
+                                          "type": "object",
+                                          "properties": {
+                                            "pitch": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "start": {
+                                              "type": "number"
+                                            },
+                                            "duration": {
+                                              "type": "number"
+                                            },
+                                            "velocity": {
+                                              "type": "number"
+                                            }
+                                          },
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "required": [
+                                        "select",
+                                        "shift"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "select": {
+                                          "$ref": "#/$defs/__schema0"
+                                        },
+                                        "expect": {
+                                          "type": "object",
+                                          "properties": {
+                                            "pitch": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 127
+                                            },
+                                            "start": {
+                                              "type": "number",
+                                              "minimum": 0
+                                            },
+                                            "duration": {
+                                              "type": "number",
+                                              "exclusiveMinimum": 0
+                                            },
+                                            "velocity": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "offVelocity": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "chance": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "voice": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "tags": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          },
+                                          "additionalProperties": false
+                                        },
+                                        "remove": {
+                                          "type": "boolean",
+                                          "const": true
+                                        }
+                                      },
+                                      "required": [
+                                        "select",
+                                        "remove"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "insert": {
+                                          "type": "object",
+                                          "properties": {
+                                            "pitch": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 127
+                                            },
+                                            "start": {
+                                              "type": "number",
+                                              "minimum": 0
+                                            },
+                                            "duration": {
+                                              "type": "number",
+                                              "exclusiveMinimum": 0
+                                            },
+                                            "velocity": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "offVelocity": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "chance": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "voice": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "tags": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "pitch",
+                                            "start",
+                                            "duration",
+                                            "velocity"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "required": [
+                                        "insert"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  ]
+                                }
+                              },
+                              "lengthBeats": {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index",
+                              "operations"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "patternLiteral"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "clip": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "lengthBeats": {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              "name": {
+                                "type": "string",
+                                "maxLength": 256
+                              },
+                              "notes": {
+                                "maxItems": 100000,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "pitch": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 127
+                                    },
+                                    "start": {
+                                      "type": "number",
+                                      "minimum": 0
+                                    },
+                                    "duration": {
+                                      "type": "number",
+                                      "exclusiveMinimum": 0
+                                    },
+                                    "velocity": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    "offVelocity": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    "chance": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    "voice": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "tags": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "pitch",
+                                    "start",
+                                    "duration",
+                                    "velocity"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index",
+                              "lengthBeats",
+                              "notes"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "automationRange"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "clip": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "edit": {
+                                "type": "object",
+                                "properties": {
+                                  "start": {
+                                    "type": "number",
+                                    "minimum": 0
+                                  },
+                                  "end": {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0
+                                  },
+                                  "fadeBeats": {
+                                    "type": "number",
+                                    "minimum": 0
+                                  },
+                                  "points": {
+                                    "minItems": 1,
+                                    "maxItems": 4096,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "beat": {
+                                          "type": "number",
+                                          "minimum": 0
+                                        },
+                                        "value": {
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        },
+                                        "curve": {
+                                          "anyOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "kind": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "step",
+                                                    "linear",
+                                                    "smooth",
+                                                    "exponential"
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "kind"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "kind": {
+                                                  "type": "string",
+                                                  "const": "bezier"
+                                                },
+                                                "out": {
+                                                  "type": "array",
+                                                  "prefixItems": [
+                                                    {
+                                                      "type": "number"
+                                                    },
+                                                    {
+                                                      "type": "number"
+                                                    }
+                                                  ],
+                                                  "items": false,
+                                                  "minItems": 2,
+                                                  "maxItems": 2
+                                                },
+                                                "in": {
+                                                  "type": "array",
+                                                  "prefixItems": [
+                                                    {
+                                                      "type": "number"
+                                                    },
+                                                    {
+                                                      "type": "number"
+                                                    }
+                                                  ],
+                                                  "items": false,
+                                                  "minItems": 2,
+                                                  "maxItems": 2
+                                                }
+                                              },
+                                              "required": [
+                                                "kind",
+                                                "out",
+                                                "in"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "beat",
+                                        "value"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "start",
+                                  "end",
+                                  "points"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index",
+                              "edit"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "createPattern"
+                              },
+                              "lengthBeats": {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "lengthBeats"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "createTrack"
+                              },
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              },
+                              "channels": {
+                                "maxItems": 256,
+                                "type": "array",
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "tempo": {
+                                "type": "number",
+                                "minimum": 20,
+                                "maximum": 999
+                              }
+                            },
+                            "required": [
+                              "kind"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "renameTrack"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "name": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "removeTrack"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "trackChannels"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "channels": {
+                                "maxItems": 256,
+                                "type": "array",
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index",
+                              "channels"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "trackTempo"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "bpm": {
+                                "anyOf": [
+                                  {
+                                    "type": "number",
+                                    "minimum": 20,
+                                    "maximum": 999
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index",
+                              "bpm"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "createChannel"
+                              },
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              },
+                              "mixerChannelIndex": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "instrument": {
+                                "type": "object",
+                                "properties": {
+                                  "pluginId": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "pluginVersion": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "parameters": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "resources": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "state": {}
+                                },
+                                "required": [
+                                  "pluginId",
+                                  "pluginVersion",
+                                  "parameters"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "kind"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "renameChannel"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "name": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "removeChannel"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "channelRoute"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "mixerChannelIndex": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "swing": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "createBus"
+                              },
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              }
+                            },
+                            "required": [
+                              "kind"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "renameBus"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "name": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "removeBus"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "busSend"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "destinationIndex": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "ratio": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 2
+                              },
+                              "preFader": {
+                                "type": "boolean"
+                              },
+                              "sidechain": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index",
+                              "destinationIndex",
+                              "ratio"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "removeBusSend"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "destinationIndex": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index",
+                              "destinationIndex"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "busMasterSend"
+                              },
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "ratio": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 2
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "index",
+                              "ratio"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "tempoMap"
+                              },
+                              "segments": {
+                                "minItems": 1,
+                                "maxItems": 4096,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "startBeat": {
+                                      "type": "number",
+                                      "minimum": 0
+                                    },
+                                    "bpm": {
+                                      "type": "number",
+                                      "minimum": 20,
+                                      "maximum": 999
+                                    },
+                                    "curve": {
+                                      "type": "string",
+                                      "enum": [
+                                        "step",
+                                        "linear",
+                                        "exponential"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "startBeat",
+                                    "bpm"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "segments"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "timeSignatureMap"
+                              },
+                              "segments": {
+                                "minItems": 1,
+                                "maxItems": 4096,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "startBar": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "numerator": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "denominator": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "startBar",
+                                    "numerator",
+                                    "denominator"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "segments"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "markers"
+                              },
+                              "markers": {
+                                "maxItems": 4096,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "type": "string",
+                                      "maxLength": 256
+                                    },
+                                    "startBeat": {
+                                      "type": "number",
+                                      "minimum": 0
+                                    }
+                                  },
+                                  "required": [
+                                    "startBeat"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "markers"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "patternClip"
+                              },
+                              "clip": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "transpose": {
+                                "type": "integer",
+                                "minimum": -60,
+                                "maximum": 60
+                              },
+                              "velocityScale": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 2
+                              },
+                              "probability": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              },
+                              "sourceSeed": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 4294967295
+                              },
+                              "sourceOffsetBeats": {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              "loopCount": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "lastBeat": {
+                                "anyOf": [
+                                  {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "clip"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "sampleClip"
+                              },
+                              "clip": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "gain": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 4
+                              },
+                              "pan": {
+                                "type": "number",
+                                "minimum": -1,
+                                "maximum": 1
+                              },
+                              "rate": {
+                                "type": "number",
+                                "minimum": 0.125,
+                                "maximum": 8
+                              },
+                              "tempoSync": {
+                                "type": "string",
+                                "enum": [
+                                  "off",
+                                  "stretch",
+                                  "repitch"
+                                ]
+                              },
+                              "sourceOffsetBeats": {
+                                "type": "number",
+                                "minimum": 0
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "clip"
+                            ],
+                            "additionalProperties": false
                           }
                         ]
                       }
@@ -7602,6 +10611,26 @@
                                             ],
                                             "additionalProperties": false
                                           },
+                                          "sourceOffsetBeats": {
+                                            "type": "object",
+                                            "properties": {
+                                              "numerator": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 9007199254740991
+                                              },
+                                              "denominator": {
+                                                "type": "integer",
+                                                "minimum": 1,
+                                                "maximum": 4294967295
+                                              }
+                                            },
+                                            "required": [
+                                              "numerator",
+                                              "denominator"
+                                            ],
+                                            "additionalProperties": false
+                                          },
                                           "loopCount": {
                                             "type": "integer",
                                             "minimum": 1,
@@ -7642,6 +10671,11 @@
                                             "minimum": 0,
                                             "maximum": 1
                                           },
+                                          "sourceSeed": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 4294967295
+                                          },
                                           "enabled": {
                                             "type": "boolean"
                                           }
@@ -7675,6 +10709,26 @@
                                             "additionalProperties": false
                                           },
                                           "durationBeats": {
+                                            "type": "object",
+                                            "properties": {
+                                              "numerator": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 9007199254740991
+                                              },
+                                              "denominator": {
+                                                "type": "integer",
+                                                "minimum": 1,
+                                                "maximum": 4294967295
+                                              }
+                                            },
+                                            "required": [
+                                              "numerator",
+                                              "denominator"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          "sourceOffsetBeats": {
                                             "type": "object",
                                             "properties": {
                                               "numerator": {
@@ -7828,6 +10882,26 @@
                                             "additionalProperties": false
                                           },
                                           "durationBeats": {
+                                            "type": "object",
+                                            "properties": {
+                                              "numerator": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 9007199254740991
+                                              },
+                                              "denominator": {
+                                                "type": "integer",
+                                                "minimum": 1,
+                                                "maximum": 4294967295
+                                              }
+                                            },
+                                            "required": [
+                                              "numerator",
+                                              "denominator"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          "sourceOffsetBeats": {
                                             "type": "object",
                                             "properties": {
                                               "numerator": {
@@ -8164,6 +11238,89 @@
                                   "enabled"
                                 ],
                                 "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "action": {
+                                    "type": "string",
+                                    "const": "trimStart"
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "pattern",
+                                      "sample",
+                                      "automation"
+                                    ]
+                                  },
+                                  "resource": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "clip": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "startBeat": {
+                                    "type": "number",
+                                    "minimum": 0
+                                  },
+                                  "durationBeats": {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0
+                                  }
+                                },
+                                "required": [
+                                  "action",
+                                  "kind",
+                                  "resource",
+                                  "clip",
+                                  "startBeat",
+                                  "durationBeats"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "action": {
+                                    "type": "string",
+                                    "const": "split"
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "pattern",
+                                      "sample",
+                                      "automation"
+                                    ]
+                                  },
+                                  "resource": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "clip": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "beat": {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0
+                                  }
+                                },
+                                "required": [
+                                  "action",
+                                  "kind",
+                                  "resource",
+                                  "clip",
+                                  "beat"
+                                ],
+                                "additionalProperties": false
                               }
                             ]
                           },
@@ -8254,6 +11411,26 @@
                                                   ],
                                                   "additionalProperties": false
                                                 },
+                                                "sourceOffsetBeats": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "numerator": {
+                                                      "type": "integer",
+                                                      "minimum": 0,
+                                                      "maximum": 9007199254740991
+                                                    },
+                                                    "denominator": {
+                                                      "type": "integer",
+                                                      "minimum": 1,
+                                                      "maximum": 4294967295
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "numerator",
+                                                    "denominator"
+                                                  ],
+                                                  "additionalProperties": false
+                                                },
                                                 "loopCount": {
                                                   "type": "integer",
                                                   "minimum": 1,
@@ -8294,6 +11471,11 @@
                                                   "minimum": 0,
                                                   "maximum": 1
                                                 },
+                                                "sourceSeed": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 4294967295
+                                                },
                                                 "enabled": {
                                                   "type": "boolean"
                                                 }
@@ -8327,6 +11509,26 @@
                                                   "additionalProperties": false
                                                 },
                                                 "durationBeats": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "numerator": {
+                                                      "type": "integer",
+                                                      "minimum": 0,
+                                                      "maximum": 9007199254740991
+                                                    },
+                                                    "denominator": {
+                                                      "type": "integer",
+                                                      "minimum": 1,
+                                                      "maximum": 4294967295
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "numerator",
+                                                    "denominator"
+                                                  ],
+                                                  "additionalProperties": false
+                                                },
+                                                "sourceOffsetBeats": {
                                                   "type": "object",
                                                   "properties": {
                                                     "numerator": {
@@ -8480,6 +11682,26 @@
                                                   "additionalProperties": false
                                                 },
                                                 "durationBeats": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "numerator": {
+                                                      "type": "integer",
+                                                      "minimum": 0,
+                                                      "maximum": 9007199254740991
+                                                    },
+                                                    "denominator": {
+                                                      "type": "integer",
+                                                      "minimum": 1,
+                                                      "maximum": 4294967295
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "numerator",
+                                                    "denominator"
+                                                  ],
+                                                  "additionalProperties": false
+                                                },
+                                                "sourceOffsetBeats": {
                                                   "type": "object",
                                                   "properties": {
                                                     "numerator": {
@@ -8814,6 +12036,89 @@
                                         "resource",
                                         "clip",
                                         "enabled"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "action": {
+                                          "type": "string",
+                                          "const": "trimStart"
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "pattern",
+                                            "sample",
+                                            "automation"
+                                          ]
+                                        },
+                                        "resource": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "clip": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "startBeat": {
+                                          "type": "number",
+                                          "minimum": 0
+                                        },
+                                        "durationBeats": {
+                                          "type": "number",
+                                          "exclusiveMinimum": 0
+                                        }
+                                      },
+                                      "required": [
+                                        "action",
+                                        "kind",
+                                        "resource",
+                                        "clip",
+                                        "startBeat",
+                                        "durationBeats"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "action": {
+                                          "type": "string",
+                                          "const": "split"
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "pattern",
+                                            "sample",
+                                            "automation"
+                                          ]
+                                        },
+                                        "resource": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "clip": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "beat": {
+                                          "type": "number",
+                                          "exclusiveMinimum": 0
+                                        }
+                                      },
+                                      "required": [
+                                        "action",
+                                        "kind",
+                                        "resource",
+                                        "clip",
+                                        "beat"
                                       ],
                                       "additionalProperties": false
                                     }
@@ -10006,6 +13311,61 @@
                       "kind",
                       "fileName",
                       "text"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "renameFile"
+                      },
+                      "fileName": {
+                        "type": "string"
+                      },
+                      "nextFileName": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "fileName",
+                      "nextFileName"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "deleteFile"
+                      },
+                      "fileName": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "fileName"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "createDirectory"
+                      },
+                      "path": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "path"
                     ],
                     "additionalProperties": false
                   },

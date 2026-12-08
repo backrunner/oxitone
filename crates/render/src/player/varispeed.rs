@@ -57,11 +57,6 @@ pub struct VarispeedStereo {
 }
 
 impl VarispeedStereo {
-    #[cfg(test)]
-    pub fn new(sample_rate: f64, max_block: usize) -> Self {
-        Self::with_quality(ResampleQuality::Sinc64, sample_rate, max_block)
-    }
-
     pub fn with_quality(quality: ResampleQuality, sample_rate: f64, max_block: usize) -> Self {
         let block = max_block.max(1);
         let l =

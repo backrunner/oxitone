@@ -33,6 +33,7 @@ fn descriptor(effect: bool) -> PluginDescriptor {
         output_layout: ChannelLayout::Stereo,
         parameters: vec![],
         capabilities: PluginCapabilities::default(),
+        resources: Vec::new(),
         state_schema: None,
         max_polyphony: None,
     }

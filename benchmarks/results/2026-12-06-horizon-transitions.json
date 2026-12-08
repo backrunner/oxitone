@@ -1,0 +1,321 @@
+{
+  "schema": "oxitone-song-production-v1",
+  "song": "After the Horizon",
+  "date": "2026-12-06",
+  "baseCommit": "db31f3dfbe2e8c0bc3e909f5a31d1edba8708623",
+  "machine": {
+    "cpu": "Apple M5 Max",
+    "arch": "arm64",
+    "os": "macOS 27.2.1",
+    "node": "v26.13.1",
+    "rustc": "1.100.0"
+  },
+  "method": "Both masters are 48 kHz stereo PCM24 exports of the full song with a three-second tail. Loudness, true peak, section levels, four-bar phrase levels, pre-drop gaps and beat-three contrast come from the song's own render report. Per-bar bus levels come from `oxitone inspect` on the bars named, read at each bus after its inserts and fader. Octave-band RMS is a Hann-windowed 8192-point FFT sum per band of the mid channel. The `before` master is the 150 BPM rework recorded in 2026-12-06-horizon-energetic.json. The balance was tuned from these measurements and from spectrograms. Nobody listened to either master for this record.",
+  "change": "The kit enters and leaves through a low-pass on kick, snare and fills, a fader on the hats, the drum group fader and a hall send. Four bars of receding half-time groove and a crash follow Drop I. The last chord of each drop is thrown into a new 3.8-second hall that also carries the piano, strings and pluck. The bridge piano holds its left hand for each chord and plays the melody legato, and the piano bus has a slow-attack compressor. Ducking depth follows the velocity of the hit. High shelves on the tops, snare, chord, lead and master EQs are lower.",
+  "before": {
+    "wavSha256": "5d7d8a68fea3e4964daa6d0f8cd91f0bb4e14d8864b250412587321f1562f981",
+    "tracks": 39,
+    "instrumentChannels": 39,
+    "mixerBuses": 22,
+    "notes": 3150,
+    "integratedLufs": -8.99,
+    "truePeakDbtp": -1.37,
+    "breakLandingDb": 9.68,
+    "phraseRmsDbfs": {
+      "bars37to40": -10.1,
+      "bars41to44": -19.7,
+      "bars45to48": -20.7,
+      "bars93to96": -10.0,
+      "bars97to100": -15.4,
+      "bars101to104": -20.4
+    },
+    "introBars5to8": {
+      "drumGroupRmsDbfs": [
+        -26.9,
+        -25.5,
+        -21.0,
+        -18.8
+      ],
+      "pianoBusRmsDbfs": [
+        -25.7,
+        -30.9,
+        -25.0,
+        -29.1
+      ]
+    },
+    "breakBars41to44": {
+      "masterRmsDbfs": [
+        -18.1,
+        -23.5,
+        -18.9,
+        -20.2
+      ],
+      "drumGroupRmsDbfs": [
+        -53.6,
+        -79.5,
+        null,
+        null
+      ],
+      "pianoBusRmsDbfs": [
+        -27.7,
+        -32.8,
+        -27.0,
+        -31.7
+      ],
+      "hallReturnRmsDbfs": [
+        -45.4,
+        -48.9,
+        -46.3,
+        -46.9
+      ]
+    },
+    "repriseBars97to100": {
+      "drumGroupRmsDbfs": [
+        -18.1,
+        -18.8,
+        -19.7,
+        -20.9
+      ],
+      "pianoBusRmsDbfs": [
+        -28.4,
+        -39.0,
+        -27.7,
+        -39.1
+      ]
+    },
+    "buildIBars9to12": {
+      "drumGroupRmsDbfs": [
+        -16.5,
+        -16.4,
+        -16.4,
+        -16.4
+      ],
+      "pianoBusRmsDbfs": [
+        -26.2,
+        -32.5,
+        -30.1,
+        -34.5
+      ],
+      "pluckBusRmsDbfs": [
+        -32.3,
+        -34.7,
+        -32.3,
+        -34.6
+      ]
+    },
+    "preDropLiftDb": [
+      23.6,
+      24.7
+    ],
+    "dropIMidOctaveRmsDbfs": {
+      "31.5": -24.1,
+      "63": -15.5,
+      "125": -18.9,
+      "250": -17.7,
+      "500": -20.9,
+      "1000": -21.2,
+      "2000": -21.0,
+      "4000": -22.0,
+      "8000": -21.9,
+      "16000": -25.8
+    }
+  },
+  "after": {
+    "wavSha256": "8a86fc320cc1f2f8328620a9d832ee30898ca9182602d7a4e67d02d8c477d92b",
+    "tracks": 39,
+    "instrumentChannels": 39,
+    "mixerBuses": 23,
+    "notes": 3166,
+    "registeredSamples": 127,
+    "midiBytes": 30862,
+    "integratedLufs": -9.28,
+    "truePeakDbtp": -1.49,
+    "samplePeakDbfs": -1.73,
+    "breakLandingDb": 7.22,
+    "sections": [
+      {
+        "name": "First light / Intro",
+        "bars": "1-8",
+        "rmsDbfs": -18.45,
+        "crestDb": 16.33,
+        "lowSideToMidDb": -25.85,
+        "stereoCorrelation": 0.85
+      },
+      {
+        "name": "Lift / Build I",
+        "bars": "9-24",
+        "rmsDbfs": -12.73,
+        "crestDb": 10.94,
+        "lowSideToMidDb": -31.6,
+        "stereoCorrelation": 0.87
+      },
+      {
+        "name": "Open sky / Drop I",
+        "bars": "25-40",
+        "rmsDbfs": -9.71,
+        "crestDb": 7.97,
+        "lowSideToMidDb": -34.42,
+        "stereoCorrelation": 0.91
+      },
+      {
+        "name": "Weightless / Break",
+        "bars": "41-56",
+        "rmsDbfs": -17.93,
+        "crestDb": 15.81,
+        "lowSideToMidDb": -20.86,
+        "stereoCorrelation": 0.74
+      },
+      {
+        "name": "Signal / Build II",
+        "bars": "57-72",
+        "rmsDbfs": -12.44,
+        "crestDb": 10.67,
+        "lowSideToMidDb": -32,
+        "stereoCorrelation": 0.86
+      },
+      {
+        "name": "Undertow / Drop II",
+        "bars": "73-80",
+        "rmsDbfs": -9.87,
+        "crestDb": 8.04,
+        "lowSideToMidDb": -33.41,
+        "stereoCorrelation": 0.91
+      },
+      {
+        "name": "Beyond / Final chorus",
+        "bars": "81-96",
+        "rmsDbfs": -9.7,
+        "crestDb": 7.97,
+        "lowSideToMidDb": -32.8,
+        "stereoCorrelation": 0.89
+      },
+      {
+        "name": "Afterglow / Reprise",
+        "bars": "97-104",
+        "rmsDbfs": -18.99,
+        "crestDb": 16.87,
+        "lowSideToMidDb": -27.13,
+        "stereoCorrelation": 0.81
+      },
+      {
+        "name": "Horizon / Outro",
+        "bars": "105-112",
+        "rmsDbfs": -24.92,
+        "crestDb": 19.33,
+        "lowSideToMidDb": -22.67,
+        "stereoCorrelation": 0.83
+      }
+    ],
+    "phraseRmsDbfs": {
+      "bars37to40": -10.0,
+      "bars41to44": -17.2,
+      "bars45to48": -20.4,
+      "bars93to96": -9.9,
+      "bars97to100": -17.2,
+      "bars101to104": -22.0
+    },
+    "introBars5to8": {
+      "drumGroupRmsDbfs": [
+        -30.4,
+        -28.8,
+        -24.6,
+        -21.8
+      ],
+      "pianoBusRmsDbfs": [
+        -25.2,
+        -28.8,
+        -25.6,
+        -27.3
+      ]
+    },
+    "breakBars41to44": {
+      "masterRmsDbfs": [
+        -15.1,
+        -17.8,
+        -17.7,
+        -19.1
+      ],
+      "drumGroupRmsDbfs": [
+        -21.1,
+        -24.0,
+        -29.4,
+        -33.5
+      ],
+      "pianoBusRmsDbfs": [
+        -27.3,
+        -29.9,
+        -26.9,
+        -29.8
+      ],
+      "longHallReturnRmsDbfs": [
+        -37.0,
+        -41.8,
+        -40.4,
+        -40.2
+      ]
+    },
+    "repriseBars97to100": {
+      "drumGroupRmsDbfs": [
+        -23.0,
+        -24.3,
+        -25.8,
+        -27.6
+      ],
+      "pianoBusRmsDbfs": [
+        -27.8,
+        -36.8,
+        -26.6,
+        -37.0
+      ]
+    },
+    "buildIBars9to12": {
+      "drumGroupRmsDbfs": [
+        -19.0,
+        -18.6,
+        -18.4,
+        -18.2
+      ],
+      "pianoBusRmsDbfs": [
+        -24.8,
+        -28.8,
+        -27.5,
+        -30.7
+      ],
+      "pluckBusRmsDbfs": [
+        -28.9,
+        -30.8,
+        -29.1,
+        -31.1
+      ]
+    },
+    "pianoBusBars41to48": {
+      "leftRmsDbfs": -28.9,
+      "rightRmsDbfs": -29.2,
+      "lowest100msWindowDbfs": -46
+    },
+    "preDropLiftDb": [
+      24.7,
+      26.7
+    ],
+    "snareMedianMidLiftDb": [
+      2.33,
+      2.54
+    ],
+    "dropIMidOctaveRmsDbfs": {
+      "31.5": -23.9,
+      "63": -15.4,
+      "125": -18.7,
+      "250": -17.4,
+      "500": -20.7,
+      "1000": -21.0,
+      "2000": -21.0,
+      "4000": -22.0,
+      "8000": -22.9,
+      "16000": -28.8
+    }
+  },
+  "notes": [
+    "Before this change the piano bus of bars 41 to 48 measured -28.9 dBFS left and -30.5 right, and its quietest 100 ms window was -58 dBFS.",
+    "The octave-band comparison is a relative measurement of the two masters. No reference recording was measured."
+  ]
+}

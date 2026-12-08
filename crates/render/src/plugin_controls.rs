@@ -146,6 +146,9 @@ impl ControlGraph {
     pub fn registry(&self) -> ControlRegistry {
         ControlRegistry(self.0.clone())
     }
+    pub fn generation(&self) -> u64 {
+        self.0.generation
+    }
     /// RT-safe publication marker only. No plugin or OS calls.
     pub fn activate(&self) {
         let _ = self

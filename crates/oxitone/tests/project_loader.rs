@@ -73,6 +73,7 @@ fn portable_project_loads_verifies_assets_and_renders() {
         track_id: "trk_a".into(),
         start_beat: Beat::ZERO,
         duration_beats: None,
+        source_offset_beats: None,
         gain: None,
         pan: None,
         rate: None,

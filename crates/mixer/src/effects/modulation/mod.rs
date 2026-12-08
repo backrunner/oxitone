@@ -1,0 +1,11 @@
+#[cfg(feature = "effects-full")]
+pub mod auto_pan;
+pub mod chorus;
+#[cfg(feature = "effects-full")]
+pub mod flanger;
+#[cfg(feature = "effects-full")]
+pub mod frequency_shifter;
+#[cfg(feature = "effects-full")]
+pub mod phaser;
+#[cfg(feature = "effects-full")]
+pub mod pitch_shifter;

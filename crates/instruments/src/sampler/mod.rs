@@ -7,6 +7,7 @@ mod instance;
 pub(crate) mod params;
 
 #[cfg(test)]
+#[path = "../../tests/unit/sampler/tests.rs"]
 mod tests;
 
 use std::sync::OnceLock;
@@ -27,7 +28,7 @@ static DESCRIPTOR: OnceLock<PluginDescriptor> = OnceLock::new();
 
 /// Process-lifetime descriptor shared by all instances.
 pub fn descriptor() -> &'static PluginDescriptor {
-    DESCRIPTOR.get_or_init(params::descriptor)
+    oxitone_graph::cached_descriptor(&DESCRIPTOR, params::descriptor)
 }
 
 /// Parameter specs in descriptor order (borrowed from the static descriptor).
@@ -80,7 +81,8 @@ impl SamplerPlugin {
                 format!("$.resources.{SAMPLE_RESOURCE_KEY}"),
             )
         })?;
-        Ok(SamplerInstance::new(
+        Ok(SamplerInstance::with_quality(
+            samples.resample_quality(),
             host.sample_rate,
             host.max_block_size as usize,
             values,

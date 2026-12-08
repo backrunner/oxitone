@@ -32,21 +32,8 @@ pub enum ParameterSmoothing {
 }
 
 #[cfg(test)]
-mod smoothing_tests {
-    use super::ParameterSmoothing;
-    #[test]
-    fn one_pole_uses_only_public_wire_spelling() {
-        assert_eq!(
-            serde_json::to_string(&ParameterSmoothing::OnePole).unwrap(),
-            "\"one-pole\""
-        );
-        assert_eq!(
-            serde_json::from_str::<ParameterSmoothing>("\"one-pole\"").unwrap(),
-            ParameterSmoothing::OnePole
-        );
-        assert!(serde_json::from_str::<ParameterSmoothing>("\"onePole\"").is_err());
-    }
-}
+#[path = "../../tests/unit/wire/basic_smoothing_tests.rs"]
+mod smoothing_tests;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -224,7 +211,7 @@ pub struct NormalizeSpec {
 }
 
 /// Non-destructive sample edit descriptor (baked at prepare, not automatable).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SampleEditSpec {
     #[serde(
@@ -243,6 +230,10 @@ pub struct SampleEditSpec {
     pub level: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tone: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remove_dc: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub declip: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub normalize: Option<NormalizeSpec>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -20,6 +20,7 @@ mod edit;
 mod encode;
 mod import;
 mod inspect;
+mod preprocess;
 pub mod resample;
 mod types;
 #[cfg(feature = "ogg-encode")]
@@ -28,6 +29,7 @@ pub use import::cache_sample;
 pub use inspect::inspect_sample;
 
 #[cfg(test)]
+#[path = "../tests/unit/fixtures.rs"]
 mod fixtures;
 
 pub use cache::{prepare_cached, prepare_cached_with_quality, CacheKey, SampleCache};

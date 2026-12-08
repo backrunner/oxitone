@@ -10,6 +10,7 @@ pub mod spectrum;
 mod spectrum_view;
 pub mod store;
 #[cfg(test)]
+#[path = "../../tests/unit/visualizer/tests.rs"]
 mod tests;
 pub mod vectorscope;
 mod vectorscope_view;

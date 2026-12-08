@@ -14,7 +14,8 @@ use oxitone_core::{
 };
 use oxitone_render::{
     realtime::{RealtimeConfig, RealtimeSession, SimulatedSinkConfig, TransportCmd},
-    RenderGraph, RenderGraphOptions, SampleStore, TransportState,
+    resolve_parameter_event, ParamTargetIndex, ParameterEventInput, RenderGraph,
+    RenderGraphOptions, SampleCache, SampleStore, TransportState,
 };
 use plugins::LoadedPlugins;
 use serde_json::{json, Value};
@@ -30,7 +31,10 @@ pub struct Engine {
     audio_key: Option<[u8; 32]>,
     graph: Option<Box<RenderGraph>>,
     controls: Option<oxitone_render::plugin_controls::ControlRegistry>,
+    param_index: Option<ParamTargetIndex>,
+    graph_generation: u64,
     registry: Option<oxitone_graph::PluginRegistry>,
+    sample_cache: Arc<SampleCache>,
     session: Option<RealtimeSession>,
     plugins: LoadedPlugins,
     simulated: bool,
@@ -46,7 +50,10 @@ impl Engine {
             audio_key: None,
             graph: None,
             controls: None,
+            param_index: None,
+            graph_generation: 0,
             registry: None,
+            sample_cache: Arc::new(SampleCache::new()),
             session: None,
             plugins: LoadedPlugins::default(),
             simulated,
@@ -196,7 +203,8 @@ impl Engine {
             vst3_plugins,
             policy.unwrap_or(AllowPlugins::SignedOnly),
         )?;
-        let store = SampleStore::new(Some(PathBuf::from(base)));
+        let store =
+            SampleStore::with_shared_cache(Some(PathBuf::from(base)), self.sample_cache.clone());
         let mut graph = Box::new(RenderGraph::compile(
             &snapshot,
             &registry,
@@ -209,9 +217,15 @@ impl Engine {
         )?);
         let sample_waveforms = {
             use oxitone_graph::compile::PlanSampleProvider;
+            let clip_samples: std::collections::HashSet<&str> = snapshot
+                .sample_clips
+                .iter()
+                .map(|clip| clip.sample_id.as_str())
+                .collect();
             snapshot
                 .samples
                 .iter()
+                .filter(|s| clip_samples.contains(s.id.as_str()))
                 .filter_map(|s| {
                     store.prepared_sample(s).ok().map(|p| {
                         (
@@ -244,6 +258,8 @@ impl Engine {
             telemetry: graph.enable_preview(),
         });
         let controls = graph.plugin_controls();
+        let param_index = ParamTargetIndex::from_graph(&graph);
+        let graph_generation = graph.generation();
         if let Some(session) = &self.session {
             session.replace_graph(graph)?;
         } else {
@@ -256,6 +272,8 @@ impl Engine {
             self.graph = Some(graph);
         }
         self.controls = Some(controls);
+        self.param_index = Some(param_index);
+        self.graph_generation = graph_generation;
         self.registry = Some(registry);
         self.plugins = loaded;
         self.audio_key = Some(audio_key);
@@ -311,10 +329,18 @@ impl Engine {
         }
     }
 
+    pub fn active_graph_generation(&self) -> u64 {
+        self.session.as_ref().map_or(
+            self.graph_generation,
+            RealtimeSession::active_graph_generation,
+        )
+    }
+
     pub fn state(&self) -> Value {
         let status = self.playback();
         json!({"protocolVersion":"1.0","documentProtocolVersion":"2.0","type":"state", "revision":self.current.as_ref().map(|p| p.snapshot.revision.to_string()),
-            "seenRevision":self.seen.map(|r| r.to_string()), "cursor":status.cursor.to_string(), "audibleFrame":status.audible.to_string(),
+            "seenRevision":self.seen.map(|r| r.to_string()), "activeGraphGeneration":self.active_graph_generation().to_string(),
+            "cursor":status.cursor.to_string(), "audibleFrame":status.audible.to_string(),
             "playing":status.playing,"xruns":status.xruns,"pluginFaults":status.faults,
             "tracks":self.current.as_ref().map_or(0, |p| p.snapshot.tracks.len()),
             "patterns":self.current.as_ref().map_or(0, |p| p.snapshot.patterns.len())})

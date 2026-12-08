@@ -52,17 +52,7 @@ pub struct PartialBin {
     pub amp: f32,
 }
 
-/// Fast deterministic branchless `sin(2π * phase)` for normalized `phase` in `[0, 1)`.
-/// Uses quarter-wave folding and a 9th-order minimax odd polynomial (max error < 2e-7).
-#[inline(always)]
-pub fn fast_sin_unit(phase: f64) -> f32 {
-    let q = (phase * 4.0) as f32;
-    let u = q.min(2.0 - q).max(q - 4.0);
-    let u2 = u * u;
-    let poly = 1.570_796_3
-        + u2 * (-0.645_963_6 + u2 * (0.079_689_68 + u2 * (-0.004_673_76 + u2 * 0.000_151_48)));
-    u * poly
-}
+pub use crate::fast_sin_unit;
 
 /// Compute normalized frequencies and amplitudes for `1..=count` partials into `out`,
 /// returning the number of highest active partials below Nyquist (`< 0.49 * sample_rate`).

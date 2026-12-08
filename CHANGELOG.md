@@ -8,30 +8,85 @@ conventional commits (`type(scope): description`).
 
 ### Added
 
+- Optimize Wasm engine and Web Audio packaging: add a dedicated `[profile.wasm-release]`
+  (`opt-level = 3` on realtime DSP/render crates, `opt-level = "z"` on external dependencies
+  and cold control/decode crates, fat LTO, `panic = "abort"`, symbol stripping, path
+  remapping, and automatic Binaryen `wasm-opt -Os`), deduplicate `OnceLock<PluginDescriptor>`
+  and cold control-plane `slice::sort` monomorphizations, add Cargo feature pruning across
+  `samples`/`mixer`/`instruments`/`render`/`wasm` to ship both `oxitone.wasm` (full,
+  2.60 MiB raw / 1.02 MiB gzip / 788 KiB br) and `oxitone-lite.wasm` (realtime player,
+  1.42 MiB raw / 526 KiB gzip / 403 KiB br), decouple the Web Audio Worker from Zod via a
+  schema-free `WasmRuntime` bridge (`worker.js` 914 KiB -> 7.7 KiB), and enable minification
+  and chunk splitting for the web example.
+
+- Multisampler regions take an optional `tuneCents` (−100…100, as SFZ `tune`): a positive value
+  raises the pitch of that region's recording. Rust and TypeScript validate the range and the
+  JSON schema lists the field. Regions without it serialize as before.
+
+- Replace the Steinway B of the melodic dubstep demo with the CC BY 4.0 Headroom Yamaha C3,
+  heard through its close and hall microphone pairs and playing all five recorded dynamics.
+  Each piano track drives one channel per pair. Each pair is levelled per recorded root, and
+  one shared trim per root, fitted on the sum because the pairs comb-filter each other, puts
+  every dynamic on its target level. A velocity curve puts the hands on the middle dynamics
+  and the melody on the two loudest. Every root is tuned back to A = 440 Hz (the recordings
+  run 2 cents flat to 13 cents sharp), recordings are cut to 6 s with a fade, the bridge and
+  intro chords strike on the bar line with the pluck, and the piano sends more to both
+  reverbs. The demo now credits the piano under CC BY 4.0.
+
 - DAW code editor docked beside the arrangement (⌘E, titlebar `</>`): gpui-component's
   tree-sitter editor with TypeScript highlighting themed from the app palette. Typing is
   submitted as Document `code` drafts and DAW edits flow back as minimal buffer edits,
   with an explicit keep-mine/use-DAW conflict choice; ⌘S saves once local text is
   accepted. DocumentView now reports the project `entry` file.
 
-- Rework the melodic dubstep build/drop into 36 tracks: layered kick/snare bodies
-  and attacks, sustained snare tail/claps, ride/shaker/tom/crash/reverse parts,
-  accelerating tuned rolls and rising build textures. Add pulse/edge chord timbres,
-  independent quieter piano ornaments, section-aware limiter input and offline
-  drum/transition energy analysis with regression bounds.
+- Rework the melodic dubstep demo as a 112-bar, 150 BPM sample project with 39 tracks:
+  an opening pluck and piano reply, two builds with riser, snare roll and vocal calls,
+  a hook drop, a bass phrase for three growl voices, a final chorus with octave lead,
+  arpeggio and ride, and a piano and cello bridge. The mix adds a drum group bus,
+  kick-keyed bass compression and a clipper-and-maximizer master. One file per topic
+  (form, harmony, patches, buses, automation) documents the SDK. Offline checks cover
+  loudness, true peak, every section, the pre-drop gaps and five stem excerpts.
+
+- Replace the hats, ghost strokes and piano of the melodic dubstep demo with better
+  recordings. Hats, ghost strokes and a side stick now come from the multi-velocity rock
+  kit, a hand-percussion kit adds tambourine, bongos, congas and maracas on a new
+  percussion bus, and the hats get their own low-pass lane and sit 5 dB lower. The piano
+  moves from Salamander to the CC0 Steinway B soundpack, registers only the dynamics it
+  plays, sends twice as much to the long hall and keeps a wider stereo image. The demo
+  no longer ships its own piano downloader. The Wasm render needs 717 MB instead of 920 MB.
+
+- Smooth the entries and exits of the melodic dubstep demo. The kit opens and closes
+  through an automated low-pass on kick, snare and fills, the hat fader, the group fader
+  and a hall send, and a receding groove with a crash follows Drop I. A second, longer
+  reverb carries the piano, strings and pluck and receives the last chord of each drop.
+  The bridge piano writes its sustain pedal into note lengths and stays in one recorded
+  dynamic layer. The pluck and lead respond to velocity, ducking depth follows the hit
+  that causes it, and the top octaves of the drops are lower.
+
+- `modern-edm-kit` soundpack: 28 processed electronic drum one-shots from the
+  public-domain uzu-drumkit collection (Unlicense), mapped to General MIDI keys with
+  two-sample velocity splits for snare, clap and closed hat. `drumKit()` accepts the
+  styles `edm` and `modern`, and the catalog reports the `Unlicense` license.
+
+- Rework how the melodic dubstep demo leaves a drop, and its break. A drop ends on the
+  downbeat of the next section with a full fill, one kick, two crashes and a chord sent
+  to the hall, and the piano takes over on that bar line. The break piano is rewritten on
+  the eighth-note grid with the bass on every bar line, a kick on the downbeats and hats
+  on beats two and four lead into the second build, and the piano plays the hook over the
+  returning groove. The piano loads the medium and hard dynamics of the Steinway B behind
+  an equalizer, compressor and limiter. The kick, sampled snare, clap, hats, toms, rim
+  click, ride and a crash layer come from the new EDM kit, with kick and snare tuned to
+  the key.
 
 - Recorded `softPiano`/`grandPiano` bank helpers, backed by the existing Rust
-  multisampler. The demo prepares a hash-pinned CC BY 3.0 Salamander bank explicitly,
-  uses piano in its quieter sections, and develops a stronger sub/harmonic bassline,
-  alternating FM/vowel/sync basses, sustained middle-register supersaws and clap layers.
+  multisampler. The demo uses separate two-handed piano performances in its quieter
+  sections.
 
 - Global checkout CLI installation with `pnpm install:cli`, and `oxitone build`
   for a single ESM project artifact. Preview now executes bundled code, preserving
   source-relative assets and external SDK resolution, with last-good error recovery.
 
-- Preserve the After the Horizon lead while developing a 20-track arrangement with
-  chord plucks, Reese bridge bass, progressive drop layers, harmonic halo and phrase
-  delay throws. New production processors shape timbres, drum room, buses and master.
+- Add production effects for the lead's phrase delay throws, drum room, buses and master.
   Offline checks cover musical contrast, transient crest, mono bass and full native/Wasm
   PCM parity; `song-profile` measures the actual graph without opening audio devices.
 
@@ -243,6 +298,43 @@ blockSize))`), dedicated time-constraint render worker (FTZ/DAZ, no
 
 ### Changed
 
+- Revalidate the melodic dubstep demo against the edited soundpacks and the unity-centre
+  balance law. Each fader takes back the 3 dB that a centred stage used to lose, and a panned
+  channel the equal-power gain of its louder side. The master no longer adds 3 dB of its own,
+  and the master ceilings sit 0.83 dB lower for the smaller reconstruction margin of the
+  limiter and maximizer. The pianos now apply the edits their soundpacks give each recording,
+  and each microphone pair's trims take the soundpack's new levelling back off. Faders restore
+  the strings, guitar and kit pieces whose recordings changed level. Every channel and bus
+  measures within 0.1 dB of the previous mix, and every section within 0.03 dB.
+
+- Stage the gains of the melodic dubstep demo. Every instrument channel now peaks at −6 dBTP
+  or below and every bus at −4.5 dBTP or below. The buses sum to −6.3 dBTP before the master,
+  where three channels and the sum used to pass full scale. Input trims keep each bus's
+  compressors, clippers and limiters at the level they were tuned for. The chord, lead and
+  string groups gain compressors. The master no longer clips: a glue compressor, a maximizer
+  fitted to −10 LUFS and a limiter that keeps the export under −1 dBTP replace the hard
+  clipper and the crossover imager. In Drop I the distortion residue falls from −11 to
+  −35 dB. The growl bus ends in a maximizer, because its old limiter detected the kick
+  sidechain instead of the growls.
+
+- Raise the sound quality of the engine for every project. The reverb is now an eight-line
+  feedback delay network with input diffusion, drifting line lengths and one decay time per
+  frequency: its tail is dense within a tenth of a second, a mono source returns two
+  unrelated channels, and its strongest resonances stand 14 dB above their surroundings
+  instead of 22 to 43 dB. Parameters, defaults and level are unchanged. The limiter and the
+  maximizer ramp every gain reduction in over their lookahead instead of stepping, which
+  lowers the grit around a quiet tone under loud bass by 6 to 8 dB. The oversampling filter
+  of the clipper, saturator, limiter and maximizer is flat to 20 kHz and rejects what would
+  fold back by 64 dB. Wavetable mip levels are a third of an octave apart, so a saw keeps its
+  harmonics to 18 kHz or higher at every pitch where it used to stop at 12 to 14 kHz.
+  Filter `resonance: 0` of the wavetable and noise synths is a Butterworth response with no
+  loss below the cutoff; patches that relied on the earlier droop sound slightly brighter.
+- Rebalance the melodic dubstep demo for a cleaner, brighter and wider master. Peaks are held
+  on the drum, chord, lead and bass buses, the master maximizer runs without character,
+  synth filters and hall sends are opened, the lead is spread, reverb returns keep their
+  natural width and the piano bus has an exciter. The master's distortion residue in Drop I
+  falls from −21.7 to −27.0 dB and the export measures −10.12 LUFS (0.75 LU quieter).
+
 - Playlist clip titles slide along a clip whose start is scrolled out of view, like
   FL Studio's "Keep labels on screen", so long Pattern clips stay identifiable.
 - Looped Pattern clips mark each Pattern repeat with a faint line under the notes once a
@@ -287,6 +379,9 @@ blockSize))`), dedicated time-constraint render worker (FTZ/DAZ, no
 
 ### Fixed
 
+- Wavetable oscillators with more than eight unison voices: the per-voice Nyquist mask
+  was eight bits wide for sixteen voices, which overflowed in debug builds and aliased
+  mask bits in release builds.
 - DAW note copies (Shift-drag, ⌘D, paste) keep release velocity, chance, chord voice
   and tags; edits of existing notes only restate optional attributes that changed.
 - Track rows, row moves, Track colors and Mixer strip order follow the source builder
@@ -325,6 +420,11 @@ blockSize))`), dedicated time-constraint render worker (FTZ/DAZ, no
   `fitToContent` uses trimmed frames when no musical length is declared.
 
 ### Performance
+
+- The Wasm engine keeps imported samples encoded and decodes one only when its prepared
+  cache has no segment for the asset, edit and engine rate, then frees the PCM. A compiled
+  project holds one float copy per sample instead of two: the melodic dubstep demo needs
+  620 MB instead of 906 MB, which had trapped its full-song render under the 1 GiB limit.
 
 - Smoother Preview arrangement scrolling. The Playlist only builds rows, track headers and
   clips near the viewport (offscreen rows become same-height spacers; row bounds for drag,

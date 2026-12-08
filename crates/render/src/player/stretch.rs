@@ -24,11 +24,6 @@ pub struct StretchStereo {
 }
 
 impl StretchStereo {
-    #[cfg(test)]
-    pub fn new(max_block: usize) -> Self {
-        Self::with_sample_rate(48_000.0, max_block)
-    }
-
     pub fn with_sample_rate(sample_rate: f64, max_block: usize) -> Self {
         let block = max_block.max(1);
         let window = window_for_sample_rate(sample_rate);

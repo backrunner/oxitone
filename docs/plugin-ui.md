@@ -119,7 +119,7 @@ are at most 64 UTF-16 units, IDs 128, with no control characters. The versioned
 viewer additionally validates descriptor bindings, unique IDs and total budgets.
 
 See the real drum and gain dylib panels in
-[plugin-panels.ts](../examples/drum-machine/src/plugin-panels.ts). They require no
+[plugins/panels.ts](../examples/drum-machine/src/plugins/panels.ts). They require no
 additional DSP instance, UI library or JavaScript running inside GPUI.
 
 ## Watch and incomplete code
@@ -153,10 +153,10 @@ the isolated host and their vendor editor; these built-in graph controls do not
 infer third-party DSP algorithms. The audio ABI v1 has no UI entry point.
 
 [The protocol and lifecycle specification](../.agents/docs/11-plugin-ui.md) tracks
-those extensions. Run `node scripts/smoke-preview-panels.mjs` after building the
+those extensions. Run `node scripts/smoke/smoke-preview-panels.mjs` after building the
 viewer, workspace and drum dylibs to exercise real multiwindow syntax/runtime/native
 failures, invalid-layout fallback and recovery.
 
-Run `node scripts/smoke-builtin-panels.mjs --edit-graph` for native EQ, filter, compressor
+Run `node scripts/smoke/smoke-builtin-panels.mjs --edit-graph` for native EQ, filter, compressor
 and ADSR pointer/transaction checks, or add `--light` to verify the light theme. Capture
 tests use a simulated sink and never open system audio output.

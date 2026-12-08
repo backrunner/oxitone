@@ -1,8 +1,8 @@
 //! Real VST3 bus/activation conformance and IPC timings; never opens an audio device.
 use oxitone_vst3_host::{
-    bus_wire::BusActivation,
     stream::{BlockContext, PortError, Session, SessionOptions},
-    stream_wire::Start,
+    wire::bus::BusActivation,
+    wire::stream::Start,
 };
 use std::{
     path::Path,

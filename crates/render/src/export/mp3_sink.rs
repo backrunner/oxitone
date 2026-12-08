@@ -1,11 +1,11 @@
 //! Streaming MP3 export sink backed by `mp3lame-encoder` (native hosts).
 
 use std::fs::File;
-use std::io::{BufWriter, Write};
+use std::io::{BufWriter, Seek, SeekFrom, Write};
 use std::num::NonZeroU32;
 use std::path::Path;
 
-use mp3lame_encoder::{Bitrate, Builder, DualPcm, Encoder, FlushNoGap, Mode, Quality, VbrMode};
+use mp3lame_encoder::{Bitrate, Builder, DualPcm, Encoder, FlushGap, Mode, Quality, VbrMode};
 use oxitone_core::error::{codes, OxitoneError};
 
 use super::atomic::{io_err, TempOutputFile};
@@ -92,7 +92,7 @@ impl Mp3ExportSink {
             .map_err(|e| io_err(path, format!("mp3 mode error: {e}")))?
             .with_quality(Quality::Best)
             .map_err(|e| io_err(path, format!("mp3 quality error: {e}")))?
-            .with_to_write_vbr_tag(false)
+            .with_to_write_vbr_tag(true)
             .map_err(|e| io_err(path, format!("mp3 tag config error: {e}")))?;
 
         if let Some(q) = quality {
@@ -191,7 +191,7 @@ impl Mp3ExportSink {
         self.out_buf.clear();
         let flushed = self
             .encoder
-            .flush::<FlushNoGap>(self.out_buf.spare_capacity_mut())
+            .flush::<FlushGap>(self.out_buf.spare_capacity_mut())
             .map_err(|e| io_err(self.temp.dest_path(), format!("mp3 flush failed: {e}")))?;
         unsafe { self.out_buf.set_len(flushed) };
         self.file
@@ -200,6 +200,21 @@ impl Mp3ExportSink {
         self.file
             .flush()
             .map_err(|e| io_err(self.temp.dest_path(), format!("mp3 file flush failed: {e}")))?;
+        let tag_size = self.encoder.lame_tag_size();
+        if tag_size > 0 {
+            let mut tag = Vec::with_capacity(tag_size);
+            if self.encoder.lame_tag_encode_to_vec(&mut tag).is_some() {
+                self.file.seek(SeekFrom::Start(0)).map_err(|e| {
+                    io_err(self.temp.dest_path(), format!("mp3 tag seek failed: {e}"))
+                })?;
+                self.file.write_all(&tag).map_err(|e| {
+                    io_err(self.temp.dest_path(), format!("mp3 tag write failed: {e}"))
+                })?;
+                self.file.flush().map_err(|e| {
+                    io_err(self.temp.dest_path(), format!("mp3 tag flush failed: {e}"))
+                })?;
+            }
+        }
         drop(self.file);
         let frames = self.total_frames;
         self.temp.commit()?;

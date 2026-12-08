@@ -2,12 +2,12 @@
 #[cfg(unix)]
 fn main() {
     use oxitone_vst3_host::{
-        schedule_wire::Schedule,
         stream::{
             schedule::{Fault, Input, ScheduledPort},
             Session, SessionOptions, Status,
         },
-        stream_wire::Start,
+        wire::schedule::Schedule,
+        wire::stream::Start,
         wire::Event,
     };
     use std::{

@@ -15,7 +15,7 @@ The prefix is `6E33225254224A00AA69301A`. These five processors share the origin
 The instrument responds at each event's sample offset and clears voices/phase on processing reset.
 The mono auxiliary output defaults inactive, so the Project test exercises explicit activation.
 
-Run `node scripts/smoke-vst3-transport.mjs` and `node scripts/smoke-vst3-buses.mjs` from the
+Run `node scripts/vst3/smoke-vst3-transport.mjs` and `node scripts/vst3/smoke-vst3-buses.mjs` from the
 workspace after `pnpm build`. The latter checks native bus packets, Project sidechain, instrument
 routing, fader/mute, stems, save/reopen PCM, simulated playback and graph replacement.
 Set `OXITONE_VST3_VIEWER` to the built preview executable for an additional native routing capture.
@@ -45,7 +45,7 @@ component replacement and endless latency restarts, which the host must reject w
 The `F3187982` class exposes 4096 writable parameters. Its opaque state records the last
 parameter's processor value, independently from the controller. Restoring that state with an
 empty parameter map proves that a full preset plus overrides reached the processor without
-queue truncation. Run `node scripts/smoke-vst3-configuration.mjs --benchmark` for these cases.
+queue truncation. Run `node scripts/vst3/smoke-vst3-configuration.mjs --benchmark` for these cases.
 
 `vst3-transport-probe` also captures state between audio packets through stream 8/control 1.
 The processor accepts zero-sample parameter flushes and its monotonically increasing PCM counter
@@ -57,4 +57,4 @@ silent old-layout replies, recording invalidation and replacement helper restora
 `F3187985` changes its main buses from stereo to mono, adds parameter 7 and physically delays
 PCM by 64 frames. Two independent configured instances verify graph-local parameter tables,
 PDC, source capture/Undo/Redo/Save and exact saved replay. Both run through
-`node scripts/smoke-vst3-restart.mjs`, with simulated/offline outputs only.
+`node scripts/vst3/smoke-vst3-restart.mjs`, with simulated/offline outputs only.

@@ -3,6 +3,7 @@
 
 mod metadata;
 #[cfg(test)]
+#[path = "../tests/unit/tests.rs"]
 mod tests;
 mod voice;
 
@@ -29,7 +30,7 @@ impl Machine {
             36 => 0,
             38 => 1,
             42 => {
-                self.voices[3].remaining = 0;
+                self.voices[3].choke(self.rate);
                 2
             }
             46 => 3,
@@ -57,7 +58,7 @@ impl Machine {
 impl Plugin for Machine {
     const META: PluginMeta = metadata::META;
 
-    fn create(_host: HostContext) -> Option<Self> {
+    fn create(_host: HostContext<'_>) -> Option<Self> {
         let mut machine = Self {
             voices: [Voice::default(); 4],
             rate: 48_000.0,
@@ -97,14 +98,13 @@ impl Plugin for Machine {
                 if event.frame_offset != frame_u32 {
                     break;
                 }
-                match event.parameter_index {
-                    0 => self.level = event.value.clamp(0.0, 2.0),
-                    1 => self.decay = event.value.clamp(0.1, 2.5),
-                    2..=11 => {
-                        self.tone[event.parameter_index as usize - 2] =
-                            event.value.clamp(-12.0, 12.0)
-                    }
-                    _ => return Err(PluginFault),
+                let index = event.parameter_index as usize;
+                let spec = Self::META.params_slice().get(index).ok_or(PluginFault)?;
+                let value = event.value.clamp(spec.min(), spec.max());
+                match index {
+                    0 => self.level = value,
+                    1 => self.decay = value,
+                    _ => self.tone[index - 2] = value,
                 }
                 parameter += 1;
             }

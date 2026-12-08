@@ -15,7 +15,7 @@ import type { Project } from "../project/project.js";
 export class Track {
   readonly id: string;
   private readonly project: Project;
-  private readonly trackName?: string;
+  private trackName?: string;
   private readonly channelIdList: string[] = [];
   private readonly clipList: PatternClip[] = [];
   private readonly sampleClipList: SampleClip[] = [];
@@ -37,6 +37,16 @@ export class Track {
 
   get name(): string | undefined {
     return this.trackName;
+  }
+  set name(value: string | undefined) {
+    this.project.assertMutable();
+    if (value !== undefined) this.trackName = value;
+    else delete this.trackName;
+    if (this.restoredSpec !== undefined) {
+      if (value !== undefined) this.restoredSpec.name = value;
+      else delete this.restoredSpec.name;
+    }
+    this.project.touch();
   }
 
   /** @internal Clips are attached in the saved membership order by the project restorer. */
@@ -177,6 +187,32 @@ export class Track {
       this.project.touch();
     }
     return this;
+  }
+
+  /** Replace all bound channels in order. */
+  setChannels(channels: readonly Channel[]): this {
+    this.project.assertMutable();
+    for (const channel of channels) {
+      if (!this.project.channels.includes(channel)) {
+        throw new OxitoneError(ErrorCode.InvalidProject, "channel must belong to this project", {
+          details: { path: "track.channelIds" },
+        });
+      }
+    }
+    const unique = [...new Set(channels.map((channel) => channel.id))];
+    this.channelIdList.length = 0;
+    this.channelIdList.push(...unique);
+    if (this.restoredSpec !== undefined) this.restoredSpec.channelIds = [...unique];
+    this.project.touch();
+    return this;
+  }
+  /** @internal Detach a removed channel from this track's bindings. */
+  removeChannelId(id: string): void {
+    const index = this.channelIdList.indexOf(id);
+    if (index >= 0) {
+      this.channelIdList.splice(index, 1);
+      if (this.restoredSpec !== undefined) this.restoredSpec.channelIds = [...this.channelIdList];
+    }
   }
 
   /** Start placing `pattern` on this track; finish with `.at({ bar, beat })`. */

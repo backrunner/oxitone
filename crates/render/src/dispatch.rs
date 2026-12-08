@@ -85,10 +85,33 @@ impl Dispatcher {
         channel_index: &std::collections::BTreeMap<String, usize>,
         frame_start: u64,
         frame_end: u64,
+        swing_at: impl FnMut(usize, f64) -> f64,
+    ) {
+        self.dispatch_observed(
+            plan,
+            channels,
+            channel_index,
+            frame_start,
+            frame_end,
+            swing_at,
+            |_, _| {},
+        );
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn dispatch_observed(
+        &mut self,
+        plan: &RenderPlan,
+        channels: &mut [ChannelNode],
+        channel_index: &std::collections::BTreeMap<String, usize>,
+        frame_start: u64,
+        frame_end: u64,
         mut swing_at: impl FnMut(usize, f64) -> f64,
+        mut observe: impl FnMut(u64, &ScheduledEvent),
     ) {
         if !plan.has_swing {
             for event in plan.scheduler.events_in_range(frame_start, frame_end) {
+                observe(event.frame, event);
                 Self::deliver(
                     channels,
                     channel_index,
@@ -172,6 +195,7 @@ impl Dispatcher {
         });
         for &(absolute, idx) in &self.staged {
             let event = &events[idx];
+            observe(absolute, event);
             let shift = absolute as i64 - event.frame as i64;
             Self::deliver(
                 channels,
@@ -210,6 +234,7 @@ impl Dispatcher {
                     kind: NoteEventKind::NoteOn,
                     pitch,
                     velocity: velocity as f32,
+                    event_token: event.sequence + 1,
                 });
             }
             EventPayload::NoteOff { pitch, velocity } => {
@@ -222,6 +247,7 @@ impl Dispatcher {
                     kind: NoteEventKind::NoteOff,
                     pitch,
                     velocity: velocity as f32,
+                    event_token: event.sequence + 1,
                 });
             }
         }

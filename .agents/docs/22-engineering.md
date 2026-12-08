@@ -17,7 +17,7 @@
 
 ## 测试与例外
 
-- 测试与负责行为的模块对应；大测试文件按场景拆分。纯坐标/变换测试不启动窗口，UI smoke
+- 测试与负责行为的模块对应，目录上与生产源码隔离：Rust 单元测试置于对应 crate/app 的 `tests/unit/`（按 `src/` 相对层级镜像，由所属模块以 `#[cfg(test)] #[path = "..."]` 挂载，`src/` 内不保留测试文件与内联测试模块体），集成测试置于 `tests/` 顶层；TypeScript 测试置于各包/示例的 `test/` 并按领域子目录分组。大测试文件按场景拆分。纯坐标/变换测试不启动窗口，UI smoke
   验证真实布局和事件通路，音频测试仅使用模拟输出或离线渲染。
 - 生成的 binding/schema、静态 golden 数据不受行数目标约束，不手工修改生成文件。
   手写协议声明或不可分割的算法需要超过约 300 行时，在变更记录说明具体原因及边界；
@@ -26,4 +26,10 @@
 - Review 核对格式化后行数、依赖方向、接口可见性及行为是否保持。纯移动不需要重复制造测试，
   运行已有针对性测试；行为变化补回归测试，并完成仓库规定的 lint/typecheck/Rust 检查和基准。
 
-Preview 源码按功能组织为多级模块：`app/`（应用壳层、标题栏、菜单、状态栏与快捷键）、`engine/`（IPC、运行时、模型、分析与协议）、`ui/`（设计令牌 `ui/tokens.rs`、主题颜色 `ui/theme.rs`、通用控件 `ui/controls.rs`、面板框架 `ui/panel.rs`、通知卡片 `ui/notice.rs` 与 `ui/paint_layer.rs`）、`workspace/`（含 `workspace/windows/` 窗口管理）、`document/`（含 `document/code/` 与 `document/configuration/`）、`transport/`（含 `transport/timeline_grid.rs`）、`browser/`、`playlist/`（标尺 `playlist/ruler.rs`、视口裁剪 `playlist/visible.rs`、几何缓存 `playlist/cache.rs`）、`pattern/`（预览几何 `pattern/preview.rs` 与缩略图 `pattern/thumbnail.rs`）、`piano/`（含 `piano/paint/` 与 `piano/notes/`）、`automation/`、`mixer/`（通道条 `mixer/strip.rs`、含 `mixer/inserts/`、`mixer/chain/` 与 `mixer/routing/`，Library 拖入位于 `mixer/plugin_drop.rs`，旋钮自动化位于 `mixer/automation.rs`）、`plugin/`（含 `plugin/controls/`、`plugin/layout/`、`plugin/library/`、`plugin/panel/` 与 `plugin/plot/`）、`vst3/`、`generator/`、`export/`、`visualizer/` 与 `capture/`（含 `daw/`、`editing/`、`mixer/`、`plugins/`）。手写 UI 使用令牌而非一次性字号与圆角；标题栏、原生窗口拖动、播放控件与菜单命令分别独立。
+Preview 源码按功能组织为多级模块：`app/`（应用壳层、标题栏、菜单、状态栏与快捷键）、`engine/`（IPC、运行时、模型、分析与协议）、`ui/`（设计令牌 `ui/tokens.rs`、主题颜色 `ui/theme.rs`、通用控件 `ui/controls.rs`、面板框架 `ui/panel.rs`、通知卡片 `ui/notice.rs` 与 `ui/paint_layer.rs`）、`workspace/`（含 `workspace/windows/` 窗口管理）、`document/`（含 `document/code/` 与 `document/configuration/`）、`transport/`（含 `transport/timeline_grid.rs`）、`browser/`、`playlist/`（标尺 `playlist/ruler.rs`、视口裁剪 `playlist/visible.rs`、几何缓存 `playlist/cache.rs`）、`pattern/`（预览几何 `pattern/preview.rs` 与缩略图 `pattern/thumbnail.rs`）、`piano/`（含 `piano/paint/` 与 `piano/notes/`）、`automation/`、`mixer/`（通道条与看板 `mixer/strip/`、侧栏检视器 `mixer/inspector/`、编辑/自动化/拖入 `mixer/editing/`、插件链 `mixer/inserts/` 与 `mixer/chain/`、以及路由视图 `mixer/routing/`）、`plugin/`（含 `plugin/controls/`、`plugin/layout/`、`plugin/library/`、`plugin/panel/` 与 `plugin/plot/`）、`vst3/`、`generator/`、`export/`、`visualizer/` 与 `capture/`（含 `daw/`、`editing/`、`mixer/`、`plugins/`）。手写 UI 使用令牌而非一次性字号与圆角；标题栏、原生窗口拖动、播放控件与菜单命令分别独立。
+
+其他跨层大型目录保持一致的多级领域划分：
+
+- Rust：`crates/mixer/src/` 按 `runtime/`、`bus/`（含 `insert/`、`route/`、`process/`）与 `effects/`（按 `common/`、`dynamics/`、`filter/`、`color/`、`modulation/`、`space/`、`utility/` 组织）分层；`crates/vst3-host/src/` 按 `wire/`、`host/`、`stream/`、`control/`、`edit/`、`editor/` 组织；`crates/render/src/build/` 集中图构建模块；各 crate 与 `apps/preview` 的单元测试统一隔离至 `tests/unit/`。
+- TypeScript 与测试：`packages/cli/src/inspection/` 集中音频检视命令与 worker；`packages/cli/test/`、`packages/core/test/`、`packages/protocol/test/`、`packages/native/test/`、`packages/vst3/test/`、`packages/mcp/test/`、`packages/soundpacks/test/` 与 `examples/after-the-horizon/test/` 按领域子目录和职责拆分。
+- 示例与脚本：主推示例 `examples/after-the-horizon/` 独立于 `examples/drum-machine/`，通过根目录 `oxitone.json` 声明入口 `src/song.ts`、`sourceRoots: ["src"]` 与 `exclude: ["src/export"]`，源码按 `score/`、`instruments/`、`mix/`、`automation/`、`export/` 分层；`examples/drum-machine/src/` 按 `score/`、`plugins/`、`preview/`、`export/` 分层；`scripts/` 根目录仅保留构建/安装入口，其余按 `soundpacks/`、`smoke/`、`vst3/` 分组。

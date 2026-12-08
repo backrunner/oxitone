@@ -21,13 +21,14 @@ const CATEGORIES: readonly SoundpackCategory[] = [
   "brass",
   "mallets",
   "percussion",
+  "synth",
   "drums",
 ];
-const LICENSES: readonly SoundpackLicense[] = ["CC0-1.0", "CC-BY-3.0"];
+const LICENSES: readonly SoundpackLicense[] = ["CC0-1.0", "CC-BY-3.0", "CC-BY-4.0", "Unlicense"];
 
 function usage(): never {
   console.error(
-    "Usage: oxitone soundpacks <list|install|verify> [id...|all] [--category <piano|keys|guitar|bass|strings|plucked|woodwinds|brass|mallets|percussion|drums>] [--license <CC0-1.0|CC-BY-3.0>] [--cache-dir <dir>] [--concurrency <1..16>]",
+    "Usage: oxitone soundpacks <list|install|verify> [id...|all] [--category <piano|keys|guitar|bass|strings|plucked|woodwinds|brass|mallets|percussion|synth|drums>] [--license <CC0-1.0|CC-BY-3.0|CC-BY-4.0|Unlicense>] [--cache-dir <dir>] [--concurrency <1..16>]",
   );
   process.exit(2);
 }

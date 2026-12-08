@@ -32,7 +32,7 @@ impl Bank {
 }
 static DESCRIPTOR: OnceLock<PluginDescriptor> = OnceLock::new();
 pub fn descriptor() -> &'static PluginDescriptor {
-    DESCRIPTOR.get_or_init(|| {
+    oxitone_graph::cached_descriptor(&DESCRIPTOR, || {
         let mut d = crate::sampler::descriptor().clone();
         d.plugin_id = oxitone_graph::multisampler::PLUGIN_ID.into();
         d.state_schema = Some(oxitone_graph::multisampler::SCHEMA_ID);
@@ -75,11 +75,13 @@ impl MultisamplerPlugin {
             })?;
             regions.push(Region {
                 sample,
-                root: region.root_key as f64,
+                // A recording tuned sharp sounds its root lower on the keyboard.
+                root: region.root_key as f64 - region.tune_cents / 100.,
                 gain: region.gain,
             });
         }
         Ok(SamplerInstance::with_bank(
+            samples.resample_quality(),
             host.sample_rate,
             host.max_block_size as usize,
             values,
@@ -89,7 +91,7 @@ impl MultisamplerPlugin {
 }
 
 #[cfg(test)]
-#[path = "multisampler_tests.rs"]
+#[path = "../tests/unit/multisampler.rs"]
 mod tests;
 impl Plugin for MultisamplerPlugin {
     fn descriptor(&self) -> &'static PluginDescriptor {
@@ -97,6 +99,7 @@ impl Plugin for MultisamplerPlugin {
     }
     fn create(&self, host: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(SamplerInstance::with_bank(
+            oxitone_core::wire::ResampleQuality::Sinc256,
             host.sample_rate,
             host.max_block_size as usize,
             parameter_specs().iter().map(|p| p.default).collect(),

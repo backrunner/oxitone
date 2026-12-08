@@ -1,4 +1,4 @@
-//! C ABI v1 boundary types and descriptor validation.
+//! C ABI v2 boundary types and descriptor validation.
 //!
 //! This module deliberately contains only POD types and control-thread
 //! descriptor conversion. Loading a dynamic library and constructing an
@@ -6,16 +6,24 @@
 //! `ProcessContext` remains the Rust-owned contract.
 
 use std::ffi::CStr;
+use std::mem::size_of;
 use std::os::raw::c_char;
 
 use oxitone_core::error::{codes, OxitoneError};
 use oxitone_core::wire::{ParameterRate, ParameterSmoothing, ParameterSpec, ParameterUnit};
 pub use oxitone_plugin::abi::{
-    OxiHostContextV1, OxiNoteEventV1, OxiParamSpecV1, OxiParameterEventV1, OxiPluginDescriptorV1,
-    OxiPluginEntryV1, OxiProcessContextV1, ABI_MAJOR, ABI_MINOR,
+    OxiHostContextV2, OxiNoteEventV2, OxiParamSpecV2, OxiParameterEventV2, OxiPluginDescriptorV2,
+    OxiPluginEntryV2, OxiProcessContextV2, OxiResourceSlotSpecV2, OxiResourceViewV2,
+    OxiStateViewV2, ResetReason, ResourceKind, ABI_MAJOR, ABI_MINOR, OXI_CONFIG_MIGRATE,
+    OXI_KNOWN_CAPABILITIES, OXI_REPORTS_TAIL, OXI_RESET_FLUSH, OXI_RESET_LOOP, OXI_RESET_SEEK,
+    OXI_RESOURCE_OPAQUE_BYTES, OXI_RESOURCE_SAMPLE_PCM, OXI_SIDECHAIN, OXI_SUPPORTS_RESOURCES,
+    OXI_SUPPORTS_STATE,
 };
 
-use crate::descriptor::{ChannelLayout, PluginCapabilities, PluginDescriptor, PluginKind};
+use crate::descriptor::{
+    ChannelLayout, PluginCapabilities, PluginDescriptor, PluginKind, ResourceSlotDescriptor,
+    StateSchemaId,
+};
 
 /// Copy a plugin string on the control thread.
 ///
@@ -28,7 +36,6 @@ pub unsafe fn cstr(ptr: *const c_char, field: &str) -> Result<String, OxitoneErr
             format!("{field} is null"),
         ));
     }
-    // SAFETY: plugin descriptors must point to static NUL-terminated data.
     let value = unsafe { CStr::from_ptr(ptr) }.to_str().map_err(|_| {
         OxitoneError::new(
             codes::PLUGIN_MANIFEST_MISMATCH,
@@ -50,14 +57,13 @@ fn layout(value: u32) -> Result<ChannelLayout, OxitoneError> {
     }
 }
 
-/// Convert and validate a C descriptor on the control thread.
+/// Convert and validate a C ABI v2 descriptor on the control thread.
 ///
 /// # Safety
 /// Every non-null string pointer must reference a readable NUL-terminated string.
-/// `params` must be aligned and readable for `param_count` entries; all nested
-/// pointers must satisfy the same requirement until this call returns.
+/// `params` and `resources` must be aligned and readable for their counts until this call returns.
 pub unsafe fn descriptor_from_c(
-    raw: &OxiPluginDescriptorV1,
+    raw: &OxiPluginDescriptorV2,
 ) -> Result<PluginDescriptor, OxitoneError> {
     if raw.abi_major != ABI_MAJOR {
         return Err(OxitoneError::new(
@@ -68,7 +74,13 @@ pub unsafe fn descriptor_from_c(
             ),
         ));
     }
-    if raw.capabilities & !3 != 0 {
+    if (raw.struct_size as usize) < size_of::<OxiPluginDescriptorV2>() {
+        return Err(OxitoneError::new(
+            codes::PLUGIN_ABI_MISMATCH,
+            "truncated plugin descriptor",
+        ));
+    }
+    if raw.capabilities & !OXI_KNOWN_CAPABILITIES != 0 {
         return Err(OxitoneError::new(
             codes::PLUGIN_MANIFEST_MISMATCH,
             "unknown capability bits",
@@ -100,9 +112,16 @@ pub unsafe fn descriptor_from_c(
             "invalid parameter table",
         ));
     }
+    if raw.resource_count > 32
+        || (raw.resource_count != 0 && (raw.resources.is_null() || !raw.resources.is_aligned()))
+    {
+        return Err(OxitoneError::new(
+            codes::PLUGIN_MANIFEST_MISMATCH,
+            "invalid resource slot table",
+        ));
+    }
     let mut parameters = Vec::with_capacity(raw.param_count as usize);
     for i in 0..raw.param_count as usize {
-        // SAFETY: the table is owned by the plugin and param_count bounds it.
         let p = unsafe { *raw.params.add(i) };
         if p.automation > 1 {
             return Err(OxitoneError::new(
@@ -168,6 +187,57 @@ pub unsafe fn descriptor_from_c(
             },
         });
     }
+    let mut resources = Vec::with_capacity(raw.resource_count as usize);
+    for i in 0..raw.resource_count as usize {
+        let r = unsafe { *raw.resources.add(i) };
+        if r.required > 1 {
+            return Err(OxitoneError::new(
+                codes::PLUGIN_MANIFEST_MISMATCH,
+                "resource required must be 0 or 1",
+            ));
+        }
+        let kind = match r.kind {
+            OXI_RESOURCE_SAMPLE_PCM => ResourceKind::SamplePcm,
+            OXI_RESOURCE_OPAQUE_BYTES => ResourceKind::OpaqueBytes,
+            _ => {
+                return Err(OxitoneError::new(
+                    codes::PLUGIN_MANIFEST_MISMATCH,
+                    "invalid resource kind",
+                ))
+            }
+        };
+        resources.push(ResourceSlotDescriptor {
+            id: unsafe { cstr(r.id, "resource slot id")? },
+            kind,
+            required: r.required != 0,
+        });
+    }
+    let state_schema = if raw.state_schema.is_null() {
+        None
+    } else {
+        Some(StateSchemaId::owned(unsafe {
+            cstr(raw.state_schema, "state schema")?
+        }))
+    };
+    let capabilities = PluginCapabilities {
+        sidechain_input: raw.capabilities & OXI_SIDECHAIN != 0,
+        reports_tail: raw.capabilities & OXI_REPORTS_TAIL != 0,
+        supports_state: raw.capabilities & OXI_SUPPORTS_STATE != 0,
+        supports_resources: raw.capabilities & OXI_SUPPORTS_RESOURCES != 0,
+        config_migrate: raw.capabilities & OXI_CONFIG_MIGRATE != 0,
+    };
+    if !resources.is_empty() && !capabilities.supports_resources {
+        return Err(OxitoneError::new(
+            codes::PLUGIN_MANIFEST_MISMATCH,
+            "resource slots require OXI_SUPPORTS_RESOURCES capability",
+        ));
+    }
+    if state_schema.is_some() && !capabilities.supports_state {
+        return Err(OxitoneError::new(
+            codes::PLUGIN_MANIFEST_MISMATCH,
+            "state_schema requires OXI_SUPPORTS_STATE capability",
+        ));
+    }
     let descriptor = PluginDescriptor {
         plugin_id: unsafe { cstr(raw.plugin_id, "plugin id")? },
         plugin_version: unsafe { cstr(raw.plugin_version, "plugin version")? },
@@ -175,11 +245,9 @@ pub unsafe fn descriptor_from_c(
         input_layout,
         output_layout,
         parameters,
-        capabilities: PluginCapabilities {
-            sidechain_input: raw.capabilities & 1 != 0,
-            reports_tail: raw.capabilities & 2 != 0,
-        },
-        state_schema: None,
+        capabilities,
+        resources,
+        state_schema,
         max_polyphony: (kind == PluginKind::Instrument && raw.max_polyphony != 0)
             .then_some(raw.max_polyphony),
     };

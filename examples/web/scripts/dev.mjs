@@ -1,4 +1,4 @@
-import { bundle, options } from "./build.mjs";
+import { bundle, appOptions } from "./build.mjs";
 import { context } from "esbuild";
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
@@ -9,7 +9,7 @@ const root = fileURLToPath(new URL("../../../", import.meta.url)),
 await bundle();
 const clients = new Set();
 const watcher = await context({
-  ...options,
+  ...appOptions,
   plugins: [
     {
       name: "project-watch",
@@ -31,11 +31,11 @@ const songs = ["after-the-horizon"];
 for (const slug of songs) {
   try {
     const snapshot = JSON.parse(
-      await readFile(resolve(root, "target/examples/full-songs", slug + ".snapshot.json"), "utf8"),
+      await readFile(resolve(root, "target/examples/after-the-horizon", slug + ".snapshot.json"), "utf8"),
     );
     for (const sample of snapshot.samples) assets.set(sample.sha256, resolve(root, sample.assetUri));
   } catch {
-    /* Optional full songs are produced by example:songs first. */
+    /* Optional full song is produced by example:horizon first. */
   }
 }
 const types = {
@@ -63,7 +63,7 @@ const server = createServer(async (req, res) => {
     if (path === "/oxitone.wasm") file = resolve(root, "packages/web/dist/oxitone.wasm");
     else if (path.startsWith("/assets/")) file = assets.get(path.slice(8));
     else if (songs.some((s) => path === `/songs/${s}.snapshot.json`))
-      file = resolve(root, "target/examples/full-songs", path.split("/").pop());
+      file = resolve(root, "target/examples/after-the-horizon", path.split("/").pop());
     else {
       const base = resolve(root, "examples/web/dist");
       file = resolve(base, "." + decodeURIComponent(path === "/" ? "/index.html" : path));
@@ -74,7 +74,7 @@ const server = createServer(async (req, res) => {
     res.end(await readFile(file));
   } catch {
     res.writeHead(404);
-    res.end("Not found; run pnpm build:wasm and pnpm example:songs for optional songs.");
+    res.end("Not found; run pnpm build:wasm and pnpm example:horizon for optional songs.");
   }
 });
 server.listen(Number(process.env.OXITONE_WEB_PORT ?? 4173), "127.0.0.1", () => {

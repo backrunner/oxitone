@@ -1,0 +1,287 @@
+{
+  "song": "After the Horizon",
+  "date": "2026-12-06",
+  "baseCommit": "db31f3dfbe2e8c0bc3e909f5a31d1edba8708623",
+  "form": {
+    "bars": 104,
+    "bpm": 140,
+    "key": "F# minor",
+    "durationSeconds": 181.285708
+  },
+  "method": "The baseline is the preceding 24-track arrangement. Both 48 kHz stereo PCM24 masters were checked against their render reports by SHA-256. All 104 master and direct-bus bars were inspected. An independent PCM reader repeated the per-bar master RMS calculation on each complete WAV. Tail levels are the first and last 250 ms after the score ends. Each audition file uses one fixed gain per version and 500 ms of silence between versions.",
+  "before": {
+    "wavSha256": "ab8da278bb96375a43f2bbf094814b76182a013d72897758ef1720546d3edb21",
+    "tracks": 24,
+    "notes": 1758,
+    "registeredSamples": 119,
+    "integratedLufs": -14.7,
+    "truePeakDbtp": -1.81,
+    "openingBarsRmsDbfs": [
+      -28.16,
+      -38.43,
+      -27.32,
+      -36.82,
+      -28.85,
+      -30.7,
+      -26.03,
+      -28.12
+    ],
+    "firstPercussionSeconds": 13.505,
+    "pianoTailRmsDbfs": [
+      -140.16,
+      -144.61
+    ],
+    "preDropLiftDb": [
+      14.15,
+      12.43
+    ],
+    "dropBeatThreeContrastDb": [
+      2.7,
+      2.3
+    ]
+  },
+  "after": {
+    "wavSha256": "e80dd21fb0b5cdb90135c209a8d3a1c5e3543309c9135d370df9c6fddd33a18b",
+    "tracks": 22,
+    "notes": 1635,
+    "registeredSamples": 108,
+    "integratedLufs": -14.85,
+    "truePeakDbtp": -1.81,
+    "openingBarsRmsDbfs": [
+      -24,
+      -28.94,
+      -23.89,
+      -28.3,
+      -24,
+      -28.12,
+      -22.32,
+      -24.12
+    ],
+    "firstPercussionSeconds": 6.857,
+    "pianoTailRmsDbfs": [
+      -52.29,
+      -144.61
+    ],
+    "preDropLiftDb": [
+      14.17,
+      12.4
+    ],
+    "dropBeatThreeContrastDb": [
+      2.81,
+      2.46
+    ]
+  },
+  "sections": [
+    {
+      "section": "First light / Intro",
+      "startBar": 1,
+      "beforeRmsDbfs": -29.07,
+      "afterRmsDbfs": -24.87
+    },
+    {
+      "section": "Lift / Build I",
+      "startBar": 9,
+      "beforeRmsDbfs": -19.67,
+      "afterRmsDbfs": -20.22
+    },
+    {
+      "section": "Open sky / Drop I",
+      "startBar": 25,
+      "beforeRmsDbfs": -14.46,
+      "afterRmsDbfs": -14.48
+    },
+    {
+      "section": "Weightless / Break",
+      "startBar": 41,
+      "beforeRmsDbfs": -23.82,
+      "afterRmsDbfs": -23.93
+    },
+    {
+      "section": "Signal / Build II",
+      "startBar": 57,
+      "beforeRmsDbfs": -19.33,
+      "afterRmsDbfs": -19.86
+    },
+    {
+      "section": "Beyond / Drop II",
+      "startBar": 73,
+      "beforeRmsDbfs": -14.31,
+      "afterRmsDbfs": -14.3
+    },
+    {
+      "section": "Afterglow / Reprise",
+      "startBar": 89,
+      "beforeRmsDbfs": -23.01,
+      "afterRmsDbfs": -23.74
+    },
+    {
+      "section": "Horizon / Outro",
+      "startBar": 97,
+      "beforeRmsDbfs": -32.22,
+      "afterRmsDbfs": -30.1
+    }
+  ],
+  "voicingCheck": {
+    "measurement": "Pairs of pitched notes on different tracks, one semitone apart in the same register, overlapping for more than 0.6 beat. Counted to locate the sustained collisions in this arrangement.",
+    "before": 20,
+    "after": 0
+  },
+  "intro": {
+    "stemRmsDbfs": {
+      "Kick · detector": -37.76,
+      "Piano · close pair": -26.58,
+      "Orbit · pulse and echoes": -32.18
+    },
+    "attackBand": "250 Hz to 2.5 kHz. Direct sends, 180 ms starting at beats 1.5, 3 and 4.025 from the start. These are the two later pluck attacks of bar 1 and the piano response in bar 2.",
+    "attackRmsDbfs": {
+      "Piano": [
+        -32.24,
+        -36.55,
+        -27.26
+      ],
+      "Orbit": [
+        -26.64,
+        -25.44,
+        -57.51
+      ]
+    }
+  },
+  "sourceCheck": {
+    "isolatedInstrumentChannels": 22,
+    "pianoProbeKeys": 16,
+    "largestPianoPeriodDeviationCents": 8.09,
+    "pianoMeasurement": "Earliest positive-lag normalized autocorrelation peak at least 92% as high as the strongest candidate between 38 Hz and 1.6 kHz, measured 100 to 430 ms after the isolated attack.",
+    "everyScoredPianoNoteWithinSemitonesOfRecordedRoot": 1,
+    "isolatedDrumModesHz": {
+      "Circuit · punch kick": 52.09,
+      "Circuit · snare crack": 189.97,
+      "Circuit · build snare roll": 185.03
+    }
+  },
+  "comparisons": {
+    "intro-to-build": {
+      "bars": [
+        1,
+        12
+      ],
+      "includesRelease": false,
+      "secondBeginsSeconds": 21.071,
+      "appliedGainDb": [
+        0,
+        -0.25
+      ],
+      "writtenLufs": [
+        -20.44,
+        -20.44
+      ]
+    },
+    "piano-and-cello-bridge": {
+      "bars": [
+        43,
+        54
+      ],
+      "includesRelease": false,
+      "secondBeginsSeconds": 21.071,
+      "appliedGainDb": [
+        -0.1,
+        0
+      ],
+      "writtenLufs": [
+        -21.11,
+        -21.11
+      ]
+    },
+    "last-drop-to-ending": {
+      "bars": [
+        81,
+        104
+      ],
+      "includesRelease": true,
+      "secondBeginsSeconds": 44.643,
+      "appliedGainDb": [
+        0,
+        -0.23
+      ],
+      "writtenLufs": [
+        -13.92,
+        -13.92
+      ]
+    }
+  },
+  "runtime": {
+    "platform": "macOS 27.2.1 arm64",
+    "cpu": "Apple M5 Max",
+    "sampleRate": 48000,
+    "blockSize": 128,
+    "native": {
+      "device": "offline memory buffers",
+      "warmupBlocksPerRegion": 128,
+      "measuredBlocksPerRegion": 4000,
+      "blockBudgetMs": 2.66667,
+      "regions": [
+        {
+          "startBar": 1,
+          "p95Ms": 0.12233,
+          "p99Ms": 0.13479,
+          "overBudget": 0
+        },
+        {
+          "startBar": 9,
+          "p95Ms": 0.11442,
+          "p99Ms": 0.13021,
+          "overBudget": 0
+        },
+        {
+          "startBar": 25,
+          "p95Ms": 0.10396,
+          "p99Ms": 0.12488,
+          "overBudget": 0
+        },
+        {
+          "startBar": 41,
+          "p95Ms": 0.17933,
+          "p99Ms": 0.19742,
+          "overBudget": 0
+        },
+        {
+          "startBar": 57,
+          "p95Ms": 0.18246,
+          "p99Ms": 0.21092,
+          "overBudget": 0
+        },
+        {
+          "startBar": 73,
+          "p95Ms": 0.12563,
+          "p99Ms": 0.14958,
+          "overBudget": 0
+        },
+        {
+          "startBar": 89,
+          "p95Ms": 0.15771,
+          "p99Ms": 0.18371,
+          "overBudget": 0
+        },
+        {
+          "startBar": 97,
+          "p95Ms": 0.12854,
+          "p99Ms": 0.14967,
+          "overBudget": 0
+        }
+      ],
+      "hardwareXruns": null,
+      "pluginFaults": 0
+    },
+    "wasm": {
+      "maxPcmDifference": 2.384185791015625e-7,
+      "p95Ms": 0.23833,
+      "p99Ms": 0.30533,
+      "processAllocations": 0,
+      "processDeallocations": 0
+    },
+    "browser": {
+      "chromium": "158.0.8127.109",
+      "sink": "none",
+      "underruns": 0
+    }
+  }
+}

@@ -62,7 +62,7 @@ fn distortion_modes_add_different_harmonics_without_dc_or_reset_drift() {
             "oxitone.distortion",
             &[("mode", mode as f64), ("driveDb", 18.), ("outputDb", -8.)],
         );
-        assert_eq!(effect.latency_frames(), 36);
+        assert_eq!(effect.latency_frames(), 72);
         let (left, right) = process(effect.as_mut(), &input, &[]);
         assert_eq!(left, right);
         assert!(left.iter().all(|v| v.is_finite() && v.abs() < 1.));

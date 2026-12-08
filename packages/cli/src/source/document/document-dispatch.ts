@@ -166,6 +166,15 @@ export class DocumentDispatcher {
       case "createFile":
         await this.document.createFile(revision, operation.fileName, operation.text);
         break;
+      case "renameFile":
+        await this.document.renameFile(revision, operation.fileName, operation.nextFileName);
+        break;
+      case "deleteFile":
+        await this.document.deleteFile(revision, operation.fileName);
+        break;
+      case "createDirectory":
+        await this.document.createDirectory(revision, operation.path);
+        break;
       case "resolveConflict":
         await this.document.resolveDiskConflict(revision, operation.fileName, operation.diskHash, operation.resolution);
         break;

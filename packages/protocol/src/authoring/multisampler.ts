@@ -13,6 +13,8 @@ export const multisamplerStateSchema = z.strictObject({
         keyRange: z.tuple([key, key]),
         velocityRange: z.tuple([velocity, velocity]),
         gain: z.number().finite().min(0).max(4).default(1),
+        /** Fine tuning of the recording in cents, as SFZ `tune`: positive raises its pitch. */
+        tuneCents: z.number().finite().min(-100).max(100).optional(),
       }),
     )
     .min(1)

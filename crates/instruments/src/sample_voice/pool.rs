@@ -1,5 +1,7 @@
 //! Heap voice pool for the heavy varispeed voices.
 
+use oxitone_core::wire::ResampleQuality;
+
 use super::SampleVoice;
 /// Heap-allocated fixed-capacity voice pool for the heavy [`SampleVoice`]
 /// (dsp's const-generic `VoicePool` would place ~450 KB voices in a stack
@@ -12,10 +14,15 @@ pub struct SampleVoicePool {
 }
 
 impl SampleVoicePool {
-    pub fn new(capacity: usize, sample_rate: f64, max_block: usize) -> Self {
+    pub fn with_quality(
+        capacity: usize,
+        quality: ResampleQuality,
+        sample_rate: f64,
+        max_block: usize,
+    ) -> Self {
         let mut voices = Vec::with_capacity(capacity);
         for _ in 0..capacity {
-            voices.push(SampleVoice::new(sample_rate, max_block));
+            voices.push(SampleVoice::with_quality(quality, sample_rate, max_block));
         }
         Self { voices, clock: 0 }
     }

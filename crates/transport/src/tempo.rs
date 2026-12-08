@@ -122,7 +122,7 @@ impl TempoMap {
                 }
             }
         }
-        step_frames.sort_unstable();
+        oxitone_core::sort::stable_sort(&mut step_frames);
         step_frames.dedup();
         map.step_frames = step_frames;
         Ok(map)

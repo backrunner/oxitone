@@ -3,13 +3,13 @@ use crate::app::preview::Preview;
 use gpui::{prelude::*, *};
 
 pub fn cancel(this: &mut Preview) {
-    this.document.plugin.cancel();
+    this.cancel_plugin_gesture();
     this.document.gesture = None;
     this.document.notes.marquee = None;
     this.document.playlist.drag = None;
     this.document.browser.drag = None;
     this.document.playlist.brush = None;
-    this.document.mixer.gesture = None;
+    this.cancel_mix_gesture();
     this.document.mixer.insert.drag = None;
     this.document.mixer.insert.library = None;
     this.document.automation.gesture = None;

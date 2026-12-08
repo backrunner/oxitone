@@ -89,7 +89,7 @@ pub fn lfo_value(shape: usize, phase: f64) -> f64 {
                 -1.
             }
         }
-        _ => f64::from(crate::additive::spectrum::fast_sin_unit(u)),
+        _ => f64::from(crate::fast_sin_unit(u)),
     }
 }
 

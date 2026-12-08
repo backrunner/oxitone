@@ -68,7 +68,7 @@ function loopToWire(loop: AutomationLoopInput): LoopSpec {
 export class AutomationLane {
   readonly id: EntityId;
   readonly target: AutomationLaneTarget;
-  readonly source: AutomationSource;
+  private sourceValue: AutomationSource;
   readonly combine?: AutomationCombine;
   readonly priority?: number;
   readonly loop?: AutomationLoopInput;
@@ -76,6 +76,14 @@ export class AutomationLane {
   private readonly loopSpec?: LoopSpec;
   private restoredSpec?: AutomationLaneSpec;
   private playbackMode: "global" | "playlist" | undefined;
+  get source(): AutomationSource {
+    return this.sourceValue;
+  }
+  /** @internal Update lane source via Project.configure without losing lane identity. */
+  replaceSource(source: AutomationSource): void {
+    this.sourceValue = source;
+    delete this.restoredSpec;
+  }
   get playback(): "global" | "playlist" {
     return this.playbackMode ?? "global";
   }
@@ -94,7 +102,7 @@ export class AutomationLane {
     this.id = id;
     this.playbackMode = options.playback;
     this.target = Object.freeze({ ...target });
-    this.source = source;
+    this.sourceValue = source;
     if (options.priority !== undefined) {
       if (!Number.isInteger(options.priority) || options.priority < 0 || options.priority > 0xffffffff)
         throw new OxitoneError(ErrorCode.AutomationRange, "automation priority must be a u32");

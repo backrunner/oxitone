@@ -10,7 +10,19 @@ export {
 export { prepareSoundpack, prepareSoundpacks } from "./installer.js";
 export { piano, soundpackInstrument } from "./instrument.js";
 export { drumKit } from "./drumkit.js";
-export { bass, brass, guitar, harp, keys, mallet, percussion, plucked, strings, woodwind } from "./family-helpers.js";
+export {
+  bass,
+  brass,
+  guitar,
+  harp,
+  keys,
+  mallet,
+  percussion,
+  plucked,
+  strings,
+  synth,
+  woodwind,
+} from "./family-helpers.js";
 export { addDrumChannel, addSoundpackChannel, soundpackEffects } from "./channel-voicings.js";
 export type {
   AddDrumChannelOptions,
@@ -42,5 +54,8 @@ export type {
   SoundpackSummary,
   SoundpackVerification,
   StringsStyle,
+  SynthSoundpackId,
+  SynthStyle,
   WoodwindStyle,
+  WorldSoundpackId,
 } from "./types.js";

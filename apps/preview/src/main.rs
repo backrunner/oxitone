@@ -76,9 +76,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     titlebar: Some(TitlebarOptions {
                         title: Some("Oxitone · Project Preview".into()),
                         appears_transparent: true,
-                        // GPUI expects the traffic-light origin (not its center).
-                        // 44px chrome keeps the 20px controls vertically centered.
-                        traffic_light_position: Some(point(px(18.), px(17.))),
+                        // GPUI expects the traffic-light top-left origin; derive it from the
+                        // active macOS close-button frame so controls stay centered in the bar.
+                        traffic_light_position: Some(
+                            workspace::windows::chrome::traffic_light_position(),
+                        ),
                     }),
                     window_min_size: Some(size(px(1060.), px(720.))),
                     ..Default::default()

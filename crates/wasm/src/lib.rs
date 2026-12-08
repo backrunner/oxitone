@@ -1,5 +1,6 @@
 //! Import-free memory ABI v1. One single-threaded engine per Wasm instance.
 //! Raw callers own valid alloc/len pairs and must never reenter an instance.
+mod assets;
 mod commands;
 pub mod engine;
 #[cfg(target_family = "wasm")]

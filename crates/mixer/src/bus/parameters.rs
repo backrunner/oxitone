@@ -24,7 +24,7 @@ impl MixerEngine {
     }
 
     pub fn set_balance_at(&mut self, bus: usize, value: f64) {
-        self.buses[bus].balance = value as f32;
+        self.buses[bus].balance.set_target(value as f32);
     }
 
     pub fn set_mute_at(&mut self, bus: usize, mute: bool) {

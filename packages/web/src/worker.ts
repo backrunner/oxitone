@@ -1,4 +1,4 @@
-import { WasmEngine } from "./wasm.js";
+import { WasmRuntime } from "./runtime.js";
 import { ACK, EPOCH, RUNNING, PcmRing } from "./ring.js";
 import { PresentationCursor } from "./presentation.js";
 import type { ProjectSnapshot } from "@oxitone/protocol";
@@ -12,7 +12,7 @@ const scope = globalThis as unknown as {
   onmessage: ((event: MessageEvent<Request>) => void) | null;
   postMessage(message: unknown): void;
 };
-let engine: WasmEngine | undefined, ring: PcmRing | undefined;
+let engine: WasmRuntime | undefined, ring: PcmRing | undefined;
 let sampleRate = 0,
   blockSize = 0,
   playing = false,
@@ -50,7 +50,7 @@ function pump(): void {
 }
 async function handle(request: Request): Promise<unknown> {
   if (request.type === "init") {
-    engine = await WasmEngine.create(request.wasmUrl as string);
+    engine = await WasmRuntime.create(request.wasmUrl as string);
     ring = new PcmRing(request.buffer as SharedArrayBuffer, request.frames as number);
     sampleRate = request.sampleRate as number;
     pump();
@@ -65,7 +65,7 @@ async function handle(request: Request): Promise<unknown> {
       if (snapshot.sampleRate !== sampleRate) throw new Error("Project sampleRate must match AudioContext.sampleRate");
       if (snapshot.blockSize > Math.min(2048, ring.frames))
         throw new Error("Project blockSize exceeds the Web Audio render horizon");
-      const state = engine.compile(snapshot); // failure keeps previous graph and ring
+      const state = engine.compileSnapshot(snapshot); // failure keeps previous graph and ring
       blockSize = state.blockSize;
       const at = audibleFrame();
       flush(at);

@@ -12,6 +12,7 @@ mod resolve;
 mod state;
 
 #[cfg(test)]
+#[path = "../../tests/unit/slicer/tests.rs"]
 mod tests;
 
 use std::sync::OnceLock;
@@ -33,7 +34,7 @@ static DESCRIPTOR: OnceLock<PluginDescriptor> = OnceLock::new();
 
 /// Process-lifetime descriptor shared by all instances.
 pub fn descriptor() -> &'static PluginDescriptor {
-    DESCRIPTOR.get_or_init(params::descriptor)
+    oxitone_graph::cached_descriptor(&DESCRIPTOR, params::descriptor)
 }
 
 /// Parameter specs in descriptor order (borrowed from the static descriptor).
@@ -79,7 +80,8 @@ impl SlicerPlugin {
             )
         })?;
         let slices = resolve_slices(&parsed, &sample, beat_to_frame)?;
-        Ok(SlicerInstance::new(
+        Ok(SlicerInstance::with_quality(
+            samples.resample_quality(),
             host.sample_rate,
             host.max_block_size as usize,
             values,

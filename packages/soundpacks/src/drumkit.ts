@@ -21,6 +21,9 @@ const DRUMKIT_STYLES: Readonly<Record<DrumKitStyle, DrumKitSoundpackId>> = {
   "vintage-rock-kit": "vintage-rock-kit",
   rock: "vintage-rock-kit",
   vintage: "vintage-rock-kit",
+  "modern-rock-kit": "modern-rock-kit",
+  "modern-rock": "modern-rock-kit",
+  naked: "modern-rock-kit",
   "brush-indie-kit": "brush-indie-kit",
   brush: "brush-indie-kit",
   indie: "brush-indie-kit",
@@ -33,6 +36,9 @@ const DRUMKIT_STYLES: Readonly<Record<DrumKitStyle, DrumKitSoundpackId>> = {
   "world-percussion-kit": "world-percussion-kit",
   world: "world-percussion-kit",
   latin: "world-percussion-kit",
+  "modern-edm-kit": "modern-edm-kit",
+  edm: "modern-edm-kit",
+  modern: "modern-edm-kit",
 };
 
 export function resolveDrumKitId(style: DrumKitStyle): DrumKitSoundpackId {
@@ -88,7 +94,7 @@ export function buildDrumkitSoundpackInstrument(
   );
 }
 
-/** Create a sampled `oxitone.drumkit@1.0.0` `InstrumentRef` for one of the 7 curated kits. */
+/** Create a sampled `oxitone.drumkit@1.0.0` `InstrumentRef` for one of the 9 curated kits. */
 export function drumKit(
   project: Project,
   style: DrumKitStyle = "studio-jazz-kit",

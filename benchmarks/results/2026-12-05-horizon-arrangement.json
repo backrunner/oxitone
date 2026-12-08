@@ -1,0 +1,228 @@
+{
+  "song": "After the Horizon",
+  "date": "2026-12-05",
+  "baseCommit": "db31f3dfbe2e8c0bc3e909f5a31d1edba8708623",
+  "source": "The baseline is the 24-track drum and piano revision captured immediately before the form rewrite. Each SHA-256 identifies a complete 48 kHz stereo PCM24 WAV.",
+  "form": {
+    "bpm": 140,
+    "key": "F# minor",
+    "bars": 104,
+    "seconds": 181.285708
+  },
+  "measurement": {
+    "dropToBreak": "Difference in stereo RMS between bars 37–40 and 41–44 on the continuous master.",
+    "sawWrittenGate": "Union of the written saw note intervals as a percentage of each 16-bar drop. Excludes releases and mix automation.",
+    "middleBand": "Bars 25–32 and 81–88. Third-order Butterworth bandpass from 500 Hz to 2 kHz, 48 kHz PCM. Relative levels use RMS. Stereo width uses side/mid in the same band.",
+    "audition": "Each 12-bar comparison presents the previous render, 500 ms silence and the new render. One fixed gain per excerpt matches integrated loudness across the entire transition. Measurements were repeated on the written WAV."
+  },
+  "before": {
+    "sha256": "bae6c09102dd89d92d1323201828a94573ace0d542505f937bff7f897a53ce8f",
+    "notes": 1977,
+    "tracks": 24,
+    "lufs": -13.48,
+    "truePeakDbtp": -1.86,
+    "dropToBreakRmsDifferenceDb": 19.07,
+    "openingBreakRmsDbfs": -32.0,
+    "sawWrittenGatePercent": [
+      56.62,
+      62.56
+    ],
+    "middleBand": [
+      {
+        "relativeToBroadbandDb": -6.58,
+        "sideToMidDb": -11.37
+      },
+      {
+        "relativeToBroadbandDb": -6.22,
+        "sideToMidDb": -11.02
+      }
+    ],
+    "snareMedianMidLiftDb": [
+      2.57,
+      2.12
+    ],
+    "preDropToDownbeatDb": [
+      39.51,
+      39.51
+    ]
+  },
+  "after": {
+    "sha256": "ab8da278bb96375a43f2bbf094814b76182a013d72897758ef1720546d3edb21",
+    "notes": 1758,
+    "tracks": 24,
+    "lufs": -14.7,
+    "truePeakDbtp": -1.81,
+    "dropToBreakRmsDifferenceDb": 10.75,
+    "openingBreakRmsDbfs": -25.3,
+    "sawWrittenGatePercent": [
+      77.25,
+      82.52
+    ],
+    "middleBand": [
+      {
+        "relativeToBroadbandDb": -5.55,
+        "sideToMidDb": -5.11
+      },
+      {
+        "relativeToBroadbandDb": -5.04,
+        "sideToMidDb": -4.9
+      }
+    ],
+    "snareMedianMidLiftDb": [
+      2.7,
+      2.3
+    ],
+    "preDropToDownbeatDb": [
+      14.15,
+      12.43
+    ]
+  },
+  "comparisons": {
+    "build-to-drop": {
+      "bars": [
+        21,
+        32
+      ],
+      "secondBeginsSeconds": 21.071,
+      "beforeAfterLufs": [
+        -12.59,
+        -12.59
+      ],
+      "gainDb": [
+        -1.05,
+        0.0
+      ]
+    },
+    "drop-to-break": {
+      "bars": [
+        37,
+        48
+      ],
+      "secondBeginsSeconds": 21.071,
+      "beforeAfterLufs": [
+        -16.36,
+        -16.36
+      ],
+      "gainDb": [
+        -2.32,
+        0.0
+      ]
+    },
+    "break-to-build": {
+      "bars": [
+        51,
+        62
+      ],
+      "secondBeginsSeconds": 21.071,
+      "beforeAfterLufs": [
+        -18.15,
+        -18.15
+      ],
+      "gainDb": [
+        -1.32,
+        0.0
+      ]
+    },
+    "final-drop-and-reprise": {
+      "bars": [
+        79,
+        90
+      ],
+      "secondBeginsSeconds": 21.071,
+      "beforeAfterLufs": [
+        -12.07,
+        -12.07
+      ],
+      "gainDb": [
+        -0.5,
+        0.0
+      ]
+    }
+  },
+  "referencePreview": {
+    "title": "Island (feat. Nevve)",
+    "artists": "Seven Lions, Wooli & Trivecta",
+    "url": "https://music.apple.com/us/song/1805976503",
+    "durationSeconds": 29.975,
+    "middleBand": {
+      "relativeToBroadbandDb": -2.85,
+      "sideToMidDb": -2.41
+    }
+  },
+  "breakStems": {
+    "exportStartBar": 39,
+    "measuredStartBar": 41,
+    "measuredBars": 8,
+    "rmsDbfs": {
+      "Piano · close pair": -30.0,
+      "Strings and plucked instruments": -28.89,
+      "Harmony · sustained inner voices": -30.21
+    }
+  },
+  "runtime": {
+    "platform": "macOS 27.2.1 arm64",
+    "cpu": "Apple M5 Max",
+    "sampleRate": 48000.0,
+    "blockSize": 128,
+    "native": {
+      "device": "offline memory buffers",
+      "warmupBlocksPerRegion": 128,
+      "measuredBlocksPerRegion": 4000,
+      "blockBudgetMs": 2.6667,
+      "regions": [
+        {
+          "startBar": 25,
+          "p95Ms": 0.17354,
+          "p99Ms": 0.21208,
+          "overBudget": 0
+        },
+        {
+          "startBar": 39,
+          "p95Ms": 0.17296,
+          "p99Ms": 0.19096,
+          "overBudget": 0
+        },
+        {
+          "startBar": 49,
+          "p95Ms": 0.16717,
+          "p99Ms": 0.19087,
+          "overBudget": 0
+        },
+        {
+          "startBar": 55,
+          "p95Ms": 0.18754,
+          "p99Ms": 0.21325,
+          "overBudget": 0
+        },
+        {
+          "startBar": 73,
+          "p95Ms": 0.13829,
+          "p99Ms": 0.16746,
+          "overBudget": 0
+        },
+        {
+          "startBar": 81,
+          "p95Ms": 0.15938,
+          "p99Ms": 0.18933,
+          "overBudget": 0
+        }
+      ],
+      "pluginFaults": 0,
+      "hardwareXruns": null
+    },
+    "wasm": {
+      "samples": 119,
+      "maxPcmDifference": 2.384185791015625e-07,
+      "processBlocks": 4000,
+      "p95Ms": 0.31687499999952706,
+      "p99Ms": 0.3692909999999756,
+      "processAllocations": 0,
+      "processDeallocations": 0
+    },
+    "browser": {
+      "chromium": "158.0.8127.109",
+      "sink": "none",
+      "underruns": 0
+    }
+  }
+}

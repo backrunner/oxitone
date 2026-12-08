@@ -5,7 +5,7 @@ use oxitone_graph::execution::ProcessPosition;
 use oxitone_graph::{HostContext, PluginInstance, ProcessContext};
 use oxitone_vst3_host::{
     stream::{RealtimePort, Session, SessionOptions},
-    stream_wire::Start,
+    wire::stream::Start,
 };
 use std::{
     collections::BTreeMap,
@@ -52,7 +52,7 @@ impl Instance {
             audio_outputs: Vec::new(),
             audio_inputs: Vec::new(),
             silence: Vec::new(),
-            events: Vec::with_capacity(oxitone_vst3_host::stream_wire::MAX_EVENTS),
+            events: Vec::with_capacity(oxitone_vst3_host::wire::stream::MAX_EVENTS),
             midi: Default::default(),
             latency: 0,
             tail: 0,

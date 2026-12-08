@@ -42,6 +42,7 @@ pub fn instrument_descriptor(
         output_layout: ChannelLayout::Stereo,
         parameters,
         capabilities: PluginCapabilities::default(),
+        resources: Vec::new(),
         state_schema: None,
         max_polyphony: Some(16),
     }
@@ -60,6 +61,7 @@ pub fn effect_descriptor(
         output_layout: ChannelLayout::Stereo,
         parameters,
         capabilities: PluginCapabilities::default(),
+        resources: Vec::new(),
         state_schema: None,
         max_polyphony: None,
     }
@@ -115,7 +117,7 @@ pub fn synth_descriptor() -> PluginDescriptor {
 
 pub fn slicer_descriptor() -> PluginDescriptor {
     PluginDescriptor {
-        state_schema: Some(StateSchemaId("oxitone.slicer.slices@1")),
+        state_schema: Some(StateSchemaId::new("oxitone.slicer.slices@1")),
         ..instrument_descriptor(
             "oxitone.slicer",
             PLUGIN_VERSION,

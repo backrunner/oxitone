@@ -79,9 +79,13 @@ try {
     const projectCaptures = [...captures]
       .filter(([, c]) => c.count === 1 && c.values.has(project))
       .map(([handle]) => handle);
+    const patternSources = Object.fromEntries(
+      patterns.filter((pattern) => pattern.parts.length === 0).map((pattern) => [pattern.id, pattern.toSource()]),
+    );
     const result = JSON.stringify({
       snapshot,
       sites,
+      patternSources,
       placements,
       automationSites,
       laneCaptures,

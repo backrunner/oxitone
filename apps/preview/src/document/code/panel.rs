@@ -58,24 +58,68 @@ pub fn view(
         .items_center()
         .gap_1()
         .overflow_x_scroll();
+    let file_count = files.len();
     for path in files {
         let selected = this.code.file.as_deref() == Some(path.as_str());
+        let is_entry = entry.as_deref() == Some(path.as_str());
         let name = relative(&path, &root);
         let target = path.clone();
-        tabs = tabs.child(
-            t.tool(
-                SharedString::from(format!("code-file-{path}")),
-                name,
-                selected,
-            )
-            .h(px(24.))
-            .px_2()
-            .text_size(px(font::SMALL))
-            .font_family(MONO_FONT)
+        let delete_target = path.clone();
+        let tab = div()
+            .flex()
+            .items_center()
             .flex_shrink_0()
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.select_code_file(target.clone(), cx);
-            })),
+            .child(
+                t.tool(
+                    SharedString::from(format!("code-file-{path}")),
+                    name,
+                    selected,
+                )
+                .h(px(24.))
+                .px_2()
+                .text_size(px(font::SMALL))
+                .font_family(MONO_FONT)
+                .flex_shrink_0()
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.select_code_file(target.clone(), cx);
+                })),
+            )
+            .when(!is_entry && selected && this.document_ready(), |d| {
+                d.child(
+                    t.ghost(SharedString::from(format!("code-del-{delete_target}")), "×")
+                        .h(px(20.))
+                        .px(px(4.))
+                        .text_size(px(10.))
+                        .tooltip(move |_, cx| crate::ui::controls::tip(t, "Delete module", cx))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.document_request(
+                                crate::document::wire::DocumentOperation::DeleteFile {
+                                    file_name: delete_target.clone(),
+                                },
+                            );
+                            cx.stop_propagation();
+                            cx.notify();
+                        })),
+                )
+            });
+        tabs = tabs.child(tab);
+    }
+    if this.document_ready() {
+        let next_name = format!("part-{}.ts", file_count + 1);
+        tabs = tabs.child(
+            t.ghost("code-add-file", "+")
+                .h(px(22.))
+                .px(px(6.))
+                .text_size(px(font::SMALL))
+                .flex_shrink_0()
+                .tooltip(move |_, cx| crate::ui::controls::tip(t, "New TypeScript module", cx))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.document_request(crate::document::wire::DocumentOperation::CreateFile {
+                        file_name: next_name.clone(),
+                        text: "export {};\n".into(),
+                    });
+                    cx.notify();
+                })),
         );
     }
     let header = div()
@@ -244,21 +288,5 @@ fn relative(path: &str, root: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{relative, tab_order};
-
-    #[test]
-    fn entry_and_open_file_lead_the_tabs() {
-        let paths = vec!["/p/a.ts".into(), "/p/full/b.ts".into(), "/p/main.ts".into()];
-        assert_eq!(
-            tab_order(paths.clone(), Some("/p/main.ts"), Some("/p/full/b.ts")),
-            ["/p/main.ts", "/p/full/b.ts", "/p/a.ts"]
-        );
-        assert_eq!(
-            tab_order(paths, Some("/p/main.ts"), Some("/p/main.ts"))[0],
-            "/p/main.ts"
-        );
-        assert_eq!(relative("/p/full/b.ts", "/p"), "full/b.ts");
-        assert_eq!(relative("/x/c.ts", "/p"), "/x/c.ts");
-    }
-}
+#[path = "../../../tests/unit/document/code/panel.rs"]
+mod tests;

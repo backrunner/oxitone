@@ -470,14 +470,14 @@ export const harpsichordManifest: SoundpackManifest = {
       rootKey: 84,
       keyRange: [84, 86],
       velocityRange: [1, 127],
-      gain: 1,
+      gain: 0.7843,
     },
     {
       file: "ZuckermannKitHarpsi_Normal_Sus_E5_rr1.wav",
       rootKey: 88,
       keyRange: [87, 89],
       velocityRange: [1, 127],
-      gain: 2.1163,
+      gain: 3.3447,
     },
   ],
 };
@@ -512,6 +512,7 @@ export const pipeOrganManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "557664",
+      startFrame: "1534",
       normalizePeakDb: -4.49,
     },
     {
@@ -523,6 +524,7 @@ export const pipeOrganManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "551589",
+      startFrame: "1271",
       normalizePeakDb: -5.18,
     },
     {
@@ -534,6 +536,7 @@ export const pipeOrganManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "558504",
+      startFrame: "1548",
       normalizePeakDb: -4.99,
     },
     {
@@ -545,6 +548,7 @@ export const pipeOrganManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "551923",
+      startFrame: "1500",
       normalizePeakDb: -7.58,
     },
     {
@@ -556,6 +560,7 @@ export const pipeOrganManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "542336",
+      startFrame: "1626",
       normalizePeakDb: -5.61,
     },
     {
@@ -567,6 +572,7 @@ export const pipeOrganManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "547717",
+      startFrame: "1511",
       normalizePeakDb: -7.5,
     },
     {
@@ -578,6 +584,7 @@ export const pipeOrganManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "549320",
+      startFrame: "1403",
       normalizePeakDb: -6.02,
     },
     {
@@ -589,6 +596,7 @@ export const pipeOrganManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "541127",
+      startFrame: "1437",
       normalizePeakDb: -7.1,
     },
     {
@@ -600,6 +608,7 @@ export const pipeOrganManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "545149",
+      startFrame: "1631",
       normalizePeakDb: -6.55,
     },
     {
@@ -611,6 +620,7 @@ export const pipeOrganManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "539791",
+      startFrame: "1353",
       normalizePeakDb: -10.27,
     },
     {
@@ -622,6 +632,7 @@ export const pipeOrganManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "541917",
+      startFrame: "1212",
       normalizePeakDb: -9.57,
     },
     {
@@ -633,6 +644,7 @@ export const pipeOrganManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "547141",
+      startFrame: "1413",
       normalizePeakDb: -10.06,
     },
     {
@@ -644,6 +656,7 @@ export const pipeOrganManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "546917",
+      startFrame: "1521",
       normalizePeakDb: -9.18,
     },
     {
@@ -655,6 +668,7 @@ export const pipeOrganManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "534696",
+      startFrame: "1691",
       normalizePeakDb: -11.16,
     },
     {
@@ -666,6 +680,7 @@ export const pipeOrganManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "529938",
+      startFrame: "1522",
       normalizePeakDb: -12.74,
     },
     {
@@ -677,6 +692,7 @@ export const pipeOrganManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "532283",
+      startFrame: "1494",
       normalizePeakDb: -14.57,
     },
     {
@@ -688,6 +704,7 @@ export const pipeOrganManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "533894",
+      startFrame: "1482",
       normalizePeakDb: -12.5,
     },
     {
@@ -699,6 +716,7 @@ export const pipeOrganManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "529415",
+      startFrame: "1615",
       normalizePeakDb: -12.9,
     },
     {
@@ -710,6 +728,7 @@ export const pipeOrganManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "530353",
+      startFrame: "1632",
       normalizePeakDb: -13.95,
     },
     {
@@ -721,6 +740,7 @@ export const pipeOrganManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "535946",
+      startFrame: "1301",
       normalizePeakDb: -17.27,
     },
     {
@@ -732,6 +752,7 @@ export const pipeOrganManifest: SoundpackManifest = {
       sampleRate: 44100,
       channels: 2,
       frames: "524811",
+      startFrame: "1617",
       normalizePeakDb: -16.99,
     },
   ],

@@ -1,7 +1,7 @@
 //! Actual VST3 output conformance over stream 11. No audio device is opened.
 use oxitone_vst3_host::{
     stream::{RealtimePort, Session, SessionOptions, Status},
-    stream_wire::Start,
+    wire::stream::Start,
     wire::Event,
 };
 use std::{
@@ -107,7 +107,7 @@ fn main() {
     assert!(exchange(&mut disabled_port, &events, false).is_empty());
     let mut only = start.clone();
     only.source.class_id = "6E33225254224A00AA69301AF318798A".into();
-    only.options.bus_activation = Some(oxitone_vst3_host::bus_wire::BusActivation {
+    only.options.bus_activation = Some(oxitone_vst3_host::wire::bus::BusActivation {
         inputs: vec![],
         outputs: vec![],
     });

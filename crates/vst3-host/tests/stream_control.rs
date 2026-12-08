@@ -1,7 +1,7 @@
 #![cfg(all(feature = "stream", target_os = "macos"))]
 use oxitone_vst3_host::{
-    control_wire::Command,
     stream::{Session, Status},
+    wire::control::Command,
 };
 use std::time::{Duration, Instant};
 #[path = "common/stream_fixture.rs"]

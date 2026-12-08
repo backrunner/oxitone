@@ -37,6 +37,8 @@ pub struct QueuedParameterEvent {
     pub frame: u64,
     pub target: RtTarget,
     pub value: f64,
+    /// When set, the render thread drops the event if a newer graph generation is active.
+    pub generation: Option<u64>,
 }
 
 fn target_invalid(message: impl Into<String>) -> OxitoneError {
@@ -182,6 +184,7 @@ pub fn resolve_parameter_event(
         frame: event.at_frame.unwrap_or(default_frame),
         target,
         value: event.value,
+        generation: None,
     })
 }
 
@@ -220,6 +223,7 @@ impl RenderGraph {
             frame,
             target,
             value: event.value,
+            generation: None,
         });
         Ok(())
     }

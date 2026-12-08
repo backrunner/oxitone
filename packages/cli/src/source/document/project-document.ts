@@ -9,7 +9,6 @@ import { controlVst3Instance } from "../plugins/vst3-instance-control.js";
 import type { Vst3Runtime } from "../../preview/vst3-client.js";
 import { writeVst3Configuration } from "../editing/vst3-configuration-writer.js";
 import { dirname, resolve } from "node:path";
-import { Pattern } from "@oxitone/core";
 import {
   canonicalEncode,
   ErrorCode,
@@ -21,6 +20,7 @@ import {
   type AutomationRangeEdit,
 } from "@oxitone/protocol";
 import { projectSourceFiles } from "../files/project-files.js";
+import { resolveSourceProject } from "../files/project-config.js";
 import { evaluateSourceProject, type ProjectEvaluation } from "../eval/project-evaluation.js";
 import { assertProjectNoteEdit, assertProjectAutomationEdit, assertFrameConfiguration } from "./project-equivalence.js";
 import { validateProjectFrame } from "./project-validate.js";
@@ -50,6 +50,12 @@ import { lintSourceCandidate, resetSourceLintCache } from "../syntax/eslint-fix.
 import { resetSourceFormatCache } from "../syntax/format.js";
 import { writeEffectOrder, projectOrderEdit } from "../editing/effect-order-writer.js";
 import { projectSites } from "./project-sites.js";
+import {
+  resolveFallbackConfigurationTarget,
+  writeFallbackAutomationCandidate,
+  writeFallbackConfigurationCandidate,
+} from "../editing/project-fallback-writers.js";
+import { resolveFallbackPattern, writeFallbackPatternCandidate } from "../editing/project-pattern-fallback.js";
 import { PluginLifecycle, type PluginTaskRunner } from "../plugins/plugin-lifecycle.js";
 import { mergeThreeWay } from "../save/three-way-merge.js";
 import { sourceSpan } from "../eval/source-timing.js";
@@ -134,15 +140,28 @@ export class ProjectDocument {
   }
 
   static async open(options: ProjectDocumentOptions): Promise<ProjectDocument> {
-    const entry = resolve(options.entry),
-      root = resolve(options.projectRoot ?? dirname(entry));
-    const roots = options.sourceRoots ?? [root];
+    const resolved = await resolveSourceProject(options.entry);
+    const entry = resolved.entry;
+    const root = resolve(options.projectRoot ?? resolved.projectRoot);
+    const roots = options.sourceRoots
+      ? options.sourceRoots.map((item) => resolve(item))
+      : options.projectRoot
+        ? [root]
+        : [...resolved.sourceRoots];
+    const exclude = options.projectRoot || options.sourceRoots ? [] : [...resolved.exclude];
+    const ownershipOptions = { saveRoot: root, exclude };
     // Recover before discovery: a prepared journal can remove or restore whole source files.
-    await SourceSaveStore.open(root, await SourceOwnership.open(roots, []));
-    const { ownership, files } = await projectSourceFiles(roots);
+    await SourceSaveStore.open(root, await SourceOwnership.open(roots, [], ownershipOptions));
+    const { ownership, files } = await projectSourceFiles(roots, ownershipOptions);
     await ownership.assertWritable(entry);
     const store = await SourceSaveStore.open(root, ownership);
-    const document = new ProjectDocument({ ...options, entry, projectRoot: root }, ownership, store, files);
+    const readPaths = [...(options.readPaths ?? []), ...(resolved.manifestPath ? [resolved.manifestPath] : [])];
+    const document = new ProjectDocument(
+      { ...options, entry, projectRoot: root, sourceRoots: roots, readPaths },
+      ownership,
+      store,
+      files,
+    );
     await document.rebuild();
     if (document.status !== "ready") await document.refreshPlugins(document.revision);
     return document;
@@ -210,6 +229,10 @@ export class ProjectDocument {
   private handle(site: { handle: string }): string {
     return `${this.sessionId}:${this.acceptedRevision}:${site.handle}`;
   }
+  private stripHandle(value: string): string | undefined {
+    const prefix = `${this.sessionId}:${this.acceptedRevision}:`;
+    return value.startsWith(prefix) ? value.slice(prefix.length) : undefined;
+  }
   private current(revision: number): void {
     if (this.status === "closed" || this.saving || this.revision !== revision) changed();
   }
@@ -248,6 +271,7 @@ export class ProjectDocument {
       this.controller.signal,
       this.options.readPaths,
       removed,
+      this.options.projectRoot,
     );
     this.check(generation);
     validateProjectFrame(result.frame);
@@ -321,6 +345,69 @@ export class ProjectDocument {
     this.revision++;
     return this.rebuild();
   }
+  async renameFile(revision: number, fileName: string, nextFileName: string): Promise<DocumentView> {
+    this.current(revision);
+    const generation = this.generation;
+    const sourcePath = resolve(this.options.projectRoot!, fileName);
+    const targetPath = resolve(this.options.projectRoot!, nextFileName);
+    if (sourcePath === targetPath) return this.view;
+    if (sourcePath === this.options.entry) {
+      throw new OxitoneError(ErrorCode.EditScopeConflict, "cannot rename the project entry file");
+    }
+    const text = this.files.get(sourcePath);
+    if (text === undefined) {
+      throw new OxitoneError(ErrorCode.EditTargetMissing, "source file is not part of the document");
+    }
+    if (this.files.has(targetPath)) {
+      throw new OxitoneError(ErrorCode.EditTargetMissing, "destination source file already exists in the document");
+    }
+    if (this.disk.has(targetPath)) {
+      await this.ownership.assertWritable(targetPath);
+      this.check(generation);
+      this.current(revision);
+    } else {
+      await this.ownership.enroll(targetPath, () => {
+        this.check(generation);
+        this.current(revision);
+      });
+    }
+    const files = new Map(this.files);
+    files.delete(sourcePath);
+    files.set(targetPath, text);
+    checkProjectText(files);
+    this.record(this.history, this.files);
+    this.future.length = 0;
+    this.files = files;
+    this.revision++;
+    return this.rebuild();
+  }
+  async deleteFile(revision: number, fileName: string): Promise<DocumentView> {
+    this.current(revision);
+    const sourcePath = resolve(this.options.projectRoot!, fileName);
+    if (sourcePath === this.options.entry) {
+      throw new OxitoneError(ErrorCode.EditScopeConflict, "cannot delete the project entry file");
+    }
+    if (!this.files.has(sourcePath)) {
+      throw new OxitoneError(ErrorCode.EditTargetMissing, "source file is not part of the document");
+    }
+    const files = new Map(this.files);
+    files.delete(sourcePath);
+    this.record(this.history, this.files);
+    this.future.length = 0;
+    this.files = files;
+    this.revision++;
+    return this.rebuild();
+  }
+  async createDirectory(revision: number, directoryPath: string): Promise<DocumentView> {
+    this.current(revision);
+    const generation = this.generation;
+    const resolvedPath = resolve(this.options.projectRoot!, directoryPath);
+    await this.ownership.createDirectory(resolvedPath);
+    this.check(generation);
+    this.current(revision);
+    this.emit();
+    return this.view;
+  }
   async edit(
     revision: number,
     handle: string,
@@ -346,54 +433,58 @@ export class ProjectDocument {
   ): Promise<DocumentView> {
     const before = this.ready(revision);
     const site = before.sites.find((site) => this.handle(site) === handle && site.invocations === 1);
-    if (!site) throw new OxitoneError(ErrorCode.EditTargetMissing, "source definition no longer exists");
-    if (placement && (site.scope !== "reference" || site.placements.length !== 1 || site.placements[0] !== placement)) {
+    const fallback = !site
+      ? (() => {
+          const raw = this.stripHandle(handle);
+          return raw ? resolveFallbackPattern(before, raw, placement) : undefined;
+        })()
+      : undefined;
+    if (!site && !fallback) throw new OxitoneError(ErrorCode.EditTargetMissing, "source definition no longer exists");
+    if (
+      site &&
+      placement &&
+      (site.scope !== "reference" || site.placements.length !== 1 || site.placements[0] !== placement)
+    ) {
       throw new OxitoneError(
         ErrorCode.EditScopeConflict,
         "this source boundary does not isolate the selected placement",
       );
     }
     if (!operations.length && mode === "edit") return this.view;
-    const lengthBeats = noteEditExtent(site.source, operations);
-    const request = {
-      fileName: site.fileName,
-      text: this.files.get(site.fileName)!,
-      anchor: site.anchor,
-      source: site.source,
-      operations,
-      ...(lengthBeats === undefined ? {} : { lengthBeats }),
-    };
-    const detached = mode === "materialize" ? materializePatternReference(request) : undefined;
-    const candidate: PatternWriteResult = detached ?? writeLiteralPatternEdit(request) ?? writePatternEdit(request);
-    if (
-      [...Pattern.fromSource(site.source).notes, ...Pattern.fromSource(candidate.source).notes].some(
-        (note) => note.chance !== undefined && note.chance !== 1,
-      )
-    ) {
-      throw new OxitoneError(
-        ErrorCode.EditNotRepresentable,
-        "probabilistic note editing requires the musical-origin runtime migration",
-      );
+    let files: Map<string, string>;
+    let targetPatternId: string;
+    let candidateSource: import("@oxitone/protocol").PatternSourceDocument;
+    let reviewFileName: string;
+    let reviewBeforeText: string;
+    let materializeSummary: { beforeNotes: number; afterNotes: number; retainsOriginalEvaluation: boolean } | undefined;
+    if (site) {
+      const lengthBeats = noteEditExtent(site.source, operations);
+      const request = {
+        fileName: site.fileName,
+        text: this.files.get(site.fileName)!,
+        anchor: site.anchor,
+        source: site.source,
+        operations,
+        ...(lengthBeats === undefined ? {} : { lengthBeats }),
+      };
+      const detached = mode === "materialize" ? materializePatternReference(request) : undefined;
+      const candidate: PatternWriteResult = detached ?? writeLiteralPatternEdit(request) ?? writePatternEdit(request);
+      files = new Map(this.files);
+      files.set(site.fileName, candidate.text);
+      targetPatternId = site.patternId;
+      candidateSource = candidate.source;
+      reviewFileName = site.fileName;
+      reviewBeforeText = request.text;
+      if (detached) materializeSummary = detached.summary;
+    } else {
+      const candidate = writeFallbackPatternCandidate(before, this.files, fallback!, operations, mode);
+      files = candidate.files;
+      targetPatternId = fallback!.patternId;
+      candidateSource = candidate.source;
+      reviewFileName = candidate.fileName;
+      reviewBeforeText = this.files.get(candidate.fileName)!;
+      if (candidate.summary) materializeSummary = candidate.summary;
     }
-    if (
-      before.frame.snapshot.patternClips.some(
-        (clip) =>
-          (clip.patternId === site.patternId ||
-            before.frame.snapshot.patterns
-              .find((p) => p.id === clip.patternId)
-              ?.parts?.some((part) => part.patternId === site.patternId)) &&
-          (!placement || clip.id === placement) &&
-          clip.probability !== undefined &&
-          clip.probability !== 1,
-      )
-    ) {
-      throw new OxitoneError(
-        ErrorCode.EditNotRepresentable,
-        "probabilistic placement editing requires the musical-origin runtime migration",
-      );
-    }
-    const files = new Map(this.files);
-    files.set(site.fileName, candidate.text);
     const generation = this.begin();
     this.status = "building";
     this.emit();
@@ -406,40 +497,41 @@ export class ProjectDocument {
       assertProjectNoteEdit(
         before.frame.snapshot,
         evaluated.frame.snapshot,
-        site.patternId,
-        candidate.source,
-        placement,
+        targetPatternId,
+        candidateSource,
+        placement ?? fallback?.clipId,
       );
       // Plugin registrations and UI/resource configuration are also outside the scope of a note edit.
       assertFrameConfiguration(before.frame, evaluated.frame);
       await checkSourceReads(before.reads);
       this.check(generation);
-      if (detached) {
+      if (materializeSummary) {
+        const effectivePlacement = placement ?? fallback?.clipId;
         this.materialization = {
           files,
           evaluated,
           review: {
             planId: randomUUID(),
             baseRevision: revision,
-            fileName: site.fileName,
-            beforeText: request.text,
-            afterText: files.get(site.fileName)!,
-            affectedClips: placement
-              ? [placement]
+            fileName: reviewFileName,
+            beforeText: reviewBeforeText,
+            afterText: files.get(reviewFileName)!,
+            affectedClips: effectivePlacement
+              ? [effectivePlacement]
               : before.frame.snapshot.patternClips
                   .filter(
                     (clip) =>
-                      clip.patternId === site.patternId ||
+                      clip.patternId === targetPatternId ||
                       before.frame.snapshot.patterns
                         .find((p) => p.id === clip.patternId)
-                        ?.parts?.some((part) => part.patternId === site.patternId),
+                        ?.parts?.some((part) => part.patternId === targetPatternId),
                   )
                   .map((clip) => clip.id),
-            beforeNotes: detached.summary.beforeNotes,
-            afterNotes: detached.summary.afterNotes,
+            beforeNotes: materializeSummary.beforeNotes,
+            afterNotes: materializeSummary.afterNotes,
             losesGeneratorLink: true,
             retainsDependencyImports: true,
-            retainsOriginalEvaluation: detached.summary.retainsOriginalEvaluation,
+            retainsOriginalEvaluation: materializeSummary.retainsOriginalEvaluation,
           },
         };
         this.status = "ready";
@@ -517,7 +609,15 @@ export class ProjectDocument {
   ): Promise<DocumentView> {
     const before = this.ready(revision),
       site = before.automationSites.find((site) => this.handle(site) === handle);
-    if (!site) throw new OxitoneError(ErrorCode.EditTargetMissing, "automation source is no longer present");
+    if (!site) {
+      const raw = this.stripHandle(handle);
+      const fallback = raw ? writeFallbackAutomationCandidate(before, this.files, raw, edit, lane, clipId) : undefined;
+      if (!fallback) throw new OxitoneError(ErrorCode.EditTargetMissing, "automation source is no longer present");
+      if ("projectEdit" in fallback) return this.configure(revision, fallback.projectEdit);
+      return this.transact(before, fallback.files, (evaluated) =>
+        assertProjectAutomationEdit(before.frame.snapshot, evaluated.frame.snapshot, fallback.lanes, fallback.source),
+      );
+    }
     if (lane && (site.scope !== "reference" || site.lanes.length !== 1 || site.lanes[0] !== lane)) {
       throw new OxitoneError(ErrorCode.EditScopeConflict, "source boundary does not isolate this lane");
     }
@@ -526,14 +626,6 @@ export class ProjectDocument {
       const clip = before.frame.snapshot.automationClips?.find((item) => item.id === clipId);
       if (!clip || !site.lanes.includes(clip.laneId))
         throw new OxitoneError(ErrorCode.EditTargetMissing, "automation clip is not part of this source site");
-      const siblings = (before.frame.snapshot.automationClips ?? []).filter(
-        (item) => item.laneId === clip.laneId && item.enabled !== false,
-      );
-      if (siblings.length !== 1)
-        throw new OxitoneError(
-          ErrorCode.EditScopeConflict,
-          "timeline automation editing requires a lane used by exactly one enabled clip",
-        );
       const start = Number(clip.startBeat.numerator) / Number(clip.startBeat.denominator);
       const duration =
         clip.durationBeats === undefined
@@ -544,6 +636,21 @@ export class ProjectDocument {
       // Replacement points are already local to the edited range (the same
       // convention as source-local replaceRange); only the clip window moves.
       sourceEdit = { ...edit, start: edit.start - start, end: edit.end - start };
+      const siblings = (before.frame.snapshot.automationClips ?? []).filter(
+        (item) => item.laneId === clip.laneId && item.enabled !== false,
+      );
+      if (siblings.length > 1) {
+        const laneIndex = before.arrangementOrder.automation.indexOf(clip.laneId);
+        const clipIndex = before.arrangementOrder.automationClips.indexOf(clip.id);
+        if (laneIndex < 0 || clipIndex < 0)
+          throw new OxitoneError(ErrorCode.EditTargetMissing, "automation clip order missing");
+        return this.configure(revision, {
+          kind: "automationRange",
+          index: laneIndex,
+          clip: clipIndex,
+          edit: sourceEdit,
+        });
+      }
     }
     const candidate = writeAutomationRange(site.fileName, this.files.get(site.fileName)!, site, sourceEdit);
     const files = new Map(this.files);
@@ -636,7 +743,20 @@ export class ProjectDocument {
   ): Promise<DocumentView> {
     const before = this.ready(revision),
       site = before.configurationSites.find((site) => this.handle(site) === handle);
-    if (!site) throw new OxitoneError(ErrorCode.EditTargetMissing, "plugin configuration is no longer present");
+    if (!site) {
+      const raw = this.stripHandle(handle);
+      const fallback = raw ? writeFallbackConfigurationCandidate(before, this.files, raw, edit, usage) : undefined;
+      if (!fallback) throw new OxitoneError(ErrorCode.EditTargetMissing, "plugin configuration is no longer present");
+      if (fallback.unchanged) return this.view;
+      return this.transact(before, fallback.files, (evaluated) =>
+        assertProjectConfigurationEdit(
+          before.frame.snapshot,
+          evaluated.frame.snapshot,
+          fallback.usages,
+          fallback.config,
+        ),
+      );
+    }
     if (usage && (site.scope !== "reference" || site.usages.length !== 1 || site.usages[0]!.handle !== usage)) {
       throw new OxitoneError(ErrorCode.EditScopeConflict, "source boundary does not isolate this plugin use");
     }
@@ -659,7 +779,7 @@ export class ProjectDocument {
       const before = this.ready(revision),
         site = before.effectOwnerSites.find((site) => this.handle(site) === handle && site.owner === owner);
       if (!site) throw new OxitoneError(ErrorCode.EditTargetMissing, "isolated effect owner boundary no longer exists");
-      const projectEdit = projectOrderEdit(before, owner, order);
+      const projectEdit = projectOrderEdit(before, owner, order, site, this.files);
       if (projectEdit) return await this.configure(revision, projectEdit);
       const text = this.files.get(site.fileName)!;
       const candidate = writeEffectOrder(text, site, before.frame.snapshot, order);
@@ -754,10 +874,15 @@ export class ProjectDocument {
       this.disk = new Map(this.files);
       this.savedRevision = revision;
       for (const file of files) {
-        const owned = await this.ownership.assertWritable(file.path);
-        accepted.reads = accepted.reads.map((read) =>
-          read.realPath === owned.realPath ? { ...read, sha256: imageHash(file.text) } : read,
-        );
+        if (file.text === null) {
+          accepted.reads = accepted.reads.filter((read) => read.path !== file.path);
+          this.ownership.markAbsent(file.path);
+        } else {
+          const owned = await this.ownership.assertWritable(file.path);
+          accepted.reads = accepted.reads.map((read) =>
+            read.realPath === owned.realPath ? { ...read, sha256: imageHash(file.text) } : read,
+          );
+        }
       }
     } finally {
       this.saving = false;
@@ -898,8 +1023,36 @@ export class ProjectDocument {
     if (command.kind === "controlInstance" || command.kind === "captureInstance") {
       const before = this.ready(revision);
       const site = before.configurationSites.find((site) => this.handle(site) === command.site);
+      if (!site) {
+        const raw = this.stripHandle(command.site);
+        const fallback = raw ? resolveFallbackConfigurationTarget(before, raw, command.usage) : undefined;
+        if (!fallback)
+          throw new OxitoneError(ErrorCode.EditScopeConflict, "VST3 source boundary no longer isolates this instance");
+        const state = await controlVst3Instance(
+          before,
+          { config: fallback.config, usages: [fallback.usage] },
+          String(revision + 1),
+          { kind: command.kind === "captureInstance" ? "capture" : command.action },
+          this.options.vst3Runtime,
+          this.controller.signal,
+          () => {
+            this.check(generation);
+            this.ready(revision);
+          },
+        );
+        if (!state) return;
+        await this.configure(revision, {
+          kind: "pluginParameters",
+          owner: fallback.ownerKind,
+          index: fallback.ownerIndex,
+          ...(fallback.slot === undefined ? {} : { slot: fallback.slot }),
+          parameters: state.parameters,
+          replaceParameters: true,
+          state,
+        });
+        return;
+      }
       if (
-        !site ||
         site.usages.length !== 1 ||
         (command.usage && (site.scope !== "reference" || site.usages[0]?.handle !== command.usage))
       )

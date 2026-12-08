@@ -23,16 +23,18 @@ pub mod topology;
 pub mod validate;
 
 pub use abi::{
-    HostContext, NoteEvent, NoteEventKind, ParameterEvent, Plugin, PluginInstance, ProcessContext,
+    HostContext, NoteEvent, NoteEventKind, ParameterEvent, Plugin, PluginInstance, PluginResources,
+    PreparedResource, ProcessContext, ResetReason,
 };
 pub use compile::{
     compile_plan, AutomationBinding, BindingTarget, ChannelPlan, ClipLoop, CompileOptions,
     CompiledLane, PlanSampleProvider, RenderPlan, SampleClipPlan,
 };
 pub use descriptor::{
-    ChannelLayout, PluginCapabilities, PluginDescriptor, PluginKind, StateSchemaId,
-    SLICER_PLUGIN_ID, SLICER_STATE_SCHEMA_ID,
+    cached_descriptor, ChannelLayout, PluginCapabilities, PluginDescriptor, PluginKind,
+    ResourceKind, ResourceSlotDescriptor, StateSchemaId, SLICER_PLUGIN_ID, SLICER_STATE_SCHEMA_ID,
 };
+pub use oxitone_samples::PreparedSample;
 pub use registry::PluginRegistry;
 pub use topology::{build_mixer_routing, MixerRouting, RoutingEdge, MASTER_MIXER_CHANNEL_ID};
 pub use validate::validate;

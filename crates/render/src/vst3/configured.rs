@@ -1,6 +1,6 @@
 //! Inspect restored capabilities in an isolated helper. The base catalog remains immutable.
 use super::*;
-use oxitone_vst3_host::control_wire::Command;
+use oxitone_vst3_host::wire::control::Command;
 use std::time::Duration;
 
 impl Vst3Plugin {

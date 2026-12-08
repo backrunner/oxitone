@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 pub const PLUGIN_ID: &str = "oxitone.multisampler";
 pub const SCHEMA_ID: crate::descriptor::StateSchemaId =
-    crate::descriptor::StateSchemaId("oxitone.multisampler.regions@1");
+    crate::descriptor::StateSchemaId::new("oxitone.multisampler.regions@1");
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct State {
@@ -22,6 +22,9 @@ pub struct Region {
     pub velocity_range: [u8; 2],
     #[serde(default = "unity")]
     pub gain: f64,
+    /// Fine tuning of the recording in cents, as SFZ `tune`: positive raises its pitch.
+    #[serde(default)]
+    pub tune_cents: f64,
 }
 fn unity() -> f64 {
     1.
@@ -48,6 +51,8 @@ pub fn parse(
             || loud > 127
             || !r.gain.is_finite()
             || !(0.0..=4.0).contains(&r.gain)
+            || !r.tune_cents.is_finite()
+            || !(-100.0..=100.0).contains(&r.tune_cents)
             || r.resource.is_empty()
             || r.resource.len() > 128
             || !resources.is_some_and(|res| res.contains_key(&r.resource))
@@ -70,41 +75,5 @@ pub fn parse(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-    #[test]
-    fn boundaries_and_invalid_regions() {
-        let region = json!({"resource":"a","rootKey":60,"keyRange":[48,72],"velocityRange":[1,64]});
-        let state = json!({"version":1,"regions":[region.clone()]});
-        let resources = BTreeMap::from([("a".into(), "smp_a".into())]);
-        let (_, lookup) = parse(&state, Some(&resources), "$").unwrap();
-        assert_eq!(lookup[48 * 128 + 1], 0);
-        assert_eq!(lookup[72 * 128 + 64], 0);
-        assert_eq!(lookup[72 * 128 + 65], u16::MAX);
-        assert!(parse(&state, None, "$").is_err());
-        for bad in [
-            json!({"version":2,"regions":[region.clone()]}),
-            json!({"version":1,"regions":[]}),
-            json!({"version":1,"regions":[region.clone(),region.clone()]}),
-        ] {
-            assert_eq!(
-                parse(&bad, Some(&resources), "$").unwrap_err().code,
-                codes::INVALID_PROJECT
-            );
-        }
-        for (field, value) in [
-            ("keyRange", json!([72, 48])),
-            ("keyRange", json!([0, 128])),
-            ("velocityRange", json!([0, 127])),
-            ("velocityRange", json!([65, 64])),
-            ("gain", json!(5)),
-            ("rootKey", json!(128)),
-            ("resource", json!("absent")),
-        ] {
-            let mut bad = state.clone();
-            bad["regions"][0][field] = value;
-            assert!(parse(&bad, Some(&resources), "$").is_err(), "{field}");
-        }
-    }
-}
+#[path = "../tests/unit/multisampler.rs"]
+mod tests;

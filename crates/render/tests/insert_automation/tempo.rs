@@ -39,6 +39,7 @@ impl Plugin for Probe {
             })
             .collect(),
             capabilities: PluginCapabilities::default(),
+            resources: Vec::new(),
             state_schema: None,
             max_polyphony: None,
         })

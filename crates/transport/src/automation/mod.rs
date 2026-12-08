@@ -128,7 +128,7 @@ impl CompiledAutomation {
     pub fn discontinuities(&self, start: f64, end: f64, ctx: &EvalContext) -> Vec<f64> {
         let mut out = Vec::new();
         self.nodes[self.root].discontinuities(&self.nodes, start, end, ctx, &mut out);
-        out.sort_by(f64::total_cmp);
+        oxitone_core::sort::stable_sort_by(&mut out, f64::total_cmp);
         out.dedup();
         out
     }

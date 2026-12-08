@@ -8,18 +8,41 @@ license.workspace = true
 semver = "1"
 sha2.workspace = true
 crossbeam-queue = "0.3"
-flacenc = "0.5.1"
 oxitone-core = { path = "../core" }
 oxitone-transport = { path = "../transport" }
 oxitone-graph = { path = "../graph" }
-oxitone-instruments = { path = "../instruments" }
-oxitone-mixer = { path = "../mixer" }
-oxitone-samples = { path = "../samples" }
+oxitone-instruments = { path = "../instruments", default-features = false }
+oxitone-mixer = { path = "../mixer", default-features = false }
+oxitone-samples = { path = "../samples", default-features = false }
 oxitone-dsp = { path = "../dsp" }
 serde.workspace = true
 serde_json.workspace = true
 
+[features]
+default = [
+    "compressed-decode",
+    "midi-export",
+    "effects-full",
+    "instruments-full",
+    "visualizers",
+]
+compressed-decode = ["oxitone-samples/compressed-decode"]
+decode-flac = ["oxitone-samples/decode-flac"]
+decode-mp3 = ["oxitone-samples/decode-mp3"]
+decode-mp4 = ["oxitone-samples/decode-mp4"]
+decode-ogg = ["oxitone-samples/decode-ogg"]
+decode-aac = ["oxitone-samples/decode-aac"]
+midi-export = []
+effects-full = ["oxitone-mixer/effects-full"]
+instruments-full = ["oxitone-instruments/instruments-full"]
+visualizers = ["oxitone-mixer/visualizers"]
+
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
+flacenc = "0.5.1"
+png = "0.18"
+plotters = { version = "0.3.7", default-features = false, features = ["bitmap_backend", "ttf"] }
+rustfft = "6.4"
+tempfile = "3"
 libloading = "0.8"
 mp3lame-encoder = "0.3.0"
 oxitone-io-macos = { path = "../io-macos" }

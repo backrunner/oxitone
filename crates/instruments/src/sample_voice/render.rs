@@ -1,6 +1,6 @@
 //! SampleVoice rendering: the RT path (render/pump/feed helpers).
 
-use oxitone_dsp::gain_pan::equal_power_gains;
+use oxitone_dsp::gain_pan::stereo_balance_gains;
 
 use super::SampleVoice;
 
@@ -29,11 +29,15 @@ impl SampleVoice {
         if self.discard_remaining == 0 && !self.drained {
             if !self.rate_initialized {
                 self.rate_initialized = true;
-                self.set_rate(self.target_rate);
+                self.rate = self.target_rate;
+                self.ramp = None;
+                for reader in &mut self.readers {
+                    reader.snap_rate(self.target_rate);
+                }
             }
             produced = self.pump(chans, zeros, frames, mono);
         }
-        let (gl, gr) = equal_power_gains(self.pan);
+        let (gl, gr) = stereo_balance_gains(self.pan);
         let gain_l = self.gain * gl;
         let gain_r = self.gain * gr;
         if mono {
@@ -64,11 +68,11 @@ impl SampleVoice {
     fn pump(&mut self, chans: &[&[f32]], zeros: &[f32], n: usize, mono: bool) -> usize {
         let ch_r = chans.get(1).copied().unwrap_or(chans[0]);
         let len = n.min(self.buf_l.len());
+        let feed_cap = self.feed_buf.len().min(zeros.len()).max(1);
         let mut produced = 0usize;
         while produced < len && !self.drained {
-            let room = len - produced;
             if self.zeros_fed < self.preroll {
-                let k = ((self.preroll - self.zeros_fed) as usize).min(room);
+                let k = ((self.preroll - self.zeros_fed) as usize).min(zeros.len());
                 let rl = self.readers[0].process(&zeros[..k], &mut self.buf_l[produced..len]);
                 if !mono {
                     let rr = self.readers[1].process(&zeros[..k], &mut self.buf_r[produced..len]);
@@ -79,15 +83,20 @@ impl SampleVoice {
                 if rl.consumed == 0 && rl.produced == 0 {
                     break;
                 }
-            } else if let Some(k) = self.stream_chunk(room) {
-                let (consumed, prod) = if self.reverse {
-                    self.fill_reverse(chans[0], k);
+            } else if let Some(k) = self.stream_chunk(feed_cap) {
+                let needs_shape = self.reverse
+                    || self.xfade_left > 0
+                    || (self.end_fade_frames > 0
+                        && self.stream_pos + k as u64
+                            > self.stream_len.saturating_sub(self.end_fade_frames));
+                let (consumed, prod) = if needs_shape {
+                    self.fill_shaped(chans[0], k);
                     let rl = self.readers[0]
-                        .process(&self.reverse_buf[..k], &mut self.buf_l[produced..len]);
+                        .process(&self.feed_buf[..k], &mut self.buf_l[produced..len]);
                     if !mono {
-                        self.fill_reverse(ch_r, k);
+                        self.fill_shaped(ch_r, k);
                         let rr = self.readers[1]
-                            .process(&self.reverse_buf[..k], &mut self.buf_r[produced..len]);
+                            .process(&self.feed_buf[..k], &mut self.buf_r[produced..len]);
                         debug_assert_eq!(rl, rr);
                     }
                     (rl.consumed, rl.produced)
@@ -103,6 +112,9 @@ impl SampleVoice {
                     (rl.consumed, rl.produced)
                 };
                 self.stream_pos += consumed as u64;
+                if self.xfade_left > 0 {
+                    self.xfade_left = self.xfade_left.saturating_sub(consumed as u64);
+                }
                 produced += prod;
                 if consumed == 0 && prod == 0 {
                     break;
@@ -111,7 +123,7 @@ impl SampleVoice {
                 self.check_drained();
             } else {
                 // Stream exhausted without a loop: flush the reader window.
-                let k = room.min(zeros.len());
+                let k = zeros.len();
                 let rl = self.readers[0].process(&zeros[..k], &mut self.buf_l[produced..len]);
                 if !mono {
                     let rr = self.readers[1].process(&zeros[..k], &mut self.buf_r[produced..len]);
@@ -129,26 +141,65 @@ impl SampleVoice {
 
     /// Frames available from the stream before the loop/end boundary;
     /// wraps the loop first. `None` when the stream is exhausted.
-    fn stream_chunk(&mut self, room: usize) -> Option<usize> {
+    fn stream_chunk(&mut self, max_chunk: usize) -> Option<usize> {
         if let Some((loop_start, loop_end)) = self.loop_region {
             if self.stream_pos >= loop_end {
                 self.stream_pos = loop_start;
+                self.xfade_left = self.loop_xfade;
             }
-            let n = (loop_end - self.stream_pos).min(room as u64) as usize;
+            let mut n = (loop_end - self.stream_pos).min(max_chunk as u64) as usize;
+            if self.xfade_left > 0 {
+                n = n.min(self.xfade_left as usize);
+            }
             return (n > 0).then_some(n);
         }
         if self.stream_pos >= self.stream_len {
             return None;
         }
-        Some(((self.stream_len - self.stream_pos).min(room as u64)) as usize)
+        Some(((self.stream_len - self.stream_pos).min(max_chunk as u64)) as usize)
     }
 
-    fn fill_reverse(&mut self, chan: &[f32], n: usize) {
-        let base = self.base as usize;
-        let len = self.stream_len as usize;
-        let pos = self.stream_pos as usize;
-        for (i, slot) in self.reverse_buf[..n].iter_mut().enumerate() {
-            *slot = chan[base + len - 1 - (pos + i)];
+    #[inline]
+    fn sample_at(&self, chan: &[f32], stream_coord: u64) -> f32 {
+        let idx = if self.reverse {
+            (self.base + self.stream_len - 1).saturating_sub(stream_coord) as usize
+        } else {
+            (self.base + stream_coord) as usize
+        };
+        chan.get(idx).copied().unwrap_or(0.0)
+    }
+
+    /// Populate `feed_buf[..n]` applying reverse order, loop-wrap crossfade,
+    /// and/or end-of-sample click-guard fade-out.
+    fn fill_shaped(&mut self, chan: &[f32], n: usize) {
+        let fade_start = self.stream_len.saturating_sub(self.end_fade_frames);
+        let inv_end_fade = if self.end_fade_frames > 0 {
+            1.0 / self.end_fade_frames as f32
+        } else {
+            0.0
+        };
+        let loop_end = self.loop_region.map(|(_, e)| e);
+        let xfade_total = self.loop_xfade;
+        let xfade_left = self.xfade_left;
+        let stream_pos = self.stream_pos;
+        for i in 0..n {
+            let s = stream_pos + i as u64;
+            let mut v = self.sample_at(chan, s);
+            if xfade_left > i as u64 && xfade_total > 0 {
+                let xi = xfade_total - (xfade_left - i as u64);
+                let tail = match loop_end {
+                    Some(end) if end + xi < self.stream_len => self.sample_at(chan, end + xi),
+                    Some(end) if end > 0 => self.sample_at(chan, end - 1),
+                    _ => 0.0,
+                };
+                let p = xi as f32 / xfade_total as f32;
+                v = v * p + tail * (1.0 - p);
+            }
+            if self.end_fade_frames > 0 && s >= fade_start {
+                let g = (self.stream_len - 1 - s) as f32 * inv_end_fade;
+                v *= g;
+            }
+            self.feed_buf[i] = v;
         }
     }
 

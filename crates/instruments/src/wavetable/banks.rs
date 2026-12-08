@@ -150,7 +150,12 @@ pub fn build(sample_rate: f64) -> Vec<Wavetable> {
         for frame in 0..FRAMES {
             let t = frame as f64 / (FRAMES - 1) as f64;
             let partials: Vec<_> = (1..=128).map(|h| bank_partial(bank, h, t)).collect();
-            tables.push(Wavetable::from_partials(&partials, 2048, 11, sample_rate));
+            tables.push(Wavetable::from_partials(
+                &partials,
+                2048,
+                super::instance::TABLE_LEVELS,
+                sample_rate,
+            ));
         }
     }
     // Sub pulse (25% duty) and rounded square, with no DC component.
@@ -165,7 +170,12 @@ pub fn build(sample_rate: f64) -> Vec<Wavetable> {
                 }
             })
             .collect();
-        tables.push(Wavetable::from_partials(&partials, 2048, 11, sample_rate));
+        tables.push(Wavetable::from_partials(
+            &partials,
+            2048,
+            super::instance::TABLE_LEVELS,
+            sample_rate,
+        ));
     }
     tables
 }

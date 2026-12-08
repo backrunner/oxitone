@@ -5,10 +5,21 @@ transport、DSP、samples、instruments、mixer、render；不创建第二套 Ja
 
 ## 分层与能力
 
-- `oxitone-wasm`（`crates/wasm`）编译为 `wasm32-unknown-unknown`，导出独立版本的
+- `oxitone-wasm`（`crates/wasm`）通过独立 `[profile.wasm-release]` 编译为 `wasm32-unknown-unknown`：
+  实时音频链路（`oxitone-dsp`/`instruments`/`mixer`/`render`/`transport`）保留 `opt-level=3`，
+  外部依赖与冷路径控制/解码 crate（`oxitone-core`/`graph`/`samples`）使用 `opt-level="z"`，
+  配合 `lto="fat"`、`panic="abort"`、`strip=true` 与 `--remap-path-prefix`；若环境安装了
+  Binaryen `wasm-opt`，`scripts/build-wasm.mjs` 自动执行 `-Os` 二次优化。支持两档预置与按需
+  Cargo feature 裁剪：默认 `full` 产出 `packages/web/dist/oxitone.wasm`（全量 40 效果器、
+  7 乐器、5 visualizer、压缩解码、WAV/MIDI 导出与静态鼓机）；`lite` 产出
+  `packages/web/dist/oxitone-lite.wasm`（纯实时播放：WAV/AIFF PCM 导入、11 个核心混音效果器、
+  4 个核心乐器 `wavetable`/`sampler`/`multisampler`/`drumkit`，去除 `symphonia`/`encoding_rs`、
+  离线导出与 DAW visualizer；调用未启用命令返回结构化错误而不破坏实例）。导出独立版本的
   C 风格 memory ABI；不依赖 JavaScript imports、WASI、文件系统、系统线程或设备。
 - `@oxitone/web`（`packages/web`）提供 typed Wasm 控制、内存资产、离线输出与
-  Web Audio session。Node、Bun 和 Deno 可以从字节实例化同一个 Wasm 模块做离线导出。
+  Web Audio session。Worker 内部使用零依赖的 `WasmRuntime` 直接桥接内存 ABI，不打包
+  `@oxitone/protocol`/Zod（快照由主线程 `WebAudioSession` 与 Rust 双重校验）。Node、Bun
+  和 Deno 可以从字节实例化同一个 Wasm 模块做离线导出。
 - Web Audio 使用 Worker 调用 Rust process，AudioWorklet 仅消费共享 PCM ring；
   authoring、JSON、编译、解码、DSP 不进入 AudioWorklet 的 process。Web Audio
   强制要求的 JavaScript 宿主适配不承担音乐语义。需要安全上下文与跨源隔离。
@@ -56,7 +67,9 @@ ABI 导出（Wasm32 指针/长度均为 u32，所有调用均同步）：
 `resolveBeatDuration{snapshot,startBeat:BeatWire,durationSeconds}`、`dispose`。
 位置范围为 0..2^53-1，loop 必须 end>start，默认 WAV 为 float32，无 float dither。
 WAV convenience 导出输出 PCM ≤256 MiB，不改变 active graph/transport；构建产物设定
-1 GiB memory 上限。普通 JSON/资源/graph 验证失败可恢复；Wasm trap/OOM 需要新实例，
+1 GiB memory 上限。`importSample` 解码一次以校验并返回元数据，随后只保留编码字节；compile
+仅在 prepared cache（内容 hash、edit、引擎采样率）未命中时重新解码并立即释放该 PCM，因此
+已编译工程每个样本只常驻一份 prepared float 副本。普通 JSON/资源/graph 验证失败可恢复；Wasm trap/OOM 需要新实例，
 不能保证保留该实例的旧图。dispose 释放图和资产，原始 ABI 允许后续重新编译；TS dispose
 终止 wrapper 生命周期，后续调用报 InvalidProject。
 

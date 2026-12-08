@@ -71,6 +71,18 @@ export class MixerChannel {
   get name(): string | undefined {
     return this.spec.name;
   }
+  set name(value: string | undefined) {
+    if (value === undefined) {
+      const next = { ...this.spec };
+      delete next.name;
+      this.project.assertMutable();
+      this.spec = parseAuthoring(mixerChannelSpecSchema, next, "mixerChannel");
+      if (this.isMaster) this.project.materializeMaster();
+      this.project.touch();
+    } else {
+      this.update({ name: value });
+    }
+  }
   get isMaster(): boolean {
     return this.id === this.project.masterMixerChannelId;
   }
@@ -117,6 +129,7 @@ export class MixerChannel {
   }
   set inserts(value: readonly EffectRef[]) {
     this.update({ inserts: [...value] });
+    this.configurationSources.chain = value;
   }
 
   get effectInstances(): readonly PluginInstance[] {

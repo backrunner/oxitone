@@ -1,5 +1,7 @@
 # Oxitone TypeScript / Rust API 契约
 
+`Project.inspectAudio(options)` 与 `Session.inspectAudio(options)` 返回含 `analysis` 文件名的离线观察索引。原生 SDK 的 `readAudioAnalysis(report | path): Promise<AudioAnalysis>` 可单独读取文件。文件缺失或无法读取时返回 `AssetUnavailable`，文件格式无效时返回 `InvalidProject`，未知分析版本返回 `ProtocolVersionUnsupported`。完整契约见[离线音频观察](26-audio-inspection.md)。
+
 Engine 1.7 新增 ChannelSpec.midiRoutes?: Record<instanceId, EntityId[]>。
 `channel.routeMidi(instance, [targetChannel, ...])` 连接该 owner 的乐器或 insert；空数组移除连接。
 `channel.midiRoutes` 返回防御性副本；目标必须属于同工程，循环/重复/失效引用在修改前拒绝。
@@ -497,6 +499,8 @@ export interface SampleEditSpec {
   endFrame?: bigint;
   level?: number;
   tone?: number;
+  removeDc?: boolean;
+  declip?: boolean;
   normalize?: { peakDb: number };
   fadeIn?: FadeSpec;
   fadeOut?: FadeSpec;
@@ -681,8 +685,9 @@ const motionLead = wavetable({
 ```
 
 `multisampler(regions, options?)` 返回 `oxitone.multisampler@1.0.0`；SampleRegion 使用 Sample、rootKey、
-keyRange、可选 velocityRange（默认 [1,127]）/gain（默认 1）。Options 为 SamplerOptions 去掉 rootKey、
-增加 transpose（-48…48）。Wire state 为 `{version:1,regions:[{resource,rootKey,keyRange,velocityRange,gain}]}`，
+keyRange、可选 velocityRange（默认 [1,127]）/gain（默认 1）/tuneCents（−100…100，语义同 SFZ `tune`，正值升高该录音音高；
+省略时不写入 wire）。Options 为 SamplerOptions 去掉 rootKey、
+增加 transpose（-48…48）。Wire state 为 `{version:1,regions:[{resource,rootKey,keyRange,velocityRange,gain,tuneCents?}]}`，
 声明 schema `oxitone.multisampler.regions@1`；resource 是 InstrumentRef.resources 的 key，资源值仍为 Sample ID，
 因此便携工程和 preset 的既有资源 remap 有效。TS 与 Rust 拒绝重叠/倒置区域（InvalidProject），
 缺失 state、resource key 或工程 Sample ID 为 InvalidProject，缺失已准备 PCM 为 AssetUnavailable；
@@ -708,18 +713,15 @@ keyRange、velocityRange（默认 `[1,127]`）、gain（默认 `1`）基础上�
 `drumkit-state.schema.json`）；TS 与 Rust 均拒绝重叠或倒置区域（`InvalidProject`）。22 个 native 参数依次为
 `playMode`（0=`oneshot`/1=`gate`）、`transpose`、`decay`、`attack`、`tone`、`velocitySensitivity`、
 `level`、`pan`，以及 `kick.{level,tune,decay}`、`snare.{level,tune,decay}`、`hat.{level,tune,decay}`、
-`tom.{level,tune}`、`cymbal.{level,decay}`、`perc.level`。
+`tom.{level,tune}`、`cymbal.{level,decay}`、`perc.level`。`tone` 回到中点时旁通倾斜均衡，并清空左右声道滤波器状态，避免再次启用时带出上一击的残响。
 
-`@oxitone/soundpacks`（`oxitone/soundpacks`）在此原生 `oxitone.multisampler@1.0.0` 与 `oxitone.drumkit@1.0.0` 契约之上提供 49 个固定
-commit 与 SHA-256 的音源预设（48 个资产包 + `felt-piano`：8 款钢琴含 grand/upright/una-corda soft/
-felt/vintage/FM，3 款吉他、贝斯、ukulele/kalimba、pipe-organ/harpsichord、solo/section 弦乐、竖琴、
-木管/萨克斯、长号/大号/圆号/小号、颤音琴/马林巴/木琴/钢片琴/定音鼓/管钟，以及 7 套鼓机与打击乐采样包
-`studio-jazz-kit`/`lofi-acoustic-kit`/`vintage-rock-kit`/`brush-indie-kit`/`analog-808-kit`/
-`synth-electro-kit`/`world-percussion-kit`）。
+`@oxitone/soundpacks`（`oxitone/soundpacks`）在此原生 `oxitone.multisampler@1.0.0` 与 `oxitone.drumkit@1.0.0` 契约之上提供 81 个固定
+commit 与 SHA-256 的音源预设（80 个资产包 + `felt-piano`：16 款钢琴含 grand/pop-grand/concert-hall-grand/kawai-grand/cp80-electric-grand/
+rhodes-stage/wurlitzer-ep200/pianet-t/tx81z-piano/upright/una-corda soft/felt/vintage/FM，6 款吉他（古典/清音/爵士/过载/失真/钢弦）、8 款贝斯（finger/picked/lately-bass/jazz-bass/growl-bass/electric-upright-bass/低音提琴）、弹拨乐（竖琴/尤克里里/卡林巴/越南筝 `dan-tranh`）、键盘（管风琴/羽管键琴/手风琴/击弦古钢琴 `clavinet`/钢片琴 `celesta`）、solo/section 弦乐、木管（含全套高/中/次中/上低音萨克斯与半音阶口琴）、铜管、体鸣与世界打击乐（颤音琴/马林巴/木琴/钟琴/手碟 `handpan`/巴拉风 `balafon`/水晶酒杯 `wine-glasses`/定音鼓/管钟）、4 款复古模拟合成器与铺底音色（`analog-brass`/`string-machine`/`synth-choir`/`sweep-pad`，归属 `synth` 分类），以及 9 套鼓机与打击乐采样包 `studio-jazz-kit`/`lofi-acoustic-kit`/`vintage-rock-kit`/`modern-rock-kit`/`brush-indie-kit`/`analog-808-kit`/`synth-electro-kit`/`world-percussion-kit`/`modern-edm-kit`）。
 `prepareSoundpack`/`prepareSoundpacks` 显式下载或从本地种子校验写入 `$OXITONE_SOUNDPACK_DIR`
 或 `~/.cache/oxitone/soundpacks`，并生成 `CREDITS.txt`；`soundpackInstrument`（或 `drumKit` /
 `addDrumChannel` 及 CLI `oxitone soundpacks list --category drums`）与 `piano`/`guitar`/`bass`/
-`strings`/`woodwind`/`brass`/`plucked`/`keys`/`mallet`/`percussion`/`harp` 注册按 `keyRange` 裁剪并去重的 `Sample`
+`strings`/`woodwind`/`brass`/`plucked`/`keys`/`mallet`/`percussion`/`synth`/`harp` 注册按 `keyRange` 裁剪并去重的 `Sample`
 后返回 `InstrumentRef`（鼓组返回 `oxitone.drumkit@1.0.0`）；`soundpackEffects` 与 `addSoundpackChannel` 创建附带内置效果链的 `Channel`。
 所有采样二进制仍留在缓存目录由 Rust 解码准备，npm 包与 Git 不附带音频文件。
 
@@ -814,7 +816,7 @@ export interface RenderOptions {
   bitrateKbps?: number;
   quality?: number;
   compressionLevel?: number;
-  resampleQuality?: ResampleQuality; // default '64-sinc'
+  resampleQuality?: ResampleQuality; // default '256-sinc'
   assetBaseDir?: string; // 相对 assetUri 的解析基准目录
 }
 export interface RenderReport {

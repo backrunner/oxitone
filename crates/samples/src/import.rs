@@ -44,4 +44,5 @@ pub fn cache_sample(request: &CacheSampleRequest) -> Result<CachedSampleInfo, Ox
 }
 
 #[cfg(test)]
+#[path = "../tests/unit/import/tests.rs"]
 mod tests;

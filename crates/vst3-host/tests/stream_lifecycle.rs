@@ -1,10 +1,10 @@
 #![cfg(all(feature = "stream", target_os = "macos"))]
 use oxitone_vst3_host::{
-    schedule_wire::Schedule,
     stream::{
         schedule::{Fault, Input, ScheduledPort},
         PortError, Session, Status,
     },
+    wire::schedule::Schedule,
 };
 use std::time::{Duration, Instant};
 #[path = "common/stream_fixture.rs"]

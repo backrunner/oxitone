@@ -116,7 +116,11 @@ Graph 节点包括 instrument、sample player、effect、mixer bus、meter 和 o
 ## DSP 处理顺序
 
 Wavetable 的 A/B 各支持六种 source cycle（sine/saw/square/triangle/organ/glass），
-prepare 在控制线程构造并共享同采样率 mip tables。position 在相同 phase/mip 读取
+prepare 在控制线程构造并共享同采样率 mip tables。mip 每八度三级（共 31 级），每级保留的谐波数为
+上一级的 2^(−1/3)，谐波数相同的相邻级共用一张表；读取时取最高谐波仍低于 Nyquist 的第一级，
+因此任意音高的最高谐波都不低于 0.79×Nyquist（48 kHz 下 ≥ 18.5 kHz）。Wavetable 与 Noise 的
+`resonance` 0…1 经 `oxitone_dsp::biquad::resonance_q` 映射为 Q 0.707…10：0 为 Butterworth，
+截止频率以下不衰减。position 在相同 phase/mip 读取
 source 与 morph target 后线性插值，只前进一次 f64 phase；position=0 走旧读取路径。
 unison start phase/spread 在新声部起音时应用，不在 callback 构造波表。
 确定性 xorshift32 noise 进入滤波器，可选六种波形的 Sub 位于滤波器后、amp/velocity 前；
@@ -145,15 +149,20 @@ compiler 依据各 plugin 上报的 `latencyFrames` 执行全图 PDC（plugin de
 
 - 内部音频通路统一 non-interleaved `f32` buffer；所有 summing 的顺序由 graph compiler 的拓扑序固定，任何重构不得改变求和顺序，保证 bitwise deterministic。
 - 滤波器系数用 `f64` 计算；低 cutoff biquad 的 state 用 `f64`（防止低频系数发散），其余 DSP state 可用 `f32`。相位累加（oscillator、LFO、automation wave phase）一律用 `f64` 或从绝对整数 sample frame 推导，禁止累加 `f32` phase。
-- Headroom 依赖 `f32` 动态范围；Master 出口前有默认启用的最终 `oxitone.limiter`（4x lookahead，`ceilingDb: 0` dB 配 `0.9` 线性重建余量）保护节点（仅诊断场景可显式关闭），实时设备输出与 WAV export 共用该保护。
-- 非线性处理器（Clipper、waveshaper 类、含反馈的 Phaser、4x Limiter/Maximizer）必须 2x/4x oversample 抑制 aliasing；oversampling 引入的 latency 经 `latencyFrames` 上报并参与 PDC。
-- 所有重采样（sample decode、device rate 适配、rate/pitch 播放）目标质量 ≥ 100 dB SNR（windowed-sinc polyphase）；质量和成本都进 benchmark。
+- Headroom 依赖 `f32` 动态范围；Master 出口前有默认启用的最终 `oxitone.limiter`（4x lookahead，`ceilingDb: 0` dB 配 `0.99` 线性重建余量）保护节点（仅诊断场景可显式关闭），实时设备输出与 WAV export 共用该保护。
+- 立体声平衡法则：Channel、Mixer Bus、SampleClip 与 Sampler/Drumkit 居中平衡（`pan/balance = 0`）保持 `(1.0, 1.0)`（`0.00 dB` 单位增益），向左右偏移时保持等功率声道比（`stereo_balance_gains`），避免多级总线串联产生 `-3.01 dB/级` 级联衰减。
+- 非线性处理器（4x Clipper、waveshaper 类、含反馈的 Phaser、4x Limiter/Maximizer）必须 2x/4x oversample 抑制 aliasing；oversampling 引入的 latency 经 `latencyFrames` 上报并参与 PDC。每级 2x 使用 97-tap Kaiser（β 6.8）half-band FIR：44.1 kHz 与 48 kHz 下 20 kHz 以内偏差 < 0.01 dB，阻带抑制 ≥ 70 dB，每级延迟 48 帧（4x 级联延迟 72 帧）。
+- Limiter/Maximizer 的增益不允许阶跃：peak-hold 求得的目标增益经两级整数滑动平均（总跨度等于 lookahead）后再作用于延迟信号，下降沿在峰值离开延迟线的同一采样到位，且任何时刻不高于该采样所需的增益。平滑器在 prepare 分配，回调内无分配。
+- Reverb 为 8 线 feedback delay network：每声道 4 级 allpass 扩散，Hadamard 反馈矩阵，线长互质并以 0.31–0.97 Hz 作 ±0.2 ms 漂移（三阶 Lagrange 读取，任何频率增益不超过 1）；每条线按自身长度换算 RT60 增益与 4 kHz 处的阻尼损耗，使整条尾音在每个频率只有一个衰减时间。左输出只读取左输入馈入的四条线，右输出读取另外四条。Delay 与 Chorus 的分数延迟读取同样采用三阶 Lagrange 插值以避免高频滚降。
+- 所有重采样（sample decode、device rate 适配、rate/pitch 播放）默认档位为 `Sinc256`（`256-sinc`，44.1→48 kHz 通带平坦至 20 kHz，目标质量 ≥ 100 dB SNR）；`step == 1.0 && frac == 0.0` 时走逐样本直通路径避免单位倍速冗余低通；质量和成本都进 benchmark。
 - 格式 bit depth 降低只发生在导出边界：16/24-bit WAV export 默认加 1 LSB TPDF dither（可用 render option 关闭）；32-bit float 导出与实时设备输出不 dither。显式 Bitcrush insert 的量化/降采样是创作效果，内部通路仍为 f32，与导出格式和 dither 分开。
-- Meter：每个 MixerChannel 提供 peak/RMS，Master 额外提供 4x oversampled true-peak 估计；meter 在音频线程只写 atomic/ring，展示层自行节流。
+- Meter：每个 MixerChannel 提供 peak/RMS，Master 额外提供 4x oversampled true-peak 估计；离线 EBU R128 `FileMeter` 的 K-weighting 预滤波与 38 Hz 高通使用 `BiquadF64` 以保证 44.1–192 kHz 精度；meter 在音频线程只写 atomic/ring，展示层自行节流。
 
 默认内部格式为 non-interleaved `f32`，headroom 至少 6 dB。动态 C 插件边界逐样本检查 NaN/Inf，故障只静音该实例并累计插件 fault；该额外开销必须由插件适配层 benchmark 验证。其余数值检查的开销同样需要符合 block 预算。
 
-Sample player 的运行时可自动化参数按 DSP 实现：`tone` 是每 clip 预分配的 tilt filter，`level`/`gain`/`pan` 是平滑增益级，`rate` 是 varispeed（resampler 质量遵循 ≥100 dB SNR 规范，rate 变化经 smoother，播放位置用 f64 逐 sample 积分）。`startFrame`/`endFrame`/`normalize`/fade 在 prepare 阶段烘焙，运行时不可变；对它们发起 automation 绑定在 validation 阶段拒绝。
+Sample player 的运行时可自动化参数按 DSP 实现：`tone` 是每 clip 预分配的 tilt filter（系数经 `set_coeffs` 原位更新不重置状态），`level`/`gain`/`pan` 是平滑增益级，`rate` 是 varispeed（resampler 质量默认 `Sinc256` 并遵循 ≥100 dB SNR 规范，rate 变化经 smoother，播放位置用 f64 逐 sample 积分）。`startFrame`/`endFrame`/`removeDc`/`declip`/`normalize`/fade 在 prepare 阶段烘焙，运行时不可变；对它们发起 automation 绑定在 validation 阶段拒绝。
+
+`SampleVoice` 启动按目标倍速缩放预热长度并在首帧 `snap_rate` 到初始倍速，消除高倍升调首块音高偏移与起音啁啾；非循环尾端应用 2 ms 防爆音微淡出，循环边界应用 4 ms 交叉淡化。
 
 `tempoSync` 的运行时规则：
 

@@ -113,7 +113,7 @@ builds the native sampled drum machine (`oxitone.drumkit@1.0.0`, state schema
 regions with `role` (`kick`/`snare`/`hat`/`tom`/`cymbal`/`perc`), `gain`, `pan`,
 `tuneSemitones`, mutual `chokeGroup` (0–16), `playMode` (`oneshot`/`gate`), stereo
 `tone` tilt EQ, and per-role `level`/`tune`/`decay` macros; see `oxitone/soundpacks`
-(`drumKit`, `addDrumChannel`) for 7 curated `CC0-1.0` drum kits. Slicer also accepts
+(`drumKit`, `addDrumChannel`) for 8 curated public-domain drum kits. Slicer also accepts
 explicit `{start: {frames: bigint | number}, end?, rate?, level?, pan?, reverse?}`
 markers, beat markers or `{onset: {algorithm: 'onset-v1', sensitivity?}}`.
 `triggerNote` defaults to 60; `playMode` is oneshot or gate. Slice tables are immutable
@@ -154,8 +154,8 @@ with the same unique roots (maximum 256 total regions). Samples are existing
 are equal partitions of 1–127. Grand uses every layer; Soft maps the quietest two
 layers across all velocities and defaults to a gentler attack/longer release.
 Both accept `MultisamplerOptions`; invalid banks/options throw `InvalidProject`.
-These helpers do not download or embed recordings. The full-song example provides
-a pinned, explicitly prepared CC BY 3.0 Salamander bank and its attribution.
+These helpers do not download or embed recordings. The full-song example builds its
+pianos with `multisampler(...)` from the dynamics of the `steinway-grand` soundpack that its score plays.
 
 ## Samples and persistence
 
@@ -294,6 +294,44 @@ registers with an existing Session. `session.registerPlugin` affects that Sessio
 when selecting a different trust policy: an existing Session keeps its engine policy.
 `getPluginInfo(engine, id, version)` reads authoritative native descriptor metadata.
 Registration is runtime configuration and is not saved into the project snapshot.
+
+## Offline audio inspection
+
+`project.inspectAudio()` renders the current authoring state. `session.inspectAudio()` renders the last compiled snapshot and its queued parameter events. Each run publishes a PNG overview and a standalone `analysis.json` from the same measurements. The returned index points to both files.
+
+```ts
+import { readAudioAnalysis } from "oxitone";
+
+const phrase = await project.inspectAudio({
+  path: "out/inspection",
+  start: { bar: 25 },
+  end: { bar: 27 },
+  taps: [{ stage: "master" }, { stage: "instrument", channelId: lead.id, port: 0 }],
+  includeAudio: true,
+});
+const data = await readAudioAnalysis(phrase);
+const leadNotes = data.events.filter((event) => event.channelId === lead.id);
+const leadOutput = data.signals.find((signal) => signal.tap.stage === "instrument" && signal.tap.channelId === lead.id);
+console.log(leadNotes, leadOutput?.regions);
+```
+
+```sh
+oxitone inspect song.ts out/inspection --bars 25..27 --audio
+oxitone inspect song.ts out/inspection --bars 25..27 --tap master --tap instrument:chn_lead --json > phrase.json
+jq '{projectName, noteOnCount, bandPeakBoundariesHz: .spectrum.bandPeakBoundariesHz, signals: [.signals[] | {name, tap, rmsDbfs, bandPeaksDbfs}]}' phrase.json
+oxitone inspect song.ts out/inspection --bars 25..27 --tracks trk_keys,trk_bass
+oxitone inspect song.ts out/inspection --bars 25..27 --without trk_kick
+oxitone inspect song.ts out/inspection --bars 25..27 --bypass fx_delay
+oxitone inspect song.ts out/inspection --probe chn_violin --note 67@0.75 --audio
+```
+
+Ranges are half-open. The engine runs from frame zero so sustained notes, returns, automation and dynamics reach the window with their history intact. The default mix includes Master and direct bus sends. Repeat `--tap` to select an instrument output, sample clip, post-insert channel, post-fader channel, bus or direct send. A shared instrument carries the combined performance of its feeding tracks. `--tracks` auditions selected clips through the project graph. `--without` and `--bypass` render a baseline, variant, signed difference and a repeat baseline to measure plugin variability. `--probe` uses keys played by the project when notes are omitted.
+
+`--json` streams the complete document to stdout. Read a saved copy with `readAudioAnalysis("phrase.json")` or validate it with `audioAnalysisSchema` from `@oxitone/protocol`. The document includes project and routing IDs, sample placements, scheduled notes, section markers, per-region levels and time-aligned spectra. For a small model input, select the bars and taps of interest and extract the measurements you need with a query like the one above. [JSON Schema](../schemas/audio-analysis.schema.json)
+
+For a captured spectrum, `signals[s].spectrogramDbfs[c][b]` is the peak level in time column `c` at frequency `spectrum.bandCentersHz[b]`, rounded to 0.1 dB. The column spans `[columnEdgesFrames[c], columnEdgesFrames[c + 1])` in absolute render frames. Values below the PNG display floor are retained. A null cell has zero power. A null matrix identifies a level-only tap. The same interval also has stereo RMS and six wide-band peaks.
+
+Each run publishes a fresh subdirectory with `observations.md`, a streamable `events.ndjson`, separate catalog and measurement files, and optional float32 stereo WAVs at project rate. The tap positions, clocks and level units are defined in the [inspection specification](../.agents/docs/26-audio-inspection.md).
 
 ## Presets
 

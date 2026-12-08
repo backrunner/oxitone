@@ -4,9 +4,10 @@
 //! parameter and is intentionally not baked here.
 
 use oxitone_core::error::codes;
-use oxitone_core::wire::{FadeCurve, FadeSpec, ResampleQuality, SampleEditSpec, SampleRef};
+use oxitone_core::wire::{FadeCurve, FadeSpec, ResampleQuality, SampleRef};
 use oxitone_core::OxitoneError;
 
+use crate::preprocess::{apply_declip, apply_remove_dc};
 use crate::resample::resample_planes_with_quality;
 use crate::types::{DecodedSample, LoopPoints, PreparedSample};
 
@@ -104,7 +105,7 @@ fn remap_loop(
 }
 
 /// Bake `sample_ref.edits` into `decoded` and convert to `target_sample_rate`
-/// using the default 64-tap resampler.
+/// using the default 256-tap resampler.
 pub fn prepare(
     sample_ref: &SampleRef,
     decoded: &DecodedSample,
@@ -114,15 +115,15 @@ pub fn prepare(
         sample_ref,
         decoded,
         target_sample_rate,
-        ResampleQuality::Sinc64,
+        ResampleQuality::Sinc256,
     )
 }
 
 /// Bake `sample_ref.edits` into `decoded` and convert to `target_sample_rate`
 /// using `resample_quality`. Edit order is: trim (`startFrame`/`endFrame`,
-/// half-open) → `level` → `normalize` → `fadeIn`/`fadeOut` → SRC. Loop points
-/// are remapped into prepared-frame coordinates; invalid or fully trimmed loops
-/// are dropped.
+/// half-open) → `removeDc` → `declip` → `level` → `normalize` → `fadeIn`/`fadeOut`
+/// → SRC. Loop points are remapped into prepared-frame coordinates; invalid or
+/// fully trimmed loops are dropped.
 pub fn prepare_with_quality(
     sample_ref: &SampleRef,
     decoded: &DecodedSample,
@@ -136,16 +137,7 @@ pub fn prepare_with_quality(
         ));
     }
     let source_frames = decoded.frames();
-    let edits = sample_ref.edits.clone().unwrap_or(SampleEditSpec {
-        start_frame: None,
-        end_frame: None,
-        level: None,
-        tone: None,
-        normalize: None,
-        fade_in: None,
-        fade_out: None,
-        crossfade: None,
-    });
+    let edits = sample_ref.edits.clone().unwrap_or_default();
     let start = edits.start_frame.unwrap_or(0);
     let end = edits.end_frame.unwrap_or(source_frames);
     if start >= end || end > source_frames {
@@ -168,6 +160,12 @@ pub fn prepare_with_quality(
         .iter()
         .map(|plane| plane[start as usize..end as usize].to_vec())
         .collect();
+    if edits.remove_dc == Some(true) {
+        apply_remove_dc(&mut planes);
+    }
+    if edits.declip == Some(true) {
+        apply_declip(&mut planes, edits.normalize.is_some());
+    }
     if let Some(level) = edits.level {
         for plane in planes.iter_mut() {
             for sample in plane.iter_mut() {
@@ -209,4 +207,5 @@ pub fn prepare_with_quality(
 }
 
 #[cfg(test)]
+#[path = "../tests/unit/edit/tests.rs"]
 mod tests;

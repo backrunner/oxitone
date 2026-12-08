@@ -1,5 +1,5 @@
 use super::{Voice, VoiceContext, FILTER_CHUNK};
-use oxitone_dsp::biquad::design;
+use oxitone_dsp::biquad::{design, resonance_q};
 use oxitone_dsp::unison::MAX_UNISON;
 
 #[inline(always)]
@@ -51,7 +51,7 @@ impl Voice {
                             / 12.0,
                     ))
                 .clamp(10.0, ctx.sample_rate / 2.0 - 1.0);
-                let q = 0.5 + 9.5 * ctx.resonance_chunks[chunk];
+                let q = resonance_q(ctx.resonance_chunks[chunk]);
                 let coeffs = design(ctx.filter_kind, ctx.sample_rate, cutoff, q, 0.0);
                 self.filter_l.set_coeffs(coeffs);
                 self.filter_r.set_coeffs(coeffs);
@@ -94,7 +94,7 @@ impl Voice {
             }
             let freq = self.render_freq;
             let mut incs_a = [0.0f64; MAX_UNISON];
-            let mut mask_a = 0u8;
+            let mut mask_a = 0u16;
             for u in 0..self.osc_a.count {
                 let hz = freq * self.osc_a.ratios[u];
                 incs_a[u] = hz * inv_sr;
@@ -103,7 +103,7 @@ impl Voice {
                 }
             }
             let mut incs_b = [0.0f64; MAX_UNISON];
-            let mut mask_b = 0u8;
+            let mut mask_b = 0u16;
             for u in 0..self.osc_b.count {
                 let hz = freq * self.osc_b.ratios[u];
                 incs_b[u] = hz * inv_sr;
@@ -204,7 +204,7 @@ impl Voice {
                         0.
                     } else {
                         let sample = match sub_table {
-                            None => crate::additive::spectrum::fast_sin_unit(self.motion.sub_phase),
+                            None => crate::fast_sin_unit(self.motion.sub_phase),
                             Some(tbl) => {
                                 self.sub_reader.set_phase(self.motion.sub_phase);
                                 self.sub_reader.next_with_inc(tbl, sub_inc)

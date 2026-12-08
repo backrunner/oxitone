@@ -1,0 +1,320 @@
+{
+  "schema": "oxitone-song-production-v1",
+  "song": "After the Horizon",
+  "date": "2026-12-07",
+  "baseCommit": "db31f3dfbe2e8c0bc3e909f5a31d1edba8708623",
+  "machine": {
+    "cpu": "Apple M5 Max",
+    "arch": "arm64",
+    "os": "macOS 27.2.1",
+    "node": "v26.13.1",
+    "rustc": "1.100.0"
+  },
+  "method": "Same masters, report fields, inspect taps and pulse measure as 2026-12-07-horizon-break-piano-kit.json, whose `after` is this record's `before`. Candidate grands were measured on their decoded recordings: level of the first 0.6 s per root and dynamic, left minus right level, inter-channel correlation, level lost in a mono fold-down, onset delay, band energy and the spectrum of the leading silence. Close-pair trims were fitted on single notes rendered through the song's own two piano channels before the bus effects, using the RMS from 60 ms to 0.7 s after the key-down, in three passes until every root sat within 0.1 dB of a line falling 0.17 dB per key. Wasm memory is the instance size after compile and 200 process blocks. The balance was set from these measurements. Nobody listened to either master for this record.",
+  "change": "The piano is one Yamaha C3 heard through two microphone pairs instead of the Steinway B. Each piano track drives a close-pair channel (`pop-grand`, width 0.15, per-root trims) and a hall-pair channel (`concert-hall-grand`, the Decca-tree recording of the same strokes, high-passed at 160 Hz, its fader at a quarter of the close pair's, which leaves it about 5 dB under because the hall recordings are 7 dB hotter). Both load the forte dynamic everywhere and the fortissimo dynamic for melody notes from velocity 106 between keys 68 and 83. The piano bus runs a 65 Hz high-pass, an equalizer (-4 dB at 200 Hz, -3.5 dB at 280 Hz, +5 dB at 3 kHz, +4 dB shelf at 8 kHz), a 10 ms limiter that levels hammer heights between keys, a 4:1 compressor and a holding limiter. The long hall is 3.8 s with 40 ms predelay. The Wasm engine keeps imported samples encoded and decodes them only when its prepared cache misses.",
+  "candidates": {
+    "popGrandClose": {
+      "soundpack": "pop-grand",
+      "license": "CC-BY-4.0",
+      "rootLevelScatterDb": 4,
+      "leftRightImbalanceDbUpTo": 12,
+      "negativeCorrelationKeys": [
+        66,
+        75
+      ],
+      "noise": "below 125 Hz only, about -70 dBFS",
+      "chosen": "close pair, narrowed to width 0.15 and trimmed per root"
+    },
+    "concertHallGrand": {
+      "soundpack": "concert-hall-grand",
+      "license": "CC-BY-4.0",
+      "leftRightImbalanceDbUpTo": 5,
+      "correlation": [
+        0.5,
+        0.9
+      ],
+      "onsetDelayMs": [
+        11,
+        19
+      ],
+      "noise": "below 125 Hz, about -57 dBFS, removed by the 160 Hz high-pass",
+      "chosen": "hall pair, the same strokes recorded at a distance"
+    },
+    "kawaiGrand": {
+      "soundpack": "kawai-grand",
+      "license": "CC0-1.0",
+      "leftRightImbalanceDb": [
+        4,
+        9
+      ],
+      "rejected": "uneven stereo image and negative correlation at C5"
+    },
+    "steinwayGrand": {
+      "soundpack": "steinway-grand",
+      "noiseDbfs": -100,
+      "rejected": "cleanest recording, but a concert tone with more energy below 500 Hz and a longer ring than a pop piano"
+    }
+  },
+  "before": {
+    "wavSha256": "e25fbee5540959523dac9720b6e615ee3bc4a92701fd5b8b1a8d83bfaace01f8",
+    "instrumentChannels": 42,
+    "registeredSamples": 80,
+    "integratedLufs": -10.1,
+    "truePeakDbtp": -1.14,
+    "breakLandingDb": 6.3,
+    "arrivalLiftDb": [
+      20.6,
+      23.5
+    ],
+    "sectionRmsDbfs": {
+      "break": -17.08
+    },
+    "bars41to48": {
+      "masterRmsDbfs": [
+        -13.9,
+        -19.2,
+        -19.1,
+        -19.9,
+        -18.7,
+        -18.9,
+        -18.7,
+        -18.4
+      ],
+      "pianoBusRmsDbfs": [
+        -24.8,
+        -24.6,
+        -24.9,
+        -25.1,
+        -25.3,
+        -25.1,
+        -25.1,
+        -25.5
+      ],
+      "longHallRmsDbfs": [
+        -27.5,
+        -29.7,
+        -30.5,
+        -31.5,
+        -31.8,
+        -31.2,
+        -31.7,
+        -32.1
+      ],
+      "pianoBusPeakDbfs": -8.8,
+      "pianoBusSideBelowMidDb": 4
+    },
+    "pianoBusBreakBandDbfs": {
+      "below80": -42.7,
+      "below250": -35.1,
+      "below1k": -24.2,
+      "below4k": -29.7,
+      "below8k": -41.9,
+      "above8k": -60.3
+    },
+    "pulse": {
+      "bars41to44": {
+        "onGridShare": 0.72,
+        "onBeatShare": 0.85,
+        "beatOneShare": 0.32
+      },
+      "bars45to52": {
+        "onGridShare": 0.73,
+        "onBeatShare": 0.67,
+        "beatOneShare": 0.34
+      },
+      "bars53to56": {
+        "onGridShare": 0.7,
+        "onBeatShare": 0.66,
+        "beatOneShare": 0.21
+      }
+    },
+    "wasmMemoryMegabytes": 767.4
+  },
+  "after": {
+    "wavSha256": "61752be2d02e7bae8b97a86f0e62161bf110255067a7a4495b69ecf408694ed5",
+    "tracks": 43,
+    "instrumentChannels": 44,
+    "mixerBuses": 24,
+    "notes": 3518,
+    "registeredSamples": 102,
+    "integratedLufs": -9.95,
+    "truePeakDbtp": -1.12,
+    "breakLandingDb": 5.3,
+    "arrivalLiftDb": [
+      19.2,
+      22.6
+    ],
+    "snareMedianMidLiftDb": [
+      1.7,
+      1.8
+    ],
+    "sectionRmsDbfs": {
+      "intro": -17.44,
+      "buildI": -13.62,
+      "dropI": -10.93,
+      "break": -16.08,
+      "buildII": -13.19,
+      "dropII": -11.05,
+      "finalChorus": -10.9,
+      "reprise": -17.71,
+      "outro": -22.05
+    },
+    "sectionStereoCorrelation": [
+      0.76,
+      0.78,
+      0.84,
+      0.62,
+      0.78,
+      0.86,
+      0.82,
+      0.69,
+      0.65
+    ],
+    "phraseRmsDbfs": {
+      "bars37to40": -11,
+      "bars41to44": -16.2,
+      "bars45to48": -17.7,
+      "bars49to52": -16.2,
+      "bars53to56": -14.7,
+      "bars57to60": -13.8,
+      "bars93to96": -11,
+      "bars97to100": -16.4
+    },
+    "bars41to48": {
+      "masterRmsDbfs": [
+        -13.5,
+        -16.9,
+        -17.9,
+        -18.4,
+        -17.4,
+        -18.4,
+        -17.6,
+        -17.6
+      ],
+      "pianoBusRmsDbfs": [
+        -24,
+        -24.4,
+        -23.9,
+        -24.4,
+        -23.8,
+        -25,
+        -24,
+        -24.3
+      ],
+      "longHallRmsDbfs": [
+        -26.2,
+        -25.5,
+        -29.3,
+        -29.4,
+        -29,
+        -30.5,
+        -29.7,
+        -30.7
+      ],
+      "pianoBusPeakDbfs": -7.8,
+      "pianoBusSideBelowMidDb": 10.4
+    },
+    "bars53to56": {
+      "drumGroupRmsDbfs": [
+        -25.1,
+        -24.8,
+        -24.6,
+        -24.3
+      ],
+      "pianoBusRmsDbfs": [
+        -23.7,
+        -24.2,
+        -24.3,
+        -23.4
+      ],
+      "acousticBusRmsDbfs": [
+        -24.5,
+        -24.4,
+        -26.8,
+        -27.1
+      ]
+    },
+    "pianoBusBreakBandDbfs": {
+      "below80": -43.9,
+      "below250": -32.4,
+      "below1k": -24.7,
+      "below4k": -31.6,
+      "below8k": -44.4,
+      "above8k": -57.7
+    },
+    "melodyNotesThroughBusChainDbfs": {
+      "keys": [
+        69,
+        83
+      ],
+      "rmsRange": [
+        -35.1,
+        -33.1
+      ],
+      "note": "Single notes at velocity 0.92 through both pairs and the bus chain. Level falls smoothly with pitch over a 2.0 dB spread; neighbouring notes differ by at most 1.1 dB."
+    },
+    "pulse": {
+      "bars41to44": {
+        "onGridShare": 0.57,
+        "onBeatShare": 0.82,
+        "beatOneShare": 0.32
+      },
+      "bars45to52": {
+        "onGridShare": 0.67,
+        "onBeatShare": 0.64,
+        "beatOneShare": 0.3
+      },
+      "bars53to56": {
+        "onGridShare": 0.7,
+        "onBeatShare": 0.74,
+        "beatOneShare": 0.33
+      },
+      "pianoBusBars42to44": {
+        "onGridShare": 0.79,
+        "onBeatShare": 0.85,
+        "beatOneShare": 0.4
+      },
+      "note": "The piano bus alone is as tight as before (Steinway 0.80 on the grid). The lower master figure in bars 41 to 44 is the pad's steady modulation, which the Steinway's longer body covered in the 200 ms after each chord. Removing the long-hall send, the piano's hall send, the master compressor or the clipper did not change it."
+    },
+    "tailRmsDbfs": {
+      "endMarker": -39.4,
+      "after2.75s": -86.7
+    },
+    "songProfile": {
+      "sampleRate": 48000,
+      "blockSize": 128,
+      "blocks": 4000,
+      "deadlineMs": 2.667,
+      "bar24": {
+        "p95Ms": 0.32,
+        "p99Ms": 0.374,
+        "maxMs": 0.723
+      },
+      "bar80": {
+        "p95Ms": 0.271,
+        "p99Ms": 0.305,
+        "maxMs": 0.408
+      },
+      "deadlineExceedances": 0,
+      "note": "Offline whole-graph process time. No audio device, callback or xrun measurement."
+    },
+    "wasm": {
+      "memoryBytes": 619905024,
+      "memoryMegabytes": 619.9,
+      "memoryBeforeEngineChangeMegabytes": 906,
+      "note": "With decoded copies kept beside the prepared 48 kHz copies, the instance held 906 MB after compile and trapped while rendering the full song under the 1 GiB limit. Keeping the 75 MB of encoded files instead of 398 MB of decoded PCM fixed it.",
+      "maxPcmDifference": 7.2e-07,
+      "p95Ms": 1.03,
+      "p99Ms": 1.22,
+      "processAllocations": 0
+    }
+  },
+  "checks": [
+    "pnpm example:horizon",
+    "pnpm example:horizon:stems",
+    "vitest run (26 tests)",
+    "pnpm example:horizon:wasm",
+    "pnpm --filter @oxitone/web test (11 tests)",
+    "song-profile bars 24 and 80"
+  ]
+}

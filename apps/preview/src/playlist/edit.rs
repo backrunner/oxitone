@@ -78,6 +78,19 @@ pub enum ArrangementEdit {
         clip: usize,
         enabled: bool,
     },
+    TrimStart {
+        kind: ResourceKind,
+        resource: usize,
+        clip: usize,
+        start_beat: f64,
+        duration_beats: f64,
+    },
+    Split {
+        kind: ResourceKind,
+        resource: usize,
+        clip: usize,
+        beat: f64,
+    },
 }
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -122,6 +135,7 @@ pub enum DragMode {
     Move,
     Copy,
     Resize,
+    TrimStart,
 }
 #[derive(Default)]
 pub struct PlaylistUi {
@@ -166,6 +180,20 @@ impl Preview {
                         / f64::from(self.zoom);
                     let step = if event.modifiers.alt { 1. / 960. } else { 0.25 };
                     drag.length = (((end - start) / step).round() * step).max(step);
+                }
+            }
+            return;
+        }
+        if drag.mode == DragMode::TrimStart {
+            if let Some((id, start)) = drag.target.clone() {
+                if let Some(bounds) = self.document.playlist.rows.borrow().get(&id) {
+                    let end = start + drag.length;
+                    let raw = f64::from(f32::from(event.position.x - bounds.origin.x))
+                        / f64::from(self.zoom);
+                    let step = if event.modifiers.alt { 1. / 960. } else { 0.25 };
+                    let next_start = ((raw / step).round() * step).clamp(0., (end - step).max(0.));
+                    drag.target = Some((id, next_start));
+                    drag.length = (end - next_start).max(step);
                 }
             }
             return;
@@ -231,7 +259,15 @@ impl Preview {
             let Some(clip) = clip else {
                 return;
             };
-            if drag.mode == DragMode::Resize {
+            if drag.mode == DragMode::TrimStart {
+                ArrangementEdit::TrimStart {
+                    kind: drag.kind,
+                    resource,
+                    clip,
+                    start_beat: *beat,
+                    duration_beats: drag.length,
+                }
+            } else if drag.mode == DragMode::Resize {
                 if drag.kind == ResourceKind::Sample {
                     ArrangementEdit::FitSample {
                         kind: drag.kind,
@@ -277,5 +313,56 @@ impl Preview {
         if self.document.pending.is_some() {
             self.document.playlist.pending = Some(drag);
         }
+    }
+
+    pub fn split_selected_clip(&mut self) {
+        if !self.document_ready() {
+            return;
+        }
+        let Some((kind, clip_id)) = self.document.playlist.selected.clone() else {
+            return;
+        };
+        let Some(project) = self.project.as_ref() else {
+            return;
+        };
+        let Some(clip) = crate::playlist::projection::placements(project)
+            .into_iter()
+            .find(|c| c.kind == kind && c.id == clip_id)
+        else {
+            return;
+        };
+        let playhead = project.beat(self.playback.cursor);
+        let beat = if playhead > clip.start + 1e-4 && playhead < clip.start + clip.length - 1e-4 {
+            playhead
+        } else {
+            clip.start + clip.length * 0.5
+        };
+        let Some(order) = self
+            .document
+            .view
+            .as_ref()
+            .and_then(|v| v.arrangement_order.as_ref())
+        else {
+            return;
+        };
+        let Some(resource) = order.resource(kind, &clip.resource) else {
+            return;
+        };
+        let clip_index = match kind {
+            ResourceKind::Pattern => order.pattern_clips.iter().position(|v| v == &clip.id),
+            ResourceKind::Sample => order.sample_clips.iter().position(|v| v == &clip.id),
+            ResourceKind::Automation => order.automation_clips.iter().position(|v| v == &clip.id),
+        };
+        let Some(clip_index) = clip_index else {
+            return;
+        };
+        self.document_request(DocumentOperation::Arrangement {
+            edit: ArrangementEdit::Split {
+                kind,
+                resource,
+                clip: clip_index,
+                beat,
+            },
+        });
     }
 }

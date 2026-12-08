@@ -14,7 +14,7 @@ use oxitone_render::realtime::RealtimeSession;
 use oxitone_render::vst3::Vst3Plugin;
 use oxitone_render::{
     builtin_registry, resolve_parameter_event, ParamTargetIndex, ParameterEventInput, RenderGraph,
-    RenderGraphOptions, SampleStore,
+    RenderGraphOptions, SampleCache, SampleStore,
 };
 
 use crate::project_file::{validate_local_path, LoadedProject};
@@ -40,6 +40,7 @@ pub struct Engine {
     pub(crate) session: Option<RealtimeSession>,
     pub(crate) param_index: Option<ParamTargetIndex>,
     pub(crate) parameter_events: Vec<ParameterEventInput>,
+    pub(crate) sample_cache: Arc<SampleCache>,
 }
 
 pub(crate) fn not_compiled() -> OxitoneError {
@@ -83,6 +84,7 @@ impl Engine {
             session: None,
             param_index: None,
             parameter_events: Vec::new(),
+            sample_cache: Arc::new(SampleCache::new()),
         })
     }
 
@@ -134,7 +136,10 @@ impl Engine {
         let mut graph = RenderGraph::compile(
             snapshot,
             &self.plugins,
-            &SampleStore::new(compile_options.asset_base_dir.clone()),
+            &SampleStore::with_shared_cache(
+                compile_options.asset_base_dir.clone(),
+                self.sample_cache.clone(),
+            ),
             &graph_options(self.options.as_ref()),
         )?;
         let param_index = ParamTargetIndex::from_graph(&graph);

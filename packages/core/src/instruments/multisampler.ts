@@ -17,6 +17,8 @@ export interface SampleRegion {
   keyRange: [number, number];
   velocityRange?: [number, number];
   gain?: number;
+  /** Fine tuning of the recording in cents: positive raises its pitch. */
+  tuneCents?: number;
 }
 /** Native multisample instrument with disjoint inclusive MIDI key/velocity regions.
  * Gaps are silent; overlapping regions are rejected. Samples remain Project resources.
@@ -41,6 +43,7 @@ export function multisampler(regions: readonly SampleRegion[], options: Multisam
         keyRange: r.keyRange,
         velocityRange: r.velocityRange ?? [1, 127],
         gain: r.gain ?? 1,
+        ...(r.tuneCents === undefined ? {} : { tuneCents: r.tuneCents }),
       })),
     },
     "multisampler.state",

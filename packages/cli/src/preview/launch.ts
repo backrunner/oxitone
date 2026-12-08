@@ -12,6 +12,7 @@ import { parsePreviewResponse } from "./response.js";
 import { PreviewRunner, type RunnerOptions } from "./runner.js";
 import { DawRunner } from "./daw-runner.js";
 import { PreviewVst3Client } from "./vst3-client.js";
+import { resolveSourceProject } from "../source/files/project-config.js";
 
 export interface PreviewOptions extends RunnerOptions {
   viewer?: string;
@@ -237,7 +238,8 @@ export async function launchPreview(entry: string, options: PreviewOptions = {})
       });
       await daw.start();
     } else {
-      runner = new PreviewRunner(entry, send, options);
+      const resolved = await resolveSourceProject(entry);
+      runner = new PreviewRunner(resolved.entry, send, { ...options, assetBaseDir: resolved.projectRoot });
       await runner.start();
     }
     console.error(`Oxitone preview · ${options.watch === false ? "single build" : "watching"} ${entry}`);

@@ -6,12 +6,15 @@ import { hasComments, literal, readLiteral } from "../syntax/literals.js";
 import { expressionAt, sourceHash, sourceProgram } from "../syntax/program.js";
 import type { EvaluatedEffectOwnerSite, ProjectEvaluation } from "../eval/project-evaluation.js";
 import { sourceSpan } from "../eval/source-timing.js";
+import { trySelectProjectSite } from "./project-site.js";
 
-/** Late fluent Project configuration must be ordered after the final Project expression runs. */
+/** Late fluent Project configuration or non-local owner sites (such as `p.master.inserts = [...]`) use Project.configure. */
 export function projectOrderEdit(
   before: ProjectEvaluation,
   owner: string,
   order: readonly string[],
+  site?: EvaluatedEffectOwnerSite,
+  files?: ReadonlyMap<string, string>,
 ): import("@oxitone/protocol").ProjectEdit | undefined {
   const late = before.configurationSites.some(
     (config) =>
@@ -23,7 +26,26 @@ export function projectOrderEdit(
           project.anchor.end >= config.anchor.end,
       ),
   );
-  if (!late) return undefined;
+  const nonLocalOwner = (() => {
+    if (!site || !files || !trySelectProjectSite(before)) return false;
+    const text = files.get(site.fileName);
+    if (!text || sourceHash(text) !== site.anchor.sourceHash) return false;
+    try {
+      const expression = expressionAt(sourceProgram(site.fileName, text).file, site.anchor.start, site.anchor.end);
+      const declaration = expression.parent;
+      return !(
+        ts.isVariableDeclaration(declaration) &&
+        declaration.initializer === expression &&
+        ts.isIdentifier(declaration.name) &&
+        ts.isVariableDeclarationList(declaration.parent) &&
+        ts.isVariableStatement(declaration.parent.parent) &&
+        (ts.isSourceFile(declaration.parent.parent.parent) || ts.isBlock(declaration.parent.parent.parent))
+      );
+    } catch {
+      return true;
+    }
+  })();
+  if (!late && !nonLocalOwner) return undefined;
   const channel = before.frame.snapshot.channels.find((c) => c.id === owner);
   const effects = channel?.effectChain ?? before.frame.snapshot.mixerChannels.find((b) => b.id === owner)?.inserts;
   const index = (channel ? before.arrangementOrder.channels : before.arrangementOrder.mixerChannels).indexOf(owner);

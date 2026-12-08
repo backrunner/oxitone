@@ -10,6 +10,8 @@ import {
   type ProjectSnapshot,
   type CompileOptions,
   type RenderOptions,
+  type AudioInspection,
+  type InspectAudioOptions,
   type RenderReport,
   type TransportCommand,
   type TransportState,
@@ -33,6 +35,7 @@ import {
   getDiagnostics as nativeGetDiagnostics,
   getOutputLatency as nativeGetOutputLatency,
   renderAudio as nativeRenderAudio,
+  inspectAudio as nativeInspectAudio,
   renderWav as nativeRenderWav,
   setParameter as nativeSetParameter,
   type EngineHandle,
@@ -203,6 +206,15 @@ export class Session {
   async renderAudio(options: RenderOptions): Promise<RenderReport> {
     this.assertActive();
     return nativeRenderAudio(this.engine, this.compiledSnapshot, {
+      assetBaseDir: this.compileOptions.assetBaseDir,
+      ...options,
+    });
+  }
+
+  /** Inspect the compiled snapshot with this session's queued parameter events. */
+  async inspectAudio(options: InspectAudioOptions): Promise<AudioInspection> {
+    this.assertActive();
+    return nativeInspectAudio(this.engine, this.compiledSnapshot, {
       assetBaseDir: this.compileOptions.assetBaseDir,
       ...options,
     });

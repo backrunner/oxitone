@@ -96,7 +96,10 @@ pub fn descriptor() -> PluginDescriptor {
         capabilities: PluginCapabilities {
             sidechain_input: false,
             reports_tail: true,
+            supports_state: true,
+            ..Default::default()
         },
+        resources: Vec::new(),
         state_schema: Some(oxitone_graph::drumkit::SCHEMA_ID),
         max_polyphony: Some(super::MAX_VOICES as u32),
     }

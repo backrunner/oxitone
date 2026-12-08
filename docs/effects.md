@@ -16,7 +16,7 @@ const chords = project.addMixerChannel({
   name: "Chords",
   inserts: [
     effect("nonlinearFilter", { cutoffHz: 6500, driveDb: 6, resonance: 0.2 }),
-    effect("multibandDynamics", { depth: 0.25, upwardDb: 9 }, { mix: 0.6 }),
+    effect("multibandDynamics", { depth: 0.25, upwardDb: 9 }),
     effect("spreader", { bassMonoHz: 220, amount: 0.3 }),
   ],
 });
@@ -43,11 +43,11 @@ ducking. Keep the sub on a separate centered path when widening chords or midbas
 | `bitcrush`           | Drive, Round/Fold quantization, sample-and-hold rate, jitter & post LPF                  |
 | `tape`               | 2x mastering/creative tape (15/30 ips, bias, head bump, HF comp, crosstalk, wow/flutter) |
 | `spreader`           | High-band decorrelation, M/S width, bass centering                                       |
-| `limiter`            | Stereo-linked 4x lookahead, input gain, ceiling, release, LFO/SC                         |
+| `limiter`            | Stereo-linked 4x lookahead with ramped gain, input gain, ceiling, release, LFO/SC        |
 | `compressor`         | Peak/RMS detector, knee, makeup, detector highpass, sidechain/LFO                        |
 | `gate`               | Gate/Duck flip, hysteresis, range, detector HP/LP filters & SC listen                    |
 | `delay`              | Beat/free echo, ping-pong, stereo offset, feedback saturation, mod & duck                |
-| `reverb`             | Decay, damping, predelay, wet filtering, ducking and width                               |
+| `reverb`             | Dense stereo tail: decay, damping, predelay, wet filtering, ducking and width            |
 | `eq`                 | 4-band biquad EQ (low shelf, two parametric peaks, high shelf)                           |
 | `filter`             | Multimode biquad (LP/HP/BP/Notch/Allpass), 12/24 dB/oct slope                            |
 | `clipper`            | 2x oversampled hard/soft waveshaping clipper                                             |
@@ -76,6 +76,15 @@ ducking. Keep the sub on a separate centered path when widening chords or midbas
 `oxitone.multiband-dynamics` uses steeper crossovers than the older
 `oxitone.multiband`; neither is a third-party product compatibility mode.
 
+Set the amount of `multibandDynamics` with `depth`, not with the insert's `mix`. Its
+fourth-order crossover returns a phase-shifted signal, so a `mix` below 1 sums that
+with the unshifted input and cancels around both crossover frequencies. On a supersaw
+bus with otherwise identical settings, `mix: 0.6` measured 12 dB lower in the 125 Hz
+octave, 4 dB lower at 250 Hz and 2 kHz, and 6 dB lower at 4 kHz than `mix` 1. Only
+`multibandDynamics` was measured.
+The other effects that split with the same crossover (`stereoImager`, `isolator`,
+`multibandTransient`, `bassContour`) should be left at `mix` 1 for the same reason.
+
 External impulses use project sample resources:
 
 ```ts
@@ -102,6 +111,17 @@ pitch shifting does not preserve vocal formants. Frequency-shifter quadrature is
 less accurate near DC/Nyquist, and large shifts can fold edge frequencies. Tape is
 an original coloration model. The mastering limiter includes a 0.9 linear reserve
 for reconstruction; verify exported true peaks when setting delivery loudness.
+
+The limiter and the maximizer never step their gain: each reduction is ramped in over the 5 ms
+lookahead and arrives with its peak. The maximizer's `character` bends every sample toward the
+ceiling and adds harmonics at all levels; set it to 0 for a plain limiter. The soft mode of the
+`clipper` also shapes every sample, while the hard mode is linear below its ceiling. To make a
+mix loud and keep it clean, hold peaks on the buses that produce them (clip the drum group,
+limit detuned stacks and basses) and leave the master a few decibels of work.
+
+The reverb returns two uncorrelated channels from a mono input, with the first reflections on
+the side of their source. `width: 1` is its natural width. A `width` above 1 makes the two
+channels oppose each other and the tail thins out on a mono speaker.
 `mix < 1` or bypass on a limiter blends unrestricted dry audio into the master.
 
 Preparation budgets and algorithms are specified in

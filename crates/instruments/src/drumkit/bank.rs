@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use oxitone_dsp::biquad::{design, Biquad, BiquadKind};
+use oxitone_dsp::gain_pan::OnePoleSmoother;
 use oxitone_graph::drumkit::Role;
 use oxitone_samples::PreparedSample;
 
@@ -37,6 +38,7 @@ impl DrumBank {
 
 pub(crate) struct StereoTiltEq {
     channels: [[Biquad; 2]; 2],
+    smoother: OnePoleSmoother,
     tone: f32,
 }
 
@@ -44,6 +46,8 @@ impl StereoTiltEq {
     pub fn new(sample_rate: f64, tone: f32) -> Self {
         let gain = f64::from(tone) * TILT_MAX_DB;
         let make = |kind, g| Biquad::new(design(kind, sample_rate, TILT_HZ, TILT_Q, g));
+        let mut smoother = OnePoleSmoother::new(sample_rate, 5.0);
+        smoother.snap(tone);
         Self {
             channels: [
                 [
@@ -55,28 +59,43 @@ impl StereoTiltEq {
                     make(BiquadKind::HighShelf, gain),
                 ],
             ],
+            smoother,
             tone,
         }
     }
 
     pub fn process(&mut self, sample_rate: f64, tone: f32, out_l: &mut [f32], out_r: &mut [f32]) {
-        if (tone - self.tone).abs() > 1e-6 {
-            let gain = f64::from(tone) * TILT_MAX_DB;
-            let lo = design(BiquadKind::LowShelf, sample_rate, TILT_HZ, TILT_Q, -gain);
-            let hi = design(BiquadKind::HighShelf, sample_rate, TILT_HZ, TILT_Q, gain);
-            for ch in &mut self.channels {
-                ch[0].set_coeffs(lo);
-                ch[1].set_coeffs(hi);
-            }
-            self.tone = tone;
+        self.smoother.set_target(tone);
+        if self.smoother.is_settled() && self.tone.abs() < 1e-6 && tone.abs() < 1e-6 {
+            return;
         }
-        if self.tone.abs() >= 1e-6 {
-            self.channels[0][0].process(out_l);
-            self.channels[0][1].process(out_l);
-            self.channels[1][0].process(out_r);
-            self.channels[1][1].process(out_r);
-        } else if (tone - self.tone).abs() > 1e-6 {
-            self.reset();
+        let frames = out_l.len();
+        let mut k = 0usize;
+        while k < frames {
+            let end = (k + 16).min(frames);
+            for _ in k..end {
+                self.smoother.next_sample();
+            }
+            let current = self.smoother.value();
+            if (current - self.tone).abs() > 1e-6 {
+                let gain = f64::from(current) * TILT_MAX_DB;
+                let lo = design(BiquadKind::LowShelf, sample_rate, TILT_HZ, TILT_Q, -gain);
+                let hi = design(BiquadKind::HighShelf, sample_rate, TILT_HZ, TILT_Q, gain);
+                for ch in &mut self.channels {
+                    ch[0].set_coeffs(lo);
+                    ch[1].set_coeffs(hi);
+                }
+                self.tone = current;
+            }
+            if self.smoother.is_settled() && self.tone.abs() < 1e-6 && tone.abs() < 1e-6 {
+                self.reset();
+                return;
+            }
+            self.channels[0][0].process(&mut out_l[k..end]);
+            self.channels[0][1].process(&mut out_l[k..end]);
+            self.channels[1][0].process(&mut out_r[k..end]);
+            self.channels[1][1].process(&mut out_r[k..end]);
+            k = end;
         }
     }
 
@@ -86,6 +105,7 @@ impl StereoTiltEq {
                 biquad.reset();
             }
         }
+        self.smoother.snap(self.tone);
     }
 }
 

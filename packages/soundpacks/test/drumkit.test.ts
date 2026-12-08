@@ -63,7 +63,9 @@ describe("soundpack drumkit builders and engine rendering", () => {
       ["studio", "studio-jazz-kit"],
       ["lofi", "lofi-acoustic-kit"],
       ["rock", "vintage-rock-kit"],
+      ["modern-rock", "modern-rock-kit"],
       ["synth", "synth-electro-kit"],
+      ["edm", "modern-edm-kit"],
     ] as const;
 
     for (const [alias, expectedId] of aliases) {

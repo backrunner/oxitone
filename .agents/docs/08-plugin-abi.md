@@ -63,11 +63,16 @@ VST3 参数去重必须比较本段已排入的最新值，再查前段缓存。
 返回 A 两个事件及其 sample offset；不能因最后值等于起始缓存而丢掉恢复事件。去重后的
 参数加音符仍受 256 事件预算约束，失败不得提前更新用于后续恢复的参数缓存。
 
-发布前已批准迁移到 [ABI 2 与插件管理器](../designs/source-daw/05-plugins.md)：参数、资源、
-configuration state、UI 事务与独立实例均进入同一 authoring 模型。下文仍记录现行 ABI 1，
-header/host/真实 C fixtures 必须一起迁移；不能让 ABI 1 插件被误认为支持新配置能力。
+已整体迁移到 **C Plugin ABI v2**（[设计](../designs/source-daw/05-plugins.md)）：
 
-Wasm host 静态链接自带 `example.drums`，调用相同 `oxitone_plugin_entry_v1` 和
+- C 入口符号为 `oxitone_plugin_entry_v2`，`abi_major = 2`、`abi_minor = 0`，descriptor/host/process/entry 均带 `struct_size` 前缀校验。
+- `OxiNoteEventV2` 新增宿主分配的 `event_token`（`u64`），精确配对同音高重叠声部的 NoteOn/NoteOff，不写入用户 TS，不参与随机 seed。
+- 新增 `OxiResourceSlotSpecV2` / `OxiResourceViewV2`（`OXI_SUPPORTS_RESOURCES`）：宿主在控制线程按声明的 resource slots 准备 `SamplePcm` 或 `OpaqueBytes`，由 `CInstance` 持有 lease 直至 `dispose` 返回后才释放，`process` 零分配只读借用。
+- 新增 `OxiStateViewV2`（`OXI_SUPPORTS_STATE`）及控制线程可选钩子 `validate_config` 与 `migrate_config`（`OXI_CONFIG_MIGRATE`，有界 1 MiB 输出缓冲）；`reset(instance, reason)` 传递显式原因（`OXI_RESET_FLUSH` / `OXI_RESET_SEEK` / `OXI_RESET_LOOP`）。
+- 静态 npm 插件发现支持 `platforms[key].package` 跨平台 companion 包解析（严格路径边界/realpath/SHA-256 校验），生命周期失败回滚时同时报告 `node_modules` 残留。
+- Wasm host 与内置示例 `example.drums`、全部 C/Rust conformance fixtures 均已整体迁移到 `oxitone_plugin_entry_v2`，运行时不再保留 ABI v1 兼容分支。
+
+Wasm host 静态链接自带 `example.drums`，调用相同 `oxitone_plugin_entry_v2` 和
 `plugins::from_entry` 校验/适配路径。Wasm 目标不编译 libloading/CoreAudio；
 原生 .dylib 不能上传后执行。第三方需重编译并静态集成；动态 Wasm plugin linker
 不在当前交付中，详见 `12-wasm-web-audio.md`。
@@ -106,7 +111,7 @@ try {
   abiMajor/abiMinor、minHostVersion、kind、输入/输出布局、完整有序参数表、
   sidechainInput、reportsTail 和可选 maxPolyphony。
 - 宿主先检查 manifest 版本、读取文件 hash、执行签名策略，再加载库和解析
-  `oxitone_plugin_entry_v1`。库的初始化器可能在 descriptor 校验之前运行。
+  `oxitone_plugin_entry_v2`。库的初始化器可能在 descriptor 校验之前运行。
 - C descriptor 与 manifest 必须一致，包括参数顺序、标签、范围、默认值、
   smoothing、rate、mapping、automation。automation 缺省与 false 等价。
 - one-pole smoothing 的 wire 拼写统一为 `one-pole`（与 TS/manifest schema 一致）；
@@ -241,7 +246,7 @@ macOS 发布库必须签名并完成公证流程；浏览器下载文件可能�
 - `plugins_validation.rs`：ABI prefix、缺失 symbol、兼容 minor、错误缓冲区，
   以及 process/reset 的宿主 heap 分配/释放计数。
 - realtime retirement tests 覆盖 direct 和 worker 换图、设备链回收以及满队列关闭。
-- `packages/native/test/plugins.test.ts` 经过真实 N-API 注册、引擎隔离、compile、
+- `packages/native/test/plugins/plugins.test.ts` 经过真实 N-API 注册、引擎隔离、compile、
   WAV parity/gain 和故障诊断；不需要音频设备。
 - 命令：`cargo test -p oxitone-render --test plugins --test plugins_validation --lib`，
   `pnpm --dir packages/native test`，

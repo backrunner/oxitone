@@ -1,0 +1,120 @@
+{
+  "schema": "oxitone-sound-quality-v1",
+  "date": "2026-12-06",
+  "baseCommit": "db31f3dfbe2e8c0bc3e909f5a31d1edba8708623",
+  "machine": {
+    "cpu": "Apple M5 Max",
+    "arch": "arm64",
+    "os": "macOS 27.2.1",
+    "node": "v26.13.1",
+    "rustc": "1.100.0"
+  },
+  "method": "Everything is rendered offline at 48 kHz and measured from PCM. Nobody listened to any render for this record. Engine measurements use generated test signals played through one insert chain on the master. Reverb: a mono click, both output channels. Echo density is the share of samples beyond one standard deviation in a 20 ms window, relative to Gaussian noise (1.0). The local mode peak is the level of the strongest FFT bin between 300 Hz and 3 kHz over the median of the bins within a sixth of an octave of it, in a 32768-point window starting 0.6 s into the tail; exponentially decaying Gaussian noise measures 10.8 dB on the same script. Limiter: 62 Hz and 97 Hz tones that peak at -1.2 dBFS together with a -37 dBFS probe at 3 kHz; the figure is the power between 2 and 4 kHz excluding the probe, relative to the probe. Oscillator: one default-patch saw note per pitch, level of each harmonic against 1/n. Song measurements: octave-band RMS of mid and side from a Hann-windowed 8192-point FFT; per-bus figures from `oxitone inspect` at each bus after inserts and fader. Master distortion: the scored master against the same mix rendered without clipper and maximizer; a gain is fitted every 10 ms and interpolated, and the residue after removing that gain is given relative to the reference. Processor timings are criterion medians per 128-frame block; `before` is the committed tree at baseCommit.",
+  "change": "Engine: the reverb is an eight-line feedback delay network with input diffusion instead of four combs and two allpasses per channel; the limiter and the maximizer ramp every gain reduction in over their lookahead instead of stepping; the oversampling filter is a Kaiser half-band, flat to 20 kHz; wavetable mip levels are a third of an octave apart instead of an octave; filter resonance 0 of the wavetable and noise synths is a Butterworth response. Song: peaks are held on the drum, chord, lead and bass buses, the master maximizer runs without character, synth filters and reverb sends are opened, the lead is spread, reverb returns keep their natural width and the piano bus has an exciter.",
+  "engine": {
+    "reverbImpulseResponse": {
+      "before": {
+        "echoDensityAt100Ms": [0.23, 0.32],
+        "echoDensityAt300Ms": [0.45, 0.52],
+        "localModePeakDb": [21.7, 42.6],
+        "firstSoundAfterPredelayMs": 37.5,
+        "energyRelativeToImpulseDb": { "defaults": -3.8, "longHall": -3.7, "plate": -5.7 },
+        "rt60SecondsForDecay1p8": 1.5
+      },
+      "after": {
+        "echoDensityAt100Ms": [0.74, 0.77],
+        "echoDensityAt300Ms": [0.89, 1.02],
+        "localModePeakDb": [12.7, 14.2],
+        "firstSoundAfterPredelayMs": 11.2,
+        "energyRelativeToImpulseDb": { "defaults": -3.9, "longHall": -4.1, "plate": -5.7 },
+        "rt60SecondsForDecay1p8": 1.45
+      },
+      "decayingNoiseReference": { "echoDensity": 1.0, "localModePeakDb": 10.8 },
+      "note": "Ranges cover the default settings and the song's long hall and snare plate."
+    },
+    "junkAroundQuietProbeDb": {
+      "limiterDefault": { "before": -23.9, "after": -31.9 },
+      "maximizerCharacter0": { "before": -18.3, "after": -24.4 },
+      "maximizerCharacter0p35": { "before": -11.8, "after": -11.8 },
+      "clipperHard3Db": { "before": -3.7, "after": -3.7 },
+      "note": "The character curve and the clipper are waveshapers; the gain ramp does not change them."
+    },
+    "oversamplingFilter": {
+      "before": { "at20KhzDbPerPass": -1.9, "at24KhzDb": -20 },
+      "after": { "to20KhzDb": 0.002, "at22KhzDb": -0.92, "from28KhzDb": -64.8 }
+    },
+    "sawHarmonics": {
+      "before": "no harmonic above 12 to 14 kHz for 110, 220, 392, 440, 466 and 880 Hz; filter loss at default settings 0.9 dB at 10 kHz and 2.3 dB at 14 kHz",
+      "after": "harmonics to 18 to 20 kHz at every pitch measured; filter loss 0.1 dB at 10 kHz and 0.4 dB at 14 kHz; aliasing -88 dB or lower"
+    },
+    "nanosecondsPer128FrameBlock": {
+      "reverb": { "before": 2840, "after": 5000 },
+      "limiter": { "before": 7779, "after": 8502 },
+      "maximizer": { "before": 9420, "after": 10230 },
+      "wavetableMipOscillator": { "before": 3048, "after": 3103 },
+      "blockBudget": 2666667
+    }
+  },
+  "song": {
+    "before": {
+      "wavSha256": "8e4d4281faa84b8b9a1c0f2f9acd9af25c6b7ab02600e505d78e7ea80cc97685",
+      "integratedLufs": -9.37,
+      "truePeakDbtp": -1.56,
+      "dropRmsDbfs": [-9.6, -9.8, -9.6],
+      "dropCrestDb": 7.9,
+      "masterInputPeakDbfs": "about 2 to 4.5 on ordinary hits of Drop I after the master equalizer and compressor",
+      "masterDistortionDropIDb": { "overall": -21.7, "octave8k": -15.7, "octave16k": -15.6, "note": "previous master chain applied to the current mix" },
+      "dropIMidOctavesDbfs": { "250": -17.4, "500": -20.4, "1000": -20.7, "2000": -20.8, "4000": -22.0, "8000": -24.2, "16000": -30.3 },
+      "dropISideMinusMidDb": { "500": -9.9, "1000": -9.3, "2000": -9.6, "4000": -7.4 },
+      "dropIBusDbfs": {
+        "hallReturn": -43.0,
+        "chords16k": -42.2,
+        "lead16k": -40.1,
+        "leadSideMinusMid": -15.9
+      },
+      "breakPianoBusDbfs": { "4000": -50.0, "8000": -63.3 },
+      "wasm": { "memoryBytes": 717488128, "p95Ms": 0.81, "p99Ms": 0.92, "realtimeMultiple": 4.0 }
+    },
+    "after": {
+      "wavSha256": "e8eb707bf10c1c7c5042b6f76b154e66138838796b5ffc152a50fc985752a52c",
+      "tracks": 43,
+      "mixerBuses": 24,
+      "notes": 3360,
+      "registeredSamples": 101,
+      "integratedLufs": -10.12,
+      "truePeakDbtp": -1.12,
+      "dropRmsDbfs": [-10.8, -10.9, -10.8],
+      "dropCrestDb": [9.6, 9.7],
+      "breakLandingDb": 6.1,
+      "preDropGapDb": [21.6, 24.2],
+      "masterDistortionDropIDb": { "overall": -27.0, "octave8k": -19.8, "octave16k": -19.5 },
+      "dropIMidOctavesDbfs": { "250": -19.5, "500": -21.7, "1000": -21.5, "2000": -21.5, "4000": -23.0, "8000": -24.8, "16000": -26.9 },
+      "dropISideMinusMidDb": { "500": -7.5, "1000": -6.8, "2000": -7.5, "4000": -6.4 },
+      "dropIBusDbfs": {
+        "hallReturn": -34.1,
+        "chords16k": -37.7,
+        "lead16k": -33.8,
+        "leadSideMinusMid": -9.3
+      },
+      "breakPianoBusDbfs": { "4000": -44.0, "8000": -56.7 },
+      "nativeRenderSeconds": 19.3,
+      "wasm": {
+        "memoryBytes": 725352448,
+        "maxPcmDifference": 8.3e-07,
+        "p95Ms": 0.95,
+        "p99Ms": 1.08,
+        "blockSize": 128,
+        "processAllocations": 0,
+        "realtimeMultiple": 3.1
+      }
+    },
+    "tradeOff": "The master is 0.75 LU quieter. Settings that reached the earlier loudness on this mix measured 5 to 7 dB more distortion."
+  },
+  "checks": [
+    "cargo test --workspace",
+    "pnpm example:songs",
+    "pnpm --filter @oxitone/example-drums songs:stems",
+    "vitest run (27 tests)",
+    "pnpm build:wasm && pnpm example:songs:wasm"
+  ]
+}

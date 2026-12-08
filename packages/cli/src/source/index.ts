@@ -11,3 +11,5 @@ export type { SourceSaveRequest } from "./save/source-save.js";
 export type { SourceSaveFile } from "./save/save-journal.js";
 export { ProjectDocument } from "./document/project-document.js";
 export type { ProjectDocumentOptions } from "./document/project-document.js";
+export { resolveSourceProject, tryResolveSourceManifest, SOURCE_PROJECT_MANIFEST } from "./files/project-config.js";
+export type { ResolvedSourceProject } from "./files/project-config.js";

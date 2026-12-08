@@ -1,12 +1,12 @@
 #![cfg(all(feature = "stream", target_os = "macos"))]
 use oxitone_vst3_host::{
-    manager_wire::ManagerOptions,
-    schedule_wire::Schedule,
     stream::{
         managed::{ActivateError, Controller, ProcessError},
         schedule::Input,
         Status,
     },
+    wire::manager::ManagerOptions,
+    wire::schedule::Schedule,
 };
 use std::{
     path::Path,

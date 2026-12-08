@@ -76,6 +76,7 @@ pub fn playable_snapshot(plugin_id: &str, plugin_version: &str) -> ProjectSnapsh
                 chance: None,
                 voice: None,
                 tags: None,
+                origin_key: None,
             },
             NoteSpec {
                 id: None,
@@ -87,6 +88,7 @@ pub fn playable_snapshot(plugin_id: &str, plugin_version: &str) -> ProjectSnapsh
                 chance: None,
                 voice: None,
                 tags: None,
+                origin_key: None,
             },
         ],
         parts: None,
@@ -97,11 +99,13 @@ pub fn playable_snapshot(plugin_id: &str, plugin_version: &str) -> ProjectSnapsh
         track_id: "trk_a".into(),
         start_beat: beat(0, 1),
         duration_beats: Some(beat(4, 1)),
+        source_offset_beats: None,
         loop_count: None,
         last_beat: None,
         transpose: None,
         velocity_scale: None,
         probability: None,
+        source_seed: None,
         enabled: None,
     });
     snapshot.channels.push(ChannelSpec {

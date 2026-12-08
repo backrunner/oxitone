@@ -12,7 +12,7 @@
     },
     "abiMajor": {
       "type": "number",
-      "const": 1
+      "const": 2
     },
     "abiMinor": {
       "type": "integer",
@@ -125,6 +125,48 @@
     },
     "reportsTail": {
       "type": "boolean"
+    },
+    "supportsState": {
+      "type": "boolean"
+    },
+    "supportsResources": {
+      "type": "boolean"
+    },
+    "configMigrate": {
+      "type": "boolean"
+    },
+    "stateSchema": {
+      "type": "string",
+      "minLength": 1
+    },
+    "resources": {
+      "maxItems": 32,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "samplePcm",
+              "opaqueBytes"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "required"
+        ],
+        "additionalProperties": false
+      }
     },
     "maxPolyphony": {
       "type": "integer",

@@ -1,0 +1,24 @@
+{
+  "name": "@oxitone/example-after-the-horizon",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "lint": "eslint src test",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "assets:prepare": "node dist/export/prepare.js",
+    "render": "node dist/export/render.js",
+    "stems": "node dist/export/stems.js",
+    "start": "node dist/export/render.js"
+  },
+  "dependencies": {
+    "@oxitone/core": "workspace:*",
+    "@oxitone/protocol": "workspace:*",
+    "oxitone": "workspace:*"
+  },
+  "devDependencies": {
+    "vitest": "^4.1.11"
+  }
+}

@@ -4,10 +4,10 @@ mod load;
 #[cfg(unix)]
 fn main() {
     use oxitone_vst3_host::{
-        manager_wire::ManagerOptions,
-        schedule_wire::Schedule,
         stream::{managed::Controller, schedule::Input, SessionOptions},
-        stream_wire::Start,
+        wire::manager::ManagerOptions,
+        wire::schedule::Schedule,
+        wire::stream::Start,
     };
     use std::{
         path::Path,

@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use oxitone_core::beat::Beat;
-use oxitone_core::wire::{self, check_snapshot_version, ProjectSnapshot, RenderPosition, Timecode};
+use oxitone_core::wire::{self, check_snapshot_version, ProjectSnapshot};
 use oxitone_core::{codes, OxitoneError};
 use oxitone_render::midi::{export_midi, MidiExportError, MidiExportOptions, MidiExportResult};
 use oxitone_render::{
@@ -34,16 +34,6 @@ pub fn resolve_beat_duration(
 ) -> Result<Beat, OxitoneError> {
     check_snapshot_version(snapshot)?;
     oxitone_graph::compile::resolve_beat_duration(snapshot, start_beat, duration_seconds)
-}
-
-fn to_range_point(position: &RenderPosition) -> RenderPoint {
-    match position {
-        RenderPosition::Bar { bar } => RenderPoint::Bar(*bar),
-        RenderPosition::Beat { beat } => RenderPoint::Beat(beat.to_f64()),
-        RenderPosition::Timecode(Timecode::Seconds { seconds }) => RenderPoint::Seconds(*seconds),
-        RenderPosition::Timecode(Timecode::Frames { frames }) => RenderPoint::Frames(*frames),
-        RenderPosition::Marker { marker } => RenderPoint::Marker(marker.clone()),
-    }
 }
 
 fn finite_db(value: f64) -> f64 {
@@ -98,6 +88,28 @@ fn write_file_atomic(path: &str, bytes: &[u8]) -> Result<(), OxitoneError> {
 }
 
 impl Engine {
+    /// Analyze a performance on an independent offline graph using this engine's registrations.
+    #[cfg(not(target_family = "wasm"))]
+    pub fn inspect_audio(
+        &self,
+        snapshot: &ProjectSnapshot,
+        options: &crate::InspectAudioOptions,
+    ) -> Result<serde_json::Value, OxitoneError> {
+        check_snapshot_version(snapshot)?;
+        validate_local_path(&options.path, "inspection output directory")?;
+        if let Some(dir) = &options.asset_base_dir {
+            validate_local_path(dir, "assetBaseDir")?;
+        }
+        let store = SampleStore::new(options.asset_base_dir.clone());
+        oxitone_render::inspection::inspect_audio(
+            snapshot,
+            &self.plugins,
+            &store,
+            options,
+            &self.parameter_events,
+        )
+    }
+
     /// Render `snapshot` offline using this engine's registered plugins and parameter events.
     pub fn render_audio(
         &self,
@@ -158,8 +170,8 @@ impl Engine {
         options: &wire::RenderOptions,
     ) -> Result<wire::RenderReport, OxitoneError> {
         let mut render_options = RenderOptions::new(PathBuf::from(&options.path));
-        render_options.start = options.start.as_ref().map(to_range_point);
-        render_options.end = options.end.as_ref().map(to_range_point);
+        render_options.start = options.start.as_ref().map(RenderPoint::from);
+        render_options.end = options.end.as_ref().map(RenderPoint::from);
         render_options.sample_rate = options.sample_rate;
         render_options.block_size = options.block_size;
         render_options.tail_seconds = options.tail_seconds;

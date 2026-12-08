@@ -279,6 +279,16 @@ pub enum DocumentOperation {
         file_name: String,
         text: String,
     },
+    RenameFile {
+        file_name: String,
+        next_file_name: String,
+    },
+    DeleteFile {
+        file_name: String,
+    },
+    CreateDirectory {
+        path: String,
+    },
     Undo,
     Redo,
     Save,

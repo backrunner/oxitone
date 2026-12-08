@@ -15,18 +15,18 @@
 pub mod assets;
 pub mod bindings;
 pub mod build;
-mod build_instrument;
-pub mod build_plugins;
 pub mod channel;
 pub mod clip;
-mod configured_registry;
 pub mod dispatch;
 pub mod effect_targets;
 pub mod export;
 pub mod graph;
 mod insert;
+#[cfg(not(target_family = "wasm"))]
+pub mod inspection;
 pub mod loudness;
 pub mod metronome;
+#[cfg(feature = "midi-export")]
 pub mod midi;
 mod output_route;
 pub(crate) mod parallel;
@@ -42,7 +42,6 @@ pub mod render_audio;
 pub mod render_wav;
 #[path = "realtime/ring.rs"]
 pub mod ring;
-mod slicer_tempo;
 pub mod transport;
 #[cfg(target_os = "macos")]
 pub mod vst3;
@@ -56,7 +55,7 @@ use oxitone_graph::{Plugin, PluginRegistry};
 pub use assets::SampleStore;
 pub use build::RenderGraphOptions;
 pub use graph::RenderGraph;
-pub use oxitone_samples::{ChannelLayoutAction, PreparedSample, SampleMetadata};
+pub use oxitone_samples::{ChannelLayoutAction, PreparedSample, SampleCache, SampleMetadata};
 pub use params::{
     resolve_parameter_event, ParamTargetIndex, ParameterEventInput, QueuedParameterEvent,
 };

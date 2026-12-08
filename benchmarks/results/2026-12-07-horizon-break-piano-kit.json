@@ -1,0 +1,338 @@
+{
+  "schema": "oxitone-song-production-v1",
+  "song": "After the Horizon",
+  "date": "2026-12-07",
+  "baseCommit": "db31f3dfbe2e8c0bc3e909f5a31d1edba8708623",
+  "machine": {
+    "cpu": "Apple M5 Max",
+    "arch": "arm64",
+    "os": "macOS 27.2.1",
+    "node": "v26.13.1",
+    "rustc": "1.100.0"
+  },
+  "method": "Both masters are 48 kHz stereo PCM24 exports of the full song with a three-second tail. Loudness, true peak, section levels, four-bar phrase levels and pre-drop gaps come from the song's own render report. Per-bar bus levels come from `oxitone inspect` on the bars named, read at each bus after its inserts and fader. Side and mid levels are the RMS of (L-R)/2 and (L+R)/2 of the piano bus. Pulse placement is measured on the master: the energy of the first difference of the mono sum in 5 ms frames, its rise over the loudest of the three frames before it, summed inside 30 ms of each eighth note of the bar and outside those windows. `onGridShare` is the part inside the windows, `onBeatShare` the part of the windowed sum that falls on the four beats, `beatOneShare` the part on beat one. Candidate recordings were measured on the decoded files. The `before` master is the revision recorded in 2026-12-06-sound-quality.json. The arrangement and the balance were set from these measurements. Nobody listened to either master for this record.",
+  "change": "A drop now ends on the downbeat of the next section: the last bar keeps its full fill, and the bar line carries a full kick, both crashes, the saw stack on the new chord, an impact and a falling sine, all sent to the hall. The four bars of receding groove, the long pitch dive and the off-grid piano pickups are removed. The break piano is rewritten on the eighth-note grid in the 3+3+2 grouping of the opening pulse with the bass on every bar line. A distant kick on the downbeats and hats on beats two and four lead into Build II, the guitar picks on-beat eighths, and the piano plays the hook over the returning groove. The piano loads the medium and hard dynamics of the Steinway B instead of the soft and medium ones, and its bus has an equalizer, a 4:1 compressor and a limiter instead of an exciter. A new `modern-edm-kit` soundpack (28 public-domain one-shots, Unlicense) replaces the Circuit kick, the recorded beater and crack, the electro kit and the rock-kit hats, ghost strokes, side stick and toms.",
+  "candidates": {
+    "steinwayGrandHardDynamic": {
+      "above5kHzOverMediumDb": [
+        6,
+        10
+      ],
+      "above5kHzOverSoftDb": [
+        15,
+        20
+      ],
+      "onsetDelayMs": 0,
+      "chosen": true
+    },
+    "salamanderGrand": {
+      "preAttackMs": [
+        12,
+        18
+      ],
+      "monoFoldDownLossDbAtC5": 8,
+      "leftRightImbalanceDbUpTo": 13,
+      "license": "CC-BY-3.0 in the pinned repository",
+      "rejected": "not brighter than the hard dynamic of the Steinway, with a late attack and an uneven stereo image"
+    },
+    "uzuDrumkit": {
+      "repository": "tidalcycles/uzu-drumkit",
+      "commit": "2f3e05c70ab4d73ad053a1467adec89bd27377a0",
+      "license": "Unlicense",
+      "files": 28,
+      "megabytes": 1.8,
+      "kickSettlesHz": 64,
+      "kickTuneSemitones": 1.35,
+      "snareBodyHz": 158,
+      "snareTuneSemitones": 2.75,
+      "chosen": true
+    }
+  },
+  "before": {
+    "wavSha256": "e8eb707bf10c1c7c5042b6f76b154e66138838796b5ffc152a50fc985752a52c",
+    "tracks": 43,
+    "instrumentChannels": 43,
+    "mixerBuses": 24,
+    "notes": 3360,
+    "integratedLufs": -10.12,
+    "truePeakDbtp": -1.12,
+    "breakLandingDb": 6.1,
+    "sectionRmsDbfs": {
+      "intro": -17.3,
+      "buildI": -13.5,
+      "dropI": -10.8,
+      "break": -17.6,
+      "buildII": -13.2,
+      "dropII": -10.9,
+      "finalChorus": -10.8,
+      "reprise": -18.3,
+      "outro": -22.0
+    },
+    "arrivalLiftDb": [
+      21.6,
+      24.2
+    ],
+    "bars41to48": {
+      "masterRmsDbfs": [
+        -15.3,
+        -17.5,
+        -17.9,
+        -18.5,
+        -19.6,
+        -19.8,
+        -18.1,
+        -18.8
+      ],
+      "drumGroupRmsDbfs": [
+        -22.1,
+        -24.7,
+        -29.7,
+        -33.7,
+        -100.6,
+        -106.0,
+        -114.0,
+        -128.2
+      ],
+      "pianoBusRmsDbfs": [
+        -25.9,
+        -25.7,
+        -25.6,
+        -26.3,
+        -25.8,
+        -27.0,
+        -25.1,
+        -27.7
+      ],
+      "longHallRmsDbfs": [
+        -32.0,
+        -32.6,
+        -33.8,
+        -34.3,
+        -33.2,
+        -34.3,
+        -32.5,
+        -34.6
+      ],
+      "pianoBusSideBelowMidDb": 7.7
+    },
+    "pulse": {
+      "bars41to44": {
+        "onGridShare": 0.4,
+        "onBeatShare": 0.81,
+        "beatOneShare": 0.52
+      },
+      "bars45to52": {
+        "onGridShare": 0.27,
+        "onBeatShare": 0.44,
+        "beatOneShare": 0.21
+      },
+      "bars53to56": {
+        "onGridShare": 0.39,
+        "onBeatShare": 0.31,
+        "beatOneShare": 0.15
+      }
+    },
+    "dropIBars25to26": {
+      "kickBusRmsDbfs": -19.4,
+      "kickBusPeakDbfs": -2.9,
+      "snareBusRmsDbfs": -18.6,
+      "snareBusPeakDbfs": -2.4,
+      "topsBusRmsDbfs": [
+        -34.0,
+        -34.3
+      ],
+      "drumGroupRmsDbfs": -15.4,
+      "masterRmsDbfs": -10.9
+    }
+  },
+  "after": {
+    "wavSha256": "e25fbee5540959523dac9720b6e615ee3bc4a92701fd5b8b1a8d83bfaace01f8",
+    "tracks": 43,
+    "instrumentChannels": 42,
+    "mixerBuses": 24,
+    "notes": 3518,
+    "registeredSamples": 80,
+    "integratedLufs": -10.1,
+    "truePeakDbtp": -1.14,
+    "breakLandingDb": 6.3,
+    "sectionRmsDbfs": {
+      "intro": -17.25,
+      "buildI": -13.65,
+      "dropI": -10.93,
+      "break": -17.08,
+      "buildII": -13.24,
+      "dropII": -11.05,
+      "finalChorus": -10.9,
+      "reprise": -17.62,
+      "outro": -22.07
+    },
+    "dropCrestDb": [
+      9.75,
+      9.91,
+      9.74
+    ],
+    "arrivalLiftDb": [
+      20.6,
+      23.5
+    ],
+    "snareMedianMidLiftDb": [
+      1.7,
+      1.8
+    ],
+    "phraseRmsDbfs": {
+      "bars37to40": -11.0,
+      "bars41to44": -17.3,
+      "bars45to48": -18.7,
+      "bars49to52": -17.7,
+      "bars53to56": -15.4,
+      "bars57to60": -14.1,
+      "bars93to96": -11.0,
+      "bars97to100": -16.3
+    },
+    "bars41to48": {
+      "masterRmsDbfs": [
+        -13.9,
+        -19.2,
+        -19.1,
+        -19.9,
+        -18.7,
+        -18.9,
+        -18.7,
+        -18.4
+      ],
+      "drumGroupRmsDbfs": [
+        -20.8,
+        -55.8,
+        -68.6,
+        -77.3,
+        -84.9,
+        -92.7,
+        -102.6,
+        -118.5
+      ],
+      "pianoBusRmsDbfs": [
+        -24.8,
+        -24.6,
+        -24.9,
+        -25.1,
+        -25.3,
+        -25.1,
+        -25.1,
+        -25.5
+      ],
+      "longHallRmsDbfs": [
+        -27.5,
+        -29.7,
+        -30.5,
+        -31.5,
+        -31.8,
+        -31.2,
+        -31.7,
+        -32.1
+      ],
+      "pianoBusPeakDbfs": -8.8,
+      "pianoBusSideBelowMidDb": 4.0
+    },
+    "bars53to56": {
+      "drumGroupRmsDbfs": [
+        -25.1,
+        -24.8,
+        -24.6,
+        -24.3
+      ],
+      "pianoBusRmsDbfs": [
+        -25.0,
+        -24.8,
+        -24.7,
+        -24.7
+      ],
+      "acousticBusRmsDbfs": [
+        -24.5,
+        -24.4,
+        -26.8,
+        -27.1
+      ]
+    },
+    "pulse": {
+      "bars41to44": {
+        "onGridShare": 0.72,
+        "onBeatShare": 0.85,
+        "beatOneShare": 0.32
+      },
+      "bars45to52": {
+        "onGridShare": 0.73,
+        "onBeatShare": 0.67,
+        "beatOneShare": 0.34
+      },
+      "bars53to56": {
+        "onGridShare": 0.7,
+        "onBeatShare": 0.66,
+        "beatOneShare": 0.21
+      }
+    },
+    "dropIBars25to26": {
+      "kickBusRmsDbfs": -19.3,
+      "kickBusPeakDbfs": -3.9,
+      "snareBusRmsDbfs": -19.3,
+      "snareBusPeakDbfs": -1.7,
+      "topsBusRmsDbfs": [
+        -31.5,
+        -35.6
+      ],
+      "drumGroupRmsDbfs": -16.0,
+      "masterRmsDbfs": -11.2
+    },
+    "buildIIBars65to72KickBusRmsDbfs": {
+      "beforeFaderRide": [
+        -17.9,
+        -17.6,
+        -17.5,
+        -17.3,
+        -15.1,
+        -15.0,
+        -14.9,
+        -17.8
+      ],
+      "note": "The sampled kick at velocities 0.36 to 0.5 was louder than in the drop. Its fader now drops to 0.5 and 0.62 of its level under the roll, which restored the 2 dB step from Build II into Drop II."
+    },
+    "tailRmsDbfs": {
+      "endMarker": -28.5,
+      "after2.75s": -77.8
+    },
+    "songProfile": {
+      "sampleRate": 48000,
+      "blockSize": 128,
+      "blocks": 4000,
+      "deadlineMs": 2.667,
+      "bar24": {
+        "p95Ms": 0.3,
+        "p99Ms": 0.34,
+        "maxMs": 0.499
+      },
+      "bar80": {
+        "p95Ms": 0.326,
+        "p99Ms": 0.377,
+        "maxMs": 0.488
+      },
+      "deadlineExceedances": 0,
+      "note": "Offline whole-graph process time. No audio device, callback or xrun measurement."
+    },
+    "wasm": {
+      "memoryBytes": 767361024,
+      "memoryMegabytes": 767.4,
+      "maxPcmDifference": 8.3e-07,
+      "p95Ms": 0.91,
+      "p99Ms": 0.99,
+      "blockSize": 128,
+      "processAllocations": 0,
+      "realtimeMultiple": 3.3
+    }
+  },
+  "checks": [
+    "pnpm example:horizon",
+    "pnpm example:horizon:stems",
+    "vitest run (26 tests)",
+    "pnpm example:horizon:wasm",
+    "song-profile bars 24 and 80"
+  ]
+}

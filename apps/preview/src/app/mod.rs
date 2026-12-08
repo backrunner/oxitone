@@ -2,6 +2,7 @@ pub(crate) mod about;
 pub(crate) mod chrome;
 pub(crate) mod diagnostic_banner;
 #[cfg(test)]
+#[path = "../../tests/unit/app/editing_bench.rs"]
 pub(crate) mod editing_bench;
 pub(crate) mod header_workflow;
 pub(crate) mod master_monitor;

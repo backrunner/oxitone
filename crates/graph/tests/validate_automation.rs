@@ -49,6 +49,7 @@ fn add_sample(snapshot: &mut ProjectSnapshot) {
         track_id: "trk_0001".to_string(),
         start_beat: beat(0, 1),
         duration_beats: Some(beat(8, 1)),
+        source_offset_beats: None,
         gain: None,
         pan: None,
         rate: None,

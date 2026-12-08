@@ -28,7 +28,7 @@ impl Render for PluginWindow {
                         .is_some_and(|owner| owner.read(cx).document.plugin.gesture.is_some())
                 {
                     let _ = this.owner.update(cx, |owner, cx| {
-                        owner.document.plugin.cancel();
+                        owner.cancel_plugin_gesture();
                         cx.notify();
                     });
                     cx.stop_propagation();

@@ -1,7 +1,7 @@
 import { open, readdir, realpath, stat } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { ErrorCode, OxitoneError } from "@oxitone/protocol";
-import { SourceOwnership } from "./ownership.js";
+import { SourceOwnership, type SourceOwnershipOptions } from "./ownership.js";
 
 const excluded = new Set([
   "node_modules",
@@ -44,16 +44,25 @@ export async function readSourceText(path: string, limit = SOURCE_FILE_LIMIT): P
   }
 }
 
+function insideOrEqual(root: string, path: string): boolean {
+  const rel = relative(root, path);
+  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+}
+
 export async function projectSourceFiles(
   roots: readonly string[],
+  options: SourceOwnershipOptions = {},
 ): Promise<{ ownership: SourceOwnership; files: Map<string, string> }> {
+  const excludedPaths = (options.exclude ?? []).map((item) => resolve(item));
   const candidates: string[] = [];
   const visit = async (directory: string, root: string): Promise<void> => {
+    if (excludedPaths.some((item) => insideOrEqual(item, directory))) return;
     const entries = await readdir(directory, { withFileTypes: true });
     if (directory !== root && entries.some((entry) => entry.name === "package.json")) return;
     for (const entry of entries) {
       if (excluded.has(entry.name)) continue;
       const path = join(directory, entry.name);
+      if (excludedPaths.some((item) => insideOrEqual(item, path))) continue;
       if (entry.isDirectory()) await visit(path, root);
       else if ((entry.isFile() || entry.isSymbolicLink()) && /(?<!\.d)\.(?:ts|mts)$/.test(entry.name))
         candidates.push(path);
@@ -69,7 +78,7 @@ export async function projectSourceFiles(
     realPaths = new Set<string>();
   for (const path of new Set(candidates)) {
     try {
-      await SourceOwnership.open(roots, [path]);
+      await SourceOwnership.open(roots, [path], options);
       const actual = await realpath(path);
       if (!realPaths.has(actual)) {
         paths.push(path);
@@ -79,7 +88,7 @@ export async function projectSourceFiles(
       if (!OxitoneError.isOxitoneError(error) || error.code !== ErrorCode.EditNotRepresentable) throw error;
     }
   }
-  const ownership = await SourceOwnership.open(roots, paths);
+  const ownership = await SourceOwnership.open(roots, paths, options);
   const files = new Map<string, string>();
   let total = 0;
   for (const path of paths) {

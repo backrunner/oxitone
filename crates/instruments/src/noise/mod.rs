@@ -9,6 +9,7 @@ mod params;
 mod voice;
 
 #[cfg(test)]
+#[path = "../../tests/unit/noise/tests.rs"]
 mod tests;
 
 use std::sync::OnceLock;
@@ -27,7 +28,7 @@ static DESCRIPTOR: OnceLock<PluginDescriptor> = OnceLock::new();
 
 /// Process-lifetime descriptor shared by all instances.
 pub fn descriptor() -> &'static PluginDescriptor {
-    DESCRIPTOR.get_or_init(params::descriptor)
+    oxitone_graph::cached_descriptor(&DESCRIPTOR, params::descriptor)
 }
 
 /// Parameter specs in descriptor order.

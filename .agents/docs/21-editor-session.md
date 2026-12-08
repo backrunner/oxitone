@@ -31,14 +31,13 @@ baseline 同时记录接受它的 sessionId。重启后远端若与 baseline 和
 目录 0700、socket 0600。也可连接 `oxitone daw` 输出的已有 socket。同机多个 session 共存。
 
 linked `oxitone:` URI 的 authority 是 socket 的派生 key，不写 TS。路径保留原文件路径。
-SourceFileSystem 仅提供现有登记文件，writeFile 调用 Document Save；Cmd+S、Save All、auto
-save 不能绕过 journal。普通 `file:` tab 仍只有 disk watch，启动前要求保存原始 dirty tabs。
-不能用 onWillSaveTextDocument 冒充可取消普通文件保存。Create TypeScript Source File 命令
-通过 Document `createFile` 创建 `.ts`/`.mts` 内存文件并打开 linked buffer；`DocumentView.projectRoot`
-是必填字段，由服务给出，客户端不从文件排序猜根目录；缺字段的事件在协议校验时拒绝。
-Undo/Redo 可移除/恢复新文件，干净且在同一 session 被移除的打开 buffer 不阻塞项目历史；
-继续在已移除 buffer 输入会阻止 Save，跨 session 缺失文件也不自动丢弃。rename/delete/Save As 未开放。
-文件在 Save 前就能被其他 linked 模块 import/re-export；磁盘创建仍只由 journal 执行。
+SourceFileSystem 完整实现 `readFile` / `writeFile`（支持新建与保存）/ `readDirectory` / `createDirectory` / `rename` / `delete`，
+所有变更统一走 Document Service 事务与 journal 持久化；Cmd+S、Save All、auto save 不能绕过 journal。
+普通 `file:` tab 仍只有 disk watch，启动前要求保存原始 dirty tabs。
+提供 `oxitone.createSourceFile`、`oxitone.renameSourceFile`、`oxitone.deleteSourceFile` 命令；
+`DocumentView.projectRoot` 为必填字段。Undo/Redo 可移除/恢复文件，新文件在 Save 前即可被其他 linked 模块 import/re-export。
+扩展内置 `OxitoneLanguageSupport`：实时将 Document Service 编译/图校验诊断映射到 `vscode.DiagnosticCollection` 对应文件与行列，
+并为 `oxitone:` 虚拟缓冲区提供上下文感知的 Oxitone SDK 补全（`Project` / `Track` / `Channel` / `MixerChannel` / `Automation` 及内置乐器/效果器）。
 
 新建文件、插件任务与 Save/Undo/Redo 共用客户端命令互斥；先提交已有文本，命令在途时保留
 后续键入，响应后用最新 revision 继续提交，第二个语义命令明确拒绝。普通请求等待 15 秒，

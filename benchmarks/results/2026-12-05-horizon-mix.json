@@ -1,0 +1,154 @@
+{
+  "schema": "oxitone-song-production-v1",
+  "date": "2026-12-05",
+  "baseCommit": "db31f3dfbe2e8c0bc3e909f5a31d1edba8708623",
+  "machine": {
+    "cpu": "Apple M5 Max",
+    "arch": "arm64",
+    "os": "macOS 27.2.1",
+    "node": "v26.13.1",
+    "rustc": "1.100.0",
+    "llvm": "23.1.6"
+  },
+  "song": {
+    "title": "After the Horizon",
+    "bpm": 140,
+    "bars": 104,
+    "seconds": 181.285708,
+    "sampleRate": 48000,
+    "blockSize": 128,
+    "sampleResources": 119,
+    "instrumentChannels": 24,
+    "mixerBuses": 15
+  },
+  "masterBefore": {
+    "tracks": 53,
+    "notes": 7413,
+    "sha256": "7199f5925c8d8b70118b4975a9659e4782f8c68ae9c1ea1c7d15617b1e7e2206",
+    "integratedLufs": -12.77,
+    "truePeakDbtp": -1.2,
+    "dropCrestDb": [
+      10.98,
+      11.67
+    ],
+    "dropLowSideToMidDb": [
+      -24.45,
+      -23.45
+    ],
+    "buildToDropRmsDb": [
+      5.26,
+      4.21
+    ],
+    "beatThreeMedianMidLiftDb": [
+      1.2,
+      0.89
+    ]
+  },
+  "masterAfter": {
+    "tracks": 24,
+    "notes": 1977,
+    "sha256": "bae6c09102dd89d92d1323201828a94573ace0d542505f937bff7f897a53ce8f",
+    "integratedLufs": -13.48,
+    "truePeakDbtp": -1.86,
+    "dropCrestDb": [
+      10.76,
+      10.8
+    ],
+    "dropLowSideToMidDb": [
+      -26.25,
+      -25.64
+    ],
+    "buildToDropRmsDb": [
+      4.17,
+      4.28
+    ],
+    "beatThreeMedianMidLiftDb": [
+      2.57,
+      2.12
+    ]
+  },
+  "drumBodyPeakHz": {
+    "method": "Dry kick and snare, 90–365 ms after onset, strongest Hann-windowed spectral peak from 7 to 335 Hz. Baseline uses the electronic Circuit preset, revision uses the scored kick and backbeat patches.",
+    "before": {
+      "kick": 11.9,
+      "snare": 12.08
+    },
+    "after": {
+      "kick": 52.19,
+      "snare": 190.06
+    }
+  },
+  "soundpacks": {
+    "presets": 49,
+    "pianoPresets": 8,
+    "drumKits": 7,
+    "dryStrikes": 424,
+    "factoryChannelStrikes": 424,
+    "coverage": "Every mapped drum pad root, piano keys 48/60/61/69/72, one in-range pitch for each other preset. Each at velocities 0.40 and 0.88. Offline PCM and selected asset hashes verified.",
+    "extendedRegionAudit": {
+      "mappedRegions": 1561,
+      "strikes": 2646,
+      "pianoKeyAndVelocityLayerStrikes": 1699,
+      "drumVelocityLayerStrikes": 257,
+      "method": "Every mapped piano key at the midpoint of each velocity layer, and an in-range root for every other region. Verified sample hashes, finite native PCM and a non-silent attack for each strike. Short releases and gated drum probes isolate successive notes.",
+      "minStrikePeakDbfs": -71.42,
+      "maxStrikePeakDbfs": -7.08
+    }
+  },
+  "nativeProcess": {
+    "device": "offline memory buffers",
+    "callbackP99Ms": null,
+    "hardwareXruns": null,
+    "pluginFaults": 0,
+    "regions": [
+      {
+        "startBar": 25,
+        "blocks": 4000,
+        "p95Ms": 0.203791,
+        "p99Ms": 0.259,
+        "deadlineMs": 2.6667,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 81,
+        "blocks": 4000,
+        "p95Ms": 0.216875,
+        "p99Ms": 0.263708,
+        "deadlineMs": 2.6667,
+        "deadlineExceedances": 0
+      }
+    ],
+    "warmupBlocksPerRegion": 128
+  },
+  "wasm": {
+    "maxPcmDifference": 3.5762786865234375e-7,
+    "processBlocks": 4000,
+    "p95Ms": 0.1983749999999418,
+    "p99Ms": 0.2152499999997417,
+    "processAllocations": 0,
+    "processDeallocations": 0,
+    "warmupBlocks": 200
+  },
+  "browser": {
+    "chromium": "158.0.8127.109",
+    "sink": "none",
+    "songUnderruns": 0
+  },
+  "microbenchmarks": {
+    "sampleRate": 48000,
+    "circuitEstimateUsByBlock": {
+      "64": 2.4935,
+      "128": 4.8532,
+      "256": 10.94
+    },
+    "sampledKitEstimateUs128": {
+      "resetFirst": 58.982,
+      "sounding": 39.956
+    },
+    "circuitVoices": 4,
+    "sampledKitPads": 16,
+    "criterionWarmupSeconds": 3,
+    "criterionMeasurementSeconds": 5,
+    "criterionSamples": 100
+  }
+}

@@ -15,6 +15,7 @@ export interface RunnerOptions {
   debounceMs?: number;
   watchPaths?: string[];
   timeoutMs?: number;
+  assetBaseDir?: string;
 }
 
 /** Watches dependencies and executes each version in an isolated process. */
@@ -61,7 +62,7 @@ export class PreviewRunner {
                   error.location ? `${error.location.file}:${error.location.line}` : undefined,
                 );
               } else if (result.outputFiles?.length === 1) {
-                this.bundle = bundleCode(result, this.entry);
+                this.bundle = bundleCode(result, this.entry, this.options.assetBaseDir);
                 this.schedule();
               } else this.diagnostic("Project build must produce exactly one JavaScript file");
             });

@@ -1,4 +1,4 @@
-use oxitone_vst3_host::{stream::SessionOptions, stream_wire::Start};
+use oxitone_vst3_host::{stream::SessionOptions, wire::stream::Start};
 use std::{
     path::PathBuf,
     process::Command,

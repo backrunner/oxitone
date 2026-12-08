@@ -65,7 +65,22 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
                     "State schema",
                     descriptor
                         .state_schema
-                        .map_or_else(|| "None".into(), |v| v.0.into()),
+                        .as_ref()
+                        .map_or_else(|| "None".into(), |v| v.as_str().into()),
+                ))
+                .child(field(
+                    theme,
+                    "Resource slots",
+                    if descriptor.resources.is_empty() {
+                        "None".into()
+                    } else {
+                        descriptor
+                            .resources
+                            .iter()
+                            .map(|r| r.id.as_str())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    },
                 ))
                 .child(field(
                     theme,
@@ -82,7 +97,7 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
                     .child(field(
                         theme,
                         "Source",
-                        "Dynamic library · Audio ABI v1".into(),
+                        "Dynamic library · Audio ABI v2".into(),
                     ))
                     .child(field(theme, "Library", library.path.clone()))
                     .child(field(theme, "SHA-256", library.sha256.clone()));
@@ -111,7 +126,7 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
         })
         .child(crate::plugin::controls::host::view(this, cx))
         .child(tabs)
-        .child(crate::plugin::controls::sample_slots::view(this))
+        .child(crate::plugin::controls::sample_slots::view(this, cx))
         .child(
             div()
                 .flex_1()

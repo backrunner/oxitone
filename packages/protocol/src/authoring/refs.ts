@@ -24,6 +24,8 @@ export const sampleEditSpecSchema = z.object({
   endFrame: frameWireSchema.optional(),
   level: z.number().finite().min(0).max(2).optional(),
   tone: z.number().finite().min(-1).max(1).optional(),
+  removeDc: z.boolean().optional(),
+  declip: z.boolean().optional(),
   normalize: z.object({ peakDb: z.number().finite() }).optional(),
   fadeIn: fadeSpecSchema.optional(),
   fadeOut: fadeSpecSchema.optional(),
