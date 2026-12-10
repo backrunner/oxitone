@@ -1,15 +1,24 @@
 import { existsSync } from "node:fs";
-import { isBuiltin } from "node:module";
+import { createRequire, isBuiltin } from "node:module";
 import { readFile, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, extname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build, context, transform, type BuildOptions, type BuildResult, type Loader, type Plugin } from "esbuild";
 import { runtime } from "./runtime.js";
 
-const workspaceFallbackDirs = [
-  fileURLToPath(new URL("../../sdk", import.meta.url)),
-  fileURLToPath(new URL("..", import.meta.url)),
-];
+function collectFallbackDirs(): string[] {
+  const dirs = new Set<string>([fileURLToPath(new URL("..", import.meta.url))]);
+  try {
+    const sdkPackage = createRequire(import.meta.url).resolve("oxitone/package.json");
+    dirs.add(dirname(sdkPackage));
+  } catch {
+    /* Checkout fallback below handles monorepo layouts without hoisted oxitone. */
+  }
+  dirs.add(fileURLToPath(new URL("../../sdk", import.meta.url)));
+  return [...dirs];
+}
+
+const workspaceFallbackDirs = collectFallbackDirs();
 
 function isOxitoneSpecifier(specifier: string): boolean {
   return specifier === "oxitone" || specifier.startsWith("oxitone/") || specifier.startsWith("@oxitone/");

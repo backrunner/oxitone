@@ -3,6 +3,18 @@
   "version": "0.1.0",
   "description": "Oxitone public facade: loads the native engine addon and exposes the typed authoring API",
   "license": "MPL-2.0",
+  "homepage": "https://oxitone.alkinum.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/backrunner/oxitone.git",
+    "directory": "packages/native"
+  },
+  "bugs": {
+    "url": "https://github.com/backrunner/oxitone/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "exports": {
     ".": {
@@ -28,6 +40,10 @@
   "dependencies": {
     "@oxitone/native-generated": "workspace:*",
     "@oxitone/protocol": "workspace:*"
+  },
+  "optionalDependencies": {
+    "@oxitone/native-darwin-arm64": "workspace:*",
+    "@oxitone/native-darwin-x64": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^6.0.3",

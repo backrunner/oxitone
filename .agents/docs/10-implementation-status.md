@@ -1,5 +1,10 @@
 # 计划与实现核对（更新至 2026-12-10）
 
+2026-12-10 CLI / SDK 发布基础设施与个人 Homebrew Tap 落地：
+
+- **npm 多架构平台包与 OIDC 自动发布**：新增 `@oxitone/native-darwin-{arm64,x64}` 与 `@oxitone/preview-darwin-{arm64,x64}`（与现有 `@oxitone/vst3-host-darwin-{arm64,x64}` 同构，带 `LICENSES/` 依赖声明与 `prepack --check`），`@oxitone/native-generated` 发布产物去除本地 `*.node` 并修正 NAPI-RS 生成包名为 `@oxitone/native`；`@oxitone/cli` 新增 `--version`/`-v`、`OXITONE_PREVIEW_PATH` 覆盖与 `oxitone` 直接依赖，确保全局安装可在独立工程解析 `"oxitone"`；新增 `scripts/release/`（版本校验/同步、拓扑打包与 npm Trusted Publishing OIDC 发布、ad-hoc / 可选 Developer ID 签名公证、只读离线 Homebrew bundle 打包与独立 `/tmp` 冒烟、Formula 生成）与 `.github/workflows/release.yml`。
+- **共享个人 Homebrew Tap**：初始化 `backrunner/homebrew-tap`（整合 `peerline`、`procwatch`、`rucycle`、`xcore-bridge` 及后续 `oxitone` 自动同步），macOS CI 同步修复 `runtime-consumer.mjs`（81 套音色包）与 `vst3-insert-routes.mjs`（unity-center 居中增益）。
+
 2026-12-10 Plugin ABI 1.0 与 OXP 1.0 独立插件标准一期全量落地：
 
 - **统一 Plugin ABI 1.0 & 52 个内置插件全面解耦**：升级 `include/oxitone_plugin.h`、`crates/plugin`、`crates/graph`、`crates/render`、`crates/example-drums`、`crates/wasm`、`crates/bench` 至 `oxitone_plugin_entry_v1`（`abiMajor: 1`，14 项能力位、4096 参数、动态资源 `OxiHostCallbacksV1`、`OxiTransportInfoV1`、`sync_lookahead_frames`、`initial_params` 与 `validate_config`），移除渲染编译器中对 `oxitone.slicer`/`oxitone.convolver`/visualizer ID 的硬编码特殊分支；新增 `crates/oxp-builtin` 支持以 `OXITONE_OXP_PLUGIN_ID=<id>` 将任意内置插件单独编译为 ABI 1.0 动态库；`EngineOptions.loadBuiltins: false` 完整验证零内置插件解耦宿主及与嵌入式引擎的逐字节 WAV 一致性。

@@ -3,7 +3,7 @@ import { access, chmod, mkdtemp, rm } from "node:fs/promises";
 import { constants } from "node:fs";
 import { createRequire } from "node:module";
 import { connect, type Socket } from "node:net";
-import { resolve, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import type { PreviewFrame } from "@oxitone/protocol";
@@ -47,21 +47,27 @@ function viewerExecutable(path: string): string {
 }
 
 export async function resolveViewerPath(explicit?: string, headless = false): Promise<string> {
-  if (explicit) {
-    await access(viewerExecutable(explicit), constants.X_OK);
-    return explicit;
+  const configured = explicit ?? process.env.OXITONE_PREVIEW_PATH;
+  if (configured !== undefined) {
+    if (!configured.trim()) throw new Error("OXITONE_PREVIEW_PATH must not be empty");
+    await access(viewerExecutable(configured), constants.X_OK);
+    return configured;
   }
   const require = createRequire(import.meta.url);
   const candidates: string[] = [];
   try {
-    candidates.push(require.resolve(`@oxitone/preview-${process.platform}-${process.arch}/bin/oxitone-preview`));
+    const pkgDir = dirname(require.resolve(`@oxitone/preview-${process.platform}-${process.arch}/package.json`));
+    candidates.push(join(pkgDir, "Oxitone Preview.app"), join(pkgDir, "bin", "oxitone-preview"));
   } catch {
-    /* Local development fallback. */
+    /* Local development or system-app fallback. */
   }
   for (const profile of ["release", "debug"]) {
     if (!headless)
       candidates.push(fileURLToPath(new URL(`../../../../target/${profile}/Oxitone Preview.app`, import.meta.url)));
     candidates.push(fileURLToPath(new URL(`../../../../target/${profile}/oxitone-preview`, import.meta.url)));
+  }
+  if (process.platform === "darwin" && !headless) {
+    candidates.push("/Applications/Oxitone Preview.app");
   }
   for (const path of candidates) {
     try {
@@ -71,7 +77,9 @@ export async function resolveViewerPath(explicit?: string, headless = false): Pr
       /* Try next installed binary. */
     }
   }
-  throw new Error("Preview binary unavailable. Run pnpm build:preview, or pass --viewer <path>.");
+  throw new Error(
+    `Preview binary unavailable. Install @oxitone/preview-${process.platform}-${process.arch}, set OXITONE_PREVIEW_PATH, pass --viewer <path>, or run pnpm build:preview.`,
+  );
 }
 
 async function openSocket(path: string, child: ChildProcess): Promise<Socket> {

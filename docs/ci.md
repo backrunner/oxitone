@@ -70,8 +70,38 @@ These files establish the automation but are not evidence of a successful remote
 run. Record the first successful runs in the milestone audit after CI executes.
 Physical-device switching/unplugging, 10/60-minute sustained load, minimum macOS
 runtime testing, performance budgets, npm installation, signing and notarization
-remain separate release gates. The workflow uses no release credentials and does
+remain separate release gates. `macos.yml` uses no release credentials and does
 not publish packages.
+
+## Release automation (npm, GitHub Releases, and Homebrew)
+
+`.github/workflows/release.yml` handles tagged releases (`v*`) and manual dry-run
+or OIDC preflight dispatches (`workflow_dispatch`):
+
+- **macOS build matrix (`macos-15` arm64 & `macos-15-intel` x64)**: builds the
+  workspace, stages platform npm packages (`@oxitone/native-darwin-*`,
+  `@oxitone/vst3-host-darwin-*`, `@oxitone/preview-darwin-*`), packs JS/Wasm
+  packages on `arm64`, and builds + smoke-tests self-contained Homebrew archives
+  (`oxitone-v<version>-darwin-{arm64,x64}.tar.gz`) outside the repository.
+- **Code signing**: defaults to verified ad-hoc signing (`codesign --sign -`),
+  which is sufficient for npm optional packages and Homebrew Formula installs
+  because neither applies a browser quarantine attribute. When Apple Developer
+  ID secrets (`APPLE_CERTIFICATE` / `MACOS_DEVELOPER_ID_P12_BASE64`,
+  `APPLE_CERTIFICATE_PASSWORD` / `MACOS_DEVELOPER_ID_P12_PASSWORD`,
+  `APPLE_SIGNING_IDENTITY`, plus optional App Store Connect API key secrets) are
+  configured, binaries automatically use hardened Developer ID signing and
+  notarization/stapling for `Oxitone Preview.app`.
+- **npm publishing**: publishes all 19 public packages in topological order
+  (platform binary packages first) via **npm Trusted Publishing (OIDC)** with
+  `--provenance` (`id-token: write`, `npm >= 11.5.1`). If `NPM_TOKEN` is set for
+  an initial bootstrap release before packages exist on npmjs.com, it uses token
+  auth automatically; `workflow_dispatch` with `verify_oidc: true` validates
+  Trusted Publisher configuration across all packages.
+- **Homebrew tap**: generates `Formula/oxitone.rb` from both macOS archive
+  SHA-256 digests (`depends_on "node@24"`, injecting `OXITONE_NATIVE_PATH`,
+  `OXITONE_VST3_HOST_PATH`, and `OXITONE_PREVIEW_PATH`), uploads it as an
+  artifact, and pushes to `backrunner/homebrew-tap` (overridable via
+  `vars.HOMEBREW_TAP_REPO`) when `secrets.HOMEBREW_TAP_TOKEN` is configured.
 
 Keep temporary logs, screenshots and test fixtures under `target/`. Routine cleanup
 can remove Cargo compilation caches and temporary test environments while retaining

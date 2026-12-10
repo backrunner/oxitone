@@ -3,6 +3,18 @@
   "version": "0.1.0",
   "description": "Rust-backed sample inspection and asset import facade for Oxitone",
   "license": "MPL-2.0",
+  "homepage": "https://oxitone.alkinum.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/backrunner/oxitone.git",
+    "directory": "packages/samples"
+  },
+  "bugs": {
+    "url": "https://github.com/backrunner/oxitone/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "exports": {
     ".": {

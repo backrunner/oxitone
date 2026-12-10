@@ -42,12 +42,14 @@ oxitone/
     samples/              # @oxitone/samples: sample metadata/editing facade
     soundpacks/           # @oxitone/soundpacks: CC0/CC-BY multi-sample acoustic, orchestral & drum kit packs
     native/               # @oxitone/native: low-level facade and platform binary resolver
+    native-darwin-*/      # @oxitone/native-darwin-arm64/x64: optional prebuilt N-API engine packages
     web/                  # @oxitone/web: Wasm memory ABI client + Worker/AudioWorklet host
     sdk/                  # oxitone: unified public authoring/native/sample entry
     native-generated/     # generated N-API TS declarations; never hand edit
     mcp/                  # @oxitone/mcp: optional MCP and generator plugin bridge for DAW authoring
     vst3/                 # @oxitone/vst3: isolated VST3 registration, discovery and offline SDK
     vst3-host-darwin-*/    # @oxitone/vst3-host-darwin-arm64/x64: optional native helper packages
+    preview-darwin-*/     # @oxitone/preview-darwin-arm64/x64: optional GPUI preview/DAW app packages
     cli/                  # @oxitone/cli: render/export-midi/doctor and preview/watch runner
     editor-vscode/        # oxitone-vscode (private VSIX): VS Code buffers and Document Service adapter
   crates/

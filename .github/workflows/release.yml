@@ -1,0 +1,445 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Dry run only (build, smoke-test, pack, and npm publish --dry-run without publishing)
+        required: true
+        type: boolean
+        default: true
+      verify_oidc:
+        description: Preflight check that npm Trusted Publishing accepts this workflow for all packages
+        required: false
+        type: boolean
+        default: false
+      npm_tag:
+        description: npm dist-tag
+        required: true
+        type: choice
+        default: auto
+        options:
+          - auto
+          - latest
+          - next
+          - beta
+      publish_npm:
+        description: Publish workspace and platform packages to npm via OIDC Trusted Publishing
+        required: false
+        type: boolean
+        default: true
+      publish_github_release:
+        description: Create or update the GitHub Release with macOS CLI/DAW archives
+        required: false
+        type: boolean
+        default: true
+      update_homebrew_tap:
+        description: Push updated Formula/oxitone.rb to backrunner/homebrew-tap
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+      tag: ${{ steps.resolve.outputs.tag }}
+      npm_tag: ${{ steps.resolve.outputs.npm_tag }}
+      prerelease: ${{ steps.resolve.outputs.prerelease }}
+      dry_run: ${{ steps.resolve.outputs.dry_run }}
+      verify_oidc: ${{ steps.resolve.outputs.verify_oidc }}
+      publish_npm: ${{ steps.resolve.outputs.publish_npm }}
+      publish_github_release: ${{ steps.resolve.outputs.publish_github_release }}
+      update_homebrew_tap: ${{ steps.resolve.outputs.update_homebrew_tap }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Resolve release parameters
+        id: resolve
+        shell: bash
+        env:
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_VERIFY_OIDC: ${{ inputs.verify_oidc }}
+          INPUT_NPM_TAG: ${{ inputs.npm_tag }}
+          INPUT_PUBLISH_NPM: ${{ inputs.publish_npm }}
+          INPUT_PUBLISH_GITHUB_RELEASE: ${{ inputs.publish_github_release }}
+          INPUT_UPDATE_HOMEBREW_TAP: ${{ inputs.update_homebrew_tap }}
+        run: |
+          set -euo pipefail
+          pkg_version="$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            version="$pkg_version"
+            tag="v${version}"
+            dry_run="${INPUT_DRY_RUN:-true}"
+            verify_oidc="${INPUT_VERIFY_OIDC:-false}"
+            publish_npm="${INPUT_PUBLISH_NPM:-true}"
+            publish_github_release="${INPUT_PUBLISH_GITHUB_RELEASE:-true}"
+            update_homebrew_tap="${INPUT_UPDATE_HOMEBREW_TAP:-true}"
+            npm_tag="${INPUT_NPM_TAG:-auto}"
+          else
+            tag="$GITHUB_REF_NAME"
+            version="${tag#v}"
+            dry_run="false"
+            verify_oidc="false"
+            publish_npm="true"
+            publish_github_release="true"
+            update_homebrew_tap="true"
+            npm_tag="auto"
+          fi
+
+          node scripts/release/npm-packages.mjs verify-version "$version"
+
+          prerelease="false"
+          if [[ "$version" == *-* ]]; then
+            prerelease="true"
+          fi
+          if [ "$npm_tag" = "auto" ]; then
+            if [[ "$version" == *"-beta."* ]]; then
+              npm_tag="beta"
+            elif [ "$prerelease" = "true" ]; then
+              npm_tag="next"
+            else
+              npm_tag="latest"
+            fi
+          fi
+
+          {
+            echo "version=$version"
+            echo "tag=$tag"
+            echo "npm_tag=$npm_tag"
+            echo "prerelease=$prerelease"
+            echo "dry_run=$dry_run"
+            echo "verify_oidc=$verify_oidc"
+            echo "publish_npm=$publish_npm"
+            echo "publish_github_release=$publish_github_release"
+            echo "update_homebrew_tap=$update_homebrew_tap"
+          } >> "$GITHUB_OUTPUT"
+
+  verify-oidc:
+    needs: plan
+    if: needs.plan.outputs.verify_oidc == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Verify npm Trusted Publishing (OIDC)
+        run: node scripts/release/npm-packages.mjs verify-oidc
+
+  build-platform:
+    name: Build macOS (${{ matrix.arch }})
+    needs: plan
+    if: needs.plan.outputs.verify_oidc != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
+      CARGO_TERM_COLOR: always
+      RUST_BACKTRACE: "1"
+      HAS_DEVELOPER_ID: ${{ (secrets.APPLE_CERTIFICATE != '' || secrets.MACOS_DEVELOPER_ID_P12_BASE64 != '') && (secrets.APPLE_CERTIFICATE_PASSWORD != '' || secrets.MACOS_DEVELOPER_ID_P12_PASSWORD != '') && secrets.APPLE_SIGNING_IDENTITY != '' }}
+      HAS_NOTARY_KEY: ${{ (secrets.APPLE_API_KEY_BASE64 != '' || secrets.APP_STORE_CONNECT_API_KEY_P8_BASE64 != '') && (secrets.APPLE_API_KEY_ID != '' || secrets.APP_STORE_CONNECT_API_KEY_ID != '') && (secrets.APPLE_API_ISSUER != '' || secrets.APP_STORE_CONNECT_API_ISSUER_ID != '') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+      - uses: Swatinem/rust-cache@v2
+      - name: Install Rust toolchain
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          rustup toolchain install stable --profile minimal --component rustfmt
+          if [ "$EXPECTED_ARCH" = "arm64" ]; then
+            rustup target add wasm32-unknown-unknown --toolchain stable
+          fi
+          rustup override set stable
+          node -e 'if (process.arch !== process.env.EXPECTED_ARCH) process.exit(1)'
+
+      - name: Configure optional Apple Developer ID signing
+        env:
+          P12_BASE64: ${{ secrets.APPLE_CERTIFICATE || secrets.MACOS_DEVELOPER_ID_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD || secrets.MACOS_DEVELOPER_ID_P12_PASSWORD }}
+          SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 || secrets.APP_STORE_CONNECT_API_KEY_P8_BASE64 }}
+          API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID || secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          API_ISSUER: ${{ secrets.APPLE_API_ISSUER || secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          if [ "$HAS_DEVELOPER_ID" != "true" ]; then
+            echo "::notice::Apple Developer ID secrets not configured; signing macOS binaries with ad-hoc signature (codesign --sign -)."
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/oxitone-signing.keychain-db"
+          keychain_password="$(uuidgen)"
+          echo "$P12_BASE64" | base64 --decode > "$RUNNER_TEMP/developer-id.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/developer-id.p12" -k "$keychain" \
+            -P "$P12_PASSWORD" -f pkcs12 -A -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$keychain_password" "$keychain" > /dev/null
+          existing=()
+          while IFS= read -r line; do
+            line="${line//\"/}"
+            existing+=("${line#"${line%%[![:space:]]*}"}")
+          done < <(security list-keychains -d user)
+          security list-keychains -d user -s "$keychain" "${existing[@]}"
+          rm -f "$RUNNER_TEMP/developer-id.p12"
+          {
+            echo "OXITONE_CODESIGN_IDENTITY=$SIGNING_IDENTITY"
+            echo "OXITONE_SIGNING_KEYCHAIN=$keychain"
+          } >> "$GITHUB_ENV"
+          if [ "$HAS_NOTARY_KEY" = "true" ]; then
+            mkdir -p "$RUNNER_TEMP/asc"
+            echo "$API_KEY_BASE64" | base64 --decode > "$RUNNER_TEMP/asc/AuthKey.p8"
+            chmod 600 "$RUNNER_TEMP/asc/AuthKey.p8"
+            {
+              echo "OXITONE_NOTARY_KEY_PATH=$RUNNER_TEMP/asc/AuthKey.p8"
+              echo "OXITONE_NOTARY_KEY_ID=$API_KEY_ID"
+              echo "OXITONE_NOTARY_ISSUER_ID=$API_ISSUER"
+            } >> "$GITHUB_ENV"
+          fi
+
+      - run: cargo fmt --all --check
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - name: Build native addon, VST3 host, SDK, and CLI
+        run: pnpm build
+      - name: Stage and sign platform packages
+        run: |
+          node scripts/release/build-native-package.mjs "${{ matrix.arch }}" --reuse
+          node scripts/build-vst3-host.mjs "${{ matrix.arch }}" --check
+          node scripts/release/build-preview-package.mjs "${{ matrix.arch }}" --notarize
+      - name: Pack macOS platform npm tarballs
+        run: node scripts/release/npm-packages.mjs pack --platform-only --arch "${{ matrix.arch }}" --out target/npm-platform
+      - name: Build Wasm and pack JS/Wasm npm tarballs
+        if: matrix.arch == 'arm64'
+        env:
+          OXITONE_SKIP_PREPACK_WASM: "1"
+        run: |
+          pnpm build:wasm
+          node scripts/release/npm-packages.mjs pack --js-only --out target/npm-js
+      - name: Build and smoke-test Homebrew archive
+        run: |
+          node scripts/release/build-brew-bundle.mjs "${{ matrix.arch }}" \
+            --version "${{ needs.plan.outputs.version }}" \
+            --out target/release-dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-platform-${{ matrix.arch }}
+          path: target/npm-platform/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: matrix.arch == 'arm64'
+        with:
+          name: npm-js
+          path: target/npm-js/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: brew-bundle-${{ matrix.arch }}
+          path: target/release-dist/*
+          if-no-files-found: error
+
+      - name: Clean up temporary signing material
+        if: always()
+        run: |
+          if [ -n "${OXITONE_SIGNING_KEYCHAIN:-}" ] && [ -f "$OXITONE_SIGNING_KEYCHAIN" ]; then
+            security delete-keychain "$OXITONE_SIGNING_KEYCHAIN" || true
+          fi
+          rm -rf "$RUNNER_TEMP/asc" "$RUNNER_TEMP/developer-id.p12"
+
+  github-release:
+    name: Publish GitHub Release
+    needs: [plan, build-platform]
+    if: needs.plan.outputs.verify_oidc != 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: brew-bundle-*
+          path: release-assets
+          merge-multiple: true
+      - name: Generate release checksums
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd release-assets
+          sha256sum "oxitone-v${VERSION}-darwin-arm64.tar.gz" "oxitone-v${VERSION}-darwin-x64.tar.gz" \
+            > "oxitone-v${VERSION}-checksums.txt"
+          cat "oxitone-v${VERSION}-checksums.txt"
+      - name: Create or update GitHub Release
+        if: needs.plan.outputs.dry_run != 'true' && needs.plan.outputs.publish_github_release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          PRERELEASE: ${{ needs.plan.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          flags=()
+          if [ "$PRERELEASE" = "true" ]; then
+            flags+=(--prerelease)
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+          else
+            gh release create "$TAG" release-assets/* \
+              --title "Oxitone ${VERSION}" \
+              --generate-notes \
+              "${flags[@]}"
+          fi
+
+  publish-npm:
+    name: Publish npm packages
+    needs: [plan, build-platform, github-release]
+    if: >-
+      needs.plan.outputs.verify_oidc != 'true' &&
+      needs.plan.outputs.publish_npm == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      # Intentionally omit registry-url so actions/setup-node does not inject a
+      # static NODE_AUTH_TOKEN header that overrides npm OIDC Trusted Publishing.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Ensure npm >= 11.5.1 for OIDC Trusted Publishing
+        run: |
+          current="$(npm --version)"
+          echo "Detected npm $current"
+          if ! node -e '
+            const [a, b, c] = process.argv[1].split(/[.+-]/).map(Number);
+            const ok = a > 11 || (a === 11 && (b > 5 || (b === 5 && c >= 1)));
+            process.exit(ok ? 0 : 1);
+          ' "$current"; then
+            npm install -g npm@latest
+            echo "Upgraded npm to $(npm --version)"
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: npm-*
+          path: npm-tarballs
+      - name: Publish packages to npm (OIDC Trusted Publishing, or NPM_TOKEN for initial bootstrap)
+        env:
+          NPM_TAG: ${{ needs.plan.outputs.npm_tag }}
+          DRY_RUN: ${{ needs.plan.outputs.dry_run }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          args=(publish --from-dir npm-tarballs --tag "$NPM_TAG")
+          if [ -z "$NPM_TOKEN" ]; then
+            args+=(--trusted-publisher)
+          else
+            echo "::notice::NPM_TOKEN secret is set; using token auth (remove NPM_TOKEN after binding npm Trusted Publishers for tokenless OIDC releases)."
+          fi
+          if [ "$DRY_RUN" = "true" ]; then
+            args+=(--dry-run --no-provenance)
+          fi
+          node scripts/release/npm-packages.mjs "${args[@]}"
+
+  update-homebrew-tap:
+    name: Update Homebrew tap
+    needs: [plan, build-platform, github-release]
+    if: needs.plan.outputs.verify_oidc != 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: brew-bundle-*
+          path: brew-bundles
+          merge-multiple: true
+      - name: Generate Formula/oxitone.rb
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          PRERELEASE: ${{ needs.plan.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          args=(
+            --version "$VERSION"
+            --tag "$TAG"
+            --repo "${{ github.repository }}"
+            --asset-dir brew-bundles
+            --output Formula/oxitone.rb
+          )
+          if [ "$PRERELEASE" = "true" ]; then
+            args+=(--allow-prerelease)
+          fi
+          node scripts/release/update-homebrew-formula.mjs "${args[@]}"
+          cat Formula/oxitone.rb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: homebrew-formula
+          path: Formula/oxitone.rb
+      - name: Push Formula/oxitone.rb to personal Homebrew tap
+        if: needs.plan.outputs.dry_run != 'true' && needs.plan.outputs.update_homebrew_tap == 'true'
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          TAP_REPO: ${{ vars.HOMEBREW_TAP_REPO || 'backrunner/homebrew-tap' }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TAP_TOKEN" ]; then
+            echo "::warning title=Homebrew tap push skipped::Set HOMEBREW_TAP_TOKEN secret (PAT with contents:write on ${TAP_REPO}) to auto-update Formula/oxitone.rb. The generated formula was uploaded as a workflow artifact."
+            exit 0
+          fi
+          git clone "https://x-access-token:${TAP_TOKEN}@github.com/${TAP_REPO}.git" tap-repo
+          mkdir -p tap-repo/Formula
+          cp Formula/oxitone.rb tap-repo/Formula/oxitone.rb
+          cd tap-repo
+          if git diff --quiet -- Formula/oxitone.rb && [ -z "$(git ls-files --others --exclude-standard Formula/oxitone.rb)" ]; then
+            echo "Homebrew formula in ${TAP_REPO} is already up to date."
+            exit 0
+          fi
+          git config user.name "BackRunner"
+          git config user.email "dev@backrunner.top"
+          git config commit.gpgsign false
+          git add Formula/oxitone.rb
+          git commit -m "chore(oxitone): update formula to v${VERSION}"
+          git push origin HEAD

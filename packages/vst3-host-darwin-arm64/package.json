@@ -3,6 +3,18 @@
   "version": "0.1.0",
   "description": "Isolated Oxitone VST3 helper for macOS Apple Silicon",
   "license": "MPL-2.0",
+  "homepage": "https://oxitone.alkinum.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/backrunner/oxitone.git",
+    "directory": "packages/vst3-host-darwin-arm64"
+  },
+  "bugs": {
+    "url": "https://github.com/backrunner/oxitone/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "bin": {
     "oxitone-vst3-host-darwin-arm64": "bin/oxitone-vst3-host"
   },

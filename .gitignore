@@ -16,7 +16,10 @@ apps/docs/static/_svedocs/
 apps/docs/static/brand/
 apps/docs/static/screenshots/
 
-# Generated native & VST3 packaging artifacts
+# Generated native, preview & VST3 packaging artifacts
+packages/native-darwin-*/LICENSES/
+packages/preview-darwin-*/Oxitone Preview.app/
+packages/preview-darwin-*/LICENSES/
 packages/vst3-host-darwin-*/bin/
 packages/vst3-host-darwin-*/LICENSES/
 crates/napi/index.js

@@ -37,7 +37,9 @@
     "docs:dev": "pnpm --dir apps/docs run dev",
     "docs:check": "pnpm --dir apps/docs run check",
     "docs:build": "pnpm --dir apps/docs run build",
-    "docs:deploy": "pnpm --dir apps/docs run deploy"
+    "docs:deploy": "pnpm --dir apps/docs run deploy",
+    "release:packages": "node scripts/release/npm-packages.mjs",
+    "release:brew-bundle": "node scripts/release/build-brew-bundle.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "napi": {
+    "packageName": "@oxitone/native",
     "binaryName": "oxitone-native",
     "targets": ["arm64-apple-darwin", "x64-apple-darwin"]
   }

@@ -4,6 +4,18 @@
   "description": "Shared Oxitone Rust engine for Wasm runtimes and Web Audio",
   "type": "module",
   "license": "MPL-2.0",
+  "homepage": "https://oxitone.alkinum.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/backrunner/oxitone.git",
+    "directory": "packages/web"
+  },
+  "bugs": {
+    "url": "https://github.com/backrunner/oxitone/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -23,7 +35,7 @@
     "deno": ">=2.9.8"
   },
   "scripts": {
-    "prepack": "pnpm build && node ../../scripts/build-wasm.mjs",
+    "prepack": "node ../../scripts/release/check-wasm-prepack.mjs",
     "build": "vite build",
     "lint": "eslint src test",
     "typecheck": "tsc --noEmit",

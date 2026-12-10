@@ -14,6 +14,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { signMacPath } from "./release/sign-macos.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const arch = process.argv[2];
@@ -51,6 +52,7 @@ if (!check) {
   } finally {
     rmSync(temporary, { force: true });
   }
+  signMacPath(output);
   const licenses = join(packageRoot, "LICENSES");
   mkdirSync(licenses, { recursive: true });
   copyFileSync(join(root, "LICENSE"), join(licenses, "Oxitone-MPL-2.0.txt"));

@@ -18,6 +18,21 @@ it("validates the bundle executable inside .app viewers", async () => {
 
     await chmod(executable, 0o755);
     expect(await resolveViewerPath(bundle)).toBe(bundle);
+
+    const previous = process.env.OXITONE_PREVIEW_PATH;
+    try {
+      process.env.OXITONE_PREVIEW_PATH = bundle;
+      expect(await resolveViewerPath()).toBe(bundle);
+
+      process.env.OXITONE_PREVIEW_PATH = join(dir, "missing.app");
+      await expect(resolveViewerPath()).rejects.toThrow();
+
+      process.env.OXITONE_PREVIEW_PATH = "";
+      await expect(resolveViewerPath()).rejects.toThrow("OXITONE_PREVIEW_PATH");
+    } finally {
+      if (previous === undefined) delete process.env.OXITONE_PREVIEW_PATH;
+      else process.env.OXITONE_PREVIEW_PATH = previous;
+    }
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

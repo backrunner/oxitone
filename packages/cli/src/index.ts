@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { readFileSync } from "node:fs";
 import process from "node:process";
 import { createEngine, dispose, exportMidi, listOutputDevices, registerOxp, renderAudio } from "@oxitone/native";
 import { engineOptionsSchema, OxitoneError } from "@oxitone/protocol";
@@ -7,9 +8,14 @@ import { parseRenderArgs } from "./render-command.js";
 import { resolveManifestOxpPlugins } from "./source/plugins/oxp-discovery.js";
 import { resolve, parse } from "node:path";
 
+function cliVersion(): string {
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version?: string };
+  return pkg.version ?? "0.0.0";
+}
+
 function usage(): never {
   console.error(
-    "Usage: oxitone inspect <project> <directory> [--help] | oxitone doctor | oxitone oxp <init|pack|convert|inspect|verify|list|install|typegen> | oxitone soundpacks <list|install|verify> | oxitone <render|export-midi> <snapshot.json|project-directory> <output> [render options] | oxitone build <entry.ts> [-o project.mjs] [--watch] | oxitone <daw|preview> <entry.ts> [--no-watch] [--viewer path]",
+    "Usage: oxitone [--version] | oxitone inspect <project> <directory> [--help] | oxitone doctor | oxitone oxp <init|pack|convert|inspect|verify|list|install|typegen> | oxitone soundpacks <list|install|verify> | oxitone <render|export-midi> <snapshot.json|project-directory> <output> [render options] | oxitone build <entry.ts> [-o project.mjs] [--watch] | oxitone <daw|preview> <entry.ts> [--no-watch] [--viewer path]",
   );
   process.exit(2);
 }
@@ -17,9 +23,13 @@ function usage(): never {
 async function main(argv: string[]): Promise<void> {
   const [command, input, output] = argv;
   if (!command) usage();
+  if (command === "--version" || command === "-v") {
+    console.log(`oxitone ${cliVersion()}`);
+    return;
+  }
   if (command === "--help" || command === "-h") {
     console.log(
-      "Oxitone: inspect <project> <directory> (inspect --help for ranges and taps) · oxp <init|pack|convert|inspect|verify|list|install|typegen> · daw <entry.ts> [--no-watch] [--viewer path] · build <entry.ts> [-o project.mjs] [--watch] · preview <entry.ts|project.mjs> [--no-watch] [--watch-path path] [--viewer path] · render <project> <wav> · export-midi <project> <mid> · soundpacks <list|install|verify> · doctor",
+      "Oxitone: --version · inspect <project> <directory> (inspect --help for ranges and taps) · oxp <init|pack|convert|inspect|verify|list|install|typegen> · daw <entry.ts> [--no-watch] [--viewer path] · build <entry.ts> [-o project.mjs] [--watch] · preview <entry.ts|project.mjs> [--no-watch] [--watch-path path] [--viewer path] · render <project> <wav> · export-midi <project> <mid> · soundpacks <list|install|verify> · doctor",
     );
     return;
   }

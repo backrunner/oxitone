@@ -1,0 +1,42 @@
+{
+  "name": "@oxitone/native-darwin-x64",
+  "version": "0.1.0",
+  "description": "Prebuilt Oxitone native N-API audio engine for macOS Intel",
+  "license": "MPL-2.0",
+  "homepage": "https://oxitone.alkinum.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/backrunner/oxitone.git",
+    "directory": "packages/native-darwin-x64"
+  },
+  "bugs": {
+    "url": "https://github.com/backrunner/oxitone/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=24",
+    "bun": ">=1.3.14",
+    "deno": ">=2.9.8"
+  },
+  "os": [
+    "darwin"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "main": "oxitone-native.darwin-x64.node",
+  "exports": {
+    ".": "./oxitone-native.darwin-x64.node",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "oxitone-native.darwin-x64.node",
+    "LICENSES"
+  ],
+  "scripts": {
+    "build:release": "node ../../scripts/release/build-native-package.mjs x64",
+    "prepack": "node ../../scripts/release/build-native-package.mjs x64 --check"
+  }
+}

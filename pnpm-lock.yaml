@@ -235,6 +235,9 @@ importers:
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
+      oxitone:
+        specifier: workspace:*
+        version: link:../sdk
       prettier:
         specifier: 3.9.6
         version: 3.9.6
@@ -248,6 +251,13 @@ importers:
       vitest:
         specifier: ^4.1.11
         version: 4.1.11(@types/node@24.13.5)(vite@8.3.0(@types/node@24.13.5)(esbuild@0.28.2)(tsx@4.23.13))
+    optionalDependencies:
+      '@oxitone/preview-darwin-arm64':
+        specifier: workspace:*
+        version: link:../preview-darwin-arm64
+      '@oxitone/preview-darwin-x64':
+        specifier: workspace:*
+        version: link:../preview-darwin-x64
 
   packages/core:
     dependencies:
@@ -334,6 +344,17 @@ importers:
       vitest:
         specifier: ^4.1.11
         version: 4.1.11(@types/node@24.13.5)(vite@8.3.0(@types/node@24.13.5)(esbuild@0.28.2)(tsx@4.23.13))
+    optionalDependencies:
+      '@oxitone/native-darwin-arm64':
+        specifier: workspace:*
+        version: link:../native-darwin-arm64
+      '@oxitone/native-darwin-x64':
+        specifier: workspace:*
+        version: link:../native-darwin-x64
+
+  packages/native-darwin-arm64: {}
+
+  packages/native-darwin-x64: {}
 
   packages/native-generated: {}
 
@@ -352,6 +373,10 @@ importers:
       vitest:
         specifier: ^4.1.11
         version: 4.1.11(@types/node@24.13.5)(vite@8.3.0(@types/node@24.13.5)(esbuild@0.28.2)(tsx@4.23.13))
+
+  packages/preview-darwin-arm64: {}
+
+  packages/preview-darwin-x64: {}
 
   packages/protocol:
     dependencies:
