@@ -1,17 +1,17 @@
 ---
-title: "OXP 1.0 打包与分发标准"
-description: "自定义 OXP1 单文件与同构目录包格式、跨架构目标解析、oxitone oxp CLI、项目内/全局插件依赖管理及 TypeScript/Rust SDK。"
+title: "OXP 1.0 打包与分发"
+description: "单文件 OXP1 与目录包格式、跨架构二进制解析、oxitone oxp 命令行工具、oxitone.json 项目/全局依赖与打包 SDK。"
 order: 2
 ---
 
-**OXP 1.0（Oxitone Plugin）** 是 Oxitone 的独立单插件分发格式。每个 `.oxp` 文件或目录只包含 **一个插件**，类似于传统 DAW 的 VST3，但原生支持代码编曲类型推导、跨平台二进制、完整性哈希校验与零路径依赖的声明式调用。
+**OXP 1.0（Oxitone Plugin）** 是 Oxitone 的独立插件打包与分发标准。每个 `.oxp` 文件或目录只包含一个插件，定位类似于传统 DAW 的 VST3，同时额外提供跨架构二进制封装、SHA-256 完整性校验、内嵌 GPUI 面板定义以及 TypeScript 参数类型生成。
 
-## 两种同构产物格式：Solid 与 Bundle
+## 两种产物格式：Solid 与 Bundle
 
-无论打包为单个二进制文件还是目录包，内部逻辑结构完全一致：
+开发者在打包时可以选择输出为单个二进制文件，或输出为目录结构；两种格式内部的逻辑路径完全一致，并可通过 `oxitone oxp convert` 无损互转：
 
 ```text
-<pluginId>.oxp（固实 OXP1 文件或 *.oxp/ 目录包）
+<pluginId>.oxp（单文件 OXP1 或 *.oxp/ 目录包）
   oxp.json                                # 根清单 OxpManifest (oxpVersion: 1)
   binaries/
     darwin-universal/lib<name>.dylib      # 可选 macOS 通用二进制
@@ -30,18 +30,16 @@ order: 2
   resources/...                           # 可选内嵌资源
 ```
 
-开发者可在打包时按场景自由选择产物形态，并随时通过 `oxitone oxp convert` 无损互转：
-
-| 格式 | 产物形态 | 适用场景与特性 |
+| 格式 | 产物形态 | 特点与适用场景 |
 | --- | --- | --- |
-| `solid` | 单个 `.oxp` 文件 | 自定义 `OXP1` 二进制容器（支持 `deflate` 压缩或 4 KiB 页对齐 `store`），`O(1)` 读取 `oxp.json` 清单，CRC32 + SHA-256 双重校验，加载时原子解压到内容寻址缓存目录 |
-| `bundle` | `*.oxp/` 目录包 | 同构目录树，零拷贝原地 `dlopen`、适合本地开发快速迭代与 macOS 代码签名，具备规范化目录 SHA-256 计算并拒绝符号链接与特殊文件 |
+| `solid` | 单个 `.oxp` 文件 | 自定义 `OXP1` 二进制容器（支持 `deflate` 压缩或 4 KiB 页对齐 `store`），`O(1)` 读取 `oxp.json`，带 CRC32 与 SHA-256 校验；加载时将选中目标的二进制原子解压到内容寻址缓存目录，适合对外分发 |
+| `bundle` | `*.oxp/` 目录包 | 同构目录结构，无需解压即可原地 `dlopen`，便于本地开发调试与 macOS 代码签名；加载时计算确定性目录 SHA-256，并拒绝符号链接与特殊文件 |
 
-## 跨架构目标优先级
+## 跨架构二进制解析优先级
 
-宿主按当前操作系统与 CPU 架构自动选择最匹配的二进制目标：
+加载插件时，宿主按当前操作系统与 CPU 架构从高到低匹配 `binaries/` 中可用的目标：
 
-| 宿主平台 | 解析优先级（高 -> 低） | 二进制格式 |
+| 宿主机平台 | 解析优先级（从高到低） | 二进制格式 |
 | --- | --- | --- |
 | macOS Apple Silicon | `darwin-arm64` -> `darwin-universal` | `cdylib` |
 | macOS Intel | `darwin-x86_64` -> `darwin-universal` | `cdylib` |
@@ -51,16 +49,16 @@ order: 2
 | Linux arm64 | `linux-arm64-gnu` -> `linux-arm64-musl` | `cdylib` |
 | Browser / Wasm | `wasm32-oxp` | `wasm` |
 
-## CLI 全流程（`oxitone oxp`）
+## 命令行工作流（`oxitone oxp`）
 
 ```sh
-# 1. 初始化可编译的 Rust 或 C ABI v3 插件工程（含 oxp-pack.json 与 ui/panel.json）
+# 1. 创建可编译的 Rust 或 C ABI v3 插件模板（含 oxp-pack.json 与 ui/panel.json）
 oxitone oxp init acme.gain --lang rust --kind effect --name "Acme Gain" --vendor "Acme Audio"
 
-# 2. 基于声明式配置文件打包（推荐用于可复现构建）
+# 2. 按声明式配置文件打包（适合 CI 和可复现构建）
 oxitone oxp pack --config oxp-pack.json
 
-# 或直接通过命令行参数指定多架构目标与产物格式
+# 或直接通过参数指定多架构目标和输出格式
 oxitone oxp pack \
   --manifest manifest.json \
   --target darwin-arm64=target/release/libacme_gain.dylib \
@@ -69,28 +67,28 @@ oxitone oxp pack \
   --format solid \
   -o dist/acme.gain.oxp
 
-# 3. 在固实 OXP1 与目录包 *.oxp/ 之间无损互转
+# 3. 在单文件 OXP1 与目录包 *.oxp/ 之间互转
 oxitone oxp convert dist/acme.gain.oxp dist/acme.gain.bundle.oxp --format bundle
 oxitone oxp convert dist/acme.gain.bundle.oxp dist/acme.gain.solid.oxp --format solid --compression store --align-4k
 
-# 4. O(1) 检查清单或执行完整 SHA-256 / CRC32 完整性校验
+# 4. 读取清单或校验文件完整性
 oxitone oxp inspect dist/acme.gain.oxp
 oxitone oxp verify dist/acme.gain.oxp --sha256 <64-hex>
 
-# 5. 安装到当前项目（<project>/plugins/ + 更新 oxitone.json）或全局插件目录
+# 5. 安装到当前项目（<project>/plugins/ 并写入 oxitone.json）或全局插件目录
 oxitone oxp install dist/acme.gain.oxp --project .
 oxitone oxp install dist/acme.gain.oxp --global
 
-# 6. 列出项目级与全局发现的所有插件（仅扫描清单，不执行 dlopen）
+# 6. 列出项目内和全局发现的插件（仅扫描清单，不执行 dlopen）
 oxitone oxp list --project .
 
-# 7. 生成 .oxitone/plugins.d.ts，为 TypeScript 编曲提供参数自动补全与类型检查
+# 7. 生成 .oxitone/plugins.d.ts，为 TypeScript 提供参数补全与类型检查
 oxitone oxp typegen --project .
 ```
 
 ## 项目内与全局依赖解析（`oxitone.json`）
 
-借鉴 Node.js 的包解析模型，插件既可以声明在项目内，也可以安装到系统全局目录，解析优先级遵循 **项目内声明 > 项目本地目录 > 全局目录**：
+类似于 Node.js 的包管理方式，插件既可以随项目一起存放，也可以安装在系统的全局目录。宿主按 **项目 `dependencies` 显式声明 > 项目本地目录 > 全局目录** 的顺序解析：
 
 ```json
 {
@@ -108,7 +106,7 @@ oxitone oxp typegen --project .
 }
 ```
 
-在 TypeScript 编曲源码中无需硬编码任何本地 `.dylib` 路径，直接使用类型安全的插件引用即可：
+配置完成后，编曲代码不再需要写死本地 `.dylib` 路径，直接按插件 ID 调用即可：
 
 ```ts
 import { Project, effectPlugin } from "oxitone";
@@ -119,11 +117,11 @@ const lead = project.addChannel({
 });
 ```
 
-`DAW <=> Code` 双向同步完全支持 `.oxp` 插件：GPUI 自动载入包内 `ui/panel.json` 面板，推拉参数后会以插件参数字面量 ID 写回你的 TypeScript 源码，并保持共享撤销栈。
+在 `oxitone daw` 中打开工程时，界面会自动加载 `.oxp` 内嵌的 `ui/panel.json` 面板；调整参数后，变更会以插件参数 ID 写回对应的 TypeScript 源码，并接入统一的撤销与重做栈。
 
-## TypeScript 与 Rust 打包 SDK
+## 打包与解析 SDK
 
-- **TypeScript (`oxitone/oxp` / `@oxitone/oxp`)**：导出 `packOxp`、`convertOxp`、`inspectOxp`、`verifyOxp`、`resolveProjectPlugins`、`generatePluginTypes` 与 `currentTargetId`。
-- **Rust (`oxitone-oxp`)**：提供原生读写 `OXP1` 容器与目录包、安全路径校验、缓存解压与清单验证实现。
+- **TypeScript (`oxitone/oxp` / `@oxitone/oxp`)**：提供 `packOxp`、`convertOxp`、`inspectOxp`、`verifyOxp`、`resolveProjectPlugins`、`generatePluginTypes` 与 `currentTargetId`。
+- **Rust (`oxitone-oxp`)**：提供 `OXP1` 容器与目录包的原生读写、路径安全检查、缓存解压与完整性验证。
 
-> 完整的英文规范、JSON 字段定义与高级安全策略详见英文同步页面 [OXP 1.0 & Plugin ABI v3](/docs/en/plugins/oxp) 及仓库架构规格 `.agents/docs/27-oxp-plugin-standard.md`。
+> 完整的字段定义、二进制结构说明和安全校验规则见英文同步文档 [OXP 1.0 & Plugin ABI v3](/docs/en/plugins/oxp) 及仓库规格 `.agents/docs/27-oxp-plugin-standard.md`。

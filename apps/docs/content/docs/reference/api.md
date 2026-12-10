@@ -1,19 +1,19 @@
 ---
 title: "TypeScript 与原生 API 指南"
-description: "掌握 Project、时间与乐句、7 款内置音源（波表/加法/噪声/采样/鼓组/切片）、混音发送、自动化与持久化 API。"
+description: "Project、时间与乐句、7 款内置音源、混音总线、自动化曲线、持久化保存与纯 Rust 宿主接口概览。"
 order: 2
 ---
 
-本指南概述 Oxitone 当前开发版的核心 TypeScript 编曲接口与原生门面能力。所有运行时错误均通过 `OxitoneError` 暴露稳定 `code`、说明与可选路径信息。
+本页概述 Oxitone 当前开发版的常用 TypeScript 编曲接口与原生门面能力。所有运行时错误均通过 `OxitoneError` 返回稳定的 `code`、错误信息及可选路径字段。
 
 ## 工程、时间与乐句
 
-- `new Project({ name?, seed?, sampleRate?, blockSize? })` 创建可编辑工程（默认 `48000 Hz`、`128` 帧）。请固定 `seed` 以保证概率音符与导出抖动的确定性。
-- `project.setTempo(bpm, curve?)` 与 `project.addTempoSegment({ startBeat, bpm, curve? })` 支持 `step`、`linear`、`exponential` 变速曲线（范围 `20..999 BPM`）。
-- 小节编号从 `1` 开始，拍偏移从 `0` 开始；音符起始时间、时值与片段长度以拍为单位，包络时间以秒为单位。
-- `project.snapshot()` 返回脱离构建器的只读规范快照；持久化修订号推荐使用 `revisionBigInt`。
+- `new Project({ name?, seed?, sampleRate?, blockSize? })` 创建可编辑工程（默认 `48000 Hz`、`128` 帧）。固定 `seed` 可确保概率音符和导出抖动结果可复现。
+- `project.setTempo(bpm, curve?)` 与 `project.addTempoSegment({ startBeat, bpm, curve? })` 支持 `step`、`linear`、`exponential` 三种变速曲线（范围 `20..999 BPM`）。
+- 小节编号从 `1` 开始，拍偏移从 `0` 开始；音符起始时间、时值和片段长度以拍为单位，包络时间以秒为单位。
+- `project.snapshot()` 返回脱离构建器的只读快照对象；持久化修订号建议使用 `revisionBigInt`，避免超过 JavaScript 安全整数范围。
 
-## 7 款一等内置音源
+## 7 款内置音源
 
 ```ts
 import {
@@ -48,7 +48,7 @@ const kit = drumkit(
 );
 ```
 
-此外，`oxitone/soundpacks` 提供 **81 款开源多采样乐器预设**（含 Steinway/Salamander/Felt 钢琴、吉他、贝斯、管弦乐、打击乐与 9 套真实鼓组），按需下载并经 SHA-256 校验缓存于 `~/.cache/oxitone/soundpacks`：
+此外，`oxitone/soundpacks` 内置了 81 款开源多采样乐器预设（涵盖多款三角/立式钢琴、吉他、贝斯、管弦乐、打击乐和 9 套真实鼓组），按需下载并通过 SHA-256 校验后缓存在 `~/.cache/oxitone/soundpacks`：
 
 ```sh
 oxitone soundpacks install felt-piano classical-guitar vibraphone studio-jazz-kit
@@ -57,13 +57,13 @@ oxitone soundpacks verify all
 
 ## 混音总线、发送与自动化
 
-- 通道、总线（Bus）与主控（Master）均支持任意顺序的效果器插槽（`inserts`）、推子前/后发送（`send`）及外部侧链（`sidechain`）。
-- 自动化使用 `createAutomationNamespace()` 构建曲线，插槽参数路径遵循 `insert.<index>.parameter.<id>`、`insert.<index>.mix` 与 `insert.<index>.bypass`。
+- 通道、总线（Bus）和主控（Master）均支持任意顺序的效果器插槽（`inserts`）、推子前/后发送（`send`）以及外部侧链（`sidechain`）。
+- 自动化曲线通过 `createAutomationNamespace()` 构建，插槽参数路径为 `insert.<index>.parameter.<id>`、`insert.<index>.mix` 或 `insert.<index>.bypass`。
 
 ## 持久化、导出与纯 Rust 宿主
 
-- `project.save(path)` / `Project.load(path)` 保留便携采样资产与完整可编辑构建器状态。
+- `project.save(path)` 与 `Project.load(path)` 负责便携工程读写，保留采样资产和完整可编辑状态。
 - `project.renderWav({ path, tailSeconds?, loadBuiltins? })` 离线导出确定性 WAV；`project.exportMidi(path)` 导出标准 SMF MIDI。
-- 纯 Rust 宿主应用可直接引入 `crates/oxitone` 与 `crates/plugin`（ABI v3 SDK）。
+- 纯 Rust 宿主应用可以直接引用 `crates/oxitone` 与 `crates/plugin`（ABI v3 SDK）。
 
-> 完整的函数签名、选项表与高级原生门面契约详见英文同步页面 [Authoring & Native API Guide](/docs/en/reference/api)。
+> 完整的类型签名、选项说明与底层原生门面接口见英文同步文档 [Authoring & Native API Guide](/docs/en/reference/api)。

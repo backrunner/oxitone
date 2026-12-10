@@ -1,14 +1,14 @@
 ---
 title: "Project & Engineering"
-description: "Required validation checks, macOS Apple Silicon & Intel CI verification, silent audio sink rules, and contributing guidelines."
+description: "Required local checks, macOS Apple Silicon and Intel CI coverage, and contributing guidelines."
 order: 1
 ---
 
-Oxitone enforces strict engineering gates across both TypeScript and Rust to guarantee deterministic audio behavior and realtime callback safety.
+This section covers Oxitone's verification checks, CI workflow, engineering conventions, and security reporting process.
 
 ## Required Local Checks
 
-Before opening a pull request with implementation changes, run:
+Before submitting implementation changes, run:
 
 ```sh
 pnpm format:check
@@ -19,7 +19,7 @@ cargo fmt --all --check
 cargo test --workspace
 ```
 
-For plugin or DSP changes, also verify standalone OXP packaging and focused benchmarks:
+For plugin ABI or DSP changes, also verify standalone `.oxp` packaging and the relevant benchmark:
 
 ```sh
 pnpm build:oxp --all

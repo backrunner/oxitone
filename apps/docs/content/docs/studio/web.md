@@ -1,19 +1,19 @@
 ---
 title: "浏览器与 WebAssembly"
-description: "将 Rust 音频引擎编译为无导入的 oxitone.wasm 与轻量版 oxitone-lite.wasm，在浏览器与 Wasm 运行时执行同一套 DSP。"
+description: "将 Rust 音频引擎编译为无导入的 oxitone.wasm 与轻量版 oxitone-lite.wasm，在浏览器和 Wasm 运行时中执行相同 DSP。"
 order: 3
 ---
 
-Oxitone 可将完整的 Rust 音频引擎编译为一个 **零外部导入（import-free）的 `wasm32-unknown-unknown` 模块**。Node、Wasmtime 与现代浏览器运行的是完全相同的音频图编译器、调度器、合成器、采样器、效果链、总线混音与 WAV/MIDI 编码器。
+Oxitone 可将 Rust 音频引擎编译为一个不依赖外部宿主导入的 `wasm32-unknown-unknown` 模块。浏览器、Node 和 Wasmtime 执行的是与原生引擎完全相同的音频图编译器、调度器、合成器、采样器、效果链、总线混音与 WAV/MIDI 编码器。
 
-## 两个内置构建产物
+## 两种预置构建产物
 
-| 产物 | 导出路径 | 包含能力 |
+| 产物 | 导出路径 | 包含内容 |
 | --- | --- | --- |
-| `oxitone.wasm`（完整版） | `@oxitone/web/oxitone.wasm` | 全部 52 款内置插件、压缩格式解码（FLAC/MP3/MP4/OGG/AAC）、WAV & MIDI 内存导出与示例鼓机静态 ABI v3 适配 |
-| `oxitone-lite.wasm`（轻量实时版） | `@oxitone/web/oxitone-lite.wasm` | 保留 WAV/AIFF PCM 导入、核心混音效果器（`eq`、`filter`、`compressor`、`gate`、`limiter`、`delay`、`reverb`、`chorus`、`saturator`、`utility`、`balance`）及核心音源（`wavetable`、`sampler`、`multisampler`、`drumkit`），剔除压缩解码器与离线导出器以大幅缩减体积 |
+| `oxitone.wasm`（完整版） | `@oxitone/web/oxitone.wasm` | 全部 52 款内置插件、压缩音频解码（FLAC/MP3/MP4/OGG/AAC）、内存 WAV/MIDI 导出与示例鼓机静态 ABI v3 适配 |
+| `oxitone-lite.wasm`（轻量播放版） | `@oxitone/web/oxitone-lite.wasm` | 保留 WAV/AIFF PCM 导入、常用混音效果器（`eq`、`filter`、`compressor`、`gate`、`limiter`、`delay`、`reverb`、`chorus`、`saturator`、`utility`、`balance`）与核心音源（`wavetable`、`sampler`、`multisampler`、`drumkit`），移除压缩解码器和离线导出器以减小下载体积 |
 
-## 构建并启动浏览器示例
+## 构建并运行浏览器示例
 
 ```sh
 rustup target add wasm32-unknown-unknown --toolchain stable
@@ -21,11 +21,11 @@ pnpm build:wasm
 pnpm example:web
 ```
 
-打开控制台输出的本地地址（默认 `http://127.0.0.1:4173`）并点击 Play 授权浏览器 `AudioContext`。支持实时输出波形、进度拖拽、8 秒 WAV 下载以及编辑 `examples/web/src/song.ts` 自动热更新。
+打开终端显示的本地地址（默认 `http://127.0.0.1:4173`）后点击 Play 激活浏览器 `AudioContext`。页面支持实时输出示波器、进度拖动、8 秒 WAV 下载，以及修改 `examples/web/src/song.ts` 后的自动热更新。
 
-若仅需轻量产物，运行 `pnpm build:wasm:lite`；若安装了 Binaryen 的 `wasm-opt`，构建脚本会自动执行 `wasm-opt -Os` 体积优化。
+如果只需要轻量产物，可运行 `pnpm build:wasm:lite`；若宿主机已安装 Binaryen 的 `wasm-opt`，构建脚本会自动执行 `wasm-opt -Os`。
 
-## 在非浏览器或离线环境调用 `WasmEngine`
+## 在离线或非浏览器环境使用 `WasmEngine`
 
 ```ts
 import { readFile } from "node:fs/promises";
@@ -48,6 +48,6 @@ try {
 }
 ```
 
-浏览器实时回放请使用 `@oxitone/web` 提供的 `WebAudioSession`（基于 Web Worker + `SharedArrayBuffer` + `AudioWorklet`），AudioWorklet 回调仅从共享环形缓冲区复制已渲染 PCM，确保零主线程卡顿。
+在浏览器中实时播放请使用 `@oxitone/web` 提供的 `WebAudioSession`。它在 Web Worker 中渲染音频块并写入 `SharedArrayBuffer`，AudioWorklet 回调只从共享环形缓冲复制 PCM，不会阻塞主线程。
 
-> 完整的浏览器响应头（COOP/COEP）、采样上传与特性裁剪参数请查阅英文同步文档 [Wasm & Web Audio](/docs/en/studio/web)。
+> COOP/COEP 响应头配置、内存采样上传以及自定义 Cargo feature 裁剪参数见英文同步文档 [Wasm & Web Audio](/docs/en/studio/web)。

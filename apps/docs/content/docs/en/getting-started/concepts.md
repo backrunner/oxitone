@@ -1,47 +1,47 @@
 ---
-title: "Architecture & Core Concepts"
-description: "How Oxitone separates declarative TypeScript authoring from deterministic Rust realtime DSP, time domains, and lock-free graph hot-swaps."
+title: "Architecture & Concepts"
+description: "The TypeScript/Rust boundary, realtime callback constraints, beat vs. integer-frame time domains, and live graph hot-swaps."
 order: 2
 ---
 
-Oxitone is built to give **music composition the rigor of version-controlled software** without compromising **realtime audio determinism**.
+Oxitone splits music production into two layers: TypeScript handles declarative authoring and project state, while Rust handles graph compilation, DSP execution, and audio export. Keeping those concerns separate lets you manage songs like ordinary source code without letting JavaScript garbage collection or script rebuilds affect playback.
 
-## Two-Layer Architecture
+## Responsibilities by Layer
 
-| Layer | Implementation | Responsibilities |
+| Layer | Location | Responsibilities |
 | --- | --- | --- |
-| **Authoring & Control** | TypeScript (`packages/*`) | Declarative `Project`, patterns, synth/effect specs, automation, `oxitone.json` OXP resolution, versioned wire snapshots, and DAW source transactions |
-| **Realtime Audio Engine** | Rust (`crates/*`) | Graph compilation, sample-accurate scheduling, built-in & OXP/ABI v3 DSP, sample decoding, bus routing, CoreAudio I/O, offline WAV/MIDI export, and Wasm |
+| Authoring & Control | `packages/*` (TypeScript) | Build `Project`, patterns, synth/effect configurations, automation lanes, and versioned snapshots; resolve `oxitone.json` plugins and coordinate DAW source edits |
+| Realtime Engine | `crates/*` (Rust) | Graph compilation, sample-accurate scheduling, built-in and OXP/ABI v3 DSP, sample decoding, bus mixing, CoreAudio I/O, offline WAV/MIDI export, and Wasm builds |
 
-TypeScript and Rust communicate exclusively through **versioned canonical snapshots and commands** (`@oxitone/protocol`). Once compiled, playback runs independently of any JavaScript engine.
+The two layers communicate exclusively through versioned structures defined in `@oxitone/protocol`. Once a snapshot is compiled, playback runs independently of any JS runtime.
 
-## Realtime Audio Invariants
+## Realtime Callback Constraints
 
-Every Rust realtime audio block obeys four hard constraints:
+Every Rust audio block obeys four rules:
 
-- **Allocation-free**: Voice pools, delay lines, parameter smoothers, and scratch buffers are pre-allocated during graph compilation.
-- **Lock-free & non-blocking**: Control threads swap compiled graphs and deliver parameter events via lock-free rings and atomic handles—never mutexes or disk I/O.
-- **Zero JS / N-API**: Garbage collection, TypeScript rebuilds, or syntax errors in your editor never interrupt audio playback.
-- **Deterministic**: Given a fixed `seed`, sample rate, and `blockSize`, offline renders produce identical PCM samples across Node 24, Bun, Deno, and Wasm.
+- **No heap allocation**: Voice buffers, delay lines, parameter smoothers, and scratch buffers are allocated ahead of time during graph compilation.
+- **No locks or blocking I/O**: Control and audio threads communicate over lock-free rings and atomic graph swaps; callbacks never wait on mutexes or touch the filesystem.
+- **No JavaScript or N-API**: TypeScript rebuilds or GC pauses never interrupt live playback.
+- **Deterministic output**: With a fixed `seed`, sample rate, and `blockSize`, renders produce identical PCM samples across Node 24, Bun, Deno, and Wasm.
 
-## Time Domains: Beats vs. Integer Frames
+## Time Domains: Beats, Physical Units, and Integer Frames
 
-- **Musical arrangement uses beats**: Note starts, durations, clip positions, and automation lanes follow tempo maps (step, linear, exponential) and time-signature changes cleanly.
-- **DSP parameters use physical units**: Envelopes use seconds, filters use Hz, gain uses dB, and delays support both beat-synced and free millisecond timings.
-- **Engine scheduling uses integer frames**: The Rust compiler resolves musical events onto 64-bit sample frames with zero cumulative floating-point drift.
+- **Arrangement uses beats**: Note starts, durations, clip positions, and automation axes use beats so they naturally track step, linear, and exponential tempo changes as well as time-signature shifts.
+- **DSP controls use physical units**: Envelopes use seconds, filters use Hz, levels use dB, and delays support both beat-synced and millisecond values.
+- **Scheduling uses 64-bit integer frames**: During compilation, Rust resolves musical positions onto integer sample frames to prevent floating-point drift.
 
-## Live Hot-Swap Workflow
+## Live Graph Reload
 
 During `oxitone preview` and `oxitone daw` watch sessions:
 
-1. A worker evaluates your TypeScript entry into a detached immutable snapshot.
-2. Rust validates the snapshot, verifies required `.oxp` plugins and samples, and compiles the next audio graph off the audio thread.
-3. Invalid code or validation errors surface as diagnostics while keeping the last accepted graph playing cleanly.
-4. Valid graphs swap in atomically at block boundaries.
+1. A worker evaluates your TypeScript entry into a fresh immutable snapshot.
+2. Rust validates the snapshot, checks referenced `.oxp` plugins and samples, and compiles the next audio graph off the audio thread.
+3. Syntax or validation errors surface as diagnostics while the previous valid graph keeps playing.
+4. Valid graphs swap in cleanly at a block boundary.
 
-## Silent, Hardware-Free Verification
+## Hardware-Free Testing
 
-Oxitone's test suites never open system speakers or touch host audio devices:
+Automated test suites never open system speakers or alter the host's selected audio device:
 
-- Native transport tests run against `audioBackend: "simulated"`;
-- Browser suites require `AudioContext({ sinkId: { type: "none" } })` and fail if a silent sink is unavailable.
+- Native transport tests use `audioBackend: "simulated"`, exercising the Rust worker, ring buffer, and PCM callback without CoreAudio.
+- Browser suites require `AudioContext({ sinkId: { type: "none" } })` and fail if a silent no-device sink is unavailable.

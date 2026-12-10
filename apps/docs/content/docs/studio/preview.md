@@ -1,17 +1,17 @@
 ---
-title: "GPUI 原生预览与 DAW"
-description: "使用 oxitone preview 与 oxitone daw 启动 macOS 原生 GPUI 工作室，体验 DAW <=> Code 双向源码同步与 VS Code 联动。"
+title: "原生预览与 GPUI DAW"
+description: "使用 oxitone preview 与 oxitone daw 启动 macOS 原生应用，进行实时监听、源码双向编辑以及 VS Code 联动。"
 order: 2
 ---
 
-![Oxitone 原生 GPUI 工作室](/screenshots/preview-light.png)
+![Oxitone 原生 GPUI 预览界面](/screenshots/preview-light.png)
 
-Oxitone 内置基于 **GPUI** 与同一套 Rust 实时音频引擎打造的 macOS 原生桌面应用，提供两种模式：
+Oxitone 附带一个基于 GPUI 和同一套 Rust 音频引擎构建的 macOS 原生应用，通过 CLI 提供两种启动模式：
 
-- **`oxitone preview <entry>`**：只读实时监听模式。默认开启文件监听，修改并保存任意导入的 TypeScript 文件都会自动重新求值并在播放中热替换音频图；若出现语法或校验错误，则保留上一个有效的播放状态并展示诊断。
-- **`oxitone daw <entry>`**：可编辑的 **源码驱动 DAW 模式（`DAW <=> Code`）**。你在播放列表、钢琴卷帘、混音台、速度轨、自动化曲线与插件面板中的编辑都会通过 Document Service 实时同步到 TypeScript 草稿，点击 Save 后通过日志化原子写入持久化到源文件，且 Undo/Redo 共享同一份工程历史。
+- **`oxitone preview <entry>`**：只读预览模式。默认开启文件监听，保存任意本地导入的 TypeScript 文件后会自动重新求值并在播放中切换音频图；如果代码编译或校验失败，会展示错误诊断并保持上一次有效工程继续播放。
+- **`oxitone daw <entry>`**：可编辑的双向同步模式（`DAW <=> Code`）。播放列表、钢琴卷帘、混音台、速度轨、自动化曲线和插件面板上的编辑会经由 Document Service 实时同步到 TypeScript 草稿；点击 Save 时通过带恢复日志的原子写入保存源文件，且 Undo/Redo 共享同一份工程历史。
 
-## 构建并启动原生应用
+## 构建并启动
 
 在完成基础工作区构建后：
 
@@ -19,28 +19,28 @@ Oxitone 内置基于 **GPUI** 与同一套 Rust 实时音频引擎打造的 macO
 pnpm build:preview
 pnpm install:cli
 
-# 以只读预览打开离线示例
+# 以只读预览模式打开离线示例
 oxitone preview examples/offline/src/preview.ts
 
-# 以双向 DAW 模式打开 43 轨旗舰工程
+# 以双向 DAW 模式打开 43 轨示例工程
 pnpm example:horizon:prepare
 oxitone daw examples/after-the-horizon
 ```
 
-应用启动后默认处于停止状态；按下 `Space` 或点击 Play 开始监听。包含 `oxitone.json` 的目录会自动解析 `entry`、`sourceRoots`、`exclude` 以及项目级/全局 `.oxp` 插件依赖。
+应用打开时默认处于停止状态，按 `Space` 或点击 Play 开始监听。当传入的目录包含 `oxitone.json` 时，CLI 会自动解析其中的 `entry`、`sourceRoots`、`exclude` 以及项目级和全局 `.oxp` 插件依赖。
 
 ## 单文件工程构建（`oxitone build`）
 
-`oxitone build` 与 `oxitone preview` 使用 esbuild 将本地导入、JSON 与静态动态导入打包为单个带 SourceMap 的 ESM 文件：
+`oxitone build` 和 `oxitone preview` 使用 esbuild 将本地导入、JSON 和静态可解析的动态导入打包为单个附带 SourceMap 的 ESM 文件：
 
 ```sh
 oxitone build examples/after-the-horizon -o target/examples/after-the-horizon.mjs
 oxitone preview target/examples/after-the-horizon.mjs
 ```
 
-## VS Code 扩展联动
+## 与 VS Code 扩展联动
 
-仓库 `packages/editor-vscode` 提供了配套 VS Code 扩展，可将编辑器中的 TypeScript 标签页连接到正在运行的 DAW Document Service，共享未保存草稿、冲突审阅与日志化保存：
+`packages/editor-vscode` 提供的 VS Code 扩展可将代码编辑器标签页连接到同一个 Document Service 会话，实现未保存改动同步、冲突检查与共享保存：
 
 ```sh
 pnpm --filter oxitone-vscode package
@@ -48,7 +48,7 @@ pnpm --filter oxitone-vscode package
 # Oxitone: Open Project in DAW / Oxitone: Connect to DAW Session
 ```
 
-## 在 Bun 与 Deno 中驱动 DAW
+## 使用 Bun 或 Deno 启动 DAW
 
 ```sh
 bun run --bun packages/cli/dist/index.js daw examples/offline/src/preview.ts
@@ -56,4 +56,4 @@ deno run --node-modules-dir=manual --allow-read --allow-write --allow-env --allo
   packages/cli/dist/index.js daw examples/offline/src/preview.ts
 ```
 
-> 关于入口文件契约、编辑作用域限制、快捷键与故障排查的完整细节，请查阅英文同步文档 [Native Preview & GPUI DAW](/docs/en/studio/preview)。
+> 完整的入口文件契约、编辑作用域说明、快捷键列表与当前限制见英文同步文档 [Native Preview & GPUI DAW](/docs/en/studio/preview)。

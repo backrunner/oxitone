@@ -101,7 +101,7 @@ try {
 
   const missing = await page.goto(new URL('/not-a-real-oxitone-page/', base).href, { waitUntil: 'networkidle' });
   assert.equal(missing.status(), 404);
-  assert.match(await page.locator('h1').innerText(), /这一拍/);
+  assert.match(await page.locator('h1').innerText(), /找不到这个页面/);
   await noOverflow();
   check('404 recovery page renders cleanly');
 

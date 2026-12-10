@@ -1,21 +1,21 @@
 ---
 title: "Quick Start"
-description: "Set up your toolchain, build the Rust audio engine and TypeScript SDK, and render your first deterministic wavetable WAV."
+description: "Install prerequisites, build the Rust audio engine and TypeScript SDK, and render your first deterministic WAV file."
 order: 1
 ---
 
-Get Oxitone building from a fresh checkout, verify deterministic offline rendering without opening speakers, and compose your first wavetable phrase.
+This guide walks through building the workspace from source, running the offline example without opening speakers, and rendering a short wavetable phrase.
 
 ## Prerequisites
 
-On macOS 13+:
+On macOS 13+, install:
 
-- **Node.js 24+** (Bun 1.3.14+ and Deno 2.9.8+ are also supported)
-- **pnpm 12.3.4** (matching `packageManager` in root `package.json`)
-- **Rust stable** with `rustfmt` (plus `wasm32-unknown-unknown` if building WebAssembly)
-- **Xcode Command Line Tools**
+- Node.js 24+ (Bun 1.3.14+ and Deno 2.9.8+ are also supported)
+- pnpm 12.3.4 (matching `packageManager` in root `package.json`)
+- Rust stable with `rustfmt` (plus `wasm32-unknown-unknown` if building WebAssembly)
+- Xcode Command Line Tools
 
-## Build & Run the Offline Example
+## Clone and Build
 
 ```sh
 git clone https://github.com/backrunner/oxitone.git
@@ -26,11 +26,11 @@ pnpm build
 pnpm example
 ```
 
-`pnpm example` executes `examples/offline`: it synthesizes a wavetable phrase, exports SMF MIDI and a portable project, re-imports the rendered audio into a normalized sample cache, slices and replays it across a tempo ramp, and asserts byte-identical WAV output after save/reload. Artifacts are written under `target/examples/offline` with no audio hardware required.
+`pnpm example` runs `examples/offline`. It renders a wavetable phrase, exports SMF MIDI and a portable project, re-imports the rendered WAV into a normalized sample cache, replays its slices across a tempo ramp, and verifies that saving and reloading yields identical WAV bytes. Outputs go into `target/examples/offline`.
 
-## Author Your First Phrase
+## Render Your First Phrase
 
-Import everything from the unified `oxitone` entry point:
+Import authoring helpers from the unified `oxitone` package:
 
 ```ts
 import { Pattern, Project, effect, wavetable } from "oxitone";
@@ -66,11 +66,11 @@ project
 await project.renderWav({ path: "phrase.wav", tailSeconds: 0.5 });
 ```
 
-For live speaker playback, call `const session = await project.play()` and dispose the session when finished.
+To audition through an audio output device instead of rendering offline, call `const session = await project.play()` and call `await session.dispose()` when finished.
 
-## Running on Bun & Deno
+## Running with Bun and Deno
 
-The compiled SDK and native addon run across **Node.js 24+**, **Bun 1.3.14+**, and **Deno 2.9.8+** with bitwise identical WAV and MIDI output:
+The built SDK and native addon run under Node.js 24+, Bun 1.3.14+, and Deno 2.9.8+ with identical WAV and MIDI output:
 
 ```sh
 bun run --bun examples/offline/dist/index.js target/examples/bun
@@ -78,9 +78,9 @@ deno run --node-modules-dir=manual --allow-read --allow-write=target/examples/de
   examples/offline/dist/index.js target/examples/deno
 ```
 
-> Pure authoring works in Deno without `--allow-ffi`. FFI permission is required only for native graph compilation and export.
+Pure authoring in Deno does not require `--allow-ffi`; FFI permission is only needed when compiling graphs natively or exporting audio.
 
-## Launching the Native GPUI DAW
+## Launch the Native GPUI DAW
 
 ```sh
 pnpm build:preview
@@ -88,10 +88,10 @@ pnpm install:cli
 oxitone daw examples/offline/src/preview.ts
 ```
 
-The window opens stopped; press `Space` or click Play to audition. Edits to notes, clips, mixer strips, and plugin panels save cleanly back to your TypeScript source.
+The window opens stopped. Press `Space` or click Play to listen; saving after editing notes, clips, or mixer controls writes changes directly back to your TypeScript files.
 
-## Next Steps
+## Related Docs
 
-- Learn the engine invariants: [Architecture & Core Concepts](/docs/en/getting-started/concepts)
-- Run the 43-track melodic dubstep & dynamic plugin demos: [Flagship Examples](/docs/en/getting-started/examples)
-- Package standalone plugins: [OXP 1.0 & ABI v3](/docs/en/plugins/oxp)
+- Engine boundary and time domains: [Architecture & Concepts](/docs/en/getting-started/concepts)
+- Full productions and dynamic plugin demos: [Examples](/docs/en/getting-started/examples)
+- Standalone plugin distribution: [OXP 1.0 & ABI v3](/docs/en/plugins/oxp)

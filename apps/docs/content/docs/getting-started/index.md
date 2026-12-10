@@ -1,21 +1,21 @@
 ---
 title: "快速开始"
-description: "准备开发环境、构建原生引擎与 TypeScript SDK，并渲染你的第一段波表合成器 WAV 与离线示例。"
+description: "准备本地工具链，构建 Rust 引擎与 TypeScript SDK，并运行离线示例渲染第一段 WAV。"
 order: 1
 ---
 
-本指南带你从检出代码开始，构建 Rust 原生音频引擎与 TypeScript SDK，并在不打开扬声器的前提下渲染出第一段确定性 WAV 文件。
+本页介绍如何在本地构建 Oxitone 工作区、跑通离线示例，并用几行 TypeScript 渲染第一段音频。整个过程不需要打开系统扬声器。
 
-## 环境准备
+## 环境要求
 
-在 macOS 13+ 上安装以下工具：
+在 macOS 13+ 上安装：
 
-- **Node.js 24+**（或同时使用 Bun 1.3.14+ / Deno 2.9.8+）
-- **pnpm 12.3.4**（与仓库 `package.json` 中 `packageManager` 一致）
-- **Rust stable**（含 `rustfmt`；若构建 Wasm 还需 `wasm32-unknown-unknown` target）
-- **Xcode Command Line Tools**
+- Node.js 24+（可选同时安装 Bun 1.3.14+ 或 Deno 2.9.8+）
+- pnpm 12.3.4（与根 `package.json` 中的 `packageManager` 字段保持一致）
+- Rust stable 工具链及 `rustfmt`（如需编译浏览器版本，还需 `wasm32-unknown-unknown` target）
+- Xcode Command Line Tools
 
-## 检出与构建
+## 检出并构建工作区
 
 ```sh
 git clone https://github.com/backrunner/oxitone.git
@@ -26,11 +26,11 @@ pnpm build
 pnpm example
 ```
 
-`pnpm example` 会运行离线示例 `examples/offline`：创建一段合成器乐句、导出标准 MIDI 与便携工程，将渲染结果作为采样切片重新导入并通过变速斜坡回放，最后校验保存与重新加载生成的 WAV 字节完全一致。所有输出保存在 `target/examples/offline`，无需音频输出设备。
+最后的 `pnpm example` 会运行 `examples/offline`：生成一段波表合成器乐句，导出标准 MIDI 和便携工程文件，把渲染出来的音频重新作为采样切片导入并施加变速曲线回放，最后核对保存再加载后的 WAV 字节完全一致。输出文件位于 `target/examples/offline`。
 
-## 编写你的第一段作品
+## 渲染第一段合成器音频
 
-统一入口包为 `oxitone`（同时保留 `@oxitone/*` 子包）：
+普通编曲项目只需从统一入口 `oxitone` 导入所需模块（各 `@oxitone/*` 子包也保持可用）：
 
 ```ts
 import { Pattern, Project, effect, wavetable } from "oxitone";
@@ -66,11 +66,11 @@ project
 await project.renderWav({ path: "phrase.wav", tailSeconds: 0.5 });
 ```
 
-若需要实时监听设备回放，可调用 `const session = await project.play()`，并在结束后 `await session.dispose()`。
+如果需要直接通过音频设备实时回放，调用 `const session = await project.play()`，结束后再调用 `await session.dispose()` 释放会话。
 
 ## 在 Bun 与 Deno 中运行
 
-同一个构建产物可直接运行在 **Node.js 24+**、**Bun 1.3.14+** 与 **Deno 2.9.8+** 上，并产出逐字节一致的 WAV 与 MIDI：
+同一份构建产物可以直接在 Bun 和 Deno 下运行，并产出逐字节一致的 WAV 和 MIDI：
 
 ```sh
 bun run --bun examples/offline/dist/index.js target/examples/bun
@@ -78,9 +78,11 @@ deno run --node-modules-dir=manual --allow-read --allow-write=target/examples/de
   examples/offline/dist/index.js target/examples/deno
 ```
 
-> 纯声明式编曲在 Deno 下无需 `--allow-ffi`；仅在编译原生音频图与导出音频时需要 FFI 权限。
+在 Deno 下，如果只构造工程快照而不调用原生引擎，无需开启 `--allow-ffi`；只有编译音频图和导出音频时才需要 FFI 权限。
 
-## 启动原生 GPUI DAW
+## 打开 macOS 原生 DAW
+
+如果希望在图形界面中查看轨道、试听并双向编辑源码：
 
 ```sh
 pnpm build:preview
@@ -88,10 +90,10 @@ pnpm install:cli
 oxitone daw examples/offline/src/preview.ts
 ```
 
-界面默认以停止状态打开；按 `Space` 或点击 Play 开始监听，编辑任意音符或推子后保存即可直接写回 TypeScript 源文件。
+窗口默认以停止状态打开。按 `Space` 或点击 Play 开始播放；修改音符、片段或混音台参数后按保存，变更会直接写回对应的 TypeScript 文件。
 
-## 下一步
+## 相关文档
 
-- 深入理解音频图与时间模型：[架构与核心概念](/docs/getting-started/concepts)
-- 体验 43 轨大型编曲与动态插件示例：[旗舰示例项目](/docs/getting-started/examples)
-- 学习独立插件打包与分发：[OXP 1.0 打包与分发](/docs/plugins/oxp)
+- 了解双层架构与时间模型：[架构与核心概念](/docs/getting-started/concepts)
+- 运行大型编曲与动态插件示例：[示例项目](/docs/getting-started/examples)
+- 打包并加载独立插件：[OXP 1.0 打包与分发](/docs/plugins/oxp)

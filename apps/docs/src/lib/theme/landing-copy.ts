@@ -76,46 +76,46 @@ export function getLandingCopy(isEn: boolean): LandingCopy {
       heroLine1: 'Code your',
       heroLine2: 'sound',
       heroPeriod: '.',
-      heroIntro1: 'Declarative TypeScript authoring, backed by a deterministic Rust realtime audio engine.',
-      heroIntro2Prefix: 'Write music, package standalone ',
-      heroIntro2Suffix: ' plugins, and edit live in the native GPUI DAW.',
+      heroIntro1: 'Write notes, synths, samples, and automation in TypeScript. Rust compiles the graph and runs realtime playback, WAV export, and MIDI export.',
+      heroIntro2Prefix: 'Ship standalone ',
+      heroIntro2Suffix: ' plugins and edit live in the native macOS GPUI DAW.',
       readDocs: 'Read the docs',
-      exploreOxp: 'OXP 1.0 Standard',
+      exploreOxp: 'OXP 1.0 Plugins',
       copyLabel: 'Copy quickstart command',
       copiedLabel: 'Quickstart command copied',
       copyError: 'Select the command above and copy it manually.',
-      copyDone: 'Command copied. Paste it in your terminal to render the offline example.',
-      sceneAlt: 'Oxitone GPUI Studio showing transport controls, the Midnight Circuit arrangement playlist, piano roll, and channel mixer.',
-      sceneCaption: 'Midnight Circuit running inside Oxitone GPUI Studio',
-      ribbonTagline: 'ONE PERIOD. ONE ENGINE. ZERO JS IN THE AUDIO CALLBACK.',
-      featuresEyebrow: 'ENGINEERED FOR SOUND & CODE',
-      featuresTitle: 'Author in TypeScript, render in realtime Rust',
-      howItWorks: 'See the architecture',
-      storyEyebrow: 'DECLARATIVE SCORE. REALTIME DSP.',
-      storyTitle1: 'From a pattern',
+      copyDone: 'Copied. Run it in your terminal to build and render the offline example.',
+      sceneAlt: 'Oxitone native preview displaying transport controls, the Midnight Circuit playlist, piano roll, and mixer.',
+      sceneCaption: 'Midnight Circuit open in the native GPUI preview',
+      ribbonTagline: 'TYPESCRIPT AUTHORING · RUST REALTIME DSP · NO JS IN THE AUDIO CALLBACK',
+      featuresEyebrow: 'ARCHITECTURE',
+      featuresTitle: 'TypeScript describes the project. Rust runs the audio.',
+      howItWorks: 'Read architecture',
+      storyEyebrow: 'WORKFLOW',
+      storyTitle1: 'From a short pattern',
       storyTitle2: 'to a full mix.',
-      storyDesc1: 'Notes, wavetables, samples, sends, and automation live in clean TypeScript.',
-      storyDesc2: 'Rust compiles the graph, loads OXP plugins, and drives CoreAudio or WebAssembly with zero JS in the callback.',
-      storyCta: 'Render your first track',
-      storyMiniNote: 'Deterministic WAV & MIDI output across Node 24, Bun, Deno, and Wasm.',
-      examplesAria: 'Oxitone authoring examples',
-      toolsEyebrow: 'SOURCE-BACKED GPUI STUDIO',
+      storyDesc1: 'Keep arrangements, patches, bus routing, and automation in readable TypeScript files.',
+      storyDesc2: 'Rust compiles the graph, loads OXP plugins, and drives CoreAudio or WebAssembly without blocking the audio callback.',
+      storyCta: 'Render your first WAV',
+      storyMiniNote: 'Identical WAV and MIDI bytes across Node 24, Bun, Deno, and Wasm.',
+      examplesAria: 'Oxitone code examples',
+      toolsEyebrow: 'NATIVE DAW',
       toolsTitle1: 'Edit in the DAW,',
-      toolsTitle2: 'commit clean TypeScript.',
-      toolsDesc: 'Playlist, Piano Roll, Mixer, Automation, and declarative plugin panels stay synchronized with your TypeScript files through journaled Undo/Redo.',
-      toolsCta: 'Explore GPUI Studio',
-      readingEyebrow: 'CHOOSE YOUR ENTRY POINT',
-      readingTitle: 'Jump straight into the layer you need.',
-      closing1: 'Your tracks deserve version control, deterministic renders, and native speed.',
-      closing2: 'Start coding your sound today.',
-      closingCta: 'Open the quick start',
+      toolsTitle2: 'save clean TypeScript.',
+      toolsDesc: 'The macOS GPUI app reads your project directly. Changes in the playlist, piano roll, mixer, and plugin panels update your TypeScript draft and write back cleanly on Save.',
+      toolsCta: 'Native Preview & DAW guide',
+      readingEyebrow: 'DOCUMENTATION',
+      readingTitle: 'Pick where to start.',
+      closing1: 'Want to hear it locally?',
+      closing2: 'Clone the repo and run the offline example.',
+      closingCta: 'Open quick start',
       examples: [
         {
           label: 'TypeScript Score',
           file: 'song.ts',
-          title: 'Build synths, patterns, and deterministic WAV renders in minutes.',
+          title: 'Define a wavetable channel, add a pattern, and render a WAV file.',
           lines: [
-            '// song.ts — declarative score & wavetable synth',
+            '// song.ts',
             'import { Pattern, Project, wavetable } from "oxitone";',
             '',
             'const project = new Project({ seed: 42 });',
@@ -125,15 +125,15 @@ export function getLandingCopy(isEn: boolean): LandingCopy {
             '  .at({ bar: 1 });',
             'await project.renderWav({ path: "phrase.wav", tailSeconds: 0.2 });'
           ],
-          tag: 'REALTIME ENGINE',
-          readout: '48 kHz · 128 frames · Deterministic Rust DSP · Allocation-free callback'
+          tag: 'ENGINE',
+          readout: '48 kHz · 128 frames · Deterministic Rust DSP · No JS in audio callback'
         },
         {
           label: 'OXP 1.0 Plugins',
           file: 'oxitone.json',
-          title: 'Package and resolve standalone ABI v3 instruments and effects like npm.',
+          title: 'Declare project-local or global .oxp plugins and generate TypeScript types.',
           lines: [
-            '// oxitone.json — project-local & global OXP resolution',
+            '// oxitone.json',
             '{',
             '  "entry": "src/song.ts",',
             '  "plugins": {',
@@ -141,17 +141,17 @@ export function getLandingCopy(isEn: boolean): LandingCopy {
             '    "searchPaths": ["./plugins", "@global"]',
             '  }',
             '}',
-            '// CLI: oxitone oxp pack --format solid -o dist/acme.gain.oxp && oxitone oxp typegen'
+            '// oxitone oxp pack --format solid -o dist/acme.gain.oxp && oxitone oxp typegen'
           ],
           tag: 'OXP 1.0 / ABI V3',
-          readout: 'Solid OXP1 or *.oxp/ bundle · Cross-arch targets · SHA-256 verified'
+          readout: 'Single-file OXP1 or *.oxp/ bundle · Multi-arch binaries · SHA-256 verified'
         },
         {
           label: 'DAW <=> Code',
           file: 'mix.ts',
-          title: 'Automate effects in TypeScript and sculpt interactively in GPUI.',
+          title: 'Write effects and automation in code, then tweak interactively in GPUI.',
           lines: [
-            '// mix.ts — live watch & bidirectional source sync',
+            '// mix.ts',
             'import { Project, effect, createAutomationNamespace } from "oxitone";',
             '',
             'const project = new Project().setTempo(140);',
@@ -161,97 +161,97 @@ export function getLandingCopy(isEn: boolean): LandingCopy {
             '});',
             'bus.automate("insert.0.parameter.cutoffHz", createAutomationNamespace().sine({ periodBeats: 1 }));'
           ],
-          tag: 'GPUI STUDIO',
-          readout: 'oxitone daw mix.ts · Live hot-swap · Journaled Undo/Redo · VS Code sync'
+          tag: 'NATIVE DAW',
+          readout: 'oxitone daw mix.ts · Live reload · Shared Undo/Redo · VS Code sync'
         }
       ],
       features: [
         {
           icon: Cpu,
           number: '01',
-          title: 'Zero-JS Realtime Engine',
-          text: 'TypeScript constructs versioned snapshots; Rust owns graph compilation, scheduling, CoreAudio I/O, offline WAV, and MIDI with lock-free realtime blocks.',
+          title: 'Realtime Rust Engine',
+          text: 'TypeScript builds versioned project snapshots; Rust handles graph compilation, CoreAudio I/O, WAV rendering, and MIDI export with allocation-free audio blocks.',
           href: '/docs/getting-started/concepts',
-          label: 'Explore architecture',
+          label: 'Architecture guide',
           tone: 'mint'
         },
         {
           icon: Package,
           number: '02',
-          title: 'OXP 1.0 & Unified ABI v3',
-          text: 'All 52 built-ins and third-party Rust/C plugins share one ABI v3 contract. Ship single-file OXP1 archives or bundles with cross-arch binaries and typegen.',
+          title: 'OXP 1.0 & Plugin ABI v3',
+          text: 'All 52 built-ins and third-party Rust or C plugins implement the same ABI v3 contract. Package plugins as single-file OXP1 archives or directory bundles.',
           href: '/docs/plugins/oxp',
-          label: 'Read OXP 1.0 guide',
+          label: 'OXP 1.0 guide',
           tone: 'slate'
         },
         {
           icon: Layers,
           number: '03',
-          title: 'Native GPUI DAW & Wasm',
-          text: 'Edit notes, automation, and plugin panels in the native macOS GPUI Studio—or compile the exact same Rust DSP to WebAssembly for browsers.',
+          title: 'GPUI DAW & WebAssembly',
+          text: 'Edit arrangements, mixer channels, and plugin panels in the native macOS app, or run the same Rust DSP engine in browsers through @oxitone/web.',
           href: '/docs/studio/preview',
-          label: 'Open Studio & Web docs',
+          label: 'DAW & Web docs',
           tone: 'warm'
         }
       ],
       tools: [
-        ['Arrangement & Piano Roll', 'Beats-exact clip editing · Velocity & pitch lanes · Live hot-swap'],
-        ['Mixer, Sends & Sidechain', 'Pre/post-fader buses · 40 built-in stereo effects · Live audio scopes'],
-        ['Declarative Plugin UI', 'Native panels for built-ins, .oxp ui/panel.json, and VST3 capture'],
-        ['Document Service & VS Code', 'Bidirectional DAW <=> Code edits · Conflict review · Journaled Save']
+        ['Playlist & Piano Roll', 'Beat-accurate clip placement · Velocity and pitch lanes · Live reload'],
+        ['Mixer, Sends & Sidechain', 'Pre/post-fader bus sends · 40 built-in stereo effects · Output scopes'],
+        ['Plugin Panels', 'Declarative GPUI panels for built-ins, .oxp ui/panel.json, and VST3 capture'],
+        ['Source Sync & VS Code', 'Bidirectional DAW <=> Code editing · Conflict review · Atomic save']
       ],
       paths: [
-        { icon: BookOpen, title: 'New to Oxitone?', text: 'Build from checkout and render your first wavetable phrase.', href: '/docs/getting-started', label: 'Quick start' },
-        { icon: AudioWaveform, title: 'Building plugins?', text: 'ABI v3 C/Rust SDK, OXP 1.0 packaging, and declarative UI.', href: '/docs/plugins', label: 'Plugins & OXP' },
-        { icon: Braces, title: 'Looking up an API?', text: 'Core SDK, 40 effects, CLI commands, and migration notes.', href: '/docs/reference', label: 'Reference' }
+        { icon: BookOpen, title: 'Quick Start', text: 'Build the workspace and render your first wavetable phrase.', href: '/docs/getting-started', label: 'Get started' },
+        { icon: AudioWaveform, title: 'Plugins & OXP', text: 'ABI v3 SDK, .oxp packaging, oxitone.json resolution, and panel UI.', href: '/docs/plugins', label: 'Plugin docs' },
+        { icon: Braces, title: 'Reference', text: 'Core TypeScript API, 40 built-in effects, CLI commands, and migrations.', href: '/docs/reference', label: 'Browse reference' }
       ]
     };
   }
 
   return {
     heroLine1: '用代码，',
-    heroLine2: '编织声音',
+    heroLine2: '创作声音',
     heroPeriod: '。',
-    heroIntro1: '声明式 TypeScript 音乐编曲 SDK，搭配确定性 Rust 实时音频引擎。',
-    heroIntro2Prefix: '自由编写乐句、打包独立 ',
-    heroIntro2Suffix: ' 插件，并在原生 GPUI DAW 中双向实时编辑。',
+    heroIntro1: '用 TypeScript 描述音符、合成器、采样与自动化，由 Rust 实时音频引擎负责编译、回放以及 WAV 和 MIDI 导出。',
+    heroIntro2Prefix: '支持独立打包 ',
+    heroIntro2Suffix: ' 插件，也可在 macOS 原生 GPUI DAW 中直接编辑源码。',
     readDocs: '阅读文档',
-    exploreOxp: 'OXP 1.0 标准',
+    exploreOxp: 'OXP 1.0 插件',
     copyLabel: '复制快速开始命令',
     copiedLabel: '已复制快速开始命令',
     copyError: '请选中上方命令手动复制。',
-    copyDone: '命令已复制，在终端运行即可构建并渲染离线示例。',
-    sceneAlt: 'Oxitone 原生 GPUI 工作室界面，展示走带控制、Midnight Circuit 编曲轨道、钢琴卷帘与混音台。',
-    sceneCaption: 'Midnight Circuit 运行于 Oxitone GPUI 原生工作室',
-    ribbonTagline: '一个周期，一枚 O · 音频回调零 JAVASCRIPT。',
-    featuresEyebrow: 'FOR SOUND DESIGNERS & ENGINEERS',
-    featuresTitle: 'TypeScript 声明编曲，Rust 实时渲染',
-    howItWorks: '了解架构设计',
-    storyEyebrow: 'DECLARATIVE SCORE. REALTIME DSP.',
-    storyTitle1: '从一段乐句，',
+    copyDone: '已复制，在终端运行即可构建并渲染离线示例。',
+    sceneAlt: 'Oxitone 原生预览界面，展示走带控制、Midnight Circuit 编曲轨道、钢琴卷帘与混音台。',
+    sceneCaption: 'Midnight Circuit 运行于 Oxitone 原生 GPUI 界面',
+    ribbonTagline: 'TYPESCRIPT 编曲 · RUST 实时音频引擎 · 音频回调零 JAVASCRIPT',
+    featuresEyebrow: '核心架构',
+    featuresTitle: 'TypeScript 负责编曲描述，Rust 负责实时音频',
+    howItWorks: '查看架构说明',
+    storyEyebrow: '工作流',
+    storyTitle1: '从几行乐句，',
     storyTitle2: '到完整混音工程。',
-    storyDesc1: '音符、波表合成器、采样、总线发送与自动化曲线都保持清晰可读的 TypeScript。',
-    storyDesc2: 'Rust 负责编译音频图、加载 OXP 插件，并驱动 CoreAudio 或 WebAssembly 无阻塞输出。',
-    storyCta: '渲染第一段音频',
-    storyMiniNote: '在 Node 24、Bun、Deno 与浏览器 Wasm 间保持确定性 WAV 与 MIDI 输出。',
+    storyDesc1: '轨道编排、合成器音色、总线路由和自动化曲线都保存在清晰的 TypeScript 文件里。',
+    storyDesc2: 'Rust 引擎负责编译音频图、加载 OXP 插件，并驱动 CoreAudio 或 WebAssembly 无阻塞输出。',
+    storyCta: '渲染第一段 WAV',
+    storyMiniNote: '在 Node 24、Bun、Deno 和浏览器 Wasm 下输出逐字节一致的 WAV 与 MIDI。',
     examplesAria: 'Oxitone 代码示例',
-    toolsEyebrow: 'SOURCE-BACKED GPUI STUDIO',
-    toolsTitle1: '在 DAW 中推拉微调，',
-    toolsTitle2: '直接落盘为干净源码。',
-    toolsDesc: '编曲播放列表、钢琴卷帘、混音台、自动化曲线与声明式插件面板与你的 TypeScript 工程双向同步，共享日志化撤销与重做。',
-    toolsCta: '探索 GPUI 工作室',
-    readingEyebrow: 'FIND YOUR NEXT CHAPTER',
-    readingTitle: '从你关心的层次，开始阅读。',
-    closing1: '你的音乐工程值得版本控制、位级复现与原生实时性能。',
-    closing2: '现在就开始 Code your sound。',
-    closingCta: '打开快速开始指南',
+    toolsEyebrow: '原生 DAW',
+    toolsTitle1: '在界面里编辑，',
+    toolsTitle2: '保存就是 TypeScript 源码。',
+    toolsDesc: 'macOS 原生 GPUI 应用直接读写你的工程代码。在播放列表、钢琴卷帘、混音台或插件面板中的改动会实时同步到源码草稿，保存时自动写回文件。',
+    toolsCta: '查看原生 DAW 指南',
+    readingEyebrow: '文档入口',
+    readingTitle: '按你的需要直接开始。',
+    closing1: '想在本地试听一下效果？',
+    closing2: '检出仓库，运行离线示例即可生成第一段音频。',
+    closingCta: '打开快速开始',
     examples: [
       {
         label: 'TypeScript 编曲',
         file: 'song.ts',
-        title: '几行声明式代码构建波表合成器、乐句与确定性 WAV 渲染。',
+        title: '创建波表合成器通道、写入乐句，并离线渲染 WAV 文件。',
         lines: [
-          '// song.ts — 声明式乐句与波表合成器',
+          '// song.ts',
           'import { Pattern, Project, wavetable } from "oxitone";',
           '',
           'const project = new Project({ seed: 42 });',
@@ -261,15 +261,15 @@ export function getLandingCopy(isEn: boolean): LandingCopy {
           '  .at({ bar: 1 });',
           'await project.renderWav({ path: "phrase.wav", tailSeconds: 0.2 });'
         ],
-        tag: '实时音频引擎',
-        readout: '48 kHz · 128 帧 · 确定性 Rust DSP · 音频回调零分配 / 零 JS'
+        tag: '音频引擎',
+        readout: '48 kHz · 128 帧 · 确定性 Rust DSP · 回调线程无内存分配 / 无 JS'
       },
       {
         label: 'OXP 1.0 插件',
         file: 'oxitone.json',
-        title: '像管理 npm 包一样打包、校验并解析项目内与全局 .oxp 插件。',
+        title: '在 oxitone.json 中声明项目内或全局 .oxp 插件，并生成 TypeScript 类型定义。',
         lines: [
-          '// oxitone.json — 项目级与全局 OXP 插件解析',
+          '// oxitone.json',
           '{',
           '  "entry": "src/song.ts",',
           '  "plugins": {',
@@ -277,17 +277,17 @@ export function getLandingCopy(isEn: boolean): LandingCopy {
           '    "searchPaths": ["./plugins", "@global"]',
           '  }',
           '}',
-          '// CLI: oxitone oxp pack --format solid -o dist/acme.gain.oxp && oxitone oxp typegen'
+          '// oxitone oxp pack --format solid -o dist/acme.gain.oxp && oxitone oxp typegen'
         ],
         tag: 'OXP 1.0 / ABI V3',
-        readout: '固实 OXP1 或 *.oxp/ 目录包 · 跨架构分发 · SHA-256 完整性校验'
+        readout: '单文件 OXP1 或 *.oxp/ 目录包 · 多架构二进制 · SHA-256 校验'
       },
       {
         label: 'DAW 双向同步',
         file: 'mix.ts',
-        title: '在代码里编写自动化与效果链，在 GPUI 原生界面中实时塑形。',
+        title: '在代码里配置效果链和自动化，在 GPUI 原生界面中实时监听和微调。',
         lines: [
-          '// mix.ts — 热更新监听与 DAW <=> Code 双向同步',
+          '// mix.ts',
           'import { Project, effect, createAutomationNamespace } from "oxitone";',
           '',
           'const project = new Project().setTempo(140);',
@@ -297,49 +297,49 @@ export function getLandingCopy(isEn: boolean): LandingCopy {
           '});',
           'bus.automate("insert.0.parameter.cutoffHz", createAutomationNamespace().sine({ periodBeats: 1 }));'
         ],
-        tag: 'GPUI 工作室',
-        readout: 'oxitone daw mix.ts · 播放中无中断热替换 · 共享撤销栈 · VS Code 联动'
+        tag: '原生 DAW',
+        readout: 'oxitone daw mix.ts · 播放时热更新 · 共享撤销历史 · VS Code 联动'
       }
     ],
     features: [
       {
         icon: Cpu,
         number: '01',
-        title: '零 JS 实时音频引擎',
-        text: 'TypeScript 构造版本化项目快照，Rust 独占音频图编译、调度、CoreAudio I/O、离线 WAV 与 MIDI 导出，回调线程无锁无分配。',
+        title: 'Rust 实时音频引擎',
+        text: 'TypeScript 只负责生成结构化项目快照，Rust 接管音频图编译、CoreAudio 回放、WAV 渲染与 MIDI 导出，回调线程无锁、无堆分配。',
         href: '/docs/getting-started/concepts',
-        label: '了解引擎架构',
+        label: '阅读架构说明',
         tone: 'mint'
       },
       {
         icon: Package,
         number: '02',
         title: 'OXP 1.0 与统一 ABI v3',
-        text: '52 款内置与第三方 Rust/C 插件全部基于统一 ABI v3；支持单文件 OXP1 与目录包格式、跨架构分发与自动 TypeScript 类型生成。',
+        text: '全部 52 款内置插件与第三方 Rust/C 插件共用同一套 ABI v3 接口，可打包为单文件 OXP1 或目录包跨架构分发。',
         href: '/docs/plugins/oxp',
-        label: '阅读 OXP 1.0 指南',
+        label: '阅读 OXP 1.0 文档',
         tone: 'slate'
       },
       {
         icon: Sliders,
         number: '03',
-        title: 'GPUI 原生 DAW 与 Wasm',
-        text: '在原生 macOS GPUI 工作室中直观编辑钢琴卷帘、混音台与插件面板；同一套 Rust DSP 也可编译至 WebAssembly 在浏览器运行。',
+        title: '原生 GPUI DAW 与 Wasm',
+        text: '在 macOS 原生应用里直接编辑轨道、混音台和插件面板，也可以把同一套 Rust DSP 编译成 WebAssembly 在浏览器中运行。',
         href: '/docs/studio/preview',
-        label: '探索工作室与 Web',
+        label: '查看 DAW 与 Web 文档',
         tone: 'warm'
       }
     ],
     tools: [
-      ['编曲轨道与钢琴卷帘', '精确到拍的片段编排 · 力度与音高编辑 · 播放中热更新'],
-      ['混音台、发送与侧链', '推子前/后总线发送 · 40 款立体声效果器 · 实时波形示波器'],
-      ['声明式插件面板', '内置面板、.oxp 内嵌 ui/panel.json 与 VST3 状态捕获'],
-      ['Document Service 与 VS Code', 'DAW <=> Code 双向同步 · 冲突审阅 · 日志化原子保存']
+      ['播放列表与钢琴卷帘', '按拍精确编辑片段 · 力度与音高调整 · 保存即时热更新'],
+      ['混音台、发送与侧链', '推子前/后总线发送 · 40 款内置立体声效果器 · 实时输出示波器'],
+      ['声明式插件面板', '内置面板、.oxp 内嵌 ui/panel.json 与 VST3 参数捕获'],
+      ['源码同步与 VS Code 扩展', 'DAW <=> Code 双向编辑 · 变更冲突检查 · 带恢复日志的原子保存']
     ],
     paths: [
-      { icon: BookOpen, title: '初次接触 Oxitone？', text: '从拉取源码构建到渲染第一段波表合成器音频。', href: '/docs/getting-started', label: '快速开始' },
-      { icon: AudioWaveform, title: '开发或打包插件？', text: '统一 ABI v3 SDK、OXP 1.0 打包分发与声明式面板。', href: '/docs/plugins', label: '插件与 OXP' },
-      { icon: Braces, title: '查阅完整接口？', text: '核心 SDK、40 款效果器目录、CLI 命令与迁移说明。', href: '/docs/reference', label: '参考手册' }
+      { icon: BookOpen, title: '快速开始', text: '准备环境、构建工作区并渲染第一段波表合成器音频。', href: '/docs/getting-started', label: '开始上手' },
+      { icon: AudioWaveform, title: '插件与 OXP', text: 'ABI v3 接口、.oxp 打包分发、oxitone.json 解析与面板 UI。', href: '/docs/plugins', label: '阅读插件文档' },
+      { icon: Braces, title: '参考手册', text: '核心 SDK 接口、40 款效果器列表、CLI 命令与迁移说明。', href: '/docs/reference', label: '查阅参考' }
     ]
   };
 }

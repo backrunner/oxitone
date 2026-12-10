@@ -1,8 +1,8 @@
 ---
-title: "Oxitone — 用代码，编织声音"
+title: "Oxitone — 用代码创作声音"
 seoTitle: "Oxitone — TypeScript 音乐编曲 SDK 与 Rust 实时音频引擎"
-description: "声明式 TypeScript 音乐编曲 SDK 与确定性 Rust 实时音频引擎。支持 OXP 1.0 插件标准、GPUI 原生双向 DAW 与 WebAssembly 浏览器运行。"
+description: "用 TypeScript 编写音乐工程，由 Rust 实时音频引擎执行编译、回放与导出。支持 OXP 1.0 插件、macOS 原生 DAW 与 WebAssembly。"
 order: 1
 ---
 
-Code your sound. 打开 [声音工程手册](/docs)，或阅读 [OXP 1.0 插件标准](/docs/plugins/oxp)。
+用 TypeScript 写音乐工程，由 Rust 实时音频引擎执行。打开 [Oxitone 文档](/docs)，或阅读 [OXP 1.0 插件文档](/docs/plugins/oxp)。

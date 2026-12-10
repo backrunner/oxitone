@@ -1,18 +1,18 @@
 ---
-title: "Studio & Runtimes"
-description: "Run the exact same Oxitone TypeScript project in the native macOS GPUI Studio DAW or inside browsers via WebAssembly."
+title: "Native DAW & Runtimes"
+description: "Run the same Oxitone TypeScript project in the macOS GPUI DAW, inside browsers via WebAssembly, or headlessly from the CLI."
 order: 1
 ---
 
-One declarative Oxitone project targets multiple execution and authoring surfaces without rewriting your score:
+One Oxitone TypeScript project runs across desktop, browser, and headless CLI environments without rewriting your arrangement:
 
-| Surface | Stack | Best for |
+| Target | Stack | Use case |
 | --- | --- | --- |
-| **[Native Preview & GPUI DAW](/docs/en/studio/preview)** | Rust + GPUI + CoreAudio + Document Service | Native macOS playlist, piano roll, mixer, plugin panels, scopes, and bidirectional `DAW <=> Code` editing |
-| **[Wasm & Web Audio](/docs/en/studio/web)** | `wasm32-unknown-unknown` + Worker + SharedArrayBuffer + AudioWorklet | Browser playback, live waveform scopes, hot-reload demos, and in-memory WAV/MIDI export |
-| **CLI & Headless Runtimes** | Node 24+ / Bun 1.3.14+ / Deno 2.9.8+ | Deterministic master/stem rendering, single-file ESM project builds, and CI regression suites |
+| **[Native Preview & GPUI DAW](/docs/en/studio/preview)** | Rust + GPUI + CoreAudio + Document Service | macOS playlist, piano roll, mixer, plugin panels, scopes, and bidirectional `DAW <=> Code` editing |
+| **[Wasm & Web Audio](/docs/en/studio/web)** | `wasm32-unknown-unknown` + Worker + SharedArrayBuffer + AudioWorklet | Browser playback, live output scope, source watch, and in-memory WAV/MIDI export |
+| **CLI & Headless Runtimes** | Node 24+ / Bun 1.3.14+ / Deno 2.9.8+ | Deterministic master and stem renders, single-file ESM builds, and CI checks |
 
-## Continue Reading
+## Guides in This Section
 
-- Launch the native studio: [Native Preview & GPUI DAW](/docs/en/studio/preview)
-- Embed in browsers and Wasm hosts: [Wasm & Web Audio](/docs/en/studio/web)
+- [Native Preview & GPUI DAW](/docs/en/studio/preview)
+- [Wasm & Web Audio](/docs/en/studio/web)

@@ -113,7 +113,7 @@ for (const entry of sources) {
     if (!data.title || !data.description) {
       throw new Error(`Missing title or description frontmatter in ${entry.source}`);
     }
-    const imageAlt = `${data.title} · Oxitone ${english ? 'Audio handbook' : '声音工程手册'}`;
+    const imageAlt = `${data.title} · Oxitone ${english ? 'Docs' : '文档'}`;
     body = body.replace(
       /^---\n/,
       `---\nimage: /brand/overview.png\nimageWidth: 1440\nimageHeight: 1024\nimageType: image/png\nimageAlt: ${JSON.stringify(imageAlt)}\n`
