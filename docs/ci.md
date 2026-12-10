@@ -25,7 +25,7 @@ examples (including the dynamic drum/effect chain) and focused Slicer, insert,
 dynamic-effect, drum DSP and preview-telemetry benchmarks. Preview tests use a real
 Unix socket and simulated sink to check watch, transport, rejection and recovery.
 No native build output is reused from
-the developer checkout. Failures stop the job; the 90-minute bound covers a
+the developer checkout. Failures stop the job; the 120-minute bound covers a
 cold cache plus the Intel leg. The existing opt-in GPUI layout
 benchmark is ignored by the normal Rust test run; functional tests are not skipped.
 
