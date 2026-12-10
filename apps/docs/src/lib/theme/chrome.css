@@ -104,13 +104,40 @@
 }
 
 .oxi-nav-tools .sd-search-trigger {
-  min-width: 145px;
+  min-width: 176px;
   height: 36px;
-  border: 1px solid color-mix(in srgb, var(--oxi-line) 70%, transparent);
-  background: color-mix(in srgb, var(--oxi-paper) 82%, transparent);
+  padding: 0 10px 0 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  border: 1px solid color-mix(in srgb, var(--oxi-line) 85%, transparent);
+  background: color-mix(in srgb, var(--oxi-paper) 92%, transparent);
   border-radius: 10px;
   font-size: 12px;
-  box-shadow: none;
+  color: var(--oxi-muted);
+  box-shadow: inset 0 1px 2px #11121506;
+  cursor: text;
+}
+
+.oxi-nav-tools .sd-search-trigger::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  background: currentColor;
+  opacity: 0.72;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7.5'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.oxi-nav-tools .sd-search-trigger > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.oxi-nav-tools .sd-search-trigger kbd {
+  margin-left: auto;
 }
 
 .oxi-nav-tools .sd-theme-toggle {
@@ -433,25 +460,30 @@
   }
   .oxi-nav {
     padding: 0 12px;
-    gap: 8px;
+    gap: 10px;
   }
   .oxi-brand {
-    font-size: 20px;
-    gap: 7px;
+    font-size: 19px;
+    gap: 6px;
+    flex-shrink: 0;
   }
   .oxi-brand-mark {
-    width: 26px;
-    height: 26px;
+    width: 24px;
+    height: 24px;
   }
   .oxi-nav-tools {
-    gap: 3px;
+    flex: 1;
+    min-width: 0;
+    justify-content: flex-end;
+    gap: 4px;
   }
   .oxi-nav-tools .sd-scope-trigger {
-    width: 36px;
-    min-width: 36px;
-    height: 36px;
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
     padding: 4px;
     justify-content: center;
+    flex-shrink: 0;
   }
   .oxi-nav-tools .sd-scope-trigger::after,
   .oxi-nav-tools .sd-scope-label-full {
@@ -462,12 +494,20 @@
     font-size: 10px;
   }
   .oxi-nav-tools .sd-search-trigger {
-    min-width: 40px;
-    width: 40px;
-    height: 36px;
-    padding: 6px;
+    flex: 1 1 auto;
+    min-width: 96px;
+    max-width: 240px;
+    width: auto;
+    height: 34px;
+    padding: 0 10px;
+    gap: 6px;
   }
-  .oxi-nav-tools .sd-search-trigger-label,
+  .oxi-nav-tools .sd-theme-toggle,
+  .oxi-nav-tools .oxi-menu-toggle {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+  }
   .oxi-nav-tools .sd-search-trigger kbd,
   .nav-divider,
   .github-link {
@@ -535,16 +575,29 @@
 @media (max-width: 360px) {
   .oxi-nav {
     padding: 0 9px;
+    gap: 6px;
   }
   .oxi-brand {
-    font-size: 18px;
+    font-size: 16.5px;
     gap: 5px;
   }
   .oxi-brand-mark {
-    width: 24px;
-    height: 24px;
+    width: 22px;
+    height: 22px;
   }
   .oxi-nav-tools {
-    gap: 1px;
+    gap: 2px;
+  }
+  .oxi-nav-tools .sd-search-trigger {
+    min-width: 72px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+  .oxi-nav-tools .sd-scope-trigger,
+  .oxi-nav-tools .sd-theme-toggle,
+  .oxi-nav-tools .oxi-menu-toggle {
+    width: 30px;
+    min-width: 30px;
+    height: 32px;
   }
 }

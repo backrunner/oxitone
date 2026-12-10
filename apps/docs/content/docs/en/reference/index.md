@@ -24,9 +24,9 @@ This section summarizes Oxitone's TypeScript packages and Rust crates, along wit
 ## Key Rust Crates
 
 - **`crates/oxitone`**: Pure-Rust engine host crate for native Rust applications.
-- **`crates/plugin` (`oxitone-plugin`)**: Zero-dependency Plugin ABI v3 SDK for third-party and built-in DSP plugins.
+- **`crates/plugin` (`oxitone-plugin`)**: Zero-dependency Plugin ABI 1.0 SDK for third-party and built-in DSP plugins.
 - **`crates/oxp` (`oxitone-oxp`)**: Native `OXP1` solid archive and `*.oxp/` directory bundle packager and verifier.
-- **`crates/oxp-builtin`**: Standalone ABI v3 `.oxp` wrapper compiling each of the 52 built-ins individually.
+- **`crates/oxp-builtin`**: Standalone ABI 1.0 `.oxp` wrapper compiling each of the 52 built-ins individually.
 - **`crates/engine` / `crates/dsp` / `crates/graph` / `crates/render`**: Realtime graph compilation, synthesis, effects DSP, mixing, and offline rendering.
 
 ## In This Section

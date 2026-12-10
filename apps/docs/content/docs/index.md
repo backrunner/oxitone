@@ -15,7 +15,7 @@ Oxitone 是一套用 TypeScript 写音乐工程、由 Rust 实时音频引擎执
 | 搭建环境，运行离线示例并渲染第一段 WAV | [快速开始](/docs/getting-started) |
 | 理解 TypeScript 与 Rust 的职责划分、时间模型与热更新机制 | [架构与核心概念](/docs/getting-started/concepts) |
 | 运行 *After the Horizon*、*Midnight Circuit* 等完整示例工程 | [示例项目](/docs/getting-started/examples) |
-| 了解统一 Plugin ABI v3 以及 `loadBuiltins` 解耦运行方式 | [插件架构](/docs/plugins) |
+| 了解统一 Plugin ABI 1.0 以及 `loadBuiltins` 解耦运行方式 | [插件架构](/docs/plugins) |
 | 打包、校验并分发独立的 `.oxp` 插件，配置 `oxitone.json` | [OXP 1.0 打包与分发](/docs/plugins/oxp) |
 | 使用插件面板交互编辑，或编写声明式 `ui/panel.json` | [插件面板与声明式 UI](/docs/plugins/plugin-ui) |
 | 启动 macOS 原生 GPUI 预览与双向同步 DAW | [原生预览与 DAW](/docs/studio/preview) |
@@ -26,7 +26,7 @@ Oxitone 是一套用 TypeScript 写音乐工程、由 Rust 实时音频引擎执
 
 **编曲描述与音频执行分离。** TypeScript 只负责构造工程对象并输出版本化的项目快照，不直接参与采样级 DSP 计算。Rust 引擎接管音频图编译、声音合成、样本解码、混音和设备 I/O；实时回调线程保证不分配内存、不加锁、不阻塞，也不调用 N-API。
 
-**内置与第三方共用一套插件标准。** 全部 52 款内置插件（7 款音源、40 款立体声效果器、5 款分析可视化器）和第三方 Rust/C 插件都实现同一套 Plugin ABI v3 接口。每个插件都可以按 OXP 1.0 标准单独打包为单文件（`OXP1`）或目录包（`*.oxp/`），并通过 `oxitone.json` 在项目内或全局解析加载。
+**内置与第三方共用一套插件标准。** 全部 52 款内置插件（7 款音源、40 款立体声效果器、5 款分析可视化器）和第三方 Rust/C 插件都实现同一套 Plugin ABI 1.0 接口。每个插件都可以按 OXP 1.0 标准单独打包为单文件（`OXP1`）或目录包（`*.oxp/`），并通过 `oxitone.json` 在项目内或全局解析加载。
 
 **界面编辑直接同步到 TypeScript 源码。** 在 macOS 上，运行 `oxitone daw` 可以打开基于 GPUI 的原生 DAW。你在播放列表、钢琴卷帘、混音台或插件面板中所做的修改，会通过 Document Service 实时同步到 TypeScript 草稿；保存时原子写回源文件，并与代码编辑共享撤销和重做历史。
 

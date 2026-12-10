@@ -34,13 +34,13 @@ function add(source, destination, title, description, options = {}) {
 // Sync canonical English repository documentation directly into /docs/en/*
 // so the docs site never drifts from the repository source of truth.
 const syncedEnglishDocs = [
-  ['docs/oxp.md', 'docs/en/plugins/oxp.md', 'OXP 1.0 & Plugin ABI v3', 'Standalone single-plugin packaging (OXP1 solid & directory bundle), cross-arch targets, oxitone.json resolution, and ABI v3 SDKs.', 2],
+  ['docs/oxp.md', 'docs/en/plugins/oxp.md', 'OXP 1.0 & Plugin ABI 1.0', 'Standalone single-plugin packaging (OXP1 solid & directory bundle), cross-arch targets, oxitone.json resolution, and ABI 1.0 SDKs.', 2],
   ['docs/plugin-ui.md', 'docs/en/plugins/plugin-ui.md', 'Instrument & Effect Windows', 'Native GPUI instrument/effect panels, interactive parameter graphs, declarative ui/panel.json manifests, and VST3 state capture.', 3],
   ['docs/preview.md', 'docs/en/studio/preview.md', 'Native Preview & GPUI DAW', 'Code-driven macOS GPUI Preview, editable source-backed DAW mode, Document Service transactions, watch mode, and VS Code integration.', 2],
   ['docs/web.md', 'docs/en/studio/web.md', 'Wasm & Web Audio', 'Import-free Rust WebAssembly engine (oxitone.wasm & oxitone-lite.wasm), WasmEngine, and SharedArrayBuffer AudioWorklet playback.', 3],
   ['docs/api.md', 'docs/en/reference/api.md', 'Authoring & Native API Guide', 'TypeScript authoring classes, instruments, samples, mixer, automation, persistence, pure-Rust host crate, and native addon facade.', 2],
   ['docs/effects.md', 'docs/en/reference/effects.md', '40 Built-in Electronic Effects', 'Complete catalog of Oxitone stereo effects, parameters, crossover guidance, sidechain routing, and mix/bypass automation.', 3],
-  ['docs/migrations.md', 'docs/en/reference/migrations.md', 'Compatibility & Migration Notes', 'Wire version contracts, Plugin ABI v3 & OXP 1.0 transition guide, and behavioral changes across pre-1.0 development.', 4],
+  ['docs/migrations.md', 'docs/en/reference/migrations.md', 'Compatibility & Migration Notes', 'Wire version contracts, Plugin ABI 1.0 & OXP 1.0 transition guide, and behavioral changes across pre-1.0 development.', 4],
   ['docs/ci.md', 'docs/en/project/ci.md', 'Testing, Benchmarks & macOS CI', 'Apple Silicon & Intel CI verification, Node/Bun/Deno runtime parity checks, silent audio sinks, and Criterion DSP benchmarks.', 2]
 ];
 

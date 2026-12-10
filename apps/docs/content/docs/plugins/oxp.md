@@ -52,7 +52,7 @@ order: 2
 ## 命令行工作流（`oxitone oxp`）
 
 ```sh
-# 1. 创建可编译的 Rust 或 C ABI v3 插件模板（含 oxp-pack.json 与 ui/panel.json）
+# 1. 创建可编译的 Rust 或 C ABI 1.0 插件模板（含 oxp-pack.json 与 ui/panel.json）
 oxitone oxp init acme.gain --lang rust --kind effect --name "Acme Gain" --vendor "Acme Audio"
 
 # 2. 按声明式配置文件打包（适合 CI 和可复现构建）
@@ -124,4 +124,4 @@ const lead = project.addChannel({
 - **TypeScript (`oxitone/oxp` / `@oxitone/oxp`)**：提供 `packOxp`、`convertOxp`、`inspectOxp`、`verifyOxp`、`resolveProjectPlugins`、`generatePluginTypes` 与 `currentTargetId`。
 - **Rust (`oxitone-oxp`)**：提供 `OXP1` 容器与目录包的原生读写、路径安全检查、缓存解压与完整性验证。
 
-> 完整的字段定义、二进制结构说明和安全校验规则见英文同步文档 [OXP 1.0 & Plugin ABI v3](/docs/en/plugins/oxp) 及仓库规格 `.agents/docs/27-oxp-plugin-standard.md`。
+> 完整的字段定义、二进制结构说明和安全校验规则见英文同步文档 [OXP 1.0 & Plugin ABI 1.0](/docs/en/plugins/oxp) 及仓库规格 `.agents/docs/27-oxp-plugin-standard.md`。

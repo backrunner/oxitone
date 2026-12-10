@@ -1,10 +1,10 @@
 ---
 title: "40 款内置立体声效果器"
-description: "Oxitone 全部 40 款基于 ABI v3 的内置立体声效果器分类、代码示例与混音使用提示。"
+description: "Oxitone 全部 40 款基于 ABI 1.0 的内置立体声效果器分类、代码示例与混音使用提示。"
 order: 3
 ---
 
-Oxitone 内置 40 款立体声效果器，全部基于统一的 Plugin ABI v3 实现，既可以直接作为内置插件使用，也可以通过 `pnpm build:oxp --all` 单独打包成 `.oxp`。所有插入效果器都支持 `mix`（`0..1`，默认 `1`）、`bypass`、参数自动化、离线渲染、Wasm 和原生 GPUI 面板。
+Oxitone 内置 40 款立体声效果器，全部基于统一的 Plugin ABI 1.0 实现，既可以直接作为内置插件使用，也可以通过 `pnpm build:oxp --all` 单独打包成 `.oxp`。所有插入效果器都支持 `mix`（`0..1`，默认 `1`）、`bypass`、参数自动化、离线渲染、Wasm 和原生 GPUI 面板。
 
 ```ts
 import { Project, createAutomationNamespace, effect } from "oxitone";

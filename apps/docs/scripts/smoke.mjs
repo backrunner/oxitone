@@ -170,7 +170,7 @@ try {
 
   for (const [route, needle] of [
     ['/llms.txt', 'Oxitone'],
-    ['/llms-full.txt', 'oxitone_plugin_entry_v3'],
+    ['/llms-full.txt', 'oxitone_plugin_entry_v1'],
     ['/docs/plugins/oxp/index.md', 'OXP'],
     ['/docs/en/plugins/oxp/index.md', 'oxitone oxp pack'],
     ['/sitemap.xml', 'oxitone.alkinum.com'],

@@ -15,8 +15,8 @@ The native audio callback runs no JavaScript. In browsers, the Web Audio worklet
 | Build from a checkout and render your first WAV | [Quick Start](/docs/en/getting-started) |
 | Understand the TS/Rust boundary, time model, and live reload | [Architecture & Concepts](/docs/en/getting-started/concepts) |
 | Run *After the Horizon*, *Midnight Circuit*, and browser demos | [Examples](/docs/en/getting-started/examples) |
-| Learn unified Plugin ABI v3 and `loadBuiltins: false` | [Plugin Architecture](/docs/en/plugins) |
-| Package, verify, and resolve standalone `.oxp` plugins | [OXP 1.0 & ABI v3](/docs/en/plugins/oxp) |
+| Learn unified Plugin ABI 1.0 and `loadBuiltins: false` | [Plugin Architecture](/docs/en/plugins) |
+| Package, verify, and resolve standalone `.oxp` plugins | [OXP 1.0 & ABI 1.0](/docs/en/plugins/oxp) |
 | Use native plugin panels or author `ui/panel.json` layouts | [Instrument & Effect Windows](/docs/en/plugins/plugin-ui) |
 | Launch the macOS GPUI preview and editable DAW | [Native Preview & GPUI DAW](/docs/en/studio/preview) |
 | Run the Rust engine in browsers via WebAssembly | [Wasm & Web Audio](/docs/en/studio/web) |
@@ -26,7 +26,7 @@ The native audio callback runs no JavaScript. In browsers, the Web Audio worklet
 
 **Authoring and audio execution stay separate.** TypeScript constructs editable projects and serializes versioned snapshots; Rust owns graph compilation, synthesis, decoding, mixing, and hardware I/O. Realtime audio blocks perform no heap allocations, no locking, no blocking calls, and no N-API calls.
 
-**One plugin interface for built-ins and third parties.** All 52 first-party plugins (7 instruments, 40 stereo effects, 5 visualizers) and external Rust/C plugins share Plugin ABI v3. Every plugin can be distributed as a standalone `.oxp` single-file archive (`OXP1`) or directory bundle (`*.oxp/`), resolved per-project or globally through `oxitone.json`.
+**One plugin interface for built-ins and third parties.** All 52 first-party plugins (7 instruments, 40 stereo effects, 5 visualizers) and external Rust/C plugins share Plugin ABI 1.0. Every plugin can be distributed as a standalone `.oxp` single-file archive (`OXP1`) or directory bundle (`*.oxp/`), resolved per-project or globally through `oxitone.json`.
 
 **Source-backed DAW editing (`DAW <=> Code`).** Running `oxitone daw` on macOS opens a native GPUI app connected to your TypeScript entry through the Document Service. Edits in the playlist, piano roll, mixer, and plugin panels update the TypeScript draft, write cleanly back on Save, and share one Undo/Redo history.
 

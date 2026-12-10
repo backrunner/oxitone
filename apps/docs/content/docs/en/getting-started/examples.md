@@ -37,7 +37,7 @@ Both compiled-in execution and pure `.oxp` execution produce bitwise identical S
 
 ## 2. Midnight Circuit (Dynamic Rust & C Plugins)
 
-A 16-bar track that builds a local Rust drum-machine library and a C gain effect, demonstrating ABI v3 parameters, automation, bus sends, and sidechain compression without external samples:
+A 16-bar track that builds a local Rust drum-machine library and a C gain effect, demonstrating ABI 1.0 parameters, automation, bus sends, and sidechain compression without external samples:
 
 ```sh
 pnpm example:drums

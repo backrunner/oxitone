@@ -11,7 +11,7 @@ Oxitone splits music production into two layers: TypeScript handles declarative 
 | Layer | Location | Responsibilities |
 | --- | --- | --- |
 | Authoring & Control | `packages/*` (TypeScript) | Build `Project`, patterns, synth/effect configurations, automation lanes, and versioned snapshots; resolve `oxitone.json` plugins and coordinate DAW source edits |
-| Realtime Engine | `crates/*` (Rust) | Graph compilation, sample-accurate scheduling, built-in and OXP/ABI v3 DSP, sample decoding, bus mixing, CoreAudio I/O, offline WAV/MIDI export, and Wasm builds |
+| Realtime Engine | `crates/*` (Rust) | Graph compilation, sample-accurate scheduling, built-in and OXP/ABI 1.0 DSP, sample decoding, bus mixing, CoreAudio I/O, offline WAV/MIDI export, and Wasm builds |
 
 The two layers communicate exclusively through versioned structures defined in `@oxitone/protocol`. Once a snapshot is compiled, playback runs independently of any JS runtime.
 

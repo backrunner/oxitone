@@ -11,7 +11,7 @@ Oxitone 把音乐工程分为两层：TypeScript 负责编曲表达和工程管�
 | 层级 | 目录 | 主要职责 |
 | --- | --- | --- |
 | 编曲与控制层 | `packages/*`（TypeScript） | 构造 `Project`、乐句、合成器与效果器配置、自动化曲线和版本化快照；解析 `oxitone.json` 插件依赖并处理 DAW 源码事务 |
-| 实时引擎层 | `crates/*`（Rust） | 音频图编译、采样级事件调度、内置与 OXP/ABI v3 DSP 计算、采样解码、总线混音、CoreAudio I/O、离线 WAV/MIDI 导出与 Wasm 编译 |
+| 实时引擎层 | `crates/*`（Rust） | 音频图编译、采样级事件调度、内置与 OXP/ABI 1.0 DSP 计算、采样解码、总线混音、CoreAudio I/O、离线 WAV/MIDI 导出与 Wasm 编译 |
 
 两层之间只通过 `@oxitone/protocol` 定义的版本化数据结构与指令通信。快照编译完成后，音频线程不再依赖 JavaScript 运行时。
 

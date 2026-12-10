@@ -24,9 +24,9 @@ order: 1
 ## 核心 Rust Crates
 
 - **`crates/oxitone`**：纯 Rust 宿主引擎门面，用于非 JavaScript 原生程序直接调用。
-- **`crates/plugin`（`oxitone-plugin`）**：不依赖宿主内部实现的 Plugin ABI v3 开发 SDK。
+- **`crates/plugin`（`oxitone-plugin`）**：不依赖宿主内部实现的 Plugin ABI 1.0 开发 SDK。
 - **`crates/oxp`（`oxitone-oxp`）**：原生 `OXP1` 容器与 `*.oxp/` 目录包读写、安全校验与缓存提取库。
-- **`crates/oxp-builtin`**：将全部 52 款内置插件逐一编译为独立 ABI v3 `.oxp` 包的封装 crate。
+- **`crates/oxp-builtin`**：将全部 52 款内置插件逐一编译为独立 ABI 1.0 `.oxp` 包的封装 crate。
 - **`crates/engine` / `crates/dsp` / `crates/graph` / `crates/render`**：音频图编译、合成与效果器 DSP、总线混音以及离线渲染核心。
 
 ## 本节文档
