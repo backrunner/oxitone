@@ -100,6 +100,12 @@ export async function checkSysEx(source, host, root) {
     await new Promise((resolve) => setTimeout(resolve, 300));
     await session.seek({ bar: 1 });
     await new Promise((resolve) => setTimeout(resolve, 300));
+    const blocksDeadline = performance.now() + 5000;
+    do {
+      diagnostics = await session.diagnostics();
+      if (diagnostics.blocks > 100) break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    } while (performance.now() < blocksDeadline);
     await session.stop();
     const deadline = performance.now() + 1000;
     do {
@@ -108,7 +114,7 @@ export async function checkSysEx(source, host, root) {
       await new Promise((resolve) => setTimeout(resolve, 5));
     } while (performance.now() < deadline);
     assert.equal(diagnostics.state, "stopped");
-    assert.ok(diagnostics.blocks > 100);
+    assert.ok(diagnostics.blocks > 100, `expected >100 blocks, got ${diagnostics.blocks}`);
     // Worker timing stays in the report; an over-budget block is not a ring underrun.
     for (const key of ["xruns", "nanBlocks", "queueDrops"]) assert.equal(diagnostics[key], 0, key);
     assert.ok(session.pluginDiagnostics().every((p) => p.faults === 0));

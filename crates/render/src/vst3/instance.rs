@@ -5,7 +5,7 @@ use oxitone_graph::execution::ProcessPosition;
 use oxitone_graph::{HostContext, PluginInstance, ProcessContext};
 use oxitone_vst3_host::{
     stream::{RealtimePort, Session, SessionOptions},
-    wire::stream::Start,
+    wire::stream::{ProcessingMode, Start},
 };
 use std::{
     collections::BTreeMap,
@@ -13,6 +13,7 @@ use std::{
         atomic::{AtomicU64, Ordering},
         Arc,
     },
+    time::Duration,
 };
 
 mod events;
@@ -79,10 +80,14 @@ impl Instance {
         // Waits/destruction only happen in prepare or the explicit isolated executor.
         self.port.take();
         self.session.take();
+        let mut session_options = SessionOptions::default();
+        if self.start.options.processing_mode == ProcessingMode::Offline {
+            session_options.block_timeout = Duration::from_secs(5);
+        }
         let (session, port) = Session::spawn(
             &self.options.helper_path,
             self.start.clone(),
-            SessionOptions::default(),
+            session_options,
         )
         .map_err(error)?;
         self.options.metadata.check_ready(session.info())?;

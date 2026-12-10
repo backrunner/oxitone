@@ -121,9 +121,15 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 500));
     await session.seek({ bar: 1 });
     await new Promise((resolve) => setTimeout(resolve, 500));
+    const deadline = performance.now() + 5000;
+    do {
+      report.simulated = await session.diagnostics();
+      if (report.simulated.blocks > 100) break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    } while (performance.now() < deadline);
     await session.stop();
     report.simulated = await session.diagnostics();
-    assert.ok(report.simulated.blocks > 100);
+    assert.ok(report.simulated.blocks > 100, `expected >100 blocks, got ${report.simulated.blocks}`);
     // Worker timing stays in the report; an over-budget block is not a ring underrun.
     for (const key of ["xruns", "nanBlocks", "queueDrops"]) assert.equal(report.simulated[key], 0, key);
     assert.ok(session.pluginDiagnostics().every((p) => p.faults === 0));

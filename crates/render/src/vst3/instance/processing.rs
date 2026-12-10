@@ -111,7 +111,12 @@ impl Instance {
             .map_err(|e| invalid(format!("VST3 submit: {e:?}")))?;
         self.midi.input.clear();
         self.midi.input_payload.clear();
-        let deadline = Instant::now() + Duration::from_secs(1);
+        let deadline = Instant::now()
+            + if mode == ProcessingMode::Offline {
+                Duration::from_secs(10)
+            } else {
+                Duration::from_secs(2)
+            };
         loop {
             let count = self.audio_outputs.len();
             let mut outputs: [[&mut [f32]; 2]; oxitone_vst3_host::wire::bus::MAX_BUSES] =
