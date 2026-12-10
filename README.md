@@ -93,12 +93,12 @@ automation, persistence and the lower-level native facade.
 
 For pure-Rust hosts and plugin authors (keeping declarative authoring in TypeScript),
 the workspace also provides the **`oxitone`** Engine Host crate (`crates/oxitone`), the
-zero-dependency **`oxitone-plugin`** ABI 1.0 SDK crate (`crates/plugin`), and the
-**`oxitone-oxp`** / **`@oxitone/oxp`** (`oxitone/oxp`, `oxitone oxp ...`) OXP 1.0 packaging SDK
+zero-dependency **`oxitone-plugin`** Plugin ABI SDK crate (`crates/plugin`), and the
+**`oxitone-oxp`** / **`@oxitone/oxp`** (`oxitone/oxp`, `oxitone oxp ...`) OXP packaging SDK
 supporting standalone single-plugin `.oxp` archives (custom `OXP1` binary or isomorphic directory
 bundle), cross-architecture targets, and Node.js-style project-local + global plugin resolution via
-`oxitone.json`. See [the OXP 1.0 & ABI 1.0 guide](docs/oxp.md),
-[the OXP 1.0 specification](.agents/docs/27-oxp-plugin-standard.md), and
+`oxitone.json`. See [the OXP & Plugin ABI guide](docs/oxp.md),
+[the OXP specification](.agents/docs/27-oxp-plugin-standard.md), and
 [the API guide](docs/api.md#pure-rust-engine-host-and-plugin-sdk).
 
 ## Multi-sampled instruments, Serum-style wavetables, and additive synthesis

@@ -26,7 +26,7 @@ pnpm daw examples/after-the-horizon/src/song.ts
 
 ### 纯 `.oxp` 模式验证（`loadBuiltins: false`）
 
-*After the Horizon* 同时用于验证 OXP 1.0 的完全解耦加载。先将全部 54 个内置和示例插件打包为独立 `.oxp`，再在禁用编译期内置插件（`loadBuiltins: false`）的模式下渲染：
+*After the Horizon* 同时用于验证 OXP 的完全解耦加载。先将全部 54 个内置和示例插件打包为独立 `.oxp`，再在禁用编译期内置插件（`loadBuiltins: false`）的模式下渲染：
 
 ```sh
 pnpm build:oxp --all

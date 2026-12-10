@@ -1,10 +1,10 @@
 ---
-title: "OXP 1.0 打包与分发"
+title: "OXP 打包与分发"
 description: "单文件 OXP1 与目录包格式、跨架构二进制解析、oxitone oxp 命令行工具、oxitone.json 项目/全局依赖与打包 SDK。"
 order: 2
 ---
 
-**OXP 1.0（Oxitone Plugin）** 是 Oxitone 的独立插件打包与分发标准。每个 `.oxp` 文件或目录只包含一个插件，定位类似于传统 DAW 的 VST3，同时额外提供跨架构二进制封装、SHA-256 完整性校验、内嵌 GPUI 面板定义以及 TypeScript 参数类型生成。
+**OXP（Oxitone Plugin）** 是 Oxitone 的独立插件打包与分发标准。每个 `.oxp` 文件或目录只包含一个插件，定位类似于传统 DAW 的 VST3，同时额外提供跨架构二进制封装、SHA-256 完整性校验、内嵌 GPUI 面板定义以及 TypeScript 参数类型生成。
 
 ## 两种产物格式：Solid 与 Bundle
 
@@ -52,7 +52,7 @@ order: 2
 ## 命令行工作流（`oxitone oxp`）
 
 ```sh
-# 1. 创建可编译的 Rust 或 C ABI 1.0 插件模板（含 oxp-pack.json 与 ui/panel.json）
+# 1. 创建可编译的 Rust 或 C Plugin ABI 插件模板（含 oxp-pack.json 与 ui/panel.json）
 oxitone oxp init acme.gain --lang rust --kind effect --name "Acme Gain" --vendor "Acme Audio"
 
 # 2. 按声明式配置文件打包（适合 CI 和可复现构建）
@@ -124,4 +124,4 @@ const lead = project.addChannel({
 - **TypeScript (`oxitone/oxp` / `@oxitone/oxp`)**：提供 `packOxp`、`convertOxp`、`inspectOxp`、`verifyOxp`、`resolveProjectPlugins`、`generatePluginTypes` 与 `currentTargetId`。
 - **Rust (`oxitone-oxp`)**：提供 `OXP1` 容器与目录包的原生读写、路径安全检查、缓存解压与完整性验证。
 
-> 完整的字段定义、二进制结构说明和安全校验规则见英文同步文档 [OXP 1.0 & Plugin ABI 1.0](/docs/en/plugins/oxp) 及仓库规格 `.agents/docs/27-oxp-plugin-standard.md`。
+> 完整的字段定义、二进制结构说明和安全校验规则见英文同步文档 [OXP & Plugin ABI](/docs/en/plugins/oxp) 及仓库规格 `.agents/docs/27-oxp-plugin-standard.md`。

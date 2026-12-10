@@ -125,8 +125,8 @@ export function getLandingCopy(isEn: boolean): LandingCopy {
         },
         {
           icon: Package,
-          title: 'OXP 1.0 & Plugin ABI 1.0',
-          text: 'All 52 built-ins and third-party Rust/C plugins share Plugin ABI 1.0, packaged as standalone .oxp archives or bundles.',
+          title: 'OXP & Plugin ABI',
+          text: 'All 52 built-ins and third-party Rust/C plugins share Plugin ABI, packaged as standalone .oxp archives or bundles.',
           href: '/docs/plugins/oxp',
           label: 'OXP guide',
           tone: 'slate'
@@ -234,8 +234,8 @@ export function getLandingCopy(isEn: boolean): LandingCopy {
       },
       {
         icon: Package,
-        title: 'OXP 1.0 与 Plugin ABI 1.0',
-        text: '52 款内置插件与第三方 Rust/C 插件共用 Plugin ABI 1.0，支持单文件或目录打包与跨架构分发。',
+        title: 'OXP 与 Plugin ABI',
+        text: '52 款内置插件与第三方 Rust/C 插件共用 Plugin ABI，支持单文件或目录打包与跨架构分发。',
         href: '/docs/plugins/oxp',
         label: 'OXP 文档',
         tone: 'slate'

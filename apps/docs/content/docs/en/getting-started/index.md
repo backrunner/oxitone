@@ -94,4 +94,4 @@ The window opens stopped. Press `Space` or click Play to listen; saving after ed
 
 - Engine boundary and time domains: [Architecture & Concepts](/docs/en/getting-started/concepts)
 - Full productions and dynamic plugin demos: [Examples](/docs/en/getting-started/examples)
-- Standalone plugin distribution: [OXP 1.0 & Plugin ABI 1.0](/docs/en/plugins/oxp)
+- Standalone plugin distribution: [OXP & Plugin ABI](/docs/en/plugins/oxp)

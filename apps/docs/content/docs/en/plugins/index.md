@@ -1,16 +1,16 @@
 ---
-title: "Plugin Architecture & ABI 1.0"
-description: "How all 52 built-in plugins and third-party Rust or C plugins share Plugin ABI 1.0 and OXP 1.0 packaging."
+title: "Plugin Architecture & ABI"
+description: "How all 52 built-in plugins and third-party Rust or C plugins share Plugin ABI and OXP packaging."
 order: 1
 ---
 
 Oxitone builds instruments, effects, and DAW visualizers on two aligned standards so plugins can be packaged and distributed independently without breaking bidirectional `DAW <=> Code` authoring:
 
-- **[Plugin ABI 1.0](/docs/en/plugins/oxp)** (`include/oxitone_plugin.h`, `oxitone-plugin` crate): a single C ABI entry symbol (`oxitone_plugin_entry_v1`) shared by external Rust/C plugins and all 52 built-in plugins (7 instruments, 40 stereo effects, 5 visualizers).
-- **[OXP 1.0 Packaging](/docs/en/plugins/oxp)** (`@oxitone/oxp`, `oxitone/oxp`, `oxitone-oxp` crate, `oxitone oxp ...` CLI): standalone single-plugin distribution supporting both solid `OXP1` binary archives and `*.oxp/` directory bundles, multi-arch binaries, `ui/panel.json` layouts, and generated TypeScript types.
+- **[Plugin ABI](/docs/en/plugins/oxp)** (`include/oxitone_plugin.h`, `oxitone-plugin` crate): a single C ABI entry symbol (`oxitone_plugin_entry_v1`) shared by external Rust/C plugins and all 52 built-in plugins (7 instruments, 40 stereo effects, 5 visualizers).
+- **[OXP Packaging](/docs/en/plugins/oxp)** (`@oxitone/oxp`, `oxitone/oxp`, `oxitone-oxp` crate, `oxitone oxp ...` CLI): standalone single-plugin distribution supporting both solid `OXP1` binary archives and `*.oxp/` directory bundles, multi-arch binaries, `ui/panel.json` layouts, and generated TypeScript types.
 - **[Instrument & Effect Windows](/docs/en/plugins/plugin-ui)**: built-ins, `.oxp` packages, and raw dynamic libraries share one declarative GPUI layout schema.
 
-## Plugin ABI 1.0 Capabilities
+## Plugin ABI Capabilities
 
 | Capability | Summary |
 | --- | --- |
@@ -42,6 +42,6 @@ End-to-end parity is verified on the 43-track *After the Horizon* project, yield
 
 ## Related Docs
 
-- [OXP 1.0 & Plugin ABI 1.0](/docs/en/plugins/oxp)
+- [OXP & Plugin ABI](/docs/en/plugins/oxp)
 - [Instrument & Effect Windows](/docs/en/plugins/plugin-ui)
 - [40 Built-in Electronic Effects](/docs/en/reference/effects)

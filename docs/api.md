@@ -17,7 +17,7 @@ API examples, watch, platform boundaries and verification.
 | `@oxitone/core`       | Project, builders, instrument/plugin helpers, automation and project files      |
 | `@oxitone/samples`    | `importSample` metadata and normalized WAV caching                              |
 | `@oxitone/midi`       | SMF export facade and option/report types                                       |
-| `@oxitone/oxp`        | OXP 1.0 packaging SDK (`OXP1` solid & bundle), verifier, typegen, resolver      |
+| `@oxitone/oxp`        | OXP packaging SDK (`OXP1` solid & bundle), verifier, typegen, resolver          |
 | `@oxitone/protocol`   | Schemas, wire types, canonical encoding and error codes                         |
 | `@oxitone/soundpacks` | CC0 and CC-BY sampled pianos, orchestral kits, and drum kits                    |
 | `oxitone`             | Unified Project/builders, presets, sample import, native facade & `oxitone/oxp` |
@@ -278,8 +278,8 @@ Low-level consumers can use `createEngine`, `registerOxp`, `inspectOxpNative`,
 from `oxitone`. Standalone `.oxp` plugins register with `registerOxp(engine, { path, expectedOxpHash?, expectedBinaryHash?, target? })`
 or declaratively via `oxitone.json` `plugins.dependencies`; raw dynamic libraries can also register explicitly
 with `registerPlugin`. Pass `createEngine({ loadBuiltins: false })` to run a decoupled host with zero
-statically registered built-ins and load plugins exclusively via `.oxp`. Loading and ABI 1.0 validation
-occur on the control thread. See [the OXP 1.0 & ABI 1.0 guide](oxp.md) and the
+statically registered built-ins and load plugins exclusively via `.oxp`. Loading and Plugin ABI validation
+occur on the control thread. See [the OXP & Plugin ABI guide](oxp.md) and the
 [plugin ABI specification](../.agents/docs/08-plugin-abi.md).
 
 The [drum-machine example](../examples/drum-machine) demonstrates a complete dynamic
@@ -379,7 +379,7 @@ provides four pure-Rust crates:
   values or portable project directories (`LoadedProject::open`), compiles and hot-swaps graphs,
   drives CoreAudio or simulated playback (`Engine::play` / `pause` / `stop` / `seek`), queues
   live parameters (`set_parameter`), registers standalone `.oxp` packages (`Engine::register_oxp`),
-  dynamic ABI 1.0 libraries, static `oxitone-plugin` entries, native traits, or macOS VST3 plugins,
+  dynamic Plugin ABI libraries, static `oxitone-plugin` entries, native traits, or macOS VST3 plugins,
   supports `EngineOptions { load_builtins: Some(false), .. }` for pure `.oxp` host decoupling,
   exports WAV/MIDI, and inspects/caches/encodes samples:
 
@@ -395,18 +395,18 @@ engine.compile_project(&loaded)?;
 engine.render_wav_for_project(&loaded, &RenderOptions::new("mix.wav"))?;
 ```
 
-- **`oxitone-plugin` (`crates/plugin`) — Safe Plugin ABI 1.0 SDK**: Zero-dependency `std`-only
-  crate for writing `#![forbid(unsafe_code)]` ABI 1.0 instruments, effects, and visualizers
+- **`oxitone-plugin` (`crates/plugin`) — Safe Plugin ABI SDK**: Zero-dependency `std`-only
+  crate for writing `#![forbid(unsafe_code)]` Plugin ABI instruments, effects, and visualizers
   (`Plugin` trait, `const` `PluginMeta` / `ParamSpec`, 14 capability flags, `validate_config`,
   `sync_lookahead_frames`, dynamic sample resources, transport info, zero-allocation `ProcessBlock`,
   `catch_unwind`-guarded `export_plugin!` / `declare_plugin_entry!`, and `manifest_json_from_meta`).
   See `crates/example-drums` for a complete `#![forbid(unsafe_code)]` reference plugin.
 
-- **`oxitone-oxp` (`crates/oxp`, re-exported as `oxitone::oxp`) — OXP 1.0 Packaging & Resolution SDK**:
+- **`oxitone-oxp` (`crates/oxp`, re-exported as `oxitone::oxp`) — OXP Packaging & Resolution SDK**:
   Reads, verifies, and writes single-plugin `.oxp` packages in both custom `OXP1` solid binary and
   isomorphic directory bundle formats (`OxpBuilder`, `OxpPackage`, `inspect_oxp`, atomic binary cache
   extraction, project-local + global resolver, and `.d.ts` type generation).
 
 - **`oxitone-oxp-builtin` (`crates/oxp-builtin`) — Standalone Built-in Exporter**:
   Compiles any individual first-party Oxitone plugin (`OXITONE_OXP_PLUGIN_ID=<id>`) into an
-  independent single-plugin ABI 1.0 cdylib ready for `oxitone oxp pack`. See [OXP 1.0 & ABI 1.0](oxp.md).
+  independent single-plugin Plugin ABI cdylib ready for `oxitone oxp pack`. See [OXP & Plugin ABI](oxp.md).

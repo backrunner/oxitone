@@ -1,18 +1,18 @@
 ---
-title: "插件架构与 ABI 1.0"
-description: "Oxitone 如何通过统一的 Plugin ABI 1.0 接口与 OXP 1.0 打包格式，让全部 52 款内置插件和第三方插件共享同一套运行与分发机制。"
+title: "插件架构与 ABI"
+description: "Oxitone 如何通过统一的 Plugin ABI 接口与 OXP 打包格式，让全部 52 款内置插件和第三方插件共享同一套运行与分发机制。"
 order: 1
 ---
 
 Oxitone 的音源、效果器和分析可视化器全部基于两套配套标准开发，既可以让插件脱离主程序独立分发，也能完整保持 `DAW <=> Code` 双向源码编辑：
 
-- **[Plugin ABI 1.0](/docs/plugins/oxp)**（`include/oxitone_plugin.h`、`oxitone-plugin` crate）：统一的 C ABI 入口 `oxitone_plugin_entry_v1`。第三方 Rust/C 插件和全部 52 款内置插件（7 款音源、40 款立体声效果器、5 款 DAW 可视化器）都实现同一套接口。
-- **[OXP 1.0 打包标准](/docs/plugins/oxp)**（`@oxitone/oxp`、`oxitone/oxp`、`oxitone-oxp` crate、`oxitone oxp ...` CLI）：单插件打包和分发格式，支持自定义单文件容器 `OXP1` 和同构目录包 `*.oxp/`，内含跨架构二进制、声明式 `ui/panel.json` 以及自动生成的 TypeScript 类型定义。
+- **[Plugin ABI](/docs/plugins/oxp)**（`include/oxitone_plugin.h`、`oxitone-plugin` crate）：统一的 C ABI 入口 `oxitone_plugin_entry_v1`。第三方 Rust/C 插件和全部 52 款内置插件（7 款音源、40 款立体声效果器、5 款 DAW 可视化器）都实现同一套接口。
+- **[OXP 打包标准](/docs/plugins/oxp)**（`@oxitone/oxp`、`oxitone/oxp`、`oxitone-oxp` crate、`oxitone oxp ...` CLI）：单插件打包和分发格式，支持自定义单文件容器 `OXP1` 和同构目录包 `*.oxp/`，内含跨架构二进制、声明式 `ui/panel.json` 以及自动生成的 TypeScript 类型定义。
 - **[插件面板与声明式 UI](/docs/plugins/plugin-ui)**：内置插件、`.oxp` 包与动态库共用同一套 GPUI 面板 Schema。
 
-## ABI 1.0 接口能力
+## ABI 接口能力
 
-Plugin ABI 1.0 将音源、效果器和可视化器所需的宿主能力统一在一套 C ABI 规范中：
+Plugin ABI 将音源、效果器和可视化器所需的宿主能力统一在一套 C ABI 规范中：
 
 | 能力 | 说明 |
 | --- | --- |
@@ -44,6 +44,6 @@ await project.renderWav({
 
 ## 相关文档
 
-- [OXP 1.0 打包、跨架构分发与 `oxitone.json` 解析](/docs/plugins/oxp)
+- [OXP 打包、跨架构分发与 `oxitone.json` 解析](/docs/plugins/oxp)
 - [插件面板与声明式界面 (`ui/panel.json`)](/docs/plugins/plugin-ui)
 - [40 款内置立体声效果器目录](/docs/reference/effects)

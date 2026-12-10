@@ -64,6 +64,6 @@ oxitone soundpacks verify all
 
 - `project.save(path)` 与 `Project.load(path)` 负责便携工程读写，保留采样资产和完整可编辑状态。
 - `project.renderWav({ path, tailSeconds?, loadBuiltins? })` 离线导出确定性 WAV；`project.exportMidi(path)` 导出标准 SMF MIDI。
-- 纯 Rust 宿主应用可以直接引用 `crates/oxitone` 与 `crates/plugin`（ABI 1.0 SDK）。
+- 纯 Rust 宿主应用可以直接引用 `crates/oxitone` 与 `crates/plugin`（Plugin ABI SDK）。
 
 > 完整的类型签名、选项说明与底层原生门面接口见英文同步文档 [Authoring & Native API Guide](/docs/en/reference/api)。

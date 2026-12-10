@@ -1,9 +1,9 @@
-# OXP 1.0 plugins and Plugin ABI 1.0
+# OXP plugins and Plugin ABI
 
 Oxitone decouples audio instruments, effects, and visualizers from the host engine using two aligned standards:
 
-- **Plugin ABI 1.0** (`include/oxitone_plugin.h`, `oxitone-plugin` crate): a single C ABI contract (`oxitone_plugin_entry_v1`) shared by third-party plugins and all 52 first-party built-in plugins (7 instruments, 40 effects, 5 DAW visualizers).
-- **OXP 1.0 (Oxitone Plugin)** (`@oxitone/oxp`, `oxitone/oxp`, `oxitone-oxp` crate, `oxitone oxp ...` CLI): a single-plugin packaging and distribution standard supporting both a custom binary container (`OXP1`) and an isomorphic unpacked directory bundle (`*.oxp/`), cross-architecture binaries, declarative UIs, generated TypeScript types, and Node.js-style project-local + global resolution via `oxitone.json`.
+- **Plugin ABI** (`include/oxitone_plugin.h`, `oxitone-plugin` crate): a single C ABI contract (`oxitone_plugin_entry_v1`) shared by third-party plugins and all 52 first-party built-in plugins (7 instruments, 40 effects, 5 DAW visualizers).
+- **OXP (Oxitone Plugin)** (`@oxitone/oxp`, `oxitone/oxp`, `oxitone-oxp` crate, `oxitone oxp ...` CLI): a single-plugin packaging and distribution standard supporting both a custom binary container (`OXP1`) and an isomorphic unpacked directory bundle (`*.oxp/`), cross-architecture binaries, declarative UIs, generated TypeScript types, and Node.js-style project-local + global resolution via `oxitone.json`.
 
 For the full binary wire layout and normative invariants, see [.agents/docs/27-oxp-plugin-standard.md](../.agents/docs/27-oxp-plugin-standard.md) and [.agents/docs/08-plugin-abi.md](../.agents/docs/08-plugin-abi.md).
 
@@ -57,7 +57,7 @@ Solid `.oxp` archives extract their selected native target atomically to `<cache
 ## CLI workflow (`oxitone oxp`)
 
 ```sh
-# Scaffold a new compiling ABI 1.0 Rust or C plugin project + oxp-pack.json + ui/panel.json
+# Scaffold a new compiling Plugin ABI Rust or C plugin project + oxp-pack.json + ui/panel.json
 oxitone oxp init acme.gain --lang rust --kind effect --name "Acme Gain" --vendor "Acme Audio"
 
 # Pack from a declarative oxp-pack.json config (recommended for repeatable builds)
@@ -175,7 +175,7 @@ let result = OxpBuilder::new(plugin_spec)
 
 ### Exporting all built-in plugins as standalone `.oxp` packages
 
-All 52 first-party built-in plugins conform to ABI 1.0 and can be compiled individually via `crates/oxp-builtin`, or built and packaged in one command (along with `example.drums` and `fixture.gain`, 54 standalone `.oxp` packages total) using the workspace builder:
+All 52 first-party built-in plugins conform to Plugin ABI and can be compiled individually via `crates/oxp-builtin`, or built and packaged in one command (along with `example.drums` and `fixture.gain`, 54 standalone `.oxp` packages total) using the workspace builder:
 
 ```sh
 # Build & package all 54 standalone .oxp plugins into target/oxp-plugins/ (incremental cache)

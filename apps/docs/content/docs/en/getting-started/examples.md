@@ -26,7 +26,7 @@ pnpm daw examples/after-the-horizon/src/song.ts
 
 ### Pure `.oxp` Parity Check (`loadBuiltins: false`)
 
-*After the Horizon* also verifies decoupled OXP 1.0 execution. Build all 54 standalone `.oxp` packages, then run the project with compiled-in built-ins disabled (`loadBuiltins: false`):
+*After the Horizon* also verifies decoupled OXP execution. Build all 54 standalone `.oxp` packages, then run the project with compiled-in built-ins disabled (`loadBuiltins: false`):
 
 ```sh
 pnpm build:oxp --all
@@ -37,7 +37,7 @@ Both compiled-in execution and pure `.oxp` execution produce bitwise identical S
 
 ## 2. Midnight Circuit (Dynamic Rust & C Plugins)
 
-A 16-bar track that builds a local Rust drum-machine library and a C gain effect, demonstrating ABI 1.0 parameters, automation, bus sends, and sidechain compression without external samples:
+A 16-bar track that builds a local Rust drum-machine library and a C gain effect, demonstrating Plugin ABI parameters, automation, bus sends, and sidechain compression without external samples:
 
 ```sh
 pnpm example:drums

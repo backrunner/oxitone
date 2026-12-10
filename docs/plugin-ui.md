@@ -153,7 +153,7 @@ This implementation renders declarative layouts directly in native GPUI. Arbitra
 AppKit/Metal views from a UI companion dylib, bitmap assets, custom shaders and
 effective/live parameter telemetry are separate future extensions. VST3 plugins use
 the isolated host and their vendor editor; these built-in graph controls do not
-infer third-party DSP algorithms. Plugin ABI 1.0 keeps audio DSP decoupled from native
+infer third-party DSP algorithms. Plugin ABI keeps audio DSP decoupled from native
 view toolkits; declarative panels ship as `ui/panel.json` inside `.oxp` packages or
 via `project.registerPluginUi`.
 

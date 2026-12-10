@@ -96,4 +96,4 @@ oxitone daw examples/offline/src/preview.ts
 
 - 了解双层架构与时间模型：[架构与核心概念](/docs/getting-started/concepts)
 - 运行大型编曲与动态插件示例：[示例项目](/docs/getting-started/examples)
-- 打包并加载独立插件：[OXP 1.0 打包与分发](/docs/plugins/oxp)
+- 打包并加载独立插件：[OXP 打包与分发](/docs/plugins/oxp)

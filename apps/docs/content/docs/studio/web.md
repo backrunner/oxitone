@@ -10,7 +10,7 @@ Oxitone 可将 Rust 音频引擎编译为一个不依赖外部宿主导入的 `w
 
 | 产物 | 导出路径 | 包含内容 |
 | --- | --- | --- |
-| `oxitone.wasm`（完整版） | `@oxitone/web/oxitone.wasm` | 全部 52 款内置插件、压缩音频解码（FLAC/MP3/MP4/OGG/AAC）、内存 WAV/MIDI 导出与示例鼓机静态 ABI 1.0 适配 |
+| `oxitone.wasm`（完整版） | `@oxitone/web/oxitone.wasm` | 全部 52 款内置插件、压缩音频解码（FLAC/MP3/MP4/OGG/AAC）、内存 WAV/MIDI 导出与示例鼓机静态 Plugin ABI 适配 |
 | `oxitone-lite.wasm`（轻量播放版） | `@oxitone/web/oxitone-lite.wasm` | 保留 WAV/AIFF PCM 导入、常用混音效果器（`eq`、`filter`、`compressor`、`gate`、`limiter`、`delay`、`reverb`、`chorus`、`saturator`、`utility`、`balance`）与核心音源（`wavetable`、`sampler`、`multisampler`、`drumkit`），移除压缩解码器和离线导出器以减小下载体积 |
 
 ## 构建并运行浏览器示例
