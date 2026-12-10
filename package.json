@@ -33,7 +33,11 @@
     "build:preview": "node scripts/build-preview.mjs",
     "install:cli": "pnpm --filter @oxitone/cli... --filter oxitone... build && node scripts/install-cli.mjs",
     "daw": "node packages/cli/dist/index.js daw",
-    "preview": "node packages/cli/dist/index.js preview"
+    "preview": "node packages/cli/dist/index.js preview",
+    "docs:dev": "pnpm --dir apps/docs run dev",
+    "docs:check": "pnpm --dir apps/docs run check",
+    "docs:build": "pnpm --dir apps/docs run build",
+    "docs:deploy": "pnpm --dir apps/docs run deploy"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

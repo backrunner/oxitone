@@ -1,0 +1,171 @@
+@import '@fontsource-variable/manrope';
+
+/* Oxitone Studio theme: Cloud & Deep Green on light, Graphite & Mint on dark.
+   Follows assets/brand/README.md tokens while delegating search, navigation,
+   and code enhancement to svedocs. */
+:root {
+  --oxi-paper: #f4f6f9;
+  --oxi-panel: #ffffff;
+  --oxi-ink: #111215;
+  --oxi-muted: #525a66;
+  --oxi-line: #dce3ea;
+  --oxi-accent: #096452;
+  --oxi-accent-ink: #ffffff;
+  --oxi-soft: #e6f3f0;
+  --oxi-slate: #ecf1f7;
+  --oxi-warm: #f4f1ea;
+  --oxi-header-top: 16px;
+  --oxi-header-height: 64px;
+  --oxi-header-clearance: calc(var(--oxi-header-top) + var(--oxi-header-height) + 28px);
+  --oxi-shadow: 0 8px 32px #1112150a, 0 2px 6px #11121506;
+  --oxi-glow-primary: #b6e5dc;
+  --oxi-glow-secondary: #cfdcf0;
+  --oxi-pattern-opacity: 0.11;
+}
+
+:root[data-theme='dark'] {
+  --oxi-paper: #111215;
+  --oxi-panel: #181a1f;
+  --oxi-ink: #e9ebef;
+  --oxi-muted: #9aa3af;
+  --oxi-line: #2a2f38;
+  --oxi-accent: #69c7b8;
+  --oxi-accent-ink: #111215;
+  --oxi-soft: #132c28;
+  --oxi-slate: #1a202b;
+  --oxi-warm: #24211b;
+  --oxi-shadow: 0 12px 36px #00000042, 0 2px 8px #00000024;
+  --oxi-glow-primary: #1a5449;
+  --oxi-glow-secondary: #1e2d45;
+  --oxi-pattern-opacity: 0.09;
+}
+
+html,
+body {
+  background: var(--oxi-paper);
+  color: var(--oxi-ink);
+}
+
+.sd-root,
+.sd-dialog-portal {
+  --sd-bg: var(--oxi-paper);
+  --sd-panel: var(--oxi-panel);
+  --sd-ink: var(--oxi-ink);
+  --sd-muted: var(--oxi-muted);
+  --sd-line: var(--oxi-line);
+  --sd-accent: var(--oxi-accent);
+  --sd-radius: 14px;
+  font-family: 'Manrope Variable', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
+}
+
+.sd-root {
+  background: var(--oxi-paper);
+  color: var(--oxi-ink);
+  min-height: 100vh;
+  padding-top: var(--oxi-header-top);
+}
+
+.sd-root .sd-background-slot {
+  z-index: -1;
+}
+
+.oxi-atmosphere {
+  position: relative;
+  background:
+    radial-gradient(ellipse 65% 60% at 0% 0%, color-mix(in srgb, var(--oxi-glow-primary) 34%, transparent), transparent 80%),
+    radial-gradient(ellipse 48% 65% at 100% 42%, color-mix(in srgb, var(--oxi-glow-secondary) 28%, transparent), transparent 80%);
+}
+
+.oxi-pattern {
+  position: absolute;
+  inset: 0;
+  background: var(--oxi-accent);
+  opacity: var(--oxi-pattern-opacity);
+  mask: url('./motif.svg') 0 0 / 480px 440px repeat;
+}
+
+.sd-root[data-surface='reading'] .oxi-atmosphere {
+  mask-image: linear-gradient(90deg, #000, #0009 16%, transparent 32%, transparent 76%, #0009);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  text-underline-offset: 4px;
+}
+
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--oxi-accent);
+  outline-offset: 4px;
+  border-radius: 5px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--oxi-accent) 28%, transparent);
+  color: var(--oxi-ink);
+}
+
+html {
+  scroll-padding-top: var(--oxi-header-clearance);
+}
+
+.sd-skip {
+  z-index: 100;
+}
+
+.sd-search-dialog {
+  --sd-search-radius: 16px;
+}
+
+.sd-search-results a {
+  border-radius: 9px;
+}
+
+.sd-page {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.sd-page-shell {
+  max-width: 980px;
+}
+
+.sd-page .sd-article {
+  background: transparent;
+  border: 0;
+}
+
+.sd-page .sd-doc-corner {
+  display: none;
+}
+
+.sd-page .sd-prose > p > img {
+  max-width: 100%;
+  border-radius: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}

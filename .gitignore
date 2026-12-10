@@ -7,6 +7,15 @@ coverage/
 *.node
 *.wasm
 
+# Documentation site build & generated outputs
+apps/docs/.generated/
+apps/docs/.svelte-kit/
+apps/docs/.wrangler/
+apps/docs/build/
+apps/docs/static/_svedocs/
+apps/docs/static/brand/
+apps/docs/static/screenshots/
+
 # Generated native & VST3 packaging artifacts
 packages/vst3-host-darwin-*/bin/
 packages/vst3-host-darwin-*/LICENSES/

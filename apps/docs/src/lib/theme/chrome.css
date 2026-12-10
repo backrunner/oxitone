@@ -1,0 +1,550 @@
+/* Floating navigation bar, mobile drawer, footer, and 404 route recovery. */
+.oxi-header {
+  position: sticky;
+  top: var(--oxi-header-top);
+  z-index: 60;
+  width: min(1280px, calc(100% - 48px));
+  margin: 0 auto;
+  border: 1px solid color-mix(in srgb, var(--oxi-line) 78%, transparent);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--oxi-panel) 88%, transparent);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: var(--oxi-shadow);
+}
+
+.oxi-nav {
+  padding: 0 22px;
+  height: var(--oxi-header-height);
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+
+.oxi-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  color: var(--oxi-ink);
+  white-space: nowrap;
+}
+
+.oxi-brand-mark {
+  width: 30px;
+  height: 30px;
+  color: var(--oxi-accent);
+  flex-shrink: 0;
+}
+
+.oxi-desktop-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.oxi-desktop-nav a {
+  text-decoration: none;
+  padding: 9px 12px;
+  border-radius: 10px;
+  color: var(--oxi-muted);
+  white-space: nowrap;
+  transition: color 0.16s, background 0.16s;
+}
+
+.oxi-desktop-nav a:hover {
+  color: var(--oxi-ink);
+  background: color-mix(in srgb, var(--oxi-soft) 65%, transparent);
+}
+
+.oxi-desktop-nav a.active {
+  color: var(--oxi-accent);
+  background: var(--oxi-soft);
+}
+
+.oxi-nav-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.oxi-nav-tools .sd-scope-trigger {
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 7px;
+  color: var(--oxi-muted);
+  border: 0;
+  background: transparent;
+  border-radius: 10px;
+}
+
+.icon-button:hover {
+  background: var(--oxi-soft);
+  color: var(--oxi-accent);
+}
+
+.nav-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--oxi-line);
+}
+
+.oxi-nav-tools .sd-search-trigger {
+  min-width: 145px;
+  height: 36px;
+  border: 1px solid color-mix(in srgb, var(--oxi-line) 70%, transparent);
+  background: color-mix(in srgb, var(--oxi-paper) 82%, transparent);
+  border-radius: 10px;
+  font-size: 12px;
+  box-shadow: none;
+}
+
+.oxi-nav-tools .sd-theme-toggle {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--oxi-muted);
+}
+
+.oxi-menu-toggle,
+.oxi-mobile-menu {
+  display: none;
+}
+
+.oxi-footer {
+  border-top: 1px solid var(--oxi-line);
+  max-width: 1240px;
+  margin: auto;
+  padding: 36px 44px 26px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px;
+}
+
+.footer-brand > span {
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+}
+
+.footer-brand p {
+  font-size: 11px;
+  color: var(--oxi-muted);
+  margin: 6px 0 0;
+}
+
+.oxi-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px;
+  font-size: 12px;
+  margin-left: auto;
+}
+
+.oxi-footer nav a {
+  text-decoration: none;
+  color: var(--oxi-muted);
+}
+
+.oxi-footer nav a:hover {
+  color: var(--oxi-accent);
+}
+
+.footer-bottom {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid var(--oxi-line);
+  padding-top: 18px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--oxi-muted);
+}
+
+/* Route recovery (404 / error) */
+.oxi-error {
+  width: min(1080px, calc(100% - 64px));
+  margin: auto;
+  padding: 64px 0 52px;
+}
+
+.oxi-error-story {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 48px;
+  align-items: center;
+  min-height: 400px;
+}
+
+.oxi-error-label {
+  color: var(--oxi-accent);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  margin: 0 0 20px;
+}
+
+.oxi-error h1 {
+  font-size: clamp(28px, 3.4vw, 44px);
+  line-height: 1.35;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin: 0 0 18px;
+}
+
+.oxi-error-description {
+  max-width: 420px;
+  color: var(--oxi-muted);
+  font-size: 15px;
+  line-height: 1.85;
+  margin: 0;
+}
+
+.oxi-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 28px 0 20px;
+}
+
+.oxi-error-actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 11px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  color: var(--oxi-ink);
+  border: 1px solid var(--oxi-line);
+  background: var(--oxi-panel);
+}
+
+.oxi-error-actions .oxi-error-primary {
+  background: var(--oxi-accent);
+  border-color: var(--oxi-accent);
+  color: var(--oxi-accent-ink);
+  box-shadow: var(--oxi-shadow);
+}
+
+.oxi-error-actions a:hover {
+  filter: brightness(0.95);
+}
+
+.oxi-error-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(100%, 390px);
+  padding: 15px 16px;
+  border: 1px solid var(--oxi-line);
+  border-radius: 13px;
+  background: var(--oxi-panel);
+  color: var(--oxi-muted);
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+}
+
+.oxi-error-search span {
+  flex: 1;
+}
+
+.oxi-error-search svg {
+  flex: 0 0 auto;
+}
+
+.oxi-error-search:hover {
+  border-color: var(--oxi-accent);
+  color: var(--oxi-accent);
+}
+
+.oxi-error-art {
+  position: relative;
+  height: 390px;
+  isolation: isolate;
+}
+
+.oxi-error-number {
+  position: absolute;
+  top: -36px;
+  left: 8px;
+  font-size: 176px;
+  font-weight: 850;
+  letter-spacing: -12px;
+  color: color-mix(in srgb, var(--oxi-accent) 14%, var(--oxi-paper));
+}
+
+.oxi-error-sheet {
+  position: absolute;
+  width: 230px;
+  height: 260px;
+  background: var(--oxi-panel);
+  border: 1px solid var(--oxi-line);
+  border-radius: 16px;
+  transform: rotate(8deg);
+  top: 104px;
+  right: 8px;
+  box-shadow: var(--oxi-shadow);
+  padding: 34px 26px;
+}
+
+.oxi-error-sheet span {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--oxi-line);
+  margin-bottom: 16px;
+}
+
+.oxi-error-sheet span:nth-child(2) {
+  width: 72%;
+}
+
+.oxi-error-sheet span:last-child {
+  width: 46%;
+}
+
+.oxi-error-art img {
+  position: absolute;
+  width: 280px;
+  height: 280px;
+  object-fit: contain;
+  bottom: 0;
+  left: -10px;
+  border-radius: 36px;
+  transform: rotate(-6deg);
+  box-shadow: 0 18px 40px #11121524;
+}
+
+.oxi-error-links {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 44px;
+  border-top: 1px solid var(--oxi-line);
+  padding-top: 26px;
+  gap: 28px;
+}
+
+.oxi-error-links a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  text-decoration: none;
+  color: inherit;
+}
+
+.oxi-error-links a:hover strong {
+  color: var(--oxi-accent);
+}
+
+.oxi-error-links strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.oxi-error-links small {
+  display: block;
+  color: var(--oxi-muted);
+  font-size: 12px;
+  margin-top: 6px;
+}
+
+.oxi-error-links svg {
+  flex: 0 0 auto;
+  color: var(--oxi-accent);
+}
+
+@media (max-width: 1150px) {
+  .oxi-nav {
+    gap: 16px;
+    padding: 0 18px;
+  }
+  .oxi-desktop-nav {
+    display: none;
+  }
+  .oxi-nav .oxi-menu-toggle {
+    display: flex;
+  }
+  .oxi-nav-tools {
+    gap: 8px;
+  }
+  .oxi-nav-tools .sd-search-trigger {
+    min-width: 110px;
+  }
+  .oxi-mobile-menu {
+    display: block;
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    width: min(100%, 420px);
+    padding: 16px 18px 20px;
+    max-height: calc(100dvh - var(--oxi-header-clearance) - 16px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--oxi-line);
+    border-radius: 16px;
+    background: var(--oxi-panel);
+    box-shadow: var(--oxi-shadow);
+  }
+  .mobile-top-link {
+    display: inline-block;
+    padding: 9px 16px 9px 0;
+    font-size: 13px;
+    font-weight: 650;
+    text-decoration: none;
+    color: var(--oxi-ink);
+  }
+  .oxi-mobile-menu .oxi-sidebar-tree {
+    margin-top: 14px;
+  }
+}
+
+@media (max-width: 700px) {
+  :root {
+    --oxi-header-top: 10px;
+    --oxi-header-height: 58px;
+  }
+  .oxi-header {
+    width: calc(100% - 20px);
+    border-radius: 15px;
+  }
+  .oxi-nav {
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .oxi-brand {
+    font-size: 20px;
+    gap: 7px;
+  }
+  .oxi-brand-mark {
+    width: 26px;
+    height: 26px;
+  }
+  .oxi-nav-tools {
+    gap: 3px;
+  }
+  .oxi-nav-tools .sd-scope-trigger {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    padding: 4px;
+    justify-content: center;
+  }
+  .oxi-nav-tools .sd-scope-trigger::after,
+  .oxi-nav-tools .sd-scope-label-full {
+    display: none;
+  }
+  .oxi-nav-tools .sd-scope-label-short {
+    display: inline;
+    font-size: 10px;
+  }
+  .oxi-nav-tools .sd-search-trigger {
+    min-width: 40px;
+    width: 40px;
+    height: 36px;
+    padding: 6px;
+  }
+  .oxi-nav-tools .sd-search-trigger-label,
+  .oxi-nav-tools .sd-search-trigger kbd,
+  .nav-divider,
+  .github-link {
+    display: none;
+  }
+  .oxi-footer {
+    padding: 26px 22px 22px;
+  }
+  .oxi-footer nav {
+    margin-left: 0;
+    font-size: 11px;
+    gap: 16px;
+  }
+  .footer-bottom {
+    flex-direction: column;
+    gap: 8px;
+    font-size: 10px;
+  }
+  .oxi-error {
+    width: calc(100% - 40px);
+    padding: 30px 0;
+  }
+  .oxi-error-story {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 28px;
+    min-height: 0;
+    align-items: stretch;
+  }
+  .oxi-error-art {
+    width: min(280px, 100%);
+    height: 220px;
+    margin: auto;
+  }
+  .oxi-error-number {
+    font-size: 112px;
+    top: -22px;
+    left: 20px;
+    letter-spacing: -7px;
+  }
+  .oxi-error-sheet {
+    width: 148px;
+    height: 168px;
+    top: 56px;
+    right: 4px;
+    padding: 24px 18px;
+  }
+  .oxi-error-art img {
+    width: 190px;
+    height: 190px;
+    bottom: -10px;
+    left: 0;
+  }
+  .oxi-error-search {
+    width: 100%;
+  }
+  .oxi-error-links {
+    grid-template-columns: 1fr;
+    gap: 4px;
+    margin-top: 32px;
+    padding-top: 16px;
+  }
+}
+
+@media (max-width: 360px) {
+  .oxi-nav {
+    padding: 0 9px;
+  }
+  .oxi-brand {
+    font-size: 18px;
+    gap: 5px;
+  }
+  .oxi-brand-mark {
+    width: 24px;
+    height: 24px;
+  }
+  .oxi-nav-tools {
+    gap: 1px;
+  }
+}

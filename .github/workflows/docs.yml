@@ -1,0 +1,40 @@
+name: Documentation
+
+on:
+  pull_request:
+    paths: ["apps/docs/**", "docs/**", "assets/brand/**", "assets/screenshots/**", ".github/workflows/docs.yml"]
+  push:
+    branches: [main]
+    paths: ["apps/docs/**", "docs/**", "assets/brand/**", "assets/screenshots/**", ".github/workflows/docs.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.3.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/docs/pnpm-lock.yaml
+      - run: pnpm --dir apps/docs install --frozen-lockfile
+      - run: pnpm --dir apps/docs exec playwright install --with-deps chromium
+      - run: pnpm --dir apps/docs run check
+      - run: pnpm --dir apps/docs run build
+      - name: Browser smoke
+        working-directory: apps/docs
+        run: |
+          pnpm run preview > /tmp/oxitone-docs-preview.log 2>&1 &
+          trap 'kill $!' EXIT
+          node scripts/smoke.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oxitone-docs
+          path: apps/docs/build

@@ -1,0 +1,413 @@
+/* Reading surface: three-column desk, scroll-faded sidebar, article prose, tables, and TOC. */
+@property --oxi-fade-start {
+  syntax: '<length-percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+
+@property --oxi-fade-end {
+  syntax: '<length-percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+
+.oxi-docs-shell {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 760px) 184px;
+  max-width: 1360px;
+  padding: 38px 40px 84px;
+  gap: 40px;
+  margin: auto;
+  align-items: start;
+}
+
+.oxi-docs-sidebar-frame {
+  --oxi-fade-size: 28px;
+  position: sticky;
+  top: var(--oxi-header-clearance);
+  min-width: 0;
+  timeline-scope: --oxi-sidebar-scroll;
+}
+
+.oxi-docs-sidebar {
+  --oxi-fade-size: 28px;
+  max-height: calc(100dvh - var(--oxi-header-clearance) - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 12px 12px 0;
+  scrollbar-width: thin;
+  scroll-padding-block: var(--oxi-fade-size);
+  scroll-timeline-name: --oxi-sidebar-scroll;
+  scroll-timeline-axis: block;
+  mask:
+    linear-gradient(black, black) no-clip subtract,
+    linear-gradient(to bottom, black, transparent) 0 0 / 100% var(--oxi-fade-start) no-repeat no-clip,
+    linear-gradient(to bottom, transparent, black) 0 100% / 100% var(--oxi-fade-end) no-repeat no-clip;
+}
+
+.oxi-docs-sidebar.more-start {
+  --oxi-fade-start: var(--oxi-fade-size);
+}
+
+.oxi-docs-sidebar.more-end {
+  --oxi-fade-end: var(--oxi-fade-size);
+}
+
+@supports not ((animation-timeline: --oxi-sidebar-scroll) and (timeline-scope: --oxi-sidebar-scroll)) {
+  .oxi-docs-sidebar {
+    transition: --oxi-fade-start 0.18s, --oxi-fade-end 0.18s;
+  }
+}
+
+@supports (animation-timeline: --oxi-sidebar-scroll) and (timeline-scope: --oxi-sidebar-scroll) {
+  .oxi-docs-sidebar-frame {
+    animation-name: oxi-reveal-fade-start, oxi-hide-fade-end;
+    animation-duration: auto, auto;
+    animation-timing-function: linear, linear;
+    animation-fill-mode: both, both;
+    animation-timeline: --oxi-sidebar-scroll;
+    animation-range: 0px var(--oxi-fade-size), calc(100% - var(--oxi-fade-size)) 100%;
+  }
+}
+
+@keyframes oxi-reveal-fade-start {
+  from { --oxi-fade-start: 0px; }
+  to { --oxi-fade-start: var(--oxi-fade-size); }
+}
+
+@keyframes oxi-hide-fade-end {
+  from { --oxi-fade-end: var(--oxi-fade-size); }
+  to { --oxi-fade-end: 0px; }
+}
+
+.sidebar-home {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  text-decoration: none;
+  color: var(--oxi-ink);
+  font-weight: 750;
+  padding: 3px 9px 16px;
+}
+
+.sidebar-home svg {
+  color: var(--oxi-accent);
+}
+
+.sidebar-home > span {
+  margin-left: auto;
+  color: var(--oxi-muted);
+  font-size: 10px;
+  border: 1px solid var(--oxi-line);
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+
+.oxi-sidebar-tree .sd-sidebar-link,
+.oxi-sidebar-tree .sd-sidebar-summary {
+  font-size: 12.5px;
+  min-height: 36px;
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.oxi-sidebar-tree .sd-sidebar-link.sd-active,
+.oxi-sidebar-tree .sd-sidebar-summary.sd-active {
+  background: color-mix(in srgb, var(--oxi-soft) 86%, transparent);
+  color: var(--oxi-accent);
+  box-shadow: none;
+  font-weight: 700;
+}
+
+.oxi-sidebar-tree .sd-sidebar-summary.sd-active .sd-sidebar-summary-link {
+  color: inherit;
+  font-weight: inherit;
+}
+
+.oxi-sidebar-tree .sd-active::after {
+  display: none;
+}
+
+.oxi-sidebar-tree .sd-sidebar-list[data-depth='0'] > .sd-sidebar-item {
+  margin-bottom: 6px;
+}
+
+.oxi-sidebar-tree .sd-sidebar-group-body {
+  margin: 3px 0 5px;
+  border: 0;
+}
+
+.oxi-sidebar-tree .sd-sidebar-list:not([data-depth='0']) {
+  margin-left: 12px;
+  padding-left: 12px;
+  border-left: 1px solid color-mix(in srgb, var(--oxi-line) 85%, transparent);
+}
+
+.oxi-sidebar-tree .sd-sidebar-list:not([data-depth='0']) > .sd-sidebar-item > .sd-sidebar-link.sd-active::before {
+  left: -13px;
+  width: 2px;
+  height: 16px;
+  margin-top: -8px;
+  border-radius: 2px;
+}
+
+.oxi-sidebar-tree .sd-sidebar-summary {
+  font-weight: 700;
+}
+
+.sidebar-note {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 22px 4px 8px;
+  padding: 12px 10px;
+  background: color-mix(in srgb, var(--oxi-soft) 65%, transparent);
+  border-radius: 11px;
+  font-size: 11px;
+  font-weight: 650;
+  text-decoration: none;
+  color: var(--oxi-muted);
+}
+
+.sidebar-note > span {
+  color: var(--oxi-accent);
+}
+
+.sidebar-note > svg {
+  margin-left: auto;
+}
+
+.oxi-docs-main {
+  min-width: 0;
+  padding: 8px 0;
+}
+
+.oxi-docs-main .sd-doc,
+.oxi-docs-main .sd-article {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.oxi-docs-main .sd-doc-corner {
+  display: none;
+}
+
+.oxi-docs-main .sd-doc-header {
+  padding: 14px 0 24px;
+}
+
+.oxi-docs-main .sd-doc-header h1 {
+  max-width: none;
+  font-size: 35px;
+  letter-spacing: -0.03em;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.oxi-docs-main .sd-doc-lede,
+.oxi-docs-main .sd-doc-description {
+  color: var(--oxi-muted);
+  font-size: 15px;
+  line-height: 1.85;
+}
+
+.sd-doc-eyebrow-mark {
+  border-radius: 50%;
+  width: 5px;
+  height: 5px;
+}
+
+.oxi-docs-main .sd-prose {
+  --sd-accent: var(--oxi-accent);
+  --sd-accent-2: var(--oxi-accent);
+  font-size: 15px;
+  line-height: 1.9;
+}
+
+.oxi-docs-main .sd-prose > h2:first-child {
+  margin-top: 1.5em;
+}
+
+.oxi-docs-main .sd-prose h2 {
+  margin-top: 2.2em;
+  font-size: 23px;
+  font-weight: 750;
+  border: 0;
+  padding: 0;
+  line-height: 1.45;
+}
+
+.oxi-docs-main .sd-prose h2::before {
+  display: none;
+}
+
+.oxi-docs-main .sd-prose h3 {
+  font-size: 18px;
+}
+
+.sd-prose :is(h1, h2, h3, h4, h5, h6) {
+  scroll-margin-top: 0;
+}
+
+.sd-prose .oxi-table-scroll {
+  margin: 1.25rem 0 0;
+  max-width: 100%;
+  max-height: min(38rem, 72vh);
+  overflow: auto;
+  border: 1px solid var(--oxi-line);
+  border-radius: 12px;
+  background: var(--oxi-panel);
+  scrollbar-width: thin;
+}
+
+.sd-prose .oxi-table-scroll:focus-visible {
+  outline: 2px solid var(--oxi-accent);
+  outline-offset: 4px;
+}
+
+.sd-prose .oxi-table-scroll > table {
+  display: table;
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  font-size: 13px;
+}
+
+.sd-prose .oxi-table-scroll :is(th, td) {
+  padding: 12px 15px;
+}
+
+.sd-prose .oxi-table-scroll th {
+  background: color-mix(in srgb, var(--oxi-soft) 72%, var(--oxi-panel));
+}
+
+.oxi-docs-main .sd-code {
+  border-radius: 12px;
+  border: 1px solid var(--oxi-line);
+  box-shadow: none;
+}
+
+.oxi-docs-main .sd-code > pre {
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+.oxi-docs-main .sd-code > pre > code {
+  padding: 16px 18px;
+}
+
+.sd-code .sd-code-copy {
+  flex: 0 0 auto;
+}
+
+.oxi-docs-main .sd-prose :not(pre) > code {
+  border-radius: 5px;
+  padding: 2px 5px;
+  background: var(--oxi-soft);
+  color: var(--oxi-accent);
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+
+.oxi-docs-main .sd-prose pre {
+  font-size: 12.5px;
+  line-height: 1.75;
+}
+
+.oxi-docs-main .sd-prose blockquote {
+  border-left: 3px solid var(--oxi-accent);
+  background: var(--oxi-soft);
+  border-radius: 0 10px 10px 0;
+  padding: 12px 18px;
+}
+
+.oxi-docs-main .sd-prose img {
+  border-radius: 14px;
+}
+
+.oxi-docs-main .sd-doc-footer {
+  margin-top: 40px;
+}
+
+.oxi-docs-main .sd-prev-next {
+  border: 1px solid var(--oxi-line);
+  border-radius: 12px;
+  background: var(--oxi-panel);
+  padding: 16px;
+}
+
+.oxi-source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  margin-top: 18px;
+  color: var(--oxi-muted);
+  text-decoration: none;
+}
+
+.oxi-source-link:hover {
+  color: var(--oxi-accent);
+}
+
+.oxi-docs-toc {
+  position: sticky;
+  top: var(--oxi-header-clearance);
+  min-width: 0;
+}
+
+.oxi-docs-toc .sd-toc {
+  position: relative;
+  top: 0;
+  font-size: 11.5px;
+  padding-left: 15px;
+}
+
+.oxi-docs-toc .sd-toc a {
+  line-height: 1.65;
+}
+
+@media (max-width: 1150px) {
+  .oxi-docs-shell {
+    grid-template-columns: 204px minmax(0, 1fr);
+    gap: 28px;
+  }
+  .oxi-docs-toc {
+    display: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .oxi-docs-shell {
+    display: block;
+    padding: 22px 20px 54px;
+  }
+  .oxi-docs-sidebar-frame,
+  .oxi-docs-sidebar {
+    display: none;
+  }
+  .oxi-docs-main .sd-doc-header h1 {
+    font-size: 28px;
+  }
+  .oxi-docs-main .sd-prose {
+    font-size: 14px;
+  }
+  .oxi-docs-main .sd-prose h2 {
+    font-size: 21px;
+  }
+  .oxi-docs-main .sd-prose pre {
+    font-size: 11.5px;
+  }
+  .sd-page-shell {
+    padding: 24px 20px;
+  }
+}
