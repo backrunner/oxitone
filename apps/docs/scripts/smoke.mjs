@@ -58,17 +58,19 @@ try {
   await open('/');
   assert.match(await page.title(), /Oxitone/);
   await noOverflow();
-  await page.getByRole('button', { name: '复制快速开始命令', exact: true }).click();
-  await page.getByRole('button', { name: '已复制快速开始命令', exact: true }).waitFor();
+  await page.getByRole('button', { name: '复制克隆命令', exact: true }).click();
+  await page.getByRole('button', { name: '已复制克隆命令', exact: true }).waitFor();
   assert.match(await page.evaluate(() => navigator.clipboard.readText()), /backrunner\/oxitone/);
-  await page.getByRole('button', { name: 'OXP 1.0 插件', exact: true }).click();
+  await page.getByRole('button', { name: 'OXP 插件', exact: true }).click();
   assert.match(await page.locator('.example-code').innerText(), /oxitone\.json/);
-  await page.getByRole('button', { name: 'DAW 双向同步', exact: true }).click();
+  await page.getByRole('button', { name: '混音自动化', exact: true }).click();
   assert.match(await page.locator('.example-code').innerText(), /nonlinearFilter/);
+  await page.screenshot({ path: new URL('home-desktop.png', out).pathname, fullPage: true });
   check('Landing page, live workbench tabs, and clipboard copy');
 
   await page.getByRole('button', { name: '切换为深色主题' }).click();
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+  await page.screenshot({ path: new URL('home-dark.png', out).pathname, fullPage: true });
   await page.reload({ waitUntil: 'networkidle' });
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
   await page.getByRole('button', { name: '切换为浅色主题' }).click();
@@ -108,7 +110,7 @@ try {
   await open('/en/');
   assert.equal(await page.locator('html').getAttribute('lang'), 'en');
   assert.doesNotMatch(await page.locator('body').innerText(), /[\u4e00-\u9fff]/);
-  await page.getByRole('button', { name: 'OXP 1.0 Plugins', exact: true }).click();
+  await page.getByRole('button', { name: 'OXP Plugins', exact: true }).click();
   assert.match(await page.locator('.example-code').innerText(), /oxitone\.json/);
   await noOverflow();
 
@@ -142,6 +144,9 @@ try {
     await page.setViewportSize({ width, height: 844 });
     await open('/');
     await noOverflow();
+    if (width === 390) {
+      await page.screenshot({ path: new URL('home-mobile.png', out).pathname, fullPage: true });
+    }
     await open('/docs/plugins/oxp/');
     await noOverflow();
   }

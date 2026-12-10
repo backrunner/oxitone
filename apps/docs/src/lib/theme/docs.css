@@ -156,28 +156,6 @@
   font-weight: 700;
 }
 
-.sidebar-note {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin: 22px 4px 8px;
-  padding: 12px 10px;
-  background: color-mix(in srgb, var(--oxi-soft) 65%, transparent);
-  border-radius: 11px;
-  font-size: 11px;
-  font-weight: 650;
-  text-decoration: none;
-  color: var(--oxi-muted);
-}
-
-.sidebar-note > span {
-  color: var(--oxi-accent);
-}
-
-.sidebar-note > svg {
-  margin-left: auto;
-}
-
 .oxi-docs-main {
   min-width: 0;
   padding: 8px 0;
