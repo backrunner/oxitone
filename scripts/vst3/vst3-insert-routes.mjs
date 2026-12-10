@@ -49,14 +49,14 @@ export async function checkInsertRoutes(bundlePath, host, root) {
   owner.routeInsert(instance, routing);
   const checks = [];
   select([owner]);
-  const expectedMain = baselines[0].map((value, i) => value + baselines[2][i] * Math.SQRT1_2 * 0.125);
+  const expectedMain = baselines[0].map((value, i) => value + baselines[2][i] * 0.125);
   checks.push(compare(await render(), expectedMain, 1, "main plus independent auxiliary input 2"));
   select([aux1]);
-  checks.push(compare(await render(), baselines[1], 0.25, "mono input 1 to mono output 1"));
+  checks.push(compare(await render(), baselines[1], 0.5, "mono input 1 to mono output 1"));
   select([aux2]);
-  checks.push(compare(await render(), baselines[2], -0.125, "stereo input 2 to stereo output 2"));
+  checks.push(compare(await render(), baselines[2], -0.25, "stereo input 2 to stereo output 2"));
   instance.host.param("mix").set(0.5);
-  checks.push(compare(await render(), baselines[2], -0.0625, "auxiliary wet mix"));
+  checks.push(compare(await render(), baselines[2], -0.125, "auxiliary wet mix"));
   instance.host.param("bypass").set(true);
   assert.ok(
     (await render()).every((v) => v === 0),
@@ -65,7 +65,7 @@ export async function checkInsertRoutes(bundlePath, host, root) {
   instance.host.param("bypass").set(false);
   instance.host.param("mix").set(1);
   owner.level = 0.5;
-  checks.push(compare(await render(), baselines[2], -0.0625, "owner fader gates auxiliary outputs"));
+  checks.push(compare(await render(), baselines[2], -0.125, "owner fader gates auxiliary outputs"));
   owner.mute = true;
   assert.ok((await render()).every((v) => v === 0));
   owner.mute = false;
@@ -78,7 +78,7 @@ export async function checkInsertRoutes(bundlePath, host, root) {
   owner.routeInsert(instance, routing);
   select([owner, aux1, aux2]);
   const summed = await render();
-  const expectedSum = expectedMain.map((v, i) => v + baselines[1][i] * 0.25 - baselines[2][i] * 0.125);
+  const expectedSum = expectedMain.map((v, i) => v + baselines[1][i] * 0.5 - baselines[2][i] * 0.25);
   checks.push(compare(summed, expectedSum, 1, "sum main and both auxiliaries once"));
   const saved = join(root, "saved-insert-routes");
   await project.save(saved);
@@ -91,7 +91,7 @@ export async function checkInsertRoutes(bundlePath, host, root) {
   owner.routeInsert(instance, { inputs: routing.inputs, outputs: { 1: "mix_master" } });
   select([]);
   const direct = await render();
-  checks.push(compare(direct, baselines[1], 0.5 * Math.SQRT1_2, "auxiliary direct to Master"));
+  checks.push(compare(direct, baselines[1], 0.5, "auxiliary direct to Master"));
   const stems = await project.renderWav({
     path: join(root, "insert-route-stems"),
     stems: "mixer-channels",
@@ -102,7 +102,7 @@ export async function checkInsertRoutes(bundlePath, host, root) {
     compare(
       await pcm(stems.files.find((file) => file.stem === owner.id).path),
       key1Stem,
-      0.5 * Math.SQRT1_2,
+      0.5,
       "owner stem includes direct auxiliary at the pre-Master tap",
     ),
   );
