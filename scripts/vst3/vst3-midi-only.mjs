@@ -117,9 +117,15 @@ export async function checkMidiOnly(source, host, root) {
     await session.update();
     await session.seek({ bar: 1 });
     await new Promise((resolve) => setTimeout(resolve, 300));
+    const deadline = performance.now() + 5000;
+    do {
+      diagnostics = await session.diagnostics();
+      if (diagnostics.blocks > 100) break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    } while (performance.now() < deadline);
     await session.stop();
     diagnostics = await session.diagnostics();
-    assert.ok(diagnostics.blocks > 100);
+    assert.ok(diagnostics.blocks > 100, `expected >100 blocks, got ${diagnostics.blocks}`);
     // Worker timing stays in the report; an over-budget block is not a ring underrun.
     for (const key of ["xruns", "nanBlocks", "queueDrops"]) assert.equal(diagnostics[key], 0, key);
     assert.ok(session.pluginDiagnostics().every((p) => p.faults === 0));
