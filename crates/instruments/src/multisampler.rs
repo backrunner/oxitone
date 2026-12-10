@@ -1,4 +1,4 @@
-//! Native key/velocity-mapped sample bank on the unified Plugin ABI v3 contract.
+//! Native key/velocity-mapped sample bank on the unified Plugin ABI 1.0 contract.
 
 use std::sync::{Arc, OnceLock};
 

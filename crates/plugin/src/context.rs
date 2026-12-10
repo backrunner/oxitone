@@ -1,9 +1,9 @@
-//! Control-thread host/validation contexts and resource views for Plugin ABI v3.
+//! Control-thread host/validation contexts and resource views for Plugin ABI 1.0.
 
 use std::ffi::CString;
 
 use crate::abi::{
-    OxiHostCallbacksV3, OxiInitialParamV3, OxiResourceViewV3, OxiSampleFramesFn, ResampleTier,
+    OxiHostCallbacksV1, OxiInitialParamV1, OxiResourceViewV1, OxiSampleFramesFn, ResampleTier,
     ResourceKind,
 };
 use crate::context_parse::parse_resource_view;
@@ -33,8 +33,8 @@ pub struct HostContext<'a> {
     pub state_bytes: &'a [u8],
     pub state_schema: Option<&'a str>,
     pub resources: Vec<ResourceView<'a>>,
-    pub initial_parameters: &'a [OxiInitialParamV3],
-    callbacks: Option<&'a OxiHostCallbacksV3>,
+    pub initial_parameters: &'a [OxiInitialParamV1],
+    callbacks: Option<&'a OxiHostCallbacksV1>,
 }
 
 impl<'a> HostContext<'a> {
@@ -46,8 +46,8 @@ impl<'a> HostContext<'a> {
         state_bytes: &'a [u8],
         state_schema: Option<&'a str>,
         resources: Vec<ResourceView<'a>>,
-        initial_parameters: &'a [OxiInitialParamV3],
-        callbacks: Option<&'a OxiHostCallbacksV3>,
+        initial_parameters: &'a [OxiInitialParamV1],
+        callbacks: Option<&'a OxiHostCallbacksV1>,
     ) -> Self {
         Self {
             sample_rate,
@@ -70,7 +70,7 @@ impl<'a> HostContext<'a> {
         let cb = self.callbacks?;
         let resolve_fn = cb.resolve_sample?;
         let c_id = CString::new(sample_id).ok()?;
-        let mut raw = OxiResourceViewV3 {
+        let mut raw = OxiResourceViewV1 {
             slot_id: std::ptr::null(),
             kind: 0,
             channels: 0,
@@ -120,7 +120,7 @@ pub struct ValidateContext<'a> {
     pub has_state: bool,
     pub state_bytes: &'a [u8],
     pub state_schema: Option<&'a str>,
-    pub initial_parameters: &'a [OxiInitialParamV3],
+    pub initial_parameters: &'a [OxiInitialParamV1],
     pub resource_bindings: Vec<(&'a str, &'a str)>,
     user_data: *const std::ffi::c_void,
     sample_frames: Option<OxiSampleFramesFn>,
@@ -131,7 +131,7 @@ impl<'a> ValidateContext<'a> {
         has_state: bool,
         state_bytes: &'a [u8],
         state_schema: Option<&'a str>,
-        initial_parameters: &'a [OxiInitialParamV3],
+        initial_parameters: &'a [OxiInitialParamV1],
         resource_bindings: Vec<(&'a str, &'a str)>,
         user_data: *const std::ffi::c_void,
         sample_frames: Option<OxiSampleFramesFn>,

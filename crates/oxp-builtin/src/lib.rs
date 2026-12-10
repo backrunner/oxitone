@@ -1,14 +1,14 @@
-//! Standalone single-plugin ABI v3 dynamic library wrapper for any first-party
+//! Standalone single-plugin ABI 1.0 dynamic library wrapper for any first-party
 //! Oxitone instrument, effect, or visualizer (`OXITONE_OXP_PLUGIN_ID`).
 //!
 //! Building with `OXITONE_OXP_PLUGIN_ID=oxitone.wavetable cargo build -p oxitone-oxp-builtin`
-//! emits a self-contained dynamic library exporting `oxitone_plugin_entry_v3` for
+//! emits a self-contained dynamic library exporting `oxitone_plugin_entry_v1` for
 //! packaging into an independent `oxitone.wavetable.oxp` archive or bundle.
 
 use std::sync::Arc;
 
 use oxitone_core::wire::PluginManifest;
-use oxitone_graph::abi_c::OxiPluginEntryV3;
+use oxitone_graph::abi_c::OxiPluginEntryV1;
 use oxitone_graph::abi_export::export_singleton_entry;
 use oxitone_graph::Plugin;
 
@@ -44,7 +44,7 @@ pub fn all_builtin_plugin_ids() -> Vec<String> {
     ids
 }
 
-/// Build the canonical ABI v3 [`PluginManifest`] for any first-party plugin ID.
+/// Build the canonical ABI 1.0 [`PluginManifest`] for any first-party plugin ID.
 pub fn builtin_manifest(plugin_id: &str) -> Option<PluginManifest> {
     let plugin = lookup_builtin(plugin_id)?;
     Some(plugin.descriptor().to_manifest(env!("CARGO_PKG_VERSION")))
@@ -56,8 +56,8 @@ fn build_selected() -> Arc<dyn Plugin> {
     })
 }
 
-/// C ABI v3 entrypoint exported by the standalone `.oxp` dynamic library.
+/// C ABI 1.0 entrypoint exported by the standalone `.oxp` dynamic library.
 #[no_mangle]
-pub extern "C" fn oxitone_plugin_entry_v3() -> *const OxiPluginEntryV3 {
+pub extern "C" fn oxitone_plugin_entry_v1() -> *const OxiPluginEntryV1 {
     export_singleton_entry(build_selected, env!("CARGO_PKG_VERSION"))
 }

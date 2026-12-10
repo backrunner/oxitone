@@ -1,6 +1,6 @@
 //! Control-thread construction and bus activation for channel instruments.
 //! All instruments — embedded built-ins, standalone `.oxp` packages, and
-//! third-party ABI v3 plugins — flow through the exact same `try_create_v3` path.
+//! third-party ABI 1.0 plugins — flow through the exact same `try_create_v3` path.
 
 use std::sync::Arc;
 
@@ -49,7 +49,7 @@ type CreatedInstrument = (
     Vec<(usize, f64)>,
 );
 
-/// Create the instrument instance for one channel plan via Plugin ABI v3.
+/// Create the instrument instance for one channel plan via Plugin ABI 1.0.
 pub(super) fn create_instrument(
     channel: &oxitone_graph::compile::ChannelPlan,
     host: &HostContext,

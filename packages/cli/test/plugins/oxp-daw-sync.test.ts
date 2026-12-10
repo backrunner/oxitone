@@ -37,7 +37,7 @@ it("syncs project-local and global OXP plugins cleanly between DAW and Code via 
     else process.env.OXITONE_PLUGINS_DIR = prevEnv;
   });
 
-  // Compile two real ABI v3 C fixtures: project-local gain (solid + declarative UI) and global configuration (bundle).
+  // Compile two real ABI 1.0 C fixtures: project-local gain (solid + declarative UI) and global configuration (bundle).
   const repo = fileURLToPath(new URL("../../../../", import.meta.url));
   const ext = process.platform === "darwin" ? "dylib" : process.platform === "win32" ? "dll" : "so";
   const target = currentTargetId();
@@ -107,7 +107,7 @@ it("syncs project-local and global OXP plugins cleanly between DAW and Code via 
     plugin: oxpPluginSpecSchema.parse({
       pluginId: "fixture.configuration",
       pluginVersion: "1.0.0",
-      abiMajor: 3,
+      abiMajor: 1,
       abiMinor: 0,
       minHostVersion: "0.1.0",
       kind: "effect",

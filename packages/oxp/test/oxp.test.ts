@@ -38,7 +38,7 @@ function sampleSpec(pluginId = "acme.gain", pluginVersion = "1.2.0"): OxpPluginS
   return oxpPluginSpecSchema.parse({
     pluginId,
     pluginVersion,
-    abiMajor: 3,
+    abiMajor: 1,
     abiMinor: 0,
     minHostVersion: "0.1.0",
     kind: "effect",
@@ -368,7 +368,7 @@ describe("OXP 1.0 custom binary container, bundle format, typegen & resolver", (
         expect(reg.oxpSha256).toBe(expectedOxpHash);
         const info = getPluginInfo(engine, "fixture.gain", "1.0.0");
         expect(info.format).toBe("oxp");
-        expect(info.abiMajor).toBe(3);
+        expect(info.abiMajor).toBe(1);
         const report = renderWav(engine, snapshot, { path: wavPath });
         expect(report.files[0]!.peakDbfs).toBeGreaterThan(-40);
       } finally {

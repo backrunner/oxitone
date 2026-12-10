@@ -1,4 +1,4 @@
-//! Control-thread dynamic loading and owned C ABI v3 instances.
+//! Control-thread dynamic loading and owned C ABI 1.0 instances.
 
 mod callbacks;
 mod config;
@@ -17,7 +17,7 @@ use std::sync::{atomic::AtomicU64, Arc};
 use oxitone_core::wire::{AllowPlugins, RegisterPluginOptions};
 use oxitone_core::wire::{RegisteredPlugin, ResampleQuality};
 use oxitone_core::{codes, OxitoneError};
-use oxitone_graph::abi_c::{OxiPluginEntryV3, OxiStateViewV3};
+use oxitone_graph::abi_c::{OxiPluginEntryV1, OxiStateViewV1};
 use oxitone_graph::{
     ConfigValidationContext, CreateContext, HostContext, Plugin, PluginDescriptor, PluginInstance,
     PluginResources,
@@ -39,7 +39,7 @@ pub struct CPlugin {
 
 pub(super) struct LoadedPlugin {
     descriptor: PluginDescriptor,
-    entry: OxiPluginEntryV3,
+    entry: OxiPluginEntryV1,
     faults: AtomicU64,
     // Every instance retains this owner until after dispose has run.
     _library: Option<NativeLibrary>,
@@ -90,10 +90,10 @@ fn verify_signature(path: &Path) -> Result<(), OxitoneError> {
     ))
 }
 
-/// Load explicitly trusted native code (ABI v3). All I/O and validation run here.
+/// Load explicitly trusted native code (ABI 1.0). All I/O and validation run here.
 ///
 /// # Safety
-/// The library and its dependencies must obey the C ABI v3, including valid
+/// The library and its dependencies must obey the C ABI 1.0, including valid
 /// pointers, exclusive instance access, realtime-safe process/reset and no
 /// unwinding across C calls. Loading arbitrary native code cannot be sandboxed.
 #[cfg(not(target_family = "wasm"))]
@@ -120,20 +120,20 @@ pub unsafe fn load_plugin(
         .map_err(|e| OxitoneError::new(codes::ASSET_UNAVAILABLE, e.to_string()))?;
     let entry = unsafe {
         let symbol = library
-            .get::<unsafe extern "C" fn() -> *const OxiPluginEntryV3>(b"oxitone_plugin_entry_v3\0")
+            .get::<unsafe extern "C" fn() -> *const OxiPluginEntryV1>(b"oxitone_plugin_entry_v1\0")
             .map_err(|e| OxitoneError::new(codes::PLUGIN_ABI_MISMATCH, e.to_string()))?;
         symbol()
     };
     unsafe { from_entry(entry, &options.manifest, sha256, Some(library)) }
 }
 
-/// Adapt a statically linked C ABI v3 entry with the same validation as dlopen.
+/// Adapt a statically linked C ABI 1.0 entry with the same validation as dlopen.
 ///
 /// # Safety
-/// Entry and its function pointers must obey ABI v3 and remain valid for
+/// Entry and its function pointers must obey ABI 1.0 and remain valid for
 /// every resulting instance. `library` must retain any dynamically loaded code.
 pub unsafe fn from_entry(
-    entry: *const OxiPluginEntryV3,
+    entry: *const OxiPluginEntryV1,
     manifest: &oxitone_core::wire::PluginManifest,
     sha256: String,
     library: Option<NativeLibrary>,
@@ -205,7 +205,7 @@ impl CPlugin {
             .map(|s| CString::new(s.as_str()))
             .transpose()
             .map_err(|_| OxitoneError::new("PluginConfigInvalid", "state schema contains NUL"))?;
-        let view = OxiStateViewV3 {
+        let view = OxiStateViewV1 {
             bytes: if bytes.is_empty() {
                 std::ptr::null()
             } else {

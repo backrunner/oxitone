@@ -28,7 +28,7 @@ afterEach(async () => {
 const SAMPLE_MANIFEST = {
   pluginId: "acme.sdk.gain",
   pluginVersion: "1.0.0",
-  abiMajor: 3 as const,
+  abiMajor: 1 as const,
   abiMinor: 0,
   minHostVersion: "0.1.0",
   kind: "effect" as const,

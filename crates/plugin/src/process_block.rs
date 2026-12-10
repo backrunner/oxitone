@@ -1,10 +1,10 @@
-//! Realtime-safe per-block FFI slicing and transport view for Plugin ABI v3.
+//! Realtime-safe per-block FFI slicing and transport view for Plugin ABI 1.0.
 
 use std::mem::size_of;
 use std::slice;
 
 use crate::abi::{
-    NoteEvent, OxiParameterEventV3, OxiProcessContextV3, OxiTransportInfoV3, OXI_MAX_PARAMS,
+    NoteEvent, OxiParameterEventV1, OxiProcessContextV1, OxiTransportInfoV1, OXI_MAX_PARAMS,
     OXI_TRANSPORT_BEAT_LOCK, OXI_TRANSPORT_LOOP_ACTIVE, OXI_TRANSPORT_PLAYING,
     OXI_TRANSPORT_SEEKED, OXI_TRANSPORT_TEMPO_CONSTANT, OXI_TRANSPORT_VALID,
 };
@@ -27,8 +27,8 @@ pub struct TransportInfo {
 }
 
 impl TransportInfo {
-    pub fn from_raw(raw: &OxiTransportInfoV3) -> Option<Self> {
-        if (raw.struct_size as usize) < size_of::<OxiTransportInfoV3>()
+    pub fn from_raw(raw: &OxiTransportInfoV1) -> Option<Self> {
+        if (raw.struct_size as usize) < size_of::<OxiTransportInfoV1>()
             || (raw.flags & OXI_TRANSPORT_VALID) == 0
             || !raw.bpm.is_finite()
             || raw.bpm <= 0.0
@@ -49,7 +49,7 @@ impl TransportInfo {
         })
     }
 
-    pub fn to_raw(self) -> OxiTransportInfoV3 {
+    pub fn to_raw(self) -> OxiTransportInfoV1 {
         let mut flags = OXI_TRANSPORT_VALID;
         if self.is_playing {
             flags |= OXI_TRANSPORT_PLAYING;
@@ -66,8 +66,8 @@ impl TransportInfo {
         if self.beat_lock {
             flags |= OXI_TRANSPORT_BEAT_LOCK;
         }
-        OxiTransportInfoV3 {
-            struct_size: size_of::<OxiTransportInfoV3>() as u32,
+        OxiTransportInfoV1 {
+            struct_size: size_of::<OxiTransportInfoV1>() as u32,
             flags,
             block_start_frame: self.block_start_frame,
             block_start_beat: self.block_start_beat,
@@ -95,7 +95,7 @@ pub struct ProcessBlock<'a> {
     pub outputs: &'a mut [&'a mut [f32]],
     pub sidechain: Option<&'a [&'a [f32]]>,
     pub notes: &'a [NoteEvent],
-    pub parameters: &'a [OxiParameterEventV3],
+    pub parameters: &'a [OxiParameterEventV1],
     pub transport: Option<TransportInfo>,
 }
 
@@ -156,7 +156,7 @@ unsafe fn slice_from_mut<'a>(ptr: *mut f32, frames: usize) -> &'a mut [f32] {
 }
 
 pub(crate) fn with_process_block(
-    raw_ptr: *const OxiProcessContextV3,
+    raw_ptr: *const OxiProcessContextV1,
     meta: &PluginMeta,
     f: impl FnOnce(&mut ProcessBlock<'_>) -> Result<(), PluginFault>,
 ) -> u32 {
@@ -164,7 +164,7 @@ pub(crate) fn with_process_block(
         return 1;
     }
     let struct_size = unsafe { std::ptr::addr_of!((*raw_ptr).struct_size).read() };
-    if (struct_size as usize) < size_of::<OxiProcessContextV3>() {
+    if (struct_size as usize) < size_of::<OxiProcessContextV1>() {
         return 1;
     }
     let raw = unsafe { &*raw_ptr };
@@ -203,7 +203,7 @@ pub(crate) fn with_process_block(
     if param_count > OXI_MAX_PARAMS {
         return 1;
     }
-    let param_bytes = param_count * size_of::<OxiParameterEventV3>();
+    let param_bytes = param_count * size_of::<OxiParameterEventV1>();
     if out_count == 2
         && ranges_overlap_len(
             out_ptrs[0] as usize,
@@ -285,7 +285,7 @@ pub(crate) fn with_process_block(
         return 1;
     } else {
         let t_size = unsafe { std::ptr::addr_of!((*raw.transport).struct_size).read() };
-        if (t_size as usize) < size_of::<OxiTransportInfoV3>() {
+        if (t_size as usize) < size_of::<OxiTransportInfoV1>() {
             return 1;
         }
         TransportInfo::from_raw(unsafe { &*raw.transport })

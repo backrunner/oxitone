@@ -1,4 +1,4 @@
-//! Polymorphic plugin configuration/state validation (ABI v3).
+//! Polymorphic plugin configuration/state validation (ABI 1.0).
 //!
 //! Only plugins whose descriptor declares a state schema or `supports_state` may
 //! carry state. Plugin-specific validation is delegated exclusively to

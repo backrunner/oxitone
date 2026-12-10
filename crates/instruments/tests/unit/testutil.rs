@@ -9,7 +9,7 @@ use oxitone_graph::abi::{
 };
 use oxitone_samples::{ChannelLayoutAction, PreparedSample, SampleMetadata};
 
-/// Map-backed sample provider implementing unified ABI v3 [`HostCallbacks`].
+/// Map-backed sample provider implementing unified ABI 1.0 [`HostCallbacks`].
 pub struct MapSamples(pub BTreeMap<String, Arc<PreparedSample>>);
 
 impl HostCallbacks for MapSamples {
@@ -18,7 +18,7 @@ impl HostCallbacks for MapSamples {
     }
 }
 
-/// Build an instance through the unified ABI v3 [`Plugin::try_create_v3`] entry.
+/// Build an instance through the unified ABI 1.0 [`Plugin::try_create_v3`] entry.
 pub fn create_v3(
     plugin: &dyn Plugin,
     host: &HostContext,

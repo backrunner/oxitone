@@ -1,5 +1,5 @@
-//! Verifies bit-exact audio parity for looped samples (`OxiResourceViewV3.loop_start/loop_end`)
-//! across the C ABI v3 boundary using `oxitone.sampler` exported via `export_singleton_entry`.
+//! Verifies bit-exact audio parity for looped samples (`OxiResourceViewV1.loop_start/loop_end`)
+//! across the C ABI 1.0 boundary using `oxitone.sampler` exported via `export_singleton_entry`.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -56,7 +56,7 @@ fn build_looped_wav(frames: usize, loop_start: u32, loop_end: u32) -> Vec<u8> {
 }
 
 #[test]
-fn sampler_loop_points_match_bitwise_across_c_abi_v3() {
+fn sampler_loop_points_match_bitwise_across_c_abi_v1() {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../target/tmp/oxp-loop-parity")
         .join(format!("pid-{}", std::process::id()));
@@ -221,7 +221,7 @@ fn sampler_loop_points_match_bitwise_across_c_abi_v3() {
     let dec_bytes = std::fs::read(&dec_wav).unwrap();
     assert_eq!(
         emb_bytes, dec_bytes,
-        "looped sample over C ABI v3 must match embedded oxitone.sampler bitwise"
+        "looped sample over C ABI 1.0 must match embedded oxitone.sampler bitwise"
     );
 
     let samples: Vec<f32> = dec_bytes[44..]

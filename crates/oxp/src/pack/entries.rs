@@ -35,7 +35,7 @@ pub(super) fn pack_targets(
             entry: entry_path.clone(),
             sha256,
             format: t.format,
-            symbol: t.symbol.or_else(|| Some("oxitone_plugin_entry_v3".into())),
+            symbol: t.symbol.or_else(|| Some("oxitone_plugin_entry_v1".into())),
         };
         if map.insert(t.target.clone(), art).is_some() {
             return Err(oxp_err(format!("duplicate OXP target {:?}", t.target)));

@@ -1,17 +1,17 @@
-//! Control-thread raw C ABI v3 context parsing helpers.
+//! Control-thread raw C ABI 1.0 context parsing helpers.
 
 use std::ffi::CStr;
 use std::mem::size_of;
 use std::slice;
 
 use crate::abi::{
-    OxiHostCallbacksV3, OxiHostContextV3, OxiResourceViewV3, OxiValidateContextV3, ResampleTier,
+    OxiHostCallbacksV1, OxiHostContextV1, OxiResourceViewV1, OxiValidateContextV1, ResampleTier,
     ResourceKind, OXI_MAX_DYNAMIC_RESOURCES, OXI_MAX_PARAMS, OXI_RESAMPLE_SINC512,
     OXI_RESAMPLE_SINC64, OXI_RESOURCE_OPAQUE_BYTES, OXI_RESOURCE_SAMPLE_PCM,
 };
 use crate::context::{HostContext, ResourceView, ValidateContext};
 
-pub(crate) unsafe fn parse_resource_view<'a>(r: &OxiResourceViewV3) -> Option<ResourceView<'a>> {
+pub(crate) unsafe fn parse_resource_view<'a>(r: &OxiResourceViewV1) -> Option<ResourceView<'a>> {
     if r.slot_id.is_null() {
         return None;
     }
@@ -79,13 +79,13 @@ pub(crate) unsafe fn parse_resource_view<'a>(r: &OxiResourceViewV3) -> Option<Re
 }
 
 pub(crate) unsafe fn parse_host_context<'a>(
-    raw_ptr: *const OxiHostContextV3,
+    raw_ptr: *const OxiHostContextV1,
 ) -> Option<HostContext<'a>> {
     if raw_ptr.is_null() || !raw_ptr.is_aligned() {
         return None;
     }
     let struct_size = unsafe { std::ptr::addr_of!((*raw_ptr).struct_size).read() };
-    if (struct_size as usize) < size_of::<OxiHostContextV3>() {
+    if (struct_size as usize) < size_of::<OxiHostContextV1>() {
         return None;
     }
     let raw = unsafe { &*raw_ptr };
@@ -142,7 +142,7 @@ pub(crate) unsafe fn parse_host_context<'a>(
         return None;
     } else {
         let cb_size = unsafe { std::ptr::addr_of!((*raw.callbacks).struct_size).read() };
-        if (cb_size as usize) < size_of::<OxiHostCallbacksV3>() {
+        if (cb_size as usize) < size_of::<OxiHostCallbacksV1>() {
             return None;
         }
         Some(unsafe { &*raw.callbacks })
@@ -160,13 +160,13 @@ pub(crate) unsafe fn parse_host_context<'a>(
 }
 
 pub(crate) unsafe fn parse_validate_context<'a>(
-    raw_ptr: *const OxiValidateContextV3,
+    raw_ptr: *const OxiValidateContextV1,
 ) -> Option<ValidateContext<'a>> {
     if raw_ptr.is_null() || !raw_ptr.is_aligned() {
         return None;
     }
     let struct_size = unsafe { std::ptr::addr_of!((*raw_ptr).struct_size).read() };
-    if (struct_size as usize) < size_of::<OxiValidateContextV3>() {
+    if (struct_size as usize) < size_of::<OxiValidateContextV1>() {
         return None;
     }
     let raw = unsafe { &*raw_ptr };

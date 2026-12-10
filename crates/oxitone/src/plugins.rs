@@ -7,7 +7,7 @@ use oxitone_core::wire::{
 };
 use oxitone_core::{codes, OxitoneError, PROTOCOL_VERSION};
 use oxitone_graph::{Plugin, PluginKind};
-use oxitone_plugin::abi::{OxiPluginEntryV3, ABI_MAJOR};
+use oxitone_plugin::abi::{OxiPluginEntryV1, ABI_MAJOR};
 use oxitone_plugin::{manifest_json_from_meta, StaticPluginEntry};
 use oxitone_render::plugins::CPlugin;
 use serde::Serialize;
@@ -112,7 +112,7 @@ impl Engine {
         Ok(registration)
     }
 
-    /// Load and register an external dynamic C ABI v3 plugin library.
+    /// Load and register an external dynamic C ABI 1.0 plugin library.
     #[cfg(not(target_family = "wasm"))]
     pub fn register_plugin(
         &mut self,
@@ -145,13 +145,13 @@ impl Engine {
         self.register_c_plugin_inner(loaded)
     }
 
-    /// Register a statically linked C ABI v3 entry pointer with an explicit manifest.
+    /// Register a statically linked C ABI 1.0 entry pointer with an explicit manifest.
     ///
     /// # Safety
-    /// `entry` and its descriptor/callbacks must obey Plugin ABI v3 for the lifetime of this engine.
+    /// `entry` and its descriptor/callbacks must obey Plugin ABI 1.0 for the lifetime of this engine.
     pub unsafe fn register_c_entry(
         &mut self,
-        entry: *const OxiPluginEntryV3,
+        entry: *const OxiPluginEntryV1,
         manifest: &PluginManifest,
         sha256: impl Into<String>,
     ) -> Result<RegisteredPlugin, OxitoneError> {

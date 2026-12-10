@@ -1,4 +1,4 @@
-//! C ABI v3 boundary types and descriptor validation.
+//! C ABI 1.0 boundary types and descriptor validation.
 //!
 //! This module deliberately contains only POD types and control-thread
 //! descriptor conversion. Loading a dynamic library and constructing an
@@ -11,10 +11,10 @@ use std::os::raw::c_char;
 use oxitone_core::error::{codes, OxitoneError};
 use oxitone_core::wire::{ParameterRate, ParameterSmoothing, ParameterSpec, ParameterUnit};
 pub use oxitone_plugin::abi::{
-    OxiHostCallbacksV3, OxiHostContextV3, OxiInitialParamV3, OxiNoteEventV3, OxiParamSpecV3,
-    OxiParameterEventV3, OxiPluginDescriptorV3, OxiPluginEntryV3, OxiProcessContextV3,
-    OxiResourceBindingV3, OxiResourceSlotSpecV3, OxiResourceViewV3, OxiStateViewV3,
-    OxiTransportInfoV3, OxiValidateContextV3, ResampleTier, ResetReason, ResourceKind, ABI_MAJOR,
+    OxiHostCallbacksV1, OxiHostContextV1, OxiInitialParamV1, OxiNoteEventV1, OxiParamSpecV1,
+    OxiParameterEventV1, OxiPluginDescriptorV1, OxiPluginEntryV1, OxiProcessContextV1,
+    OxiResourceBindingV1, OxiResourceSlotSpecV1, OxiResourceViewV1, OxiStateViewV1,
+    OxiTransportInfoV1, OxiValidateContextV1, ResampleTier, ResetReason, ResourceKind, ABI_MAJOR,
     ABI_MINOR, OXI_AUDIO_PASSTHROUGH, OXI_AUDIO_TAP, OXI_CONFIG_MIGRATE, OXI_DYNAMIC_RESOURCES,
     OXI_INITIAL_PARAMS_IN_CREATE, OXI_KNOWN_CAPABILITIES, OXI_MAX_DYNAMIC_RESOURCES,
     OXI_MAX_PARAMS, OXI_MAX_STATIC_RESOURCES, OXI_MIDI_IN, OXI_MIDI_OUT, OXI_PREFER_ISOLATION,
@@ -61,13 +61,13 @@ fn layout(value: u32) -> Result<ChannelLayout, OxitoneError> {
     }
 }
 
-/// Convert and validate a C ABI v3 descriptor on the control thread.
+/// Convert and validate a C ABI 1.0 descriptor on the control thread.
 ///
 /// # Safety
 /// Every non-null string pointer must reference a readable NUL-terminated string.
 /// `params` and `resources` must be aligned and readable for their counts until this call returns.
 pub unsafe fn descriptor_from_c(
-    raw: &OxiPluginDescriptorV3,
+    raw: &OxiPluginDescriptorV1,
 ) -> Result<PluginDescriptor, OxitoneError> {
     if raw.abi_major != ABI_MAJOR {
         return Err(OxitoneError::new(
@@ -78,7 +78,7 @@ pub unsafe fn descriptor_from_c(
             ),
         ));
     }
-    if (raw.struct_size as usize) < size_of::<OxiPluginDescriptorV3>() {
+    if (raw.struct_size as usize) < size_of::<OxiPluginDescriptorV1>() {
         return Err(OxitoneError::new(
             codes::PLUGIN_ABI_MISMATCH,
             "truncated plugin descriptor",

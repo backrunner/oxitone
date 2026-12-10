@@ -1,5 +1,5 @@
 //! First-party sampled drum machine (`oxitone.drumkit`) on the unified
-//! Plugin ABI v3 contract.
+//! Plugin ABI 1.0 contract.
 
 mod bank;
 mod instance;

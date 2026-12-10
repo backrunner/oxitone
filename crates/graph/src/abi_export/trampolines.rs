@@ -1,4 +1,4 @@
-//! Panic-guarded realtime & lifecycle C ABI v3 trampolines for [`super::ExportedState`].
+//! Panic-guarded realtime & lifecycle C ABI 1.0 trampolines for [`super::ExportedState`].
 
 use std::ffi::c_void;
 use std::mem::size_of;
@@ -88,14 +88,14 @@ pub(super) unsafe extern "C" fn prepare(ptr: *mut c_void, rate: f64, block: u32)
 
 pub(super) unsafe extern "C" fn process(
     ptr: *mut c_void,
-    ctx_ptr: *const OxiProcessContextV3,
+    ctx_ptr: *const OxiProcessContextV1,
 ) -> u32 {
     let typed = ptr.cast::<ExportedInstance>();
     if typed.is_null() || !typed.is_aligned() || ctx_ptr.is_null() || !ctx_ptr.is_aligned() {
         return 1;
     }
     let struct_size = unsafe { addr_of!((*ctx_ptr).struct_size).read() };
-    if (struct_size as usize) < size_of::<OxiProcessContextV3>() {
+    if (struct_size as usize) < size_of::<OxiProcessContextV1>() {
         return 1;
     }
     catch_unwind(AssertUnwindSafe(|| -> u32 {
@@ -206,7 +206,7 @@ pub(super) unsafe extern "C" fn process(
                 return 1;
             }
             let t_size = unsafe { addr_of!((*raw.transport).struct_size).read() };
-            if (t_size as usize) < size_of::<OxiTransportInfoV3>() {
+            if (t_size as usize) < size_of::<OxiTransportInfoV1>() {
                 return 1;
             }
             TransportInfo::from_raw(unsafe { &*raw.transport })

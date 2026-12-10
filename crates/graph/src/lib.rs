@@ -1,4 +1,4 @@
-//! oxitone-graph — plugin descriptor model, Plugin ABI v3 traits, the static
+//! oxitone-graph — plugin descriptor model, Plugin ABI 1.0 traits, the static
 //! plugin registry, snapshot validation, and mixer routing topology. The
 //! RenderGraph compiler builds on these foundations; see
 //! `.agents/docs/01-architecture.md` (ownership), `08-plugin-abi.md` (ABI),

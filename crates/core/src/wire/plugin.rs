@@ -1,4 +1,4 @@
-//! Explicit plugin registration (ABI v3), mirrored by packages/protocol/src/plugins/plugin.ts.
+//! Explicit plugin registration (ABI 1.0), mirrored by packages/protocol/src/plugins/plugin.ts.
 use super::ParameterSpec;
 use serde::{Deserialize, Serialize};
 

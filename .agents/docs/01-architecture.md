@@ -28,7 +28,7 @@ TS builders -> validated ProjectSnapshot -> versioned N-API / Wasm memory comman
              <- TransportSnapshot / meters / diagnostics
 ```
 
-TypeScript 对 authoring 对象拥有所有权（包含 `Project`/`Pattern`/音源 helpers、OXP 打包与 Source-DAW 代码回写）；Rust 对编译后的图和实时状态拥有所有权，并通过纯 Rust 主包 `oxitone`（Engine Host SDK）、无外部依赖插件包 `oxitone-plugin`（Plugin ABI v3 SDK）与打包容器库 `oxitone-oxp`（OXP 1.0 SDK）向宿主/插件作者暴露执行层能力；声明式编曲 authoring 仍仅保留在 TypeScript。N-API 桥接 `oxitone-napi` 仅保留版本化 JSON 校验并委托给 `oxitone::Engine`，不持有独立业务状态或直接改变 Rust 内部状态的对象引用。
+TypeScript 对 authoring 对象拥有所有权（包含 `Project`/`Pattern`/音源 helpers、OXP 打包与 Source-DAW 代码回写）；Rust 对编译后的图和实时状态拥有所有权，并通过纯 Rust 主包 `oxitone`（Engine Host SDK）、无外部依赖插件包 `oxitone-plugin`（Plugin ABI 1.0 SDK）与打包容器库 `oxitone-oxp`（OXP 1.0 SDK）向宿主/插件作者暴露执行层能力；声明式编曲 authoring 仍仅保留在 TypeScript。N-API 桥接 `oxitone-napi` 仅保留版本化 JSON 校验并委托给 `oxitone::Engine`，不持有独立业务状态或直接改变 Rust 内部状态的对象引用。
 
 ## 目标 workspace
 
@@ -52,9 +52,9 @@ oxitone/
     editor-vscode/        # oxitone-vscode (private VSIX): VS Code buffers and Document Service adapter
   crates/
     core/                 # oxitone-core: IDs, units, errors, immutable data
-    plugin/               # oxitone-plugin: zero-dependency safe Rust Plugin ABI v3 SDK
+    plugin/               # oxitone-plugin: zero-dependency safe Rust Plugin ABI 1.0 SDK
     oxp/                  # oxitone-oxp: OXP 1.0 binary container (OXP1), bundle SDK, verifier & resolver
-    oxp-builtin/          # oxitone-oxp-builtin: standalone single-plugin ABI v3 cdylib wrapper for any built-in
+    oxp-builtin/          # oxitone-oxp-builtin: standalone single-plugin ABI 1.0 cdylib wrapper for any built-in
     graph/                # oxitone-graph: validation and RenderGraph compiler
     transport/            # oxitone-transport: tempo, bars, event scheduling
     dsp/                  # oxitone-dsp: allocation-free DSP primitives
@@ -94,26 +94,26 @@ The first npm package may bundle `@oxitone/core`, `@oxitone/protocol`, and the n
 
 ## Package ownership
 
-| Layer                 | Owns                                                                                               | Must not own                                        |
-| --------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| `@oxitone/core`       | IDs, TS builders, Chord/Arp, validation hints                                                      | audio buffers, device handles, native state         |
-| `@oxitone/protocol`   | schema version, encode/decode, compatibility                                                       | DSP decisions or mutable runtime state              |
-| `@oxitone/mcp`        | optional MCP transport, tool-schema to DAW form projection, async task/take normalization          | realtime graph, audio buffers, direct source writes |
-| `@oxitone/vst3`       | optional local VST3 inspection/offline-render client and versioned helper contract                 | realtime graph, DAW/GUI, editor ownership           |
-| `@oxitone/samples`    | non-destructive edit descriptors and metadata                                                      | decoding in JS or realtime transforms               |
-| `@oxitone/soundpacks` | SHA-256-pinned soundpack manifests, local cache installer, multisampler/drumkit/channel builders   | JS PCM decoding/DSP, bundled audio binaries in npm  |
-| `@oxitone/oxp`        | OXP 1.0 `OXP1` custom binary & bundle SDK, verifier, `.d.ts` typegen, project/global resolver      | DSP execution, dlopen, realtime buffers             |
-| `oxitone-plugin`      | safe Rust Plugin ABI v3 traits, POD C ABI definitions, panic-guarded trampolines, manifest builder | heap allocations on audio path, engine/graph state  |
-| `oxitone-oxp`         | Rust OXP 1.0 `OXP1` binary/bundle parser & `OxpBuilder`, cache extraction, global/project resolver | realtime audio callback, DAW UI, AST writeback      |
-| `oxitone-oxp-builtin` | single-plugin ABI v3 cdylib exporter (`OXITONE_OXP_PLUGIN_ID`) for all 52 first-party plugins      | host lifecycle, multi-plugin aggregation            |
-| `oxitone`             | pure-Rust Engine Host SDK (`Engine`, `LoadedProject`), plugin registration, transport, export      | declarative music authoring builders, AST writeback |
-| `oxitone-napi`        | thin N-API JSON/command bridge delegating to `oxitone::Engine`                                     | render loop, graph ownership, business logic        |
-| `oxitone-graph`       | graph validation、编译成不可变 `RenderPlan`（纯数据）、plugin manifests                            | OS APIs, N-API, file I/O, 插件实例所有权            |
-| `oxitone-dsp`         | sample/block DSP primitives                                                                        | allocation, locks, logging, clocks                  |
-| `oxitone-io-macos`    | CoreAudio setup/callback/device enumeration                                                        | project semantics or plugin policy                  |
-| `oxitone-render`      | 插件实例与运行时状态、transport-driven graph rendering、offline WAV sink、SMF MIDI export          | TypeScript objects, UI concerns                     |
-| `oxitone-transport`   | tempo map/time signature、事件调度、automation evaluator 与 tempo lane 烘焙                        | 音频 buffer、插件实例                               |
-| `oxitone-preview`     | GPUI viewer 状态归约、scope 分析（UI 线程）、transport 交互                                        | 音频语义、authoring 写回、编辑能力                  |
+| Layer                 | Owns                                                                                                | Must not own                                        |
+| --------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `@oxitone/core`       | IDs, TS builders, Chord/Arp, validation hints                                                       | audio buffers, device handles, native state         |
+| `@oxitone/protocol`   | schema version, encode/decode, compatibility                                                        | DSP decisions or mutable runtime state              |
+| `@oxitone/mcp`        | optional MCP transport, tool-schema to DAW form projection, async task/take normalization           | realtime graph, audio buffers, direct source writes |
+| `@oxitone/vst3`       | optional local VST3 inspection/offline-render client and versioned helper contract                  | realtime graph, DAW/GUI, editor ownership           |
+| `@oxitone/samples`    | non-destructive edit descriptors and metadata                                                       | decoding in JS or realtime transforms               |
+| `@oxitone/soundpacks` | SHA-256-pinned soundpack manifests, local cache installer, multisampler/drumkit/channel builders    | JS PCM decoding/DSP, bundled audio binaries in npm  |
+| `@oxitone/oxp`        | OXP 1.0 `OXP1` custom binary & bundle SDK, verifier, `.d.ts` typegen, project/global resolver       | DSP execution, dlopen, realtime buffers             |
+| `oxitone-plugin`      | safe Rust Plugin ABI 1.0 traits, POD C ABI definitions, panic-guarded trampolines, manifest builder | heap allocations on audio path, engine/graph state  |
+| `oxitone-oxp`         | Rust OXP 1.0 `OXP1` binary/bundle parser & `OxpBuilder`, cache extraction, global/project resolver  | realtime audio callback, DAW UI, AST writeback      |
+| `oxitone-oxp-builtin` | single-plugin ABI 1.0 cdylib exporter (`OXITONE_OXP_PLUGIN_ID`) for all 52 first-party plugins      | host lifecycle, multi-plugin aggregation            |
+| `oxitone`             | pure-Rust Engine Host SDK (`Engine`, `LoadedProject`), plugin registration, transport, export       | declarative music authoring builders, AST writeback |
+| `oxitone-napi`        | thin N-API JSON/command bridge delegating to `oxitone::Engine`                                      | render loop, graph ownership, business logic        |
+| `oxitone-graph`       | graph validation、编译成不可变 `RenderPlan`（纯数据）、plugin manifests                             | OS APIs, N-API, file I/O, 插件实例所有权            |
+| `oxitone-dsp`         | sample/block DSP primitives                                                                         | allocation, locks, logging, clocks                  |
+| `oxitone-io-macos`    | CoreAudio setup/callback/device enumeration                                                         | project semantics or plugin policy                  |
+| `oxitone-render`      | 插件实例与运行时状态、transport-driven graph rendering、offline WAV sink、SMF MIDI export           | TypeScript objects, UI concerns                     |
+| `oxitone-transport`   | tempo map/time signature、事件调度、automation evaluator 与 tempo lane 烘焙                         | 音频 buffer、插件实例                               |
+| `oxitone-preview`     | GPUI viewer 状态归约、scope 分析（UI 线程）、transport 交互                                         | 音频语义、authoring 写回、编辑能力                  |
 
 ## Plugin model
 
@@ -137,10 +137,10 @@ transport/PDC. Queue capacity does not select latency. The client builds without
 
 独立 `.oxp` 分发与宿主解耦（详见 [27-oxp-plugin-standard.md](27-oxp-plugin-standard.md)）：
 
-- 所有第一方（全部 52 个内置插件）与第三方音源/效果器/可视化插件统一遵守 **Plugin ABI v3**（`oxitone_plugin_entry_v3`），并可打包为单个独立的 `<pluginId>.oxp`（固实 `OXP1` 二进制或同构解包目录 `*.oxp/`，内含跨架构目标二进制、声明式 UI、自动 `.d.ts` 与预设）。
-- 宿主支持 `EngineOptions.loadBuiltins: false` 完全解耦模式，仅通过 `registerOxp` 按需加载 `.oxp` 包；加载、容器与目标 SHA-256 校验、签名策略、ABI v3 descriptor 比对与 `prepare` 均在控制线程完成，实时回调永不触碰 I/O 或 JS。
+- 所有第一方（全部 52 个内置插件）与第三方音源/效果器/可视化插件统一遵守 **Plugin ABI 1.0**（`oxitone_plugin_entry_v1`），并可打包为单个独立的 `<pluginId>.oxp`（固实 `OXP1` 二进制或同构解包目录 `*.oxp/`，内含跨架构目标二进制、声明式 UI、自动 `.d.ts` 与预设）。
+- 宿主支持 `EngineOptions.loadBuiltins: false` 完全解耦模式，仅通过 `registerOxp` 按需加载 `.oxp` 包；加载、容器与目标 SHA-256 校验、签名策略、ABI 1.0 descriptor 比对与 `prepare` 均在控制线程完成，实时回调永不触碰 I/O 或 JS。
 - 工程在 `oxitone.json` 的 `plugins.dependencies` 中以 Node.js 风格声明项目内（`plugins/`）或全局（`OXITONE_PLUGINS_DIR` / OS 插件目录）`.oxp` 依赖，DAW 分配插件时原子更新 `oxitone.json` 与干净的 `.ts` 源码，不再向用户代码写入本机库路径或巨型 inline manifest。
-- 传统 npm 平台包（`registerPlugin`）继续可用并已升级至 ABI v3。
+- 传统 npm 平台包（`registerPlugin`）继续可用并已升级至 ABI 1.0。
 
 任何插件不得在 descriptor 之外接收未声明参数；跨版本参数迁移由插件自身在 `prepare` 前声明。
 

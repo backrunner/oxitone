@@ -31,7 +31,7 @@ function sampleSpec(pluginId = "acme.sec", pluginVersion = "1.0.0"): OxpPluginSp
   return oxpPluginSpecSchema.parse({
     pluginId,
     pluginVersion,
-    abiMajor: 3,
+    abiMajor: 1,
     abiMinor: 0,
     minHostVersion: "0.1.0",
     kind: "effect",

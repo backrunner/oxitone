@@ -1,4 +1,4 @@
-//! Control-thread C ABI v3 `create` trampoline and host callback bridge.
+//! Control-thread C ABI 1.0 `create` trampoline and host callback bridge.
 
 use std::collections::BTreeMap;
 use std::ffi::{c_void, CStr, CString};
@@ -18,14 +18,14 @@ use super::EXPORTED_SINGLETON;
 use crate::abi::{CreateContext, HostCallbacks, HostContext, PluginResources, PreparedResource};
 
 struct CCallbacksAdapter<'a> {
-    raw: &'a OxiHostCallbacksV3,
+    raw: &'a OxiHostCallbacksV1,
 }
 
 impl HostCallbacks for CCallbacksAdapter<'_> {
     fn resolve_sample(&self, sample_id: &str) -> Option<Arc<PreparedSample>> {
         let resolve = self.raw.resolve_sample?;
         let c_id = CString::new(sample_id).ok()?;
-        let mut view = OxiResourceViewV3 {
+        let mut view = OxiResourceViewV1 {
             slot_id: ptr::null(),
             kind: 0,
             channels: 0,
@@ -84,7 +84,7 @@ pub(super) unsafe fn checked_bytes<'a>(ptr: *const u8, len: u64) -> Option<&'a [
     Some(unsafe { slice::from_raw_parts(ptr, n) })
 }
 
-unsafe fn sample_from_view(r: &OxiResourceViewV3) -> Option<Arc<PreparedSample>> {
+unsafe fn sample_from_view(r: &OxiResourceViewV1) -> Option<Arc<PreparedSample>> {
     if r.kind != OXI_RESOURCE_SAMPLE_PCM
         || r.channels == 0
         || r.channels > 2
@@ -130,7 +130,7 @@ unsafe fn sample_from_view(r: &OxiResourceViewV3) -> Option<Arc<PreparedSample>>
     Some(Arc::new(sample))
 }
 
-pub(super) unsafe extern "C" fn create(host_ptr: *const OxiHostContextV3) -> *mut c_void {
+pub(super) unsafe extern "C" fn create(host_ptr: *const OxiHostContextV1) -> *mut c_void {
     let Some(&state) = EXPORTED_SINGLETON.get() else {
         return ptr::null_mut();
     };
@@ -138,7 +138,7 @@ pub(super) unsafe extern "C" fn create(host_ptr: *const OxiHostContextV3) -> *mu
         return ptr::null_mut();
     }
     let struct_size = unsafe { addr_of!((*host_ptr).struct_size).read() };
-    if (struct_size as usize) < size_of::<OxiHostContextV3>() {
+    if (struct_size as usize) < size_of::<OxiHostContextV1>() {
         return ptr::null_mut();
     }
     let raw = unsafe { &*host_ptr };
@@ -218,7 +218,7 @@ pub(super) unsafe extern "C" fn create(host_ptr: *const OxiHostContextV3) -> *mu
                 return None;
             }
             let cb_size = unsafe { addr_of!((*raw.callbacks).struct_size).read() };
-            if (cb_size as usize) < size_of::<OxiHostCallbacksV3>() {
+            if (cb_size as usize) < size_of::<OxiHostCallbacksV1>() {
                 return None;
             }
             Some(CCallbacksAdapter {

@@ -17,11 +17,11 @@ pnpm example:drums
 ```
 
 The command builds and packages all 5 standalone `.oxp` plugins used by the piece — the unpublished
-`oxitone-example-drums` Rust cdylib (`#![forbid(unsafe_code)]`, Plugin ABI v3 `oxitone_plugin_entry_v3`),
+`oxitone-example-drums` Rust cdylib (`#![forbid(unsafe_code)]`, Plugin ABI 1.0 `oxitone_plugin_entry_v1`),
 the reference C gain effect (`fixture.gain`), and the first-party `oxitone.wavetable`, `oxitone.delay`,
 and `oxitone.limiter` plugins — with bundled declarative GPUI panels (`ui/panel.json`) and SHA-256 locks.
 It executes the full render on a pure-`.oxp` decoupled engine (`loadBuiltins: false`, `registerOxp`; see
-[OXP 1.0 & ABI v3](../../docs/oxp.md)). All audio DSP runs entirely in native `.oxp` plugins; TypeScript
+[OXP 1.0 & ABI 1.0](../../docs/oxp.md)). All audio DSP runs entirely in native `.oxp` plugins; TypeScript
 only writes notes and control data.
 
 Outputs in `target/examples/drum-machine`:

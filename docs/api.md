@@ -278,8 +278,8 @@ Low-level consumers can use `createEngine`, `registerOxp`, `inspectOxpNative`,
 from `oxitone`. Standalone `.oxp` plugins register with `registerOxp(engine, { path, expectedOxpHash?, expectedBinaryHash?, target? })`
 or declaratively via `oxitone.json` `plugins.dependencies`; raw dynamic libraries can also register explicitly
 with `registerPlugin`. Pass `createEngine({ loadBuiltins: false })` to run a decoupled host with zero
-statically registered built-ins and load plugins exclusively via `.oxp`. Loading and ABI v3 validation
-occur on the control thread. See [the OXP 1.0 & ABI v3 guide](oxp.md) and the
+statically registered built-ins and load plugins exclusively via `.oxp`. Loading and ABI 1.0 validation
+occur on the control thread. See [the OXP 1.0 & ABI 1.0 guide](oxp.md) and the
 [plugin ABI specification](../.agents/docs/08-plugin-abi.md).
 
 The [drum-machine example](../examples/drum-machine) demonstrates a complete dynamic
@@ -302,7 +302,7 @@ trust policy (`"signed-only"` or `"any"`). Use `plugin()`, `instrumentPlugin()`,
 `session.pluginDiagnostics()` reports per-plugin faults. Register before compiling
 when selecting a different trust policy: an existing Session keeps its engine policy.
 `getPluginInfo(engine, id, version)` reads authoritative native descriptor metadata
-(`format: "builtin" | "oxi" | "oxp" | "vst3"`, `abiMajor: 3 | null`).
+(`format: "builtin" | "oxi" | "oxp" | "vst3"`, `abiMajor: 1 | null`).
 Registration is runtime configuration and is not saved into the project snapshot.
 
 ## Offline audio inspection
@@ -379,7 +379,7 @@ provides four pure-Rust crates:
   values or portable project directories (`LoadedProject::open`), compiles and hot-swaps graphs,
   drives CoreAudio or simulated playback (`Engine::play` / `pause` / `stop` / `seek`), queues
   live parameters (`set_parameter`), registers standalone `.oxp` packages (`Engine::register_oxp`),
-  dynamic ABI v3 libraries, static `oxitone-plugin` entries, native traits, or macOS VST3 plugins,
+  dynamic ABI 1.0 libraries, static `oxitone-plugin` entries, native traits, or macOS VST3 plugins,
   supports `EngineOptions { load_builtins: Some(false), .. }` for pure `.oxp` host decoupling,
   exports WAV/MIDI, and inspects/caches/encodes samples:
 
@@ -395,8 +395,8 @@ engine.compile_project(&loaded)?;
 engine.render_wav_for_project(&loaded, &RenderOptions::new("mix.wav"))?;
 ```
 
-- **`oxitone-plugin` (`crates/plugin`) — Safe Plugin ABI v3 SDK**: Zero-dependency `std`-only
-  crate for writing `#![forbid(unsafe_code)]` ABI v3 instruments, effects, and visualizers
+- **`oxitone-plugin` (`crates/plugin`) — Safe Plugin ABI 1.0 SDK**: Zero-dependency `std`-only
+  crate for writing `#![forbid(unsafe_code)]` ABI 1.0 instruments, effects, and visualizers
   (`Plugin` trait, `const` `PluginMeta` / `ParamSpec`, 14 capability flags, `validate_config`,
   `sync_lookahead_frames`, dynamic sample resources, transport info, zero-allocation `ProcessBlock`,
   `catch_unwind`-guarded `export_plugin!` / `declare_plugin_entry!`, and `manifest_json_from_meta`).
@@ -409,4 +409,4 @@ engine.render_wav_for_project(&loaded, &RenderOptions::new("mix.wav"))?;
 
 - **`oxitone-oxp-builtin` (`crates/oxp-builtin`) — Standalone Built-in Exporter**:
   Compiles any individual first-party Oxitone plugin (`OXITONE_OXP_PLUGIN_ID=<id>`) into an
-  independent single-plugin ABI v3 cdylib ready for `oxitone oxp pack`. See [OXP 1.0 & ABI v3](oxp.md).
+  independent single-plugin ABI 1.0 cdylib ready for `oxitone oxp pack`. See [OXP 1.0 & ABI 1.0](oxp.md).

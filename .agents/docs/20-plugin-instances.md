@@ -9,7 +9,7 @@ Config 为不可变值，Instance 是 Channel/Bus 内独立对象。新增
 
 实例执行引用只在 snapshot 生成，TS 保存对象引用，不打印 instanceId。Engine snapshot
 1.1 新增 ref.instanceId 与 target.scope（plugin/effectHost），旧 scope 缺省路径暂用于既有
-源码；新版 minor 防止旧引擎忽略新增语义。底层插件接口现已统一升级至 Plugin ABI v3 与 OXP 1.0（见 [27-oxp-plugin-standard.md](27-oxp-plugin-standard.md)），与本节 snapshot 实例身份协议保持完全兼容。
+源码；新版 minor 防止旧引擎忽略新增语义。底层插件接口现已统一升级至 Plugin ABI 1.0 与 OXP 1.0（见 [27-oxp-plugin-standard.md](27-oxp-plugin-standard.md)），与本节 snapshot 实例身份协议保持完全兼容。
 
 reorderEffects 接受已有实例对象的排列，保留配置与 typed automation。删除/替换有绑定的
 实例先拒绝，须在同一创作事务显式处理相关 lanes；旧 insert-index 路径阻止结构重排，

@@ -1,10 +1,10 @@
-# OXP 1.0 插件标准与 Plugin ABI v3 规范
+# OXP 1.0 插件标准与 Plugin ABI 1.0 规范
 
-本文定义 Oxitone 统一的 **Plugin ABI v3** 与 **OXP 1.0（Oxitone Plugin）** 独立分发规范，实现宿主主程序与音源/效果器/可视化插件的彻底解耦，并保持 `DAW <=> Code` 双向同步无缝工作。
+本文定义 Oxitone 统一的 **Plugin ABI 1.0** 与 **OXP 1.0（Oxitone Plugin）** 独立分发规范，实现宿主主程序与音源/效果器/可视化插件的彻底解耦，并保持 `DAW <=> Code` 双向同步无缝工作。
 
 ## 1. 设计原则
 
-1. **所有插件共享同一接口标准**：全部 52 个第一方内置插件（7 音源 + 40 效果器 + 5 可视化插件）与第三方插件均遵循同一 ABI v3 契约；渲染编译器不再对 `oxitone.*` ID 做特殊分支，`crates/oxp-builtin` 可将任意单个内置插件独立编译为导出 `oxitone_plugin_entry_v3` 的单插件动态库。
+1. **所有插件共享同一接口标准**：全部 52 个第一方内置插件（7 音源 + 40 效果器 + 5 可视化插件）与第三方插件均遵循同一 ABI 1.0 契约；渲染编译器不再对 `oxitone.*` ID 做特殊分支，`crates/oxp-builtin` 可将任意单个内置插件独立编译为导出 `oxitone_plugin_entry_v1` 的单插件动态库。
 2. **一插件一 `.oxp`**：每个 `.oxp` 包（固实二进制或解包目录）仅包含一个独立插件（及其跨架构目标二进制、可选声明式 UI、自动生成的 `.d.ts` 类型、预设与资源）。
 3. **双形态同构容器**：开发者可按场景自由选择产出：
    - **固实二进制（`solid`，`OXP1` 自定义容器）**：单文件分发，支持 `Store`（可选 4 KiB 页对齐）与 `DeflateRaw` 压缩，零额外外部压缩库依赖，O(1) 扫描 Entry 0 读取 `oxp.json`，带 Header CRC32、TOC CRC32、单条目 SHA-256 与全包 Footer SHA-256。
@@ -12,20 +12,20 @@
 4. **Node.js 式项目内 + 全局插件体系**：在项目根 `oxitone.json` 的 `plugins` 段声明依赖（`scope: "auto" | "project" | "global"`、SemVer 范围、可选 `sha256` 及逐目标哈希锁），项目内目录优先于全局目录（`OXITONE_PLUGINS_DIR` 与 OS 标准插件目录），`auto` 模式下项目包自动覆盖全局包。
 5. **干净的 `DAW <=> Code` 双向同步**：用户 `.ts` 源码只保留声明式插件引用与参数配置，不写入 `.dylib`/`.so`/`.dll`/`.oxp` 路径或巨型 inline manifest；DAW 分配 `.oxp` 插件时在同一 Document Service 事务中原子更新 `song.ts` 与 `oxitone.json`（共享 Undo/Redo/Save 与冲突恢复），并通过 `oxitone oxp typegen` 生成 `.oxitone/plugins.d.ts` 提供完整 IDE 补全。
 
-## 2. Plugin ABI v3 (`include/oxitone_plugin.h`)
+## 2. Plugin ABI 1.0 (`include/oxitone_plugin.h`)
 
 权威 C 声明见 [`include/oxitone_plugin.h`](../../include/oxitone_plugin.h)，权威零外部依赖 Rust SDK 见 `crates/plugin`（`oxitone-plugin`），宿主侧校验与实例适配见 `crates/graph/src/abi_c` 与 `crates/render/src/plugins/`。
 
-- **入口符号**：`const OxiPluginEntryV3 *oxitone_plugin_entry_v3(void);`
-- **版本与前缀校验**：`abi_major = 3`、`abi_minor = 0`，descriptor / entry / host / process / validate / transport 结构体均带 `struct_size` 前缀。
+- **入口符号**：`const OxiPluginEntryV1 *oxitone_plugin_entry_v1(void);`
+- **版本与前缀校验**：`abi_major = 1`、`abi_minor = 0`，descriptor / entry / host / process / validate / transport 结构体均带 `struct_size` 前缀。
 - **能力标志位（14 项）与可选控制/前瞻入口**：
   - `OXI_SIDECHAIN`、`OXI_REPORTS_TAIL`、`OXI_SUPPORTS_STATE`、`OXI_SUPPORTS_RESOURCES`、`OXI_CONFIG_MIGRATE`
-  - `OXI_DYNAMIC_RESOURCES`（通过 `OxiHostCallbacksV3::load_sample` 按需借用最多 256 个宿主解码采样资源，lease 生命周期绑定至 `dispose`）
+  - `OXI_DYNAMIC_RESOURCES`（通过 `OxiHostCallbacksV1::load_sample` 按需借用最多 256 个宿主解码采样资源，lease 生命周期绑定至 `dispose`）
   - `OXI_AUDIO_PASSTHROUGH`、`OXI_AUDIO_TAP`、`OXI_UI_ONLY_PARAMS`（零延迟音频透传、分析 tap 与 UI-only 参数，替代引擎硬编码 `is_visualizer_plugin`）
-  - `OXI_TRANSPORT_AWARE`（每块传递 `OxiTransportInfoV3`：拍位、BPM、拍号、播放/循环状态与 beat-lock 窗）
+  - `OXI_TRANSPORT_AWARE`（每块传递 `OxiTransportInfoV1`：拍位、BPM、拍号、播放/循环状态与 beat-lock 窗）
   - `OXI_MIDI_IN`、`OXI_MIDI_OUT`、`OXI_PREFER_ISOLATION`（MIDI 路由与隔离偏好声明）
-  - `OXI_INITIAL_PARAMS_IN_CREATE`（控制线程 `create` 时直接通过 `OxiHostContextV3::initial_params` 读取初始参数，消除首块补发）
-  - 可选函数指针 `validate_config`（接收 `OxiValidateContextV3`，支持跨参数/资源/状态校验）与 `sync_lookahead_frames`（报告节拍同步前瞻帧数，参与图 PDC 对齐；须 `<= latency_frames`）
+  - `OXI_INITIAL_PARAMS_IN_CREATE`（控制线程 `create` 时直接通过 `OxiHostContextV1::initial_params` 读取初始参数，消除首块补发）
+  - 可选函数指针 `validate_config`（接收 `OxiValidateContextV1`，支持跨参数/资源/状态校验）与 `sync_lookahead_frames`（报告节拍同步前瞻帧数，参与图 PDC 对齐；须 `<= latency_frames`）
 - **参数与预算上限**：单插件最多 4096 个参数，单块实时处理最多 4096 个参数事件与 1024 个音符事件；`process` / `reset` / `tail_frames` / `latency_frames` / `sync_lookahead_frames` 严格零堆分配、无锁、非阻塞且经 `catch_unwind` 隔离。
 
 ## 3. OXP 1.0 自定义二进制格式 (`OXP1`)

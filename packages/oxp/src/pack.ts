@@ -99,7 +99,7 @@ export async function packOxp(options: PackOxpOptions): Promise<PackOxpResult> {
       entry: entryPath,
       sha256: sha256Hex(bytes),
       format: t.format ?? defaultBinaryFormat(t.target),
-      symbol: t.symbol ?? "oxitone_plugin_entry_v3",
+      symbol: t.symbol ?? "oxitone_plugin_entry_v1",
     };
     entries.push({
       path: entryPath,

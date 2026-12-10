@@ -3,7 +3,7 @@ use std::cell::Cell;
 use std::ffi::c_void;
 
 use oxitone_plugin::abi::{
-    OxiHostContextV3, OxiParameterEventV3, OxiProcessContextV3, OxiStateViewV3, ABI_MAJOR,
+    OxiHostContextV1, OxiParameterEventV1, OxiProcessContextV1, OxiStateViewV1, ABI_MAJOR,
     OXI_RESAMPLE_SINC256, OXI_RESET_FLUSH,
 };
 use oxitone_plugin::{
@@ -134,12 +134,12 @@ fn process_reset_tail_and_latency_have_zero_heap_allocations() {
     let entry = PanicOrGain::static_entry().as_raw();
     assert_eq!(entry.abi_major, ABI_MAJOR);
 
-    let host = OxiHostContextV3 {
-        struct_size: std::mem::size_of::<OxiHostContextV3>() as u32,
+    let host = OxiHostContextV1 {
+        struct_size: std::mem::size_of::<OxiHostContextV1>() as u32,
         sample_rate: 48_000.0,
         max_block_size: 16,
         resample_quality: OXI_RESAMPLE_SINC256,
-        state: OxiStateViewV3 {
+        state: OxiStateViewV1 {
             bytes: std::ptr::null(),
             len: 0,
             schema: std::ptr::null(),
@@ -163,7 +163,7 @@ fn process_reset_tail_and_latency_have_zero_heap_allocations() {
     let inputs = [in_l.as_ptr(), in_r.as_ptr()];
     let sidechain = [sc_l.as_ptr(), sc_r.as_ptr()];
     let outputs = [out_l.as_mut_ptr(), out_r.as_mut_ptr()];
-    let params = [OxiParameterEventV3 {
+    let params = [OxiParameterEventV1 {
         frame_offset: 0,
         parameter_index: 0,
         value: 0.5,
@@ -175,8 +175,8 @@ fn process_reset_tail_and_latency_have_zero_heap_allocations() {
         velocity: 0.8,
         event_token: 1,
     }];
-    let ctx = OxiProcessContextV3 {
-        struct_size: std::mem::size_of::<OxiProcessContextV3>() as u32,
+    let ctx = OxiProcessContextV1 {
+        struct_size: std::mem::size_of::<OxiProcessContextV1>() as u32,
         frames: 16,
         sample_rate: 48_000.0,
         inputs: inputs.as_ptr(),
@@ -218,12 +218,12 @@ fn process_reset_tail_and_latency_have_zero_heap_allocations() {
 #[test]
 fn trampolines_reject_bad_pointers_overlapping_outputs_and_catch_panics() {
     let entry = TEST_ENTRY.as_raw();
-    let bad_host = OxiHostContextV3 {
-        struct_size: std::mem::size_of::<OxiHostContextV3>() as u32,
+    let bad_host = OxiHostContextV1 {
+        struct_size: std::mem::size_of::<OxiHostContextV1>() as u32,
         sample_rate: 48_000.0,
         max_block_size: 13,
         resample_quality: OXI_RESAMPLE_SINC256,
-        state: OxiStateViewV3 {
+        state: OxiStateViewV1 {
             bytes: std::ptr::null(),
             len: 0,
             schema: std::ptr::null(),
@@ -237,12 +237,12 @@ fn trampolines_reject_bad_pointers_overlapping_outputs_and_catch_panics() {
     assert!(unsafe { entry.create.unwrap()(std::ptr::null()) }.is_null());
     assert!(unsafe { entry.create.unwrap()(&bad_host) }.is_null());
 
-    let host = OxiHostContextV3 {
-        struct_size: std::mem::size_of::<OxiHostContextV3>() as u32,
+    let host = OxiHostContextV1 {
+        struct_size: std::mem::size_of::<OxiHostContextV1>() as u32,
         sample_rate: 48_000.0,
         max_block_size: 8,
         resample_quality: OXI_RESAMPLE_SINC256,
-        state: OxiStateViewV3 {
+        state: OxiStateViewV1 {
             bytes: std::ptr::null(),
             len: 0,
             schema: std::ptr::null(),
@@ -264,8 +264,8 @@ fn trampolines_reject_bad_pointers_overlapping_outputs_and_catch_panics() {
     let mut shared_out = [0.0f32; 8];
     let inputs = [in_buf.as_ptr(), in_buf.as_ptr()];
     let bad_outputs = [shared_out.as_mut_ptr(), shared_out.as_mut_ptr()];
-    let overlap_ctx = OxiProcessContextV3 {
-        struct_size: std::mem::size_of::<OxiProcessContextV3>() as u32,
+    let overlap_ctx = OxiProcessContextV1 {
+        struct_size: std::mem::size_of::<OxiProcessContextV1>() as u32,
         frames: 8,
         sample_rate: 48_000.0,
         inputs: inputs.as_ptr(),
@@ -286,13 +286,13 @@ fn trampolines_reject_bad_pointers_overlapping_outputs_and_catch_panics() {
     let mut out_l = [0.0f32; 8];
     let mut out_r = [0.0f32; 8];
     let outputs = [out_l.as_mut_ptr(), out_r.as_mut_ptr()];
-    let panic_param = [OxiParameterEventV3 {
+    let panic_param = [OxiParameterEventV1 {
         frame_offset: 0,
         parameter_index: 0,
         value: -1.0,
     }];
-    let panic_ctx = OxiProcessContextV3 {
-        struct_size: std::mem::size_of::<OxiProcessContextV3>() as u32,
+    let panic_ctx = OxiProcessContextV1 {
+        struct_size: std::mem::size_of::<OxiProcessContextV1>() as u32,
         frames: 8,
         sample_rate: 48_000.0,
         inputs: inputs.as_ptr(),

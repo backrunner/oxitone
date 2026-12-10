@@ -1,4 +1,4 @@
-//! TypeScript declaration generator (`types/index.d.ts`) from an ABI v3 `PluginManifest`.
+//! TypeScript declaration generator (`types/index.d.ts`) from an ABI 1.0 `PluginManifest`.
 
 use oxitone_core::wire::{ParameterUnit, PluginManifest};
 

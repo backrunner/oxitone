@@ -14,7 +14,7 @@
     },
     "abiMajor": {
       "type": "number",
-      "const": 3
+      "const": 1
     },
     "abiMinor": {
       "type": "integer",

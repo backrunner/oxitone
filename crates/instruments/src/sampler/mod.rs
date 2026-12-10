@@ -1,4 +1,4 @@
-//! First-party Sampler (`oxitone.sampler`), implemented on the unified Plugin ABI v3
+//! First-party Sampler (`oxitone.sampler`), implemented on the unified Plugin ABI 1.0
 //! contract (`resources["sample"]` sample slot).
 
 mod instance;

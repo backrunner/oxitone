@@ -18,7 +18,7 @@ afterEach(async () => {
 });
 
 describe("OXP CLI init, convert, config-pack, and Project.withLoadBuiltins", () => {
-  it("scaffolds compiling C and Rust ABI v3 plugins, packs from config, and converts solid <-> bundle", async () => {
+  it("scaffolds compiling C and Rust ABI 1.0 plugins, packs from config, and converts solid <-> bundle", async () => {
     const dir = await mkdtemp(join(tmpdir(), "oxitone-oxp-init-"));
     cleanup.push(dir);
     const repo = fileURLToPath(new URL("../../../../", import.meta.url));

@@ -1,22 +1,22 @@
 #[path = "../../render/tests/common/allocations.rs"]
 mod allocations;
 
-use oxitone_example_drums::{oxitone_plugin_entry_v3, Machine};
+use oxitone_example_drums::{oxitone_plugin_entry_v1, Machine};
 use oxitone_plugin::abi::{
-    OxiHostContextV3, OxiParameterEventV3, OxiProcessContextV3, OxiStateViewV3,
+    OxiHostContextV1, OxiParameterEventV1, OxiProcessContextV1, OxiStateViewV1,
     OXI_RESAMPLE_SINC256, OXI_RESET_FLUSH,
 };
 use oxitone_plugin::{manifest_json_from_meta, NoteEvent, NoteEventKind, Plugin};
 
 #[test]
 fn abi_offsets_parameter_before_note_tail_and_no_heap_activity() {
-    let entry = unsafe { &*oxitone_plugin_entry_v3() };
-    let host = OxiHostContextV3 {
-        struct_size: std::mem::size_of::<OxiHostContextV3>() as u32,
+    let entry = unsafe { &*oxitone_plugin_entry_v1() };
+    let host = OxiHostContextV1 {
+        struct_size: std::mem::size_of::<OxiHostContextV1>() as u32,
         sample_rate: 48_000.0,
         max_block_size: 128,
         resample_quality: OXI_RESAMPLE_SINC256,
-        state: OxiStateViewV3 {
+        state: OxiStateViewV1 {
             bytes: std::ptr::null(),
             len: 0,
             schema: std::ptr::null(),
@@ -41,13 +41,13 @@ fn abi_offsets_parameter_before_note_tail_and_no_heap_activity() {
         velocity: 0.8,
         event_token: 1,
     }];
-    let parameters = [OxiParameterEventV3 {
+    let parameters = [OxiParameterEventV1 {
         frame_offset: 7,
         parameter_index: 1,
         value: 2.0,
     }];
-    let ctx = OxiProcessContextV3 {
-        struct_size: std::mem::size_of::<OxiProcessContextV3>() as u32,
+    let ctx = OxiProcessContextV1 {
+        struct_size: std::mem::size_of::<OxiProcessContextV1>() as u32,
         frames: 128,
         sample_rate: 48_000.0,
         inputs: std::ptr::null(),

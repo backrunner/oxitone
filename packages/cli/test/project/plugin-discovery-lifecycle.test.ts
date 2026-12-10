@@ -44,7 +44,7 @@ describe("Cross-package platform plugin discovery and lifecycle rollback", () =>
               manifest: {
                 pluginId: "acme.synth",
                 pluginVersion: "1.0.0",
-                abiMajor: 3,
+                abiMajor: 1,
                 abiMinor: 0,
                 minHostVersion: "0.1.0",
                 kind: "instrument",
@@ -68,7 +68,7 @@ describe("Cross-package platform plugin discovery and lifecycle rollback", () =>
               manifest: {
                 pluginId: "acme.escape",
                 pluginVersion: "1.0.0",
-                abiMajor: 3,
+                abiMajor: 1,
                 abiMinor: 0,
                 minHostVersion: "0.1.0",
                 kind: "effect",

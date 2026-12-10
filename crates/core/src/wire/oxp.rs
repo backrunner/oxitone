@@ -55,7 +55,7 @@ pub struct OxpPresetEntry {
     pub sha256: String,
 }
 
-/// Authoring metadata paired with the ABI v3 plugin manifest inside `oxp.json`.
+/// Authoring metadata paired with the ABI 1.0 plugin manifest inside `oxp.json`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OxpPluginSpec {

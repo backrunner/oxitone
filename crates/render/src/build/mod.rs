@@ -1,6 +1,6 @@
 //! RenderGraph assembly from a snapshot + `RenderPlan` (control thread;
 //! allocates). Every instrument and effect — embedded built-in, standalone
-//! `.oxp`, or third-party ABI v3 — is constructed uniformly via the registry;
+//! `.oxp`, or third-party ABI 1.0 — is constructed uniformly via the registry;
 //! the mixer engine is built from preprocessed specs where beat-unit insert
 //! parameters (`timeBeats`-style) are converted to their DSP-facing seconds
 //! counterparts (02-domain-spec.md §Mixer: 引擎经 tempo map 换算).

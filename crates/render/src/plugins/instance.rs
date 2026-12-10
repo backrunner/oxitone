@@ -1,4 +1,4 @@
-//! Realtime-safe `PluginInstance` adapter for C ABI v3 plugin instances.
+//! Realtime-safe `PluginInstance` adapter for C ABI 1.0 plugin instances.
 
 use std::ffi::c_void;
 use std::mem::size_of;
@@ -6,7 +6,7 @@ use std::sync::{atomic::Ordering, Arc};
 
 use oxitone_core::OxitoneError;
 use oxitone_graph::abi_c::{
-    OxiParameterEventV3, OxiProcessContextV3, OxiTransportInfoV3, ResetReason, OXI_MAX_PARAMS,
+    OxiParameterEventV1, OxiProcessContextV1, OxiTransportInfoV1, ResetReason, OXI_MAX_PARAMS,
 };
 use oxitone_graph::{CreateContext, PluginInstance, ProcessContext, TransportInfo};
 
@@ -18,7 +18,7 @@ pub(super) struct CInstance {
     handle: *mut c_void,
     _lease: ResourceLease,
     mono: Vec<f32>,
-    param_buf: Vec<OxiParameterEventV3>,
+    param_buf: Vec<OxiParameterEventV1>,
     max_block: usize,
     latency: u64,
     sync_lookahead: u64,
@@ -41,7 +41,7 @@ impl CInstance {
             _lease: lease,
             mono: Vec::new(),
             param_buf: vec![
-                OxiParameterEventV3 {
+                OxiParameterEventV1 {
                     frame_offset: 0,
                     parameter_index: 0,
                     value: 0.0,
@@ -176,7 +176,7 @@ impl PluginInstance for CInstance {
                 self.mute(ctx);
                 return;
             }
-            *out = OxiParameterEventV3 {
+            *out = OxiParameterEventV1 {
                 frame_offset: event.frame_offset,
                 parameter_index: index as u32,
                 value: event.value,
@@ -189,8 +189,8 @@ impl PluginInstance for CInstance {
             .map(|s| [s[0].as_ptr(), s[1].as_ptr()])
             .unwrap_or([std::ptr::null(); 2]);
         let raw_transport = ctx.transport.map(TransportInfo::to_raw);
-        let context = OxiProcessContextV3 {
-            struct_size: size_of::<OxiProcessContextV3>() as u32,
+        let context = OxiProcessContextV1 {
+            struct_size: size_of::<OxiProcessContextV1>() as u32,
             frames: ctx.frames as u32,
             sample_rate: ctx.sample_rate,
             inputs: inputs.as_ptr(),
@@ -205,7 +205,7 @@ impl PluginInstance for CInstance {
             sidechain_count: if sidechain.is_some() { 2 } else { 0 },
             transport: raw_transport
                 .as_ref()
-                .map_or(std::ptr::null(), |t| t as *const OxiTransportInfoV3),
+                .map_or(std::ptr::null(), |t| t as *const OxiTransportInfoV1),
         };
         let status = unsafe { self.shared.entry.process.unwrap()(self.handle, &context) };
         let latency = unsafe { self.shared.entry.latency_frames.unwrap()(self.handle) };

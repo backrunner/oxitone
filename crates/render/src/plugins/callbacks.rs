@@ -1,11 +1,11 @@
-//! Control-thread C ABI v3 host callback trampolines (`resolve_sample`, tempo queries).
+//! Control-thread C ABI 1.0 host callback trampolines (`resolve_sample`, tempo queries).
 
 use std::ffi::{c_char, c_void, CStr};
 use std::mem::size_of;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use oxitone_core::Beat;
-use oxitone_graph::abi_c::{OxiHostCallbacksV3, OxiResourceViewV3};
+use oxitone_graph::abi_c::{OxiHostCallbacksV1, OxiResourceViewV1};
 use oxitone_graph::HostCallbacks;
 
 use super::create::ResourceLease;
@@ -16,9 +16,9 @@ pub(super) struct CreateCallbackBridge<'a> {
 }
 
 impl<'a> CreateCallbackBridge<'a> {
-    pub(super) fn raw_callbacks(&mut self) -> OxiHostCallbacksV3 {
-        OxiHostCallbacksV3 {
-            struct_size: size_of::<OxiHostCallbacksV3>() as u32,
+    pub(super) fn raw_callbacks(&mut self) -> OxiHostCallbacksV1 {
+        OxiHostCallbacksV1 {
+            struct_size: size_of::<OxiHostCallbacksV1>() as u32,
             user_data: (self as *mut Self) as *const c_void,
             resolve_sample: Some(resolve_sample_trampoline),
             beat_to_frame: Some(beat_to_frame_trampoline),
@@ -31,7 +31,7 @@ impl<'a> CreateCallbackBridge<'a> {
 unsafe extern "C" fn resolve_sample_trampoline(
     user_data: *const c_void,
     sample_id: *const c_char,
-    out: *mut OxiResourceViewV3,
+    out: *mut OxiResourceViewV1,
 ) -> u32 {
     if user_data.is_null()
         || sample_id.is_null()

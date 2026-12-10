@@ -1,4 +1,4 @@
-//! Print JSON descriptors and ABI v3 manifests for all first-party Oxitone plugins.
+//! Print JSON descriptors and ABI 1.0 manifests for all first-party Oxitone plugins.
 
 use oxitone_core::wire::PluginManifest;
 use oxitone_oxp_builtin::{all_builtin_plugin_ids, builtin_manifest};

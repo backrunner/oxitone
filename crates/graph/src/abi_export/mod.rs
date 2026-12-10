@@ -1,5 +1,5 @@
 //! Control-thread bridge exporting any [`Plugin`] implementation as a compliant
-//! C ABI v3 [`OxiPluginEntryV3`] with zero heap allocations on realtime paths.
+//! C ABI 1.0 [`OxiPluginEntryV1`] with zero heap allocations on realtime paths.
 
 mod control;
 mod trampolines;
@@ -21,7 +21,7 @@ pub(super) struct ExportedState {
     pub param_ids: Vec<String>,
     pub input_count: usize,
     pub output_count: usize,
-    pub entry: &'static OxiPluginEntryV3,
+    pub entry: &'static OxiPluginEntryV1,
 }
 
 // SAFETY: `ExportedState` owns immutable `'static` C tables and an `Arc<dyn Plugin>`.
@@ -30,15 +30,15 @@ unsafe impl Sync for ExportedState {}
 
 pub(super) static EXPORTED_SINGLETON: OnceLock<&'static ExportedState> = OnceLock::new();
 
-/// Export a single process-wide plugin factory as a static C ABI v3 entry.
-/// Designed for standalone single-plugin `.oxp` cdylibs (`oxitone_plugin_entry_v3`).
+/// Export a single process-wide plugin factory as a static C ABI 1.0 entry.
+/// Designed for standalone single-plugin `.oxp` cdylibs (`oxitone_plugin_entry_v1`).
 pub fn export_singleton_entry(
     build: fn() -> Arc<dyn Plugin>,
     min_host_version: &str,
-) -> *const OxiPluginEntryV3 {
+) -> *const OxiPluginEntryV1 {
     let state = EXPORTED_SINGLETON
         .get_or_init(|| Box::leak(Box::new(build_exported_state(build(), min_host_version))));
-    state.entry as *const OxiPluginEntryV3
+    state.entry as *const OxiPluginEntryV1
 }
 
 fn intern_static(s: &str) -> *const c_char {
@@ -58,10 +58,10 @@ fn build_exported_state(factory: Arc<dyn Plugin>, min_host_version: &str) -> Exp
         .as_ref()
         .map_or(ptr::null(), |s| intern_static(s.as_str()));
     let param_ids: Vec<String> = desc.parameters.iter().map(|p| p.id.clone()).collect();
-    let params: &'static [OxiParamSpecV3] = Box::leak(
+    let params: &'static [OxiParamSpecV1] = Box::leak(
         desc.parameters
             .iter()
-            .map(|p| OxiParamSpecV3 {
+            .map(|p| OxiParamSpecV1 {
                 id: intern_static(&p.id),
                 label: intern_static(&p.label),
                 unit: match p.unit {
@@ -97,10 +97,10 @@ fn build_exported_state(factory: Arc<dyn Plugin>, min_host_version: &str) -> Exp
             .collect::<Vec<_>>()
             .into_boxed_slice(),
     );
-    let resources: &'static [OxiResourceSlotSpecV3] = Box::leak(
+    let resources: &'static [OxiResourceSlotSpecV1] = Box::leak(
         desc.resources
             .iter()
-            .map(|r| OxiResourceSlotSpecV3 {
+            .map(|r| OxiResourceSlotSpecV1 {
                 id: intern_static(&r.id),
                 kind: r.kind as u32,
                 required: u8::from(r.required),
@@ -115,10 +115,10 @@ fn build_exported_state(factory: Arc<dyn Plugin>, min_host_version: &str) -> Exp
     if !desc.resources.is_empty() || caps.dynamic_resources {
         caps.supports_resources = true;
     }
-    let descriptor: &'static OxiPluginDescriptorV3 = Box::leak(Box::new(OxiPluginDescriptorV3 {
+    let descriptor: &'static OxiPluginDescriptorV1 = Box::leak(Box::new(OxiPluginDescriptorV1 {
         abi_major: ABI_MAJOR,
         abi_minor: ABI_MINOR,
-        struct_size: size_of::<OxiPluginDescriptorV3>() as u32,
+        struct_size: size_of::<OxiPluginDescriptorV1>() as u32,
         plugin_id,
         plugin_version,
         kind: match desc.kind {
@@ -151,11 +151,11 @@ fn build_exported_state(factory: Arc<dyn Plugin>, min_host_version: &str) -> Exp
         state_schema,
         max_polyphony: desc.max_polyphony.unwrap_or(0),
     }));
-    let entry: &'static OxiPluginEntryV3 = Box::leak(Box::new(OxiPluginEntryV3 {
+    let entry: &'static OxiPluginEntryV1 = Box::leak(Box::new(OxiPluginEntryV1 {
         abi_major: ABI_MAJOR,
         abi_minor: ABI_MINOR,
-        struct_size: size_of::<OxiPluginEntryV3>() as u32,
-        descriptor: descriptor as *const OxiPluginDescriptorV3,
+        struct_size: size_of::<OxiPluginEntryV1>() as u32,
+        descriptor: descriptor as *const OxiPluginDescriptorV1,
         min_host_version: min_host,
         create: Some(control::create),
         dispose: Some(trampolines::dispose),

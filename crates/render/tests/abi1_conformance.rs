@@ -1,4 +1,4 @@
-//! ABI v3 end-to-end conformance tests:
+//! ABI 1.0 end-to-end conformance tests:
 //! - structured state validation (`validate_config`) & error reporting
 //! - bounded version migration (`migrate_config`)
 //! - host-prepared `SamplePcm` resource leases (retained until after `dispose`)
@@ -23,17 +23,17 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Arc;
 
-fn compile_abi3_fixture() -> PathBuf {
+fn compile_abi1_fixture() -> PathBuf {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let dir = common::out_dir(&format!("abi3-{}", std::process::id()));
-    let path = dir.join(format!("abi3_conformance{}", std::env::consts::DLL_SUFFIX));
+    let dir = common::out_dir(&format!("abi1-{}", std::process::id()));
+    let path = dir.join(format!("abi1_conformance{}", std::env::consts::DLL_SUFFIX));
     let out = Command::new("cc")
         .args([
             "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-shared", "-fPIC",
         ])
         .arg("-I")
         .arg(root.join("include"))
-        .arg(root.join("crates/render/tests/fixtures/abi3_conformance.c"))
+        .arg(root.join("crates/render/tests/fixtures/abi1_conformance.c"))
         .arg("-o")
         .arg(&path)
         .output()
@@ -48,9 +48,9 @@ fn compile_abi3_fixture() -> PathBuf {
 
 fn manifest() -> PluginManifest {
     PluginManifest {
-        plugin_id: "fixture.abi3_sampler".into(),
+        plugin_id: "fixture.abi1_sampler".into(),
         plugin_version: "1.0.0".into(),
-        abi_major: 3,
+        abi_major: 1,
         abi_minor: 0,
         min_host_version: "0.1.0".into(),
         kind: "instrument".into(),
@@ -71,7 +71,7 @@ fn manifest() -> PluginManifest {
         midi_output: None,
         prefer_isolation: None,
         initial_params_in_create: None,
-        state_schema: Some("fixture.abi3_sampler.state@1".into()),
+        state_schema: Some("fixture.abi1_sampler.state@1".into()),
         resources: Some(vec![PluginResourceSlotSpec {
             id: "sample".into(),
             kind: "samplePcm".into(),
@@ -82,8 +82,8 @@ fn manifest() -> PluginManifest {
 }
 
 #[test]
-fn abi3_state_migration_resource_leases_and_event_tokens_work_allocation_free() {
-    let lib = compile_abi3_fixture();
+fn abi1_state_migration_resource_leases_and_event_tokens_work_allocation_free() {
+    let lib = compile_abi1_fixture();
     let plugin = unsafe {
         load_plugin(
             &RegisterPluginOptions {

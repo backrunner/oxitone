@@ -28,7 +28,7 @@ pub fn validate_manifest(manifest: &OxpManifest) -> Result<(), OxitoneError> {
         return Err(oxp_err(format!("invalid pluginId {:?}", pm.plugin_id)));
     }
     if pm.parameters.len() > oxitone_plugin::abi::OXI_MAX_PARAMS {
-        return Err(oxp_err("plugin parameter count exceeds ABI v3 budget"));
+        return Err(oxp_err("plugin parameter count exceeds ABI 1.0 budget"));
     }
     semver::Version::parse(&pm.plugin_version)
         .map_err(|_| oxp_err("invalid pluginVersion semver"))?;

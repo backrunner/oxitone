@@ -1,4 +1,4 @@
-//! Control-thread resource leases and ABI v3 instance creation.
+//! Control-thread resource leases and ABI 1.0 instance creation.
 
 use std::collections::BTreeMap;
 use std::ffi::{c_char, c_void, CString};
@@ -8,7 +8,7 @@ use std::sync::Arc;
 use oxitone_core::wire::ResampleQuality;
 use oxitone_core::OxitoneError;
 use oxitone_graph::abi_c::{
-    OxiHostCallbacksV3, OxiHostContextV3, OxiResourceViewV3, OxiStateViewV3,
+    OxiHostCallbacksV1, OxiHostContextV1, OxiResourceViewV1, OxiStateViewV1,
     OXI_MAX_DYNAMIC_RESOURCES, OXI_RESAMPLE_SINC256, OXI_RESAMPLE_SINC512, OXI_RESAMPLE_SINC64,
     OXI_RESOURCE_OPAQUE_BYTES, OXI_RESOURCE_SAMPLE_PCM,
 };
@@ -24,7 +24,7 @@ pub(super) struct ResourceLease {
     resources: Vec<PreparedResource>,
     slot_ids: Vec<*mut c_char>,
     pcm_tables: Vec<*mut [*const f32; 2]>,
-    dynamic_cache: Vec<(String, OxiResourceViewV3)>,
+    dynamic_cache: Vec<(String, OxiResourceViewV1)>,
 }
 
 // SAFETY: `ResourceLease` owns every raw pointer exclusively and frees them in `Drop`.
@@ -57,7 +57,7 @@ impl ResourceLease {
         &mut self,
         slot: &str,
         res: PreparedResource,
-    ) -> Result<OxiResourceViewV3, OxitoneError> {
+    ) -> Result<OxiResourceViewV1, OxitoneError> {
         let slot_ptr = CString::new(slot)
             .map_err(|_| OxitoneError::new("PluginConfigInvalid", "resource slot contains NUL"))?
             .into_raw();
@@ -75,7 +75,7 @@ impl ResourceLease {
                 }
                 let table_ptr = Box::into_raw(ptrs);
                 self.pcm_tables.push(table_ptr);
-                OxiResourceViewV3 {
+                OxiResourceViewV1 {
                     slot_id: slot_ptr.cast_const(),
                     kind: OXI_RESOURCE_SAMPLE_PCM,
                     channels: chans as u32,
@@ -92,7 +92,7 @@ impl ResourceLease {
                     byte_len: 0,
                 }
             }
-            PreparedResource::OpaqueBytes(bytes) => OxiResourceViewV3 {
+            PreparedResource::OpaqueBytes(bytes) => OxiResourceViewV1 {
                 slot_id: slot_ptr.cast_const(),
                 kind: OXI_RESOURCE_OPAQUE_BYTES,
                 channels: 0,
@@ -119,7 +119,7 @@ impl ResourceLease {
         &mut self,
         sample_id: &str,
         sample: Arc<PreparedSample>,
-    ) -> Option<OxiResourceViewV3> {
+    ) -> Option<OxiResourceViewV1> {
         if let Some((_, view)) = self.dynamic_cache.iter().find(|(id, _)| id == sample_id) {
             return Some(*view);
         }
@@ -218,12 +218,12 @@ pub(super) fn create_handle(
         lease: &mut lease,
     });
     let raw_callbacks = bridge.as_mut().map(CreateCallbackBridge::raw_callbacks);
-    let context = OxiHostContextV3 {
-        struct_size: size_of::<OxiHostContextV3>() as u32,
+    let context = OxiHostContextV1 {
+        struct_size: size_of::<OxiHostContextV1>() as u32,
         sample_rate: ctx.host.sample_rate,
         max_block_size: ctx.host.max_block_size,
         resample_quality: resample_tier_code(ctx.resample_quality),
-        state: OxiStateViewV3 {
+        state: OxiStateViewV1 {
             bytes: if state_bytes.is_empty() {
                 std::ptr::null()
             } else {
@@ -248,7 +248,7 @@ pub(super) fn create_handle(
         initial_parameter_count: initial.len() as u32,
         callbacks: raw_callbacks
             .as_ref()
-            .map_or(std::ptr::null(), |c| c as *const OxiHostCallbacksV3),
+            .map_or(std::ptr::null(), |c| c as *const OxiHostCallbacksV1),
     };
     let handle = unsafe { shared.entry.create.unwrap()(&context) };
     drop(bridge);

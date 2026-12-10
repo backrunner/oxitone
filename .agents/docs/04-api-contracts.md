@@ -1,14 +1,14 @@
 # Oxitone TypeScript / Rust API 契约
 
-OXP 1.0 与统一 Plugin ABI v3 契约见 [27-oxp-plugin-standard.md](27-oxp-plugin-standard.md) 与 [08-plugin-abi.md](08-plugin-abi.md)：
-新增 `RegisterOxpOptions`、`RegisteredOxp`、`OxpManifest`、`EngineOptions.loadBuiltins?: boolean`（缺省 `true`，设 `false` 运行零内置插件纯 `.oxp` 解耦引擎）、`PluginInfo.format: "builtin" | "oxi" | "oxp" | "vst3"`、`PluginInfo.abiMajor: 3 | null`、`SourceProjectConfig.plugins`（`policy`、`resolveGlobal`、`directories`、`dependencies`）、`Project.registerOxp` / `withOxpRegistration` / `withPluginPolicy`、以及 `@oxitone/core` 声明式插件辅助 `plugin()` / `instrumentPlugin()` / `effectPlugin()`（由 `.oxitone/plugins.d.ts` 模块增强提供类型）。
+OXP 1.0 与统一 Plugin ABI 1.0 契约见 [27-oxp-plugin-standard.md](27-oxp-plugin-standard.md) 与 [08-plugin-abi.md](08-plugin-abi.md)：
+新增 `RegisterOxpOptions`、`RegisteredOxp`、`OxpManifest`、`EngineOptions.loadBuiltins?: boolean`（缺省 `true`，设 `false` 运行零内置插件纯 `.oxp` 解耦引擎）、`PluginInfo.format: "builtin" | "oxi" | "oxp" | "vst3"`、`PluginInfo.abiMajor: 1 | null`、`SourceProjectConfig.plugins`（`policy`、`resolveGlobal`、`directories`、`dependencies`）、`Project.registerOxp` / `withOxpRegistration` / `withPluginPolicy`、以及 `@oxitone/core` 声明式插件辅助 `plugin()` / `instrumentPlugin()` / `effectPlugin()`（由 `.oxitone/plugins.d.ts` 模块增强提供类型）。
 
 `Project.inspectAudio(options)` 与 `Session.inspectAudio(options)` 返回含 `analysis` 文件名的离线观察索引。原生 SDK 的 `readAudioAnalysis(report | path): Promise<AudioAnalysis>` 可单独读取文件。文件缺失或无法读取时返回 `AssetUnavailable`，文件格式无效时返回 `InvalidProject`，未知分析版本返回 `ProtocolVersionUnsupported`。完整契约见[离线音频观察](26-audio-inspection.md)。
 
 Engine 1.7 新增 ChannelSpec.midiRoutes?: Record<instanceId, EntityId[]>。
 `channel.routeMidi(instance, [targetChannel, ...])` 连接该 owner 的乐器或 insert；空数组移除连接。
 `channel.midiRoutes` 返回防御性副本；目标必须属于同工程，循环/重复/失效引用在修改前拒绝。
-原生编译核对 MIDI 输入/输出能力（内置与纯音频 C ABI v3 插件不声明此能力）。低于 1.7 的快照携带该字段
+原生编译核对 MIDI 输入/输出能力（内置与纯音频 C ABI 1.0 插件不声明此能力）。低于 1.7 的快照携带该字段
 即拒绝并保留 recovery 数据。协议、执行边界和例子见 [24](24-vst3-sdk.md)。
 
 Engine 1.6 新增 MixerChannelSpec.insertRoutes，按 effect instanceId 描述辅助 inputs/outputs
@@ -38,7 +38,7 @@ TS 在 addChannel options 与 channel.outputRoutes setter 暴露；默认空，b
 
 `ProjectDocument`、Document control 2.0、完整工程 GPUI 音符编辑和静态插件目录的增量
 契约见 [18-project-daw.md](18-project-daw.md)，该 control 版本独立于 Engine snapshot 1.7。
-实例参数与效果器排序 API 见 [20-plugin-instances.md](20-plugin-instances.md)，底层插件统一遵守 Plugin ABI v3 与 OXP 1.0。
+实例参数与效果器排序 API 见 [20-plugin-instances.md](20-plugin-instances.md)，底层插件统一遵守 Plugin ABI 1.0 与 OXP 1.0。
 `Project.configure`、扩展的 `Project.arrange`、`withOxpRegistration`、`withPluginRegistration` 与 Document
 `assignPlugin` 的行为、范围、错误和回写约束见 [23-daw-controls.md](23-daw-controls.md)。
 Engine 1.2 的 TrackSpec 新增可选 mute/solo boolean；Track configure 接受 enabled/mute/solo
@@ -48,7 +48,7 @@ Engine 1.3 新增 EffectRef.state 与 `vst3.<class>` 工程实例；低于 1.3 �
 字段/实例时拒绝，保留原恢复数据。Project.registerVst3 / withVst3Registration 注册精确
 class/hash/helper，registeredVst3Plugins 用于新 session 与 Preview 重建；registrationVersion
 独立为 1。参数使用十进制 VST3 ParamID、0..1 归一化值；configuration 保存在实例 state。
-`getPluginInfo` 返回 `format: builtin|oxi|oxp|vst3`，VST3 的 `abiMajor` 为 `null`，内置/动态/OXP 插件 `abiMajor` 为 `3`。详见 08、24、27。
+`getPluginInfo` 返回 `format: builtin|oxi|oxp|vst3`，VST3 的 `abiMajor` 为 `null`，内置/动态/OXP 插件 `abiMajor` 为 `1`。详见 08、24、27。
 VST3 stream 11 的 audioBuses 保留物理总线索引、通道数和激活状态，busActivation 在 prepare
 显式选择各 bus。原生 submit_buses/receive_buses 传递所有总线；工程侧链沿用 bus.send
 契约进入 VST3 输入 bus 1。乐器多输出通过 Channel.outputRoutes 路由；Mixer 效果的多路

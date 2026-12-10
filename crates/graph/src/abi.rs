@@ -1,4 +1,4 @@
-//! Plugin ABI v3 as Rust traits (08-plugin-abi.md, 27-oxp-plugin-standard.md).
+//! Plugin ABI 1.0 as Rust traits (08-plugin-abi.md, 27-oxp-plugin-standard.md).
 //! Statically linked plugins, standalone `.oxp` packages, and dynamically loaded
 //! native libraries share this exact unified contract — there is no private
 //! built-in path.
@@ -14,7 +14,7 @@ use oxitone_samples::PreparedSample;
 
 use crate::descriptor::PluginDescriptor;
 
-/// Host-prepared immutable resource leased to an ABI v3 plugin instance until after `dispose`.
+/// Host-prepared immutable resource leased to an ABI 1.0 plugin instance until after `dispose`.
 #[derive(Clone)]
 pub enum PreparedResource {
     SamplePcm(Arc<PreparedSample>),
@@ -32,7 +32,7 @@ pub struct HostContext {
     pub max_block_size: u32,
 }
 
-/// Control-thread host callbacks available during ABI v3 instance creation.
+/// Control-thread host callbacks available during ABI 1.0 instance creation.
 pub trait HostCallbacks {
     fn resolve_sample(&self, _sample_id: &str) -> Option<Arc<PreparedSample>> {
         None
@@ -48,7 +48,7 @@ pub trait HostCallbacks {
     }
 }
 
-/// Control-thread creation context carrying all ABI v3 configuration inputs.
+/// Control-thread creation context carrying all ABI 1.0 configuration inputs.
 pub struct CreateContext<'a> {
     pub host: &'a HostContext,
     pub resample_quality: ResampleQuality,
@@ -96,7 +96,7 @@ pub struct ProcessContext<'a> {
     pub transport: Option<TransportInfo>,
 }
 
-/// A registered plugin factory (built-in, standalone `.oxp`, C ABI v3, or VST3).
+/// A registered plugin factory (built-in, standalone `.oxp`, C ABI 1.0, or VST3).
 pub trait Plugin: Send + Sync {
     fn midi_input(&self) -> bool {
         self.descriptor().capabilities.midi_input
@@ -141,7 +141,7 @@ pub trait Plugin: Send + Sync {
         Ok(self.create(host))
     }
 
-    /// Control-only structured configuration for native Rust adapters and ABI v3 plugins.
+    /// Control-only structured configuration for native Rust adapters and ABI 1.0 plugins.
     fn try_create_configured(
         &self,
         host: &HostContext,
@@ -174,7 +174,7 @@ pub trait Plugin: Send + Sync {
         self.try_create_configured(host, parameters, state)
     }
 
-    /// Unified ABI v3 control-thread instance creation (state + resources + initial params + callbacks).
+    /// Unified ABI 1.0 control-thread instance creation (state + resources + initial params + callbacks).
     fn try_create_v3(
         &self,
         ctx: &CreateContext<'_>,
@@ -294,7 +294,7 @@ pub trait PluginInstance: Send {
     fn latency_frames(&self) -> u64;
 
     /// Audio-domain lookahead frames compensating internal delay before beat-locked modulation.
-    /// RT-safe; mirrors ABI v3 `sync_lookahead_frames`.
+    /// RT-safe; mirrors ABI 1.0 `sync_lookahead_frames`.
     fn sync_lookahead_frames(&self) -> u64 {
         0
     }

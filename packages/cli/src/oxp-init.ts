@@ -10,7 +10,7 @@ import {
 } from "@oxitone/protocol";
 import { cEffectSource, rustEffectSource, rustInstrumentSource } from "./oxp-init-templates.js";
 
-/** Scaffold a compiling ABI v3 plugin project + declarative UI + `oxp-pack.json`. */
+/** Scaffold a compiling ABI 1.0 plugin project + declarative UI + `oxp-pack.json`. */
 export async function cmdInit(args: string[], usage: () => never): Promise<void> {
   const pluginId = args[0];
   if (!pluginId || pluginId.startsWith("-")) usage();
@@ -68,7 +68,7 @@ export async function cmdInit(args: string[], usage: () => never): Promise<void>
 
   const paramId = kind === "instrument" ? "level" : "gain";
   const manifest = pluginManifestSchema.parse({
-    abiMajor: 3,
+    abiMajor: 1,
     abiMinor: 0,
     pluginId,
     pluginVersion: "1.0.0",

@@ -42,7 +42,7 @@ impl Engine {
             ));
         }
         if let Some(sym) = &art.symbol {
-            if sym != "oxitone_plugin_entry_v3" {
+            if sym != "oxitone_plugin_entry_v1" {
                 return Err(OxitoneError::new(
                     codes::PLUGIN_ABI_MISMATCH,
                     format!("unsupported OXP entry symbol {sym:?}"),
@@ -65,7 +65,7 @@ impl Engine {
         };
         let policy = self.plugin_policy();
         // SAFETY: `oxitone_oxp` verified the container, manifest, and target binary SHA-256,
-        // and `load_plugin` enforces signature policy and ABI v3 descriptor parity.
+        // and `load_plugin` enforces signature policy and ABI 1.0 descriptor parity.
         let loaded = unsafe { oxitone_render::plugins::load_plugin(&reg_opts, policy)? };
         self.register_c_plugin_inner(loaded)?;
         let report = RegisteredOxp {

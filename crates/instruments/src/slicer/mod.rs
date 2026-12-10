@@ -1,5 +1,5 @@
-//! First-party Slicer (`oxitone.slicer`) on the unified Plugin ABI v3 contract.
-//! Resolves slices, sample lookup, and `tempoSync: "repitch"` entirely via ABI v3
+//! First-party Slicer (`oxitone.slicer`) on the unified Plugin ABI 1.0 contract.
+//! Resolves slices, sample lookup, and `tempoSync: "repitch"` entirely via ABI 1.0
 //! `HostCallbacks` and per-block `TransportInfo` — zero host-specific backdoors.
 
 mod instance;

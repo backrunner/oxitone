@@ -22,7 +22,7 @@ fn sample_spec() -> OxpPluginSpec {
         manifest: PluginManifest {
             plugin_id: "acme.convert.fx".into(),
             plugin_version: "1.2.3".into(),
-            abi_major: 3,
+            abi_major: 1,
             abi_minor: 0,
             min_host_version: "0.1.0".into(),
             kind: "effect".into(),

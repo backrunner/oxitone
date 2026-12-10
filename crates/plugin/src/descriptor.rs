@@ -1,11 +1,11 @@
-//! Safe `const`-constructible plugin metadata and sealed static C ABI v3 wrappers.
+//! Safe `const`-constructible plugin metadata and sealed static C ABI 1.0 wrappers.
 
 use std::ffi::CStr;
 use std::mem::size_of;
 use std::ptr;
 
 use crate::abi::{
-    OxiParamSpecV3, OxiPluginDescriptorV3, OxiResourceSlotSpecV3, ResourceKind, ABI_MAJOR,
+    OxiParamSpecV1, OxiPluginDescriptorV1, OxiResourceSlotSpecV1, ResourceKind, ABI_MAJOR,
     ABI_MINOR, OXI_AUDIO_PASSTHROUGH, OXI_AUDIO_TAP, OXI_CONFIG_MIGRATE, OXI_DYNAMIC_RESOURCES,
     OXI_EFFECT, OXI_INITIAL_PARAMS_IN_CREATE, OXI_INSTRUMENT, OXI_MAX_PARAMS,
     OXI_MAX_STATIC_RESOURCES, OXI_MIDI_IN, OXI_MIDI_OUT, OXI_MONO, OXI_NONE, OXI_PREFER_ISOLATION,
@@ -86,7 +86,7 @@ impl ResourceSlotSpec {
         self.required
     }
 
-    pub(crate) const fn to_raw(&self) -> OxiResourceSlotSpecV3 {
+    pub(crate) const fn to_raw(&self) -> OxiResourceSlotSpecV1 {
         assert!(
             !self.id.to_bytes().is_empty(),
             "resource slot id must be non-empty"
@@ -95,7 +95,7 @@ impl ResourceSlotSpec {
             std::str::from_utf8(self.id.to_bytes()).is_ok(),
             "resource slot id must be valid UTF-8"
         );
-        OxiResourceSlotSpecV3 {
+        OxiResourceSlotSpecV1 {
             id: self.id.as_ptr(),
             kind: self.kind as u32,
             required: if self.required { 1 } else { 0 },
@@ -361,11 +361,11 @@ impl PluginMeta {
         assert!(self.max_polyphony <= 65_536, "max_polyphony <= 65536");
         assert!(
             self.params.len() <= OXI_MAX_PARAMS,
-            "ABI v3 parameter budget exceeded"
+            "ABI 1.0 parameter budget exceeded"
         );
         assert!(
             self.resources.len() <= OXI_MAX_STATIC_RESOURCES,
-            "ABI v3 supports at most 32 static resource slots"
+            "ABI 1.0 supports at most 32 static resource slots"
         );
         let mut i = 0;
         while i < self.params.len() {
@@ -398,14 +398,14 @@ impl PluginMeta {
 
     pub(crate) const fn to_raw_descriptor(
         &self,
-        params: *const OxiParamSpecV3,
-        resources: *const OxiResourceSlotSpecV3,
-    ) -> OxiPluginDescriptorV3 {
+        params: *const OxiParamSpecV1,
+        resources: *const OxiResourceSlotSpecV1,
+    ) -> OxiPluginDescriptorV1 {
         self.validate();
-        OxiPluginDescriptorV3 {
+        OxiPluginDescriptorV1 {
             abi_major: ABI_MAJOR,
             abi_minor: ABI_MINOR,
-            struct_size: size_of::<OxiPluginDescriptorV3>() as u32,
+            struct_size: size_of::<OxiPluginDescriptorV1>() as u32,
             plugin_id: self.plugin_id.as_ptr(),
             plugin_version: self.plugin_version.as_ptr(),
             kind: match self.kind {

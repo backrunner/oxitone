@@ -9,7 +9,7 @@ decoders, sample edits, automation, effects, sends, sidechains, mixer and WAV/MI
 | Project, Pattern, tracks, notes, mixer, automation builders     | Existing classes re-exported by `@oxitone/web`                           |
 | Compile, process planar stereo PCM, transport, parameter events | `WasmEngine`                                                             |
 | Sampler, multisampler/piano, slicer                             | Upload source bytes with `importSample`, then compile                    |
-| Built-in synths/effects and example drums                       | Same Rust implementations; drums use the static Plugin ABI v3 adapter    |
+| Built-in synths/effects and example drums                       | Same Rust implementations; drums use the static Plugin ABI 1.0 adapter   |
 | WAV and MIDI                                                    | In-memory bytes from `renderWav` / `exportMidi`                          |
 | Browser playback                                                | `WebAudioSession`, Worker + SharedArrayBuffer + AudioWorklet             |
 | Code updates                                                    | `session.update(project)`; the example server watches its TS song source |

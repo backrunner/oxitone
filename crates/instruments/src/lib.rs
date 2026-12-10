@@ -1,5 +1,5 @@
 //! oxitone-instruments — first-party instruments implemented on the unified
-//! Plugin ABI v3 (`oxitone_graph::Plugin` / `OxiPluginEntryV3`) contract.
+//! Plugin ABI 1.0 (`oxitone_graph::Plugin` / `OxiPluginEntryV1`) contract.
 //! Every instrument validates its own configuration (`validate_config`),
 //! creates configured instances via `try_create_v3`, and can be packaged as a
 //! standalone `.oxp` plugin with zero host backdoors.

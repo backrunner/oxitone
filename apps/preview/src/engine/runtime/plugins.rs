@@ -102,7 +102,7 @@ impl LoadedPlugins {
                 ));
             }
             if let Some(sym) = &art.symbol {
-                if sym != "oxitone_plugin_entry_v3" {
+                if sym != "oxitone_plugin_entry_v1" {
                     return Err(OxitoneError::new(
                         codes::PLUGIN_ABI_MISMATCH,
                         format!("unsupported OXP entry symbol {sym:?}"),

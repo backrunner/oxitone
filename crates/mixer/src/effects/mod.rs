@@ -76,7 +76,7 @@ pub fn builtin_effect_plugins() -> Vec<Box<dyn Plugin>> {
     plugins
 }
 
-/// Control-thread creation via the unified ABI v3 contract, resolving any
+/// Control-thread creation via the unified ABI 1.0 contract, resolving any
 /// declared resource bindings into immutable host-leased PCM views.
 pub fn create_effect(
     plugin: &dyn Plugin,

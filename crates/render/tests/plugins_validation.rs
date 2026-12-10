@@ -5,7 +5,7 @@ mod common;
 mod fixture;
 
 use oxitone_core::{codes, wire::AllowPlugins};
-use oxitone_graph::{abi_c::OxiPluginEntryV3, ParameterEvent, ProcessContext};
+use oxitone_graph::{abi_c::OxiPluginEntryV1, ParameterEvent, ProcessContext};
 use oxitone_render::plugins::{from_entry, load_plugin};
 
 #[test]
@@ -13,12 +13,12 @@ fn entry_prefix_lifecycle_and_minor_compatibility() {
     let library = unsafe { libloading::Library::new(fixture::c_library()) }.unwrap();
     let symbol = unsafe {
         library
-            .get::<unsafe extern "C" fn() -> *const OxiPluginEntryV3>(b"oxitone_plugin_entry_v3\0")
+            .get::<unsafe extern "C" fn() -> *const OxiPluginEntryV1>(b"oxitone_plugin_entry_v1\0")
     }
     .unwrap();
     let original = unsafe { *symbol() };
     let manifest = fixture::manifest();
-    let check = |entry: *const OxiPluginEntryV3, code| {
+    let check = |entry: *const OxiPluginEntryV1, code| {
         assert_eq!(
             unsafe { from_entry(entry, &manifest, String::new(), None) }
                 .err()
@@ -56,7 +56,7 @@ fn entry_prefix_lifecycle_and_minor_compatibility() {
 fn missing_symbol_is_an_abi_error() {
     let path = fixture::build_c(
         "missing-symbol",
-        &["oxitone_plugin_entry_v3=different_entry"],
+        &["oxitone_plugin_entry_v1=different_entry"],
         false,
     );
     let error = unsafe { load_plugin(&fixture::options(&path), AllowPlugins::Any) }

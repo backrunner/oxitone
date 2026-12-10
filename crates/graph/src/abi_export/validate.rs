@@ -1,4 +1,4 @@
-//! Control-thread C ABI v3 `validate_config` trampoline.
+//! Control-thread C ABI 1.0 `validate_config` trampoline.
 
 use std::collections::BTreeMap;
 use std::ffi::{c_char, CStr, CString};
@@ -14,7 +14,7 @@ use super::EXPORTED_SINGLETON;
 use crate::abi::ConfigValidationContext;
 
 pub(super) unsafe extern "C" fn validate_config(
-    ctx_ptr: *const OxiValidateContextV3,
+    ctx_ptr: *const OxiValidateContextV1,
     err_buf: *mut c_char,
     err_cap: u32,
 ) -> u32 {
@@ -25,7 +25,7 @@ pub(super) unsafe extern "C" fn validate_config(
         return 1;
     }
     let struct_size = unsafe { addr_of!((*ctx_ptr).struct_size).read() };
-    if (struct_size as usize) < size_of::<OxiValidateContextV3>() {
+    if (struct_size as usize) < size_of::<OxiValidateContextV1>() {
         return 1;
     }
     let raw = unsafe { &*ctx_ptr };

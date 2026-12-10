@@ -184,7 +184,7 @@ export function parseOxpManifestBytes(bytes: Uint8Array): OxpManifest {
     const plugin = obj.plugin;
     if (plugin && typeof plugin === "object") {
       const abiMajor = (plugin as Record<string, unknown>).abiMajor;
-      if (typeof abiMajor === "number" && abiMajor !== 3) {
+      if (typeof abiMajor === "number" && abiMajor !== 1) {
         throw oxpError(`unsupported plugin abiMajor ${abiMajor}`, ErrorCode.PluginAbiMismatch);
       }
     }

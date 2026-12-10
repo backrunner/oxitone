@@ -2,7 +2,7 @@
 //! - Solid `OXP1` binary (deflate & 4KB-aligned store) and unpacked directory bundle (`*.oxp/`)
 //! - `EngineOptions { load_builtins: Some(false) }` with zero built-in plugins loaded
 //! - Bitwise-identical WAV output between solid `.oxp` and bundle `.oxp/`
-//! - Tamper/hash verification and `PluginFormat::Oxp` / `abi_major: Some(3)` reporting
+//! - Tamper/hash verification and `PluginFormat::Oxp` / `abi_major: Some(1)` reporting
 
 #![forbid(unsafe_code)]
 
@@ -33,7 +33,7 @@ typedef struct {
     double gain;
 } SineInst;
 
-static void *create(const OxiHostContextV3 *host) {
+static void *create(const OxiHostContextV1 *host) {
     (void)host;
     SineInst *s = calloc(1, sizeof(SineInst));
     if (s) s->gain = 0.5;
@@ -53,7 +53,7 @@ static void reset(void *inst, uint32_t reason) {
     s->amp = 0.0;
 }
 static uint64_t zero(const void *inst) { (void)inst; return 0; }
-static uint32_t process(void *inst, const OxiProcessContextV3 *ctx) {
+static uint32_t process(void *inst, const OxiProcessContextV1 *ctx) {
     SineInst *s = (SineInst *)inst;
     uint32_t ni = 0, pi = 0;
     for (uint32_t f = 0; f < ctx->frames; f++) {
@@ -77,18 +77,18 @@ static uint32_t process(void *inst, const OxiProcessContextV3 *ctx) {
     }
     return 0;
 }
-static const OxiParamSpecV3 params[] = {
+static const OxiParamSpecV1 params[] = {
     {"gain", "Gain", OXI_NORMALIZED, 0.0, 2.0, 0.5, OXI_SMOOTH_NONE, OXI_AUDIO_RATE, 1, OXI_MAP_LINEAR}
 };
-static const OxiPluginDescriptorV3 desc = {
-    3, 0, sizeof(OxiPluginDescriptorV3), "oxp.test.sine", "1.0.0", OXI_INSTRUMENT,
+static const OxiPluginDescriptorV1 desc = {
+    1, 0, sizeof(OxiPluginDescriptorV1), "oxp.test.sine", "1.0.0", OXI_INSTRUMENT,
     OXI_NONE, OXI_STEREO, 0, params, 1, NULL, 0, NULL, 4
 };
-static const OxiPluginEntryV3 entry = {
-    3, 0, sizeof(OxiPluginEntryV3), &desc, "0.1.0",
+static const OxiPluginEntryV1 entry = {
+    1, 0, sizeof(OxiPluginEntryV1), &desc, "0.1.0",
     create, dispose, prepare, process, reset, zero, zero, NULL, NULL, NULL
 };
-const OxiPluginEntryV3 *oxitone_plugin_entry_v3(void) { return &entry; }
+const OxiPluginEntryV1 *oxitone_plugin_entry_v1(void) { return &entry; }
 "#;
 
 fn compile_c_cdylib(source: &Path, output: &Path) {
@@ -101,7 +101,7 @@ fn compile_c_cdylib(source: &Path, output: &Path) {
         .arg(output)
         .arg("-lm")
         .status()
-        .expect("cc must be available for ABI v3 fixture compilation");
+        .expect("cc must be available for ABI 1.0 fixture compilation");
     assert!(status.success(), "cc failed for {}", source.display());
 }
 
@@ -127,7 +127,7 @@ fn decoupled_engine_runs_pure_oxp_solid_and_bundle_with_bitwise_parity() {
         "so"
     };
 
-    // 1. Compile ABI v3 instrument + ABI v3 gain effect fixtures.
+    // 1. Compile ABI 1.0 instrument + ABI 1.0 gain effect fixtures.
     let synth_c = dir.join("sine.c");
     std::fs::write(&synth_c, SYNTH_C).unwrap();
     let synth_lib = dir.join(format!("libsine.{ext}"));
@@ -142,7 +142,7 @@ fn decoupled_engine_runs_pure_oxp_solid_and_bundle_with_bitwise_parity() {
     let synth_manifest: PluginManifest = serde_json::from_value(serde_json::json!({
         "pluginId": "oxp.test.sine",
         "pluginVersion": "1.0.0",
-        "abiMajor": 3,
+        "abiMajor": 1,
         "abiMinor": 0,
         "minHostVersion": "0.1.0",
         "kind": "instrument",
@@ -293,7 +293,7 @@ fn decoupled_engine_runs_pure_oxp_solid_and_bundle_with_bitwise_parity() {
 
     let info = solid_engine.plugin_info("oxp.test.sine", "1.0.0").unwrap();
     assert_eq!(info.format, PluginFormat::Oxp);
-    assert_eq!(info.abi_major, Some(3));
+    assert_eq!(info.abi_major, Some(1));
 
     let solid_wav = dir.join("solid.wav");
     let report = solid_engine

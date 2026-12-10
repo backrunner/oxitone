@@ -1,4 +1,4 @@
-//! Control-thread ABI v3 configuration validation and parameter mapping.
+//! Control-thread ABI 1.0 configuration validation and parameter mapping.
 
 use std::collections::BTreeMap;
 use std::ffi::{c_char, c_void, CStr, CString};
@@ -7,7 +7,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use oxitone_core::OxitoneError;
 use oxitone_graph::abi_c::{
-    OxiInitialParamV3, OxiResourceBindingV3, OxiStateViewV3, OxiValidateContextV3,
+    OxiInitialParamV1, OxiResourceBindingV1, OxiStateViewV1, OxiValidateContextV1,
 };
 use oxitone_graph::{ConfigValidationContext, PluginDescriptor};
 
@@ -16,11 +16,11 @@ use super::LoadedPlugin;
 pub(super) fn map_initial_params(
     descriptor: &PluginDescriptor,
     parameters: &BTreeMap<String, f64>,
-) -> Vec<OxiInitialParamV3> {
+) -> Vec<OxiInitialParamV1> {
     let mut out = Vec::with_capacity(parameters.len());
     for (id, &value) in parameters {
         if let Some(index) = descriptor.parameters.iter().position(|p| &p.id == id) {
-            out.push(OxiInitialParamV3 {
+            out.push(OxiInitialParamV1 {
                 parameter_index: index as u32,
                 value,
             });
@@ -90,9 +90,9 @@ pub(super) fn run_validate_config(
             binding_strings.push((slot_c, sample_c));
         }
     }
-    let raw_bindings: Vec<OxiResourceBindingV3> = binding_strings
+    let raw_bindings: Vec<OxiResourceBindingV1> = binding_strings
         .iter()
-        .map(|(slot_c, sample_c)| OxiResourceBindingV3 {
+        .map(|(slot_c, sample_c)| OxiResourceBindingV1 {
             slot_id: slot_c.as_ptr(),
             sample_id: sample_c.as_ptr(),
         })
@@ -100,9 +100,9 @@ pub(super) fn run_validate_config(
     let bridge = ValidateBridge {
         sample_frames: ctx.sample_frames,
     };
-    let raw_ctx = OxiValidateContextV3 {
-        struct_size: size_of::<OxiValidateContextV3>() as u32,
-        state: OxiStateViewV3 {
+    let raw_ctx = OxiValidateContextV1 {
+        struct_size: size_of::<OxiValidateContextV1>() as u32,
+        state: OxiStateViewV1 {
             bytes: if state_bytes.is_empty() {
                 std::ptr::null()
             } else {

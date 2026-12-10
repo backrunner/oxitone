@@ -5,7 +5,7 @@
 重排不得转移绑定，外部插件与内置插件采用同一事务体系。本文原 P0/P1 名称不等于新设计阶段完成。
 
 状态：P0 通用详情、P1 声明式 GPUI 原生面板与 OXP 1.0 内置 `ui/panel.json` 自动加载已实现；P2 独立 NSView companion 和 P3 effective 遥测仍为规划。
-本方案补充 `08-plugin-abi.md`、`09-preview-app.md` 与 `27-oxp-plugin-standard.md`，不改变 audio ABI v3。
+本方案补充 `08-plugin-abi.md`、`09-preview-app.md` 与 `27-oxp-plugin-standard.md`，不改变 audio ABI 1.0。
 
 ## 已交付的基础层（P0）
 

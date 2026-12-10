@@ -1,5 +1,5 @@
 //! Static plugin metadata (01-architecture.md §Plugin model, 08-plugin-abi.md
-//! §ABI v3). A descriptor is the single source of truth for a plugin's ID,
+//! §ABI 1.0). A descriptor is the single source of truth for a plugin's ID,
 //! version, channel layout, parameter specs, resource slots, capabilities,
 //! and optional structured/opaque state schema.
 
@@ -14,7 +14,7 @@ use oxitone_core::wire::{
 pub use oxitone_plugin::abi::{OXI_MAX_PARAMS, OXI_MAX_STATIC_RESOURCES};
 pub use oxitone_plugin::{ChannelLayout, PluginKind, ResourceKind};
 
-/// Capability flags advertised by the descriptor (ABI v3).
+/// Capability flags advertised by the descriptor (ABI 1.0).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct PluginCapabilities {
     /// Accepts a sidechain detector input (e.g. Compressor).
@@ -44,7 +44,7 @@ pub struct PluginCapabilities {
     pub midi_output: bool,
     /// Advises the host to prefer isolated out-of-process execution when supported.
     pub prefer_isolation: bool,
-    /// Applies initial parameters passed inside `CreateContext` / `OxiHostContextV3`.
+    /// Applies initial parameters passed inside `CreateContext` / `OxiHostContextV1`.
     pub initial_params_in_create: bool,
 }
 
@@ -135,7 +135,7 @@ pub struct PluginDescriptor {
     pub output_layout: ChannelLayout,
     pub parameters: Vec<ParameterSpec>,
     pub capabilities: PluginCapabilities,
-    /// Optional declared host-prepared resource slots (ABI v3).
+    /// Optional declared host-prepared resource slots (ABI 1.0).
     pub resources: Vec<ResourceSlotDescriptor>,
     /// Declared when the plugin accepts `InstrumentRef.state` / `EffectRef.state`.
     pub state_schema: Option<StateSchemaId>,
@@ -168,7 +168,7 @@ impl PluginDescriptor {
             return Err(manifest_err("max_polyphony only applies to instruments"));
         }
         if self.parameters.len() > OXI_MAX_PARAMS {
-            return Err(manifest_err("parameter count exceeds ABI v3 budget"));
+            return Err(manifest_err("parameter count exceeds ABI 1.0 budget"));
         }
         if self.resources.len() > OXI_MAX_STATIC_RESOURCES {
             return Err(manifest_err(
@@ -193,7 +193,7 @@ impl PluginDescriptor {
         Ok(())
     }
 
-    /// Build a canonical ABI v3 [`PluginManifest`] matching this descriptor.
+    /// Build a canonical ABI 1.0 [`PluginManifest`] matching this descriptor.
     pub fn to_manifest(&self, min_host_version: &str) -> PluginManifest {
         let caps = self.capabilities;
         let opt = |b: bool| b.then_some(true);

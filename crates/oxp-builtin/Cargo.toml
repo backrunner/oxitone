@@ -3,7 +3,7 @@ name = "oxitone-oxp-builtin"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Standalone single-plugin ABI v3 cdylib wrapper for any first-party Oxitone plugin"
+description = "Standalone single-plugin ABI 1.0 cdylib wrapper for any first-party Oxitone plugin"
 
 [lib]
 crate-type = ["cdylib", "rlib"]

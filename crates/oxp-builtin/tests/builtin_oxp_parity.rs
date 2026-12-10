@@ -1,5 +1,5 @@
-//! Verifies that every first-party Oxitone plugin conforms to Plugin ABI v3 and that
-//! exporting a built-in plugin through `oxitone-oxp-builtin`'s C ABI v3 entrypoint on a
+//! Verifies that every first-party Oxitone plugin conforms to Plugin ABI 1.0 and that
+//! exporting a built-in plugin through `oxitone-oxp-builtin`'s C ABI 1.0 entrypoint on a
 //! `load_builtins: false` engine produces bit-exact audio parity with the embedded engine.
 
 use std::collections::BTreeMap;
@@ -15,7 +15,7 @@ use oxitone::{
     ProjectSnapshot, RenderOptions, PROTOCOL_VERSION,
 };
 use oxitone_oxp_builtin::{
-    all_builtin_plugin_ids, builtin_manifest, lookup_builtin, oxitone_plugin_entry_v3,
+    all_builtin_plugin_ids, builtin_manifest, lookup_builtin, oxitone_plugin_entry_v1,
     SELECTED_PLUGIN_ID,
 };
 
@@ -220,7 +220,7 @@ fn parity_snapshot(kind: &str) -> ProjectSnapshot {
 }
 
 #[test]
-fn all_52_builtin_plugins_export_valid_abi3_manifests() {
+fn all_52_builtin_plugins_export_valid_abi1_manifests() {
     let ids = all_builtin_plugin_ids();
     assert_eq!(ids.len(), 52, "expected all 52 built-in plugins");
     for id in &ids {
@@ -230,13 +230,13 @@ fn all_52_builtin_plugins_export_valid_abi3_manifests() {
             .validate()
             .unwrap_or_else(|err| panic!("invalid descriptor for {id}: {err}"));
         let manifest = builtin_manifest(id).unwrap_or_else(|| panic!("missing manifest for {id}"));
-        assert_eq!(manifest.abi_major, 3, "manifest for {id} must be ABI v3");
+        assert_eq!(manifest.abi_major, 1, "manifest for {id} must be ABI 1.0");
         assert_eq!(manifest.plugin_id, *id);
     }
 }
 
 #[test]
-fn standalone_builtin_abi3_entry_matches_embedded_engine_bitwise() {
+fn standalone_builtin_abi1_entry_matches_embedded_engine_bitwise() {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../target/tmp/oxp-builtin-parity")
         .join(format!("pid-{}", std::process::id()));
@@ -263,7 +263,7 @@ fn standalone_builtin_abi3_entry_matches_embedded_engine_bitwise() {
     let embedded_report = embedded.render_wav(&snap, &embedded_opts, None).unwrap();
     assert!(embedded_report.files[0].peak_dbfs > -40.0);
 
-    // 2. Decoupled engine (load_builtins = false) loading the selected plugin solely via C ABI v3.
+    // 2. Decoupled engine (load_builtins = false) loading the selected plugin solely via C ABI 1.0.
     let mut decoupled = Engine::new(Some(EngineOptions {
         audio_backend: Some(AudioBackend::Simulated),
         allow_plugins: Some(AllowPlugins::Any),
@@ -278,8 +278,8 @@ fn standalone_builtin_abi3_entry_matches_embedded_engine_bitwise() {
         decoupled.plugin_info(SELECTED_PLUGIN_ID, "1.0.0").is_err(),
         "load_builtins: false must start with zero built-ins"
     );
-    let entry = oxitone_plugin_entry_v3();
-    // SAFETY: `oxitone_plugin_entry_v3` returns a static ABI v3 entry backed by `ExportedState`.
+    let entry = oxitone_plugin_entry_v1();
+    // SAFETY: `oxitone_plugin_entry_v1` returns a static ABI 1.0 entry backed by `ExportedState`.
     unsafe {
         decoupled
             .register_c_entry(entry, &manifest, "a".repeat(64))
@@ -287,7 +287,7 @@ fn standalone_builtin_abi3_entry_matches_embedded_engine_bitwise() {
     }
     let info = decoupled.plugin_info(SELECTED_PLUGIN_ID, "1.0.0").unwrap();
     assert_eq!(info.format, PluginFormat::Oxi);
-    assert_eq!(info.abi_major, Some(3));
+    assert_eq!(info.abi_major, Some(1));
 
     let decoupled_wav = dir.join("decoupled.wav");
     let mut decoupled_opts = RenderOptions::new(&decoupled_wav);
@@ -298,10 +298,10 @@ fn standalone_builtin_abi3_entry_matches_embedded_engine_bitwise() {
     let decoupled_bytes = std::fs::read(&decoupled_wav).unwrap();
     assert_eq!(
         embedded_bytes, decoupled_bytes,
-        "standalone ABI v3 export must match embedded built-in WAV output bitwise"
+        "standalone ABI 1.0 export must match embedded built-in WAV output bitwise"
     );
 
-    // Regression: when `oxitone.limiter` is provided via C ABI v3 on a `load_builtins: false`
+    // Regression: when `oxitone.limiter` is provided via C ABI 1.0 on a `load_builtins: false`
     // engine, `master_limiter = true` must use `try_create_v3` cleanly without faulting on
     // zero-frame priming and match the embedded master limiter bitwise.
     if SELECTED_PLUGIN_ID == "oxitone.limiter" {
@@ -318,7 +318,7 @@ fn standalone_builtin_abi3_entry_matches_embedded_engine_bitwise() {
         assert_eq!(
             std::fs::read(&embedded_lim_wav).unwrap(),
             std::fs::read(&decoupled_lim_wav).unwrap(),
-            "master_limiter over C ABI v3 must match embedded master limiter bitwise"
+            "master_limiter over C ABI 1.0 must match embedded master limiter bitwise"
         );
     }
 

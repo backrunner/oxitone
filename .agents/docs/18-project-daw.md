@@ -1,7 +1,7 @@
 # Project Document、GPUI 编辑和插件目录
 
-本增量在 [17](17-project-source-session.md) 之上交付完整工程 `Code <=> DAW` 编辑、Plugin ABI v3、OXP 1.0 项目内/全局插件目录与实时预演闭环。
-Engine snapshot 支持 1.7，插件统一迁移至 **C ABI v3**（`oxitone_plugin_entry_v3`）与 **OXP 1.0**（见 [27-oxp-plugin-standard.md](27-oxp-plugin-standard.md)），Document control 独立协商 2.0。
+本增量在 [17](17-project-source-session.md) 之上交付完整工程 `Code <=> DAW` 编辑、Plugin ABI 1.0、OXP 1.0 项目内/全局插件目录与实时预演闭环。
+Engine snapshot 支持 1.7，插件统一迁移至 **C ABI 1.0**（`oxitone_plugin_entry_v1`）与 **OXP 1.0**（见 [27-oxp-plugin-standard.md](27-oxp-plugin-standard.md)），Document control 独立协商 2.0。
 
 ## 启动与所有权
 
@@ -37,7 +37,7 @@ Save 复用 SourceSaveStore 多文件 fsync journal、恢复、所有权和第�
 模块解析支持 `tsconfig.json` `paths` 别名、本地 TS 内存 overlay 与 AST 插桩结果 LRU 缓存（按 `fileName + sourceHash` 复用未改模块）。
 GPUI 内置 Code 面板提供新建/删除非入口模块操作；Mixer 与 Playlist 提供 Track/Channel/Bus 增删改、总线路由/Send 增删改（含 Pre/Sidechain/Master Send）、
 Track 局部 tempo 换算、共享 AutomationClip 自动分离、VST3 fallback 捕获、非破坏 `sourceOffsetBeats`/`trimStart`/`split`、
-`oxitone-random-v2` 音乐来源随机种子（解除概率音符与 `slice` 窗口编辑限制），以及 Sampler/Slicer/Convolver/ABI v3 插件的交互式资源分配向导。
+`oxitone-random-v2` 音乐来源随机种子（解除概率音符与 `slice` 窗口编辑限制），以及 Sampler/Slicer/Convolver/ABI 1.0 插件的交互式资源分配向导。
 引擎在热换图间复用持久化 `SampleCache`（按文件 metadata + SHA-256 校验跳过重复解码/SRC），通过原子 `active_graph_generation` 确认换图，
 并支持携带 generation 标记的无锁实时参数预演（拖拽期间即时听感，Escape/取消恢复原值，陈旧 generation 事件在音频线程 O(1) 丢弃）。
 保存使旧监听任务失效，避免异步旧读结果回退已提交的 disk baseline。Save 不改变源码
@@ -126,7 +126,7 @@ GPUI Use disk / Keep draft 发送显示版本的 diskHash，磁盘再次变化�
 
 GPUI Plugins 用紧凑列表提供全部 52 个内置插件（7 音源 + 40 效果器 + 5 DAW 可视化分析插件）以及已发现的外部插件（包括项目内 `oxp-project`、全局 `oxp-global`、传统 npm `package` 与本地 `vst3`）；主视图只有名称、
 音源/效果器/可视化类型、All/Instruments/Effects/Visualizers 筛选和搜索，不显示参数参考表、统计徽章或卡片。
-OXP 插件通过 O(1) 读取 `oxp.json` 完成目录发现（不执行 `dlopen`），仅在 Verify/Assign 时在隔离 `plugin-worker` 子进程验证签名/SHA-256/ABI v3 descriptor；分配 OXP 插件时在同一事务中原子更新 `oxitone.json` 的 `plugins.dependencies`（带 `scope` 与 `sha256` 锁），`song.ts` 仅写入纯声明式配置而不污染二进制路径或 inline manifest，且包内 `ui/panel.json` 自动进入 `pluginUis`。
+OXP 插件通过 O(1) 读取 `oxp.json` 完成目录发现（不执行 `dlopen`），仅在 Verify/Assign 时在隔离 `plugin-worker` 子进程验证签名/SHA-256/ABI 1.0 descriptor；分配 OXP 插件时在同一事务中原子更新 `oxitone.json` 的 `plugins.dependencies`（带 `scope` 与 `sha256` 锁），`song.ts` 仅写入纯声明式配置而不污染二进制路径或 inline manifest，且包内 `ui/panel.json` 自动进入 `pluginUis`。
 5 个可视化插件（`kind: "visualizer"`）仅能在 DAW（Channel/Bus insert）通过 `Project.configure` 添加与存储源码调用，不进入 `@oxitone/core` 的 `effect(...)` 或 `effectPluginIds`，并在引擎中以零延迟零修改音频透传。
 Used in project 按需显示已接受工程的使用位置与编辑/面板入口；Details 按需显示包版本、
 插件版本、许可、平台诊断、验证结果及包管理操作。重复名称附 vendor/version 以区分。
@@ -138,7 +138,7 @@ plugin-install-manifest.schema.json：formatVersion 1、plugins 数组；每项�
 vendor、可选 license、完整现行 PluginManifest、按 `darwin-arm64` 等键索引的 platforms，
 平台项包含相对 library 路径和 sha256。包版本与插件版本独立，同包可声明多个插件。
 
-metadata format 和 ABI major 分别验证，现行 manifest 统一使用 Plugin ABI v3（`abiMajor: 3`）字段。路径限制在
+metadata format 和 ABI major 分别验证，现行 manifest 统一使用 Plugin ABI 1.0（`abiMajor: 1`）字段。路径限制在
 所选包真实目录；跨包平台入口待实现。单 metadata 1 MiB、单包最多 256 插件、目录最多
 4096 条。坏 metadata、缺库、不支持平台单独显示，不自动换内置插件。
 

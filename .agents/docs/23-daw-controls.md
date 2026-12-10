@@ -1,6 +1,6 @@
 # DAW 工程控件与编排事务
 
-本增量延续 Document 2.0、Engine 1.7 与统一 Plugin ABI v3 / OXP 1.0（见 [27](27-oxp-plugin-standard.md)），补齐日常编排的操作入口。
+本增量延续 Document 2.0、Engine 1.7 与统一 Plugin ABI 1.0 / OXP 1.0（见 [27](27-oxp-plugin-standard.md)），补齐日常编排的操作入口。
 它不代表 source/DAW 设计矩阵全部完成。未实现的运行时与资产能力仍见 [18](18-project-daw.md)。
 
 ## 工程事务

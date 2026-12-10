@@ -56,7 +56,7 @@ oxitone preview examples/after-the-horizon
 
 The default watch mode follows imported arrangement, patch and mix files. Directories containing
 `oxitone.json` resolve `entry`, `sourceRoots`, `exclude`, and `plugins` (project-local and global
-`.oxp` dependencies, SHA-256 locks, and trust policy; see [OXP 1.0 & ABI v3](oxp.md)) automatically
+`.oxp` dependencies, SHA-256 locks, and trust policy; see [OXP 1.0 & ABI 1.0](oxp.md)) automatically
 while keeping `package.json`, assets, and save journals at the project root; direct `.ts` entry
 paths continue to work as well.
 Preview opens stopped; press Space or Play to listen. Absolute entry paths work outside the checkout.

@@ -15,7 +15,7 @@
       "anyOf": [
         {
           "type": "number",
-          "const": 3
+          "const": 1
         },
         {
           "type": "null"

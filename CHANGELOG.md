@@ -8,13 +8,13 @@ conventional commits (`type(scope): description`).
 
 ### Added
 
-- **Unified Plugin ABI v3 & OXP 1.0 (Oxitone Plugin) standard**:
+- **Unified Plugin ABI 1.0 & OXP 1.0 (Oxitone Plugin) standard**:
   - Migrated all 52 first-party built-in plugins (7 instruments, 40 effects, 5 DAW visualizers),
     `oxitone-plugin`, `oxitone-example-drums`, Wasm static integration, and C/Rust fixtures onto a
-    single **Plugin ABI v3** (`oxitone_plugin_entry_v3`, `abiMajor = 3`, 14 capability bits,
-    `validate_config`, `sync_lookahead_frames`, dynamic sample leases, `OxiTransportInfoV3`,
-    `OxiResourceViewV3.source_sample_rate` and `loop_start`/`loop_end`, and 4096-parameter budget),
-    removing all engine-side built-in ID special cases and legacy ABI v1/v2 shims.
+    single **Plugin ABI 1.0** (`oxitone_plugin_entry_v1`, `abiMajor = 1`, 14 capability bits,
+    `validate_config`, `sync_lookahead_frames`, dynamic sample leases, `OxiTransportInfoV1`,
+    `OxiResourceViewV1.source_sample_rate` and `loop_start`/`loop_end`, and 4096-parameter budget),
+    removing all engine-side built-in ID special cases and pre-release internal ABI shims.
   - Added `crates/oxp-builtin` (`OXITONE_OXP_PLUGIN_ID=<id>` + `oxp-builtin-meta` metadata tool) and
     `pnpm build:oxp` (`scripts/build-oxp-plugins.mjs`) to incrementally build and package all 52
     first-party built-ins plus `example.drums` and `fixture.gain` (54 standalone `.oxp` packages),

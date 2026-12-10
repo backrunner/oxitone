@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { parameterSpecSchema } from "../authoring/parameter.js";
 
-/** Named prepared resource slot declared by an ABI v3 plugin. */
+/** Named prepared resource slot declared by an ABI 1.0 plugin. */
 export const pluginResourceSlotSchema = z.object({
   id: z.string().min(1),
   kind: z.enum(["samplePcm", "opaqueBytes"]),
@@ -17,11 +17,11 @@ export const pluginIdSchema = z
   .regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/, "pluginId must use ASCII alphanumerics, '.', '_', or '-'")
   .refine((value) => !value.includes(".."), "pluginId cannot contain '..'");
 
-/** Expected metadata supplied by a plugin manifest (ABI v3 / OXP 1.0). */
+/** Expected metadata supplied by a plugin manifest (ABI 1.0 / OXP 1.0). */
 export const pluginManifestSchema = z.object({
   pluginId: pluginIdSchema,
   pluginVersion: z.string().min(1),
-  abiMajor: z.literal(3),
+  abiMajor: z.literal(1),
   abiMinor: z.number().int().nonnegative(),
   minHostVersion: z.string().min(1),
   kind: z.enum(["instrument", "effect"]),
@@ -76,7 +76,7 @@ export const pluginInfoSchema = z.object({
   protocolVersion: z.string(),
   pluginId: z.string(),
   pluginVersion: z.string(),
-  abiMajor: z.literal(3).nullable(),
+  abiMajor: z.literal(1).nullable(),
   format: z.enum(["builtin", "oxi", "oxp", "vst3"]),
   kind: z.enum(["instrument", "effect"]),
   parameters: z.array(parameterSpecSchema),
