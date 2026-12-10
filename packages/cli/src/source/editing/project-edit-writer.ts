@@ -1,6 +1,6 @@
 import ts from "typescript";
 import { realpathSync } from "node:fs";
-import { dirname, relative, resolve } from "node:path";
+import { dirname, relative, resolve, sep } from "node:path";
 import { Project } from "@oxitone/core";
 import {
   arrangementEditSchema,
@@ -10,6 +10,7 @@ import {
   projectEditSchema,
   type ProjectEdit,
   type ProjectSnapshot,
+  type RegisterOxpOptions,
   type RegisterPluginOptions,
   type RegisterVst3Options,
 } from "@oxitone/protocol";
@@ -66,14 +67,28 @@ export function restoreProject(before: ProjectEvaluation): Project {
   return Project.fromSnapshot(snapshot);
 }
 
+export type ProjectEditRegistration =
+  | RegisterPluginOptions
+  | RegisterVst3Options
+  | {
+      readonly oxpRegistration: RegisterOxpOptions;
+      readonly preserveAbsolute?: boolean;
+      readonly allowPlugins?: "signed-only" | "any";
+    };
+
 /** Preserve imports/exports and evaluate the original final Project expression exactly once. */
 export function appendProjectEdit(
   before: ProjectEvaluation,
   files: ReadonlyMap<string, string>,
   method: "arrange" | "configure" | "importAudio" | "importGenerated" | "useSample",
   edit: unknown,
-  registration?: RegisterPluginOptions | RegisterVst3Options,
-): { files: Map<string, string>; registration?: RegisterPluginOptions; vst3Registration?: RegisterVst3Options } {
+  registration?: ProjectEditRegistration,
+): {
+  files: Map<string, string>;
+  registration?: RegisterPluginOptions;
+  oxpRegistration?: RegisterOxpOptions;
+  vst3Registration?: RegisterVst3Options;
+} {
   const site = selectProjectSite(before);
   const text = files.get(site.fileName)!;
   if (sourceHash(text) !== site.anchor.sourceHash)
@@ -112,8 +127,27 @@ export function appendProjectEdit(
     }
   }
   let evaluatedRegistration: RegisterPluginOptions | undefined;
+  let evaluatedOxpRegistration: RegisterOxpOptions | undefined;
   let vst3Registration: RegisterVst3Options | undefined;
-  if (registration && "registrationVersion" in registration) {
+  if (registration && "oxpRegistration" in registration) {
+    const { path: oxpPath, ...rest } = registration.oxpRegistration;
+    const policyArg = registration.allowPlugins
+      ? `, ${JSON.stringify({ allowPlugins: registration.allowPlugins })}`
+      : "";
+    if (registration.preserveAbsolute) {
+      base = `(${base}).withOxpRegistration(${JSON.stringify(registration.oxpRegistration)}${policyArg})`;
+      evaluatedOxpRegistration = { ...registration.oxpRegistration, path: resolve(oxpPath) };
+    } else {
+      const siteDirReal = realpathSync(dirname(site.fileName));
+      const rel = relative(siteDirReal, oxpPath).split(sep).join("/");
+      const restCode = Object.keys(rest).length ? `...${JSON.stringify(rest)}, ` : "";
+      base = `(${base}).withOxpRegistration({ ${restCode}path: import.meta.dirname + ${JSON.stringify("/" + rel)} }${policyArg})`;
+      evaluatedOxpRegistration = {
+        ...registration.oxpRegistration,
+        path: resolve(siteDirReal, rel),
+      };
+    }
+  } else if (registration && "registrationVersion" in registration) {
     vst3Registration = registration;
     base = `(${base}).withVst3Registration(${JSON.stringify(registration)})`;
   } else if (registration) {
@@ -142,6 +176,7 @@ export function appendProjectEdit(
   return {
     files: candidate,
     ...(evaluatedRegistration ? { registration: evaluatedRegistration } : {}),
+    ...(evaluatedOxpRegistration ? { oxpRegistration: evaluatedOxpRegistration } : {}),
     ...(vst3Registration ? { vst3Registration } : {}),
   };
 }

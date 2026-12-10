@@ -34,6 +34,7 @@ pub struct SlicerInstance {
     level: OnePoleSmoother,
     pan: OnePoleSmoother,
     zeros: Vec<f32>,
+    repitch_factor_per_bpm: Option<f64>,
 }
 
 impl SlicerInstance {
@@ -85,9 +86,14 @@ impl SlicerInstance {
             level: OnePoleSmoother::new(sample_rate, SMOOTH_MS),
             pan: OnePoleSmoother::new(sample_rate, SMOOTH_MS),
             zeros: vec![0.0; max_block],
+            repitch_factor_per_bpm: None,
         };
         instance.snap_smoothers();
         instance
+    }
+
+    pub(crate) fn set_repitch_factor_per_bpm(&mut self, factor: Option<f64>) {
+        self.repitch_factor_per_bpm = factor;
     }
 
     fn snap_smoothers(&mut self) {
@@ -234,6 +240,10 @@ impl PluginInstance for SlicerInstance {
         if self.sample.is_none() {
             return;
         }
+        if let (Some(fpb), Some(transport)) = (self.repitch_factor_per_bpm, ctx.transport) {
+            let factor = (transport.bpm * fpb).clamp(0.25, 4.0);
+            self.set_parameter(p::TEMPO_FACTOR, factor);
+        }
         let specs = super::parameter_specs();
         crate::block::walk_block(frames, ctx.note_events, ctx.parameter_events, |step| {
             use crate::block::Walk;
@@ -284,6 +294,10 @@ impl PluginInstance for SlicerInstance {
             longest = longest.max(stream);
         }
         longest + release + 2
+    }
+
+    fn initial_parameters_applied(&self) -> bool {
+        true
     }
 
     fn latency_frames(&self) -> u64 {

@@ -49,6 +49,7 @@ fn render(
             note_events: &[],
             parameter_events: if block == 0 { &events } else { &[] },
             sidechain: sidechain_amp.map(|_| &sc[..]),
+            transport: None,
         };
         instance.process(&mut ctx);
         rendered.extend_from_slice(&out_l);
@@ -121,6 +122,7 @@ fn reverb_reports_and_decays_tail() {
             note_events: &[],
             parameter_events: &[],
             sidechain: None,
+            transport: None,
         };
         instance.process(&mut ctx);
         exhausted = instance.tail_frames();
@@ -161,6 +163,7 @@ fn delay_time_seconds_parameter_moves_the_echo() {
             note_events: &[],
             parameter_events: if block == 0 { &events[..] } else { &[] },
             sidechain: None,
+            transport: None,
         };
         instance.process(&mut ctx);
     }
@@ -179,6 +182,7 @@ fn delay_time_seconds_parameter_moves_the_echo() {
             note_events: &[],
             parameter_events: &[],
             sidechain: None,
+            transport: None,
         };
         instance.process(&mut ctx);
     }

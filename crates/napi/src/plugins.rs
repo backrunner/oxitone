@@ -1,7 +1,9 @@
-//! Thin N-API wrappers for per-engine plugin registration and diagnostics.
+//! Thin N-API wrappers for per-engine plugin registration, OXP inspection, and diagnostics.
+
+use std::path::Path;
 
 use napi_derive::napi;
-use oxitone::wire::RegisterPluginOptions;
+use oxitone::wire::{RegisterOxpOptions, RegisterPluginOptions};
 use oxitone::{codes, OxitoneError};
 
 use super::{guarded, with_engine};
@@ -28,6 +30,26 @@ pub fn register_plugin(engine_id: String, options_json: String) -> napi::Result<
             .map_err(|e| OxitoneError::new(codes::PLUGIN_MANIFEST_MISMATCH, e.to_string()))?;
         let registration = with_engine(&engine_id, |engine| engine.register_plugin(&options))?;
         serde_json::to_string(&registration)
+            .map_err(|e| OxitoneError::new(codes::REALTIME_FAULT, e.to_string()))
+    })
+}
+
+#[napi(js_name = "registerOxp")]
+pub fn register_oxp(engine_id: String, options_json: String) -> napi::Result<String> {
+    guarded(|| {
+        let options: RegisterOxpOptions = serde_json::from_str(&options_json)
+            .map_err(|e| OxitoneError::new(codes::PLUGIN_MANIFEST_MISMATCH, e.to_string()))?;
+        let registration = with_engine(&engine_id, |engine| engine.register_oxp(&options))?;
+        serde_json::to_string(&registration)
+            .map_err(|e| OxitoneError::new(codes::REALTIME_FAULT, e.to_string()))
+    })
+}
+
+#[napi(js_name = "inspectOxp")]
+pub fn inspect_oxp(path: String) -> napi::Result<String> {
+    guarded(|| {
+        let inspection = oxitone::inspect_oxp(Path::new(&path))?;
+        serde_json::to_string(&inspection)
             .map_err(|e| OxitoneError::new(codes::REALTIME_FAULT, e.to_string()))
     })
 }

@@ -97,6 +97,7 @@ fn passthrough_visualizers_are_bit_exact_and_allocation_free() {
                     note_events: &[],
                     parameter_events: &events,
                     sidechain: None,
+                    transport: None,
                 });
             }),
             (0, 0)

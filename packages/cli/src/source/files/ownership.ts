@@ -27,6 +27,7 @@ export interface OwnedSource {
 export interface SourceOwnershipOptions {
   readonly saveRoot?: string;
   readonly exclude?: readonly string[];
+  readonly manifestPath?: string;
 }
 
 function insideOrEqual(root: string, path: string): boolean {
@@ -46,6 +47,7 @@ export class SourceOwnership {
     private readonly roots: readonly OwnedSource[],
     private readonly saveRoot?: OwnedSource,
     private readonly excludedPaths: readonly { path: string; realPath?: string }[] = [],
+    private readonly manifestPath?: string,
   ) {}
 
   private static async validateDirectory(input: string, label: string): Promise<OwnedSource> {
@@ -80,7 +82,8 @@ export class SourceOwnership {
       }
       excludedPaths.push(realPath === undefined ? { path } : { path, realPath });
     }
-    const ownership = new SourceOwnership(roots, saveRoot, excludedPaths);
+    const manifestPath = options.manifestPath ? resolve(options.manifestPath) : undefined;
+    const ownership = new SourceOwnership(roots, saveRoot, excludedPaths, manifestPath);
     for (const input of files) {
       const file = await ownership.inspect(input);
       if ([...ownership.files.values()].some((other) => other.realPath === file.realPath))
@@ -100,14 +103,16 @@ export class SourceOwnership {
 
   private async inspect(input: string): Promise<OwnedSource> {
     const path = resolve(input);
-    if (!/\.(?:ts|mts)$/.test(path) || /\.d\.(?:ts|mts)$/.test(path))
+    const isManifest = this.manifestPath !== undefined && path === this.manifestPath;
+    if (!isManifest && (!/\.(?:ts|mts)$/.test(path) || /\.d\.(?:ts|mts)$/.test(path)))
       reject(path, "only TypeScript ESM authoring files are editable");
     if (segments(path).some((part) => excluded.has(part)) || this.isExcluded(path))
       reject(path, "dependency, excluded, and generated paths are read-only");
     const realPath = await realpath(path);
     if (segments(realPath).some((part) => excluded.has(part)) || this.isExcluded(path, realPath))
       reject(path, "source resolves into an excluded, dependency, or generated directory");
-    const root = this.roots
+    const allowedRoots = isManifest && this.saveRoot ? [...this.roots, this.saveRoot] : this.roots;
+    const root = allowedRoots
       .filter((candidate) => inside(candidate.path, path) && inside(candidate.realPath, realPath))
       .sort((a, b) => b.path.length - a.path.length)[0];
     if (!root) reject(path, "source is outside the enrolled project roots");
@@ -244,11 +249,13 @@ export class SourceOwnership {
   /** Validate a staging directory without following a possibly interrupted publication link. */
   async assertCreationParent(input: string): Promise<OwnedSource> {
     const path = resolve(input);
-    if (!/\.(?:ts|mts)$/.test(path) || /\.d\.(?:ts|mts)$/.test(path))
+    const isManifest = this.manifestPath !== undefined && path === this.manifestPath;
+    if (!isManifest && (!/\.(?:ts|mts)$/.test(path) || /\.d\.(?:ts|mts)$/.test(path)))
       reject(path, "only TypeScript ESM authoring files are editable");
     if (segments(path).some((part) => excluded.has(part)) || this.isExcluded(path))
       reject(path, "dependency, excluded, and generated paths are read-only");
-    const root = this.roots
+    const allowedRoots = isManifest && this.saveRoot ? [...this.roots, this.saveRoot] : this.roots;
+    const root = allowedRoots
       .filter((candidate) => inside(candidate.path, path))
       .sort((a, b) => b.path.length - a.path.length)[0];
     if (!root || (await realpath(root.path)) !== root.realPath)

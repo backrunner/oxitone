@@ -60,6 +60,7 @@ pub fn set(instance: &mut dyn PluginInstance, params: &[(&str, f64)]) {
         note_events: &[],
         parameter_events: &events,
         sidechain: None,
+        transport: None,
     });
 }
 pub fn render(
@@ -80,6 +81,7 @@ pub fn render(
             note_events: &[],
             parameter_events: &[],
             sidechain: None,
+            transport: None,
         });
     }
     output

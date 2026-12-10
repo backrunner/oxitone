@@ -1,10 +1,17 @@
 mod common;
 
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
 use common::*;
 use oxitone_core::codes;
 use oxitone_core::wire::{EffectRef, ProjectSnapshot, SampleFormat, SampleRef};
-use oxitone_graph::validate;
-use serde_json::{json, Value};
+use oxitone_core::OxitoneError;
+use oxitone_graph::{
+    validate, ConfigValidationContext, HostContext, Plugin, PluginCapabilities, PluginDescriptor,
+    PluginInstance, ProcessContext, StateSchemaId,
+};
+use serde_json::json;
 
 fn err(
     snapshot: &ProjectSnapshot,
@@ -23,6 +30,50 @@ fn effect_ref(plugin_id: &str) -> EffectRef {
         resources: None,
         bypass: None,
         mix: None,
+    }
+}
+
+struct StatefulMockPlugin {
+    descriptor: PluginDescriptor,
+}
+struct EmptyInstance;
+impl PluginInstance for EmptyInstance {
+    fn prepare(&mut self, _sample_rate: f64, _max_block_size: u32) {}
+    fn process(&mut self, _ctx: &mut ProcessContext<'_>) {}
+    fn reset(&mut self) {}
+    fn tail_frames(&self) -> u64 {
+        0
+    }
+    fn latency_frames(&self) -> u64 {
+        0
+    }
+}
+
+impl Plugin for StatefulMockPlugin {
+    fn descriptor(&self) -> &PluginDescriptor {
+        &self.descriptor
+    }
+    fn create(&self, _host: &HostContext) -> Box<dyn PluginInstance> {
+        Box::new(EmptyInstance)
+    }
+    fn validate_config(&self, ctx: &ConfigValidationContext<'_>) -> Result<(), OxitoneError> {
+        let state = ctx.state.ok_or_else(|| {
+            OxitoneError::with_path(codes::INVALID_PROJECT, "requires state", ctx.path)
+        })?;
+        let sample_id = state
+            .get("sampleId")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| {
+                OxitoneError::with_path(codes::INVALID_PROJECT, "missing sampleId", ctx.path)
+            })?;
+        if (ctx.sample_frames)(sample_id).is_none() {
+            return Err(OxitoneError::with_path(
+                codes::INVALID_PROJECT,
+                "unknown sample",
+                format!("{}.sampleId", ctx.path),
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -73,7 +124,6 @@ fn parameter_tables_are_checked_against_descriptors() {
         .insert("gainDb".to_string(), f64::NAN);
     assert_eq!(err(&s, &registry).code, codes::INVALID_PROJECT);
 
-    // Missing parameters fall back to descriptor defaults; in-range values pass.
     let mut s = base_snapshot();
     s.channels[0]
         .instrument
@@ -106,40 +156,6 @@ fn kinds_must_match_the_slot() {
     assert_eq!(e.path.as_deref(), Some("$.mixerChannels[0].inserts[0]"));
 }
 
-fn slicer_snapshot(state: Value) -> (ProjectSnapshot, oxitone_graph::PluginRegistry) {
-    let mut registry = base_registry();
-    registry.register(mock_plugin(slicer_descriptor())).unwrap();
-    let mut s = base_snapshot();
-    s.samples.push(SampleRef {
-        id: "smp_0001".to_string(),
-        asset_uri: "assets/a.wav".to_string(),
-        sha256: "ab".repeat(32),
-        format: SampleFormat::Wav,
-        sample_rate: 48_000,
-        channels: 2,
-        frames: 192_000,
-        edits: None,
-        musical_length_beats: None,
-        provenance: None,
-    });
-    s.channels[0].instrument.plugin_id = "oxitone.slicer".to_string();
-    s.channels[0].instrument.state = Some(state);
-    (s, registry)
-}
-
-fn explicit_slices() -> Value {
-    json!({
-        "sampleId": "smp_0001",
-        "playMode": "oneshot",
-        "triggerNote": 60,
-        "slices": [
-            { "start": { "frames": "0" } },
-            { "start": { "beat": { "numerator": 1, "denominator": 2 } },
-              "end": { "frames": "96000" }, "level": 0.8, "pan": -0.5, "rate": 2.0, "reverse": true }
-        ]
-    })
-}
-
 #[test]
 fn state_requires_a_declared_schema() {
     let mut s = base_snapshot();
@@ -169,133 +185,58 @@ fn effect_state_requires_a_declared_schema_on_channels_and_buses() {
 }
 
 #[test]
-fn slicer_state_accepts_all_three_slice_sources() {
-    let (s, registry) = slicer_snapshot(explicit_slices());
+fn polymorphic_plugin_validate_config_and_dynamic_resources() {
+    let mut registry = base_registry();
+    let desc = PluginDescriptor {
+        capabilities: PluginCapabilities {
+            supports_state: true,
+            supports_resources: true,
+            dynamic_resources: true,
+            ..Default::default()
+        },
+        state_schema: Some(StateSchemaId::new("acme.stateful@1")),
+        ..instrument_descriptor(
+            "acme.stateful",
+            PLUGIN_VERSION,
+            vec![param("level", 0.0, 2.0, 1.0)],
+        )
+    };
+    registry
+        .register(Arc::new(StatefulMockPlugin { descriptor: desc }))
+        .unwrap();
+
+    let mut s = base_snapshot();
+    s.samples.push(SampleRef {
+        id: "smp_0001".to_string(),
+        asset_uri: "assets/a.wav".to_string(),
+        sha256: "ab".repeat(32),
+        format: SampleFormat::Wav,
+        sample_rate: 48_000,
+        channels: 2,
+        frames: 192_000,
+        edits: None,
+        musical_length_beats: None,
+        provenance: None,
+    });
+    s.channels[0].instrument.plugin_id = "acme.stateful".into();
+    // Missing required state rejected by plugin's validate_config.
+    assert_eq!(err(&s, &registry).code, codes::INVALID_PROJECT);
+
+    // Unknown sample referenced in state rejected by plugin's validate_config.
+    s.channels[0].instrument.state = Some(json!({ "sampleId": "smp_missing" }));
+    assert!(err(&s, &registry)
+        .path
+        .as_deref()
+        .unwrap()
+        .ends_with(".sampleId"));
+
+    // Valid state + dynamic resource bindings pass; unknown dynamic resource fails.
+    s.channels[0].instrument.state = Some(json!({ "sampleId": "smp_0001" }));
+    s.channels[0].instrument.resources =
+        Some(BTreeMap::from([("pad_0".into(), "smp_0001".into())]));
     assert!(validate(&s, &registry).is_ok());
 
-    let (s, registry) = slicer_snapshot(json!({
-        "sampleId": "smp_0001", "playMode": "gate", "slices": { "grid": 8 }
-    }));
-    assert!(validate(&s, &registry).is_ok());
-
-    let (s, registry) = slicer_snapshot(json!({
-        "sampleId": "smp_0001", "playMode": "oneshot",
-        "slices": { "onset": { "algorithm": "oxitone.onset.v1", "sensitivity": 0.7 } }
-    }));
-    assert!(validate(&s, &registry).is_ok());
-}
-
-#[test]
-fn slicer_slice_sources_are_mutually_exclusive() {
-    let (s, registry) = slicer_snapshot(json!({
-        "sampleId": "smp_0001", "playMode": "gate",
-        "slices": { "grid": 8, "onset": { "algorithm": "oxitone.onset.v1" } }
-    }));
-    let e = err(&s, &registry);
-    assert!(
-        e.message.contains("exactly one of grid|onset"),
-        "{}",
-        e.message
-    );
-
-    let (s, registry) = slicer_snapshot(json!({
-        "sampleId": "smp_0001", "playMode": "gate", "slices": {}
-    }));
-    assert_eq!(err(&s, &registry).code, codes::INVALID_PROJECT);
-
-    let (s, registry) = slicer_snapshot(json!({
-        "sampleId": "smp_0001", "playMode": "gate", "slices": { "grid": 0 }
-    }));
-    assert_eq!(err(&s, &registry).code, codes::INVALID_PROJECT);
-
-    let (s, registry) = slicer_snapshot(json!({
-        "sampleId": "smp_0001", "playMode": "gate",
-        "slices": { "onset": { "sensitivity": 0.5 } }
-    }));
-    assert_eq!(err(&s, &registry).code, codes::INVALID_PROJECT);
-
-    let (s, registry) = slicer_snapshot(json!({
-        "sampleId": "smp_0001", "playMode": "gate",
-        "slices": { "onset": { "algorithm": "oxitone.onset.v1", "sensitivity": 1.5 } }
-    }));
-    assert_eq!(err(&s, &registry).code, codes::INVALID_PROJECT);
-}
-
-#[test]
-fn slicer_play_mode_and_trigger_note_ranges() {
-    let (s, registry) = slicer_snapshot(json!({
-        "sampleId": "smp_0001", "playMode": "hold", "slices": { "grid": 4 }
-    }));
-    assert!(err(&s, &registry).path.unwrap().ends_with(".playMode"));
-
-    let (s, registry) = slicer_snapshot(json!({
-        "sampleId": "smp_0001", "playMode": "gate", "triggerNote": 128, "slices": { "grid": 4 }
-    }));
-    assert!(err(&s, &registry).path.unwrap().ends_with(".triggerNote"));
-
-    let (s, registry) = slicer_snapshot(json!({
-        "sampleId": "smp_0001", "playMode": "gate", "triggerNote": 60.5, "slices": { "grid": 4 }
-    }));
-    assert_eq!(err(&s, &registry).code, codes::INVALID_PROJECT);
-}
-
-#[test]
-fn slicer_sample_reference_must_exist() {
-    let (s, registry) = slicer_snapshot(json!({
-        "sampleId": "smp_missing", "playMode": "gate", "slices": { "grid": 4 }
-    }));
-    let e = err(&s, &registry);
-    assert!(e.path.as_deref().unwrap().ends_with(".sampleId"));
-}
-
-#[test]
-fn slicer_explicit_slice_shape() {
-    // missing start
-    let (s, registry) = slicer_snapshot(json!({
-        "sampleId": "smp_0001", "playMode": "gate", "slices": [{ "level": 1.0 }]
-    }));
-    assert_eq!(err(&s, &registry).code, codes::INVALID_PROJECT);
-
-    // frames and beat are mutually exclusive on a point
-    let (s, registry) = slicer_snapshot(json!({
-        "sampleId": "smp_0001", "playMode": "gate",
-        "slices": [{ "start": { "frames": "0", "beat": { "numerator": 0, "denominator": 1 } } }]
-    }));
-    assert_eq!(err(&s, &registry).code, codes::INVALID_PROJECT);
-
-    // empty slice list
-    let (s, registry) = slicer_snapshot(json!({
-        "sampleId": "smp_0001", "playMode": "gate", "slices": []
-    }));
-    assert_eq!(err(&s, &registry).code, codes::INVALID_PROJECT);
-
-    // override ranges
-    for (field, value) in [("level", 3.0), ("pan", 2.0), ("rate", 10.0)] {
-        let mut slice = json!({ "start": { "frames": "0" } });
-        slice[field] = json!(value);
-        let (s, registry) = slicer_snapshot(json!({
-            "sampleId": "smp_0001", "playMode": "gate",
-            "slices": [slice]
-        }));
-        let e = err(&s, &registry);
-        assert!(
-            e.path.as_deref().unwrap().ends_with(field),
-            "{}",
-            e.path.unwrap()
-        );
-    }
-
-    // start beyond the sample length
-    let (s, registry) = slicer_snapshot(json!({
-        "sampleId": "smp_0001", "playMode": "gate",
-        "slices": [{ "start": { "frames": "999999" } }]
-    }));
-    assert_eq!(err(&s, &registry).code, codes::INVALID_PROJECT);
-
-    // non-boolean reverse
-    let (s, registry) = slicer_snapshot(json!({
-        "sampleId": "smp_0001", "playMode": "gate",
-        "slices": [{ "start": { "frames": "0" }, "reverse": "yes" }]
-    }));
+    s.channels[0].instrument.resources =
+        Some(BTreeMap::from([("pad_0".into(), "smp_missing".into())]));
     assert_eq!(err(&s, &registry).code, codes::INVALID_PROJECT);
 }

@@ -2,10 +2,12 @@
 
 use std::sync::Arc;
 
-use oxitone_core::wire::{AllowPlugins, ParameterSpec, PluginManifest, RegisteredPlugin};
+use oxitone_core::wire::{
+    AllowPlugins, ParameterSpec, PluginManifest, RegisterPluginOptions, RegisteredPlugin,
+};
 use oxitone_core::{codes, OxitoneError, PROTOCOL_VERSION};
 use oxitone_graph::{Plugin, PluginKind};
-use oxitone_plugin::abi::OxiPluginEntryV2;
+use oxitone_plugin::abi::{OxiPluginEntryV3, ABI_MAJOR};
 use oxitone_plugin::{manifest_json_from_meta, StaticPluginEntry};
 use oxitone_render::plugins::CPlugin;
 use serde::Serialize;
@@ -28,6 +30,7 @@ enum PluginDomain {
 pub enum PluginFormat {
     Builtin,
     Oxi,
+    Oxp,
     Vst3,
 }
 
@@ -53,7 +56,7 @@ pub struct PluginDiagnostic {
 }
 
 impl Engine {
-    fn plugin_policy(&self) -> AllowPlugins {
+    pub(crate) fn plugin_policy(&self) -> AllowPlugins {
         self.options
             .as_ref()
             .and_then(|o| o.allow_plugins)
@@ -80,7 +83,7 @@ impl Engine {
         !(owned_by_dynamic || owned_by_native || owned_by_vst3)
     }
 
-    fn register_c_plugin_inner(
+    pub(crate) fn register_c_plugin_inner(
         &mut self,
         loaded: Arc<CPlugin>,
     ) -> Result<RegisteredPlugin, OxitoneError> {
@@ -109,11 +112,11 @@ impl Engine {
         Ok(registration)
     }
 
-    /// Load and register an external dynamic C ABI v1 plugin library.
+    /// Load and register an external dynamic C ABI v3 plugin library.
     #[cfg(not(target_family = "wasm"))]
     pub fn register_plugin(
         &mut self,
-        options: &oxitone_core::wire::RegisterPluginOptions,
+        options: &RegisterPluginOptions,
     ) -> Result<RegisteredPlugin, OxitoneError> {
         let policy = self.plugin_policy();
         // SAFETY: native plugin loading follows the engine's explicit signature/hash policy.
@@ -142,13 +145,13 @@ impl Engine {
         self.register_c_plugin_inner(loaded)
     }
 
-    /// Register a statically linked C ABI v2 entry pointer with an explicit manifest.
+    /// Register a statically linked C ABI v3 entry pointer with an explicit manifest.
     ///
     /// # Safety
-    /// `entry` and its descriptor/callbacks must obey Plugin ABI v2 for the lifetime of this engine.
+    /// `entry` and its descriptor/callbacks must obey Plugin ABI v3 for the lifetime of this engine.
     pub unsafe fn register_c_entry(
         &mut self,
-        entry: *const OxiPluginEntryV2,
+        entry: *const OxiPluginEntryV3,
         manifest: &PluginManifest,
         sha256: impl Into<String>,
     ) -> Result<RegisteredPlugin, OxitoneError> {
@@ -239,7 +242,9 @@ impl Engine {
                 OxitoneError::new(codes::PLUGIN_MANIFEST_MISMATCH, "unknown plugin ID/version")
             })?;
         let key = (plugin_id.to_string(), plugin_version.to_string());
-        let mut format = if self.dynamic_plugins.contains_key(&key) {
+        let mut format = if self.oxp_plugins.contains_key(&key) {
+            PluginFormat::Oxp
+        } else if self.dynamic_plugins.contains_key(&key) {
             PluginFormat::Oxi
         } else {
             PluginFormat::Builtin
@@ -252,7 +257,7 @@ impl Engine {
             protocol_version: PROTOCOL_VERSION,
             plugin_id: descriptor.plugin_id.clone(),
             plugin_version: descriptor.plugin_version.clone(),
-            abi_major: (format != PluginFormat::Vst3).then_some(2),
+            abi_major: (format != PluginFormat::Vst3).then_some(ABI_MAJOR),
             format,
             kind: match descriptor.kind {
                 PluginKind::Instrument => "instrument",

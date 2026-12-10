@@ -1,9 +1,9 @@
 use super::*;
-use crate::{testutil::*, InstrumentConfig};
+use crate::testutil::*;
 use oxitone_graph::{ParameterEvent, PluginInstance};
 use std::collections::BTreeMap;
 
-pub(super) fn configured(given: &[(&str, f64)]) -> WavetableSynthInstance {
+pub(super) fn configured(given: &[(&str, f64)]) -> Box<dyn PluginInstance> {
     let mut values = BTreeMap::from([
         ("oscA.wavetable".into(), 0.),
         ("oscB.wavetable".into(), 0.),
@@ -13,9 +13,7 @@ pub(super) fn configured(given: &[(&str, f64)]) -> WavetableSynthInstance {
         ("amp.sustain".into(), 1.),
     ]);
     values.extend(given.iter().map(|(k, v)| ((*k).into(), *v)));
-    WavetableSynthPlugin
-        .create_configured(&host(), &InstrumentConfig::new(&values))
-        .unwrap()
+    create_v3(&WavetableSynthPlugin, &host(), &values, None, None, None).unwrap()
 }
 pub(super) fn notes() -> Vec<Block<'static>> {
     std::iter::once(Block {
@@ -49,7 +47,7 @@ fn a_b_and_sub_octaves_double_frequency_and_add_to_semitone_pitch() {
             if osc == "sub" {
                 settings.extend([("oscA.level", 0.), ("sub.level", 0.7)]);
             }
-            let (left, right) = run(&mut configured(&settings), &notes());
+            let (left, right) = run(configured(&settings).as_mut(), &notes());
             let expected = 440. * 2f64.powi(octave);
             let actual = frequency(&left);
             assert!(
@@ -60,7 +58,7 @@ fn a_b_and_sub_octaves_double_frequency_and_add_to_semitone_pitch() {
         }
     }
     let (pcm, _) = run(
-        &mut configured(&[("oscA.octave", -1.), ("oscA.pitch", 12.)]),
+        configured(&[("oscA.octave", -1.), ("oscA.pitch", 12.)]).as_mut(),
         &notes(),
     );
     assert!((frequency(&pcm) - 440.).abs() < 0.1);
@@ -75,7 +73,7 @@ fn sub_waveforms_are_distinct_centered_finite_and_reset_deterministically() {
             ("sub.level", 0.8),
             ("sub.wave", wave as f64),
         ]);
-        let (left, right) = run(&mut synth, &notes());
+        let (left, right) = run(synth.as_mut(), &notes());
         assert_eq!(left, right);
         assert!(left.iter().all(|v| v.is_finite()));
         assert!(rms(&left) > 0.05);
@@ -85,7 +83,7 @@ fn sub_waveforms_are_distinct_centered_finite_and_reset_deterministically() {
             assert!(rms(&delta) > 0.005, "wave {wave} duplicates another source");
         }
         synth.reset();
-        assert_eq!((left.clone(), right), run(&mut synth, &notes()));
+        assert_eq!((left.clone(), right), run(synth.as_mut(), &notes()));
         previous.push(left);
     }
 }
@@ -105,8 +103,8 @@ fn sub_is_independent_of_main_tuning_and_source_cycles_have_no_dc() {
         ("oscA.pitch", 24.),
     ]);
     assert_eq!(
-        run(&mut configured(&base), &notes()),
-        run(&mut configured(&transposed), &notes())
+        run(configured(&base).as_mut(), &notes()),
+        run(configured(&transposed).as_mut(), &notes())
     );
     for wave in 0..6 {
         let cycle = preview_sub_cycle(wave);
@@ -120,7 +118,7 @@ fn sub_is_independent_of_main_tuning_and_source_cycles_have_no_dc() {
         ("sub.level", 1.),
     ]);
     let (pcm, _) = run(
-        &mut high,
+        high.as_mut(),
         &[Block {
             notes: vec![note_on(0, 127, 1.)],
             params: vec![],
@@ -144,16 +142,16 @@ fn pitch_and_wave_events_apply_at_the_requested_frame_and_reject_bad_initial_val
         let mut baseline = configured(&settings);
         let mut edited = configured(&settings);
         let initial = &notes()[..2];
-        run(&mut baseline, initial);
-        run(&mut edited, initial);
+        run(baseline.as_mut(), initial);
+        run(edited.as_mut(), initial);
         let mut event = silence(1);
         event[0].params.push(ParameterEvent {
             frame_offset: 63,
             parameter_id: id,
             value,
         });
-        let (a, _) = run(&mut baseline, &silence(1));
-        let (b, _) = run(&mut edited, &event);
+        let (a, _) = run(baseline.as_mut(), &silence(1));
+        let (b, _) = run(edited.as_mut(), &event);
         assert_eq!(&a[..63], &b[..63]);
         assert_ne!(&a[64..], &b[64..], "{id}");
     }
@@ -164,8 +162,6 @@ fn pitch_and_wave_events_apply_at_the_requested_frame_and_reject_bad_initial_val
         ("sub.wave", 6.),
     ] {
         let values = BTreeMap::from([(id.into(), value)]);
-        assert!(WavetableSynthPlugin
-            .create_configured(&host(), &InstrumentConfig::new(&values))
-            .is_err());
+        assert!(create_v3(&WavetableSynthPlugin, &host(), &values, None, None, None).is_err());
     }
 }

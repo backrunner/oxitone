@@ -1,5 +1,7 @@
 export { Project } from "./project/project.js";
 export { PluginConfig, pluginConfig } from "./plugins/plugin-config.js";
+export { plugin, instrumentPlugin, effectPlugin } from "./plugins/plugin-ref.js";
+export type { OxitonePluginTypes, PluginCallOptions } from "./plugins/plugin-ref.js";
 export { PluginInstance, InstanceParameter } from "./plugins/plugin-instance.js";
 export { orderEffects } from "./channels/effect-order.js";
 export type { PluginUiManifest, PluginUiControl } from "@oxitone/protocol";

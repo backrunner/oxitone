@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { parameterSpecSchema } from "../authoring/parameter.js";
 
-/** Named prepared resource slot declared by an ABI v2 plugin. */
+/** Named prepared resource slot declared by an ABI v3 plugin. */
 export const pluginResourceSlotSchema = z.object({
   id: z.string().min(1),
   kind: z.enum(["samplePcm", "opaqueBytes"]),
@@ -9,22 +9,39 @@ export const pluginResourceSlotSchema = z.object({
 });
 export type PluginResourceSlot = z.infer<typeof pluginResourceSlotSchema>;
 
-/** Expected metadata supplied by a plugin's npm manifest (ABI v2). */
+/** Safe ASCII plugin identifier (no path separators or traversal sequences). */
+export const pluginIdSchema = z
+  .string()
+  .min(1)
+  .max(128)
+  .regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/, "pluginId must use ASCII alphanumerics, '.', '_', or '-'")
+  .refine((value) => !value.includes(".."), "pluginId cannot contain '..'");
+
+/** Expected metadata supplied by a plugin manifest (ABI v3 / OXP 1.0). */
 export const pluginManifestSchema = z.object({
-  pluginId: z.string().min(1),
+  pluginId: pluginIdSchema,
   pluginVersion: z.string().min(1),
-  abiMajor: z.literal(2),
+  abiMajor: z.literal(3),
   abiMinor: z.number().int().nonnegative(),
   minHostVersion: z.string().min(1),
   kind: z.enum(["instrument", "effect"]),
   inputLayout: z.enum(["none", "mono", "stereo"]),
   outputLayout: z.enum(["mono", "stereo"]),
-  parameters: z.array(parameterSpecSchema).max(256),
+  parameters: z.array(parameterSpecSchema).max(4096),
   sidechainInput: z.boolean(),
   reportsTail: z.boolean(),
   supportsState: z.boolean().optional(),
   supportsResources: z.boolean().optional(),
   configMigrate: z.boolean().optional(),
+  dynamicResources: z.boolean().optional(),
+  audioPassthrough: z.boolean().optional(),
+  audioTap: z.boolean().optional(),
+  uiOnlyParams: z.boolean().optional(),
+  transportAware: z.boolean().optional(),
+  midiInput: z.boolean().optional(),
+  midiOutput: z.boolean().optional(),
+  preferIsolation: z.boolean().optional(),
+  initialParamsInCreate: z.boolean().optional(),
   stateSchema: z.string().min(1).optional(),
   resources: z.array(pluginResourceSlotSchema).max(32).optional(),
   maxPolyphony: z.number().int().positive().max(65536).optional(),
@@ -59,8 +76,8 @@ export const pluginInfoSchema = z.object({
   protocolVersion: z.string(),
   pluginId: z.string(),
   pluginVersion: z.string(),
-  abiMajor: z.literal(2).nullable(),
-  format: z.enum(["builtin", "oxi", "vst3"]),
+  abiMajor: z.literal(3).nullable(),
+  format: z.enum(["builtin", "oxi", "oxp", "vst3"]),
   kind: z.enum(["instrument", "effect"]),
   parameters: z.array(parameterSpecSchema),
   stateSchema: z.string().nullable(),

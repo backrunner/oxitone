@@ -1,16 +1,20 @@
-//! Plugin ABI v2 as Rust traits (08-plugin-abi.md). Statically linked plugins
-//! implement [`Plugin`]; built-in instruments/effects and dynamically
-//! loaded `.dylib` plugins share this exact contract — there is no private
-//! built-in path. Dynamic loading uses the same semantics through the C ABI.
+//! Plugin ABI v3 as Rust traits (08-plugin-abi.md, 27-oxp-plugin-standard.md).
+//! Statically linked plugins, standalone `.oxp` packages, and dynamically loaded
+//! native libraries share this exact unified contract — there is no private
+//! built-in path.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use crate::descriptor::PluginDescriptor;
+use oxitone_core::wire::ResampleQuality;
+use oxitone_core::{Beat, OxitoneError};
 pub use oxitone_plugin::abi::{NoteEvent, NoteEventKind, ResetReason};
+pub use oxitone_plugin::TransportInfo;
 use oxitone_samples::PreparedSample;
 
-/// Host-prepared immutable resource leased to an ABI v2 plugin instance until after `dispose`.
+use crate::descriptor::PluginDescriptor;
+
+/// Host-prepared immutable resource leased to an ABI v3 plugin instance until after `dispose`.
 #[derive(Clone)]
 pub enum PreparedResource {
     SamplePcm(Arc<PreparedSample>),
@@ -26,6 +30,41 @@ pub type PluginResources = BTreeMap<String, PreparedResource>;
 pub struct HostContext {
     pub sample_rate: f64,
     pub max_block_size: u32,
+}
+
+/// Control-thread host callbacks available during ABI v3 instance creation.
+pub trait HostCallbacks {
+    fn resolve_sample(&self, _sample_id: &str) -> Option<Arc<PreparedSample>> {
+        None
+    }
+    fn beat_to_frame(&self, _beat: Beat) -> Option<u64> {
+        None
+    }
+    fn bpm_at_frame(&self, _frame: u64) -> Option<f64> {
+        None
+    }
+    fn tempo_range(&self) -> Option<(f64, f64)> {
+        None
+    }
+}
+
+/// Control-thread creation context carrying all ABI v3 configuration inputs.
+pub struct CreateContext<'a> {
+    pub host: &'a HostContext,
+    pub resample_quality: ResampleQuality,
+    pub parameters: &'a BTreeMap<String, f64>,
+    pub state: Option<&'a serde_json::Value>,
+    pub resources: &'a PluginResources,
+    pub callbacks: Option<&'a dyn HostCallbacks>,
+}
+
+/// Control-thread configuration validation context (used by `oxitone-graph::validate`).
+pub struct ConfigValidationContext<'a> {
+    pub path: &'a str,
+    pub parameters: &'a BTreeMap<String, f64>,
+    pub state: Option<&'a serde_json::Value>,
+    pub resources: Option<&'a BTreeMap<String, String>>,
+    pub sample_frames: &'a dyn Fn(&str) -> Option<u64>,
 }
 
 /// Sample-accurate parameter change inside one block. `value` is the physical
@@ -45,10 +84,7 @@ pub struct ParameterEvent<'a> {
 /// least `frames` samples per bus; bus counts match the descriptor's
 /// `input_layout`/`output_layout`. All buffers are preallocated and owned by
 /// the host: the plugin must not retain the slices beyond the `process` call
-/// and must not write outside them. `note_events` and `parameter_events` are
-/// sorted by `frame_offset` (stable for equal offsets). `sidechain` carries
-/// the detector input for effects declaring `sidechain_input`; it never
-/// enters the bus audio sum.
+/// and must not write outside them.
 pub struct ProcessContext<'a> {
     pub frames: usize,
     pub sample_rate: f64,
@@ -57,20 +93,20 @@ pub struct ProcessContext<'a> {
     pub note_events: &'a [NoteEvent],
     pub parameter_events: &'a [ParameterEvent<'a>],
     pub sidechain: Option<&'a [&'a [f32]]>,
+    pub transport: Option<TransportInfo>,
 }
 
-/// A statically registered plugin factory. Implementations must be cheap to
-/// query: `descriptor` borrows immutable metadata from the factory.
+/// A registered plugin factory (built-in, standalone `.oxp`, C ABI v3, or VST3).
 pub trait Plugin: Send + Sync {
     fn midi_input(&self) -> bool {
-        false
+        self.descriptor().capabilities.midi_input
     }
     fn midi_output(&self) -> bool {
-        false
+        self.descriptor().capabilities.midi_output
     }
     /// Static metadata; identical across calls and instances.
     fn descriptor(&self) -> &PluginDescriptor;
-    /// Physical routable input buses. C ABI v1 exposes no auxiliary bus routing.
+    /// Physical routable input buses.
     fn input_bus_count(&self) -> usize {
         1
     }
@@ -83,36 +119,37 @@ pub trait Plugin: Send + Sync {
         false
     }
 
-    /// Control-only factory specialization before graph validation. Native adapters may negotiate
-    /// configuration-dependent capabilities. The returned factory keeps the exact plugin identity.
+    /// Control-only factory specialization before graph validation.
     fn configured_factory(
         &self,
         _host: &HostContext,
-        _parameters: &std::collections::BTreeMap<String, f64>,
+        _parameters: &BTreeMap<String, f64>,
         _state: Option<&serde_json::Value>,
-    ) -> Result<Option<std::sync::Arc<dyn Plugin>>, oxitone_core::OxitoneError> {
+    ) -> Result<Option<Arc<dyn Plugin>>, OxitoneError> {
         Ok(None)
     }
 
-    /// Create an instance. Runs on the control thread; may allocate.
+    /// Control-thread configuration validation called by `oxitone-graph::validate`.
+    fn validate_config(&self, _ctx: &ConfigValidationContext<'_>) -> Result<(), OxitoneError> {
+        Ok(())
+    }
+
+    /// Create an unconfigured instance. Runs on the control thread; may allocate.
     fn create(&self, host: &HostContext) -> Box<dyn PluginInstance>;
 
-    fn try_create(
-        &self,
-        host: &HostContext,
-    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+    fn try_create(&self, host: &HostContext) -> Result<Box<dyn PluginInstance>, OxitoneError> {
         Ok(self.create(host))
     }
 
-    /// Control-only structured configuration for native Rust adapters and ABI v2 plugins.
+    /// Control-only structured configuration for native Rust adapters and ABI v3 plugins.
     fn try_create_configured(
         &self,
         host: &HostContext,
-        _parameters: &std::collections::BTreeMap<String, f64>,
+        _parameters: &BTreeMap<String, f64>,
         state: Option<&serde_json::Value>,
-    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+    ) -> Result<Box<dyn PluginInstance>, OxitoneError> {
         if state.is_some() {
-            return Err(oxitone_core::OxitoneError::new(
+            return Err(OxitoneError::new(
                 "PluginConfigInvalid",
                 "plugin does not accept structured configuration",
             ));
@@ -120,21 +157,29 @@ pub trait Plugin: Send + Sync {
         self.try_create(host)
     }
 
-    /// Control-only creation with both structured/opaque state and prepared host resources (ABI v2).
+    /// Control-only creation with both state and prepared host resources.
     fn try_create_with_resources(
         &self,
         host: &HostContext,
-        parameters: &std::collections::BTreeMap<String, f64>,
+        parameters: &BTreeMap<String, f64>,
         state: Option<&serde_json::Value>,
         resources: &PluginResources,
-    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+    ) -> Result<Box<dyn PluginInstance>, OxitoneError> {
         if !resources.is_empty() {
-            return Err(oxitone_core::OxitoneError::new(
+            return Err(OxitoneError::new(
                 "PluginCapabilityUnsupported",
                 "plugin does not accept host-prepared resources",
             ));
         }
         self.try_create_configured(host, parameters, state)
+    }
+
+    /// Unified ABI v3 control-thread instance creation (state + resources + initial params + callbacks).
+    fn try_create_v3(
+        &self,
+        ctx: &CreateContext<'_>,
+    ) -> Result<Box<dyn PluginInstance>, OxitoneError> {
+        self.try_create_with_resources(ctx.host, ctx.parameters, ctx.state, ctx.resources)
     }
 }
 
@@ -142,12 +187,12 @@ pub trait Plugin: Send + Sync {
 ///
 /// Threading contract (01-architecture.md §Plugin model, 08-plugin-abi.md):
 /// `prepare` and destruction run on the control thread; `process`, `reset`,
-/// `tail_frames`, and `latency_frames` must be realtime-safe.
+/// `tail_frames`, `latency_frames`, and `sync_lookahead_frames` must be realtime-safe.
 pub trait PluginInstance: Send {
-    /// Control-only capture activation before prepare. C ABI 1 has no MIDI output.
-    fn configure_midi_output(&mut self, enabled: bool) -> Result<(), oxitone_core::OxitoneError> {
+    /// Control-only capture activation before prepare.
+    fn configure_midi_output(&mut self, enabled: bool) -> Result<(), OxitoneError> {
         if enabled {
-            Err(oxitone_core::OxitoneError::new(
+            Err(OxitoneError::new(
                 "PluginCapabilityUnsupported",
                 "no MIDI output",
             ))
@@ -160,8 +205,8 @@ pub trait PluginInstance: Send {
         &mut self,
         _events: &[crate::midi::MidiEvent],
         _payload: &[u8],
-    ) -> Result<(), oxitone_core::OxitoneError> {
-        Err(oxitone_core::OxitoneError::new(
+    ) -> Result<(), OxitoneError> {
+        Err(OxitoneError::new(
             "PluginCapabilityUnsupported",
             "no MIDI input",
         ))
@@ -171,11 +216,11 @@ pub trait PluginInstance: Send {
         (&[], &[])
     }
     /// Control-only activation of explicit auxiliary inputs before prepare.
-    fn configure_input_buses(&mut self, buses: &[usize]) -> Result<(), oxitone_core::OxitoneError> {
+    fn configure_input_buses(&mut self, buses: &[usize]) -> Result<(), OxitoneError> {
         if buses.is_empty() {
             Ok(())
         } else {
-            Err(oxitone_core::OxitoneError::new(
+            Err(OxitoneError::new(
                 "PluginCapabilityUnsupported",
                 "plugin has no routable auxiliary inputs",
             ))
@@ -185,30 +230,26 @@ pub trait PluginInstance: Send {
     fn input_bus_mut(&mut self, _index: usize) -> Option<[&mut [f32]; 2]> {
         None
     }
-    /// Control-only: configured parameters already reached the processor during prepare.
-    /// Such adapters must not receive a duplicate authoring seed on their first audio block.
+    /// Control-only: configured parameters already reached the processor during create/prepare.
     fn initial_parameters_applied(&self) -> bool {
         false
     }
-    /// Control-only capability discovery after prepare. C ABI v1 exposes no native editor.
-    fn native_control(&self) -> Option<std::sync::Arc<dyn crate::control::NativeControl>> {
+    /// Control-only capability discovery after prepare.
+    fn native_control(&self) -> Option<Arc<dyn crate::control::NativeControl>> {
         None
     }
     /// Control-only auxiliary output activation, before prepare. Main bus 0 stays active.
-    fn configure_output_buses(
-        &mut self,
-        buses: &[usize],
-    ) -> Result<(), oxitone_core::OxitoneError> {
+    fn configure_output_buses(&mut self, buses: &[usize]) -> Result<(), OxitoneError> {
         if buses.is_empty() {
             Ok(())
         } else {
-            Err(oxitone_core::OxitoneError::new(
+            Err(OxitoneError::new(
                 "PluginCapabilityUnsupported",
                 "plugin has no auxiliary output buses",
             ))
         }
     }
-    /// Borrow the last processed auxiliary stereo bus. RT-safe; lifetime ends before the next mutable call.
+    /// Borrow the last processed auxiliary stereo bus. RT-safe.
     fn output_bus(&self, _index: usize) -> Option<[&[f32]; 2]> {
         None
     }
@@ -217,62 +258,44 @@ pub trait PluginInstance: Send {
         false
     }
 
-    /// Background/offline only; may wait for an isolated process. Never called by process_block.
+    /// Background/offline only; may wait for an isolated process.
     fn process_isolated(
         &mut self,
         ctx: &mut ProcessContext<'_>,
         _position: &crate::execution::ProcessPosition,
-    ) -> Result<(), oxitone_core::OxitoneError> {
+    ) -> Result<(), OxitoneError> {
         self.process(ctx);
         Ok(())
     }
 
-    /// (Re)configure for a new sample rate / maximum block size. Control
-    /// thread only; may allocate. All latency changes happen here — changing
-    /// `latency_frames` during `process` is a fault. Always called before the
-    /// first `process` and after any host configuration change.
+    /// (Re)configure for a new sample rate / maximum block size. Control thread only.
     fn prepare(&mut self, sample_rate: f64, max_block_size: u32);
 
-    fn try_prepare(
-        &mut self,
-        sample_rate: f64,
-        max_block_size: u32,
-    ) -> Result<(), oxitone_core::OxitoneError> {
+    fn try_prepare(&mut self, sample_rate: f64, max_block_size: u32) -> Result<(), OxitoneError> {
         self.prepare(sample_rate, max_block_size);
         Ok(())
     }
 
-    /// Render one block. Runs on the audio thread and is hard realtime:
-    /// **no allocation, no locks, no blocking I/O, no logging, no clocks, no
-    /// N-API or JS calls**. Only preallocated state may be touched; pointers
-    /// from the context must not be retained. Output buses must be fully
-    /// written for `frames` samples every call (silence included).
+    /// Render one block. Hard realtime: no allocation, locks, I/O, logging, clocks, or JS.
     fn process(&mut self, ctx: &mut ProcessContext<'_>);
 
-    /// Clear voices and delay lines on seek/loop. Realtime-safe: reuse only
-    /// preallocated state, with no allocation, deallocation, locks, or I/O.
+    /// Clear voices and delay lines on seek/loop. Realtime-safe.
     fn reset(&mut self);
 
-    /// Realtime-safe reset carrying an explicit [`ResetReason`] (ABI v2).
+    /// Realtime-safe reset carrying an explicit [`ResetReason`].
     fn reset_with_reason(&mut self, _reason: ResetReason) {
         self.reset();
     }
 
-    /// Remaining tail length in frames; used by offline render and graph
-    /// swap. Only meaningful when the descriptor sets `reports_tail`;
-    /// otherwise the instance is treated as silent immediately after reset.
+    /// Remaining tail length in frames; only meaningful when `reports_tail` is true.
     fn tail_frames(&self) -> u64;
 
-    /// Processing latency in frames (lookahead, oversampling, …). Feeds the
-    /// host's plugin delay compensation; may only change inside `prepare`.
+    /// Processing latency in frames; feeds host PDC; may only change inside `prepare`.
     fn latency_frames(&self) -> u64;
 
-    /// Optional per-block transport beat window `(block_start_beat, block_end_beat, rate_beats)`
-    /// provided by the host when beat-synced LFO rate is active. RT-safe.
-    fn set_transport_beat(&mut self, _beats: Option<(f64, f64, f64)>) {}
-
-    /// Audio-domain lookahead frames compensating internal delay before LFO gain application.
-    fn lfo_lookahead_frames(&self) -> u64 {
+    /// Audio-domain lookahead frames compensating internal delay before beat-locked modulation.
+    /// RT-safe; mirrors ABI v3 `sync_lookahead_frames`.
+    fn sync_lookahead_frames(&self) -> u64 {
         0
     }
 }

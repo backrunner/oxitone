@@ -10,15 +10,16 @@ import {
   dispose,
   exportMidi,
   getPluginDiagnostics,
+  getPluginInfo,
   inspectSample,
-  registerPlugin,
+  registerOxp,
   renderWav,
 } from "oxitone";
 import { dropStarts } from "../score/form.js";
 import { MASTER_LOUDNESS_LUFS } from "../mix/master-chain.js";
 import createProject, { dubstep } from "../song.js";
 import { outputRoot } from "../paths.js";
-import { drumRegistration } from "../plugin.js";
+import { collectSnapshotPluginIds, horizonOxpRegistrations } from "../plugin.js";
 import type { Section } from "../shared.js";
 import { inspectSections } from "./verify.js";
 import { midiSnapshot } from "./midi-export.js";
@@ -29,12 +30,19 @@ const hashFile = (path: string): string => createHash("sha256").update(readFileS
 await mkdir(outputRoot, { recursive: true });
 const reports = [];
 for (const [song, create] of [[dubstep, createProject]] as const) {
-  const engine = createEngine({ allowPlugins: "any" });
+  const engine = createEngine({ allowPlugins: "any", loadBuiltins: false });
   try {
     const project = create(),
       snapshot = project.snapshot();
-    const registrations = project.registeredPlugins.length ? project.registeredPlugins : [drumRegistration()];
-    const plugin = registrations.map((registration) => registerPlugin(engine, registration))[0]!;
+    const registrations = project.registeredOxpPlugins.length
+      ? project.registeredOxpPlugins
+      : horizonOxpRegistrations();
+    const oxpPlugins = registrations.map((registration) => registerOxp(engine, registration));
+    for (const id of collectSnapshotPluginIds(snapshot)) {
+      const info = getPluginInfo(engine, id, "1.0.0");
+      assert.equal(info.format, "oxp", `${id} must execute as standalone .oxp`);
+    }
+    const plugin = oxpPlugins.find((p) => p.pluginId === "example.drums") ?? oxpPlugins[0]!;
     compile(engine, snapshot);
     const started = performance.now();
     const result = renderWav(engine, snapshot, {
@@ -103,6 +111,7 @@ for (const [song, create] of [[dubstep, createProject]] as const) {
       "Snare sustain is buried in the drop mix",
     );
     const diagnostics = getPluginDiagnostics(engine);
+    assert.equal(diagnostics.length, oxpPlugins.length, "Every OXP plugin must report diagnostics");
     assert(
       diagnostics.every((d) => d.faults === 0),
       "Native plugin fault",
@@ -117,6 +126,7 @@ for (const [song, create] of [[dubstep, createProject]] as const) {
       realtimeMultiple: expectedSeconds / renderSeconds,
       tracks: snapshot.tracks.length,
       notes: snapshot.patterns.reduce((sum, pattern) => sum + pattern.notes.length, 0),
+      loadBuiltins: false,
       sectionLevels,
       phraseLevels,
       tail,
@@ -124,10 +134,11 @@ for (const [song, create] of [[dubstep, createProject]] as const) {
       impacts,
       midi,
       plugin,
+      oxpPlugins,
       diagnostics,
     });
     console.log(
-      `${song.title}: ${file.durationSeconds.toFixed(2)} s, ${file.integratedLufs.toFixed(2)} LUFS, ${file.truePeakDbfs.toFixed(2)} dBTP`,
+      `${song.title}: ${file.durationSeconds.toFixed(2)} s, ${file.integratedLufs.toFixed(2)} LUFS, ${file.truePeakDbfs.toFixed(2)} dBTP (${oxpPlugins.length} standalone .oxp plugins, loadBuiltins=false)`,
     );
   } finally {
     dispose(engine);
@@ -139,8 +150,9 @@ await writeFile(
     {
       sampleRate: 48000,
       blockSize: 128,
+      loadBuiltins: false,
       instruments:
-        "Oxitone wavetable, additive & noise synthesis / Circuit drum synthesis, public-domain EDM drum one-shots, CC0 crash and hand percussion / CC BY 4.0 Yamaha C3 piano (close and hall microphones) & CC0 orchestral soundpacks",
+        "Standalone OXP 1.0 plugins (Oxitone wavetable, additive, noise, multisampler, drumkit, effects & Circuit drums), public-domain EDM drum one-shots, CC0 crash and hand percussion / CC BY 4.0 Yamaha C3 piano (close and hall microphones) & CC0 orchestral soundpacks",
       songs: reports,
     },
     null,

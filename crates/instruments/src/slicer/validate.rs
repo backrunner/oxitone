@@ -1,7 +1,4 @@
-//! Slicer slice-table validation extracted from `state.rs` to keep module
-//! boundaries concise (`04-api-contracts.md` §InstrumentRef.state).
-
-use std::collections::HashSet;
+//! Slicer slice-table configuration validation owned by `oxitone.slicer`.
 
 use oxitone_core::error::{codes, OxitoneError};
 use oxitone_core::Beat;
@@ -125,11 +122,10 @@ fn check_explicit_slices(
 }
 
 /// Validate Slicer slice-table state (`04-api-contracts.md` §InstrumentRef.state).
-pub(super) fn check_slicer_state(
+pub(crate) fn check_slicer_state(
     path: &str,
     state: &Value,
-    sample_ids: &HashSet<&str>,
-    sample_frames: impl Fn(&str) -> Option<u64>,
+    sample_frames: &dyn Fn(&str) -> Option<u64>,
 ) -> Result<(), OxitoneError> {
     let object = state
         .as_object()
@@ -138,12 +134,12 @@ pub(super) fn check_slicer_state(
         .get("sampleId")
         .and_then(Value::as_str)
         .ok_or_else(|| invalid(path, "slicer state needs a sampleId string"))?;
-    if !sample_ids.contains(sample_id) {
-        return Err(invalid(
+    let frames = sample_frames(sample_id).ok_or_else(|| {
+        invalid(
             &format!("{path}.sampleId"),
             format!("reference to unknown sample {sample_id:?}"),
-        ));
-    }
+        )
+    })?;
     match object.get("playMode").and_then(Value::as_str) {
         Some("oneshot" | "gate") => {}
         _ => {
@@ -180,7 +176,7 @@ pub(super) fn check_slicer_state(
         .get("slices")
         .ok_or_else(|| invalid(&slices_path, "slicer state needs slices"))?;
     if let Some(list) = slices.as_array() {
-        return check_explicit_slices(&slices_path, list, sample_frames(sample_id));
+        return check_explicit_slices(&slices_path, list, Some(frames));
     }
     let source = slices
         .as_object()

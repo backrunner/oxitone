@@ -1,25 +1,34 @@
-//! Control-thread dynamic loading and owned C ABI v2 instances.
+//! Control-thread dynamic loading and owned C ABI v3 instances.
+
+mod callbacks;
+mod config;
+mod create;
 mod instance;
 mod validate;
 
-use oxitone_core::wire::RegisteredPlugin;
-#[cfg(not(target_family = "wasm"))]
-use oxitone_core::wire::{AllowPlugins, RegisterPluginOptions};
-#[cfg(not(target_family = "wasm"))]
-pub type NativeLibrary = libloading::Library;
-/// Wasm supports static entries only; a dynamic-library owner cannot be constructed.
-#[cfg(target_family = "wasm")]
-pub enum NativeLibrary {}
-use oxitone_core::{codes, OxitoneError};
-use oxitone_graph::abi_c::{OxiPluginEntryV2, OxiStateViewV2};
-use oxitone_graph::{HostContext, Plugin, PluginDescriptor, PluginInstance, PluginResources};
-use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::ffi::CString;
 use std::fs::File;
 use std::io::Read;
 use std::path::Path;
 use std::sync::{atomic::AtomicU64, Arc};
+
+#[cfg(not(target_family = "wasm"))]
+use oxitone_core::wire::{AllowPlugins, RegisterPluginOptions};
+use oxitone_core::wire::{RegisteredPlugin, ResampleQuality};
+use oxitone_core::{codes, OxitoneError};
+use oxitone_graph::abi_c::{OxiPluginEntryV3, OxiStateViewV3};
+use oxitone_graph::{
+    ConfigValidationContext, CreateContext, HostContext, Plugin, PluginDescriptor, PluginInstance,
+    PluginResources,
+};
+use sha2::{Digest, Sha256};
+
+#[cfg(not(target_family = "wasm"))]
+pub type NativeLibrary = libloading::Library;
+/// Wasm supports static entries only; a dynamic-library owner cannot be constructed.
+#[cfg(target_family = "wasm")]
+pub enum NativeLibrary {}
 
 const MAX_MIGRATED_CONFIG_BYTES: usize = 1024 * 1024;
 
@@ -30,7 +39,7 @@ pub struct CPlugin {
 
 pub(super) struct LoadedPlugin {
     descriptor: PluginDescriptor,
-    entry: OxiPluginEntryV2,
+    entry: OxiPluginEntryV3,
     faults: AtomicU64,
     // Every instance retains this owner until after dispose has run.
     _library: Option<NativeLibrary>,
@@ -81,10 +90,10 @@ fn verify_signature(path: &Path) -> Result<(), OxitoneError> {
     ))
 }
 
-/// Load explicitly trusted native code (ABI v2). All I/O and validation run here.
+/// Load explicitly trusted native code (ABI v3). All I/O and validation run here.
 ///
 /// # Safety
-/// The library and its dependencies must obey the C ABI v2, including valid
+/// The library and its dependencies must obey the C ABI v3, including valid
 /// pointers, exclusive instance access, realtime-safe process/reset and no
 /// unwinding across C calls. Loading arbitrary native code cannot be sandboxed.
 #[cfg(not(target_family = "wasm"))]
@@ -111,20 +120,20 @@ pub unsafe fn load_plugin(
         .map_err(|e| OxitoneError::new(codes::ASSET_UNAVAILABLE, e.to_string()))?;
     let entry = unsafe {
         let symbol = library
-            .get::<unsafe extern "C" fn() -> *const OxiPluginEntryV2>(b"oxitone_plugin_entry_v2\0")
+            .get::<unsafe extern "C" fn() -> *const OxiPluginEntryV3>(b"oxitone_plugin_entry_v3\0")
             .map_err(|e| OxitoneError::new(codes::PLUGIN_ABI_MISMATCH, e.to_string()))?;
         symbol()
     };
     unsafe { from_entry(entry, &options.manifest, sha256, Some(library)) }
 }
 
-/// Adapt a statically linked C ABI v2 entry with the same validation as dlopen.
+/// Adapt a statically linked C ABI v3 entry with the same validation as dlopen.
 ///
 /// # Safety
-/// Entry and its function pointers must obey the ABI v2 and remain valid for
+/// Entry and its function pointers must obey ABI v3 and remain valid for
 /// every resulting instance. `library` must retain any dynamically loaded code.
 pub unsafe fn from_entry(
-    entry: *const OxiPluginEntryV2,
+    entry: *const OxiPluginEntryV3,
     manifest: &oxitone_core::wire::PluginManifest,
     sha256: String,
     library: Option<NativeLibrary>,
@@ -160,17 +169,16 @@ impl CPlugin {
                 "plugin does not support configuration state",
             ));
         }
-        let bytes = serde_json::to_vec(state)
-            .map_err(|e| OxitoneError::new("PluginConfigInvalid", e.to_string()))?;
-        let schema_cstr = self
-            .shared
-            .descriptor
-            .state_schema
-            .as_ref()
-            .map(|s| CString::new(s.as_str()))
-            .transpose()
-            .map_err(|_| OxitoneError::new("PluginConfigInvalid", "state schema contains NUL"))?;
-        instance::run_validate_config(&self.shared, &bytes, schema_cstr.as_ref())
+        let empty = BTreeMap::new();
+        let no_frames = |_: &str| None;
+        let ctx = ConfigValidationContext {
+            path: "$.state",
+            parameters: &empty,
+            state: Some(state),
+            resources: None,
+            sample_frames: &no_frames,
+        };
+        config::run_validate_config(&self.shared, &ctx)
     }
 
     /// Control-thread bounded configuration migration from an older plugin version.
@@ -197,7 +205,7 @@ impl CPlugin {
             .map(|s| CString::new(s.as_str()))
             .transpose()
             .map_err(|_| OxitoneError::new("PluginConfigInvalid", "state schema contains NUL"))?;
-        let view = OxiStateViewV2 {
+        let view = OxiStateViewV3 {
             bytes: if bytes.is_empty() {
                 std::ptr::null()
             } else {
@@ -238,43 +246,77 @@ impl Plugin for CPlugin {
     fn descriptor(&self) -> &PluginDescriptor {
         &self.shared.descriptor
     }
+
+    fn validate_config(&self, ctx: &ConfigValidationContext<'_>) -> Result<(), OxitoneError> {
+        if ctx.state.is_some() && !self.shared.descriptor.capabilities.supports_state {
+            return Err(OxitoneError::with_path(
+                "PluginConfigInvalid",
+                "plugin does not support configuration state",
+                ctx.path,
+            ));
+        }
+        config::run_validate_config(&self.shared, ctx)
+    }
+
     fn create(&self, host: &HostContext) -> Box<dyn PluginInstance> {
         self.try_create(host)
             .expect("use try_create to handle native plugin allocation failures")
     }
+
     fn try_create(&self, host: &HostContext) -> Result<Box<dyn PluginInstance>, OxitoneError> {
-        Ok(Box::new(instance::CInstance::new_configured(
-            self.shared.clone(),
+        let empty = BTreeMap::new();
+        let resources = PluginResources::new();
+        self.try_create_v3(&CreateContext {
             host,
-            None,
-            &PluginResources::new(),
-        )?))
+            resample_quality: ResampleQuality::Sinc256,
+            parameters: &empty,
+            state: None,
+            resources: &resources,
+            callbacks: None,
+        })
     }
+
     fn try_create_configured(
         &self,
         host: &HostContext,
-        _parameters: &BTreeMap<String, f64>,
+        parameters: &BTreeMap<String, f64>,
         state: Option<&serde_json::Value>,
     ) -> Result<Box<dyn PluginInstance>, OxitoneError> {
-        Ok(Box::new(instance::CInstance::new_configured(
-            self.shared.clone(),
+        let resources = PluginResources::new();
+        self.try_create_v3(&CreateContext {
             host,
+            resample_quality: ResampleQuality::Sinc256,
+            parameters,
             state,
-            &PluginResources::new(),
-        )?))
+            resources: &resources,
+            callbacks: None,
+        })
     }
+
     fn try_create_with_resources(
         &self,
         host: &HostContext,
-        _parameters: &BTreeMap<String, f64>,
+        parameters: &BTreeMap<String, f64>,
         state: Option<&serde_json::Value>,
         resources: &PluginResources,
     ) -> Result<Box<dyn PluginInstance>, OxitoneError> {
-        Ok(Box::new(instance::CInstance::new_configured(
-            self.shared.clone(),
+        self.try_create_v3(&CreateContext {
             host,
+            resample_quality: ResampleQuality::Sinc256,
+            parameters,
             state,
             resources,
+            callbacks: None,
+        })
+    }
+
+    fn try_create_v3(
+        &self,
+        ctx: &CreateContext<'_>,
+    ) -> Result<Box<dyn PluginInstance>, OxitoneError> {
+        Ok(Box::new(instance::CInstance::new_v3(
+            self.shared.clone(),
+            ctx,
         )?))
     }
 }

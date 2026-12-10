@@ -1,5 +1,5 @@
 //! Static plugin metadata (01-architecture.md §Plugin model, 08-plugin-abi.md
-//! §ABI v2). A descriptor is the single source of truth for a plugin's ID,
+//! §ABI v3). A descriptor is the single source of truth for a plugin's ID,
 //! version, channel layout, parameter specs, resource slots, capabilities,
 //! and optional structured/opaque state schema.
 
@@ -7,11 +7,14 @@ use std::borrow::Cow;
 use std::sync::OnceLock;
 
 use oxitone_core::error::{codes, OxitoneError};
-use oxitone_core::wire::{ParameterMapping, ParameterSmoothing, ParameterSpec, ParameterUnit};
+use oxitone_core::wire::{
+    ParameterMapping, ParameterSmoothing, ParameterSpec, ParameterUnit, PluginManifest,
+    PluginResourceSlotSpec,
+};
+pub use oxitone_plugin::abi::{OXI_MAX_PARAMS, OXI_MAX_STATIC_RESOURCES};
 pub use oxitone_plugin::{ChannelLayout, PluginKind, ResourceKind};
 
-/// Capability flags advertised by the descriptor (08-plugin-abi.md
-/// `capabilities`). Extend with new fields; never repurpose existing ones.
+/// Capability flags advertised by the descriptor (ABI v3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct PluginCapabilities {
     /// Accepts a sidechain detector input (e.g. Compressor).
@@ -19,12 +22,80 @@ pub struct PluginCapabilities {
     /// Reports a meaningful tail via `tail_frames`; plugins without this flag
     /// are silent immediately after reset/switch.
     pub reports_tail: bool,
-    /// Accepts structured or opaque configuration state bytes at create/prepare.
+    /// Accepts structured or opaque configuration state bytes at create/validate.
     pub supports_state: bool,
     /// Declares named host-prepared resource slots (sample PCM or opaque bytes).
     pub supports_resources: bool,
     /// Exposes a control-thread `migrate_config` upgrade hook.
     pub config_migrate: bool,
+    /// Accepts dynamically keyed resource bindings (up to 256, e.g. sample banks).
+    pub dynamic_resources: bool,
+    /// Passes audio through unmodified with zero latency (e.g. analyzers/visualizers).
+    pub audio_passthrough: bool,
+    /// Requests a lock-free host `AudioTap` on the insert slot.
+    pub audio_tap: bool,
+    /// Parameter updates affect UI presentation only and do not rebuild audio graphs.
+    pub ui_only_params: bool,
+    /// Consumes per-block `TransportInfo` (BPM / beat window / tempo sync) in `process`.
+    pub transport_aware: bool,
+    /// Accepts MIDI input events.
+    pub midi_input: bool,
+    /// Emits MIDI output events.
+    pub midi_output: bool,
+    /// Advises the host to prefer isolated out-of-process execution when supported.
+    pub prefer_isolation: bool,
+    /// Applies initial parameters passed inside `CreateContext` / `OxiHostContextV3`.
+    pub initial_params_in_create: bool,
+}
+
+impl PluginCapabilities {
+    pub fn to_bits(self) -> u32 {
+        use oxitone_plugin::abi::*;
+        let mut bits = 0u32;
+        if self.sidechain_input {
+            bits |= OXI_SIDECHAIN;
+        }
+        if self.reports_tail {
+            bits |= OXI_REPORTS_TAIL;
+        }
+        if self.supports_state {
+            bits |= OXI_SUPPORTS_STATE;
+        }
+        if self.supports_resources || self.dynamic_resources {
+            bits |= OXI_SUPPORTS_RESOURCES;
+        }
+        if self.config_migrate {
+            bits |= OXI_CONFIG_MIGRATE;
+        }
+        if self.dynamic_resources {
+            bits |= OXI_DYNAMIC_RESOURCES;
+        }
+        if self.audio_passthrough {
+            bits |= OXI_AUDIO_PASSTHROUGH;
+        }
+        if self.audio_tap {
+            bits |= OXI_AUDIO_TAP;
+        }
+        if self.ui_only_params {
+            bits |= OXI_UI_ONLY_PARAMS;
+        }
+        if self.transport_aware {
+            bits |= OXI_TRANSPORT_AWARE;
+        }
+        if self.midi_input {
+            bits |= OXI_MIDI_IN;
+        }
+        if self.midi_output {
+            bits |= OXI_MIDI_OUT;
+        }
+        if self.prefer_isolation {
+            bits |= OXI_PREFER_ISOLATION;
+        }
+        if self.initial_params_in_create {
+            bits |= OXI_INITIAL_PARAMS_IN_CREATE;
+        }
+        bits
+    }
 }
 
 /// Named host-prepared resource slot declared by a plugin descriptor.
@@ -53,11 +124,6 @@ impl StateSchemaId {
     }
 }
 
-/// Built-in Slicer plugin ID.
-pub const SLICER_PLUGIN_ID: &str = "oxitone.slicer";
-/// State schema of the built-in Slicer slice table (04-api-contracts.md).
-pub const SLICER_STATE_SCHEMA_ID: StateSchemaId = StateSchemaId::new("oxitone.slicer.slices@1");
-
 /// Immutable metadata owned by a plugin factory and borrowed by the registry.
 #[derive(Debug, Clone)]
 pub struct PluginDescriptor {
@@ -69,7 +135,7 @@ pub struct PluginDescriptor {
     pub output_layout: ChannelLayout,
     pub parameters: Vec<ParameterSpec>,
     pub capabilities: PluginCapabilities,
-    /// Optional declared host-prepared resource slots (ABI v2).
+    /// Optional declared host-prepared resource slots (ABI v3).
     pub resources: Vec<ResourceSlotDescriptor>,
     /// Declared when the plugin accepts `InstrumentRef.state` / `EffectRef.state`.
     pub state_schema: Option<StateSchemaId>,
@@ -101,8 +167,13 @@ impl PluginDescriptor {
         if self.kind == PluginKind::Effect && self.max_polyphony.is_some() {
             return Err(manifest_err("max_polyphony only applies to instruments"));
         }
-        if self.resources.len() > 32 {
-            return Err(manifest_err("at most 32 resource slots are supported"));
+        if self.parameters.len() > OXI_MAX_PARAMS {
+            return Err(manifest_err("parameter count exceeds ABI v3 budget"));
+        }
+        if self.resources.len() > OXI_MAX_STATIC_RESOURCES {
+            return Err(manifest_err(
+                "at most 32 static resource slots are supported",
+            ));
         }
         for (idx, slot) in self.resources.iter().enumerate() {
             if slot.id.is_empty() {
@@ -121,10 +192,71 @@ impl PluginDescriptor {
         validate_parameter_specs(&self.parameters)?;
         Ok(())
     }
+
+    /// Build a canonical ABI v3 [`PluginManifest`] matching this descriptor.
+    pub fn to_manifest(&self, min_host_version: &str) -> PluginManifest {
+        let caps = self.capabilities;
+        let opt = |b: bool| b.then_some(true);
+        let layout_str = |l| match l {
+            ChannelLayout::None => "none",
+            ChannelLayout::Mono => "mono",
+            ChannelLayout::Stereo => "stereo",
+        };
+        let mut parameters = self.parameters.clone();
+        for p in &mut parameters {
+            p.automation = Some(p.automation.unwrap_or(false));
+        }
+        let resources = (!self.resources.is_empty()).then(|| {
+            self.resources
+                .iter()
+                .map(|r| PluginResourceSlotSpec {
+                    id: r.id.clone(),
+                    kind: match r.kind {
+                        ResourceKind::SamplePcm => "samplePcm".into(),
+                        ResourceKind::OpaqueBytes => "opaqueBytes".into(),
+                    },
+                    required: r.required,
+                })
+                .collect()
+        });
+        PluginManifest {
+            plugin_id: self.plugin_id.clone(),
+            plugin_version: self.plugin_version.clone(),
+            abi_major: oxitone_plugin::abi::ABI_MAJOR,
+            abi_minor: oxitone_plugin::abi::ABI_MINOR,
+            min_host_version: min_host_version.to_owned(),
+            kind: match self.kind {
+                PluginKind::Instrument => "instrument".into(),
+                PluginKind::Effect => "effect".into(),
+            },
+            input_layout: layout_str(self.input_layout).into(),
+            output_layout: layout_str(self.output_layout).into(),
+            parameters,
+            sidechain_input: caps.sidechain_input,
+            reports_tail: caps.reports_tail,
+            supports_state: opt(caps.supports_state || self.state_schema.is_some()),
+            supports_resources: opt(caps.supports_resources
+                || caps.dynamic_resources
+                || !self.resources.is_empty()),
+            config_migrate: opt(caps.config_migrate),
+            dynamic_resources: opt(caps.dynamic_resources),
+            audio_passthrough: opt(caps.audio_passthrough),
+            audio_tap: opt(caps.audio_tap),
+            ui_only_params: opt(caps.ui_only_params),
+            transport_aware: opt(caps.transport_aware),
+            midi_input: opt(caps.midi_input),
+            midi_output: opt(caps.midi_output),
+            prefer_isolation: opt(caps.prefer_isolation),
+            initial_params_in_create: opt(caps.initial_params_in_create),
+            state_schema: self.state_schema.as_ref().map(|s| s.as_str().to_owned()),
+            resources,
+            max_polyphony: self.max_polyphony,
+        }
+    }
 }
 
 /// Initialize a static plugin descriptor through a non-generic function
-/// pointer so built-in plugins share one `OnceLock::initialize` instantiation.
+/// pointer so plugins share one `OnceLock::initialize` instantiation.
 #[inline(never)]
 pub fn cached_descriptor(
     slot: &'static OnceLock<PluginDescriptor>,

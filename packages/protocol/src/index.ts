@@ -172,6 +172,7 @@ export type { BeatDurationQuery } from "./authoring/timing.js";
 export { Pcg32, PCG32_MULTIPLIER, PCG32_INCREMENT, hash64, hash64Input } from "./base/pcg32.js";
 export type { Hash64Part } from "./base/pcg32.js";
 export {
+  pluginIdSchema,
   pluginManifestSchema,
   registerPluginOptionsSchema,
   registeredPluginSchema,
@@ -185,6 +186,7 @@ export type {
   PluginInfo,
 } from "./plugins/plugin.js";
 export { pluginInfoSchema } from "./plugins/plugin.js";
+export * from "./plugins/oxp.js";
 export { presetSchema } from "./authoring/preset.js";
 export { previewFrameSchema, previewResponseSchema, PREVIEW_MAX_FRAME_BYTES } from "./engine/preview.js";
 export type { PreviewFrame, PreviewSnapshotFrame, PreviewResponse } from "./engine/preview.js";

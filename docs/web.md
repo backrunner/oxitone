@@ -9,7 +9,7 @@ decoders, sample edits, automation, effects, sends, sidechains, mixer and WAV/MI
 | Project, Pattern, tracks, notes, mixer, automation builders     | Existing classes re-exported by `@oxitone/web`                           |
 | Compile, process planar stereo PCM, transport, parameter events | `WasmEngine`                                                             |
 | Sampler, multisampler/piano, slicer                             | Upload source bytes with `importSample`, then compile                    |
-| Built-in synths/effects and example drums                       | Same Rust implementations; drums use the static C ABI adapter            |
+| Built-in synths/effects and example drums                       | Same Rust implementations; drums use the static Plugin ABI v3 adapter    |
 | WAV and MIDI                                                    | In-memory bytes from `renderWav` / `exportMidi`                          |
 | Browser playback                                                | `WebAudioSession`, Worker + SharedArrayBuffer + AudioWorklet             |
 | Code updates                                                    | `session.update(project)`; the example server watches its TS song source |
@@ -194,5 +194,6 @@ ABI limits: 16 MiB JSON, 64 MiB per asset upload, 256 MiB PCM per in-memory WAV 
 `process`; the convenience WAV API is bounded. The current melodic dubstep song registers 127 samples across the two piano parts, guitar, strings and two drum kits (about 416 MiB of decoded PCM at 48 kHz), and uses 920 MB of the 1 GiB Wasm memory after compilation, so its sampled key ranges cannot grow much further. Browser verification uses desktop Chromium.
 Wasm traps/OOM poison the instance and require recreation; they are distinct from
 recoverable validation errors. Mobile, Safari/Firefox, background-tab scheduling,
-multi-hour playback and device-loopback latency remain unverified. No Wasm plugin
-dynamic linker or browser GPUI port is included.
+multi-hour playback and device-loopback latency remain unverified. OXP 1.0 defines
+the `wasm32-oxp` packaging target for cross-architecture distribution (see [OXP 1.0](oxp.md)),
+while a dynamic Wasm plugin linker and browser GPUI port remain outside the current build.

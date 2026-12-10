@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 oxitone-core = { version = "0.1.0", path = "../core" }
 oxitone-plugin = { version = "0.1.0", path = "../plugin" }
+oxitone-oxp = { version = "0.1.0", path = "../oxp" }
 oxitone-graph = { version = "0.1.0", path = "../graph" }
 oxitone-transport = { version = "0.1.0", path = "../transport" }
 oxitone-render = { version = "0.1.0", path = "../render" }

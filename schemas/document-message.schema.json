@@ -848,9 +848,21 @@
                     "type": "string",
                     "enum": [
                       "builtin",
+                      "oxp-project",
+                      "oxp-global",
                       "package",
                       "project",
                       "vst3"
+                    ]
+                  },
+                  "oxpPath": {
+                    "type": "string"
+                  },
+                  "oxpFormat": {
+                    "type": "string",
+                    "enum": [
+                      "solid",
+                      "bundle"
                     ]
                   },
                   "packageName": {
@@ -889,7 +901,7 @@
                     "type": "string"
                   },
                   "parameters": {
-                    "maxItems": 256,
+                    "maxItems": 4096,
                     "type": "array",
                     "items": {
                       "type": "object",

@@ -47,6 +47,8 @@ pub struct CatalogEntry {
     pub(crate) validation: String,
     pub(crate) diagnostic: Option<String>,
     pub(crate) library_path: Option<String>,
+    pub(crate) oxp_path: Option<String>,
+    pub(crate) oxp_format: Option<String>,
     pub(crate) sha256: Option<String>,
     pub(crate) parameters: Vec<oxitone_core::wire::ParameterSpec>,
     pub(crate) vst3: Option<crate::vst3::model::Catalog>,
@@ -89,11 +91,13 @@ impl CatalogEntry {
         };
         category_match
             && format!(
-                "{} {} {} {}",
+                "{} {} {} {} {} {}",
                 self.display_name,
                 self.vendor,
                 self.plugin_id,
-                self.package_name.as_deref().unwrap_or("")
+                self.source,
+                self.package_name.as_deref().unwrap_or(""),
+                self.oxp_path.as_deref().unwrap_or(""),
             )
             .to_lowercase()
             .contains(&query.to_lowercase())

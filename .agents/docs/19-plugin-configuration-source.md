@@ -73,9 +73,8 @@ review 展示源文件前后全文、每条链的效果器数量、使用范围�
 测试通过真实 cc 编译的 fixture.gain 动态库及仅 JS 的 npm rack：review/cancel/confirm、
 两个相同插件只改一个、其他 Channel/Bus 保持、原工厂调用次数保留、参数越界拒绝、保存
 新进程重开和 npm JS/动态库 hash 不变。没有打开音频设备。
-`external-configuration.test.ts` 另以真实双参数 C fixture 验证带点号的 ID、plugin mix/host Mix
+`external-configuration.test.ts` 另以真实双参数 C ABI v3 fixture 验证带点号的 ID、plugin mix/host Mix
 分离、原子修改、非法值/过期 revision/错误实例拒绝、撤销重做，以及保存重开后的离线 WAV
-逐字节一致；测试不会打开系统音频设备。
+逐字节一致；`oxp-daw-sync.test.ts` 验证项目内固实 `.oxp` 与全局目录包 `*.oxp/` 通过 `oxitone.json` 实现无路径污染的 `DAW <=> Code` 往返、声明式 UI 自动提取与 `oxitone oxp typegen`；测试不会打开系统音频设备。
 
-这是现行 ABI 1 的初始配置回写，不声称外部资源/state、参数连续试听、typed event targets、
-插件安装/替换/升级、并行 rack 和 opaque DSP 拆散已完成。
+外部 OXP/C 插件现已统一运行在 Plugin ABI v3（含资源/状态/transport 能力与 `@oxitone/core` `plugin()` 类型增强），详见 [27-oxp-plugin-standard.md](27-oxp-plugin-standard.md)。

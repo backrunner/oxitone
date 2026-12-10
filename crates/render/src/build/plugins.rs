@@ -113,11 +113,13 @@ pub(super) fn create_insert(
     let latency = instance.latency_frames() as usize;
     let mut dry_delay = oxitone_mixer::DelayLine::new(latency, max_block as usize);
     dry_delay.set_delay(latency);
-    let passthrough = oxitone_mixer::is_visualizer_plugin(&effect.plugin_id);
+    let passthrough = descriptor.capabilities.audio_passthrough;
+    let audio_tap = descriptor.capabilities.audio_tap;
     Ok(InsertNode {
         plugin_id: effect.plugin_id.clone(),
         instance_id: effect.instance_id.clone(),
         passthrough,
+        audio_tap,
         tap: None,
         dry_delay,
         delayed_l: vec![0.0; max_block as usize],
@@ -130,6 +132,7 @@ pub(super) fn create_insert(
         bypass: effect.bypass.unwrap_or(false),
         beat_params: beats,
         staged: oxitone_mixer::parameter_queue::ParameterQueue::new(&descriptor.parameters),
+        transport: None,
         first_block: true,
     })
 }

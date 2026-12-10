@@ -1,24 +1,13 @@
-//! Control-thread drumkit pad-map validation shared with the native instrument.
-use oxitone_core::{codes, OxitoneError};
-use serde::Deserialize;
-use serde_json::Value;
+//! Control-thread multisample mapping validation owned by `oxitone.multisampler`.
 use std::collections::BTreeMap;
 
-pub const PLUGIN_ID: &str = "oxitone.drumkit";
-pub const SCHEMA_ID: crate::descriptor::StateSchemaId =
-    crate::descriptor::StateSchemaId::new("oxitone.drumkit.pads@1");
+use oxitone_core::{codes, OxitoneError};
+use oxitone_graph::StateSchemaId;
+use serde::Deserialize;
+use serde_json::Value;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Role {
-    Kick,
-    Snare,
-    Hat,
-    Tom,
-    Cymbal,
-    #[default]
-    Perc,
-}
+pub const PLUGIN_ID: &str = "oxitone.multisampler";
+pub const SCHEMA_ID: StateSchemaId = StateSchemaId::new("oxitone.multisampler.regions@1");
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -34,20 +23,15 @@ pub struct Region {
     pub root_key: u8,
     pub key_range: [u8; 2],
     pub velocity_range: [u8; 2],
-    #[serde(default)]
-    pub role: Role,
     #[serde(default = "unity")]
     pub gain: f64,
+    /// Fine tuning of the recording in cents, as SFZ `tune`: positive raises its pitch.
     #[serde(default)]
-    pub pan: f64,
-    #[serde(default)]
-    pub tune_semitones: f64,
-    #[serde(default)]
-    pub choke_group: u8,
+    pub tune_cents: f64,
 }
 
 fn unity() -> f64 {
-    1.0
+    1.
 }
 
 pub fn parse(
@@ -72,24 +56,21 @@ pub fn parse(
             || loud > 127
             || !r.gain.is_finite()
             || !(0.0..=4.0).contains(&r.gain)
-            || !r.pan.is_finite()
-            || !(-1.0..=1.0).contains(&r.pan)
-            || !r.tune_semitones.is_finite()
-            || !(-24.0..=24.0).contains(&r.tune_semitones)
-            || r.choke_group > 16
+            || !r.tune_cents.is_finite()
+            || !(-100.0..=100.0).contains(&r.tune_cents)
             || r.resource.is_empty()
             || r.resource.len() > 128
             || !resources.is_some_and(|res| res.contains_key(&r.resource))
         {
             return Err(invalid(format!(
-                "invalid drumkit region {index} or missing resource"
+                "invalid multisampler region {index} or missing resource"
             )));
         }
         for key in lo..=hi {
             for velocity in soft..=loud {
                 let cell = &mut lookup[key as usize * 128 + velocity as usize];
                 if *cell != u16::MAX {
-                    return Err(invalid(format!("overlapping drumkit region {index}")));
+                    return Err(invalid(format!("overlapping multisampler region {index}")));
                 }
                 *cell = index as u16;
             }
@@ -99,5 +80,5 @@ pub fn parse(
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/drumkit.rs"]
-mod tests;
+#[path = "../tests/unit/multisampler_state.rs"]
+mod state_tests;

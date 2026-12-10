@@ -61,7 +61,7 @@ export async function lintSourceCandidate(
   before: string,
   candidate: string,
 ): Promise<string> {
-  if (candidate === before) return candidate;
+  if (candidate === before || !/\.(?:ts|mts)$/.test(fileName)) return candidate;
   const eslint = await eslintFor(projectRoot);
   if (!eslint) return candidate;
   const original = await lint(eslint, fileName, before);

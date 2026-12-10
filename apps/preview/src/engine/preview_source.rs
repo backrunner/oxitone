@@ -1,7 +1,10 @@
 //! Control-thread source fingerprint and validation for UI-only refreshes.
 use oxitone_core::{
     error::codes,
-    wire::{AllowPlugins, EffectRef, ParameterScope, ProjectSnapshot, RegisterPluginOptions},
+    wire::{
+        AllowPlugins, EffectRef, ParameterScope, ProjectSnapshot, RegisterOxpOptions,
+        RegisterPluginOptions,
+    },
     OxitoneError,
 };
 use oxitone_graph::PluginRegistry;
@@ -12,8 +15,10 @@ pub fn audio_key(
     snapshot: &ProjectSnapshot,
     base: &str,
     plugins: &[RegisterPluginOptions],
+    oxp_plugins: &[RegisterOxpOptions],
     vst3_plugins: &[Value],
     policy: Option<AllowPlugins>,
+    load_builtins: Option<bool>,
 ) -> Result<[u8; 32], OxitoneError> {
     use sha2::{Digest, Sha256};
     let registrations: Vec<_> = plugins
@@ -24,8 +29,10 @@ pub fn audio_key(
         "snapshot": snapshot,
         "base": base,
         "plugins": registrations,
+        "oxpPlugins": oxp_plugins,
         "vst3Plugins": vst3_plugins,
         "policy": policy,
+        "loadBuiltins": load_builtins,
     });
     source["snapshot"]["revision"] = json!("0");
     if let Some(channels) = source["snapshot"]["channels"].as_array_mut() {
@@ -99,7 +106,11 @@ fn validate_visualizer_effect(
     path: &str,
     effect: &EffectRef,
 ) -> Result<(), OxitoneError> {
-    if !oxitone_mixer::is_visualizer_plugin(&effect.plugin_id) {
+    let is_ui_only = oxitone_mixer::is_visualizer_plugin(&effect.plugin_id)
+        || registry
+            .lookup_descriptor(&effect.plugin_id, &effect.plugin_version)
+            .is_some_and(|d| d.capabilities.ui_only_params);
+    if !is_ui_only {
         return Ok(());
     }
     let descriptor = registry

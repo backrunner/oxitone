@@ -8,7 +8,6 @@ use oxitone_graph::abi::PluginInstance;
 
 use super::SamplerPlugin;
 use crate::testutil::*;
-use crate::InstrumentConfig;
 
 fn sine_sample(freq: f64, frames: usize) -> Arc<oxitone_samples::PreparedSample> {
     let channel: Vec<f32> = (0..frames)
@@ -30,17 +29,16 @@ fn configured(
     let plugin = SamplerPlugin;
     let mut resources = BTreeMap::new();
     resources.insert("sample".to_string(), "s1".to_string());
-    let config = InstrumentConfig {
-        parameters: params,
-        resources: Some(&resources),
-        state: None,
-    };
     let samples = samples_with("s1", sample);
-    let mut instance = Box::new(
-        plugin
-            .create_configured(&host(), &config, &samples)
-            .expect("valid config"),
-    );
+    let mut instance = create_v3(
+        &plugin,
+        &host(),
+        params,
+        Some(&resources),
+        None,
+        Some(&samples),
+    )
+    .expect("valid config");
     instance.prepare(48_000.0, 128);
     instance
 }
@@ -75,35 +73,37 @@ fn missing_sample_is_asset_unavailable_unknown_param_rejected() {
     let params = BTreeMap::new();
     let mut resources = BTreeMap::new();
     resources.insert("sample".to_string(), "ghost".to_string());
-    let config = InstrumentConfig {
-        parameters: &params,
-        resources: Some(&resources),
-        state: None,
-    };
     let empty = MapSamples(BTreeMap::new());
-    let err = plugin
-        .create_configured(&host(), &config, &empty)
-        .err()
-        .unwrap();
+    let err = create_v3(
+        &plugin,
+        &host(),
+        &params,
+        Some(&resources),
+        None,
+        Some(&empty),
+    )
+    .err()
+    .unwrap();
     assert_eq!(err.code, oxitone_core::codes::ASSET_UNAVAILABLE);
 
-    let err = plugin
-        .create_configured(&host(), &InstrumentConfig::new(&params), &empty)
+    let err = create_v3(&plugin, &host(), &params, None, None, Some(&empty))
         .err()
         .unwrap();
     assert_eq!(err.code, oxitone_core::codes::INVALID_PROJECT);
 
     let mut bad = BTreeMap::new();
     bad.insert("rootKey".to_string(), 200.0);
-    let config = InstrumentConfig {
-        parameters: &bad,
-        resources: Some(&resources),
-        state: None,
-    };
-    let err = plugin
-        .create_configured(&host(), &config, &empty)
-        .err()
-        .unwrap();
+    let present = samples_with("ghost", sine_sample(440.0, 128));
+    let err = create_v3(
+        &plugin,
+        &host(),
+        &bad,
+        Some(&resources),
+        None,
+        Some(&present),
+    )
+    .err()
+    .unwrap();
     assert_eq!(err.code, oxitone_core::codes::INVALID_PROJECT);
 }
 

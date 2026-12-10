@@ -27,6 +27,7 @@ fn process(
             note_events: &[],
             parameter_events: if i == 0 { &events } else { &[] },
             sidechain: None,
+            transport: None,
         });
     }
     (left, right)

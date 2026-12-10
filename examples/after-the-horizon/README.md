@@ -17,7 +17,7 @@ pnpm build:wasm
 pnpm example:horizon:wasm
 ```
 
-Preparation saves a hash-pinned copy of the Circuit plugin in the song's output directory, and prepares eight soundpacks: the two microphone pairs of the piano under CC BY 4.0, five under CC0 and the EDM drum kit under the Unlicense. The score limits the registered key range for each instrument, and the registered dynamics for the piano. Tests use local fixtures. The render commands write files offline.
+Preparation builds and hash-pins all 26 standalone `.oxp` plugins used by the song (the Circuit drum synth with its bundled declarative UI plus every first-party `oxitone.*` instrument and effect) into `target/examples/after-the-horizon/plugins/` and `oxp-manifest.json`, and prepares eight soundpacks: the two microphone pairs of the piano under CC BY 4.0, five under CC0 and the EDM drum kit under the Unlicense. Both `render` and `stems` execute on a pure-`.oxp` decoupled engine (`loadBuiltins: false`), verifying `format === "oxp"` on every plugin and zero faults. The score limits the registered key range for each instrument, and the registered dynamics for the piano. Tests use local fixtures. The render commands write files offline.
 
 The full master, MIDI, snapshot, credits and section report are in `target/examples/after-the-horizon/`. `intro-stems/` isolates the opening piano, pulse and kit. `drop-stems/`, `drop-ii-stems/` and `final-stems/` contain the first eight bars of Drop I, of the bass phrase and of the final chorus. `break-stems/` starts two bars before the break so the sustained voices enter the excerpt with the score. Each `report.json` maps filenames to buses. The Wasm comparison is in `target/examples/wasm/report.json`.
 

@@ -20,6 +20,10 @@
     "./soundpacks": {
       "types": "./dist/soundpacks.d.ts",
       "import": "./dist/soundpacks.js"
+    },
+    "./oxp": {
+      "types": "./dist/oxp.d.ts",
+      "import": "./dist/oxp.js"
     }
   },
   "files": [
@@ -40,6 +44,7 @@
     "@oxitone/core": "workspace:*",
     "@oxitone/mcp": "workspace:*",
     "@oxitone/native": "workspace:*",
+    "@oxitone/oxp": "workspace:*",
     "@oxitone/protocol": "workspace:*",
     "@oxitone/samples": "workspace:*",
     "@oxitone/soundpacks": "workspace:*",

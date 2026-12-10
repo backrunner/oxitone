@@ -27,7 +27,7 @@ the effect's position in its chain. Mix is supported on Channel, bus and Master 
 
 **Inspect** lists all parameters, source/default provenance and automation markers.
 **Specs** expands IDs, ranges, mapping and smoothing. **Assets** and **Info** show
-resources, structured state, descriptor and the verified dylib path/hash.
+resources, structured state, descriptor and the verified library or `.oxp` package path/format/hash.
 **Copy JSON** copies the source reference. Values are source configuration, not
 effective automation or smoothing readback. ADSR drawings are source schematics
 with an illustrative sustain hold, not a measured live envelope.
@@ -65,7 +65,10 @@ window's internal window manager; only the host title bar has native traffic lig
 
 ## Register a custom native layout
 
-Built-ins and dynamic libraries use the same public API, separate from DSP registration:
+Built-ins, standalone `.oxp` packages, and raw dynamic libraries use the same declarative layout schema.
+An `.oxp` package can bundle `ui/panel.json` directly (`oxitone oxp pack --ui ui/panel.json`), which
+Preview and DAW load automatically whenever that `.oxp` is resolved; explicit `project.registerPluginUi()`
+overrides any bundled layout for the same plugin ID/version:
 
 ```ts
 import type { PluginUiManifest } from "oxitone";
@@ -150,7 +153,9 @@ This implementation renders declarative layouts directly in native GPUI. Arbitra
 AppKit/Metal views from a UI companion dylib, bitmap assets, custom shaders and
 effective/live parameter telemetry are separate future extensions. VST3 plugins use
 the isolated host and their vendor editor; these built-in graph controls do not
-infer third-party DSP algorithms. The audio ABI v1 has no UI entry point.
+infer third-party DSP algorithms. Plugin ABI v3 keeps audio DSP decoupled from native
+view toolkits; declarative panels ship as `ui/panel.json` inside `.oxp` packages or
+via `project.registerPluginUi`.
 
 [The protocol and lifecycle specification](../.agents/docs/11-plugin-ui.md) tracks
 those extensions. Run `node scripts/smoke/smoke-preview-panels.mjs` after building the

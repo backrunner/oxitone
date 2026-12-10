@@ -1,7 +1,10 @@
 //! 8-voice × 64-partial additive synthesis at 48 kHz / stereo / 128 frames.
 use criterion::{black_box, criterion_group, criterion_main, Criterion};
-use oxitone_graph::{HostContext, NoteEvent, NoteEventKind, PluginInstance, ProcessContext};
-use oxitone_instruments::{additive::AdditiveSynthPlugin, InstrumentConfig};
+use oxitone_core::wire::ResampleQuality;
+use oxitone_graph::{
+    CreateContext, HostContext, NoteEvent, NoteEventKind, Plugin, PluginResources, ProcessContext,
+};
+use oxitone_instruments::additive::AdditiveSynthPlugin;
 use std::collections::BTreeMap;
 
 fn benchmark(c: &mut Criterion) {
@@ -20,8 +23,16 @@ fn benchmark(c: &mut Criterion) {
         ("amp.attack".into(), 0.005),
         ("amp.sustain".into(), 0.8),
     ]);
+    let resources = PluginResources::new();
     let mut synth = AdditiveSynthPlugin
-        .create_configured(&host, &InstrumentConfig::new(&values))
+        .try_create_v3(&CreateContext {
+            host: &host,
+            resample_quality: ResampleQuality::Sinc256,
+            parameters: &values,
+            state: None,
+            resources: &resources,
+            callbacks: None,
+        })
         .unwrap();
     let events: Vec<_> = (0..8)
         .map(|i| NoteEvent {
@@ -56,6 +67,7 @@ fn benchmark(c: &mut Criterion) {
                         note_events: if trigger { &events } else { &[] },
                         parameter_events: &[],
                         sidechain: None,
+                        transport: None,
                     });
                     black_box((&left, &right));
                     block += 1;

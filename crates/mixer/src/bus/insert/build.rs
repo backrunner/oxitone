@@ -88,11 +88,13 @@ pub(in crate::bus) fn build(
         let mut mix = OnePoleSmoother::new(host.sample_rate, 20.);
         mix.snap(effect.mix.unwrap_or(1.) as f32);
         let slot_latency = instance.latency_frames();
-        let passthrough = crate::is_visualizer_plugin(&effect.plugin_id);
+        let passthrough = descriptor.capabilities.audio_passthrough;
+        let audio_tap = descriptor.capabilities.audio_tap;
         slots.push(InsertSlot {
             plugin_id: effect.plugin_id.clone(),
             instance_id: effect.instance_id.clone(),
             passthrough,
+            audio_tap,
             tap: None,
             inputs: inputs
                 .into_iter()
@@ -112,6 +114,7 @@ pub(in crate::bus) fn build(
             param_ids,
             specs: std::sync::Arc::new(descriptor.parameters.clone()),
             pending,
+            transport: None,
         });
         latency += slot_latency;
     }

@@ -55,7 +55,7 @@ fn closed_hat_chokes_open_hat_and_reset_preserves_parameters() {
 
 #[test]
 fn parameter_events_tune_the_rendered_drum_bodies_in_hz() {
-    use oxitone_plugin::{abi::OxiParameterEventV2, NoteEvent};
+    use oxitone_plugin::{abi::OxiParameterEventV3, NoteEvent};
     for (pad, index, hz) in [(36, 2, 48.0), (36, 2, 72.0), (38, 5, 185.0), (38, 5, 295.0)] {
         let mut kit = machine();
         let mut left = [0.0; 4096];
@@ -74,17 +74,18 @@ fn parameter_events_tune_the_rendered_drum_bodies_in_hz() {
                 event_token: 0,
             }],
             parameters: &[
-                OxiParameterEventV2 {
+                OxiParameterEventV3 {
                     frame_offset: 0,
                     parameter_index: index,
                     value: hz,
                 },
-                OxiParameterEventV2 {
+                OxiParameterEventV3 {
                     frame_offset: 0,
                     parameter_index: 3,
                     value: 0.0,
                 },
             ],
+            transport: None,
         })
         .unwrap();
         // Find the strongest resolved low-frequency mode in the actual output.

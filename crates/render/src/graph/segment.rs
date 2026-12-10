@@ -33,11 +33,6 @@ impl RenderGraph {
 
         for channel in &mut self.channels {
             channel.stage_initial();
-            if let Some(sync) = &channel.slicer_tempo {
-                channel
-                    .instrument_staged
-                    .set(sync.parameter_index, sync.factor(bpm));
-            }
         }
 
         // Host parameter events due at or before this block's start
@@ -63,24 +58,36 @@ impl RenderGraph {
                 (signed_frame as f64 / self.sample_rate) * (self.plan.tempo.bpm_at_frame(0) / 60.0)
             }
         };
+        let base_transport = oxitone_graph::TransportInfo {
+            block_start_frame: cur,
+            block_start_beat: self.plan.tempo.frame_to_beat_f64(cur),
+            block_end_beat: self.plan.tempo.frame_to_beat_f64(end),
+            bpm,
+            is_playing: true,
+            tempo_is_constant: self.plan.tempo.is_constant(),
+            seeked: self.seeked_nonzero,
+            loop_active: self.transport.loop_region.is_some(),
+            beat_lock: false,
+            sync_rate_beats: 0.0,
+        };
         for channel in &mut self.channels {
+            channel.transport = Some(base_transport);
             for insert in &mut channel.inserts {
                 insert.stage_tempo(bpm);
-                let lock = if use_beat_lock {
-                    insert.active_rate_beats().map(|rb| {
-                        let lookahead = insert.instance.lfo_lookahead_frames() as i64;
-                        (
-                            beat_at_signed(cur as i64 - lookahead),
-                            beat_at_signed(end as i64 - lookahead),
-                            rb,
-                        )
-                    })
-                } else {
-                    None
-                };
-                insert.instance.set_transport_beat(lock);
+                let mut transport = base_transport;
+                if use_beat_lock {
+                    if let Some(rb) = insert.active_rate_beats() {
+                        let lookahead = insert.instance.sync_lookahead_frames() as i64;
+                        transport.block_start_beat = beat_at_signed(cur as i64 - lookahead);
+                        transport.block_end_beat = beat_at_signed(end as i64 - lookahead);
+                        transport.beat_lock = true;
+                        transport.sync_rate_beats = rb;
+                    }
+                }
+                insert.transport = Some(transport);
             }
         }
+        self.mixer.set_transport(base_transport);
         for beat_param in &mut self.mixer_beat_params {
             if let Some((index, seconds)) = beat_param.state.poll(bpm) {
                 self.mixer.set_insert_parameter_at(
@@ -90,25 +97,24 @@ impl RenderGraph {
                     seconds,
                 );
             }
-            if beat_param.is_rate_beats {
-                let beats =
-                    if use_beat_lock && beat_param.state.active && beat_param.state.beats > 0.0 {
-                        let lookahead = self
-                            .mixer
-                            .insert_lfo_lookahead_frames(beat_param.bus_index, beat_param.insert)
-                            as i64;
-                        Some((
-                            beat_at_signed(cur as i64 - lookahead),
-                            beat_at_signed(end as i64 - lookahead),
-                            beat_param.state.beats,
-                        ))
-                    } else {
-                        None
-                    };
-                self.mixer.set_insert_transport_beat(
+            if beat_param.is_rate_beats
+                && use_beat_lock
+                && beat_param.state.active
+                && beat_param.state.beats > 0.0
+            {
+                let lookahead = self
+                    .mixer
+                    .insert_sync_lookahead_frames(beat_param.bus_index, beat_param.insert)
+                    as i64;
+                let mut transport = base_transport;
+                transport.block_start_beat = beat_at_signed(cur as i64 - lookahead);
+                transport.block_end_beat = beat_at_signed(end as i64 - lookahead);
+                transport.beat_lock = true;
+                transport.sync_rate_beats = beat_param.state.beats;
+                self.mixer.set_insert_transport(
                     beat_param.bus_index,
                     beat_param.insert,
-                    beats,
+                    Some(transport),
                 );
             }
         }
@@ -207,6 +213,7 @@ impl RenderGraph {
                     note_events: &[],
                     parameter_events: &[],
                     sidechain: None,
+                    transport: None,
                 };
                 limiter.process(&mut ctx);
             }

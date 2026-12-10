@@ -22,7 +22,7 @@ pub use taps::BusInsertTap;
 
 use oxitone_core::wire::EntityId;
 use oxitone_dsp::gain_pan::{LinearSmoother, OnePoleSmoother};
-use oxitone_graph::abi::PluginInstance;
+use oxitone_graph::abi::{PluginInstance, TransportInfo};
 
 use crate::meter::{BusMeter, TruePeakMeter};
 use crate::pdc::{DelayLine, PdcPlan};
@@ -48,6 +48,7 @@ pub(self) struct InsertSlot {
     pub(self) plugin_id: String,
     pub(self) instance_id: Option<String>,
     pub(self) passthrough: bool,
+    pub(self) audio_tap: bool,
     pub(self) tap: Option<std::sync::Arc<crate::tap::AudioTap>>,
     pub(self) instance: Box<dyn PluginInstance>,
     pub(self) sidechain: Option<route::SidechainInput>,
@@ -56,6 +57,7 @@ pub(self) struct InsertSlot {
     pub(self) param_ids: Vec<String>,
     pub(self) specs: std::sync::Arc<Vec<oxitone_core::wire::ParameterSpec>>,
     pub(self) pending: crate::parameter_queue::ParameterQueue,
+    pub(self) transport: Option<TransportInfo>,
     pub(self) mix: OnePoleSmoother,
     pub(self) bypass: bool,
     pub(self) dry_delay: DelayLine,

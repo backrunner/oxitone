@@ -1,4 +1,10 @@
-# 计划与实现核对（更新至 2026-12-07）
+# 计划与实现核对（更新至 2026-12-10）
+
+2026-12-10 Plugin ABI v3 与 OXP 1.0 独立插件标准一期全量落地：
+
+- **统一 Plugin ABI v3 & 52 个内置插件全面解耦**：升级 `include/oxitone_plugin.h`、`crates/plugin`、`crates/graph`、`crates/render`、`crates/example-drums`、`crates/wasm`、`crates/bench` 至 `oxitone_plugin_entry_v3`（`abiMajor: 3`，14 项能力位、4096 参数、动态资源 `OxiHostCallbacksV3`、`OxiTransportInfoV3`、`sync_lookahead_frames`、`initial_params` 与 `validate_config`），移除渲染编译器中对 `oxitone.slicer`/`oxitone.convolver`/visualizer ID 的硬编码特殊分支；新增 `crates/oxp-builtin` 支持以 `OXITONE_OXP_PLUGIN_ID=<id>` 将任意内置插件单独编译为 ABI v3 动态库；`EngineOptions.loadBuiltins: false` 完整验证零内置插件解耦宿主及与嵌入式引擎的逐字节 WAV 一致性。
+- **OXP 1.0 自定义二进制格式 (`OXP1`) + 同构目录包 + 双语言打包 SDK**：新增 Rust `crates/oxp`（`oxitone-oxp`）与 TypeScript `packages/oxp`（`@oxitone/oxp`、`oxitone/oxp`）及 CLI `oxitone oxp <pack|inspect|verify|list|install|typegen>`，支持一插件一 `.oxp`、固实 `OXP1` 二进制（`Store`+可选 4 KiB 页对齐 / `DeflateRaw`、O(1) Entry 0 manifest、Header/TOC CRC32、条目+全包 SHA-256）与解包目录 `*.oxp/` 双形态产出、10 种跨架构目标矩阵，并通过 TS↔Rust 跨语言二进制与 WAV 一致性测试。
+- **Node.js 式项目内 + 全局插件体系与 `DAW <=> Code` 双向同步**：`oxitone.json` 新增 `plugins` 段（`policy`、`resolveGlobal`、`directories`、`dependencies` 含 `scope: "auto"|"project"|"global"` 与 SHA-256 锁）；`ProjectDocument` 纳入 `oxitone.json` 原子编辑与 Undo/Redo/Save 历史，DAW 分配 `.oxp` 插件时保持 `song.ts` 纯声明式干净（不写入 `.dylib`/`.oxp` 路径或 inline manifest），自动加载包内声明式 `ui/panel.json`，并提供 `@oxitone/core` `plugin()` 类型增强与 `oxitone oxp typegen`（`.oxitone/plugins.d.ts`）。完整规范见 [27-oxp-plugin-standard.md](27-oxp-plugin-standard.md)。
 
 2026-12-07 完整能力收口增量：
 

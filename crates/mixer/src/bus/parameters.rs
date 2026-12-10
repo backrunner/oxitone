@@ -2,6 +2,7 @@
 
 use super::MixerEngine;
 use oxitone_core::wire::ParameterSpec;
+use oxitone_graph::TransportInfo;
 use std::sync::Arc;
 
 impl MixerEngine {
@@ -61,20 +62,26 @@ impl MixerEngine {
         self.buses[bus].inserts[insert].pending.set(index, value);
     }
 
-    pub fn set_insert_transport_beat(
+    pub fn set_transport(&mut self, transport: TransportInfo) {
+        for bus in &mut self.buses {
+            for slot in &mut bus.inserts {
+                slot.transport = Some(transport);
+            }
+        }
+    }
+
+    pub fn set_insert_transport(
         &mut self,
         bus: usize,
         insert: usize,
-        beats: Option<(f64, f64, f64)>,
+        transport: Option<TransportInfo>,
     ) {
-        self.buses[bus].inserts[insert]
-            .instance
-            .set_transport_beat(beats);
+        self.buses[bus].inserts[insert].transport = transport;
     }
 
-    pub fn insert_lfo_lookahead_frames(&self, bus: usize, insert: usize) -> u64 {
+    pub fn insert_sync_lookahead_frames(&self, bus: usize, insert: usize) -> u64 {
         self.buses[bus].inserts[insert]
             .instance
-            .lfo_lookahead_frames()
+            .sync_lookahead_frames()
     }
 }

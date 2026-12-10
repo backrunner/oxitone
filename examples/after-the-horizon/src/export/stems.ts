@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { createEngine, dispose, registerPlugin, renderWav } from "oxitone";
+import { createEngine, dispose, registerOxp, renderWav } from "oxitone";
 import createProject, { dubstep } from "../song.js";
-import { drumRegistration } from "../plugin.js";
+import { horizonOxpRegistrations } from "../plugin.js";
 import { outputRoot } from "../paths.js";
 import { inspectSections } from "./verify.js";
 import { MIX_BUS_DB } from "../mix/gain-staging.js";
@@ -46,11 +46,11 @@ const excerpts = [
   { directory: "final-stems", name: "Beyond · final chorus", start: 81, leadIn: 0, floors: dropFloors },
 ];
 
-const engine = createEngine({ allowPlugins: "any" });
+const engine = createEngine({ allowPlugins: "any", loadBuiltins: false });
 try {
   const project = createProject();
-  const registrations = project.registeredPlugins.length ? project.registeredPlugins : [drumRegistration()];
-  for (const registration of registrations) registerPlugin(engine, registration);
+  const registrations = project.registeredOxpPlugins.length ? project.registeredOxpPlugins : horizonOxpRegistrations();
+  for (const registration of registrations) registerOxp(engine, registration);
   const snapshot = project.snapshot();
   for (const excerpt of excerpts) {
     const path = join(outputRoot, excerpt.directory);

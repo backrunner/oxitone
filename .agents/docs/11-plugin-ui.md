@@ -4,8 +4,8 @@
 实例参数/host 参数与配置写回须经 Document Service，
 重排不得转移绑定，外部插件与内置插件采用同一事务体系。本文原 P0/P1 名称不等于新设计阶段完成。
 
-状态：P0 通用详情与 P1 声明式 GPUI 原生面板已实现；P2 独立 NSView companion 和 P3 effective 遥测仍为规划。
-本方案补充 `08-plugin-abi.md` 与 `09-preview-app.md`，不改变现有 audio ABI v1。
+状态：P0 通用详情、P1 声明式 GPUI 原生面板与 OXP 1.0 内置 `ui/panel.json` 自动加载已实现；P2 独立 NSView companion 和 P3 effective 遥测仍为规划。
+本方案补充 `08-plugin-abi.md`、`09-preview-app.md` 与 `27-oxp-plugin-standard.md`，不改变 audio ABI v3。
 
 ## 已交付的基础层（P0）
 
@@ -40,7 +40,7 @@ GPUI 是宿主窗口和声明式组件的渲染层，不把 GPUI/Rust trait 或 
 `Project.registerPluginUi(layout: PluginUiManifest): this` 为精确的 pluginId/pluginVersion 注册 GPUI 原生面板，
 支持内置与 dylib 插件；同一身份再次注册替换之前的布局。输入和 `registeredPluginUis` getter 均复制，
 不修改音乐 revision，不写入 ProjectSnapshot/便携工程/DSP manifest，不创建 DSP 实例。
-布局对象可随 npm 包导出，在工程入口显式注册。静态 TS/JSON import 自动 watch；external npm
+布局对象可随 npm 包导出，在工程入口显式注册；或直接随 `.oxp` 包内置于 `ui/panel.json`（`oxp.json` `ui.declarative`），由 Document Service 与 Preview 自动提取并合并入 `pluginUis`（用户代码显式 `registerPluginUi` 仍优先覆盖同 ID/版本面板）。静态 TS/JSON import 自动 watch；external npm
 包或运行期文件读取需要 `--watch-path`。UI schema 是 `schemas/plugin-ui.schema.json`。
 
 ```ts

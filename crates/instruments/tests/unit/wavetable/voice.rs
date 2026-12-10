@@ -4,15 +4,12 @@ use std::collections::BTreeMap;
 
 use oxitone_graph::abi::PluginInstance;
 
-use super::{WavetableSynthInstance, WavetableSynthPlugin};
+use super::{parameter_specs, WavetableSynthInstance};
 use crate::testutil::*;
-use crate::InstrumentConfig;
 
 fn configured(params: &BTreeMap<String, f64>) -> WavetableSynthInstance {
-    let config = InstrumentConfig::new(params);
-    let mut instance = WavetableSynthPlugin
-        .create_configured(&host(), &config)
-        .expect("valid config");
+    let values = crate::params::initial_values(parameter_specs(), params).expect("valid config");
+    let mut instance = WavetableSynthInstance::new(48_000.0, 128, values);
     instance.prepare(48_000.0, 128);
     instance
 }

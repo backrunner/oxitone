@@ -8,6 +8,7 @@ export const engineOptionsSchema = z.object({
   renderAheadBlocks: z.number().int().min(2).max(16).optional(),
   latencyMode: z.enum(["buffered", "direct"]).optional(),
   allowPlugins: z.enum(["signed-only", "any"]).optional(),
+  loadBuiltins: z.boolean().optional(),
   outputDeviceId: z.string().optional(),
   audioBackend: z.enum(["device", "simulated"]).optional(),
   deviceRatePolicy: z.enum(["adapt-device", "resample"]).optional(),

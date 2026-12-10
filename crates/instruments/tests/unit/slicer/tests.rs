@@ -9,7 +9,6 @@ use oxitone_graph::abi::PluginInstance;
 
 use super::{resolve_slices, SlicerPlugin, MAX_SLICES};
 use crate::testutil::*;
-use crate::InstrumentConfig;
 
 fn impulse_sample(positions: &[usize], frames: usize) -> Arc<oxitone_samples::PreparedSample> {
     let mut channel = vec![0.0f32; frames];
@@ -29,19 +28,18 @@ fn configured(
 ) -> Box<dyn PluginInstance> {
     let plugin = SlicerPlugin;
     let params = BTreeMap::new();
-    let config = InstrumentConfig {
-        parameters: &params,
-        resources: None,
-        state: Some(&state),
-    };
     let mut map = BTreeMap::new();
     map.insert("s1".to_string(), sample);
     let samples = MapSamples(map);
-    let mut instance = Box::new(
-        plugin
-            .create_configured(&host(), &config, &samples, None)
-            .expect("valid config"),
-    );
+    let mut instance = create_v3(
+        &plugin,
+        &host(),
+        &params,
+        None,
+        Some(&state),
+        Some(&samples),
+    )
+    .expect("valid config");
     instance.prepare(48_000.0, 128);
     instance
 }
@@ -50,10 +48,7 @@ fn configured(
 fn descriptor_validates_with_state_schema() {
     let descriptor = super::descriptor();
     descriptor.validate().expect("descriptor is valid");
-    assert_eq!(
-        descriptor.state_schema,
-        Some(oxitone_graph::SLICER_STATE_SCHEMA_ID)
-    );
+    assert_eq!(descriptor.state_schema, Some(crate::SLICER_STATE_SCHEMA_ID));
     assert_eq!(descriptor.plugin_id, crate::SLICER_PLUGIN_ID);
     assert_eq!(descriptor.max_polyphony, Some(MAX_SLICES as u32));
     let ids: Vec<&str> = super::parameter_specs()
@@ -78,17 +73,18 @@ fn explicit_marker_slices_resolve_to_frame_intervals() {
     });
     let plugin = SlicerPlugin;
     let params = BTreeMap::new();
-    let config = InstrumentConfig {
-        parameters: &params,
-        resources: None,
-        state: Some(&state),
-    };
     let mut map = BTreeMap::new();
     map.insert("s1".to_string(), sample.clone());
     let samples = MapSamples(map);
-    let instance = plugin
-        .create_configured(&host(), &config, &samples, None)
-        .expect("valid state");
+    let instance = create_v3(
+        &plugin,
+        &host(),
+        &params,
+        None,
+        Some(&state),
+        Some(&samples),
+    )
+    .expect("valid state");
     let _ = instance;
 
     // Golden check on the resolved table itself.
@@ -306,12 +302,14 @@ fn invalid_state_is_rejected() {
     map.insert("s1".to_string(), sample);
     let samples = MapSamples(map);
     let attempt = |state: serde_json::Value| {
-        let config = InstrumentConfig {
-            parameters: &params,
-            resources: None,
-            state: Some(&state),
-        };
-        plugin.create_configured(&host(), &config, &samples, None)
+        create_v3(
+            &plugin,
+            &host(),
+            &params,
+            None,
+            Some(&state),
+            Some(&samples),
+        )
     };
     for state in [
         serde_json::json!({ "slices": { "grid": 4 }, "playMode": "oneshot" }), // no sampleId

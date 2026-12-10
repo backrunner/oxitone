@@ -55,7 +55,7 @@ it("resolves oxitone.json from directory, manifest path, or nested entry while e
   expect(doc.view.status, doc.view.diagnostic?.message).toBe("ready");
   expect(doc.view.projectRoot).toBe(root);
   expect(doc.view.entry).toBe(join(root, "src/song.ts"));
-  expect(doc.view.files.map((file) => file.path)).toEqual([join(root, "src/song.ts")]);
+  expect(doc.view.files.map((file) => file.path)).toEqual([join(root, "src/song.ts"), join(root, "oxitone.json")]);
 
   await expect(
     doc.createFile(doc.view.revision, "src/export/forbidden.ts", "export const x = 1;\n"),

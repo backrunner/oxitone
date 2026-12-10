@@ -6,11 +6,9 @@ use oxitone_graph::abi::{ParameterEvent, PluginInstance};
 use super::*;
 use crate::testutil::*;
 
-fn configured(pairs: &[(&str, f64)]) -> NoiseSynthInstance {
+fn configured(pairs: &[(&str, f64)]) -> Box<dyn PluginInstance> {
     let map: BTreeMap<String, f64> = pairs.iter().map(|&(k, v)| (k.into(), v)).collect();
-    NoiseSynthPlugin
-        .create_configured(&host(), &InstrumentConfig::new(&map))
-        .unwrap()
+    create_v3(&NoiseSynthPlugin, &host(), &map, None, None, None).unwrap()
 }
 
 fn band_rms(buf: &[f32], kind: BiquadKind, cutoff_hz: f64, sr: f64) -> f64 {
@@ -36,22 +34,23 @@ fn descriptor_and_config_validation() {
     assert_eq!(d.parameters.len(), params::COUNT);
 
     let bad = BTreeMap::from([("color".into(), 9.0)]);
-    assert!(NoiseSynthPlugin
-        .create_configured(&host(), &InstrumentConfig::new(&bad))
-        .is_err());
+    assert!(create_v3(&NoiseSynthPlugin, &host(), &bad, None, None, None).is_err());
 
     let empty = BTreeMap::new();
     let res = BTreeMap::from([("sample".into(), "smp_1".into())]);
-    assert!(NoiseSynthPlugin
-        .create_configured(
-            &host(),
-            &InstrumentConfig {
-                parameters: &empty,
-                resources: Some(&res),
-                state: None,
-            }
-        )
-        .is_err());
+    let samples = MapSamples(BTreeMap::from([(
+        "smp_1".into(),
+        std::sync::Arc::new(prepared(vec![vec![0.0; 64]], None)),
+    )]));
+    assert!(create_v3(
+        &NoiseSynthPlugin,
+        &host(),
+        &empty,
+        Some(&res),
+        None,
+        Some(&samples)
+    )
+    .is_err());
 }
 
 #[test]
@@ -187,24 +186,30 @@ fn filter_key_track_and_adsr_envelope_shape_output() {
 #[test]
 fn block_size_parity_during_smoothing() {
     let map = BTreeMap::from([("amp.attack".into(), 0.0), ("amp.sustain".into(), 0.9)]);
-    let mut wide = NoiseSynthPlugin
-        .create_configured(
-            &oxitone_graph::abi::HostContext {
-                sample_rate: 48_000.0,
-                max_block_size: 128,
-            },
-            &InstrumentConfig::new(&map),
-        )
-        .unwrap();
-    let mut narrow = NoiseSynthPlugin
-        .create_configured(
-            &oxitone_graph::abi::HostContext {
-                sample_rate: 48_000.0,
-                max_block_size: 32,
-            },
-            &InstrumentConfig::new(&map),
-        )
-        .unwrap();
+    let mut wide = create_v3(
+        &NoiseSynthPlugin,
+        &oxitone_graph::abi::HostContext {
+            sample_rate: 48_000.0,
+            max_block_size: 128,
+        },
+        &map,
+        None,
+        None,
+        None,
+    )
+    .unwrap();
+    let mut narrow = create_v3(
+        &NoiseSynthPlugin,
+        &oxitone_graph::abi::HostContext {
+            sample_rate: 48_000.0,
+            max_block_size: 32,
+        },
+        &map,
+        None,
+        None,
+        None,
+    )
+    .unwrap();
 
     let (mut l128, mut r128) = ([0.0f32; 128], [0.0f32; 128]);
     let note = [note_on(0, 60, 0.9)];
@@ -233,6 +238,7 @@ fn block_size_parity_during_smoothing() {
         note_events: &note,
         parameter_events: &param,
         sidechain: None,
+        transport: None,
     });
 
     let mut l32_all = Vec::new();
@@ -247,6 +253,7 @@ fn block_size_parity_during_smoothing() {
             note_events: if b == 0 { &note } else { &[] },
             parameter_events: if b == 0 { &param } else { &[] },
             sidechain: None,
+            transport: None,
         });
         l32_all.extend_from_slice(&l32);
         r32_all.extend_from_slice(&r32);
@@ -263,15 +270,18 @@ fn non_32_block_size_keeps_finite_glide_and_tone() {
         ("filter.keyTrack".into(), 1.0),
         ("filter.cutoff".into(), 800.0),
     ]);
-    let mut inst = NoiseSynthPlugin
-        .create_configured(
-            &oxitone_graph::abi::HostContext {
-                sample_rate: 48_000.0,
-                max_block_size: 20,
-            },
-            &InstrumentConfig::new(&map),
-        )
-        .unwrap();
+    let mut inst = create_v3(
+        &NoiseSynthPlugin,
+        &oxitone_graph::abi::HostContext {
+            sample_rate: 48_000.0,
+            max_block_size: 20,
+        },
+        &map,
+        None,
+        None,
+        None,
+    )
+    .unwrap();
     let n1 = [note_on(0, 48, 0.9)];
     let n2 = [note_on(0, 72, 0.9)];
     let (mut l, mut r) = ([0.0f32; 20], [0.0f32; 20]);
@@ -290,6 +300,7 @@ fn non_32_block_size_keeps_finite_glide_and_tone() {
             },
             parameter_events: &[],
             sidechain: None,
+            transport: None,
         });
         assert!(l.iter().chain(&r).all(|v| v.is_finite()));
     }

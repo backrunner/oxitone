@@ -1,24 +1,25 @@
-//! Built-in sampled drum machine (`oxitone.drumkit`), a statically linked
-//! Plugin ABI v1 instrument supporting one-shot/gate trigger, mutual choke
-//! groups, per-pad pan/tuning, role-grouped shaping, and tone tilt EQ.
+//! First-party sampled drum machine (`oxitone.drumkit`) on the unified
+//! Plugin ABI v3 contract.
 
 mod bank;
 mod instance;
 pub mod params;
+pub mod state;
 #[cfg(test)]
 #[path = "../../tests/unit/drumkit/tests.rs"]
 mod tests;
 
+use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 use oxitone_core::error::{codes, OxitoneError};
-use oxitone_core::wire::ParameterSpec;
-use oxitone_graph::abi::{HostContext, Plugin, PluginInstance};
+use oxitone_core::wire::{ParameterSpec, ResampleQuality};
+use oxitone_graph::abi::{
+    ConfigValidationContext, CreateContext, HostContext, Plugin, PluginInstance, PreparedResource,
+};
 use oxitone_graph::descriptor::PluginDescriptor;
 
-use crate::{InstrumentConfig, SampleProvider};
 use bank::{DrumBank, DrumRegion};
-
 pub use instance::DrumkitInstance;
 
 pub(crate) const MAX_VOICES: usize = 32;
@@ -35,55 +36,37 @@ pub fn parameter_specs() -> &'static [ParameterSpec] {
 
 pub struct DrumkitPlugin;
 
-impl DrumkitPlugin {
-    pub fn create_configured(
-        &self,
-        host: &HostContext,
-        config: &InstrumentConfig<'_>,
-        samples: &dyn SampleProvider,
-    ) -> Result<DrumkitInstance, OxitoneError> {
-        let values = crate::params::initial_values(parameter_specs(), config.parameters)?;
-        let state = config.state.ok_or_else(|| {
-            OxitoneError::new(codes::INVALID_PROJECT, "drumkit requires region state")
-        })?;
-        let (state, lookup) = oxitone_graph::drumkit::parse(state, config.resources, "$.state")?;
-        let mut regions = Vec::with_capacity(state.regions.len());
-        for region in state.regions {
-            let id = &config.resources.unwrap()[&region.resource];
-            let sample = samples.prepared_sample(id).ok_or_else(|| {
-                OxitoneError::new(
-                    codes::ASSET_UNAVAILABLE,
-                    format!("drumkit sample {id:?} is not prepared"),
-                )
-            })?;
-            regions.push(DrumRegion {
-                sample,
-                root: f64::from(region.root_key),
-                role: region.role,
-                gain: region.gain,
-                pan: region.pan,
-                tune_semitones: region.tune_semitones,
-                choke_group: region.choke_group,
-            });
-        }
-        Ok(DrumkitInstance::new(
-            samples.resample_quality(),
-            host.sample_rate,
-            host.max_block_size as usize,
-            values,
-            DrumBank { regions, lookup },
-        ))
-    }
-}
-
 impl Plugin for DrumkitPlugin {
     fn descriptor(&self) -> &'static PluginDescriptor {
         descriptor()
     }
 
+    fn validate_config(&self, ctx: &ConfigValidationContext<'_>) -> Result<(), OxitoneError> {
+        let raw_state = ctx.state.ok_or_else(|| {
+            OxitoneError::with_path(
+                codes::INVALID_PROJECT,
+                format!("{} requires region state", state::PLUGIN_ID),
+                ctx.path,
+            )
+        })?;
+        let (parsed, _) = state::parse(raw_state, ctx.resources, ctx.path)?;
+        let resources = ctx.resources.expect("validated resources");
+        for region in &parsed.regions {
+            let id = &resources[&region.resource];
+            if (ctx.sample_frames)(id).is_none() {
+                return Err(OxitoneError::with_path(
+                    codes::INVALID_PROJECT,
+                    format!("unknown drumkit sample {id:?}"),
+                    ctx.path,
+                ));
+            }
+        }
+        Ok(())
+    }
+
     fn create(&self, host: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(DrumkitInstance::new(
-            oxitone_core::wire::ResampleQuality::Sinc256,
+            ResampleQuality::Sinc256,
             host.sample_rate,
             host.max_block_size as usize,
             parameter_specs().iter().map(|p| p.default).collect(),
@@ -92,5 +75,47 @@ impl Plugin for DrumkitPlugin {
                 lookup: vec![u16::MAX; 128 * 128],
             },
         ))
+    }
+
+    fn try_create_v3(
+        &self,
+        ctx: &CreateContext<'_>,
+    ) -> Result<Box<dyn PluginInstance>, OxitoneError> {
+        let values = crate::params::initial_values(parameter_specs(), ctx.parameters)?;
+        let raw_state = ctx.state.ok_or_else(|| {
+            OxitoneError::new(codes::INVALID_PROJECT, "drumkit requires region state")
+        })?;
+        let key_map: BTreeMap<String, String> = ctx
+            .resources
+            .keys()
+            .map(|k| (k.clone(), k.clone()))
+            .collect();
+        let (parsed, lookup) = state::parse(raw_state, Some(&key_map), "$.state")?;
+        let mut regions = Vec::with_capacity(parsed.regions.len());
+        for region in parsed.regions {
+            let Some(PreparedResource::SamplePcm(sample)) = ctx.resources.get(&region.resource)
+            else {
+                return Err(OxitoneError::new(
+                    codes::ASSET_UNAVAILABLE,
+                    format!("drumkit sample {:?} is not prepared", region.resource),
+                ));
+            };
+            regions.push(DrumRegion {
+                sample: sample.clone(),
+                root: f64::from(region.root_key),
+                role: region.role,
+                gain: region.gain,
+                pan: region.pan,
+                tune_semitones: region.tune_semitones,
+                choke_group: region.choke_group,
+            });
+        }
+        Ok(Box::new(DrumkitInstance::new(
+            ctx.resample_quality,
+            ctx.host.sample_rate,
+            ctx.host.max_block_size as usize,
+            values,
+            DrumBank { regions, lookup },
+        )))
     }
 }

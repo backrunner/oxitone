@@ -107,6 +107,7 @@ fn dynamic_eq_cuts_above_threshold_and_honors_external_sidechain() {
                 note_events: &[],
                 parameter_events: &[],
                 sidechain: Some(&[&sc[start..end], &sc[start..end]]),
+                transport: None,
             });
         }
         out

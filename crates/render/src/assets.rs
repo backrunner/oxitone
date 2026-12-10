@@ -1,9 +1,6 @@
 //! Sample asset store: resolves `SampleRef.assetUri` against an optional
 //! base directory, decodes and edit-bakes through `oxitone-samples`, and
-//! memoizes prepared segments in a `SampleCache`. Implements both provider
-//! traits used at compile time: `oxitone_graph::PlanSampleProvider`
-//! (sample-clip plans) and `oxitone_instruments::SampleProvider`
-//! (Sampler/Slicer resources). Control thread only.
+//! memoizes prepared segments in a `SampleCache`. Control thread only.
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
@@ -85,6 +82,16 @@ impl SampleStore {
         Ok(())
     }
 
+    /// Return a previously prepared sample by ID (control thread).
+    pub fn get_prepared(&self, sample_id: &str) -> Option<Arc<PreparedSample>> {
+        self.prepared.borrow().get(sample_id).cloned()
+    }
+
+    /// Configured sinc resampling tier.
+    pub fn resample_quality(&self) -> ResampleQuality {
+        self.resample_quality.get()
+    }
+
     fn resolve(&self, asset_uri: &str) -> PathBuf {
         let path = Path::new(asset_uri);
         if path.is_absolute() {
@@ -132,16 +139,6 @@ impl PlanSampleProvider for SampleStore {
             .borrow_mut()
             .insert(sample.id.clone(), prepared.clone());
         Ok(prepared)
-    }
-}
-
-impl oxitone_instruments::SampleProvider for SampleStore {
-    fn prepared_sample(&self, sample_id: &str) -> Option<Arc<PreparedSample>> {
-        self.prepared.borrow().get(sample_id).cloned()
-    }
-
-    fn resample_quality(&self) -> ResampleQuality {
-        self.resample_quality.get()
     }
 }
 

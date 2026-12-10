@@ -82,6 +82,7 @@ pub(super) fn compressor_descriptor() -> &'static PluginDescriptor {
             PluginCapabilities {
                 sidechain_input: true,
                 reports_tail: false,
+                transport_aware: true,
                 ..Default::default()
             },
         )

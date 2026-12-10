@@ -239,7 +239,8 @@ export async function launchPreview(entry: string, options: PreviewOptions = {})
       await daw.start();
     } else {
       const resolved = await resolveSourceProject(entry);
-      runner = new PreviewRunner(resolved.entry, send, { ...options, assetBaseDir: resolved.projectRoot });
+      const watchPaths = [...(options.watchPaths ?? []), ...(resolved.manifestPath ? [resolved.manifestPath] : [])];
+      runner = new PreviewRunner(resolved.entry, send, { ...options, watchPaths, assetBaseDir: resolved.projectRoot });
       await runner.start();
     }
     console.error(`Oxitone preview · ${options.watch === false ? "single build" : "watching"} ${entry}`);

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { pluginManifestSchema } from "./plugin.js";
+import { oxpPackageFormatSchema } from "./oxp.js";
 import { parameterSpecSchema } from "../authoring/parameter.js";
 import { vst3ClassIdSchema, vst3InfoSchema, vst3RenderReportSchema } from "./vst3.js";
 
@@ -42,6 +43,7 @@ export const pluginInstallManifestSchema = z
           displayName: z.string().min(1).max(256),
           vendor: z.string().max(256),
           license: z.string().max(256).optional(),
+          oxp: z.string().min(1).max(4096).optional(),
           manifest: pluginManifestSchema,
           platforms: z
             .record(
@@ -67,7 +69,9 @@ export const pluginCatalogEntrySchema = z.object({
   displayName: z.string(),
   vendor: z.string(),
   kind: z.enum(["instrument", "effect", "visualizer", "unknown"]),
-  source: z.enum(["builtin", "package", "project", "vst3"]),
+  source: z.enum(["builtin", "oxp-project", "oxp-global", "package", "project", "vst3"]),
+  oxpPath: z.string().optional(),
+  oxpFormat: oxpPackageFormatSchema.optional(),
   packageName: z.string().optional(),
   packageVersion: z.string().optional(),
   license: z.string().optional(),
@@ -76,7 +80,7 @@ export const pluginCatalogEntrySchema = z.object({
   diagnostic: z.string().optional(),
   libraryPath: z.string().optional(),
   sha256: z.string().optional(),
-  parameters: z.array(parameterSpecSchema).max(256),
+  parameters: z.array(parameterSpecSchema).max(4096),
   vst3: vst3CatalogSchema.optional(),
   usages: z
     .array(

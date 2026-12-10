@@ -2,30 +2,35 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { compile, createEngine, dispose, exportMidi, registerPlugin } from "oxitone";
+import { compile, createEngine, dispose, exportMidi, getPluginInfo, registerOxp } from "oxitone";
+import { openOxp, readOxpDeclarativeUi } from "oxitone/oxp";
 import { pluginUiManifestSchema, projectSnapshotSchema } from "@oxitone/protocol";
 import { midiSnapshot } from "../../src/export/midi-export.js";
-import { buildCircuitDrumPlugin, drumPanel } from "../../src/plugin.js";
+import { buildCircuitDrumOxp, drumPanel } from "../../src/plugin.js";
 import { createDubstepSong } from "../../src/song.js";
 import { fixtureSongAssets } from "../helpers/piano-fixture.js";
 
 const output = mkdtempSync(join(tmpdir(), "oxitone-horizon-"));
-let drums: Awaited<ReturnType<typeof buildCircuitDrumPlugin>>;
+let drums: Awaited<ReturnType<typeof buildCircuitDrumOxp>>;
 
 beforeAll(async () => {
-  drums = await buildCircuitDrumPlugin();
+  drums = await buildCircuitDrumOxp(output);
 }, 600_000);
 
 afterAll(() => {
   rmSync(output, { recursive: true, force: true });
 });
 
-it("compiles more than 16 audio tracks without MIDI assignments and checks the limit only on export", () => {
+it("compiles more than 16 audio tracks with .oxp drums without MIDI assignments and checks the limit only on export", async () => {
   const engine = createEngine({ allowPlugins: "any" });
   try {
-    registerPlugin(engine, drums);
+    const reg = registerOxp(engine, drums);
+    expect(getPluginInfo(engine, reg.pluginId, reg.pluginVersion).format).toBe("oxp");
+    const pkg = await openOxp(drums.path);
+    const ui = await readOxpDeclarativeUi(pkg);
+    expect(() => pluginUiManifestSchema.parse(ui)).not.toThrow();
     const project = createDubstepSong(fixtureSongAssets(output));
-    project.registerPlugin(drums, { allowPlugins: "any" });
+    project.registerOxp(drums, { allowPlugins: "any" });
     project.registerPluginUi(drumPanel);
     expect(() => pluginUiManifestSchema.parse(drumPanel)).not.toThrow();
     const snapshot = projectSnapshotSchema.parse(project.snapshot());

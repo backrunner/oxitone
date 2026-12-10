@@ -19,3 +19,12 @@ pub use runtime::{
     PdcPlan, SequentialRunner, TruePeakMeter,
 };
 pub use visualizers::{builtin_visualizer_plugins, is_visualizer_plugin, VISUALIZER_PLUGIN_IDS};
+
+/// Look up any first-party mixer effect or visualizer plugin by ID (used when
+/// building standalone single-plugin `.oxp` packages).
+pub fn plugin_by_id(plugin_id: &str) -> Option<Box<dyn oxitone_graph::Plugin>> {
+    builtin_effect_plugins()
+        .into_iter()
+        .chain(builtin_visualizer_plugins())
+        .find(|plugin| plugin.descriptor().plugin_id == plugin_id)
+}

@@ -1,25 +1,24 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { pluginManifestSchema } from "@oxitone/protocol";
+import { registerOxpOptionsSchema } from "@oxitone/protocol";
 import { createDrumSong } from "../score/song.js";
 import { drumPanel, gainPanel } from "../plugins/panels.js";
 
-/** Build libraries once with pnpm example:drums, then watch this authoring entry. */
+/** Build `.oxp` packages once with `pnpm example:drums`, then watch this authoring entry. */
 export default function createProject() {
   const project = createDrumSong();
-  const root = new URL("../../../../", import.meta.url);
-  const suffix = process.platform === "darwin" ? ".dylib" : ".so";
-  for (const [library, manifest] of [
-    [`target/release/liboxitone_example_drums${suffix}`, "crates/example-drums/manifest.json"],
-    [`target/examples/drum-machine/plugins/reference-gain${suffix}`, "crates/render/tests/fixtures/gain.json"],
-  ]) {
-    project.registerPlugin(
-      {
-        libraryPath: fileURLToPath(new URL(library!, root)),
-        manifest: pluginManifestSchema.parse(JSON.parse(readFileSync(new URL(manifest!, root), "utf8"))),
-      },
-      { allowPlugins: "any" },
-    ); // Explicit trust for these two local development fixtures.
+  const manifestPath = fileURLToPath(
+    new URL("../../../../target/examples/drum-machine/plugins/oxp-manifest.json", import.meta.url),
+  );
+  if (!existsSync(manifestPath)) {
+    throw new Error(
+      `Midnight Circuit OXP plugins are not built yet (missing ${manifestPath}). Run \`pnpm example:drums\` first.`,
+    );
+  }
+  const raw = JSON.parse(readFileSync(manifestPath, "utf8")) as { plugins: unknown[] };
+  project.withLoadBuiltins(false).withPluginPolicy("any");
+  for (const entry of raw.plugins) {
+    project.withOxpRegistration(registerOxpOptionsSchema.parse(entry));
   }
   return project.registerPluginUi(drumPanel).registerPluginUi(gainPanel);
 }

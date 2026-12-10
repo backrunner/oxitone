@@ -54,6 +54,7 @@ pub(in crate::bus) fn process<E: Execution>(
                 note_events: &[],
                 parameter_events: events,
                 sidechain: sc.as_ref().map(|sc| &sc[..]),
+                transport: slot.transport,
             };
             E::process(slot.instance.as_mut(), &mut ctx, position)
         })?;

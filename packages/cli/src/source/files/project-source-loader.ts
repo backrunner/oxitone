@@ -105,6 +105,7 @@ export async function projectSourceLoader(
         if (!file) return disk;
       }
       if (!file) throw new OxitoneError(ErrorCode.EditTargetMissing, "missing source is not enrolled");
+      if (extname(file.path) === ".json") return file.text;
       const instrumented = instrumentProjectSource(file.path, file.text, key, sites.length);
       sites.push(...instrumented.sites);
       return instrumented.text;

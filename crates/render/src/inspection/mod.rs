@@ -59,6 +59,7 @@ pub fn inspect_audio(
             resample_quality: Some(ResampleQuality::Sinc256),
             ..Default::default()
         },
+        master_limiter: registry.lookup("oxitone.limiter", "1.0.0").is_some(),
         ..Default::default()
     };
     let compile = |snapshot: &ProjectSnapshot,

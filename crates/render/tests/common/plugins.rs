@@ -94,6 +94,7 @@ pub fn process(instance: &mut dyn PluginInstance, parameters: &[ParameterEvent<'
         note_events: &[],
         parameter_events: parameters,
         sidechain: Some(&sidechain),
+        transport: None,
     });
     l.into_iter().chain(r).collect()
 }

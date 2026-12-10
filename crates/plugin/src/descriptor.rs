@@ -1,13 +1,16 @@
-//! Safe `const`-constructible plugin metadata and sealed static C ABI v2 wrappers.
+//! Safe `const`-constructible plugin metadata and sealed static C ABI v3 wrappers.
 
 use std::ffi::CStr;
 use std::mem::size_of;
 use std::ptr;
 
 use crate::abi::{
-    OxiParamSpecV2, OxiPluginDescriptorV2, OxiResourceSlotSpecV2, ResourceKind, ABI_MAJOR,
-    ABI_MINOR, OXI_CONFIG_MIGRATE, OXI_EFFECT, OXI_INSTRUMENT, OXI_MONO, OXI_NONE,
+    OxiParamSpecV3, OxiPluginDescriptorV3, OxiResourceSlotSpecV3, ResourceKind, ABI_MAJOR,
+    ABI_MINOR, OXI_AUDIO_PASSTHROUGH, OXI_AUDIO_TAP, OXI_CONFIG_MIGRATE, OXI_DYNAMIC_RESOURCES,
+    OXI_EFFECT, OXI_INITIAL_PARAMS_IN_CREATE, OXI_INSTRUMENT, OXI_MAX_PARAMS,
+    OXI_MAX_STATIC_RESOURCES, OXI_MIDI_IN, OXI_MIDI_OUT, OXI_MONO, OXI_NONE, OXI_PREFER_ISOLATION,
     OXI_REPORTS_TAIL, OXI_SIDECHAIN, OXI_STEREO, OXI_SUPPORTS_RESOURCES, OXI_SUPPORTS_STATE,
+    OXI_TRANSPORT_AWARE, OXI_UI_ONLY_PARAMS,
 };
 use crate::param::ParamSpec;
 
@@ -83,7 +86,7 @@ impl ResourceSlotSpec {
         self.required
     }
 
-    pub(crate) const fn to_raw(&self) -> OxiResourceSlotSpecV2 {
+    pub(crate) const fn to_raw(&self) -> OxiResourceSlotSpecV3 {
         assert!(
             !self.id.to_bytes().is_empty(),
             "resource slot id must be non-empty"
@@ -92,7 +95,7 @@ impl ResourceSlotSpec {
             std::str::from_utf8(self.id.to_bytes()).is_ok(),
             "resource slot id must be valid UTF-8"
         );
-        OxiResourceSlotSpecV2 {
+        OxiResourceSlotSpecV3 {
             id: self.id.as_ptr(),
             kind: self.kind as u32,
             required: if self.required { 1 } else { 0 },
@@ -110,10 +113,7 @@ pub struct PluginMeta {
     pub(crate) input_layout: ChannelLayout,
     pub(crate) output_layout: ChannelLayout,
     pub(crate) max_polyphony: u32,
-    pub(crate) sidechain_input: bool,
-    pub(crate) reports_tail: bool,
-    pub(crate) supports_state: bool,
-    pub(crate) config_migrate: bool,
+    pub(crate) capabilities: u32,
     pub(crate) state_schema: Option<&'static CStr>,
     pub(crate) params: &'static [ParamSpec],
     pub(crate) resources: &'static [ResourceSlotSpec],
@@ -133,10 +133,7 @@ impl PluginMeta {
             input_layout: ChannelLayout::None,
             output_layout,
             max_polyphony: 0,
-            sidechain_input: false,
-            reports_tail: false,
-            supports_state: false,
-            config_migrate: false,
+            capabilities: 0,
             state_schema: None,
             params: &[],
             resources: &[],
@@ -157,14 +154,20 @@ impl PluginMeta {
             input_layout,
             output_layout,
             max_polyphony: 0,
-            sidechain_input: false,
-            reports_tail: false,
-            supports_state: false,
-            config_migrate: false,
+            capabilities: 0,
             state_schema: None,
             params: &[],
             resources: &[],
         }
+    }
+
+    const fn set_cap(mut self, bit: u32, enabled: bool) -> Self {
+        if enabled {
+            self.capabilities |= bit;
+        } else {
+            self.capabilities &= !bit;
+        }
+        self
     }
 
     pub const fn min_host_version(mut self, version: &'static CStr) -> Self {
@@ -177,25 +180,58 @@ impl PluginMeta {
         self
     }
 
-    pub const fn sidechain_input(mut self, enabled: bool) -> Self {
-        self.sidechain_input = enabled;
-        self
+    pub const fn sidechain_input(self, enabled: bool) -> Self {
+        self.set_cap(OXI_SIDECHAIN, enabled)
     }
 
-    pub const fn reports_tail(mut self, enabled: bool) -> Self {
-        self.reports_tail = enabled;
-        self
+    pub const fn reports_tail(self, enabled: bool) -> Self {
+        self.set_cap(OXI_REPORTS_TAIL, enabled)
     }
 
     pub const fn state_schema(mut self, schema: &'static CStr) -> Self {
-        self.supports_state = true;
+        self.capabilities |= OXI_SUPPORTS_STATE;
         self.state_schema = Some(schema);
         self
     }
 
-    pub const fn config_migrate(mut self, enabled: bool) -> Self {
-        self.config_migrate = enabled;
-        self
+    pub const fn config_migrate(self, enabled: bool) -> Self {
+        self.set_cap(OXI_CONFIG_MIGRATE, enabled)
+    }
+
+    pub const fn dynamic_resources(self, enabled: bool) -> Self {
+        self.set_cap(OXI_DYNAMIC_RESOURCES | OXI_SUPPORTS_RESOURCES, enabled)
+    }
+
+    pub const fn audio_passthrough(self, enabled: bool) -> Self {
+        self.set_cap(OXI_AUDIO_PASSTHROUGH, enabled)
+    }
+
+    pub const fn audio_tap(self, enabled: bool) -> Self {
+        self.set_cap(OXI_AUDIO_TAP, enabled)
+    }
+
+    pub const fn ui_only_params(self, enabled: bool) -> Self {
+        self.set_cap(OXI_UI_ONLY_PARAMS, enabled)
+    }
+
+    pub const fn transport_aware(self, enabled: bool) -> Self {
+        self.set_cap(OXI_TRANSPORT_AWARE, enabled)
+    }
+
+    pub const fn midi_input(self, enabled: bool) -> Self {
+        self.set_cap(OXI_MIDI_IN, enabled)
+    }
+
+    pub const fn midi_output(self, enabled: bool) -> Self {
+        self.set_cap(OXI_MIDI_OUT, enabled)
+    }
+
+    pub const fn prefer_isolation(self, enabled: bool) -> Self {
+        self.set_cap(OXI_PREFER_ISOLATION, enabled)
+    }
+
+    pub const fn initial_params_in_create(self, enabled: bool) -> Self {
+        self.set_cap(OXI_INITIAL_PARAMS_IN_CREATE, enabled)
     }
 
     pub const fn params(mut self, params: &'static [ParamSpec]) -> Self {
@@ -205,131 +241,108 @@ impl PluginMeta {
 
     pub const fn resources(mut self, resources: &'static [ResourceSlotSpec]) -> Self {
         self.resources = resources;
+        if !resources.is_empty() {
+            self.capabilities |= OXI_SUPPORTS_RESOURCES;
+        }
         self
     }
 
     pub const fn plugin_id(&self) -> &'static CStr {
         self.plugin_id
     }
-
     pub const fn plugin_version(&self) -> &'static CStr {
         self.plugin_version
     }
-
     pub const fn min_host_version_cstr(&self) -> &'static CStr {
         self.min_host_version
     }
-
     pub const fn kind(&self) -> PluginKind {
         self.kind
     }
-
     pub const fn input_layout(&self) -> ChannelLayout {
         self.input_layout
     }
-
     pub const fn output_layout(&self) -> ChannelLayout {
         self.output_layout
     }
-
     pub const fn max_polyphony_value(&self) -> u32 {
         self.max_polyphony
     }
-
+    pub const fn has_cap(&self, bit: u32) -> bool {
+        (self.capabilities_bits() & bit) != 0
+    }
     pub const fn has_sidechain_input(&self) -> bool {
-        self.sidechain_input
+        self.has_cap(OXI_SIDECHAIN)
     }
-
     pub const fn has_reports_tail(&self) -> bool {
-        self.reports_tail
+        self.has_cap(OXI_REPORTS_TAIL)
     }
-
     pub const fn has_supports_state(&self) -> bool {
-        self.supports_state
+        self.has_cap(OXI_SUPPORTS_STATE)
     }
-
     pub const fn has_supports_resources(&self) -> bool {
-        !self.resources.is_empty()
+        self.has_cap(OXI_SUPPORTS_RESOURCES)
     }
-
     pub const fn has_config_migrate(&self) -> bool {
-        self.config_migrate
+        self.has_cap(OXI_CONFIG_MIGRATE)
     }
-
+    pub const fn has_dynamic_resources(&self) -> bool {
+        self.has_cap(OXI_DYNAMIC_RESOURCES)
+    }
+    pub const fn has_audio_passthrough(&self) -> bool {
+        self.has_cap(OXI_AUDIO_PASSTHROUGH)
+    }
+    pub const fn has_audio_tap(&self) -> bool {
+        self.has_cap(OXI_AUDIO_TAP)
+    }
+    pub const fn has_ui_only_params(&self) -> bool {
+        self.has_cap(OXI_UI_ONLY_PARAMS)
+    }
+    pub const fn has_transport_aware(&self) -> bool {
+        self.has_cap(OXI_TRANSPORT_AWARE)
+    }
+    pub const fn has_midi_input(&self) -> bool {
+        self.has_cap(OXI_MIDI_IN)
+    }
+    pub const fn has_midi_output(&self) -> bool {
+        self.has_cap(OXI_MIDI_OUT)
+    }
+    pub const fn has_prefer_isolation(&self) -> bool {
+        self.has_cap(OXI_PREFER_ISOLATION)
+    }
+    pub const fn has_initial_params_in_create(&self) -> bool {
+        self.has_cap(OXI_INITIAL_PARAMS_IN_CREATE)
+    }
     pub const fn state_schema_cstr(&self) -> Option<&'static CStr> {
         self.state_schema
     }
-
     pub const fn params_slice(&self) -> &'static [ParamSpec] {
         self.params
     }
-
     pub const fn resources_slice(&self) -> &'static [ResourceSlotSpec] {
         self.resources
     }
 
     pub(crate) const fn capabilities_bits(&self) -> u32 {
-        let mut bits = 0;
-        if self.sidechain_input {
-            bits |= OXI_SIDECHAIN;
-        }
-        if self.reports_tail {
-            bits |= OXI_REPORTS_TAIL;
-        }
-        if self.supports_state {
-            bits |= OXI_SUPPORTS_STATE;
-        }
-        if !self.resources.is_empty() {
+        let mut bits = self.capabilities;
+        if !self.resources.is_empty() || (bits & OXI_DYNAMIC_RESOURCES) != 0 {
             bits |= OXI_SUPPORTS_RESOURCES;
-        }
-        if self.config_migrate {
-            bits |= OXI_CONFIG_MIGRATE;
         }
         bits
     }
 
     pub(crate) const fn validate(&self) {
-        assert!(
-            !self.plugin_id.to_bytes().is_empty(),
-            "plugin_id must be non-empty"
-        );
-        assert!(
-            std::str::from_utf8(self.plugin_id.to_bytes()).is_ok(),
-            "plugin_id must be valid UTF-8"
-        );
-        assert!(
-            !self.plugin_version.to_bytes().is_empty(),
-            "plugin_version must be non-empty"
-        );
-        assert!(
-            std::str::from_utf8(self.plugin_version.to_bytes()).is_ok(),
-            "plugin_version must be valid UTF-8"
-        );
-        assert!(
-            !self.min_host_version.to_bytes().is_empty(),
-            "min_host_version must be non-empty"
-        );
-        assert!(
-            std::str::from_utf8(self.min_host_version.to_bytes()).is_ok(),
-            "min_host_version must be valid UTF-8"
-        );
+        assert_utf8_non_empty(self.plugin_id, "plugin_id");
+        assert_utf8_non_empty(self.plugin_version, "plugin_version");
+        assert_utf8_non_empty(self.min_host_version, "min_host_version");
         if let Some(schema) = self.state_schema {
-            assert!(
-                !schema.to_bytes().is_empty(),
-                "state_schema must be non-empty"
-            );
-            assert!(
-                std::str::from_utf8(schema.to_bytes()).is_ok(),
-                "state_schema must be valid UTF-8"
-            );
+            assert_utf8_non_empty(schema, "state_schema");
         }
         match self.kind {
-            PluginKind::Instrument => {
-                assert!(
-                    matches!(self.input_layout, ChannelLayout::None),
-                    "instruments must declare ChannelLayout::None for input"
-                );
-            }
+            PluginKind::Instrument => assert!(
+                matches!(self.input_layout, ChannelLayout::None),
+                "instruments must declare ChannelLayout::None for input"
+            ),
             PluginKind::Effect => {
                 assert!(
                     !matches!(self.input_layout, ChannelLayout::None),
@@ -345,17 +358,14 @@ impl PluginMeta {
             !matches!(self.output_layout, ChannelLayout::None),
             "output_layout must not be ChannelLayout::None"
         );
+        assert!(self.max_polyphony <= 65_536, "max_polyphony <= 65536");
         assert!(
-            self.max_polyphony <= 65_536,
-            "ABI v2 supports max_polyphony <= 65536"
+            self.params.len() <= OXI_MAX_PARAMS,
+            "ABI v3 parameter budget exceeded"
         );
         assert!(
-            self.params.len() <= 256,
-            "ABI v2 supports at most 256 parameters"
-        );
-        assert!(
-            self.resources.len() <= 32,
-            "ABI v2 supports at most 32 resource slots"
+            self.resources.len() <= OXI_MAX_STATIC_RESOURCES,
+            "ABI v3 supports at most 32 static resource slots"
         );
         let mut i = 0;
         while i < self.params.len() {
@@ -388,14 +398,14 @@ impl PluginMeta {
 
     pub(crate) const fn to_raw_descriptor(
         &self,
-        params: *const OxiParamSpecV2,
-        resources: *const OxiResourceSlotSpecV2,
-    ) -> OxiPluginDescriptorV2 {
+        params: *const OxiParamSpecV3,
+        resources: *const OxiResourceSlotSpecV3,
+    ) -> OxiPluginDescriptorV3 {
         self.validate();
-        OxiPluginDescriptorV2 {
+        OxiPluginDescriptorV3 {
             abi_major: ABI_MAJOR,
             abi_minor: ABI_MINOR,
-            struct_size: size_of::<OxiPluginDescriptorV2>() as u32,
+            struct_size: size_of::<OxiPluginDescriptorV3>() as u32,
             plugin_id: self.plugin_id.as_ptr(),
             plugin_version: self.plugin_version.as_ptr(),
             kind: match self.kind {
@@ -416,6 +426,14 @@ impl PluginMeta {
             max_polyphony: self.max_polyphony,
         }
     }
+}
+
+const fn assert_utf8_non_empty(cstr: &CStr, _field: &str) {
+    assert!(!cstr.to_bytes().is_empty(), "field must be non-empty");
+    assert!(
+        std::str::from_utf8(cstr.to_bytes()).is_ok(),
+        "field must be valid UTF-8"
+    );
 }
 
 const fn bytes_equal(a: &[u8], b: &[u8]) -> bool {

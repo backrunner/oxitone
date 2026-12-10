@@ -56,6 +56,7 @@ fn bench_plugin(c: &mut Criterion) {
                         note_events: &[],
                         parameter_events: &events,
                         sidechain: None,
+                        transport: None,
                     });
                     black_box(&left);
                 });

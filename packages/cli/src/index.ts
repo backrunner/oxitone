@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 import process from "node:process";
-import { createEngine, dispose, exportMidi, listOutputDevices, renderAudio } from "@oxitone/native";
-import { OxitoneError } from "@oxitone/protocol";
+import { createEngine, dispose, exportMidi, listOutputDevices, registerOxp, renderAudio } from "@oxitone/native";
+import { engineOptionsSchema, OxitoneError } from "@oxitone/protocol";
 import { loadInput } from "./input.js";
 import { parseRenderArgs } from "./render-command.js";
+import { resolveManifestOxpPlugins } from "./source/plugins/oxp-discovery.js";
 import { resolve, parse } from "node:path";
 
 function usage(): never {
   console.error(
-    "Usage: oxitone inspect <project> <directory> [--help] | oxitone doctor | oxitone soundpacks <list|install|verify> | oxitone <render|export-midi> <snapshot.json|project-directory> <output> [render options] | oxitone build <entry.ts> [-o project.mjs] [--watch] | oxitone <daw|preview> <entry.ts> [--no-watch] [--viewer path]",
+    "Usage: oxitone inspect <project> <directory> [--help] | oxitone doctor | oxitone oxp <init|pack|convert|inspect|verify|list|install|typegen> | oxitone soundpacks <list|install|verify> | oxitone <render|export-midi> <snapshot.json|project-directory> <output> [render options] | oxitone build <entry.ts> [-o project.mjs] [--watch] | oxitone <daw|preview> <entry.ts> [--no-watch] [--viewer path]",
   );
   process.exit(2);
 }
@@ -18,8 +19,13 @@ async function main(argv: string[]): Promise<void> {
   if (!command) usage();
   if (command === "--help" || command === "-h") {
     console.log(
-      "Oxitone: inspect <project> <directory> (inspect --help for ranges and taps) · daw <entry.ts> [--no-watch] [--viewer path] · build <entry.ts> [-o project.mjs] [--watch] · preview <entry.ts|project.mjs> [--no-watch] [--watch-path path] [--viewer path] · render <project> <wav> · export-midi <project> <mid> · soundpacks <list|install|verify> · doctor",
+      "Oxitone: inspect <project> <directory> (inspect --help for ranges and taps) · oxp <init|pack|convert|inspect|verify|list|install|typegen> · daw <entry.ts> [--no-watch] [--viewer path] · build <entry.ts> [-o project.mjs] [--watch] · preview <entry.ts|project.mjs> [--no-watch] [--watch-path path] [--viewer path] · render <project> <wav> · export-midi <project> <mid> · soundpacks <list|install|verify> · doctor",
     );
+    return;
+  }
+  if (command === "oxp") {
+    const { runOxpCommand } = await import("./oxp.js");
+    await runOxpCommand(argv.slice(1));
     return;
   }
   if (command === "soundpacks") {
@@ -67,9 +73,16 @@ async function main(argv: string[]): Promise<void> {
     return;
   }
   if (command === "render" && input && output) {
-    const engine = createEngine();
+    const project = await loadInput(input);
+    const manifestOxp = await resolveManifestOxpPlugins(project.assetBaseDir);
+    const engine = createEngine(
+      engineOptionsSchema.parse({
+        ...(manifestOxp.policy ? { allowPlugins: manifestOxp.policy } : {}),
+        ...(manifestOxp.loadBuiltins !== undefined ? { loadBuiltins: manifestOxp.loadBuiltins } : {}),
+      }),
+    );
     try {
-      const project = await loadInput(input);
+      for (const oxp of manifestOxp.oxpPlugins) registerOxp(engine, oxp);
       const options = parseRenderArgs(argv, project.assetBaseDir, usage);
       console.log(JSON.stringify(renderAudio(engine, project.snapshot, options), null, 2));
     } finally {
@@ -78,9 +91,9 @@ async function main(argv: string[]): Promise<void> {
     return;
   }
   if (command === "export-midi" && input && output && argv.length === 3) {
+    const project = await loadInput(input);
     const engine = createEngine();
     try {
-      const project = await loadInput(input);
       console.log(JSON.stringify(exportMidi(engine, project.snapshot, { path: output }), null, 2));
     } finally {
       dispose(engine);

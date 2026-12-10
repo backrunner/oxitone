@@ -312,6 +312,10 @@ impl PluginInstance for SamplerInstance {
         longest + release + 2
     }
 
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
+
     fn latency_frames(&self) -> u64 {
         0
     }

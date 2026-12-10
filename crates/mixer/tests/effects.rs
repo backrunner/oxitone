@@ -96,6 +96,7 @@ fn render(
                 note_events: &[],
                 parameter_events: if block == 0 { &events } else { &[] },
                 sidechain: sidechain_amp.map(|_| &sc[..]),
+                transport: None,
             };
             instance.process(&mut ctx);
         }

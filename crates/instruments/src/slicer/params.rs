@@ -47,10 +47,12 @@ pub fn descriptor() -> PluginDescriptor {
             sidechain_input: false,
             reports_tail: true,
             supports_state: true,
+            transport_aware: true,
+            initial_params_in_create: true,
             ..Default::default()
         },
         resources: Vec::new(),
-        state_schema: Some(oxitone_graph::SLICER_STATE_SCHEMA_ID),
+        state_schema: Some(crate::SLICER_STATE_SCHEMA_ID),
         max_polyphony: Some(super::state::MAX_SLICES as u32),
     }
 }

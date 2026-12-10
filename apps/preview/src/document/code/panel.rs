@@ -58,11 +58,15 @@ pub fn view(
         .items_center()
         .gap_1()
         .overflow_x_scroll();
-    let file_count = files.len();
+    let ts_count = files
+        .iter()
+        .filter(|path| relative(path, &root) != "oxitone.json")
+        .count();
     for path in files {
         let selected = this.code.file.as_deref() == Some(path.as_str());
         let is_entry = entry.as_deref() == Some(path.as_str());
         let name = relative(&path, &root);
+        let is_manifest = name == "oxitone.json";
         let target = path.clone();
         let delete_target = path.clone();
         let tab = div()
@@ -84,28 +88,31 @@ pub fn view(
                     this.select_code_file(target.clone(), cx);
                 })),
             )
-            .when(!is_entry && selected && this.document_ready(), |d| {
-                d.child(
-                    t.ghost(SharedString::from(format!("code-del-{delete_target}")), "×")
-                        .h(px(20.))
-                        .px(px(4.))
-                        .text_size(px(10.))
-                        .tooltip(move |_, cx| crate::ui::controls::tip(t, "Delete module", cx))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.document_request(
-                                crate::document::wire::DocumentOperation::DeleteFile {
-                                    file_name: delete_target.clone(),
-                                },
-                            );
-                            cx.stop_propagation();
-                            cx.notify();
-                        })),
-                )
-            });
+            .when(
+                !is_entry && !is_manifest && selected && this.document_ready(),
+                |d| {
+                    d.child(
+                        t.ghost(SharedString::from(format!("code-del-{delete_target}")), "×")
+                            .h(px(20.))
+                            .px(px(4.))
+                            .text_size(px(10.))
+                            .tooltip(move |_, cx| crate::ui::controls::tip(t, "Delete module", cx))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.document_request(
+                                    crate::document::wire::DocumentOperation::DeleteFile {
+                                        file_name: delete_target.clone(),
+                                    },
+                                );
+                                cx.stop_propagation();
+                                cx.notify();
+                            })),
+                    )
+                },
+            );
         tabs = tabs.child(tab);
     }
     if this.document_ready() {
-        let next_name = format!("part-{}.ts", file_count + 1);
+        let next_name = format!("part-{}.ts", ts_count + 1);
         tabs = tabs.child(
             t.ghost("code-add-file", "+")
                 .h(px(22.))

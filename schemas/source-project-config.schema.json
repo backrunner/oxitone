@@ -29,6 +29,105 @@
         "minLength": 1,
         "maxLength": 4096
       }
+    },
+    "plugins": {
+      "type": "object",
+      "properties": {
+        "policy": {
+          "type": "string",
+          "enum": [
+            "signed-only",
+            "any"
+          ]
+        },
+        "loadBuiltins": {
+          "type": "boolean"
+        },
+        "resolveGlobal": {
+          "type": "boolean"
+        },
+        "directories": {
+          "maxItems": 32,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        },
+        "dependencies": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "project",
+                  "global"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "targets": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "enum": [
+                    "darwin-universal",
+                    "darwin-arm64",
+                    "darwin-x86_64",
+                    "windows-x86_64",
+                    "windows-arm64",
+                    "linux-x86_64-gnu",
+                    "linux-arm64-gnu",
+                    "linux-x86_64-musl",
+                    "linux-arm64-musl",
+                    "wasm32-oxp"
+                  ]
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    }
+                  },
+                  "required": [
+                    "sha256"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "version"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
     }
   },
   "required": [

@@ -97,8 +97,10 @@ try {
         value?.assetBaseDir ?? project.assetBaseDir ?? loaded.__oxitoneSourceDirectory ?? dirname(bundle),
       ),
       plugins: project.registeredPlugins ?? [],
+      oxpPlugins: project.registeredOxpPlugins ?? [],
       vst3Plugins: project.registeredVst3Plugins ?? [],
       allowPlugins: project.pluginPolicy,
+      loadBuiltins: project.loadBuiltins,
       pluginUis: project.registeredPluginUis ?? [],
     });
     if (Buffer.byteLength(result) > 64 * 1024 * 1024) throw new Error("project evaluation exceeds 64 MiB");

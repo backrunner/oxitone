@@ -255,6 +255,7 @@ fn bench_reverb_denormal(c: &mut Criterion) {
             note_events: &[],
             parameter_events: &[],
             sidechain: None,
+            transport: None,
         };
         inst.process(&mut ctx);
     };

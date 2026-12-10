@@ -83,6 +83,7 @@ fn benchmark(c: &mut Criterion) {
                 note_events: &[],
                 parameter_events: &events,
                 sidechain: None,
+                transport: None,
             });
             let mut block = 0u64;
             let mut buffer = input;
@@ -103,6 +104,7 @@ fn benchmark(c: &mut Criterion) {
                         note_events: &[],
                         parameter_events: &[],
                         sidechain: None,
+                        transport: None,
                     });
                     block += 1;
                     black_box((&left, &right));

@@ -5,17 +5,20 @@ import {
   ErrorCode,
   OxitoneError,
   type PluginCatalogEntry,
+  type RegisterOxpOptions,
   type RegisterPluginOptions,
   type Vst3Source,
 } from "@oxitone/protocol";
 import { captureSourceReads, type SourceRead } from "../files/read-set.js";
 import { sourceHash } from "../syntax/program.js";
+import { discoverOxpCatalogPlugins } from "./oxp-discovery.js";
 import { discoverVst3PackagePlugin } from "./vst3-discovery.js";
 
 export interface DiscoveredPlugin {
   vst3Info?: import("@oxitone/protocol").Vst3Info;
   entry: PluginCatalogEntry;
   registration?: RegisterPluginOptions;
+  oxpRegistration?: RegisterOxpOptions;
   vst3Source?: Vst3Source;
   sourceLibraryPath?: string;
   reads: SourceRead[];
@@ -60,19 +63,32 @@ async function resolveInstalledPackage(startDir: string, name: string): Promise<
   }
 }
 
-/** Only declared dependencies with static oxitone.plugins metadata. Never import JS or load libraries. */
+/** Discover declared npm `oxitone.plugins`, project-local `.oxp`, and global `.oxp` plugins. Never `dlopen`. */
 export async function discoverProjectPlugins(
   root: string,
-): Promise<{ plugins: DiscoveredPlugin[]; reads: SourceRead[] }> {
+  files?: ReadonlyMap<string, string>,
+): Promise<{
+  plugins: DiscoveredPlugin[];
+  reads: SourceRead[];
+  policy?: NonNullable<import("@oxitone/protocol").EngineOptions["allowPlugins"]>;
+  loadBuiltins?: boolean;
+}> {
+  const oxp = await discoverOxpCatalogPlugins(root, files);
   const projectPath = join(root, "package.json");
   let project: { dependencies?: object; devDependencies?: object; optionalDependencies?: object };
-  let reads: SourceRead[];
+  const reads: SourceRead[] = [...oxp.reads];
   try {
     const input = await json(projectPath);
     project = input.value as typeof project;
-    reads = input.reads;
+    reads.push(...input.reads);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { plugins: [], reads: [] };
+    if ((error as NodeJS.ErrnoException).code === "ENOENT")
+      return {
+        plugins: oxp.plugins,
+        reads,
+        ...(oxp.policy ? { policy: oxp.policy } : {}),
+        ...(oxp.loadBuiltins !== undefined ? { loadBuiltins: oxp.loadBuiltins } : {}),
+      };
     throw error;
   }
   const names = Object.keys({
@@ -82,7 +98,7 @@ export async function discoverProjectPlugins(
   }).sort();
   if (names.length > 4096)
     throw new OxitoneError(ErrorCode.BudgetExceeded, "plugin discovery dependency budget exceeded");
-  const plugins: DiscoveredPlugin[] = [];
+  const plugins: DiscoveredPlugin[] = [...oxp.plugins];
   for (const name of names) {
     const packagePath = await resolveInstalledPackage(root, name);
     if (!packagePath) continue; // An absent arbitrary npm dependency is not necessarily an audio plugin.
@@ -185,5 +201,10 @@ export async function discoverProjectPlugins(
     }
     if (plugins.length > 4096) throw new OxitoneError(ErrorCode.BudgetExceeded, "plugin catalog exceeds 4096 entries");
   }
-  return { plugins, reads };
+  return {
+    plugins,
+    reads,
+    ...(oxp.policy ? { policy: oxp.policy } : {}),
+    ...(oxp.loadBuiltins !== undefined ? { loadBuiltins: oxp.loadBuiltins } : {}),
+  };
 }

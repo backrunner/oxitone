@@ -14,6 +14,7 @@ fn translate_values(
         note_events: &[],
         parameter_events: values,
         sidechain: None,
+        transport: None,
     };
     translate(&context, &[], &[], false, parameters, &mut events)?;
     Ok(events)
@@ -94,6 +95,7 @@ fn midi_parameter_mapping_cannot_hide_an_authored_return_to_the_cached_value() {
         note_events: &[],
         parameter_events: &parameters,
         sidechain: None,
+        transport: None,
     };
     let midi = [oxitone_graph::midi::MidiEvent {
         frame_offset: 8,

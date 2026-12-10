@@ -46,6 +46,12 @@ fn layout_str(layout: ChannelLayout) -> &'static str {
     }
 }
 
+fn push_opt_bool(out: &mut String, key: &str, value: bool) {
+    if value {
+        let _ = write!(out, ",\"{key}\":true");
+    }
+}
+
 /// Format a host `PluginManifest` JSON string from `meta` on the control thread.
 pub fn manifest_json_from_meta(meta: &PluginMeta) -> Result<String, &'static str> {
     let plugin_id = meta
@@ -94,15 +100,22 @@ pub fn manifest_json_from_meta(meta: &PluginMeta) -> Result<String, &'static str
         meta.has_sidechain_input(),
         meta.has_reports_tail()
     );
-    if meta.has_supports_state() {
-        out.push_str(",\"supportsState\":true");
-    }
-    if meta.has_supports_resources() {
-        out.push_str(",\"supportsResources\":true");
-    }
-    if meta.has_config_migrate() {
-        out.push_str(",\"configMigrate\":true");
-    }
+    push_opt_bool(&mut out, "supportsState", meta.has_supports_state());
+    push_opt_bool(&mut out, "supportsResources", meta.has_supports_resources());
+    push_opt_bool(&mut out, "configMigrate", meta.has_config_migrate());
+    push_opt_bool(&mut out, "dynamicResources", meta.has_dynamic_resources());
+    push_opt_bool(&mut out, "audioPassthrough", meta.has_audio_passthrough());
+    push_opt_bool(&mut out, "audioTap", meta.has_audio_tap());
+    push_opt_bool(&mut out, "uiOnlyParams", meta.has_ui_only_params());
+    push_opt_bool(&mut out, "transportAware", meta.has_transport_aware());
+    push_opt_bool(&mut out, "midiInput", meta.has_midi_input());
+    push_opt_bool(&mut out, "midiOutput", meta.has_midi_output());
+    push_opt_bool(&mut out, "preferIsolation", meta.has_prefer_isolation());
+    push_opt_bool(
+        &mut out,
+        "initialParamsInCreate",
+        meta.has_initial_params_in_create(),
+    );
     if let Some(schema) = meta.state_schema_cstr() {
         let schema = schema.to_str().map_err(|_| "stateSchema must be UTF-8")?;
         out.push_str(",\"stateSchema\":");

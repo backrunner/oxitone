@@ -79,7 +79,8 @@ export function verifyPlugins(engine: EngineHandle, output: string) {
   assert.throws(() => setParameter(engine, channel.id, "volume", 2));
   assert.throws(() => setParameter(engine, channel.id, "missing-parameter", 1));
   const diagnostics = getPluginDiagnostics(engine);
-  assert.equal(diagnostics.length, 2);
+  assert(diagnostics.some((plugin) => plugin.pluginId === "example.drums"));
+  assert(diagnostics.some((plugin) => plugin.pluginId === "fixture.gain"));
   assert(diagnostics.every((plugin) => plugin.faults === 0));
   return { amplitudeReductionDb: results, blockSizeParity: [64, 128, 256], unity, diagnostics };
 }

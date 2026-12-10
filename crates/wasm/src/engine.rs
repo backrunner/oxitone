@@ -33,7 +33,7 @@ impl Engine {
             // The entry is statically linked and valid for this instance's lifetime.
             let drums = unsafe {
                 oxitone_render::plugins::from_entry(
-                    oxitone_example_drums::oxitone_plugin_entry_v2(),
+                    oxitone_example_drums::oxitone_plugin_entry_v3(),
                     &manifest,
                     "statically-linked".into(),
                     None,

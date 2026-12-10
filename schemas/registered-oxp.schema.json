@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "pluginId": {
+      "type": "string"
+    },
+    "pluginVersion": {
+      "type": "string"
+    },
+    "displayName": {
+      "type": "string"
+    },
+    "vendor": {
+      "type": "string"
+    },
+    "format": {
+      "type": "string",
+      "enum": [
+        "solid",
+        "bundle"
+      ]
+    },
+    "target": {
+      "type": "string",
+      "enum": [
+        "darwin-universal",
+        "darwin-arm64",
+        "darwin-x86_64",
+        "windows-x86_64",
+        "windows-arm64",
+        "linux-x86_64-gnu",
+        "linux-arm64-gnu",
+        "linux-x86_64-musl",
+        "linux-arm64-musl",
+        "wasm32-oxp"
+      ]
+    },
+    "oxpSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "binarySha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "resolvedLibraryPath": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "pluginId",
+    "pluginVersion",
+    "displayName",
+    "vendor",
+    "format",
+    "target",
+    "oxpSha256",
+    "binarySha256",
+    "resolvedLibraryPath"
+  ],
+  "additionalProperties": false
+}

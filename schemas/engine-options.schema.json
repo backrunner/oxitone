@@ -42,6 +42,9 @@
         "any"
       ]
     },
+    "loadBuiltins": {
+      "type": "boolean"
+    },
     "outputDeviceId": {
       "type": "string"
     },

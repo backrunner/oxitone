@@ -40,6 +40,7 @@ impl Plugin for LimiterPlugin {
                 PluginCapabilities {
                     sidechain_input: true,
                     reports_tail: false,
+                    transport_aware: true,
                     ..Default::default()
                 },
             )
@@ -64,7 +65,6 @@ struct Instance {
     ramp: GainRamp,
     det_low: [f64; 2],
     gain: f32,
-    transport_beat: Option<(f64, f64, f64)>,
 }
 
 impl Instance {
@@ -84,7 +84,6 @@ impl Instance {
             ramp: GainRamp::new(delay),
             det_low: [0.; 2],
             gain: 1.,
-            transport_beat: None,
         }
     }
 }
@@ -106,18 +105,17 @@ impl PluginInstance for Instance {
         self.reset();
     }
 
-    fn set_transport_beat(&mut self, beats: Option<(f64, f64, f64)>) {
-        self.transport_beat = beats;
-    }
-
-    fn lfo_lookahead_frames(&self) -> u64 {
+    fn sync_lookahead_frames(&self) -> u64 {
         (self.delay[0].len() / 4 + UP_LATENCY_BASE) as u64
     }
 
     fn process(&mut self, ctx: &mut ProcessContext<'_>) {
         self.controls.events(ctx.parameter_events);
         self.lfo.events(ctx.parameter_events);
-        self.lfo.set_block_beat(self.transport_beat, ctx.frames * 4);
+        self.lfo.set_block_beat(
+            ctx.transport.and_then(|t| t.beat_lock_window()),
+            ctx.frames * 4,
+        );
         if ctx.frames == 0 {
             return;
         }

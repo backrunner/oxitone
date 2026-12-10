@@ -1,36 +1,33 @@
 import {
   ErrorCode,
   OxitoneError,
-  type EngineOptions,
+  type AudioInspection,
   type CompileOptions,
+  type EngineOptions,
+  type InspectAudioOptions,
   type MidiExportOptions,
   type MidiExportReport,
-  type ProjectSnapshot,
-  type RenderOptions,
-  type InspectAudioOptions,
-  type AudioInspection,
-  type RenderReport,
-  registerPluginOptionsSchema,
-  registerVst3OptionsSchema,
-  type RegisterVst3Options,
-  type RegisteredVst3,
-  type RegisterPluginOptions,
-  type RegisteredPlugin,
   type PluginUiManifest,
+  type ProjectSnapshot,
+  type RegisterOxpOptions,
+  type RegisterPluginOptions,
+  type RegisterVst3Options,
+  type RegisteredOxp,
+  type RegisteredPlugin,
+  type RegisteredVst3,
+  type RenderOptions,
+  type RenderReport,
 } from "@oxitone/protocol";
 import {
   compile as nativeCompile,
-  createEngine,
   dispose as nativeDispose,
-  renderAudio as nativeRenderAudio,
-  inspectAudio as nativeInspectAudio,
-  renderWav as nativeRenderWav,
   exportMidi as nativeExportMidi,
-  registerPlugin as nativeRegisterPlugin,
-  registerVst3 as nativeRegisterVst3,
+  inspectAudio as nativeInspectAudio,
+  renderAudio as nativeRenderAudio,
+  renderWav as nativeRenderWav,
 } from "@oxitone/native";
-import { resolve } from "#platform-path";
-import { Session, withTempEngine, type TransportPosition, type LoopRegion } from "./session.js";
+import { ProjectPluginState } from "./plugin-registrations.js";
+import { Session, withTempEngine, type LoopRegion, type TransportPosition } from "./session.js";
 import type { BarBeatPosition } from "../timing/time-signature.js";
 
 /** Native session lifecycle, separate from project authoring state. */
@@ -38,98 +35,83 @@ export type ProjectCompileOptions = EngineOptions & CompileOptions;
 
 export abstract class ProjectPlayback {
   private activeSession?: Session;
-  private pluginList: RegisterPluginOptions[] = [];
-  private vst3List: RegisterVst3Options[] = [];
-  private pluginUiList: PluginUiManifest[] = [];
-  private policy: EngineOptions["allowPlugins"];
+  private readonly pluginState = new ProjectPluginState();
+
   get registeredPlugins(): RegisterPluginOptions[] {
-    return structuredClone(this.pluginList);
+    return structuredClone(this.pluginState.plugins);
+  }
+  get registeredOxpPlugins(): RegisterOxpOptions[] {
+    return structuredClone(this.pluginState.oxp);
   }
   get registeredVst3Plugins(): RegisterVst3Options[] {
-    return structuredClone(this.vst3List);
+    return structuredClone(this.pluginState.vst3);
   }
+  get pluginPolicy(): EngineOptions["allowPlugins"] {
+    return this.pluginState.policy;
+  }
+  get loadBuiltins(): boolean | undefined {
+    return this.pluginState.loadBuiltins;
+  }
+  get registeredPluginUis(): PluginUiManifest[] {
+    return structuredClone(this.pluginState.uis);
+  }
+
+  /** Set the default plugin trust policy for this project's engines (e.g. from `oxitone.json`). */
+  withPluginPolicy(policy: NonNullable<EngineOptions["allowPlugins"]>): this {
+    this.pluginState.policy = policy;
+    return this;
+  }
+
+  /** Configure whether embedded built-in plugins are loaded (`false` for pure `.oxp` execution). */
+  withLoadBuiltins(enabled: boolean): this {
+    this.pluginState.loadBuiltins = enabled;
+    return this;
+  }
+
+  /** Fluent authoring registration for a standalone `.oxp` package (solid or bundle). */
+  withOxpRegistration(input: RegisterOxpOptions, options?: Pick<EngineOptions, "allowPlugins" | "loadBuiltins">): this {
+    this.registerOxp(input, options);
+    return this;
+  }
+
+  /** Verify and register a standalone `.oxp` package for this project's current and future engines. */
+  registerOxp(
+    input: RegisterOxpOptions,
+    options: Pick<EngineOptions, "allowPlugins" | "loadBuiltins"> = {},
+  ): RegisteredOxp {
+    return this.pluginState.registerOxp(input, options, this.session);
+  }
+
   withVst3Registration(input: RegisterVst3Options): this {
     this.registerVst3(input);
     return this;
   }
+
   /** Register an isolated class for this project's current and future native engines. */
   registerVst3(input: RegisterVst3Options): RegisteredVst3 {
-    const plugin = registerVst3OptionsSchema.parse(input);
-    plugin.source.bundlePath = resolve(plugin.source.bundlePath);
-    plugin.helperPath = resolve(plugin.helperPath);
-    const policy = this.policy ?? plugin.source.allowPlugins;
-    const engine = createEngine({ allowPlugins: policy });
-    try {
-      for (const existing of this.pluginList) nativeRegisterPlugin(engine, existing);
-      for (const existing of this.vst3List) nativeRegisterVst3(engine, existing);
-      const result = nativeRegisterVst3(engine, plugin);
-      const pinned = { ...plugin, source: { ...plugin.source, expectedHash: result.sha256 } };
-      this.session?.registerVst3(pinned);
-      if (
-        !this.vst3List.some(
-          (existing) =>
-            existing.source.classId.toLowerCase() === plugin.source.classId.toLowerCase() &&
-            existing.source.expectedHash === result.sha256,
-        )
-      )
-        this.vst3List.push(pinned);
-      this.policy = policy;
-      return result;
-    } finally {
-      nativeDispose(engine);
-    }
+    return this.pluginState.registerVst3(input, this.session);
   }
-  get pluginPolicy(): EngineOptions["allowPlugins"] {
-    return this.policy;
-  }
+
   /** Fluent authoring registration; signature policy and hash checks are identical to registerPlugin. */
   withPluginRegistration(input: RegisterPluginOptions): this {
     this.registerPlugin(input);
     return this;
   }
 
-  /** Register a native Preview panel for an exact built-in or dylib plugin version.
+  /** Register a native Preview panel for an exact built-in or dynamic plugin version.
    * Layout validation is local to Preview: invalid layouts never reject valid audio.
    * Static imports are watched; UI metadata does not change the musical revision or saved project.
    */
   registerPluginUi(layout: PluginUiManifest): this {
-    const copy = structuredClone(layout);
-    const index = this.pluginUiList.findIndex(
-      (ui) => ui.pluginId === copy.pluginId && ui.pluginVersion === copy.pluginVersion,
-    );
-    if (index < 0) this.pluginUiList.push(copy);
-    else this.pluginUiList[index] = copy;
+    this.pluginState.registerUi(layout);
     return this;
-  }
-  get registeredPluginUis(): PluginUiManifest[] {
-    return structuredClone(this.pluginUiList);
   }
 
   /** Register trusted plugin code for this project's current and future engines. */
   registerPlugin(input: RegisterPluginOptions, options: Pick<EngineOptions, "allowPlugins"> = {}): RegisteredPlugin {
-    const plugin = registerPluginOptionsSchema.parse(input);
-    plugin.libraryPath = resolve(plugin.libraryPath);
-    const policy = options.allowPlugins ?? this.policy;
-    const engine = createEngine({ allowPlugins: policy });
-    try {
-      for (const existing of this.pluginList) nativeRegisterPlugin(engine, existing);
-      for (const existing of this.vst3List) nativeRegisterVst3(engine, existing);
-      const result = nativeRegisterPlugin(engine, plugin);
-      this.session?.registerPlugin({ ...plugin, expectedHash: result.sha256 });
-      if (
-        !this.pluginList.some(
-          (entry) =>
-            entry.manifest.pluginId === result.pluginId && entry.manifest.pluginVersion === result.pluginVersion,
-        )
-      ) {
-        this.pluginList.push({ ...plugin, expectedHash: result.sha256 });
-      }
-      this.policy = policy;
-      return result;
-    } finally {
-      nativeDispose(engine);
-    }
+    return this.pluginState.registerPlugin(input, options, this.session);
   }
+
   protected projectAssetBaseDir: string | undefined;
   /** Absolute resource directory retained when restoring a portable project. */
   get assetBaseDir(): string | undefined {
@@ -145,12 +127,10 @@ export abstract class ProjectPlayback {
    * render and MIDI export. Replaces (and disposes) any previous session.
    */
   async compile(options?: ProjectCompileOptions): Promise<Session> {
-    options = { assetBaseDir: this.assetBaseDir, allowPlugins: this.policy, ...options };
-    const engine = createEngine(options);
+    options = { assetBaseDir: this.assetBaseDir, ...this.pluginState.engineOptions(options), ...options };
+    const engine = this.pluginState.createConfiguredEngine(options);
     let snapshot: ProjectSnapshot;
     try {
-      for (const plugin of this.pluginList) nativeRegisterPlugin(engine, plugin);
-      for (const plugin of this.vst3List) nativeRegisterVst3(engine, plugin);
       snapshot = nativeCompile(engine, this.snapshot(), { assetBaseDir: options?.assetBaseDir });
     } catch (error) {
       nativeDispose(engine);
@@ -182,9 +162,10 @@ export abstract class ProjectPlayback {
     const snapshot = this.snapshot();
     return withTempEngine(
       (engine) => nativeRenderWav(engine, snapshot, { assetBaseDir: this.assetBaseDir, ...options }),
-      { allowPlugins: this.policy },
-      this.pluginList,
-      this.vst3List,
+      this.pluginState.engineOptions(),
+      this.pluginState.plugins,
+      this.pluginState.vst3,
+      this.pluginState.oxp,
     );
   }
 
@@ -193,9 +174,10 @@ export abstract class ProjectPlayback {
     const snapshot = this.snapshot();
     return withTempEngine(
       (engine) => nativeRenderAudio(engine, snapshot, { assetBaseDir: this.assetBaseDir, ...options }),
-      { allowPlugins: this.policy },
-      this.pluginList,
-      this.vst3List,
+      this.pluginState.engineOptions(),
+      this.pluginState.plugins,
+      this.pluginState.vst3,
+      this.pluginState.oxp,
     );
   }
 
@@ -204,9 +186,10 @@ export abstract class ProjectPlayback {
     const snapshot = this.snapshot();
     return withTempEngine(
       (engine) => nativeInspectAudio(engine, snapshot, { assetBaseDir: this.assetBaseDir, ...options }),
-      { allowPlugins: this.policy },
-      this.pluginList,
-      this.vst3List,
+      this.pluginState.engineOptions(),
+      this.pluginState.plugins,
+      this.pluginState.vst3,
+      this.pluginState.oxp,
     );
   }
 

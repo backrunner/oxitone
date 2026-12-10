@@ -55,9 +55,15 @@ pub fn descriptor() -> PluginDescriptor {
         capabilities: oxitone_graph::PluginCapabilities {
             sidechain_input: false,
             reports_tail: true,
+            supports_resources: true,
+            initial_params_in_create: true,
             ..Default::default()
         },
-        resources: Vec::new(),
+        resources: vec![oxitone_graph::ResourceSlotDescriptor {
+            id: super::SAMPLE_RESOURCE_KEY.into(),
+            kind: oxitone_graph::ResourceKind::SamplePcm,
+            required: true,
+        }],
         state_schema: None,
         max_polyphony: Some(32),
     }

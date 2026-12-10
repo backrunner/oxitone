@@ -12,16 +12,17 @@ The browser/Wasm entry is `@oxitone/web`. It reuses authoring classes and adds
 (Worker + AudioWorklet playback). See [Wasm and Web Audio](web.md) for setup,
 API examples, watch, platform boundaries and verification.
 
-| Package               | Use                                                                 |
-| --------------------- | ------------------------------------------------------------------- |
-| `@oxitone/core`       | Project, builders, instrument helpers, automation and project files |
-| `@oxitone/samples`    | `importSample` metadata and normalized WAV caching                  |
-| `@oxitone/midi`       | SMF export facade and option/report types                           |
-| `@oxitone/protocol`   | Schemas, wire types, canonical encoding and error codes             |
-| `@oxitone/soundpacks` | CC0 and CC-BY sampled pianos, orchestral kits, and drum kits        |
-| `oxitone`             | Unified Project/builders, presets, sample import and native facade  |
-| `@oxitone/native`     | Lower-level engine facade and native binary resolver                |
-| `@oxitone/cli`        | `build`, `render`, `export-midi`, `doctor`, `preview` commands      |
+| Package               | Use                                                                             |
+| --------------------- | ------------------------------------------------------------------------------- |
+| `@oxitone/core`       | Project, builders, instrument/plugin helpers, automation and project files      |
+| `@oxitone/samples`    | `importSample` metadata and normalized WAV caching                              |
+| `@oxitone/midi`       | SMF export facade and option/report types                                       |
+| `@oxitone/oxp`        | OXP 1.0 packaging SDK (`OXP1` solid & bundle), verifier, typegen, resolver      |
+| `@oxitone/protocol`   | Schemas, wire types, canonical encoding and error codes                         |
+| `@oxitone/soundpacks` | CC0 and CC-BY sampled pianos, orchestral kits, and drum kits                    |
+| `oxitone`             | Unified Project/builders, presets, sample import, native facade & `oxitone/oxp` |
+| `@oxitone/native`     | Lower-level engine facade, `.oxp` registration and native binary resolver       |
+| `@oxitone/cli`        | `oxp`, `daw`, `preview`, `build`, `inspect`, `render`, `export-midi`, `doctor`  |
 
 The generated native package is a build artifact interface, not an authoring API.
 
@@ -272,10 +273,13 @@ usage returns exit code 2. `preview <entry.ts>` launches the read-only GPUI app 
 dependency watcher. `build <entry.ts> [-o project.mjs] [--watch]` creates one ESM code
 artifact from local modules; Preview executes the same bundled representation.
 See [preview and global CLI usage](preview.md).
-Low-level consumers can use `createEngine`,
+Low-level consumers can use `createEngine`, `registerOxp`, `inspectOxpNative`,
 `compile`, `enqueueTransport`, `renderWav`, `exportMidi`, diagnostics and `dispose`
-from `oxitone`. Third-party plugins register explicitly with `registerPlugin` and
-their manifest/path; loading and validation occur on the control thread. See the
+from `oxitone`. Standalone `.oxp` plugins register with `registerOxp(engine, { path, expectedOxpHash?, expectedBinaryHash?, target? })`
+or declaratively via `oxitone.json` `plugins.dependencies`; raw dynamic libraries can also register explicitly
+with `registerPlugin`. Pass `createEngine({ loadBuiltins: false })` to run a decoupled host with zero
+statically registered built-ins and load plugins exclusively via `.oxp`. Loading and ABI v3 validation
+occur on the control thread. See [the OXP 1.0 & ABI v3 guide](oxp.md) and the
 [plugin ABI specification](../.agents/docs/08-plugin-abi.md).
 
 The [drum-machine example](../examples/drum-machine) demonstrates a complete dynamic
@@ -285,14 +289,20 @@ local unsigned development libraries and explicitly selects `allowPlugins: "any"
 Instrument parameters use their descriptor IDs (the example uses `volume` and
 `decay`); channel controls such as `level` and `pan` take precedence over instrument
 parameters with the same name. Saved projects retain plugin IDs and versions;
-register the matching libraries on the engine used to render their snapshots.
+register the matching `.oxp` packages or libraries on the engine used to render their snapshots.
 
-`project.registerPlugin({libraryPath, manifest, expectedHash?}, {allowPlugins?})`
-retains validated paths and hashes for subsequent compile/play/render calls, and
-registers with an existing Session. `session.registerPlugin` affects that Session;
+`project.registerOxp({path, expectedOxpHash?, expectedBinaryHash?, target?}, {allowPlugins?})`
+(or fluent `project.withOxpRegistration(...)`) and `project.registerPlugin(...)`
+retain validated paths and hashes for subsequent compile/play/render calls, and
+register with an existing Session. `project.withPluginPolicy(policy)` sets the default
+trust policy (`"signed-only"` or `"any"`). Use `plugin()`, `instrumentPlugin()`, and
+`effectPlugin()` (with generated `.oxitone/plugins.d.ts` module augmentation from
+`oxitone oxp typegen`) to author typed, path-free plugin references.
+`session.registerOxp` / `session.registerPlugin` affect that Session;
 `session.pluginDiagnostics()` reports per-plugin faults. Register before compiling
 when selecting a different trust policy: an existing Session keeps its engine policy.
-`getPluginInfo(engine, id, version)` reads authoritative native descriptor metadata.
+`getPluginInfo(engine, id, version)` reads authoritative native descriptor metadata
+(`format: "builtin" | "oxi" | "oxp" | "vst3"`, `abiMajor: 3 | null`).
 Registration is runtime configuration and is not saved into the project snapshot.
 
 ## Offline audio inspection
@@ -363,13 +373,15 @@ at a block boundary, resetting voices. Use `setParameter` for continuous live ch
 
 Declarative music authoring (`Project`, `Pattern`, synth helpers, presets, and Source-DAW)
 lives exclusively in TypeScript. For Rust applications and plugin authors, the workspace
-provides two pure-Rust crates:
+provides four pure-Rust crates:
 
 - **`oxitone` (`crates/oxitone`) — Engine Host SDK**: Loads TypeScript-authored `ProjectSnapshot`
   values or portable project directories (`LoadedProject::open`), compiles and hot-swaps graphs,
   drives CoreAudio or simulated playback (`Engine::play` / `pause` / `stop` / `seek`), queues
-  live parameters (`set_parameter`), registers dynamic `.dylib`, static `oxitone-plugin`, native
-  trait, or macOS VST3 plugins, exports WAV/MIDI, and inspects/caches/encodes samples:
+  live parameters (`set_parameter`), registers standalone `.oxp` packages (`Engine::register_oxp`),
+  dynamic ABI v3 libraries, static `oxitone-plugin` entries, native traits, or macOS VST3 plugins,
+  supports `EngineOptions { load_builtins: Some(false), .. }` for pure `.oxp` host decoupling,
+  exports WAV/MIDI, and inspects/caches/encodes samples:
 
 ```rust
 use oxitone::{AudioBackend, Engine, EngineOptions, LoadedProject, RenderOptions};
@@ -383,8 +395,18 @@ engine.compile_project(&loaded)?;
 engine.render_wav_for_project(&loaded, &RenderOptions::new("mix.wav"))?;
 ```
 
-- **`oxitone-plugin` (`crates/plugin`) — Safe Plugin ABI v1 SDK**: Zero-dependency `std`-only
-  crate for writing `#![forbid(unsafe_code)]` ABI v1 instruments and effects (`Plugin` trait,
-  `const` `PluginMeta` / `ParamSpec`, zero-allocation `ProcessBlock`, `catch_unwind`-guarded
-  `export_plugin!` / `declare_plugin_entry!`, and `manifest_json_from_meta`).
+- **`oxitone-plugin` (`crates/plugin`) — Safe Plugin ABI v3 SDK**: Zero-dependency `std`-only
+  crate for writing `#![forbid(unsafe_code)]` ABI v3 instruments, effects, and visualizers
+  (`Plugin` trait, `const` `PluginMeta` / `ParamSpec`, 14 capability flags, `validate_config`,
+  `sync_lookahead_frames`, dynamic sample resources, transport info, zero-allocation `ProcessBlock`,
+  `catch_unwind`-guarded `export_plugin!` / `declare_plugin_entry!`, and `manifest_json_from_meta`).
   See `crates/example-drums` for a complete `#![forbid(unsafe_code)]` reference plugin.
+
+- **`oxitone-oxp` (`crates/oxp`, re-exported as `oxitone::oxp`) — OXP 1.0 Packaging & Resolution SDK**:
+  Reads, verifies, and writes single-plugin `.oxp` packages in both custom `OXP1` solid binary and
+  isomorphic directory bundle formats (`OxpBuilder`, `OxpPackage`, `inspect_oxp`, atomic binary cache
+  extraction, project-local + global resolver, and `.d.ts` type generation).
+
+- **`oxitone-oxp-builtin` (`crates/oxp-builtin`) — Standalone Built-in Exporter**:
+  Compiles any individual first-party Oxitone plugin (`OXITONE_OXP_PLUGIN_ID=<id>`) into an
+  independent single-plugin ABI v3 cdylib ready for `oxitone oxp pack`. See [OXP 1.0 & ABI v3](oxp.md).

@@ -9,6 +9,7 @@
 
 mod engine;
 mod export;
+mod oxp_load;
 mod plugins;
 mod project_file;
 mod transport;
@@ -24,8 +25,9 @@ pub use transport::{LoopFrames, PlayRequest, Position, TransportSnapshot};
 pub use oxitone_core::wire::{
     self, decode_project_snapshot, encode_project_snapshot, AllowPlugins, AudioBackend,
     AudioExportFormat, DeviceChangePolicy, DeviceRatePolicy, EngineOptions, LatencyMode,
-    MetronomeOptions, PluginManifest, ProjectSnapshot, RegisterPluginOptions, RegisteredPlugin,
-    RenderFormatTarget, ResampleQuality,
+    MetronomeOptions, OxpAssetRef, OxpManifest, OxpPackageFormat, OxpPluginSpec, OxpPresetEntry,
+    OxpTargetArtifact, OxpUiSpec, PluginManifest, ProjectSnapshot, RegisterOxpOptions,
+    RegisterPluginOptions, RegisteredOxp, RegisteredPlugin, RenderFormatTarget, ResampleQuality,
 };
 pub use oxitone_core::{codes, Beat, OxitoneError, PROTOCOL_VERSION};
 pub use oxitone_graph::{
@@ -34,6 +36,8 @@ pub use oxitone_graph::{
 };
 #[cfg(not(target_family = "wasm"))]
 pub use oxitone_io_macos::OutputDeviceInfo;
+pub use oxitone_oxp as oxp;
+pub use oxitone_oxp::{inspect_oxp, OxpInspection};
 pub use oxitone_plugin::StaticPluginEntry;
 #[cfg(not(target_family = "wasm"))]
 pub use oxitone_render::inspection::{

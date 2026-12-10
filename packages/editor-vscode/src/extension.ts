@@ -85,8 +85,8 @@ export function activate(context: vscode.ExtensionContext): void {
     if (!socket) return;
     const session = connect(socket);
     await session.ready();
-    const first = session.view.document?.files[0];
-    if (first) await session.openSource(first.path);
+    const target = session.view.document?.entry ?? session.view.document?.files[0]?.path;
+    if (target) await session.openSource(target);
   });
   command("oxitone.start", async () => {
     const active = vscode.window.activeTextEditor?.document;
@@ -178,7 +178,9 @@ export function activate(context: vscode.ExtensionContext): void {
     const from =
       item?.fileName ??
       (await vscode.window.showQuickPick(
-        (session.view.document?.files ?? []).map((file) => file.path),
+        (session.view.document?.files ?? [])
+          .filter((file) => file.path !== session.view.document?.entry && basename(file.path) !== "oxitone.json")
+          .map((file) => file.path),
         { title: "Select TypeScript source to rename" },
       ));
     if (!from) return;
@@ -201,7 +203,7 @@ export function activate(context: vscode.ExtensionContext): void {
       item?.fileName ??
       (await vscode.window.showQuickPick(
         (session.view.document?.files ?? [])
-          .filter((file) => file.path !== session.view.document?.entry)
+          .filter((file) => file.path !== session.view.document?.entry && basename(file.path) !== "oxitone.json")
           .map((file) => file.path),
         { title: "Select TypeScript source to delete" },
       ));

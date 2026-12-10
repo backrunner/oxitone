@@ -1,0 +1,437 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "oxpVersion": {
+      "type": "number",
+      "const": 1
+    },
+    "plugin": {
+      "type": "object",
+      "properties": {
+        "pluginId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+        },
+        "pluginVersion": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 128,
+          "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\\+[0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*)?$"
+        },
+        "abiMajor": {
+          "type": "number",
+          "const": 3
+        },
+        "abiMinor": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "minHostVersion": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 128,
+          "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\\+[0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*)?$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "instrument",
+            "effect"
+          ]
+        },
+        "inputLayout": {
+          "type": "string",
+          "enum": [
+            "none",
+            "mono",
+            "stereo"
+          ]
+        },
+        "outputLayout": {
+          "type": "string",
+          "enum": [
+            "mono",
+            "stereo"
+          ]
+        },
+        "parameters": {
+          "maxItems": 4096,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "label": {
+                "type": "string"
+              },
+              "unit": {
+                "type": "string",
+                "enum": [
+                  "normalized",
+                  "db",
+                  "hz",
+                  "semitones",
+                  "seconds",
+                  "beats",
+                  "enum"
+                ]
+              },
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "default": {
+                "type": "number"
+              },
+              "smoothing": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "linear",
+                  "one-pole"
+                ]
+              },
+              "rate": {
+                "type": "string",
+                "enum": [
+                  "control",
+                  "audio"
+                ]
+              },
+              "automation": {
+                "type": "boolean"
+              },
+              "mapping": {
+                "type": "string",
+                "enum": [
+                  "linear",
+                  "log",
+                  "bipolar",
+                  "enum"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "unit",
+              "min",
+              "max",
+              "default",
+              "smoothing",
+              "rate"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "sidechainInput": {
+          "type": "boolean"
+        },
+        "reportsTail": {
+          "type": "boolean"
+        },
+        "supportsState": {
+          "type": "boolean"
+        },
+        "supportsResources": {
+          "type": "boolean"
+        },
+        "configMigrate": {
+          "type": "boolean"
+        },
+        "dynamicResources": {
+          "type": "boolean"
+        },
+        "audioPassthrough": {
+          "type": "boolean"
+        },
+        "audioTap": {
+          "type": "boolean"
+        },
+        "uiOnlyParams": {
+          "type": "boolean"
+        },
+        "transportAware": {
+          "type": "boolean"
+        },
+        "midiInput": {
+          "type": "boolean"
+        },
+        "midiOutput": {
+          "type": "boolean"
+        },
+        "preferIsolation": {
+          "type": "boolean"
+        },
+        "initialParamsInCreate": {
+          "type": "boolean"
+        },
+        "stateSchema": {
+          "type": "string",
+          "minLength": 1
+        },
+        "resources": {
+          "maxItems": 32,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "samplePcm",
+                  "opaqueBytes"
+                ]
+              },
+              "required": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "required"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "maxPolyphony": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 65536
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "vendor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "license": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "pluginId",
+        "pluginVersion",
+        "abiMajor",
+        "abiMinor",
+        "minHostVersion",
+        "kind",
+        "inputLayout",
+        "outputLayout",
+        "parameters",
+        "sidechainInput",
+        "reportsTail",
+        "displayName",
+        "vendor"
+      ],
+      "additionalProperties": false
+    },
+    "targets": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "enum": [
+          "darwin-universal",
+          "darwin-arm64",
+          "darwin-x86_64",
+          "windows-x86_64",
+          "windows-arm64",
+          "linux-x86_64-gnu",
+          "linux-arm64-gnu",
+          "linux-x86_64-musl",
+          "linux-arm64-musl",
+          "wasm32-oxp"
+        ]
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "entry": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "cdylib",
+              "wasm"
+            ]
+          },
+          "symbol": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "entry",
+          "sha256",
+          "format"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "ui": {
+      "type": "object",
+      "properties": {
+        "declarative": {
+          "type": "object",
+          "properties": {
+            "entry": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "entry",
+            "sha256"
+          ],
+          "additionalProperties": false
+        },
+        "native": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "enum": [
+              "darwin-universal",
+              "darwin-arm64",
+              "darwin-x86_64",
+              "windows-x86_64",
+              "windows-arm64",
+              "linux-x86_64-gnu",
+              "linux-arm64-gnu",
+              "linux-x86_64-musl",
+              "linux-arm64-musl",
+              "wasm32-oxp"
+            ]
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "entry": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            },
+            "required": [
+              "entry",
+              "sha256"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "types": {
+      "type": "object",
+      "properties": {
+        "entry": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "entry",
+        "sha256"
+      ],
+      "additionalProperties": false
+    },
+    "presets": {
+      "maxItems": 256,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "entry": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "entry",
+          "sha256"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "deterministic": {
+      "type": "string",
+      "enum": [
+        "bitwise",
+        "bounded",
+        "non-deterministic"
+      ]
+    }
+  },
+  "required": [
+    "oxpVersion",
+    "plugin",
+    "targets"
+  ],
+  "additionalProperties": false
+}

@@ -117,6 +117,7 @@ fn phaser_remains_stable_at_low_sample_rates() {
             note_events: &[],
             parameter_events: if block == 0 { &events } else { &[] },
             sidechain: None,
+            transport: None,
         });
         assert!(
             out_l
@@ -165,6 +166,7 @@ fn nan_parameters_are_ignored_and_prepare_preserves_settings() {
             note_events: &[],
             parameter_events: &bad,
             sidechain: None,
+            transport: None,
         });
         assert!(l.iter().chain(&r).all(|v| v.is_finite()), "{id} NaN event");
     }

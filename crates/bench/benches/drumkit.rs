@@ -1,23 +1,19 @@
 //! 16 pads (with choke groups and per-pad pan) / 16 simultaneous voices.
 use criterion::{black_box, criterion_group, criterion_main, Criterion};
-use oxitone_core::wire::SampleFormat;
-use oxitone_graph::{HostContext, NoteEvent, NoteEventKind, PluginInstance, ProcessContext};
-use oxitone_instruments::{drumkit::DrumkitPlugin, InstrumentConfig, SampleProvider};
+use oxitone_core::wire::{ResampleQuality, SampleFormat};
+use oxitone_graph::{
+    CreateContext, HostContext, NoteEvent, NoteEventKind, Plugin, PluginResources,
+    PreparedResource, ProcessContext,
+};
+use oxitone_instruments::drumkit::DrumkitPlugin;
 use oxitone_samples::{ChannelLayoutAction, PreparedSample, SampleMetadata};
 use std::{collections::BTreeMap, sync::Arc};
-
-struct Samples(Arc<PreparedSample>);
-impl SampleProvider for Samples {
-    fn prepared_sample(&self, _: &str) -> Option<Arc<PreparedSample>> {
-        Some(self.0.clone())
-    }
-}
 
 fn benchmark(c: &mut Criterion) {
     let signal = (0..48000)
         .map(|i| (std::f64::consts::TAU * 180.0 * i as f64 / 48000.0).sin() as f32 * 0.08)
         .collect();
-    let samples = Samples(Arc::new(PreparedSample {
+    let sample = Arc::new(PreparedSample {
         channels: vec![signal],
         sample_rate: 48000,
         loop_points: None,
@@ -31,7 +27,7 @@ fn benchmark(c: &mut Criterion) {
             channel_layout_action: ChannelLayoutAction::Kept,
             decoder: None,
         },
-    }));
+    });
     let roles = ["kick", "snare", "hat", "tom", "cymbal", "perc"];
     let regions: Vec<_> = (0..16)
         .map(|i| {
@@ -49,22 +45,22 @@ fn benchmark(c: &mut Criterion) {
         })
         .collect();
     let state = serde_json::json!({ "version": 1, "regions": regions });
-    let resources = BTreeMap::from([("a".into(), "smp_bench".into())]);
+    let mut resources = PluginResources::new();
+    resources.insert("a".into(), PreparedResource::SamplePcm(sample));
     let parameters = BTreeMap::from([("tone".into(), 0.2), ("decay".into(), 0.7)]);
     let host = HostContext {
         sample_rate: 48000.0,
         max_block_size: 128,
     };
     let mut instance = DrumkitPlugin
-        .create_configured(
-            &host,
-            &InstrumentConfig {
-                parameters: &parameters,
-                resources: Some(&resources),
-                state: Some(&state),
-            },
-            &samples,
-        )
+        .try_create_v3(&CreateContext {
+            host: &host,
+            resample_quality: ResampleQuality::Sinc256,
+            parameters: &parameters,
+            state: Some(&state),
+            resources: &resources,
+            callbacks: None,
+        })
         .unwrap();
     let events: Vec<_> = (0..16)
         .map(|i| NoteEvent {
@@ -99,6 +95,7 @@ fn benchmark(c: &mut Criterion) {
                         note_events: if trigger { &events } else { &[] },
                         parameter_events: &[],
                         sidechain: None,
+                        transport: None,
                     });
                     black_box((&left, &right));
                     block += 1;

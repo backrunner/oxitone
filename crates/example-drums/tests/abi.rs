@@ -1,26 +1,31 @@
 #[path = "../../render/tests/common/allocations.rs"]
 mod allocations;
 
-use oxitone_example_drums::{oxitone_plugin_entry_v2, Machine};
+use oxitone_example_drums::{oxitone_plugin_entry_v3, Machine};
 use oxitone_plugin::abi::{
-    OxiHostContextV2, OxiParameterEventV2, OxiProcessContextV2, OxiStateViewV2, OXI_RESET_FLUSH,
+    OxiHostContextV3, OxiParameterEventV3, OxiProcessContextV3, OxiStateViewV3,
+    OXI_RESAMPLE_SINC256, OXI_RESET_FLUSH,
 };
 use oxitone_plugin::{manifest_json_from_meta, NoteEvent, NoteEventKind, Plugin};
 
 #[test]
 fn abi_offsets_parameter_before_note_tail_and_no_heap_activity() {
-    let entry = unsafe { &*oxitone_plugin_entry_v2() };
-    let host = OxiHostContextV2 {
-        struct_size: std::mem::size_of::<OxiHostContextV2>() as u32,
+    let entry = unsafe { &*oxitone_plugin_entry_v3() };
+    let host = OxiHostContextV3 {
+        struct_size: std::mem::size_of::<OxiHostContextV3>() as u32,
         sample_rate: 48_000.0,
         max_block_size: 128,
-        state: OxiStateViewV2 {
+        resample_quality: OXI_RESAMPLE_SINC256,
+        state: OxiStateViewV3 {
             bytes: std::ptr::null(),
             len: 0,
             schema: std::ptr::null(),
         },
         resources: std::ptr::null(),
         resource_count: 0,
+        initial_parameters: std::ptr::null(),
+        initial_parameter_count: 0,
+        callbacks: std::ptr::null(),
     };
     let ptr = unsafe { entry.create.unwrap()(&host) };
     assert!(!ptr.is_null());
@@ -36,13 +41,13 @@ fn abi_offsets_parameter_before_note_tail_and_no_heap_activity() {
         velocity: 0.8,
         event_token: 1,
     }];
-    let parameters = [OxiParameterEventV2 {
+    let parameters = [OxiParameterEventV3 {
         frame_offset: 7,
         parameter_index: 1,
         value: 2.0,
     }];
-    let ctx = OxiProcessContextV2 {
-        struct_size: std::mem::size_of::<OxiProcessContextV2>() as u32,
+    let ctx = OxiProcessContextV3 {
+        struct_size: std::mem::size_of::<OxiProcessContextV3>() as u32,
         frames: 128,
         sample_rate: 48_000.0,
         inputs: std::ptr::null(),
@@ -55,6 +60,7 @@ fn abi_offsets_parameter_before_note_tail_and_no_heap_activity() {
         parameter_count: 1,
         sidechain: std::ptr::null(),
         sidechain_count: 0,
+        transport: std::ptr::null(),
     };
     let mut status = 0;
     let mut remaining = 0;

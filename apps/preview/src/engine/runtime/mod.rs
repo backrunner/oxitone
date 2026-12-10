@@ -8,7 +8,8 @@ use crate::{
 };
 use oxitone_core::{
     wire::{
-        AllowPlugins, NativeCommand, ProjectSnapshot, RegisterPluginOptions, TransportCommandKind,
+        AllowPlugins, NativeCommand, ProjectSnapshot, RegisterOxpOptions, RegisterPluginOptions,
+        TransportCommandKind,
     },
     OxitoneError,
 };
@@ -77,16 +78,20 @@ impl Engine {
                 snapshot,
                 asset_base_dir,
                 plugins,
+                oxp_plugins,
                 vst3_plugins,
                 plugin_uis,
                 allow_plugins,
+                load_builtins,
                 hash,
             } => self.replace(
                 *snapshot,
                 asset_base_dir,
                 plugins,
+                oxp_plugins,
                 vst3_plugins,
                 allow_plugins,
+                load_builtins,
                 &hash,
                 plugin_uis,
             ),
@@ -130,13 +135,16 @@ impl Engine {
         json!({"protocolVersion":"1.0","type":"rejected","code":error.code,"message":error.message,"path":error.path})
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn replace(
         &mut self,
         snapshot: ProjectSnapshot,
         base: String,
         plugins: Vec<RegisterPluginOptions>,
+        oxp_plugins: Vec<RegisterOxpOptions>,
         vst3_plugins: Vec<Value>,
         policy: Option<AllowPlugins>,
+        load_builtins: Option<bool>,
         hash: &str,
         plugin_uis: Value,
     ) -> Result<(), OxitoneError> {
@@ -153,8 +161,10 @@ impl Engine {
             &snapshot,
             &base,
             &plugins,
+            &oxp_plugins,
             &vst3_plugins,
             policy,
+            load_builtins,
         )?;
         if self.audio_key == Some(audio_key) {
             if let (Some(previous), Some(registry)) = (&self.current, &self.registry) {
@@ -192,17 +202,24 @@ impl Engine {
                 "restart preview to change sample rate or block size during a session",
             ));
         }
+        let load_builtins_enabled = load_builtins.unwrap_or(true);
         let export_source = crate::export::state::ExportSource {
             asset_base_dir: base.clone(),
             plugins: plugins.clone(),
+            oxp_plugins: oxp_plugins.clone(),
             vst3_plugins: vst3_plugins.clone(),
             allow_plugins: policy,
+            load_builtins,
         };
         let (registry, loaded, libraries) = LoadedPlugins::load(
             plugins,
+            oxp_plugins,
             vst3_plugins,
             policy.unwrap_or(AllowPlugins::SignedOnly),
+            load_builtins_enabled,
         )?;
+        let master_limiter =
+            load_builtins_enabled || registry.lookup("oxitone.limiter", "1.0.0").is_some();
         let store =
             SampleStore::with_shared_cache(Some(PathBuf::from(base)), self.sample_cache.clone());
         let mut graph = Box::new(RenderGraph::compile(
@@ -212,6 +229,7 @@ impl Engine {
             &RenderGraphOptions {
                 respect_solo: true,
                 metronome_level: Some(0.5),
+                master_limiter,
                 ..Default::default()
             },
         )?);

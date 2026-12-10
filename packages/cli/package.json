@@ -39,6 +39,7 @@
     "@oxitone/core": "workspace:*",
     "@oxitone/mcp": "workspace:*",
     "@oxitone/native": "workspace:*",
+    "@oxitone/oxp": "workspace:*",
     "@oxitone/protocol": "workspace:*",
     "@oxitone/soundpacks": "workspace:*",
     "@oxitone/vst3": "workspace:*",

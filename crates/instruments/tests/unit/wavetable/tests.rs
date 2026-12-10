@@ -9,19 +9,16 @@ use oxitone_graph::abi::{ParameterEvent, Plugin, PluginInstance};
 use oxitone_graph::PluginRegistry;
 
 use super::{parameter_specs, WavetableSynthInstance, WavetableSynthPlugin};
+use crate::builtin_plugins;
 use crate::testutil::*;
-use crate::{builtin_plugins, InstrumentConfig};
 
 fn empty_params() -> BTreeMap<String, f64> {
     BTreeMap::new()
 }
 
 fn configured(params: &BTreeMap<String, f64>) -> WavetableSynthInstance {
-    let plugin = WavetableSynthPlugin;
-    let config = InstrumentConfig::new(params);
-    let mut instance = plugin
-        .create_configured(&host(), &config)
-        .expect("valid config");
+    let values = crate::params::initial_values(parameter_specs(), params).expect("valid config");
+    let mut instance = WavetableSynthInstance::new(48_000.0, 128, values);
     instance.prepare(48_000.0, 128);
     instance
 }
@@ -40,7 +37,7 @@ fn descriptor_validates_and_registers() {
     assert!(registry.contains_id(crate::SAMPLER_PLUGIN_ID));
     assert!(registry.contains_id(crate::DRUMKIT_PLUGIN_ID));
     assert!(registry.contains_id(crate::SLICER_PLUGIN_ID));
-    assert!(registry.contains_id(oxitone_graph::multisampler::PLUGIN_ID));
+    assert!(registry.contains_id(crate::MULTISAMPLER_PLUGIN_ID));
 }
 
 #[test]
@@ -66,20 +63,21 @@ fn unknown_or_out_of_range_initial_parameter_is_rejected() {
     let plugin = WavetableSynthPlugin;
     let mut params = BTreeMap::new();
     params.insert("filter.cutoff".to_string(), 100_000.0);
-    let config = InstrumentConfig::new(&params);
-    let err = plugin.create_configured(&host(), &config).err().unwrap();
+    let err = create_v3(&plugin, &host(), &params, None, None, None)
+        .err()
+        .unwrap();
     assert_eq!(err.code, oxitone_core::codes::INVALID_PROJECT);
 
     let mut params = BTreeMap::new();
     params.insert("not.a.parameter".to_string(), 1.0);
-    let config = InstrumentConfig::new(&params);
-    let err = plugin.create_configured(&host(), &config).err().unwrap();
+    let err = create_v3(&plugin, &host(), &params, None, None, None)
+        .err()
+        .unwrap();
     assert_eq!(err.code, oxitone_core::codes::INVALID_PROJECT);
 
     let mut params = BTreeMap::new();
     params.insert("voiceMode".to_string(), 0.5);
-    let config = InstrumentConfig::new(&params);
-    assert!(plugin.create_configured(&host(), &config).is_err());
+    assert!(create_v3(&plugin, &host(), &params, None, None, None).is_err());
 }
 
 #[test]

@@ -170,6 +170,7 @@ fn transient_shaper_respects_silent_and_hot_external_sidechain() {
                 note_events: &[],
                 parameter_events: &[],
                 sidechain: Some(&[&sc[start..end], &sc[start..end]]),
+                transport: None,
             });
         }
         out

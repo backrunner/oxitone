@@ -18,6 +18,8 @@ import {
   type EngineOptions,
   type RegisterPluginOptions,
   type RegisteredPlugin,
+  type RegisterOxpOptions,
+  type RegisteredOxp,
   type RegisterVst3Options,
   type RegisteredVst3,
   type Vst3InstanceTarget,
@@ -40,6 +42,7 @@ import {
   setParameter as nativeSetParameter,
   type EngineHandle,
   registerPlugin as nativeRegisterPlugin,
+  registerOxp as nativeRegisterOxp,
   registerVst3 as nativeRegisterVst3,
   getVst3Instances,
   controlVst3Instance,
@@ -83,6 +86,10 @@ export class Session {
   registerPlugin(options: RegisterPluginOptions): RegisteredPlugin {
     this.assertActive();
     return nativeRegisterPlugin(this.engine, options);
+  }
+  registerOxp(options: RegisterOxpOptions): RegisteredOxp {
+    this.assertActive();
+    return nativeRegisterOxp(this.engine, options);
   }
   registerVst3(options: RegisterVst3Options): RegisteredVst3 {
     this.assertActive();
@@ -240,10 +247,12 @@ export async function withTempEngine<T>(
   options?: EngineOptions,
   plugins: readonly RegisterPluginOptions[] = [],
   vst3Plugins: readonly RegisterVst3Options[] = [],
+  oxpPlugins: readonly RegisterOxpOptions[] = [],
 ): Promise<T> {
   const engine = createEngine(options);
   try {
     for (const plugin of plugins) nativeRegisterPlugin(engine, plugin);
+    for (const oxp of oxpPlugins) nativeRegisterOxp(engine, oxp);
     for (const plugin of vst3Plugins) nativeRegisterVst3(engine, plugin);
     return run(engine);
   } finally {

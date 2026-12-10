@@ -1,7 +1,7 @@
 {
   "pluginId": "fixture.gain",
   "pluginVersion": "1.0.0",
-  "abiMajor": 2,
+  "abiMajor": 3,
   "abiMinor": 0,
   "minHostVersion": "0.1.0",
   "kind": "effect",

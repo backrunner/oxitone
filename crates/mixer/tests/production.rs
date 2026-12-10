@@ -91,6 +91,7 @@ fn every_effect_parameter_extreme_process_and_reset_remain_finite_and_allocation
                         note_events: &[],
                         parameter_events: if block == 0 { &params } else { &[] },
                         sidechain: None,
+                        transport: None,
                     });
                 }
                 instance.reset();

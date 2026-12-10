@@ -128,6 +128,11 @@ impl Engine {
             }
         }
         let mut resolved = options.clone();
+        if !self.load_builtins_enabled()
+            && self.plugins.lookup("oxitone.limiter", "1.0.0").is_none()
+        {
+            resolved.master_limiter = false;
+        }
         if resolved.parameter_events.is_empty() && !self.parameter_events.is_empty() {
             resolved.parameter_events = self.parameter_events.clone();
         }

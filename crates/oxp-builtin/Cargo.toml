@@ -1,0 +1,22 @@
+[package]
+name = "oxitone-oxp-builtin"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Standalone single-plugin ABI v3 cdylib wrapper for any first-party Oxitone plugin"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+oxitone-core = { path = "../core" }
+oxitone-graph = { path = "../graph" }
+oxitone-instruments = { path = "../instruments" }
+oxitone-mixer = { path = "../mixer" }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+
+[dev-dependencies]
+oxitone = { path = "../oxitone" }
+oxitone-oxp = { path = "../oxp" }
+sha2.workspace = true

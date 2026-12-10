@@ -1,6 +1,6 @@
 # DAW 工程控件与编排事务
 
-本增量延续 Document 2.0、Engine 1.2 与 Plugin ABI 1，补齐日常编排的操作入口。
+本增量延续 Document 2.0、Engine 1.7 与统一 Plugin ABI v3 / OXP 1.0（见 [27](27-oxp-plugin-standard.md)），补齐日常编排的操作入口。
 它不代表 source/DAW 设计矩阵全部完成。未实现的运行时与资产能力仍见 [18](18-project-daw.md)。
 
 ## 工程事务
@@ -195,13 +195,16 @@ instance 身份跟踪，重排仍显示原插件；替换／删除后旧面板�
 `configure` 在验证后保留原输入配置对象的来源关联；新增插件的配置通过捕获的 Project 边界
 定位，并以 runtime usage 与完整候选校验确认。内置／npm 插件均可在添加后继续编辑参数。
 
-外部插件使用同一入口：独立 helper 验证 library/manifest/hash 和既有签名策略，检查 metadata、
-库、模块与 lockfile 读集；新增注册写为项目本地 `.withPluginRegistration(...)`，库路径基于
-`import.meta.dirname` 与正常 node_modules 包路径，不写入 pnpm store 实际路径。
-已有注册保持不变，同 ID/version 不允许不同 hash 冲突。expected frame 只允许增加这份精确注册，
-其他 plugins、plugin UI、allowPlugins、assetBaseDir 继续校验。默认 signed-only 不自动降级。
-音乐操作不修改 node_modules；显式 package 生命周期任务保持独立。
+外部插件使用同一入口：独立 `plugin-worker` 验证 `.oxp` 包（或传统 library/manifest）、hash 和既有签名策略，检查 metadata、
+包体/库、模块与 lockfile 读集：
+
+- **OXP 1.0 插件（`oxp-project` / `oxp-global`）**：若工程含 `oxitone.json`，分配时在同一 Document 事务中原子更新 `oxitone.json` 的 `plugins.dependencies`（保留已有 `targets` 锁并在需要时写入项目相对 `path`），用户 `.ts` 源码仅写入声明式配置（不污染二进制路径或 inline manifest），且包内 `ui/panel.json` 自动合并进 `pluginUis`；无 `oxitone.json` 的单文件 `.ts` 工程则回退写入 `.withOxpRegistration({ path, expectedOxpHash, expectedBinaryHash })`（项目本地包用 `import.meta.dirname` 相对路径，全局包保留绝对路径）。
+- **传统 npm 插件**：新增注册写为项目本地 `.withPluginRegistration(...)`，库路径基于
+  `import.meta.dirname` 与正常 node_modules 包路径，不写入 pnpm store 实际路径。
+  已有注册保持不变，同 ID/version 不允许不同 hash 冲突。expected frame 只允许增加这份精确注册，
+  其他 plugins、oxpPlugins、pluginUis、allowPlugins、assetBaseDir 继续校验。默认 signed-only 不自动降级。
+  音乐操作不修改 node_modules；显式 package 生命周期任务保持独立。
 
 安装／修复可在 idle invalid 草稿下运行，失败恢复原 status，成功重新求值，使缺包工程可恢复。
-无效草稿不能因此获得音乐编辑权限；完整 package store rollback、ABI 2 resources/state、并行
+无效草稿不能因此获得音乐编辑权限；完整 package store rollback、并行
 rack 与宏迁移仍未完成。

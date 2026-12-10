@@ -4518,6 +4518,7 @@ dependencies = [
  "oxitone-core",
  "oxitone-graph",
  "oxitone-io-macos",
+ "oxitone-oxp",
  "oxitone-plugin",
  "oxitone-render",
  "oxitone-samples",
@@ -4591,6 +4592,7 @@ dependencies = [
  "oxitone-dsp",
  "oxitone-graph",
  "oxitone-samples",
+ "serde",
  "serde_json",
 ]
 
@@ -4625,6 +4627,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxitone-oxp"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "flate2",
+ "oxitone-core",
+ "oxitone-plugin",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+]
+
+[[package]]
+name = "oxitone-oxp-builtin"
+version = "0.1.0"
+dependencies = [
+ "oxitone",
+ "oxitone-core",
+ "oxitone-graph",
+ "oxitone-instruments",
+ "oxitone-mixer",
+ "oxitone-oxp",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "oxitone-plugin"
 version = "0.1.0"
 
@@ -4641,6 +4673,7 @@ dependencies = [
  "oxitone-graph",
  "oxitone-instruments",
  "oxitone-mixer",
+ "oxitone-oxp",
  "oxitone-render",
  "oxitone-transport",
  "raw-window-handle",

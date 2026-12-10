@@ -41,7 +41,6 @@ struct CompressorInstance {
     detector_target: f32,
     detector_low: [f64; 2],
     lfo: LfoDucker,
-    transport_beat: Option<(f64, f64, f64)>,
 }
 
 impl CompressorInstance {
@@ -67,7 +66,6 @@ impl CompressorInstance {
             detector_target: 20.,
             detector_low: [0.; 2],
             lfo: LfoDucker::new(sample_rate),
-            transport_beat: None,
         }
     }
 
@@ -117,13 +115,10 @@ impl PluginInstance for CompressorInstance {
         self.reset();
     }
 
-    fn set_transport_beat(&mut self, beats: Option<(f64, f64, f64)>) {
-        self.transport_beat = beats;
-    }
-
     fn process(&mut self, ctx: &mut ProcessContext<'_>) {
         self.lfo.events(ctx.parameter_events);
-        self.lfo.set_block_beat(self.transport_beat, ctx.frames);
+        self.lfo
+            .set_block_beat(ctx.transport.and_then(|t| t.beat_lock_window()), ctx.frames);
         for event in ctx.parameter_events {
             self.set_parameter(event.parameter_id, event.value);
         }

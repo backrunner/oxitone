@@ -1,9 +1,8 @@
-//! C ABI v2 boundary types and descriptor validation.
+//! C ABI v3 boundary types and descriptor validation.
 //!
 //! This module deliberately contains only POD types and control-thread
 //! descriptor conversion. Loading a dynamic library and constructing an
-//! instance must happen outside the audio callback; the callback-facing
-//! `ProcessContext` remains the Rust-owned contract.
+//! instance must happen outside the audio callback.
 
 use std::ffi::CStr;
 use std::mem::size_of;
@@ -12,12 +11,17 @@ use std::os::raw::c_char;
 use oxitone_core::error::{codes, OxitoneError};
 use oxitone_core::wire::{ParameterRate, ParameterSmoothing, ParameterSpec, ParameterUnit};
 pub use oxitone_plugin::abi::{
-    OxiHostContextV2, OxiNoteEventV2, OxiParamSpecV2, OxiParameterEventV2, OxiPluginDescriptorV2,
-    OxiPluginEntryV2, OxiProcessContextV2, OxiResourceSlotSpecV2, OxiResourceViewV2,
-    OxiStateViewV2, ResetReason, ResourceKind, ABI_MAJOR, ABI_MINOR, OXI_CONFIG_MIGRATE,
-    OXI_KNOWN_CAPABILITIES, OXI_REPORTS_TAIL, OXI_RESET_FLUSH, OXI_RESET_LOOP, OXI_RESET_SEEK,
-    OXI_RESOURCE_OPAQUE_BYTES, OXI_RESOURCE_SAMPLE_PCM, OXI_SIDECHAIN, OXI_SUPPORTS_RESOURCES,
-    OXI_SUPPORTS_STATE,
+    OxiHostCallbacksV3, OxiHostContextV3, OxiInitialParamV3, OxiNoteEventV3, OxiParamSpecV3,
+    OxiParameterEventV3, OxiPluginDescriptorV3, OxiPluginEntryV3, OxiProcessContextV3,
+    OxiResourceBindingV3, OxiResourceSlotSpecV3, OxiResourceViewV3, OxiStateViewV3,
+    OxiTransportInfoV3, OxiValidateContextV3, ResampleTier, ResetReason, ResourceKind, ABI_MAJOR,
+    ABI_MINOR, OXI_AUDIO_PASSTHROUGH, OXI_AUDIO_TAP, OXI_CONFIG_MIGRATE, OXI_DYNAMIC_RESOURCES,
+    OXI_INITIAL_PARAMS_IN_CREATE, OXI_KNOWN_CAPABILITIES, OXI_MAX_DYNAMIC_RESOURCES,
+    OXI_MAX_PARAMS, OXI_MAX_STATIC_RESOURCES, OXI_MIDI_IN, OXI_MIDI_OUT, OXI_PREFER_ISOLATION,
+    OXI_REPORTS_TAIL, OXI_RESAMPLE_SINC256, OXI_RESAMPLE_SINC512, OXI_RESAMPLE_SINC64,
+    OXI_RESET_FLUSH, OXI_RESET_LOOP, OXI_RESET_SEEK, OXI_RESOURCE_OPAQUE_BYTES,
+    OXI_RESOURCE_SAMPLE_PCM, OXI_SIDECHAIN, OXI_SUPPORTS_RESOURCES, OXI_SUPPORTS_STATE,
+    OXI_TRANSPORT_AWARE, OXI_UI_ONLY_PARAMS,
 };
 
 use crate::descriptor::{
@@ -57,13 +61,13 @@ fn layout(value: u32) -> Result<ChannelLayout, OxitoneError> {
     }
 }
 
-/// Convert and validate a C ABI v2 descriptor on the control thread.
+/// Convert and validate a C ABI v3 descriptor on the control thread.
 ///
 /// # Safety
 /// Every non-null string pointer must reference a readable NUL-terminated string.
 /// `params` and `resources` must be aligned and readable for their counts until this call returns.
 pub unsafe fn descriptor_from_c(
-    raw: &OxiPluginDescriptorV2,
+    raw: &OxiPluginDescriptorV3,
 ) -> Result<PluginDescriptor, OxitoneError> {
     if raw.abi_major != ABI_MAJOR {
         return Err(OxitoneError::new(
@@ -74,7 +78,7 @@ pub unsafe fn descriptor_from_c(
             ),
         ));
     }
-    if (raw.struct_size as usize) < size_of::<OxiPluginDescriptorV2>() {
+    if (raw.struct_size as usize) < size_of::<OxiPluginDescriptorV3>() {
         return Err(OxitoneError::new(
             codes::PLUGIN_ABI_MISMATCH,
             "truncated plugin descriptor",
@@ -104,7 +108,7 @@ pub unsafe fn descriptor_from_c(
             "effects must not declare max_polyphony",
         ));
     }
-    if raw.param_count > 256
+    if raw.param_count as usize > OXI_MAX_PARAMS
         || (raw.param_count != 0 && (raw.params.is_null() || !raw.params.is_aligned()))
     {
         return Err(OxitoneError::new(
@@ -112,7 +116,7 @@ pub unsafe fn descriptor_from_c(
             "invalid parameter table",
         ));
     }
-    if raw.resource_count > 32
+    if raw.resource_count as usize > OXI_MAX_STATIC_RESOURCES
         || (raw.resource_count != 0 && (raw.resources.is_null() || !raw.resources.is_aligned()))
     {
         return Err(OxitoneError::new(
@@ -225,11 +229,21 @@ pub unsafe fn descriptor_from_c(
         supports_state: raw.capabilities & OXI_SUPPORTS_STATE != 0,
         supports_resources: raw.capabilities & OXI_SUPPORTS_RESOURCES != 0,
         config_migrate: raw.capabilities & OXI_CONFIG_MIGRATE != 0,
+        dynamic_resources: raw.capabilities & OXI_DYNAMIC_RESOURCES != 0,
+        audio_passthrough: raw.capabilities & OXI_AUDIO_PASSTHROUGH != 0,
+        audio_tap: raw.capabilities & OXI_AUDIO_TAP != 0,
+        ui_only_params: raw.capabilities & OXI_UI_ONLY_PARAMS != 0,
+        transport_aware: raw.capabilities & OXI_TRANSPORT_AWARE != 0,
+        midi_input: raw.capabilities & OXI_MIDI_IN != 0,
+        midi_output: raw.capabilities & OXI_MIDI_OUT != 0,
+        prefer_isolation: raw.capabilities & OXI_PREFER_ISOLATION != 0,
+        initial_params_in_create: raw.capabilities & OXI_INITIAL_PARAMS_IN_CREATE != 0,
     };
-    if !resources.is_empty() && !capabilities.supports_resources {
+    if (!resources.is_empty() || capabilities.dynamic_resources) && !capabilities.supports_resources
+    {
         return Err(OxitoneError::new(
             codes::PLUGIN_MANIFEST_MISMATCH,
-            "resource slots require OXI_SUPPORTS_RESOURCES capability",
+            "resource slots or dynamic resources require OXI_SUPPORTS_RESOURCES capability",
         ));
     }
     if state_schema.is_some() && !capabilities.supports_state {

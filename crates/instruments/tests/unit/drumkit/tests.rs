@@ -4,9 +4,8 @@ use std::sync::Arc;
 use oxitone_graph::abi::{ParameterEvent, Plugin, PluginInstance};
 use serde_json::json;
 
-use super::{descriptor, DrumkitInstance, DrumkitPlugin};
+use super::{descriptor, DrumkitPlugin};
 use crate::testutil::*;
-use crate::InstrumentConfig;
 
 fn make_kit_samples() -> MapSamples {
     let impulse_tail: Vec<f32> = (0..24_000)
@@ -35,19 +34,17 @@ fn build_instance(
     params: BTreeMap<String, f64>,
     state: serde_json::Value,
     resources: BTreeMap<String, String>,
-) -> DrumkitInstance {
+) -> Box<dyn PluginInstance> {
     let samples = make_kit_samples();
-    let mut inst = DrumkitPlugin
-        .create_configured(
-            &host(),
-            &InstrumentConfig {
-                parameters: &params,
-                resources: Some(&resources),
-                state: Some(&state),
-            },
-            &samples,
-        )
-        .unwrap();
+    let mut inst = create_v3(
+        &DrumkitPlugin,
+        &host(),
+        &params,
+        Some(&resources),
+        Some(&state),
+        Some(&samples),
+    )
+    .unwrap();
     inst.prepare(48_000.0, FRAMES as u32);
     inst
 }
@@ -103,8 +100,8 @@ fn oneshot_ignores_note_off_while_gate_releases_early() {
     .chain(silence(30))
     .collect();
 
-    let (ol, _) = run(&mut oneshot, &blocks);
-    let (gl, _) = run(&mut gate, &blocks);
+    let (ol, _) = run(oneshot.as_mut(), &blocks);
+    let (gl, _) = run(gate.as_mut(), &blocks);
     let tail_start = 25 * FRAMES;
     assert!(rms(&ol[tail_start..]) > 0.02);
     assert!(rms(&gl[tail_start..]) < 1e-4);
@@ -125,7 +122,7 @@ fn closed_hat_chokes_open_hat_without_choking_crash() {
     });
     blocks.extend(silence(10));
 
-    let (l, r) = run(&mut inst, &blocks);
+    let (l, r) = run(inst.as_mut(), &blocks);
     let post_choke = 7 * FRAMES;
     // Crash (49, pan -0.7) is unchoked and dominates Left; Open hat (46, center) was choked.
     assert!(rms(&l[post_choke..]) > rms(&r[post_choke..]) * 2.0);
@@ -144,7 +141,7 @@ fn closed_hat_chokes_open_hat_without_choking_crash() {
         params: vec![],
     });
     hat_blocks.extend(silence(6));
-    let (hl, _) = run(&mut hat_only, &hat_blocks);
+    let (hl, _) = run(hat_only.as_mut(), &hat_blocks);
     assert!(rms(&hl[7 * FRAMES..]) < 1e-4);
 }
 
@@ -175,8 +172,8 @@ fn role_shaping_tone_tilt_pan_and_determinism_hold() {
     })
     .chain(silence(8))
     .collect();
-    let (_, dark_r) = run(&mut dark, &blocks);
-    let (_, bright_r) = run(&mut bright, &blocks);
+    let (_, dark_r) = run(dark.as_mut(), &blocks);
+    let (_, bright_r) = run(bright.as_mut(), &blocks);
 
     let hf_energy = |buf: &[f32]| -> f64 {
         buf.windows(2)
@@ -187,7 +184,7 @@ fn role_shaping_tone_tilt_pan_and_determinism_hold() {
 
     // Per-pad pan (+0.5 on key 42) places more energy on Right than Left.
     let (bright_l, _) = run(
-        &mut build_instance(BTreeMap::new(), state.clone(), resources.clone()),
+        build_instance(BTreeMap::new(), state.clone(), resources.clone()).as_mut(),
         &blocks,
     );
     assert!(rms(&bright_r) > rms(&bright_l) * 0.5);
@@ -213,7 +210,7 @@ fn role_shaping_tone_tilt_pan_and_determinism_hold() {
             }],
         },
     ];
-    assert_eq!(run(&mut a, &auto_blocks), run(&mut b, &auto_blocks));
+    assert_eq!(run(a.as_mut(), &auto_blocks), run(b.as_mut(), &auto_blocks));
     a.reset();
     assert_eq!(a.tail_frames(), 0);
 }

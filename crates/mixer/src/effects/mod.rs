@@ -76,35 +76,15 @@ pub fn builtin_effect_plugins() -> Vec<Box<dyn Plugin>> {
     plugins
 }
 
-/// Control-thread creation, with optional prepared convolution resources.
+/// Control-thread creation via the unified ABI v3 contract, resolving any
+/// declared resource bindings into immutable host-leased PCM views.
 pub fn create_effect(
     plugin: &dyn Plugin,
     reference: &oxitone_core::wire::EffectRef,
     host: &oxitone_graph::HostContext,
     resources: Option<&dyn space::convolver::ImpulseProvider>,
 ) -> Result<Box<dyn oxitone_graph::PluginInstance>, oxitone_core::OxitoneError> {
-    #[cfg(feature = "effects-full")]
-    if reference.plugin_id == "oxitone.convolver" {
-        if let Some(bindings) = &reference.resources {
-            let id = bindings
-                .get("impulse")
-                .filter(|id| !id.is_empty())
-                .filter(|_| bindings.len() == 1)
-                .ok_or_else(|| {
-                    oxitone_core::OxitoneError::new(
-                        oxitone_core::error::codes::INVALID_PROJECT,
-                        "convolver resources require exactly one impulse sample ID",
-                    )
-                })?;
-            let provider = resources.ok_or_else(|| {
-                oxitone_core::OxitoneError::new(
-                    oxitone_core::error::codes::ASSET_UNAVAILABLE,
-                    "convolver impulse provider is unavailable",
-                )
-            })?;
-            return space::convolver::from_impulse(provider.impulse(id)?, host.sample_rate);
-        }
-    }
+    let mut resolved = oxitone_graph::PluginResources::new();
     if let Some(bindings) = &reference.resources {
         if !bindings.is_empty() {
             let provider = resources.ok_or_else(|| {
@@ -113,7 +93,6 @@ pub fn create_effect(
                     "plugin resource provider is unavailable",
                 )
             })?;
-            let mut resolved = oxitone_graph::PluginResources::new();
             for (slot_id, sample_id) in bindings {
                 resolved.insert(
                     slot_id.clone(),
@@ -122,15 +101,17 @@ pub fn create_effect(
                     ),
                 );
             }
-            return plugin.try_create_with_resources(
-                host,
-                &reference.parameters,
-                reference.state.as_ref(),
-                &resolved,
-            );
         }
     }
-    plugin.try_create_configured(host, &reference.parameters, reference.state.as_ref())
+    let ctx = oxitone_graph::CreateContext {
+        host,
+        resample_quality: oxitone_core::wire::ResampleQuality::Sinc256,
+        parameters: &reference.parameters,
+        state: reference.state.as_ref(),
+        resources: &resolved,
+        callbacks: None,
+    };
+    plugin.try_create_v3(&ctx)
 }
 
 /// Continuous control-rate parameter.

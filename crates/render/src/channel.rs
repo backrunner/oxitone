@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use oxitone_core::{wire::ParameterSpec, OxitoneError};
 use oxitone_dsp::gain_pan::{stereo_balance_gains, OnePoleSmoother};
-use oxitone_graph::abi::{NoteEvent, PluginInstance, ProcessContext};
+use oxitone_graph::abi::{NoteEvent, PluginInstance, ProcessContext, TransportInfo};
 use oxitone_graph::execution::{Execution, ProcessPosition};
 use oxitone_mixer::DelayLine;
 
@@ -26,10 +26,9 @@ pub struct ChannelNode {
     /// Descriptor parameter specs aligned with `instrument_param_ids`
     /// (host `setParameter` validation and range checks).
     pub instrument_specs: Arc<Vec<ParameterSpec>>,
-    /// Third-party instrument initial values (built-ins receive their
-    /// config at creation via `create_builtin_instance`).
+    /// Initial parameter events for plugins that defer setup to block 0.
     pub instrument_initial: Vec<(usize, f64)>,
-    pub(crate) slicer_tempo: Option<crate::build::slicer_tempo::SlicerTempo>,
+    pub transport: Option<TransportInfo>,
     pub inserts: Vec<InsertNode>,
     pub level: OnePoleSmoother,
     pub pan: OnePoleSmoother,
@@ -93,6 +92,7 @@ impl ChannelNode {
                 note_events: &self.notes,
                 parameter_events: events,
                 sidechain: None,
+                transport: self.transport,
             };
             E::process(self.instrument.as_mut(), &mut ctx, position)
         })?;
@@ -148,6 +148,7 @@ impl ChannelNode {
                     note_events: &[],
                     parameter_events: events,
                     sidechain: None,
+                    transport: insert.transport,
                 };
                 E::process(insert.instance.as_mut(), &mut ctx, position)
             })?;

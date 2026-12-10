@@ -9,6 +9,7 @@ oxitone-core = { path = "../core" }
 oxitone-graph = { path = "../graph" }
 oxitone-dsp = { path = "../dsp" }
 oxitone-samples = { path = "../samples", default-features = false }
+serde = { workspace = true }
 serde_json = { workspace = true }
 
 [features]

@@ -70,8 +70,11 @@ export class PreviewRunner {
         },
       ],
     });
-    if (this.options.watch === false) await this.buildContext.rebuild();
-    else await this.buildContext.watch();
+    if (this.options.watch === false) {
+      await this.buildContext.rebuild();
+      return;
+    }
+    await this.buildContext.watch();
     for (const path of this.options.watchPaths ?? []) {
       const target = resolve(path);
       const directory = statSync(target).isDirectory();

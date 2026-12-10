@@ -17,16 +17,23 @@ pub fn run(job: ExportJob) -> Result<RenderReport, String> {
     if job.options.path.as_os_str().is_empty() {
         return Err("Output path cannot be empty".into());
     }
+    let load_builtins = job.source.load_builtins.unwrap_or(true);
     let (registry, _loaded, _libraries) = LoadedPlugins::load(
         job.source.plugins,
+        job.source.oxp_plugins,
         job.source.vst3_plugins,
         job.source.allow_plugins.unwrap_or(AllowPlugins::SignedOnly),
+        load_builtins,
     )
     .map_err(|e| e.to_string())?;
+    let mut options = job.options;
+    if !load_builtins && registry.lookup("oxitone.limiter", "1.0.0").is_none() {
+        options.master_limiter = false;
+    }
     let base =
         (!job.source.asset_base_dir.is_empty()).then(|| PathBuf::from(&job.source.asset_base_dir));
     let store = SampleStore::new(base);
-    render_audio(&job.snapshot, &registry, &store, &job.options).map_err(|e| e.to_string())
+    render_audio(&job.snapshot, &registry, &store, &options).map_err(|e| e.to_string())
 }
 
 impl Preview {

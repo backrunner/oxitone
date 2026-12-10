@@ -4,7 +4,9 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use oxitone_core::wire::{check_snapshot_version, AudioBackend, EngineOptions, ProjectSnapshot};
+use oxitone_core::wire::{
+    check_snapshot_version, AudioBackend, EngineOptions, ProjectSnapshot, RegisteredOxp,
+};
 use oxitone_core::{codes, OxitoneError};
 use oxitone_graph::{Plugin, PluginRegistry};
 use oxitone_render::plugin_controls::ControlRegistry;
@@ -30,6 +32,7 @@ pub struct Engine {
     pub(crate) options: Option<EngineOptions>,
     pub(crate) plugins: PluginRegistry,
     pub(crate) dynamic_plugins: BTreeMap<(String, String), Arc<oxitone_render::plugins::CPlugin>>,
+    pub(crate) oxp_plugins: BTreeMap<(String, String), RegisteredOxp>,
     pub(crate) native_plugins: BTreeMap<(String, String), Arc<dyn Plugin>>,
     #[cfg(target_os = "macos")]
     pub(crate) vst3_plugins: BTreeMap<(String, String), Arc<Vst3Plugin>>,
@@ -68,12 +71,22 @@ fn graph_options(options: Option<&EngineOptions>) -> RenderGraphOptions {
 }
 
 impl Engine {
-    /// Create a new engine host with built-in instruments and effects registered.
+    /// Create a new engine host, optionally loading built-in plugins (`loadBuiltins`, default true).
     pub fn new(options: Option<EngineOptions>) -> Result<Self, OxitoneError> {
+        let load_builtins = options
+            .as_ref()
+            .and_then(|o| o.load_builtins)
+            .unwrap_or(true);
+        let plugins = if load_builtins {
+            builtin_registry()?
+        } else {
+            PluginRegistry::new()
+        };
         Ok(Self {
             options,
-            plugins: builtin_registry()?,
+            plugins,
             dynamic_plugins: BTreeMap::new(),
+            oxp_plugins: BTreeMap::new(),
             native_plugins: BTreeMap::new(),
             #[cfg(target_os = "macos")]
             vst3_plugins: BTreeMap::new(),
@@ -91,6 +104,13 @@ impl Engine {
     /// Create an engine host with default `EngineOptions`.
     pub fn default_engine() -> Result<Self, OxitoneError> {
         Self::new(None)
+    }
+
+    pub(crate) fn load_builtins_enabled(&self) -> bool {
+        self.options
+            .as_ref()
+            .and_then(|o| o.load_builtins)
+            .unwrap_or(true)
     }
 
     pub fn options(&self) -> Option<&EngineOptions> {
@@ -133,6 +153,12 @@ impl Engine {
                 ));
             }
         }
+        let mut options = graph_options(self.options.as_ref());
+        if !self.load_builtins_enabled()
+            && self.plugins.lookup("oxitone.limiter", "1.0.0").is_none()
+        {
+            options.master_limiter = false;
+        }
         let mut graph = RenderGraph::compile(
             snapshot,
             &self.plugins,
@@ -140,7 +166,7 @@ impl Engine {
                 compile_options.asset_base_dir.clone(),
                 self.sample_cache.clone(),
             ),
-            &graph_options(self.options.as_ref()),
+            &options,
         )?;
         let param_index = ParamTargetIndex::from_graph(&graph);
         let controls = graph.plugin_controls();

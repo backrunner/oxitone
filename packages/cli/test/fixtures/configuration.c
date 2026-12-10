@@ -1,9 +1,9 @@
-/* Source-writeback fixture (ABI v2): dotted IDs and a plugin parameter named like host Mix. */
+/* Source-writeback fixture (ABI v3): dotted IDs and a plugin parameter named like host Mix. */
 #include "oxitone_plugin.h"
 #include <stdlib.h>
 
 typedef struct { double values[2]; } Configuration;
-static void *create(const OxiHostContextV2 *host) {
+static void *create(const OxiHostContextV3 *host) {
     (void)host;
     Configuration *instance = calloc(1, sizeof(Configuration));
     if (instance) instance->values[0] = instance->values[1] = 1;
@@ -16,12 +16,12 @@ static uint32_t prepare(void *instance, double rate, uint32_t block) {
 }
 static void reset(void *instance, uint32_t reason) { (void)instance; (void)reason; }
 static uint64_t zero(const void *instance) { (void)instance; return 0; }
-static uint32_t process(void *instance, const OxiProcessContextV2 *ctx) {
+static uint32_t process(void *instance, const OxiProcessContextV3 *ctx) {
     Configuration *configuration = instance;
     uint32_t parameter = 0;
     for (uint32_t frame = 0; frame < ctx->frames; frame++) {
         while (parameter < ctx->parameter_count && ctx->parameters[parameter].frame_offset == frame) {
-            const OxiParameterEventV2 *event = &ctx->parameters[parameter++];
+            const OxiParameterEventV3 *event = &ctx->parameters[parameter++];
             if (event->parameter_index >= 2) return 1;
             configuration->values[event->parameter_index] = event->value;
         }
@@ -31,16 +31,16 @@ static uint32_t process(void *instance, const OxiProcessContextV2 *ctx) {
     }
     return 0;
 }
-static const OxiParamSpecV2 parameters[] = {
+static const OxiParamSpecV3 parameters[] = {
     {"band.2.gain", "Band gain", OXI_NORMALIZED, 0, 2, 1, OXI_SMOOTH_NONE, OXI_AUDIO_RATE, 1, OXI_MAP_LINEAR},
     {"mix", "Plugin mix", OXI_NORMALIZED, 0, 1, 1, OXI_SMOOTH_NONE, OXI_AUDIO_RATE, 1, OXI_MAP_LINEAR}
 };
-static const OxiPluginDescriptorV2 descriptor = {
-    2, 0, sizeof(OxiPluginDescriptorV2), "fixture.configuration", "1.0.0", OXI_EFFECT, OXI_STEREO, OXI_STEREO,
+static const OxiPluginDescriptorV3 descriptor = {
+    3, 0, sizeof(OxiPluginDescriptorV3), "fixture.configuration", "1.0.0", OXI_EFFECT, OXI_STEREO, OXI_STEREO,
     0, parameters, 2, NULL, 0, NULL, 0
 };
-static const OxiPluginEntryV2 entry = {
-    2, 0, sizeof(OxiPluginEntryV2), &descriptor, "0.1.0",
-    create, dispose, prepare, process, reset, zero, zero, NULL, NULL
+static const OxiPluginEntryV3 entry = {
+    3, 0, sizeof(OxiPluginEntryV3), &descriptor, "0.1.0",
+    create, dispose, prepare, process, reset, zero, zero, NULL, NULL, NULL, NULL
 };
-const OxiPluginEntryV2 *oxitone_plugin_entry_v2(void) { return &entry; }
+const OxiPluginEntryV3 *oxitone_plugin_entry_v3(void) { return &entry; }

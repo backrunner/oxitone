@@ -1,15 +1,57 @@
-use super::*;
-use oxitone_core::wire::SampleFormat;
-use oxitone_graph::abi::{NoteEvent, ParameterEvent, PluginInstance, ProcessContext};
-use oxitone_samples::{ChannelLayoutAction, SampleMetadata};
+use std::collections::BTreeMap;
+use std::sync::Arc;
 
-/// Map-backed sample provider for tests.
+use oxitone_core::wire::{ResampleQuality, SampleFormat};
+use oxitone_core::OxitoneError;
+use oxitone_graph::abi::{
+    CreateContext, HostCallbacks, HostContext, NoteEvent, ParameterEvent, Plugin, PluginInstance,
+    PluginResources, PreparedResource, ProcessContext,
+};
+use oxitone_samples::{ChannelLayoutAction, PreparedSample, SampleMetadata};
+
+/// Map-backed sample provider implementing unified ABI v3 [`HostCallbacks`].
 pub struct MapSamples(pub BTreeMap<String, Arc<PreparedSample>>);
 
-impl SampleProvider for MapSamples {
-    fn prepared_sample(&self, sample_id: &str) -> Option<Arc<PreparedSample>> {
+impl HostCallbacks for MapSamples {
+    fn resolve_sample(&self, sample_id: &str) -> Option<Arc<PreparedSample>> {
         self.0.get(sample_id).cloned()
     }
+}
+
+/// Build an instance through the unified ABI v3 [`Plugin::try_create_v3`] entry.
+pub fn create_v3(
+    plugin: &dyn Plugin,
+    host: &HostContext,
+    parameters: &BTreeMap<String, f64>,
+    resource_bindings: Option<&BTreeMap<String, String>>,
+    state: Option<&serde_json::Value>,
+    samples: Option<&MapSamples>,
+) -> Result<Box<dyn PluginInstance>, OxitoneError> {
+    let mut resources = PluginResources::new();
+    if let Some(bindings) = resource_bindings {
+        for (slot, sample_id) in bindings {
+            let sample = samples
+                .and_then(|s| s.0.get(sample_id))
+                .cloned()
+                .ok_or_else(|| {
+                    OxitoneError::with_path(
+                        oxitone_core::codes::ASSET_UNAVAILABLE,
+                        format!("sample {sample_id:?} is not prepared"),
+                        format!("$.resources.{slot}"),
+                    )
+                })?;
+            resources.insert(slot.clone(), PreparedResource::SamplePcm(sample));
+        }
+    }
+    let ctx = CreateContext {
+        host,
+        resample_quality: ResampleQuality::Sinc256,
+        parameters,
+        state,
+        resources: &resources,
+        callbacks: samples.map(|s| s as &dyn HostCallbacks),
+    };
+    plugin.try_create_v3(&ctx)
 }
 
 /// Prepared mono/stereo sample at 48 kHz with optional loop points.
@@ -41,7 +83,6 @@ pub fn host() -> HostContext {
     }
 }
 
-/// Events for one block.
 #[derive(Default)]
 pub struct Block<'a> {
     pub notes: Vec<NoteEvent>,
@@ -70,9 +111,27 @@ pub fn note_off(offset: u32, pitch: u8) -> NoteEvent {
 
 pub const FRAMES: usize = 128;
 
-/// Drive `instance` through `blocks` blocks of `FRAMES` frames at 48 kHz,
-/// returning the concatenated stereo output.
-pub fn run(instance: &mut dyn PluginInstance, blocks: &[Block<'_>]) -> (Vec<f32>, Vec<f32>) {
+pub trait AsInstance {
+    fn as_inst(&mut self) -> &mut dyn PluginInstance;
+}
+impl AsInstance for dyn PluginInstance + '_ {
+    fn as_inst(&mut self) -> &mut dyn PluginInstance {
+        self
+    }
+}
+impl AsInstance for Box<dyn PluginInstance> {
+    fn as_inst(&mut self) -> &mut dyn PluginInstance {
+        self.as_mut()
+    }
+}
+impl AsInstance for crate::wavetable::WavetableSynthInstance {
+    fn as_inst(&mut self) -> &mut dyn PluginInstance {
+        self
+    }
+}
+
+pub fn run<I: AsInstance + ?Sized>(instance: &mut I, blocks: &[Block<'_>]) -> (Vec<f32>, Vec<f32>) {
+    let instance = instance.as_inst();
     let mut left = Vec::new();
     let mut right = Vec::new();
     for block in blocks {
@@ -88,6 +147,7 @@ pub fn run(instance: &mut dyn PluginInstance, blocks: &[Block<'_>]) -> (Vec<f32>
                 note_events: &block.notes,
                 parameter_events: &block.params,
                 sidechain: None,
+                transport: None,
             };
             instance.process(&mut ctx);
         }
@@ -97,7 +157,6 @@ pub fn run(instance: &mut dyn PluginInstance, blocks: &[Block<'_>]) -> (Vec<f32>
     (left, right)
 }
 
-/// `n` silent blocks.
 pub fn silence(n: usize) -> Vec<Block<'static>> {
     (0..n).map(|_| Block::default()).collect()
 }

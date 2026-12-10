@@ -52,7 +52,7 @@ it("round-trips an actual C plugin through atomic source edits, rejection, Undo/
     const manifest = {
       pluginId: "fixture.configuration",
       pluginVersion: "1.0.0",
-      abiMajor: 2,
+      abiMajor: 3,
       abiMinor: 0,
       minHostVersion: "0.1.0",
       kind: "effect",

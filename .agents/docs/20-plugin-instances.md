@@ -9,8 +9,7 @@ Config 为不可变值，Instance 是 Channel/Bus 内独立对象。新增
 
 实例执行引用只在 snapshot 生成，TS 保存对象引用，不打印 instanceId。Engine snapshot
 1.1 新增 ref.instanceId 与 target.scope（plugin/effectHost），旧 scope 缺省路径暂用于既有
-源码；新版 minor 防止旧引擎忽略新增语义。ABI 本边界仍为 1，不将其标记成 ABI 2。
-这不是整个 EngineProject/AuthoringDocument 2 的最终迁移。
+源码；新版 minor 防止旧引擎忽略新增语义。底层插件接口现已统一升级至 Plugin ABI v3 与 OXP 1.0（见 [27-oxp-plugin-standard.md](27-oxp-plugin-standard.md)），与本节 snapshot 实例身份协议保持完全兼容。
 
 reorderEffects 接受已有实例对象的排列，保留配置与 typed automation。删除/替换有绑定的
 实例先拒绝，须在同一创作事务显式处理相关 lanes；旧 insert-index 路径阻止结构重排，
@@ -22,8 +21,8 @@ reorderEffects 接受已有实例对象的排列，保留配置与 typed automat
 不转绑；跨 owner 错用拒绝；TS Save/新进程重开；Rust/offline 实际参数效果；新 schema、
 旧 minor 拒绝、版本/duplicate/dangling validation 与控制侧成本。这些实例/排序边界已通过
 TS、native/Wasm offline parity 和真实 GPUI npm C 插件 smoke；记录见
-[实施报告](../reports/2026-09-08-project-daw.md)。GPUI 添加/删除/替换、实时 typed setters、
-ABI 2 与大工程性能仍未交付，不以排序 smoke 代表全部插件生命周期完成。
+[实施报告](../reports/2026-09-08-project-daw.md)。实时 typed setters
+与大工程性能仍未交付，不以排序 smoke 代表全部插件生命周期完成。
 
 旧 1.0 snapshot 仍可解码/原样编码；恢复为可编辑 Project 时明确升级到 1.1，自动分配
 缺省实例身份，保留所有音乐数据、旧 target、revision 与数值精度。带新实例或 scope 的

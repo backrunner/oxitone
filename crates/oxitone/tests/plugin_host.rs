@@ -132,7 +132,7 @@ fn embedded_oxitone_plugin_and_native_trait_plugins_compile_and_render() {
 
     let info = engine.plugin_info("acme.beep", "1.0.0").unwrap();
     assert_eq!(info.format, PluginFormat::Oxi);
-    assert_eq!(info.abi_major, Some(2));
+    assert_eq!(info.abi_major, Some(3));
     assert_eq!(info.kind, "instrument");
 
     let snap = common::playable_snapshot("acme.beep", "1.0.0");

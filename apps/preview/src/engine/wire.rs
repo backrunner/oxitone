@@ -1,6 +1,8 @@
 use oxitone_core::{
     codes,
-    wire::{AllowPlugins, NativeCommand, ProjectSnapshot, RegisterPluginOptions},
+    wire::{
+        AllowPlugins, NativeCommand, ProjectSnapshot, RegisterOxpOptions, RegisterPluginOptions,
+    },
     OxitoneError,
 };
 use serde::Deserialize;
@@ -32,10 +34,13 @@ pub enum Frame {
         #[serde(default)]
         plugins: Vec<RegisterPluginOptions>,
         #[serde(default)]
+        oxp_plugins: Vec<RegisterOxpOptions>,
+        #[serde(default)]
         vst3_plugins: Vec<Value>,
         #[serde(default)]
         plugin_uis: Value,
         allow_plugins: Option<AllowPlugins>,
+        load_builtins: Option<bool>,
         hash: String,
     },
     Diagnostic {

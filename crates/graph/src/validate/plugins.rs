@@ -1,11 +1,12 @@
-//! Plugin reference and parameter-table validation against the registry
-//! (04-api-contracts.md: unknown parameters/versions are compile errors;
-//! missing parameters fall back to descriptor defaults).
+//! Plugin reference, resource slot, and parameter-table validation against the
+//! registry (04-api-contracts.md, 27-oxp-plugin-standard.md). Zero built-in
+//! plugin IDs are hardcoded here; all plugins validate through their descriptor.
 
 use std::collections::BTreeMap;
 
 use oxitone_core::error::{codes, OxitoneError};
 use oxitone_core::wire::{EffectRef, InstrumentRef, ProjectSnapshot};
+use oxitone_plugin::abi::OXI_MAX_DYNAMIC_RESOURCES;
 
 use crate::descriptor::{PluginDescriptor, PluginKind};
 use crate::registry::PluginRegistry;
@@ -70,7 +71,28 @@ fn check_declared_resources(
     snapshot: &ProjectSnapshot,
     resources: Option<&BTreeMap<String, String>>,
 ) -> Result<(), OxitoneError> {
-    if descriptor.resources.is_empty() {
+    if descriptor.capabilities.dynamic_resources {
+        if let Some(map) = resources {
+            if map.len() > OXI_MAX_DYNAMIC_RESOURCES {
+                return Err(OxitoneError::with_path(
+                    codes::INVALID_PROJECT,
+                    format!(
+                        "plugin {:?} exceeds max dynamic resource budget ({OXI_MAX_DYNAMIC_RESOURCES})",
+                        descriptor.plugin_id
+                    ),
+                    format!("{path}.resources"),
+                ));
+            }
+            for (key, sample_id) in map {
+                if !snapshot.samples.iter().any(|s| &s.id == sample_id) {
+                    return Err(OxitoneError::with_path(
+                        codes::INVALID_PROJECT,
+                        format!("resource slot {key:?} references unknown sample {sample_id:?}"),
+                        format!("{path}.resources.{key}"),
+                    ));
+                }
+            }
+        }
         return Ok(());
     }
     let map = resources;
@@ -171,18 +193,6 @@ fn check_effect(
             "effect declares no state schema and cannot carry state",
             format!("{path}.state"),
         ));
-    }
-    if effect.plugin_id == "oxitone.convolver" {
-        if let Some(resources) = &effect.resources {
-            let id = resources.get("impulse").filter(|_| resources.len() == 1);
-            if !id.is_some_and(|id| snapshot.samples.iter().any(|sample| &sample.id == id)) {
-                return Err(OxitoneError::with_path(
-                    codes::INVALID_PROJECT,
-                    "convolver requires one impulse referencing a project sample",
-                    format!("{path}.resources.impulse"),
-                ));
-            }
-        }
     }
     check_vst3_resources(path, &effect.plugin_id, effect.resources.as_ref())?;
     check_declared_resources(path, descriptor, snapshot, effect.resources.as_ref())?;

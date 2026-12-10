@@ -2,7 +2,7 @@ use super::*;
 use crate::testutil::*;
 use std::collections::BTreeMap;
 
-fn configured(transpose: f64, tune_cents: f64) -> SamplerInstance {
+fn configured(transpose: f64, tune_cents: f64) -> Box<dyn PluginInstance> {
     let sample = |hz: f64| {
         Arc::new(prepared(
             vec![(0..48000)
@@ -21,17 +21,15 @@ fn configured(transpose: f64, tune_cents: f64) -> SamplerInstance {
         {"resource":"a","rootKey":60,"keyRange":[48,72],"velocityRange":[1,64],"tuneCents":tune_cents},
         {"resource":"b","rootKey":60,"keyRange":[48,72],"velocityRange":[65,127]}
     ]});
-    MultisamplerPlugin
-        .create_configured(
-            &host(),
-            &InstrumentConfig {
-                parameters: &parameters,
-                resources: Some(&resources),
-                state: Some(&state),
-            },
-            &samples,
-        )
-        .unwrap()
+    create_v3(
+        &MultisamplerPlugin,
+        &host(),
+        &parameters,
+        Some(&resources),
+        Some(&state),
+        Some(&samples),
+    )
+    .unwrap()
 }
 
 #[test]
@@ -67,7 +65,7 @@ fn velocity_layers_key_gaps_pitch_transpose_and_tuning() {
         })
         .chain(silence(100))
         .collect();
-        let (l, _) = run(&mut instance, &blocks);
+        let (l, _) = run(instance.as_mut(), &blocks);
         if expected == 0. {
             assert_eq!(peak(&l), 0.);
             continue;
@@ -85,7 +83,7 @@ fn velocity_layers_key_gaps_pitch_transpose_and_tuning() {
         );
         assert!(rms(region) > 0.1);
         instance.reset();
-        assert_eq!(peak(&run(&mut instance, &silence(1)).0), 0.);
+        assert_eq!(peak(&run(instance.as_mut(), &silence(1)).0), 0.);
     }
 }
 
@@ -95,25 +93,32 @@ fn missing_prepared_sample_and_unknown_parameter_fail() {
         {"resource":"a","rootKey":60,"keyRange":[0,127],"velocityRange":[1,127]}
     ]});
     let resources = BTreeMap::from([("a".into(), "missing".into())]);
-    for (params, code) in [
-        (BTreeMap::new(), codes::ASSET_UNAVAILABLE),
-        (
-            BTreeMap::from([("rootKey".into(), 60.)]),
-            codes::INVALID_PROJECT,
-        ),
-    ] {
-        let error = MultisamplerPlugin
-            .create_configured(
-                &host(),
-                &InstrumentConfig {
-                    parameters: &params,
-                    resources: Some(&resources),
-                    state: Some(&state),
-                },
-                &MapSamples(BTreeMap::new()),
-            )
-            .err()
-            .unwrap();
-        assert_eq!(error.code, code);
-    }
+    let empty = MapSamples(BTreeMap::new());
+    let missing_err = create_v3(
+        &MultisamplerPlugin,
+        &host(),
+        &BTreeMap::new(),
+        Some(&resources),
+        Some(&state),
+        Some(&empty),
+    )
+    .err()
+    .unwrap();
+    assert_eq!(missing_err.code, codes::ASSET_UNAVAILABLE);
+
+    let present = MapSamples(BTreeMap::from([(
+        "missing".into(),
+        Arc::new(prepared(vec![vec![0.0; 64]], None)),
+    )]));
+    let bad_param_err = create_v3(
+        &MultisamplerPlugin,
+        &host(),
+        &BTreeMap::from([("rootKey".into(), 60.)]),
+        Some(&resources),
+        Some(&state),
+        Some(&present),
+    )
+    .err()
+    .unwrap();
+    assert_eq!(bad_param_err.code, codes::INVALID_PROJECT);
 }

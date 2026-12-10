@@ -15,6 +15,8 @@ export const cacheSample: typeof import("./index.js").cacheSample = unavailable;
 export const encodeOggVorbis: typeof import("./index.js").encodeOggVorbis = unavailable;
 export const createEngine: typeof import("./index.js").createEngine = unavailable;
 export const registerPlugin: typeof import("./index.js").registerPlugin = unavailable;
+export const registerOxp: typeof import("./index.js").registerOxp = unavailable;
+export const inspectOxpNative: typeof import("./index.js").inspectOxpNative = unavailable;
 export const registerVst3: typeof import("./index.js").registerVst3 = unavailable;
 function vst3Unavailable(): never {
   throw new OxitoneError(ErrorCode.PluginCapabilityUnsupported, "VST3 instance control requires the native host");

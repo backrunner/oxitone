@@ -74,6 +74,7 @@ export async function projectSourceFiles(
     const root = resolve(input);
     await visit(root, root);
   }
+  if (options.manifestPath) candidates.push(resolve(options.manifestPath));
   const paths: string[] = [],
     realPaths = new Set<string>();
   for (const path of new Set(candidates)) {

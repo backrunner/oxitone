@@ -7,6 +7,7 @@ import { audioInspectionSchema, type AudioInspection, type InspectAudioOptions }
 import { bundleProject } from "../bundle.js";
 import { enableProjectTypeScript, workerArguments } from "../runtime.js";
 import { readEvaluationFailure } from "../source/eval/evaluation-failure.js";
+import { resolveManifestOxpPlugins } from "../source/plugins/oxp-discovery.js";
 import { readWorkerResult, workerStdio } from "../worker-result.js";
 
 export async function inspectBundle(
@@ -24,6 +25,25 @@ export async function inspectBundle(
   const assetBaseDir = resolve(
     value?.assetBaseDir ?? project.assetBaseDir ?? module.__oxitoneSourceDirectory ?? dirname(resolve(input)),
   );
+  const manifestOxp = await resolveManifestOxpPlugins(assetBaseDir);
+  if (
+    manifestOxp.loadBuiltins !== undefined &&
+    project.loadBuiltins === undefined &&
+    typeof project.withLoadBuiltins === "function"
+  ) {
+    project.withLoadBuiltins(manifestOxp.loadBuiltins);
+  }
+  if (manifestOxp.policy && !project.pluginPolicy && typeof project.withPluginPolicy === "function") {
+    project.withPluginPolicy(manifestOxp.policy);
+  }
+  if (typeof project.withOxpRegistration === "function") {
+    for (const oxp of manifestOxp.oxpPlugins) {
+      project.withOxpRegistration(
+        oxp,
+        manifestOxp.policy && !project.pluginPolicy ? { allowPlugins: manifestOxp.policy } : undefined,
+      );
+    }
+  }
   return project.inspectAudio({ ...options, assetBaseDir });
 }
 

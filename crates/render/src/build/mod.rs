@@ -1,9 +1,8 @@
 //! RenderGraph assembly from a snapshot + `RenderPlan` (control thread;
-//! allocates). Plugin instances come from `oxitone-instruments`
-//! (`create_builtin_instance`, the single built-in integration point) or
-//! straight from the registry (third-party ABI path); the mixer engine is
-//! built from preprocessed specs where beat-unit insert parameters
-//! (`timeBeats`-style) are converted to their DSP-facing seconds
+//! allocates). Every instrument and effect — embedded built-in, standalone
+//! `.oxp`, or third-party ABI v3 — is constructed uniformly via the registry;
+//! the mixer engine is built from preprocessed specs where beat-unit insert
+//! parameters (`timeBeats`-style) are converted to their DSP-facing seconds
 //! counterparts (02-domain-spec.md §Mixer: 引擎经 tempo map 换算).
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -19,7 +18,6 @@ use crate::assets::SampleStore;
 pub(crate) mod configured_registry;
 mod instrument;
 pub mod plugins;
-pub(crate) mod slicer_tempo;
 
 use crate::channel::ChannelNode;
 use crate::clip::ClipNode;
@@ -110,12 +108,6 @@ impl RenderGraph {
                     host.sample_rate,
                     max_block,
                 )?;
-            let slicer_tempo = slicer_tempo::SlicerTempo::resolve(
-                &channel_plan.instrument,
-                samples,
-                &plan.tempo,
-                &instrument_param_ids,
-            )?;
             let mut inserts = Vec::with_capacity(channel_plan.effect_chain.len());
             for (index, effect) in channel_plan.effect_chain.iter().enumerate() {
                 inserts.push(create_insert(
@@ -161,7 +153,7 @@ impl RenderGraph {
                 instrument_param_ids,
                 instrument_specs: instrument_specs.clone(),
                 instrument_initial,
-                slicer_tempo,
+                transport: None,
                 inserts,
                 level,
                 pan,
@@ -272,26 +264,46 @@ impl RenderGraph {
                 .ok_or_else(|| {
                     invalid("master limiter plugin is not registered", "$.engineOptions")
                 })?;
-            let mut instance = plugin.create(&host);
-            instance.prepare(host.sample_rate, max_block);
-            let params = [oxitone_graph::abi::ParameterEvent {
-                frame_offset: 0,
-                parameter_id: "ceilingDb",
-                value: 0.0,
-            }];
-            let inputs: [&[f32]; 2] = [&[], &[]];
-            let mut outputs: [&mut [f32]; 2] = [&mut [], &mut []];
-            let mut ctx = oxitone_graph::ProcessContext {
-                frames: 0,
-                sample_rate: host.sample_rate,
-                inputs: &inputs,
-                outputs: &mut outputs,
-                note_events: &[],
-                parameter_events: &params,
-                sidechain: None,
+            let limiter_params = BTreeMap::from([("ceilingDb".to_string(), 0.0)]);
+            let empty_res = oxitone_graph::PluginResources::new();
+            let create_ctx = oxitone_graph::CreateContext {
+                host: &host,
+                resample_quality: options
+                    .compile
+                    .resample_quality
+                    .unwrap_or(oxitone_core::wire::ResampleQuality::Sinc256),
+                parameters: &limiter_params,
+                state: None,
+                resources: &empty_res,
+                callbacks: None,
             };
-            instance.process(&mut ctx);
-            instance.reset();
+            let mut instance = plugin.try_create_v3(&create_ctx)?;
+            instance.try_prepare(host.sample_rate, max_block)?;
+            if !instance.initial_parameters_applied() {
+                let params = [oxitone_graph::abi::ParameterEvent {
+                    frame_offset: 0,
+                    parameter_id: "ceilingDb",
+                    value: 0.0,
+                }];
+                let in_l = [0.0f32; 1];
+                let in_r = [0.0f32; 1];
+                let mut out_l = [0.0f32; 1];
+                let mut out_r = [0.0f32; 1];
+                let inputs: [&[f32]; 2] = [&in_l, &in_r];
+                let mut outputs: [&mut [f32]; 2] = [&mut out_l, &mut out_r];
+                let mut ctx = oxitone_graph::ProcessContext {
+                    frames: 1,
+                    sample_rate: host.sample_rate,
+                    inputs: &inputs,
+                    outputs: &mut outputs,
+                    note_events: &[],
+                    parameter_events: &params,
+                    sidechain: None,
+                    transport: None,
+                };
+                instance.process(&mut ctx);
+                instance.reset();
+            }
             limiter_latency = instance.latency_frames();
             Some(instance)
         } else {

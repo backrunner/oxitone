@@ -1,12 +1,16 @@
-//! Raw C ABI v2 POD types mirroring `include/oxitone_plugin.h`.
+//! Raw C ABI v3 POD types mirroring `include/oxitone_plugin.h`.
 //!
 //! This file is deliberately self-contained (`std` only, no `crate::` imports)
 //! so standalone `rustc` C-ABI fixture tests can include it directly.
 
 use std::ffi::{c_char, c_void};
 
-pub const ABI_MAJOR: u32 = 2;
+pub const ABI_MAJOR: u32 = 3;
 pub const ABI_MINOR: u32 = 0;
+
+pub const OXI_MAX_PARAMS: usize = 4096;
+pub const OXI_MAX_STATIC_RESOURCES: usize = 32;
+pub const OXI_MAX_DYNAMIC_RESOURCES: usize = 256;
 
 pub const OXI_INSTRUMENT: u32 = 0;
 pub const OXI_EFFECT: u32 = 1;
@@ -15,16 +19,35 @@ pub const OXI_NONE: u32 = 0;
 pub const OXI_MONO: u32 = 1;
 pub const OXI_STEREO: u32 = 2;
 
-pub const OXI_SIDECHAIN: u32 = 1;
-pub const OXI_REPORTS_TAIL: u32 = 2;
-pub const OXI_SUPPORTS_STATE: u32 = 4;
-pub const OXI_SUPPORTS_RESOURCES: u32 = 8;
-pub const OXI_CONFIG_MIGRATE: u32 = 16;
+pub const OXI_SIDECHAIN: u32 = 1 << 0;
+pub const OXI_REPORTS_TAIL: u32 = 1 << 1;
+pub const OXI_SUPPORTS_STATE: u32 = 1 << 2;
+pub const OXI_SUPPORTS_RESOURCES: u32 = 1 << 3;
+pub const OXI_CONFIG_MIGRATE: u32 = 1 << 4;
+pub const OXI_DYNAMIC_RESOURCES: u32 = 1 << 5;
+pub const OXI_AUDIO_PASSTHROUGH: u32 = 1 << 6;
+pub const OXI_AUDIO_TAP: u32 = 1 << 7;
+pub const OXI_UI_ONLY_PARAMS: u32 = 1 << 8;
+pub const OXI_TRANSPORT_AWARE: u32 = 1 << 9;
+pub const OXI_MIDI_IN: u32 = 1 << 10;
+pub const OXI_MIDI_OUT: u32 = 1 << 11;
+pub const OXI_PREFER_ISOLATION: u32 = 1 << 12;
+pub const OXI_INITIAL_PARAMS_IN_CREATE: u32 = 1 << 13;
+
 pub const OXI_KNOWN_CAPABILITIES: u32 = OXI_SIDECHAIN
     | OXI_REPORTS_TAIL
     | OXI_SUPPORTS_STATE
     | OXI_SUPPORTS_RESOURCES
-    | OXI_CONFIG_MIGRATE;
+    | OXI_CONFIG_MIGRATE
+    | OXI_DYNAMIC_RESOURCES
+    | OXI_AUDIO_PASSTHROUGH
+    | OXI_AUDIO_TAP
+    | OXI_UI_ONLY_PARAMS
+    | OXI_TRANSPORT_AWARE
+    | OXI_MIDI_IN
+    | OXI_MIDI_OUT
+    | OXI_PREFER_ISOLATION
+    | OXI_INITIAL_PARAMS_IN_CREATE;
 
 pub const OXI_NORMALIZED: u32 = 0;
 pub const OXI_DB: u32 = 1;
@@ -57,7 +80,17 @@ pub const OXI_RESET_FLUSH: u32 = 0;
 pub const OXI_RESET_SEEK: u32 = 1;
 pub const OXI_RESET_LOOP: u32 = 2;
 
-/// Note event kind; velocity is meaningful for both (off-velocity on `NoteOff`).
+pub const OXI_RESAMPLE_SINC64: u32 = 0;
+pub const OXI_RESAMPLE_SINC256: u32 = 1;
+pub const OXI_RESAMPLE_SINC512: u32 = 2;
+
+pub const OXI_TRANSPORT_VALID: u32 = 1 << 0;
+pub const OXI_TRANSPORT_PLAYING: u32 = 1 << 1;
+pub const OXI_TRANSPORT_TEMPO_CONSTANT: u32 = 1 << 2;
+pub const OXI_TRANSPORT_SEEKED: u32 = 1 << 3;
+pub const OXI_TRANSPORT_LOOP_ACTIVE: u32 = 1 << 4;
+pub const OXI_TRANSPORT_BEAT_LOCK: u32 = 1 << 5;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u32)]
 pub enum NoteEventKind {
@@ -65,7 +98,6 @@ pub enum NoteEventKind {
     NoteOff = OXI_NOTE_OFF,
 }
 
-/// Resource slot kind declared by a plugin descriptor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u32)]
 pub enum ResourceKind {
@@ -73,7 +105,6 @@ pub enum ResourceKind {
     OpaqueBytes = OXI_RESOURCE_OPAQUE_BYTES,
 }
 
-/// Explicit realtime reset reason passed to `reset(instance, reason)`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u32)]
 pub enum ResetReason {
@@ -82,25 +113,29 @@ pub enum ResetReason {
     Loop = OXI_RESET_LOOP,
 }
 
-/// Sample-accurate note event inside one block.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u32)]
+pub enum ResampleTier {
+    Sinc64 = OXI_RESAMPLE_SINC64,
+    Sinc256 = OXI_RESAMPLE_SINC256,
+    Sinc512 = OXI_RESAMPLE_SINC512,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[repr(C)]
 pub struct NoteEvent {
-    /// Frame offset within the block, `< frames`.
     pub frame_offset: u32,
     pub kind: NoteEventKind,
     pub pitch: u8,
-    /// `0..=1` velocity domain.
     pub velocity: f32,
-    /// Host-assigned token pairing overlapping same-pitch NoteOn/NoteOff voices (0 = untokened).
     pub event_token: u64,
 }
 
-pub type OxiNoteEventV2 = NoteEvent;
+pub type OxiNoteEventV3 = NoteEvent;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub struct OxiParamSpecV2 {
+pub struct OxiParamSpecV3 {
     pub id: *const c_char,
     pub label: *const c_char,
     pub unit: u32,
@@ -115,7 +150,7 @@ pub struct OxiParamSpecV2 {
 
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub struct OxiResourceSlotSpecV2 {
+pub struct OxiResourceSlotSpecV3 {
     pub id: *const c_char,
     pub kind: u32,
     pub required: u8,
@@ -123,7 +158,7 @@ pub struct OxiResourceSlotSpecV2 {
 
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub struct OxiPluginDescriptorV2 {
+pub struct OxiPluginDescriptorV3 {
     pub abi_major: u32,
     pub abi_minor: u32,
     pub struct_size: u32,
@@ -133,9 +168,9 @@ pub struct OxiPluginDescriptorV2 {
     pub input_layout: u32,
     pub output_layout: u32,
     pub capabilities: u32,
-    pub params: *const OxiParamSpecV2,
+    pub params: *const OxiParamSpecV3,
     pub param_count: u32,
-    pub resources: *const OxiResourceSlotSpecV2,
+    pub resources: *const OxiResourceSlotSpecV3,
     pub resource_count: u32,
     pub state_schema: *const c_char,
     pub max_polyphony: u32,
@@ -143,7 +178,7 @@ pub struct OxiPluginDescriptorV2 {
 
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub struct OxiStateViewV2 {
+pub struct OxiStateViewV3 {
     pub bytes: *const u8,
     pub len: u64,
     pub schema: *const c_char,
@@ -151,38 +186,104 @@ pub struct OxiStateViewV2 {
 
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub struct OxiResourceViewV2 {
+pub struct OxiResourceViewV3 {
     pub slot_id: *const c_char,
     pub kind: u32,
     pub channels: u32,
     pub frames: u64,
     pub sample_rate: f64,
+    pub source_sample_rate: f64,
+    pub musical_length_beats: f64,
+    pub loop_start: u64,
+    pub loop_end: u64,
     pub pcm_channels: *const *const f32,
     pub bytes: *const u8,
     pub byte_len: u64,
 }
 
 #[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct OxiInitialParamV3 {
+    pub parameter_index: u32,
+    pub value: f64,
+}
+
+pub type OxiResolveSampleFn =
+    unsafe extern "C" fn(*const c_void, *const c_char, *mut OxiResourceViewV3) -> u32;
+pub type OxiBeatToFrameFn = unsafe extern "C" fn(*const c_void, f64, *mut u64) -> u32;
+pub type OxiBpmAtFrameFn = unsafe extern "C" fn(*const c_void, u64) -> f64;
+pub type OxiTempoRangeFn = unsafe extern "C" fn(*const c_void, *mut f64, *mut f64) -> u32;
+pub type OxiSampleFramesFn = unsafe extern "C" fn(*const c_void, *const c_char, *mut u64) -> u32;
+
+#[repr(C)]
 #[derive(Clone, Copy)]
-pub struct OxiHostContextV2 {
+pub struct OxiHostCallbacksV3 {
+    pub struct_size: u32,
+    pub user_data: *const c_void,
+    pub resolve_sample: Option<OxiResolveSampleFn>,
+    pub beat_to_frame: Option<OxiBeatToFrameFn>,
+    pub bpm_at_frame: Option<OxiBpmAtFrameFn>,
+    pub tempo_range: Option<OxiTempoRangeFn>,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct OxiHostContextV3 {
     pub struct_size: u32,
     pub sample_rate: f64,
     pub max_block_size: u32,
-    pub state: OxiStateViewV2,
-    pub resources: *const OxiResourceViewV2,
+    pub resample_quality: u32,
+    pub state: OxiStateViewV3,
+    pub resources: *const OxiResourceViewV3,
     pub resource_count: u32,
+    pub initial_parameters: *const OxiInitialParamV3,
+    pub initial_parameter_count: u32,
+    pub callbacks: *const OxiHostCallbacksV3,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct OxiResourceBindingV3 {
+    pub slot_id: *const c_char,
+    pub sample_id: *const c_char,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct OxiValidateContextV3 {
+    pub struct_size: u32,
+    pub state: OxiStateViewV3,
+    pub has_state: u8,
+    pub initial_parameters: *const OxiInitialParamV3,
+    pub initial_parameter_count: u32,
+    pub resource_bindings: *const OxiResourceBindingV3,
+    pub resource_binding_count: u32,
+    pub user_data: *const c_void,
+    pub sample_frames: Option<OxiSampleFramesFn>,
 }
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct OxiParameterEventV2 {
+pub struct OxiTransportInfoV3 {
+    pub struct_size: u32,
+    pub flags: u32,
+    pub block_start_frame: u64,
+    pub block_start_beat: f64,
+    pub block_end_beat: f64,
+    pub bpm: f64,
+    pub sync_rate_beats: f64,
+}
+
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct OxiParameterEventV3 {
     pub frame_offset: u32,
     pub parameter_index: u32,
     pub value: f64,
 }
 
 #[repr(C)]
-pub struct OxiProcessContextV2 {
+pub struct OxiProcessContextV3 {
     pub struct_size: u32,
     pub frames: u32,
     pub sample_rate: f64,
@@ -192,31 +293,35 @@ pub struct OxiProcessContextV2 {
     pub output_count: u32,
     pub notes: *const NoteEvent,
     pub note_count: u32,
-    pub parameters: *const OxiParameterEventV2,
+    pub parameters: *const OxiParameterEventV3,
     pub parameter_count: u32,
     pub sidechain: *const *const f32,
     pub sidechain_count: u32,
+    pub transport: *const OxiTransportInfoV3,
 }
 
-pub type OxiValidateConfigFn = unsafe extern "C" fn(*const OxiStateViewV2, *mut c_char, u32) -> u32;
+pub type OxiValidateConfigFn =
+    unsafe extern "C" fn(*const OxiValidateContextV3, *mut c_char, u32) -> u32;
 pub type OxiMigrateConfigFn =
-    unsafe extern "C" fn(*const c_char, *const OxiStateViewV2, *mut u8, u32, *mut u32) -> u32;
+    unsafe extern "C" fn(*const c_char, *const OxiStateViewV3, *mut u8, u32, *mut u32) -> u32;
+pub type OxiSyncLookaheadFn = unsafe extern "C" fn(*const c_void) -> u64;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub struct OxiPluginEntryV2 {
+pub struct OxiPluginEntryV3 {
     pub abi_major: u32,
     pub abi_minor: u32,
     pub struct_size: u32,
-    pub descriptor: *const OxiPluginDescriptorV2,
+    pub descriptor: *const OxiPluginDescriptorV3,
     pub min_host_version: *const c_char,
-    pub create: Option<unsafe extern "C" fn(*const OxiHostContextV2) -> *mut c_void>,
+    pub create: Option<unsafe extern "C" fn(*const OxiHostContextV3) -> *mut c_void>,
     pub dispose: Option<unsafe extern "C" fn(*mut c_void)>,
     pub prepare: Option<unsafe extern "C" fn(*mut c_void, f64, u32) -> u32>,
-    pub process: Option<unsafe extern "C" fn(*mut c_void, *const OxiProcessContextV2) -> u32>,
+    pub process: Option<unsafe extern "C" fn(*mut c_void, *const OxiProcessContextV3) -> u32>,
     pub reset: Option<unsafe extern "C" fn(*mut c_void, u32)>,
     pub tail_frames: Option<unsafe extern "C" fn(*const c_void) -> u64>,
     pub latency_frames: Option<unsafe extern "C" fn(*const c_void) -> u64>,
     pub validate_config: Option<OxiValidateConfigFn>,
     pub migrate_config: Option<OxiMigrateConfigFn>,
+    pub sync_lookahead_frames: Option<OxiSyncLookaheadFn>,
 }

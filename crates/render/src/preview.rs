@@ -128,7 +128,7 @@ impl RenderGraph {
         let mut inserts = Vec::new();
         for channel in &mut self.channels {
             for (slot, insert) in channel.inserts.iter_mut().enumerate() {
-                if !insert.passthrough {
+                if !insert.audio_tap {
                     continue;
                 }
                 let tap = Arc::new(AudioTap::new(INSERT_TAP_FRAMES));

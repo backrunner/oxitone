@@ -1,6 +1,12 @@
 import { lstat, readFile, realpath, stat } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { ErrorCode, OxitoneError, SOURCE_PROJECT_FORMAT_VERSION, sourceProjectConfigSchema } from "@oxitone/protocol";
+import {
+  ErrorCode,
+  OxitoneError,
+  SOURCE_PROJECT_FORMAT_VERSION,
+  sourceProjectConfigSchema,
+  type SourceProjectConfig,
+} from "@oxitone/protocol";
 
 export const SOURCE_PROJECT_MANIFEST = "oxitone.json";
 const MAX_MANIFEST_BYTES = 1024 * 1024;
@@ -11,6 +17,7 @@ export interface ResolvedSourceProject {
   readonly sourceRoots: readonly string[];
   readonly exclude: readonly string[];
   readonly manifestPath?: string;
+  readonly config?: SourceProjectConfig;
 }
 
 function insideOrEqual(root: string, candidate: string): boolean {
@@ -151,7 +158,7 @@ async function loadManifest(manifestPath: string): Promise<ResolvedSourceProject
       details: { path: entry },
     });
   }
-  return { entry, projectRoot, sourceRoots, exclude, manifestPath: resolved };
+  return { entry, projectRoot, sourceRoots, exclude, manifestPath: resolved, config };
 }
 
 async function findEnclosingManifest(filePath: string): Promise<string | undefined> {

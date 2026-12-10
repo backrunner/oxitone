@@ -1,14 +1,12 @@
 use super::*;
-use crate::{testutil::*, InstrumentConfig};
+use crate::testutil::*;
 use oxitone_graph::{ParameterEvent, PluginInstance};
 use std::collections::BTreeMap;
 
-fn configured(given: &[(&str, f64)]) -> WavetableSynthInstance {
+fn configured(given: &[(&str, f64)]) -> Box<dyn PluginInstance> {
     let mut values = BTreeMap::from([("oscA.unison".into(), 3.), ("osc.mix".into(), 0.2)]);
     values.extend(given.iter().map(|(k, v)| ((*k).into(), *v)));
-    WavetableSynthPlugin
-        .create_configured(&host(), &InstrumentConfig::new(&values))
-        .unwrap()
+    create_v3(&WavetableSynthPlugin, &host(), &values, None, None, None).unwrap()
 }
 fn notes() -> Vec<Block<'static>> {
     std::iter::once(Block {
@@ -33,11 +31,14 @@ fn neutral_timbre_controls_preserve_default_samples() {
         ("lfo.positionB", 0.),
         ("lfo.level", 0.),
     ]);
-    assert_eq!(run(&mut base, &notes()), run(&mut extended, &notes()));
+    assert_eq!(
+        run(base.as_mut(), &notes()),
+        run(extended.as_mut(), &notes())
+    );
 }
 #[test]
 fn each_timbre_layer_and_modulation_destination_changes_audible_output() {
-    let baseline = run(&mut configured(&[]), &notes()).0;
+    let baseline = run(configured(&[]).as_mut(), &notes()).0;
     for parameters in [
         vec![("oscA.morphTo", 5.), ("oscA.position", 0.65)],
         vec![("oscA.phaseSpread", 0.7)],
@@ -49,7 +50,7 @@ fn each_timbre_layer_and_modulation_destination_changes_audible_output() {
         vec![("lfo.rateHz", 8.), ("lfo.positionB", 0.8)],
         vec![("lfo.rateHz", 8.), ("lfo.level", 0.8)],
     ] {
-        let (a, b) = run(&mut configured(&parameters), &notes());
+        let (a, b) = run(configured(&parameters).as_mut(), &notes());
         assert!(a.iter().chain(&b).all(|v| v.is_finite()));
         let diff: Vec<_> = a.iter().zip(&baseline).map(|(a, b)| a - b).collect();
         assert!(rms(&diff) > 0.001, "inaudible {parameters:?}");
@@ -66,12 +67,12 @@ fn motion_noise_reset_and_note_offsets_are_deterministic() {
         ("lfo.positionA", 0.4),
         ("oscA.phaseSpread", 0.6),
     ]);
-    let a = run(&mut synth, &notes());
+    let a = run(synth.as_mut(), &notes());
     assert!(a.0[..17].iter().all(|v| *v == 0.));
     synth.reset();
-    assert_eq!(a, run(&mut synth, &notes()));
+    assert_eq!(a, run(synth.as_mut(), &notes()));
     let _ = run(
-        &mut synth,
+        synth.as_mut(),
         &[Block {
             notes: vec![note_off(31, 60)],
             params: vec![ParameterEvent {
@@ -81,7 +82,7 @@ fn motion_noise_reset_and_note_offsets_are_deterministic() {
             }],
         }],
     );
-    let (tail, _) = run(&mut synth, &silence(300));
+    let (tail, _) = run(synth.as_mut(), &silence(300));
     assert!(tail[tail.len() - 128..].iter().all(|v| v.abs() < 1e-8));
 }
 #[test]

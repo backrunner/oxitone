@@ -1,7 +1,10 @@
 //! Native synth at 48 kHz / stereo / 128 frames. No device or mixer in this microbench.
 use criterion::{black_box, criterion_group, criterion_main, Criterion};
-use oxitone_graph::{HostContext, NoteEvent, NoteEventKind, PluginInstance, ProcessContext};
-use oxitone_instruments::{wavetable::WavetableSynthPlugin, InstrumentConfig};
+use oxitone_core::wire::ResampleQuality;
+use oxitone_graph::{
+    CreateContext, HostContext, NoteEvent, NoteEventKind, Plugin, PluginResources, ProcessContext,
+};
+use oxitone_instruments::wavetable::WavetableSynthPlugin;
 use std::collections::BTreeMap;
 
 fn benchmark(c: &mut Criterion) {
@@ -58,8 +61,16 @@ fn benchmark(c: &mut Criterion) {
                     .map(|(k, v)| (k.into(), v)),
                 );
             }
+            let resources = PluginResources::new();
             let mut synth = WavetableSynthPlugin
-                .create_configured(&host, &InstrumentConfig::new(&values))
+                .try_create_v3(&CreateContext {
+                    host: &host,
+                    resample_quality: ResampleQuality::Sinc256,
+                    parameters: &values,
+                    state: None,
+                    resources: &resources,
+                    callbacks: None,
+                })
                 .unwrap();
             let events = (0..voices)
                 .map(|i| NoteEvent {
@@ -79,6 +90,7 @@ fn benchmark(c: &mut Criterion) {
                 note_events: &events,
                 parameter_events: &[],
                 sidechain: None,
+                transport: None,
             });
             group.bench_function(format!("{}_{}_voices_128", mode, voices), |b| {
                 b.iter(|| {
@@ -90,6 +102,7 @@ fn benchmark(c: &mut Criterion) {
                         note_events: &[],
                         parameter_events: &[],
                         sidechain: None,
+                        transport: None,
                     });
                     black_box((&left, &right));
                 });

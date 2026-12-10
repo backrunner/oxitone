@@ -222,8 +222,8 @@ fn visualizer_ui_edits_keep_audio_key_invariant_and_validate_bounds() {
         Some(0.2),
         Some(true),
     );
-    let k_a = audio_key(&snap_a, "", &[], &[], None).unwrap();
-    let k_b = audio_key(&snap_b, "", &[], &[], None).unwrap();
+    let k_a = audio_key(&snap_a, "", &[], &[], &[], None, None).unwrap();
+    let k_b = audio_key(&snap_b, "", &[], &[], &[], None, None).unwrap();
     assert_eq!(k_a, k_b);
     assert!(validate_ui_refresh(&snap_b, &registry).is_ok());
 

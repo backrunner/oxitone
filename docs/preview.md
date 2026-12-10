@@ -55,8 +55,10 @@ oxitone preview examples/after-the-horizon
 ```
 
 The default watch mode follows imported arrangement, patch and mix files. Directories containing
-`oxitone.json` resolve `entry`, `sourceRoots`, and `exclude` automatically (keeping `package.json`,
-assets, and save journals at the project root); direct `.ts` entry paths continue to work as well.
+`oxitone.json` resolve `entry`, `sourceRoots`, `exclude`, and `plugins` (project-local and global
+`.oxp` dependencies, SHA-256 locks, and trust policy; see [OXP 1.0 & ABI v3](oxp.md)) automatically
+while keeping `package.json`, assets, and save journals at the project root; direct `.ts` entry
+paths continue to work as well.
 Preview opens stopped; press Space or Play to listen. Absolute entry paths work outside the checkout.
 
 ## Single-file project builds
@@ -147,9 +149,11 @@ npm packages are resolved in the author's package scope and kept external.
 Return `{project, assetBaseDir}` to resolve relative sample URIs from a particular
 directory; a loaded Project's resource directory is retained automatically.
 
-Register dynamic libraries with `Project.registerPlugin` before returning the
-Project. Paths, checked hashes and explicit plugin policy travel separately from
-the musical snapshot. Library discovery and runtime downloading are not performed.
+Declare `.oxp` plugin dependencies in `oxitone.json` (`plugins.dependencies`) for automatic
+project-local/global resolution, or register explicit `.oxp` packages / dynamic libraries with
+`Project.withOxpRegistration` / `Project.registerPlugin` before returning the Project. Paths,
+checked hashes and explicit plugin policy travel separately from the musical snapshot. Runtime
+network downloading is never performed.
 
 Useful options:
 
@@ -212,8 +216,12 @@ as separate areas, and long effect names wrap onto a second line instead of bein
 You can also drag a plugin out of the Library: drop an effect on a strip or empty Chain
 space to append it, or onto an insert to replace that one; drop an instrument on a
 channel strip to replace its instrument. The highlighted target and pointer label show
-what will happen, and the Library stays open for the next plugin. Built-in and verified npm plugins use the same workflow;
-registration is saved in the current project, and musical edits leave npm package files intact.
+what will happen, and the Library stays open for the next plugin. Built-in, project-local
+and global `.oxp` plugins (discovered via O(1) `oxp.json` reads without `dlopen`, with Details
+displaying source scope, `.oxp` path, and `solid`/`bundle` format), and verified npm plugins
+share the same workflow: assigning an `.oxp` plugin atomically updates clean declarative code
+in your `.ts` entry and locks the dependency in `oxitone.json` (shared Undo/Redo/Save), while
+musical edits leave package files intact.
 
 - The Playlist has pinned Track headers and a bar ruler. A Track is an arrangement
   container; it can overlap multiple pattern, sample and automation clips. Channels

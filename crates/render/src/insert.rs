@@ -1,7 +1,7 @@
 //! Effect control staging, beat conversion, and insert runtime storage.
 use oxitone_core::wire::ParameterSpec;
 use oxitone_dsp::gain_pan::OnePoleSmoother;
-use oxitone_graph::abi::PluginInstance;
+use oxitone_graph::abi::{PluginInstance, TransportInfo};
 use oxitone_mixer::DelayLine;
 use std::sync::Arc;
 
@@ -40,6 +40,7 @@ pub struct InsertNode {
     pub plugin_id: String,
     pub instance_id: Option<String>,
     pub passthrough: bool,
+    pub audio_tap: bool,
     pub tap: Option<Arc<oxitone_mixer::tap::AudioTap>>,
     pub instance: Box<dyn PluginInstance>,
     pub param_ids: Arc<Vec<String>>,
@@ -52,6 +53,7 @@ pub struct InsertNode {
     pub beat_params: Vec<BeatParam>,
     /// Coalesced parameter events for the current render segment.
     pub staged: oxitone_mixer::parameter_queue::ParameterQueue,
+    pub transport: Option<TransportInfo>,
     pub first_block: bool,
     pub dry_delay: DelayLine,
     pub delayed_l: Vec<f32>,

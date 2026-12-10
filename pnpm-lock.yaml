@@ -217,6 +217,9 @@ importers:
       '@oxitone/native':
         specifier: workspace:*
         version: link:../native
+      '@oxitone/oxp':
+        specifier: workspace:*
+        version: link:../oxp
       '@oxitone/protocol':
         specifier: workspace:*
         version: link:../protocol
@@ -334,6 +337,22 @@ importers:
 
   packages/native-generated: {}
 
+  packages/oxp:
+    dependencies:
+      '@oxitone/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+    devDependencies:
+      '@oxitone/native':
+        specifier: workspace:*
+        version: link:../native
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^4.1.11
+        version: 4.1.11(@types/node@24.13.5)(vite@8.3.0(@types/node@24.13.5)(esbuild@0.28.2)(tsx@4.23.13))
+
   packages/protocol:
     dependencies:
       '@noble/hashes':
@@ -380,6 +399,9 @@ importers:
       '@oxitone/native':
         specifier: workspace:*
         version: link:../native
+      '@oxitone/oxp':
+        specifier: workspace:*
+        version: link:../oxp
       '@oxitone/protocol':
         specifier: workspace:*
         version: link:../protocol

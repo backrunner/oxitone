@@ -150,6 +150,7 @@ pub fn descriptor() -> PluginDescriptor {
         capabilities: PluginCapabilities {
             sidechain_input: false,
             reports_tail: true,
+            initial_params_in_create: true,
             ..Default::default()
         },
         resources: Vec::new(),

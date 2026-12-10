@@ -19,6 +19,7 @@ fn profile(id: &str, mut instance: Box<dyn PluginInstance>) -> serde_json::Value
             note_events: &[],
             parameter_events: &[],
             sidechain: None,
+            transport: None,
         });
         let elapsed = start.elapsed().as_secs_f64() * 1e6;
         if block >= 128 {

@@ -16,10 +16,8 @@ use std::sync::OnceLock;
 
 use oxitone_core::error::{codes, OxitoneError};
 use oxitone_core::wire::ParameterSpec;
-use oxitone_graph::abi::{HostContext, Plugin, PluginInstance};
+use oxitone_graph::abi::{CreateContext, HostContext, Plugin, PluginInstance};
 use oxitone_graph::descriptor::PluginDescriptor;
-
-use crate::InstrumentConfig;
 
 pub use color::color_tilt_db;
 pub use instance::NoiseSynthInstance;
@@ -38,35 +36,6 @@ pub fn parameter_specs() -> &'static [ParameterSpec] {
 
 pub struct NoiseSynthPlugin;
 
-impl NoiseSynthPlugin {
-    /// Control-thread configured creation: validates initial parameters
-    /// against the descriptor. NoiseSynth takes no resources or state.
-    pub fn create_configured(
-        &self,
-        host: &HostContext,
-        config: &InstrumentConfig<'_>,
-    ) -> Result<NoiseSynthInstance, OxitoneError> {
-        if config.resources.is_some_and(|r| !r.is_empty()) {
-            return Err(OxitoneError::new(
-                codes::INVALID_PROJECT,
-                "oxitone.noise does not declare resources",
-            ));
-        }
-        if config.state.is_some() {
-            return Err(OxitoneError::new(
-                codes::INVALID_PROJECT,
-                "oxitone.noise declares no state schema but received state",
-            ));
-        }
-        let values = crate::params::initial_values(parameter_specs(), config.parameters)?;
-        Ok(NoiseSynthInstance::new(
-            host.sample_rate,
-            host.max_block_size as usize,
-            values,
-        ))
-    }
-}
-
 impl Plugin for NoiseSynthPlugin {
     fn descriptor(&self) -> &'static PluginDescriptor {
         descriptor()
@@ -79,5 +48,29 @@ impl Plugin for NoiseSynthPlugin {
             host.max_block_size as usize,
             values,
         ))
+    }
+
+    fn try_create_v3(
+        &self,
+        ctx: &CreateContext<'_>,
+    ) -> Result<Box<dyn PluginInstance>, OxitoneError> {
+        if !ctx.resources.is_empty() {
+            return Err(OxitoneError::new(
+                codes::INVALID_PROJECT,
+                "oxitone.noise does not declare resources",
+            ));
+        }
+        if ctx.state.is_some() {
+            return Err(OxitoneError::new(
+                codes::INVALID_PROJECT,
+                "oxitone.noise declares no state schema but received state",
+            ));
+        }
+        let values = crate::params::initial_values(parameter_specs(), ctx.parameters)?;
+        Ok(Box::new(NoiseSynthInstance::new(
+            ctx.host.sample_rate,
+            ctx.host.max_block_size as usize,
+            values,
+        )))
     }
 }

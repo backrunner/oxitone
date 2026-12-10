@@ -33,7 +33,9 @@ mod tests_common;
 mod tests_realtime;
 
 pub use export::{export_midi, render_wav_command};
-pub use plugins::{get_plugin_diagnostics, get_plugin_info, register_plugin};
+pub use plugins::{
+    get_plugin_diagnostics, get_plugin_info, inspect_oxp, register_oxp, register_plugin,
+};
 pub use samples::{cache_sample, encode_ogg_vorbis, inspect_sample};
 pub use timing::resolve_beat_duration;
 pub use transport::{

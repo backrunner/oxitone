@@ -4,7 +4,9 @@
   "properties": {
     "pluginId": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
     },
     "pluginVersion": {
       "type": "string",
@@ -12,7 +14,7 @@
     },
     "abiMajor": {
       "type": "number",
-      "const": 2
+      "const": 3
     },
     "abiMinor": {
       "type": "integer",
@@ -46,7 +48,7 @@
       ]
     },
     "parameters": {
-      "maxItems": 256,
+      "maxItems": 4096,
       "type": "array",
       "items": {
         "type": "object",
@@ -133,6 +135,33 @@
       "type": "boolean"
     },
     "configMigrate": {
+      "type": "boolean"
+    },
+    "dynamicResources": {
+      "type": "boolean"
+    },
+    "audioPassthrough": {
+      "type": "boolean"
+    },
+    "audioTap": {
+      "type": "boolean"
+    },
+    "uiOnlyParams": {
+      "type": "boolean"
+    },
+    "transportAware": {
+      "type": "boolean"
+    },
+    "midiInput": {
+      "type": "boolean"
+    },
+    "midiOutput": {
+      "type": "boolean"
+    },
+    "preferIsolation": {
+      "type": "boolean"
+    },
+    "initialParamsInCreate": {
       "type": "boolean"
     },
     "stateSchema": {

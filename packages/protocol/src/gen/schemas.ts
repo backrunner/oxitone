@@ -12,6 +12,9 @@ import {
   projectFileSchema,
   sourceProjectConfigSchema,
   pluginManifestSchema,
+  oxpManifestSchema,
+  registerOxpOptionsSchema,
+  registeredOxpSchema,
   pluginInstallManifestSchema,
   pluginUiManifestSchema,
   generatorInstallManifestSchema,
@@ -100,6 +103,9 @@ export function generateSchemas(): void {
   writeSchema("schemas/beat-duration-query.schema.json", beatDurationQuerySchema);
   writeSchema("schemas/beat-duration-result.schema.json", beatDurationResultSchema);
   writeSchema("schemas/plugin-manifest.schema.json", pluginManifestSchema);
+  writeSchema("schemas/oxp-manifest.schema.json", oxpManifestSchema);
+  writeSchema("schemas/register-oxp-options.schema.json", registerOxpOptionsSchema);
+  writeSchema("schemas/registered-oxp.schema.json", registeredOxpSchema);
   writeSchema("schemas/plugin-install-manifest.schema.json", pluginInstallManifestSchema);
   writeSchema("schemas/generator-manifest.schema.json", generatorInstallManifestSchema);
   writeSchema("schemas/plugin-ui.schema.json", pluginUiManifestSchema);

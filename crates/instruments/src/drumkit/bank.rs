@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
+use super::state::Role;
 use oxitone_dsp::biquad::{design, Biquad, BiquadKind};
 use oxitone_dsp::gain_pan::OnePoleSmoother;
-use oxitone_graph::drumkit::Role;
 use oxitone_samples::PreparedSample;
 
 use super::params as p;

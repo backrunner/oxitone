@@ -38,6 +38,7 @@ fn create_prepared(id: &str, params: &[(&str, f64)]) -> Box<dyn PluginInstance> 
         note_events: &[],
         parameter_events: &events,
         sidechain: None,
+        transport: None,
     });
     instance.reset();
     instance
@@ -73,6 +74,7 @@ fn process_blocks(
             note_events: &[],
             parameter_events: &[],
             sidechain: sc_arr.as_ref().map(|a| &a[..]),
+            transport: None,
         });
         offset += frames;
     }
@@ -214,6 +216,7 @@ fn periodic_lfo_ducking_works_across_shapes_phases_and_zero_allocations() {
                 note_events: &[],
                 parameter_events: &[],
                 sidechain: Some(&[il, ir]),
+                transport: None,
             });
             shifted.reset();
         });

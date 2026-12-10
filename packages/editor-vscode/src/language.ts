@@ -26,6 +26,7 @@ export class OxitoneLanguageSupport implements vscode.Disposable {
       { scheme },
       {
         provideCompletionItems(document, position) {
+          if (!/\.(?:[cm]?ts|tsx)$/i.test(document.uri.path)) return [];
           const prefix = document.lineAt(position.line).text.slice(0, position.character);
           return completionsForLinePrefix(prefix).map((entry) => {
             const item = new vscode.CompletionItem(entry.label, completionKind(entry.kind));

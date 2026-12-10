@@ -1,0 +1,19 @@
+[package]
+name = "oxitone-oxp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Oxitone Plugin (OXP 1.0) custom binary format, bundle SDK, verifier, and resolver"
+
+[dependencies]
+crc32fast = "1"
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+oxitone-core = { path = "../core" }
+oxitone-plugin = { path = "../plugin" }
+semver = "1"
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

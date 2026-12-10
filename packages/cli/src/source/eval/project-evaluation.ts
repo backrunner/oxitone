@@ -8,10 +8,13 @@ import {
   ErrorCode,
   OxitoneError,
   previewFrameSchema,
+  type EngineOptions,
   type PatternSourceDocument,
+  type PluginUiManifest,
   type PreviewSnapshotFrame,
   type AutomationSourceSpec,
   type ConfigurationSite,
+  type RegisterOxpOptions,
 } from "@oxitone/protocol";
 import { bundleCode, projectBuildOptions } from "../../bundle.js";
 import { type SourceSite } from "../plugins/project-instrument.js";
@@ -22,6 +25,13 @@ import type { SourceOwnership } from "../files/ownership.js";
 import type { RackSite } from "@oxitone/protocol";
 import { projectCaptureModule } from "../plugins/project-capture-module.js";
 import { projectSourceLoader } from "../files/project-source-loader.js";
+import {
+  extractOxpDeclarativeUis,
+  mergeOxpPlugins,
+  mergePluginUis,
+  oxpReadEvidencePaths,
+  resolveManifestOxpPlugins,
+} from "../plugins/oxp-discovery.js";
 import { sourceSpan } from "./source-timing.js";
 
 export interface EvaluatedSite extends SourceSite {
@@ -102,9 +112,28 @@ export async function evaluateSourceProject(
       configurationSites: Pick<ConfigurationSite, "handle" | "kind" | "config" | "usages">[];
       ownerCaptures: { handle: string; owner: string; instanceId?: string }[];
       rackSites: Pick<RackSite, "handle" | "effects" | "usages">[];
+      oxpPlugins?: RegisterOxpOptions[];
+      pluginUis?: PluginUiManifest[];
+      allowPlugins?: EngineOptions["allowPlugins"];
+      loadBuiltins?: boolean;
     };
+    const projectRoot = assetBaseDir ?? dirname(entry);
+    const manifestOxp = await resolveManifestOxpPlugins(projectRoot, files);
+    const codeOxp = value.oxpPlugins ?? [];
+    const oxpPlugins = mergeOxpPlugins(manifestOxp.oxpPlugins, codeOxp);
+    const codeOxpUis = await extractOxpDeclarativeUis(codeOxp);
+    const pluginUis = mergePluginUis(value.pluginUis ?? [], [...manifestOxp.pluginUis, ...codeOxpUis]);
+    const allowPlugins = value.allowPlugins ?? manifestOxp.policy;
+    const loadBuiltins = value.loadBuiltins ?? manifestOxp.loadBuiltins;
+    for (const read of manifestOxp.reads) reads.set(read.path, read);
+    const oxpPaths = (await Promise.all(oxpPlugins.map((item) => oxpReadEvidencePaths(item.path)))).flat();
+    for (const read of await captureSourceReads(oxpPaths)) reads.set(read.path, read);
     const frame = previewFrameSchema.parse({
       ...value,
+      oxpPlugins,
+      pluginUis,
+      ...(allowPlugins === undefined ? {} : { allowPlugins }),
+      ...(loadBuiltins === undefined ? {} : { loadBuiltins }),
       type: "snapshot",
       protocolVersion: "1.0",
       hash: "0".repeat(64),

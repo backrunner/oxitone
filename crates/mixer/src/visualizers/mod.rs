@@ -60,7 +60,16 @@ macro_rules! visualizer_plugin {
         impl Plugin for $name {
             fn descriptor(&self) -> &PluginDescriptor {
                 oxitone_graph::cached_descriptor(&$cell, || {
-                    descriptor($id, $params, PluginCapabilities::default())
+                    descriptor(
+                        $id,
+                        $params,
+                        PluginCapabilities {
+                            audio_passthrough: true,
+                            audio_tap: true,
+                            ui_only_params: true,
+                            ..Default::default()
+                        },
+                    )
                 })
             }
 

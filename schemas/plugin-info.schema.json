@@ -15,7 +15,7 @@
       "anyOf": [
         {
           "type": "number",
-          "const": 2
+          "const": 3
         },
         {
           "type": "null"
@@ -27,6 +27,7 @@
       "enum": [
         "builtin",
         "oxi",
+        "oxp",
         "vst3"
       ]
     },

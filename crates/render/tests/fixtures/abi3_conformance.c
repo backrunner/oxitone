@@ -1,5 +1,5 @@
-/* ABI v2 conformance fixture: state validation, config migration, prepared PCM
- * resource lease, event_token voice pairing, and explicit reset reasons.
+/* ABI v3 conformance fixture: state validation, config migration, prepared PCM
+ * resource lease, event_token voice pairing, transport awareness, and reset reasons.
  */
 #include "oxitone_plugin.h"
 #include <stdio.h>
@@ -19,9 +19,9 @@ typedef struct {
     uint64_t sample_frames;
     Voice voices[8];
     uint32_t last_reset_reason;
-} SamplerV2;
+} SamplerV3;
 
-static int parse_scale(const OxiStateViewV2 *state, float *out_scale) {
+static int parse_scale(const OxiStateViewV3 *state, float *out_scale) {
     *out_scale = 1.0f;
     if (!state || state->len == 0 || !state->bytes) return 0;
     char buf[256];
@@ -36,9 +36,14 @@ static int parse_scale(const OxiStateViewV2 *state, float *out_scale) {
     return 0;
 }
 
-static uint32_t validate_config(const OxiStateViewV2 *state, char *err_buf, uint32_t err_cap) {
+static uint32_t validate_config(
+    const OxiValidateContextV3 *ctx,
+    char *err_buf,
+    uint32_t err_cap
+) {
+    if (!ctx || ctx->struct_size < sizeof(OxiValidateContextV3)) return 1;
     float scale = 1.0f;
-    if (parse_scale(state, &scale) != 0) {
+    if (parse_scale(&ctx->state, &scale) != 0) {
         if (err_buf && err_cap > 0) {
             snprintf(err_buf, err_cap, "state.scale must be within 0..=2");
         }
@@ -49,7 +54,7 @@ static uint32_t validate_config(const OxiStateViewV2 *state, char *err_buf, uint
 
 static uint32_t migrate_config(
     const char *from_version,
-    const OxiStateViewV2 *state,
+    const OxiStateViewV3 *state,
     uint8_t *out_buf,
     uint32_t out_cap,
     uint32_t *out_len
@@ -65,14 +70,14 @@ static uint32_t migrate_config(
     return 0;
 }
 
-static void *create(const OxiHostContextV2 *host) {
-    if (!host || host->struct_size < sizeof(OxiHostContextV2)) return NULL;
+static void *create(const OxiHostContextV3 *host) {
+    if (!host || host->struct_size < sizeof(OxiHostContextV3)) return NULL;
     float scale = 1.0f;
     if (parse_scale(&host->state, &scale) != 0) return NULL;
     const float *pcm_l = NULL;
     uint64_t frames = 0;
     for (uint32_t i = 0; i < host->resource_count; i++) {
-        const OxiResourceViewV2 *r = &host->resources[i];
+        const OxiResourceViewV3 *r = &host->resources[i];
         if (r->slot_id && strcmp(r->slot_id, "sample") == 0
             && r->kind == OXI_RESOURCE_SAMPLE_PCM && r->channels >= 1 && r->pcm_channels) {
             pcm_l = r->pcm_channels[0];
@@ -80,7 +85,7 @@ static void *create(const OxiHostContextV2 *host) {
         }
     }
     if (!pcm_l || frames == 0) return NULL;
-    SamplerV2 *s = calloc(1, sizeof(SamplerV2));
+    SamplerV3 *s = calloc(1, sizeof(SamplerV3));
     if (!s) return NULL;
     s->scale = scale;
     s->sample_l = pcm_l;
@@ -96,13 +101,13 @@ static uint32_t prepare(void *instance, double rate, uint32_t block) {
 }
 
 static void reset(void *instance, uint32_t reason) {
-    SamplerV2 *s = instance;
+    SamplerV3 *s = instance;
     s->last_reset_reason = reason;
     for (int i = 0; i < 8; i++) s->voices[i].active = 0;
 }
 
 static uint64_t tail(const void *instance) {
-    const SamplerV2 *s = instance;
+    const SamplerV3 *s = instance;
     uint64_t max_rem = 0;
     for (int i = 0; i < 8; i++) {
         if (s->voices[i].active && s->voices[i].pos < s->sample_frames) {
@@ -118,12 +123,12 @@ static uint64_t latency(const void *instance) {
     return 0;
 }
 
-static uint32_t process(void *instance, const OxiProcessContextV2 *ctx) {
-    SamplerV2 *s = instance;
+static uint32_t process(void *instance, const OxiProcessContextV3 *ctx) {
+    SamplerV3 *s = instance;
     uint32_t n = 0;
     for (uint32_t f = 0; f < ctx->frames; f++) {
         while (n < ctx->note_count && ctx->notes[n].frame_offset == f) {
-            const OxiNoteEventV2 *ev = &ctx->notes[n++];
+            const OxiNoteEventV3 *ev = &ctx->notes[n++];
             if (ev->kind == OXI_NOTE_ON) {
                 for (int i = 0; i < 8; i++) {
                     if (!s->voices[i].active) {
@@ -158,25 +163,25 @@ static uint32_t process(void *instance, const OxiProcessContextV2 *ctx) {
     return 0;
 }
 
-static const OxiResourceSlotSpecV2 resources[] = {
+static const OxiResourceSlotSpecV3 resources[] = {
     {"sample", OXI_RESOURCE_SAMPLE_PCM, 1}
 };
 
-static const OxiPluginDescriptorV2 descriptor = {
-    2, 0, sizeof(OxiPluginDescriptorV2),
-    "fixture.abi2_sampler", "1.0.0", OXI_INSTRUMENT,
+static const OxiPluginDescriptorV3 descriptor = {
+    3, 0, sizeof(OxiPluginDescriptorV3),
+    "fixture.abi3_sampler", "1.0.0", OXI_INSTRUMENT,
     OXI_NONE, OXI_STEREO,
     OXI_REPORTS_TAIL | OXI_SUPPORTS_STATE | OXI_SUPPORTS_RESOURCES | OXI_CONFIG_MIGRATE,
     NULL, 0,
     resources, 1,
-    "fixture.abi2_sampler.state@1",
+    "fixture.abi3_sampler.state@1",
     8
 };
 
-static const OxiPluginEntryV2 entry = {
-    2, 0, sizeof(OxiPluginEntryV2), &descriptor, "0.1.0",
+static const OxiPluginEntryV3 entry = {
+    3, 0, sizeof(OxiPluginEntryV3), &descriptor, "0.1.0",
     create, dispose, prepare, process, reset, tail, latency,
-    validate_config, migrate_config
+    validate_config, migrate_config, NULL
 };
 
-const OxiPluginEntryV2 *oxitone_plugin_entry_v2(void) { return &entry; }
+const OxiPluginEntryV3 *oxitone_plugin_entry_v3(void) { return &entry; }

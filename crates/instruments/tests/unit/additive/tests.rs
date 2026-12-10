@@ -5,11 +5,9 @@ use oxitone_graph::abi::{ParameterEvent, PluginInstance};
 use super::*;
 use crate::testutil::*;
 
-fn configured(pairs: &[(&str, f64)]) -> AdditiveSynthInstance {
+fn configured(pairs: &[(&str, f64)]) -> Box<dyn PluginInstance> {
     let map: BTreeMap<String, f64> = pairs.iter().map(|&(k, v)| (k.into(), v)).collect();
-    AdditiveSynthPlugin
-        .create_configured(&host(), &InstrumentConfig::new(&map))
-        .unwrap()
+    create_v3(&AdditiveSynthPlugin, &host(), &map, None, None, None).unwrap()
 }
 
 fn dft_mag(buf: &[f32], freq_hz: f64, sr: f64) -> f64 {
@@ -33,22 +31,23 @@ fn descriptor_and_config_validation() {
     assert_eq!(d.parameters.len(), params::COUNT);
 
     let mut bad = BTreeMap::from([("partials".into(), 65.0)]);
-    assert!(AdditiveSynthPlugin
-        .create_configured(&host(), &InstrumentConfig::new(&bad))
-        .is_err());
+    assert!(create_v3(&AdditiveSynthPlugin, &host(), &bad, None, None, None).is_err());
 
     bad.clear();
     let res = BTreeMap::from([("sample".into(), "smp_1".into())]);
-    assert!(AdditiveSynthPlugin
-        .create_configured(
-            &host(),
-            &InstrumentConfig {
-                parameters: &bad,
-                resources: Some(&res),
-                state: None,
-            }
-        )
-        .is_err());
+    let samples = MapSamples(BTreeMap::from([(
+        "smp_1".into(),
+        std::sync::Arc::new(prepared(vec![vec![0.0; 64]], None)),
+    )]));
+    assert!(create_v3(
+        &AdditiveSynthPlugin,
+        &host(),
+        &bad,
+        Some(&res),
+        None,
+        Some(&samples)
+    )
+    .is_err());
 }
 
 #[test]
@@ -150,24 +149,30 @@ fn mono_legato_glide_and_reset_are_deterministic() {
 #[test]
 fn block_size_parity_during_parameter_smoothing() {
     let map = BTreeMap::from([("amp.attack".into(), 0.0), ("amp.sustain".into(), 0.9)]);
-    let mut wide = AdditiveSynthPlugin
-        .create_configured(
-            &HostContext {
-                sample_rate: 48_000.0,
-                max_block_size: 128,
-            },
-            &InstrumentConfig::new(&map),
-        )
-        .unwrap();
-    let mut narrow = AdditiveSynthPlugin
-        .create_configured(
-            &HostContext {
-                sample_rate: 48_000.0,
-                max_block_size: 32,
-            },
-            &InstrumentConfig::new(&map),
-        )
-        .unwrap();
+    let mut wide = create_v3(
+        &AdditiveSynthPlugin,
+        &HostContext {
+            sample_rate: 48_000.0,
+            max_block_size: 128,
+        },
+        &map,
+        None,
+        None,
+        None,
+    )
+    .unwrap();
+    let mut narrow = create_v3(
+        &AdditiveSynthPlugin,
+        &HostContext {
+            sample_rate: 48_000.0,
+            max_block_size: 32,
+        },
+        &map,
+        None,
+        None,
+        None,
+    )
+    .unwrap();
 
     let (mut l128, mut r128) = ([0.0f32; 128], [0.0f32; 128]);
     let note = [note_on(0, 60, 0.9)];
@@ -191,6 +196,7 @@ fn block_size_parity_during_parameter_smoothing() {
         note_events: &note,
         parameter_events: &param,
         sidechain: None,
+        transport: None,
     });
 
     let mut l32_all = Vec::new();
@@ -205,6 +211,7 @@ fn block_size_parity_during_parameter_smoothing() {
             note_events: if b == 0 { &note } else { &[] },
             parameter_events: if b == 0 { &param } else { &[] },
             sidechain: None,
+            transport: None,
         });
         l32_all.extend_from_slice(&l32);
         r32_all.extend_from_slice(&r32);
@@ -216,24 +223,30 @@ fn block_size_parity_during_parameter_smoothing() {
 #[test]
 fn harmonic_decay_parity_across_non_32_block_sizes() {
     let map = BTreeMap::from([("harmonicDecay".into(), 0.8), ("amp.attack".into(), 0.0)]);
-    let mut wide = AdditiveSynthPlugin
-        .create_configured(
-            &HostContext {
-                sample_rate: 48_000.0,
-                max_block_size: 128,
-            },
-            &InstrumentConfig::new(&map),
-        )
-        .unwrap();
-    let mut small = AdditiveSynthPlugin
-        .create_configured(
-            &HostContext {
-                sample_rate: 48_000.0,
-                max_block_size: 20,
-            },
-            &InstrumentConfig::new(&map),
-        )
-        .unwrap();
+    let mut wide = create_v3(
+        &AdditiveSynthPlugin,
+        &HostContext {
+            sample_rate: 48_000.0,
+            max_block_size: 128,
+        },
+        &map,
+        None,
+        None,
+        None,
+    )
+    .unwrap();
+    let mut small = create_v3(
+        &AdditiveSynthPlugin,
+        &HostContext {
+            sample_rate: 48_000.0,
+            max_block_size: 20,
+        },
+        &map,
+        None,
+        None,
+        None,
+    )
+    .unwrap();
     let note = [note_on(0, 60, 0.9)];
     let (mut l128, mut r128) = (vec![0.0f32; 640], vec![0.0f32; 640]);
     for b in 0..5 {
@@ -246,6 +259,7 @@ fn harmonic_decay_parity_across_non_32_block_sizes() {
             note_events: if b == 0 { &note } else { &[] },
             parameter_events: &[],
             sidechain: None,
+            transport: None,
         });
         l128[b * 128..(b + 1) * 128].copy_from_slice(&l);
         r128[b * 128..(b + 1) * 128].copy_from_slice(&r);
@@ -261,6 +275,7 @@ fn harmonic_decay_parity_across_non_32_block_sizes() {
             note_events: if b == 0 { &note } else { &[] },
             parameter_events: &[],
             sidechain: None,
+            transport: None,
         });
         l20[b * 20..(b + 1) * 20].copy_from_slice(&l);
         r20[b * 20..(b + 1) * 20].copy_from_slice(&r);

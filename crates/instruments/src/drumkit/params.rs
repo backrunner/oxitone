@@ -97,10 +97,13 @@ pub fn descriptor() -> PluginDescriptor {
             sidechain_input: false,
             reports_tail: true,
             supports_state: true,
+            supports_resources: true,
+            dynamic_resources: true,
+            initial_params_in_create: true,
             ..Default::default()
         },
         resources: Vec::new(),
-        state_schema: Some(oxitone_graph::drumkit::SCHEMA_ID),
+        state_schema: Some(super::state::SCHEMA_ID),
         max_polyphony: Some(super::MAX_VOICES as u32),
     }
 }

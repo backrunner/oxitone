@@ -63,18 +63,18 @@ VST3 参数去重必须比较本段已排入的最新值，再查前段缓存。
 返回 A 两个事件及其 sample offset；不能因最后值等于起始缓存而丢掉恢复事件。去重后的
 参数加音符仍受 256 事件预算约束，失败不得提前更新用于后续恢复的参数缓存。
 
-已整体迁移到 **C Plugin ABI v2**（[设计](../designs/source-daw/05-plugins.md)）：
+已整体迁移至 **C Plugin ABI v3** 与 **OXP 1.0 独立插件标准**（完整容器、SDK、跨架构与全局/项目内解析规范见 [27-oxp-plugin-standard.md](27-oxp-plugin-standard.md)）：
 
-- C 入口符号为 `oxitone_plugin_entry_v2`，`abi_major = 2`、`abi_minor = 0`，descriptor/host/process/entry 均带 `struct_size` 前缀校验。
-- `OxiNoteEventV2` 新增宿主分配的 `event_token`（`u64`），精确配对同音高重叠声部的 NoteOn/NoteOff，不写入用户 TS，不参与随机 seed。
-- 新增 `OxiResourceSlotSpecV2` / `OxiResourceViewV2`（`OXI_SUPPORTS_RESOURCES`）：宿主在控制线程按声明的 resource slots 准备 `SamplePcm` 或 `OpaqueBytes`，由 `CInstance` 持有 lease 直至 `dispose` 返回后才释放，`process` 零分配只读借用。
-- 新增 `OxiStateViewV2`（`OXI_SUPPORTS_STATE`）及控制线程可选钩子 `validate_config` 与 `migrate_config`（`OXI_CONFIG_MIGRATE`，有界 1 MiB 输出缓冲）；`reset(instance, reason)` 传递显式原因（`OXI_RESET_FLUSH` / `OXI_RESET_SEEK` / `OXI_RESET_LOOP`）。
-- 静态 npm 插件发现支持 `platforms[key].package` 跨平台 companion 包解析（严格路径边界/realpath/SHA-256 校验），生命周期失败回滚时同时报告 `node_modules` 残留。
-- Wasm host 与内置示例 `example.drums`、全部 C/Rust conformance fixtures 均已整体迁移到 `oxitone_plugin_entry_v2`，运行时不再保留 ABI v1 兼容分支。
+- C 入口符号为 `oxitone_plugin_entry_v3`，`abi_major = 3`、`abi_minor = 0`，descriptor / entry / host / process / validate / transport 结构体均带 `struct_size` 前缀校验，运行时不再保留 ABI v1/v2 兼容分支。
+- 14 项能力位覆盖全部第一方与第三方插件：`OXI_SIDECHAIN`、`OXI_REPORTS_TAIL`、`OXI_SUPPORTS_STATE`、`OXI_SUPPORTS_RESOURCES`、`OXI_CONFIG_MIGRATE`、`OXI_DYNAMIC_RESOURCES`、`OXI_AUDIO_PASSTHROUGH`、`OXI_AUDIO_TAP`、`OXI_UI_ONLY_PARAMS`、`OXI_TRANSPORT_AWARE`、`OXI_MIDI_IN`、`OXI_MIDI_OUT`、`OXI_PREFER_ISOLATION`、`OXI_INITIAL_PARAMS_IN_CREATE`（配合可选入口函数指针 `validate_config` 与 `sync_lookahead_frames`）。
+- 全部 52 个内置音源/效果器/可视化插件均已迁移到统一 ABI v3 路径（消除引擎侧对 `oxitone.slicer`/`oxitone.convolver`/visualizer ID 的特殊分支），并可通过 `crates/oxp-builtin`（`OXITONE_OXP_PLUGIN_ID=<id>`）将任意单个内置插件独立编译导出为 `oxitone_plugin_entry_v3` 并打包为独立 `.oxp`。
+- 新增 `OxiTransportInfoV3`、`OxiHostCallbacksV3`（动态资源加载，单实例最多 256 个采样 lease）、`OxiValidateContextV3`、`sync_lookahead_frames`、`initial_params` 与 `OxiResourceViewV3.loop_start`/`loop_end`（半开循环区间 `[loop_start, loop_end)`，保障 `oxitone.sampler`/`oxitone.multisampler` 循环采样跨 C ABI v3 位级一致）；单插件参数上限提升至 4096，单块参数事件上限提升至 4096。
+- 新增 `registerOxp` / `inspectOxp` 与全链路 `loadBuiltins` 开关（`EngineOptions.loadBuiltins`、`Project.withLoadBuiltins(false)`、`oxitone.json` `plugins.loadBuiltins`、`PreviewSnapshotFrame.loadBuiltins`；默认 `true`，设 `false` 可运行零内置插件的纯 `.oxp` 解耦宿主）。
+- Wasm host、`example.drums` 与全部 C/Rust conformance fixtures 均已整体迁移到 `oxitone_plugin_entry_v3`。
 
-Wasm host 静态链接自带 `example.drums`，调用相同 `oxitone_plugin_entry_v2` 和
+Wasm host 静态链接自带 `example.drums`，调用相同 `oxitone_plugin_entry_v3` 和
 `plugins::from_entry` 校验/适配路径。Wasm 目标不编译 libloading/CoreAudio；
-原生 .dylib 不能上传后执行。第三方需重编译并静态集成；动态 Wasm plugin linker
+原生 .dylib 不能上传后执行。OXP 1.0 支持在包内声明 `wasm32-oxp` 目标用于 Wasm 分发；动态 Wasm plugin linker
 不在当前交付中，详见 `12-wasm-web-audio.md`。
 
 本文定义第三方 Instrument/Effect 的注册、C ABI 和生命周期。实现位于
@@ -111,7 +111,8 @@ try {
   abiMajor/abiMinor、minHostVersion、kind、输入/输出布局、完整有序参数表、
   sidechainInput、reportsTail 和可选 maxPolyphony。
 - 宿主先检查 manifest 版本、读取文件 hash、执行签名策略，再加载库和解析
-  `oxitone_plugin_entry_v2`。库的初始化器可能在 descriptor 校验之前运行。
+  `oxitone_plugin_entry_v3`。库的初始化器可能在 descriptor 校验之前运行。
+- 推荐使用 `registerOxp(engine, { path, expectedOxpHash })` 直接注册独立 `.oxp` 包（固实 `OXP1` 或解包目录 `*.oxp/`），免去手动拼接本机库路径与重复传参 `manifest`。
 - C descriptor 与 manifest 必须一致，包括参数顺序、标签、范围、默认值、
   smoothing、rate、mapping、automation。automation 缺省与 false 等价。
 - one-pole smoothing 的 wire 拼写统一为 `one-pole`（与 TS/manifest schema 一致）；
@@ -129,24 +130,24 @@ try {
   当前不跨图延续旧实例尾音。离线导出长度由 tailSeconds 指定，暂不根据
   动态实例的 tail_frames 自动延长。
 
-## ABI v1
+## ABI v3
 
 权威 C 声明在 `include/oxitone_plugin.h`，权威 Rust C-ABI POD 定义在无外部依赖的 `oxitone-plugin` crate（`crates/plugin/src/abi.rs`），`oxitone-graph::abi_c` 直接重导出同一组 POD 类型与校验函数（`cstr`、`descriptor_from_c`）。使用平台原生对齐，禁止 packing；边界上没有 Rust trait object、String、Vec 或泛型。
 
 ### Pure Rust Plugin SDK (`oxitone-plugin`)
 
-Rust 插件作者通过独立、零外部依赖的 `oxitone-plugin` crate（支持 `#![forbid(unsafe_code)]`，兼容原生目标与 `wasm32-unknown-unknown`）编写 ABI v1 插件：
+Rust 插件作者通过独立、零外部依赖的 `oxitone-plugin` crate（支持 `#![forbid(unsafe_code)]`，兼容原生目标与 `wasm32-unknown-unknown`）编写 ABI v3 插件：
 
-- **`Plugin` trait 与 `const` 元数据**：实现 `oxitone_plugin::Plugin`（`const META: PluginMeta`、`create`、`prepare`、`process(&mut self, block: &mut ProcessBlock<'_>)`、`reset`、`tail_frames`、`latency_frames`）；`PluginMeta` 与 `ParamSpec` 在编译期校验布局、`Enum`/`Log`/`Bipolar` 范围映射和重复参数 ID。
-- **零分配 & panic 隔离边界**：宏 `export_plugin!(Type)`（导出 `oxitone_plugin_entry_v1` 并实现 `StaticPluginEntry`）与 `declare_plugin_entry!(vis static IDENT: Type)` 生成 `catch_unwind` 包装的 `extern "C"` trampolines；`ProcessBlock` 仅在栈上构造非重叠 `inputs`/`outputs`/`sidechain` 切片并做指针/边界检查，在 `process`/`reset`/`tail_frames`/`latency_frames` 上零堆分配且不跨 C 边界 unwind。
-- **Manifest 生成与嵌入式注册**：控制线程可调用 `manifest_json_from_meta(&P::META)` 生成标准 `PluginManifest` JSON；纯 Rust 宿主也可直接通过 `oxitone::Engine::register_embedded_plugin::<P>()` 在无 `.dylib` 的情况下经过同一 `from_entry` ABI 校验路径静态注册。
+- **`Plugin` trait 与 `const` 元数据**：实现 `oxitone_plugin::Plugin`（`const META: PluginMeta`、`create`、`prepare`、`process(&mut self, block: &mut ProcessBlock<'_>)`、`reset`、`tail_frames`、`latency_frames`、`sync_lookahead_frames`、`validate_config`）；`PluginMeta` 与 `ParamSpec` 在编译期校验布局、`Enum`/`Log`/`Bipolar` 范围映射和重复参数 ID。
+- **零分配 & panic 隔离边界**：宏 `export_plugin!(Type)`（导出 `oxitone_plugin_entry_v3` 并实现 `StaticPluginEntry`）与 `declare_plugin_entry!(vis static IDENT: Type)` 生成 `catch_unwind` 包装的 `extern "C"` trampolines；`ProcessBlock` 仅在栈上构造非重叠 `inputs`/`outputs`/`sidechain` 切片并做指针/边界检查，在 `process`/`reset`/`tail_frames`/`latency_frames`/`sync_lookahead_frames` 上零堆分配且不跨 C 边界 unwind。
+- **Manifest 生成、OXP 打包与嵌入式注册**：控制线程可调用 `manifest_json_from_meta(&P::META)` 生成标准 ABI v3 `PluginManifest` JSON，并通过 `oxitone-oxp::OxpBuilder` 或 `oxitone oxp pack` 打包为 `.oxp`；纯 Rust 宿主也可通过 `oxitone::Engine::register_embedded_plugin::<P>()` 静态注册或 `register_oxp` 动态注册。
 
 ```c
-const OxiPluginEntryV1 *oxitone_plugin_entry_v1(void);
+const OxiPluginEntryV3 *oxitone_plugin_entry_v3(void);
 ```
 
 入口返回静态元数据和函数表；前缀是 `abi_major, abi_minor, struct_size`。
-major 必须为 1，struct_size 至少覆盖宿主 v1 记录，minor 扩展只能追加兼容字段，
+major 必须为 3，struct_size 至少覆盖宿主 v3 记录，minor 扩展只能追加兼容字段，
 使用 `minHostVersion` 声明所需宿主版本（严格 SemVer）。descriptor/entry/manifest
 的 ABI 版本必须互相匹配。所有 C 字符串是有效、NUL 结尾的 UTF-8。
 
@@ -174,15 +175,14 @@ process/reset/tail/latency 不得分配或释放 heap、加锁、阻塞、I/O、
 - 参数通过 descriptor 索引传递物理值，frame_offset 小于 frames；
   同帧事件保持输入顺序。插件自行实现 smoothing。跨 note/parameter 列表的同帧优先级
   为 note-off、parameter、note-on。
-- v1 最多 256 个参数、每次 process 最多 256 个参数事件；宿主先校验事件和缓冲区。
+- v3 最多 4096 个参数、每次 process 最多 4096 个参数事件与 1024 个音符事件；宿主先校验事件和缓冲区。
   prepare 最大 block 为 65,536，sample rate 上限 768 kHz；latency 上限为 10 秒。
-- create/prepare 必须建立 descriptor 默认参数，缺省参数不会另发事件。
-  v1 C ABI 不传递 sample resources 或 structured state；这些能力需要后续 ABI 扩展。
+- create/prepare 必须建立 descriptor 默认参数；声明 `OXI_INITIAL_PARAMS_IN_CREATE` 的插件可在 `create` 中直接读取 `initial_params`。
+  v3 C ABI 完整支持静态/动态 sample resources、structured state、`OxiTransportInfoV3` 与 `sync_lookahead_frames`。
 
 Channel/Mixer/Master insert 的初始参数、host events 和 automation 在每个 render
 segment 内按参数索引合并，最后的值生效。暂存空间在 compile 时按 descriptor
-参数数预分配；ABI 事件借用的参数 ID 仅在 process 调用期间有效。Rust trait 的
-320 参数队列测试不改变 C ABI v1 的 256 参数上限。
+参数数预分配；ABI 事件借用的参数 ID 仅在 process 调用期间有效。
 
 ## 故障与信任边界
 
@@ -228,7 +228,7 @@ macOS 发布库必须签名并完成公证流程；浏览器下载文件可能�
 
 ## Conformance 与验证
 
-仓库自带 `example.drums@1.0.0` 开发示例（`crates/example-drums`），采用 `#![forbid(unsafe_code)]` + `oxitone-plugin` 实现并通过真实 Rust cdylib（及 Wasm 静态入口）导出 `oxitone_plugin_entry_v1`，不占用内置 ID。四个固定 one-shot 声部：MIDI 36 底鼓、38 军鼓、
+仓库自带 `example.drums@1.0.0` 开发示例（`crates/example-drums`），采用 `#![forbid(unsafe_code)]` + `oxitone-plugin` 实现并通过真实 Rust cdylib（及 Wasm 静态入口）导出 `oxitone_plugin_entry_v3`，不占用内置 ID。四个固定 one-shot 声部：MIDI 36 底鼓、38 军鼓、
 42 闭镲、46 开镲；同 pad 重触发，闭镲终止开镲，忽略 note-off。`volume` 为 0..1
 线性音量（无平滑），`decay` 为 0.5..2 的时长倍数（note-on 时采样）。reset
 保留参数、清空声部并重置固定 noise seed；process 不分配，声音不依赖 block size。
@@ -252,6 +252,4 @@ macOS 发布库必须签名并完成公证流程；浏览器下载文件可能�
   `pnpm --dir packages/native test`，
   `cargo bench -p oxitone-bench --bench plugin_process`。
 
-内置 Rust 插件继续通过 Plugin/PluginInstance trait 静态注册并共享生命周期和
-descriptor 规则；它们并非逐一导出 C symbol。纯 C 静态/动态 fixture 验证实际 C
-边界，不能用只测试 Rust trait 的结果代替。
+内置 Rust 插件默认静态注册以提供开箱即用体验，同时全部 52 个内置插件均已统一实现 ABI v3 契约，并可通过 `crates/oxp-builtin`（`OXITONE_OXP_PLUGIN_ID=<id>`）逐一独立编译为导出 `oxitone_plugin_entry_v3` 的单插件动态库与 `.oxp` 包；`crates/oxp-builtin/tests/builtin_oxp_parity.rs` 与 `crates/oxitone/tests/oxp_decoupled.rs` 验证了 `load_builtins: false` 解耦宿主与内置引擎的逐字节 WAV 一致性。纯 C 静态/动态 fixture 继续验证实际 C 边界。

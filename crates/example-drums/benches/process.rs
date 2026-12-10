@@ -1,22 +1,26 @@
-//! Native C ABI v2 entry, four active voices and same-frame parameter/note handling.
+//! Native C ABI v3 entry, four active voices and same-frame parameter/note handling.
 use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion};
 use oxitone_plugin::abi::*;
 
 fn bench(c: &mut Criterion) {
-    let entry = unsafe { &*oxitone_example_drums::oxitone_plugin_entry_v2() };
+    let entry = unsafe { &*oxitone_example_drums::oxitone_plugin_entry_v3() };
     let mut group = c.benchmark_group("plugin/drums_native_entry");
     for frames in [64, 128, 256] {
-        let host = OxiHostContextV2 {
-            struct_size: std::mem::size_of::<OxiHostContextV2>() as u32,
+        let host = OxiHostContextV3 {
+            struct_size: std::mem::size_of::<OxiHostContextV3>() as u32,
             sample_rate: 48000.0,
             max_block_size: frames,
-            state: OxiStateViewV2 {
+            resample_quality: OXI_RESAMPLE_SINC256,
+            state: OxiStateViewV3 {
                 bytes: std::ptr::null(),
                 len: 0,
                 schema: std::ptr::null(),
             },
             resources: std::ptr::null(),
             resource_count: 0,
+            initial_parameters: std::ptr::null(),
+            initial_parameter_count: 0,
+            callbacks: std::ptr::null(),
         };
         let instance = unsafe { entry.create.unwrap()(&host) };
         assert_eq!(
@@ -33,13 +37,13 @@ fn bench(c: &mut Criterion) {
             velocity: 0.8,
             event_token: pitch as u64,
         });
-        let parameter = OxiParameterEventV2 {
+        let parameter = OxiParameterEventV3 {
             frame_offset: 0,
             parameter_index: 1,
             value: 1.0,
         };
-        let mut ctx = OxiProcessContextV2 {
-            struct_size: std::mem::size_of::<OxiProcessContextV2>() as u32,
+        let mut ctx = OxiProcessContextV3 {
+            struct_size: std::mem::size_of::<OxiProcessContextV3>() as u32,
             frames,
             sample_rate: 48000.0,
             inputs: std::ptr::null(),
@@ -52,6 +56,7 @@ fn bench(c: &mut Criterion) {
             parameter_count: 1,
             sidechain: std::ptr::null(),
             sidechain_count: 0,
+            transport: std::ptr::null(),
         };
         let mut block = 0;
         group.bench_with_input(BenchmarkId::from_parameter(frames), &frames, |b, _| {

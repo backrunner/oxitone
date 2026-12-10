@@ -8,6 +8,44 @@ conventional commits (`type(scope): description`).
 
 ### Added
 
+- **Unified Plugin ABI v3 & OXP 1.0 (Oxitone Plugin) standard**:
+  - Migrated all 52 first-party built-in plugins (7 instruments, 40 effects, 5 DAW visualizers),
+    `oxitone-plugin`, `oxitone-example-drums`, Wasm static integration, and C/Rust fixtures onto a
+    single **Plugin ABI v3** (`oxitone_plugin_entry_v3`, `abiMajor = 3`, 14 capability bits,
+    `validate_config`, `sync_lookahead_frames`, dynamic sample leases, `OxiTransportInfoV3`,
+    `OxiResourceViewV3.source_sample_rate` and `loop_start`/`loop_end`, and 4096-parameter budget),
+    removing all engine-side built-in ID special cases and legacy ABI v1/v2 shims.
+  - Added `crates/oxp-builtin` (`OXITONE_OXP_PLUGIN_ID=<id>` + `oxp-builtin-meta` metadata tool) and
+    `pnpm build:oxp` (`scripts/build-oxp-plugins.mjs`) to incrementally build and package all 52
+    first-party built-ins plus `example.drums` and `fixture.gain` (54 standalone `.oxp` packages),
+    alongside end-to-end `loadBuiltins: false` plumbing (`EngineOptions`, `Project.withLoadBuiltins`,
+    `oxitone.json` `plugins.loadBuiltins`, `PreviewSnapshotFrame`, GPUI Preview, and CLI render/inspect).
+  - Designed and implemented the **OXP 1.0** single-plugin packaging standard in both Rust
+    (`oxitone-oxp` / `oxitone::oxp`) and TypeScript (`@oxitone/oxp` / `oxitone/oxp`): custom `OXP1`
+    solid binary container (`deflate` or 4 KiB page-aligned `store`, O(1) `oxp.json` reads, Header/TOC
+    CRC32, per-entry and archive SHA-256, deflate-bomb & truncation protection, atomic extraction
+    cache keyed by `binarySha256`) and isomorphic unpacked directory bundle (`*.oxp/`, zero-copy
+    `dlopen`, symlink/special-file rejection, live tamper detection), lossless `convertOxp` /
+    `convert_oxp` (solid ↔ bundle), preset/resource inspection (`listOxpPresets`, `readOxpPreset`,
+    `readOxpResource`), declarative `oxp-pack.json` (`packOxpFromConfig`), and one-call host loader
+    (`loadProjectOxpManifest`, `resolveProjectOxp`).
+  - Added cross-architecture target resolution (`darwin-arm64`, `darwin-x86_64`, `darwin-universal`,
+    `windows-x86_64`, `windows-arm64`, `linux-*-gnu/musl`, `wasm32-oxp`), Node.js-style project-local
+    and global plugin discovery/resolution via `oxitone.json` (`plugins.policy`, `loadBuiltins`,
+    `resolveGlobal`, `directories`, `dependencies` with SemVer 2.0.0 ranges, `scope`, `sha256`, and
+    per-target locks), CLI commands (`oxitone oxp init|pack|convert|inspect|verify|list|install|typegen`),
+    and typed authoring helpers (`plugin`, `instrumentPlugin`, `effectPlugin`, `.oxitone/plugins.d.ts`
+    module augmentation).
+  - Migrated `examples/drum-machine` (`Midnight Circuit`, 5 `.oxp` plugins) and
+    `examples/after-the-horizon` (`After the Horizon`, 43 tracks, 24 buses, 112 bars, 26 standalone
+    `.oxp` plugins) to execute purely through `.oxp` with `loadBuiltins: false` and verified bitwise
+    WAV SHA-256 parity against embedded built-ins.
+  - Integrated OXP 1.0 into `DAW <=> Code` and GPUI Preview: O(1) non-`dlopen` catalog discovery,
+    isolated `plugin-worker` verification, atomic `song.ts` + `oxitone.json` transactions (shared
+    Undo/Redo/Save without polluting `.ts` with binary paths or inline manifests), standalone `.ts`
+    `withOxpRegistration` support, automatic bundled declarative UI (`ui/panel.json`) loading, and
+    OXP source/path/format display in the GPUI Library inspector.
+
 - Optimize Wasm engine and Web Audio packaging: add a dedicated `[profile.wasm-release]`
   (`opt-level = 3` on realtime DSP/render crates, `opt-level = "z"` on external dependencies
   and cold control/decode crates, fat LTO, `panic = "abort"`, symbol stripping, path

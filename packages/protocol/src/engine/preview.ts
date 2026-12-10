@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { projectSnapshotSchema } from "./snapshot.js";
 import { registerPluginOptionsSchema } from "../plugins/plugin.js";
+import { registerOxpOptionsSchema } from "../plugins/oxp.js";
 import { registerVst3OptionsSchema } from "../plugins/vst3-registration.js";
 import { transportCommandSchema } from "./commands.js";
 import { frameWireSchema } from "../base/primitives.js";
@@ -28,10 +29,12 @@ export const previewFrameSchema = z.discriminatedUnion("type", [
     snapshot: projectSnapshotSchema,
     assetBaseDir: z.string().min(1),
     plugins: z.array(registerPluginOptionsSchema).default([]),
+    oxpPlugins: z.array(registerOxpOptionsSchema).default([]),
     vst3Plugins: z.array(registerVst3OptionsSchema).default([]),
     // Optional UI metadata is validated locally by the viewer; it cannot reject valid music.
     pluginUis: z.unknown().optional(),
     allowPlugins: z.enum(["any", "signed-only"]).optional(),
+    loadBuiltins: z.boolean().optional(),
     hash: z.string().regex(/^[a-f0-9]{64}$/),
   }),
   z.object({

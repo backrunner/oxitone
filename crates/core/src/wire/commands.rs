@@ -160,4 +160,7 @@ pub struct EngineOptions {
     pub device_change_policy: Option<DeviceChangePolicy>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub metronome: Option<MetronomeOptions>,
+    /// Load embedded first-party plugins by default (`true`); set `false` for pure external `.oxp` engines.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub load_builtins: Option<bool>,
 }

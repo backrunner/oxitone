@@ -9,9 +9,11 @@ fn replace(engine: &mut Engine, revision: u64, level: f64) -> Value {
         snapshot: Box::new(snapshot),
         asset_base_dir: "/tmp".into(),
         plugins: vec![],
+        oxp_plugins: vec![],
         vst3_plugins: vec![],
         plugin_uis: Value::Null,
         allow_plugins: None,
+        load_builtins: None,
         hash: "ab".repeat(32),
     })
 }

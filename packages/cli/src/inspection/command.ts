@@ -2,11 +2,17 @@ import { createReadStream } from "node:fs";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { parseArgs } from "node:util";
-import { createEngine, dispose, inspectAudio } from "@oxitone/native";
-import { inspectAudioOptionsSchema, type AudioTap, type InspectAudioOptions } from "@oxitone/protocol";
+import { createEngine, dispose, inspectAudio, registerOxp } from "@oxitone/native";
+import {
+  engineOptionsSchema,
+  inspectAudioOptionsSchema,
+  type AudioTap,
+  type InspectAudioOptions,
+} from "@oxitone/protocol";
 import { inspectEntry } from "./entry.js";
 import { loadInput } from "../input.js";
-import { tryResolveSourceManifest } from "../source/files/project-config.js";
+import { resolveSourceProject, tryResolveSourceManifest } from "../source/files/project-config.js";
+import { resolveManifestOxpPlugins } from "../source/plugins/oxp-discovery.js";
 
 const help = `oxitone inspect <entry.ts|project.mjs|snapshot.json|project-directory> <output-directory>
   --bars 25..33 | --frames 100..1200    Start inclusive, end exclusive
@@ -86,8 +92,15 @@ export function parseInspectionArgs(args: string[]) {
 
 async function inspectSnapshot(input: string, options: InspectAudioOptions) {
   const project = await loadInput(input);
-  const engine = createEngine();
+  const manifestOxp = await resolveManifestOxpPlugins(project.assetBaseDir);
+  const engine = createEngine(
+    engineOptionsSchema.parse({
+      ...(manifestOxp.policy ? { allowPlugins: manifestOxp.policy } : {}),
+      ...(manifestOxp.loadBuiltins !== undefined ? { loadBuiltins: manifestOxp.loadBuiltins } : {}),
+    }),
+  );
   try {
+    for (const oxp of manifestOxp.oxpPlugins) registerOxp(engine, oxp);
     return inspectAudio(engine, project.snapshot, { ...options, assetBaseDir: project.assetBaseDir });
   } finally {
     dispose(engine);
@@ -101,11 +114,15 @@ export async function runInspection(args: string[]): Promise<void> {
   }
   const { input, options, json } = parseInspectionArgs(args);
   const manifest = await tryResolveSourceManifest(input);
-  const report = manifest
-    ? await inspectEntry(manifest.entry, options, json, manifest.projectRoot)
-    : /\.(?:[cm]?[jt]s|tsx)$/i.test(input)
-      ? await inspectEntry(input, options, json)
-      : await inspectSnapshot(input, options);
+  let report;
+  if (manifest) {
+    report = await inspectEntry(manifest.entry, options, json, manifest.projectRoot);
+  } else if (/\.(?:[cm]?[jt]s|tsx)$/i.test(input)) {
+    const resolved = await resolveSourceProject(input);
+    report = await inspectEntry(resolved.entry, options, json, resolved.projectRoot);
+  } else {
+    report = await inspectSnapshot(input, options);
+  }
   if (json) {
     if (!report.analysis)
       throw new Error("The project SDK did not publish analysis.json. Rebuild the entry with the current SDK.");

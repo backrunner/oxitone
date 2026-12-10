@@ -1,7 +1,9 @@
 //! State for the GPUI multi-format Audio Export dialog.
 use crate::engine::model::ViewProject;
 use gpui::KeyDownEvent;
-use oxitone_core::wire::{AllowPlugins, AudioExportFormat, RegisterPluginOptions, ResampleQuality};
+use oxitone_core::wire::{
+    AllowPlugins, AudioExportFormat, RegisterOxpOptions, RegisterPluginOptions, ResampleQuality,
+};
 use oxitone_render::{BitDepth, DitherMode, RenderOptions, RenderReport, StemMode};
 use std::path::PathBuf;
 
@@ -9,8 +11,10 @@ use std::path::PathBuf;
 pub struct ExportSource {
     pub asset_base_dir: String,
     pub plugins: Vec<RegisterPluginOptions>,
+    pub oxp_plugins: Vec<RegisterOxpOptions>,
     pub vst3_plugins: Vec<serde_json::Value>,
     pub allow_plugins: Option<AllowPlugins>,
+    pub load_builtins: Option<bool>,
 }
 
 pub struct ExportUi {

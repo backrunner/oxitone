@@ -23,7 +23,10 @@ impl Plugin for AutoPanPlugin {
             &D,
             "oxitone.auto-pan",
             &TABLE,
-            PluginCapabilities::default(),
+            PluginCapabilities {
+                transport_aware: true,
+                ..Default::default()
+            },
         )
     }
     fn create(&self, h: &HostContext) -> Box<dyn PluginInstance> {
@@ -37,7 +40,6 @@ struct Instance {
     phase: f64,
     mod_gain: [f64; 2],
     low: [f64; 2],
-    transport_beat: Option<(f64, f64, f64)>,
 }
 
 impl Instance {
@@ -48,7 +50,6 @@ impl Instance {
             phase: 0.,
             mod_gain: [1.; 2],
             low: [0.; 2],
-            transport_beat: None,
         }
     }
 }
@@ -59,14 +60,12 @@ impl PluginInstance for Instance {
         self.controls.set_rate(rate);
         self.reset();
     }
-    fn set_transport_beat(&mut self, beats: Option<(f64, f64, f64)>) {
-        self.transport_beat = beats;
-    }
     fn process(&mut self, ctx: &mut ProcessContext<'_>) {
         self.controls.events(ctx.parameter_events);
         let smooth_c = 1. - (-1. / (0.0015 * self.rate)).exp();
-        let beat_step = self
-            .transport_beat
+        let beat_step = ctx
+            .transport
+            .and_then(|t| t.beat_lock_window())
             .filter(|&(_, _, rb)| rb > 0.0 && ctx.frames > 0)
             .map(|(s, e, rb)| (s, (e - s) / ctx.frames as f64, rb));
         for n in 0..ctx.frames {

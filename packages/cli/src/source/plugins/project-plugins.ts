@@ -13,6 +13,7 @@ import {
   type RegisteredPlugin,
 } from "@oxitone/protocol";
 import { builtinCatalogPlugins } from "./builtin-catalog.js";
+import { canonicalPathSync, frameOxpCatalogEntry, oxpReadEvidencePaths } from "./oxp-discovery.js";
 import { discoverProjectPlugins, type DiscoveredPlugin } from "./plugin-discovery.js";
 import { captureSourceReads, checkSourceReads, type SourceRead } from "../files/read-set.js";
 import { runEvaluationProcess } from "../eval/evaluation-process.js";
@@ -22,6 +23,8 @@ import { sourceHash } from "../syntax/program.js";
 export class ProjectPluginCatalog {
   private plugins = builtinCatalogPlugins();
   private reads: SourceRead[] = [];
+  private manifestPolicy: import("@oxitone/protocol").EngineOptions["allowPlugins"] = undefined;
+  private manifestLoadBuiltins: boolean | undefined = undefined;
   private readonly vst3: Vst3Workbench;
   constructor(private readonly root: string) {
     this.vst3 = new Vst3Workbench(root);
@@ -95,10 +98,15 @@ export class ProjectPluginCatalog {
     }
     return structuredClone({ ...plugin, reads: [...this.reads, ...plugin.reads] });
   }
-  async refresh(frame: PreviewSnapshotFrame | undefined, check: () => void): Promise<void> {
-    const discovery = await discoverProjectPlugins(this.root);
+  async refresh(
+    frame: PreviewSnapshotFrame | undefined,
+    check: () => void,
+    files?: ReadonlyMap<string, string>,
+  ): Promise<void> {
+    const discovery = await discoverProjectPlugins(this.root, files);
     check();
-    const plugins = [...builtinCatalogPlugins(), ...discovery.plugins, ...this.vst3.refresh()];
+    const includeBuiltins = (frame?.loadBuiltins ?? discovery.loadBuiltins) !== false;
+    const plugins = [...(includeBuiltins ? builtinCatalogPlugins() : []), ...discovery.plugins, ...this.vst3.refresh()];
     for (const registration of frame?.vst3Plugins ?? []) {
       const id = `vst3.${registration.source.classId.toLowerCase()}`;
       const version = `0.0.0+${registration.metadata.sha256}`;
@@ -148,10 +156,22 @@ export class ProjectPluginCatalog {
         },
       });
     }
+    for (const oxpReg of frame?.oxpPlugins ?? []) {
+      const targetKey = canonicalPathSync(oxpReg.path);
+      if (
+        plugins.some((plugin) => plugin.oxpRegistration && canonicalPathSync(plugin.oxpRegistration.path) === targetKey)
+      )
+        continue;
+      const entry = await frameOxpCatalogEntry(oxpReg);
+      check();
+      if (entry) plugins.push(entry);
+    }
     await checkSourceReads(discovery.reads);
     check();
     this.plugins = plugins;
     this.reads = discovery.reads;
+    this.manifestPolicy = discovery.policy;
+    this.manifestLoadBuiltins = discovery.loadBuiltins;
   }
   view(frame?: PreviewSnapshotFrame): PluginCatalogEntry[] {
     const entries = structuredClone(this.plugins.map((plugin) => plugin.entry));
@@ -216,29 +236,52 @@ export class ProjectPluginCatalog {
     if (!plugin) throw new OxitoneError(ErrorCode.EditTargetMissing, "plugin catalog selection expired");
     if (plugin.entry.source === "builtin") return;
     if (plugin.entry.vst3) return this.vst3.inspect(plugin, frame?.allowPlugins ?? "signed-only", signal, check);
-    if (!plugin.registration)
+    if (!plugin.registration && !plugin.oxpRegistration)
       throw new OxitoneError(ErrorCode.AssetUnavailable, "plugin has no available platform library");
     const directory = await mkdtemp(join(tmpdir(), "oxitone-plugin-verify-"));
     try {
       await checkSourceReads(plugin.reads);
       check();
-      const libraryReads = await captureSourceReads([plugin.registration.libraryPath]);
+      const evidencePaths = plugin.oxpRegistration
+        ? await oxpReadEvidencePaths(plugin.oxpRegistration.path)
+        : [plugin.registration!.libraryPath];
+      const libraryReads = await captureSourceReads(evidencePaths);
       const input = join(directory, "verify.json");
-      await writeFile(
-        input,
-        JSON.stringify({ registration: plugin.registration, allowPlugins: frame?.allowPlugins ?? "signed-only" }),
-      );
+      const allowPlugins = frame?.allowPlugins ?? this.manifestPolicy ?? "signed-only";
+      const loadBuiltins = frame?.loadBuiltins ?? this.manifestLoadBuiltins;
+      const payload = plugin.oxpRegistration
+        ? {
+            oxpRegistration: plugin.oxpRegistration,
+            allowPlugins,
+            ...(loadBuiltins !== undefined ? { loadBuiltins } : {}),
+          }
+        : {
+            registration: plugin.registration,
+            allowPlugins,
+            ...(loadBuiltins !== undefined ? { loadBuiltins } : {}),
+          };
+      await writeFile(input, JSON.stringify(payload));
       const result = (await runEvaluationProcess(input, "", this.root, signal, 10_000, "plugin-worker")) as {
         error?: { code: import("@oxitone/protocol").OxitoneErrorCode; message: string };
         info: PluginInfo;
-        registered: RegisteredPlugin;
+        registered: RegisteredPlugin & { oxpSha256?: string; binarySha256?: string };
       };
       check();
       await checkSourceReads([...plugin.reads, ...libraryReads]);
       check();
       if (result.error) throw new OxitoneError(result.error.code, result.error.message);
       plugin.entry.parameters = result.info.parameters;
-      plugin.entry.sha256 = result.registered.sha256;
+      const verifiedHash = plugin.oxpRegistration
+        ? (result.registered.oxpSha256 ?? result.registered.sha256)
+        : result.registered.sha256;
+      plugin.entry.sha256 = verifiedHash;
+      if (plugin.oxpRegistration) {
+        plugin.oxpRegistration = {
+          ...plugin.oxpRegistration,
+          expectedOxpHash: verifiedHash,
+          ...(result.registered.binarySha256 ? { expectedBinaryHash: result.registered.binarySha256 } : {}),
+        };
+      }
       plugin.entry.validation = "verified";
       delete plugin.entry.diagnostic;
       this.reads.push(...libraryReads);

@@ -26,7 +26,7 @@ transport、DSP、samples、instruments、mixer、render；不创建第二套 Ja
 - 浏览器复用 Project/Pattern/轨道/Mixer/Automation authoring 和 snapshot 协议。
   Node 文件、N-API、CoreAudio 与 GPUI 是平台宿主，不编译进 Wasm；对应能力使用
   内存资源、下载的 WAV/MIDI 和 Web Audio 输出。任意 macOS dylib 不能直接加载。
-  自带鼓机静态编译相同 C ABI 实现；第三方需重编译并集成，不能冒充已支持动态 Wasm 插件。
+  自带鼓机通过统一 Plugin ABI v3（`oxitone_plugin_entry_v3`）静态编译集成；OXP 1.0 规范已定义 `wasm32-oxp` 目标用于跨架构打包分发（见 `27-oxp-plugin-standard.md`），动态 Wasm plugin linker 仍不在当前交付中。
 
 ## ABI v1 与生命周期
 

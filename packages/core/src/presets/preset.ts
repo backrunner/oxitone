@@ -9,9 +9,10 @@ import {
   type EffectRef,
   type SampleRef,
   type EngineOptions,
+  type RegisterOxpOptions,
   type RegisterPluginOptions,
 } from "@oxitone/protocol";
-import { compile, createEngine, dispose, getPluginInfo, registerPlugin } from "@oxitone/native";
+import { compile, createEngine, dispose, getPluginInfo, registerOxp, registerPlugin } from "@oxitone/native";
 import { Channel, DEFAULT_INSTRUMENT } from "../channels/channel.js";
 import { Project } from "../project/project.js";
 import { Sample } from "../arrangement/sample.js";
@@ -20,6 +21,7 @@ import { parseAuthoring } from "../authoring-validation.js";
 export type { Preset, ChannelPreset, InstrumentPreset, EffectPreset } from "@oxitone/protocol";
 export interface PresetRuntimeOptions {
   plugins?: readonly RegisterPluginOptions[];
+  oxpPlugins?: readonly RegisterOxpOptions[];
   allowPlugins?: EngineOptions["allowPlugins"];
   assetBaseDir?: string | undefined;
 }
@@ -93,6 +95,7 @@ export function validatePreset(value: Preset, options: PresetRuntimeOptions = {}
   const engine = createEngine({ allowPlugins: options.allowPlugins });
   try {
     for (const plugin of options.plugins ?? []) registerPlugin(engine, plugin);
+    for (const oxp of options.oxpPlugins ?? []) registerOxp(engine, oxp);
     for (const [index, ref] of plugins(preset).entries()) {
       const info = getPluginInfo(engine, ref.pluginId, ref.pluginVersion);
       const kind = preset.kind === "channel" ? (index === 0 ? "instrument" : "effect") : preset.kind;
@@ -136,6 +139,7 @@ export async function applyPreset(
     throw new OxitoneError(ErrorCode.InvalidProject, "channel belongs to another project");
   const preset = validatePreset(value, {
     plugins: project.registeredPlugins,
+    oxpPlugins: project.registeredOxpPlugins,
     allowPlugins: project.pluginPolicy,
     assetBaseDir: options.assetBaseDir ?? project.assetBaseDir,
   });
@@ -178,9 +182,13 @@ export async function applyPreset(
         }
       : { instrument: remap(presetInstrument(preset)) };
   target.applySettings(settings);
-  const engine = createEngine({ allowPlugins: project.pluginPolicy });
+  const engine = createEngine({
+    allowPlugins: project.pluginPolicy,
+    ...(project.loadBuiltins === undefined ? {} : { loadBuiltins: project.loadBuiltins }),
+  });
   try {
     for (const plugin of project.registeredPlugins) registerPlugin(engine, plugin);
+    for (const oxp of project.registeredOxpPlugins) registerOxp(engine, oxp);
     compile(engine, candidate.snapshot(), { assetBaseDir: project.assetBaseDir });
   } finally {
     dispose(engine);
@@ -210,12 +218,13 @@ export function presetInstrument(value: Preset): InstrumentRef {
 export function presetEffect(value: Preset): EffectRef {
   const preset = parsePreset(value);
   if (preset.kind !== "effect") throw new OxitoneError(ErrorCode.InvalidProject, "expected effect preset");
-  const { pluginId, pluginVersion, parameters, resources, mix, bypass } = preset;
+  const { pluginId, pluginVersion, parameters, resources, state, mix, bypass } = preset;
   return {
     pluginId,
     pluginVersion,
     parameters,
     ...(resources ? { resources } : {}),
+    ...(state === undefined ? {} : { state }),
     ...(mix === undefined ? {} : { mix }),
     ...(bypass === undefined ? {} : { bypass }),
   };

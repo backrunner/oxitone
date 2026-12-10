@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "expectedOxpHash": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "expectedBinaryHash": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "target": {
+      "type": "string",
+      "enum": [
+        "darwin-universal",
+        "darwin-arm64",
+        "darwin-x86_64",
+        "windows-x86_64",
+        "windows-arm64",
+        "linux-x86_64-gnu",
+        "linux-arm64-gnu",
+        "linux-x86_64-musl",
+        "linux-arm64-musl",
+        "wasm32-oxp"
+      ]
+    }
+  },
+  "required": [
+    "path"
+  ],
+  "additionalProperties": false
+}

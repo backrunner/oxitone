@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { lstat, mkdir, realpath, writeFile } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { executeMcpAction, type GeneratorRunInput, type GeneratorRunOutput, type MusicalContext } from "@oxitone/mcp";
-import { createEngine, dispose, registerPlugin, registerVst3, renderWav } from "@oxitone/native";
+import { createEngine, dispose, registerOxp, registerPlugin, registerVst3, renderWav } from "@oxitone/native";
 import {
   beatToWire,
   engineOptionsSchema,
@@ -82,11 +82,13 @@ export async function renderReferenceAudio(
       sampleRate: before.frame.snapshot.sampleRate,
       blockSize: before.frame.snapshot.blockSize,
       allowPlugins: before.frame.allowPlugins,
+      ...(before.frame.loadBuiltins === undefined ? {} : { loadBuiltins: before.frame.loadBuiltins }),
       audioBackend: "simulated",
     }),
   );
   try {
     for (const plugin of before.frame.plugins) registerPlugin(engine, plugin);
+    for (const oxp of before.frame.oxpPlugins ?? []) registerOxp(engine, oxp);
     for (const plugin of before.frame.vst3Plugins) registerVst3(engine, plugin);
     renderWav(engine, before.frame.snapshot, {
       path: outputPath,

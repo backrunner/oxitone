@@ -21,7 +21,7 @@ impl MixerEngine {
         let mut taps = Vec::new();
         for bus in &mut self.buses {
             for (slot_index, slot) in bus.inserts.iter_mut().enumerate() {
-                if !slot.passthrough {
+                if !slot.audio_tap {
                     continue;
                 }
                 let tap = Arc::new(AudioTap::new(ring_frames));

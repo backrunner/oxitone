@@ -8,7 +8,7 @@ import { prepareSampleDrop } from "../editing/sample-drop-writer.js";
 import { controlVst3Instance } from "../plugins/vst3-instance-control.js";
 import type { Vst3Runtime } from "../../preview/vst3-client.js";
 import { writeVst3Configuration } from "../editing/vst3-configuration-writer.js";
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import {
   canonicalEncode,
   ErrorCode,
@@ -20,7 +20,7 @@ import {
   type AutomationRangeEdit,
 } from "@oxitone/protocol";
 import { projectSourceFiles } from "../files/project-files.js";
-import { resolveSourceProject } from "../files/project-config.js";
+import { resolveSourceProject, SOURCE_PROJECT_MANIFEST } from "../files/project-config.js";
 import { evaluateSourceProject, type ProjectEvaluation } from "../eval/project-evaluation.js";
 import { assertProjectNoteEdit, assertProjectAutomationEdit, assertFrameConfiguration } from "./project-equivalence.js";
 import { validateProjectFrame } from "./project-validate.js";
@@ -149,13 +149,18 @@ export class ProjectDocument {
         ? [root]
         : [...resolved.sourceRoots];
     const exclude = options.projectRoot || options.sourceRoots ? [] : [...resolved.exclude];
-    const ownershipOptions = { saveRoot: root, exclude };
+    const manifestPath =
+      resolved.manifestPath && dirname(resolved.manifestPath) === root ? resolved.manifestPath : undefined;
+    const ownershipOptions = { saveRoot: root, exclude, ...(manifestPath ? { manifestPath } : {}) };
     // Recover before discovery: a prepared journal can remove or restore whole source files.
     await SourceSaveStore.open(root, await SourceOwnership.open(roots, [], ownershipOptions));
     const { ownership, files } = await projectSourceFiles(roots, ownershipOptions);
     await ownership.assertWritable(entry);
     const store = await SourceSaveStore.open(root, ownership);
-    const readPaths = [...(options.readPaths ?? []), ...(resolved.manifestPath ? [resolved.manifestPath] : [])];
+    const readPaths = [
+      ...(options.readPaths ?? []),
+      ...(resolved.manifestPath && !files.has(resolved.manifestPath) ? [resolved.manifestPath] : []),
+    ];
     const document = new ProjectDocument(
       { ...options, entry, projectRoot: root, sourceRoots: roots, readPaths },
       ownership,
@@ -354,6 +359,9 @@ export class ProjectDocument {
     if (sourcePath === this.options.entry) {
       throw new OxitoneError(ErrorCode.EditScopeConflict, "cannot rename the project entry file");
     }
+    if (sourcePath === join(this.options.projectRoot!, SOURCE_PROJECT_MANIFEST)) {
+      throw new OxitoneError(ErrorCode.EditScopeConflict, "cannot rename the project manifest file");
+    }
     const text = this.files.get(sourcePath);
     if (text === undefined) {
       throw new OxitoneError(ErrorCode.EditTargetMissing, "source file is not part of the document");
@@ -386,6 +394,9 @@ export class ProjectDocument {
     const sourcePath = resolve(this.options.projectRoot!, fileName);
     if (sourcePath === this.options.entry) {
       throw new OxitoneError(ErrorCode.EditScopeConflict, "cannot delete the project entry file");
+    }
+    if (sourcePath === join(this.options.projectRoot!, SOURCE_PROJECT_MANIFEST)) {
+      throw new OxitoneError(ErrorCode.EditScopeConflict, "cannot delete the project manifest file");
     }
     if (!this.files.has(sourcePath)) {
       throw new OxitoneError(ErrorCode.EditTargetMissing, "source file is not part of the document");
@@ -709,16 +720,17 @@ export class ProjectDocument {
       this.check(generation);
       this.ready(revision);
     });
-    const candidate = await preparePluginAssignment(before, this.files, this.plugins, input);
+    const candidate = await preparePluginAssignment(before, this.files, this.plugins, input, this.options.projectRoot);
     this.check(generation);
     this.ready(revision);
-    return this.transact(
+    await this.transact(
       candidate.before,
       candidate.files,
       (evaluated) => assertArrangement(before.frame.snapshot, candidate.expected, evaluated),
       undefined,
       candidate.expectedFrame,
     );
+    return this.refreshPlugins(this.revision);
   }
   async confirmMaterialize(revision: number, planId: string): Promise<DocumentView> {
     const before = this.ready(revision),
@@ -974,10 +986,14 @@ export class ProjectDocument {
     this.current(revision);
     const generation = this.generation;
     try {
-      await this.plugins.refresh(this.accepted?.frame, () => {
-        this.check(generation);
-        this.current(revision);
-      });
+      await this.plugins.refresh(
+        this.accepted?.frame,
+        () => {
+          this.check(generation);
+          this.current(revision);
+        },
+        this.files,
+      );
       await this.generators.refresh(() => {
         this.check(generation);
         this.current(revision);

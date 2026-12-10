@@ -1,4 +1,4 @@
-//! Standalone Rust cdylib fixture (ABI v2), compiled with rustc (no Cargo dependencies).
+//! Standalone Rust cdylib fixture (ABI v3), compiled with rustc (no Cargo dependencies).
 use std::ffi::c_void;
 
 #[path = "../../../plugin/src/abi.rs"]
@@ -7,7 +7,7 @@ mod abi;
 use abi::*;
 
 struct Voice(f32);
-unsafe extern "C" fn create(_: *const OxiHostContextV2) -> *mut c_void {
+unsafe extern "C" fn create(_: *const OxiHostContextV3) -> *mut c_void {
     Box::into_raw(Box::new(Voice(0.0))).cast()
 }
 unsafe extern "C" fn dispose(ptr: *mut c_void) {
@@ -21,7 +21,7 @@ unsafe extern "C" fn tail(ptr: *const c_void) -> u64 {
     if unsafe { (*ptr.cast::<Voice>()).0 } > 0.0 { 17 } else { 0 }
 }
 unsafe extern "C" fn latency(_: *const c_void) -> u64 { 0 }
-unsafe extern "C" fn process(ptr: *mut c_void, ctx: *const OxiProcessContextV2) -> u32 {
+unsafe extern "C" fn process(ptr: *mut c_void, ctx: *const OxiProcessContextV3) -> u32 {
     let voice = unsafe { &mut *ptr.cast::<Voice>() };
     let ctx = unsafe { &*ctx };
     let mut n = 0;
@@ -45,22 +45,22 @@ unsafe extern "C" fn process(ptr: *mut c_void, ctx: *const OxiProcessContextV2) 
 
 struct Shared<T>(T);
 unsafe impl<T> Sync for Shared<T> {}
-static DESCRIPTOR: Shared<OxiPluginDescriptorV2> = Shared(OxiPluginDescriptorV2 {
+static DESCRIPTOR: Shared<OxiPluginDescriptorV3> = Shared(OxiPluginDescriptorV3 {
     abi_major: ABI_MAJOR, abi_minor: 0,
-    struct_size: std::mem::size_of::<OxiPluginDescriptorV2>() as u32,
+    struct_size: std::mem::size_of::<OxiPluginDescriptorV3>() as u32,
     plugin_id: c"fixture.rust".as_ptr(), plugin_version: c"1.0.0".as_ptr(),
     kind: 0, input_layout: 0, output_layout: 2, capabilities: OXI_REPORTS_TAIL,
     params: std::ptr::null(), param_count: 0,
     resources: std::ptr::null(), resource_count: 0, state_schema: std::ptr::null(),
     max_polyphony: 1,
 });
-static ENTRY: Shared<OxiPluginEntryV2> = Shared(OxiPluginEntryV2 {
-    abi_major: ABI_MAJOR, abi_minor: 0, struct_size: std::mem::size_of::<OxiPluginEntryV2>() as u32,
+static ENTRY: Shared<OxiPluginEntryV3> = Shared(OxiPluginEntryV3 {
+    abi_major: ABI_MAJOR, abi_minor: 0, struct_size: std::mem::size_of::<OxiPluginEntryV3>() as u32,
     descriptor: &DESCRIPTOR.0, min_host_version: c"0.1.0".as_ptr(),
     create: Some(create), dispose: Some(dispose), prepare: Some(prepare),
     process: Some(process), reset: Some(reset), tail_frames: Some(tail), latency_frames: Some(latency),
-    validate_config: None, migrate_config: None,
+    validate_config: None, migrate_config: None, sync_lookahead_frames: None,
 });
 
 #[no_mangle]
-pub extern "C" fn oxitone_plugin_entry_v2() -> *const OxiPluginEntryV2 { &ENTRY.0 }
+pub extern "C" fn oxitone_plugin_entry_v3() -> *const OxiPluginEntryV3 { &ENTRY.0 }

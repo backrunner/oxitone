@@ -1,6 +1,5 @@
 use super::tuning_tests::{configured, notes};
 use crate::testutil::*;
-use oxitone_graph::PluginInstance;
 
 #[test]
 fn banks_warps_fm_ring_curves_and_matrix_change_pcm_and_reset() {
