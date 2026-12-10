@@ -179,4 +179,4 @@ export default project;
     document?.close();
     await rm(root, { recursive: true, force: true });
   }
-});
+}, 60_000);

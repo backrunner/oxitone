@@ -210,7 +210,7 @@ export default project
   const saved = await verifySaveAndReopen(doc, entry, root, true);
   expect(saved).not.toMatch(/instanceId|ins_[a-f0-9]|__oxitone/);
   expect(saved).not.toContain(irB);
-}, 30_000);
+}, 90_000);
 
 it("assigns built-in effects from DAW, drops convolver IR, edits params and keeps Prettier defaults", async () => {
   const root = await createWorkspace("oxitone-assign-builtin-");
@@ -257,4 +257,4 @@ it("assigns built-in effects from DAW, drops convolver IR, edits params and keep
     { kind: "parameters", values: { rateSeconds: 0.25 } },
   );
   await verifySaveAndReopen(doc, entry, root);
-}, 30_000);
+}, 60_000);

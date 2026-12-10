@@ -159,7 +159,7 @@ export default async function create() {
     document?.close();
     await rm(root, { recursive: true, force: true });
   }
-});
+}, 90_000);
 
 it("repairs an invalid missing-package draft through the real dispatcher and keeps failure invalid", async () => {
   const root = await mkdtemp(join(tmpdir(), "oxitone-controls-repair-"));

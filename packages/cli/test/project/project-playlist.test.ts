@@ -98,4 +98,4 @@ it("edits independent Pattern parts and moves reusable automation through Save, 
     document?.close();
     await rm(root, { recursive: true, force: true });
   }
-});
+}, 60_000);

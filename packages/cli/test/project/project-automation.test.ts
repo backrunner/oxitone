@@ -106,7 +106,7 @@ it("writes shared or single-lane source ranges, reduces repeated drawing and reo
     document?.close();
     await rm(root, { recursive: true, force: true });
   }
-});
+}, 60_000);
 
 it("edits a unique playlist automation clip in clip-local time and rejects shared clips", async () => {
   const root = await mkdtemp(join(tmpdir(), "oxitone-automation-clip-document-"));

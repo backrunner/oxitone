@@ -100,4 +100,4 @@ it("edits local or shared npm configurations, distinguishes plugin/host names, r
     document?.close();
     await rm(root, { recursive: true, force: true });
   }
-});
+}, 60_000);

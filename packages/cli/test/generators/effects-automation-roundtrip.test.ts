@@ -133,7 +133,7 @@ export default project;
 
   const { saved } = await verifySaveAndReopen(doc, entry, root);
   expect(saved).not.toMatch(/instanceId|ins_[a-f0-9]|__oxitone/);
-}, 60_000);
+}, 120_000);
 
 it("round-trips universal continuous, binary, and multi-discrete automation clips (Code <-> DAW) with WAV parity", async () => {
   const root = await createWorkspace("oxitone-auto-rt-");

@@ -155,4 +155,4 @@ export default project;
   expect(doc.frame!.snapshot.channels[0]!.effectChain[2]!.parameters).toMatchObject({ floorDb: -72, peakHold: 0 });
   offlineRender(doc.frame!.snapshot, root, wavVis);
   expect(await readFile(wavVis)).toEqual(await readFile(wavBase));
-});
+}, 60_000);

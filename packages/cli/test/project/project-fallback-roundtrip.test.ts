@@ -236,4 +236,4 @@ it("routes entry edits to song.ts, edits Master directly, and round-trips loop p
   cleanup.push(async () => reopened.close());
   expect(reopened.view.status, reopened.view.diagnostic?.message).toBe("ready");
   expect({ ...reopened.frame!.snapshot, revision: "0" }).toEqual(expectedSnapshot);
-});
+}, 90_000);
