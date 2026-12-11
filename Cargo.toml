@@ -13,6 +13,7 @@ members = [
     "crates/mixer",
     "crates/render",
     "crates/oxitone",
+    "crates/importers",
     "crates/io-macos",
     "crates/napi",
     "crates/wasm",

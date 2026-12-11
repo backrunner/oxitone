@@ -7,6 +7,7 @@ use thiserror::Error;
 /// Stable error codes named in `.agents/docs/`.
 pub mod codes {
     pub const INVALID_PROJECT: &str = "InvalidProject";
+    pub const BUDGET_EXCEEDED: &str = "BudgetExceeded";
     pub const PROTOCOL_VERSION_UNSUPPORTED: &str = "ProtocolVersionUnsupported";
     pub const TEMPO_RANGE: &str = "TempoRange";
     pub const TEMPO_MAP_ORDER: &str = "TempoMapOrder";

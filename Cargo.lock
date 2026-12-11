@@ -4585,6 +4585,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxitone-importers"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "encoding_rs",
+ "flate2",
+ "oxitone",
+ "oxitone-core",
+ "oxitone-samples",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+]
+
+[[package]]
 name = "oxitone-instruments"
 version = "0.1.0"
 dependencies = [

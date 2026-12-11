@@ -1,0 +1,21 @@
+[package]
+name = "oxitone-importers"
+description = "Multi-format DAW project importers (starting with FL Studio .flp/.zip) targeting Oxitone TypeScript projects and portable snapshots"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+crc32fast = "1"
+encoding_rs = "0.8"
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+oxitone = { version = "0.1.0", path = "../oxitone" }
+oxitone-core = { version = "0.1.0", path = "../core" }
+oxitone-samples = { version = "0.1.0", path = "../samples" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
