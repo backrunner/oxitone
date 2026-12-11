@@ -15,6 +15,8 @@ export interface NativeBinding {
   registerPlugin: typeof generated.registerPlugin;
   registerOxp: typeof generated.registerOxp;
   inspectOxp: typeof generated.inspectOxp;
+  importProject: typeof generated.importProject;
+  listImportFormats: typeof generated.listImportFormats;
   registerVst3: typeof generated.registerVst3;
   getVst3Instances: typeof generated.getVst3Instances;
   controlVst3Instance: typeof generated.controlVst3Instance;

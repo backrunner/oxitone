@@ -15,7 +15,7 @@ function cliVersion(): string {
 
 function usage(): never {
   console.error(
-    "Usage: oxitone [--version] | oxitone inspect <project> <directory> [--help] | oxitone doctor | oxitone oxp <init|pack|convert|inspect|verify|list|install|typegen> | oxitone soundpacks <list|install|verify> | oxitone <render|export-midi> <snapshot.json|project-directory> <output> [render options] | oxitone build <entry.ts> [-o project.mjs] [--watch] | oxitone <daw|preview> <entry.ts> [--no-watch] [--viewer path]",
+    "Usage: oxitone [--version] | oxitone import [flp|auto] <input> -o <dir> [--format ts|snapshot|both] | oxitone inspect <project> <directory> [--help] | oxitone doctor | oxitone oxp <init|pack|convert|inspect|verify|list|install|typegen> | oxitone soundpacks <list|install|verify> | oxitone <render|export-midi> <snapshot.json|project-directory> <output> [render options] | oxitone build <entry.ts> [-o project.mjs] [--watch] | oxitone <daw|preview> <entry.ts> [--no-watch] [--viewer path]",
   );
   process.exit(2);
 }
@@ -29,8 +29,13 @@ async function main(argv: string[]): Promise<void> {
   }
   if (command === "--help" || command === "-h") {
     console.log(
-      "Oxitone: --version · inspect <project> <directory> (inspect --help for ranges and taps) · oxp <init|pack|convert|inspect|verify|list|install|typegen> · daw <entry.ts> [--no-watch] [--viewer path] · build <entry.ts> [-o project.mjs] [--watch] · preview <entry.ts|project.mjs> [--no-watch] [--watch-path path] [--viewer path] · render <project> <wav> · export-midi <project> <mid> · soundpacks <list|install|verify> · doctor",
+      "Oxitone: --version · import [flp|auto] <input> -o <dir> · inspect <project> <directory> (inspect --help for ranges and taps) · oxp <init|pack|convert|inspect|verify|list|install|typegen> · daw <entry.ts> [--no-watch] [--viewer path] · build <entry.ts> [-o project.mjs] [--watch] · preview <entry.ts|project.mjs> [--no-watch] [--watch-path path] [--viewer path] · render <project> <wav> · export-midi <project> <mid> · soundpacks <list|install|verify> · doctor",
     );
+    return;
+  }
+  if (command === "import") {
+    const { runImportCommand } = await import("./import.js");
+    await runImportCommand(argv.slice(1));
     return;
   }
   if (command === "oxp") {

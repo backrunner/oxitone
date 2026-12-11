@@ -4653,6 +4653,7 @@ dependencies = [
  "napi-build",
  "napi-derive",
  "oxitone",
+ "oxitone-importers",
  "serde",
  "serde_json",
 ]

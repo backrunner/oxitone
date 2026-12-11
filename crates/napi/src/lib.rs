@@ -15,6 +15,7 @@ use oxitone::{codes, CompileOptions, Engine, OxitoneError, PROTOCOL_VERSION};
 use serde::Serialize;
 
 mod export;
+mod import;
 mod plugins;
 mod samples;
 mod timing;
@@ -33,6 +34,7 @@ mod tests_common;
 mod tests_realtime;
 
 pub use export::{export_midi, render_wav_command};
+pub use import::{import_project, list_import_formats};
 pub use plugins::{
     get_plugin_diagnostics, get_plugin_info, inspect_oxp, register_oxp, register_plugin,
 };

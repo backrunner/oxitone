@@ -13,6 +13,7 @@ napi-derive = "3"
 serde.workspace = true
 serde_json.workspace = true
 oxitone = { path = "../oxitone", features = ["ogg-encode"] }
+oxitone-importers = { path = "../importers" }
 
 [build-dependencies]
 napi-build = "2"

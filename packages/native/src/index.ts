@@ -53,6 +53,18 @@ import { call, native } from "./call.js";
 import { parseRequest, parameterFrame, encodeRequestSnapshot } from "./request.js";
 export { registerVst3, getVst3Instances, controlVst3Instance } from "./vst3.js";
 export { registerOxp, inspectOxpNative } from "./oxp.js";
+export {
+  importProject,
+  listImportFormats,
+  type ImportArrangementSelector,
+  type ImportDiagnostic,
+  type ImportFormatDescriptor,
+  type ImportOutputFormat,
+  type ImportProjectOptions,
+  type ImportProjectResult,
+  type ImportReport,
+  type ImportSummary,
+} from "./import.js";
 export { inspectAudio, readAudioAnalysis } from "./inspection.js";
 export type { AudioAnalysis, AudioInspection, AudioTap, InspectAudioOptions } from "@oxitone/protocol";
 
