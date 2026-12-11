@@ -1,25 +1,61 @@
-import { access, chmod, lstat, mkdir, readlink, symlink } from "node:fs/promises";
+import { access, chmod, lstat, mkdir, readlink, symlink, unlink } from "node:fs/promises";
 import { constants } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const entry = fileURLToPath(new URL("../packages/cli/dist/index.js", import.meta.url));
+const args = process.argv.slice(2);
+const forceJs = args.includes("--js");
+const dirArg = args.find((arg) => !arg.startsWith("-"));
+
+const jsEntry = fileURLToPath(new URL("../packages/cli/dist/index.js", import.meta.url));
+const rustCandidates = [
+  fileURLToPath(new URL("../target/release/oxitone", import.meta.url)),
+  fileURLToPath(new URL("../target/debug/oxitone", import.meta.url)),
+];
+
+let entry = jsEntry;
+let mode = "js";
+if (!forceJs) {
+  for (const candidate of rustCandidates) {
+    try {
+      await access(candidate, constants.X_OK);
+      entry = candidate;
+      mode = "rust";
+      break;
+    } catch {
+      /* Try next built binary. */
+    }
+  }
+}
+
 await access(entry, constants.R_OK);
-const directory = resolve(process.argv[2] ?? join(homedir(), ".local", "bin"));
+await chmod(entry, 0o755);
+
+const directory = resolve(dirArg ?? join(homedir(), ".local", "bin"));
 const executable = join(directory, "oxitone");
 await mkdir(directory, { recursive: true });
-await chmod(entry, 0o755);
+
+const allowedTargets = new Set([jsEntry, ...rustCandidates]);
 try {
   const info = await lstat(executable);
-  if (!info.isSymbolicLink() || resolve(dirname(executable), await readlink(executable)) !== entry) {
+  if (!info.isSymbolicLink()) {
     throw new Error(`Existing ${executable} belongs to another installation; choose another bin directory`);
+  }
+  const existingTarget = resolve(dirname(executable), await readlink(executable));
+  if (existingTarget !== entry) {
+    if (!allowedTargets.has(existingTarget)) {
+      throw new Error(`Existing ${executable} belongs to another installation; choose another bin directory`);
+    }
+    await unlink(executable);
+    await symlink(entry, executable);
   }
 } catch (error) {
   if (error.code !== "ENOENT") throw error;
   await symlink(entry, executable);
 }
-console.log(`Installed ${executable} -> ${entry}`);
+
+console.log(`Installed ${executable} -> ${entry} (${mode} CLI)`);
 const viewers = [
   fileURLToPath(new URL("../target/release/Oxitone Preview.app/Contents/MacOS/oxitone-preview", import.meta.url)),
   fileURLToPath(new URL("../target/release/oxitone-preview", import.meta.url)),

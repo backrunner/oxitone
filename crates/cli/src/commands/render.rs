@@ -1,0 +1,205 @@
+//! Native Rust `oxitone render <snapshot|project-dir> <output> [options]` command.
+
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
+
+use oxitone::wire::{
+    AudioExportFormat, BitDepth, Dither, RenderOptions, ResampleQuality, StemMode,
+};
+use oxitone::{Engine, LoadedProject};
+use oxitone_core::{codes, OxitoneError};
+
+#[derive(Debug)]
+pub struct RenderCommandArgs {
+    pub input: PathBuf,
+    pub options: RenderOptions,
+}
+
+pub fn parse_args(args: &[String]) -> Result<RenderCommandArgs, String> {
+    if args.len() < 2 || args[0].starts_with('-') || args[1].starts_with('-') {
+        return Err(crate::args::usage_line().to_string());
+    }
+    let input = PathBuf::from(&args[0]);
+    let output = args[1].clone();
+    let inferred = infer_format_from_output(&output);
+
+    let mut options = RenderOptions {
+        path: output,
+        asset_base_dir: None,
+        start: None,
+        end: None,
+        sample_rate: None,
+        block_size: None,
+        tail_seconds: None,
+        respect_solo: None,
+        seed: None,
+        bit_depth: None,
+        dither: None,
+        stems: None,
+        include_metronome: None,
+        format: inferred,
+        formats: None,
+        bitrate_kbps: None,
+        quality: None,
+        compression_level: None,
+        resample_quality: None,
+    };
+
+    let mut i = 2usize;
+    while i < args.len() {
+        let flag = args[i].as_str();
+        match flag {
+            "--format" => {
+                i += 1;
+                let v = take_val(args, i, flag)?;
+                options.format = Some(parse_format(v)?);
+            }
+            "--sample-rate" => {
+                i += 1;
+                options.sample_rate = Some(parse_u32(take_val(args, i, flag)?, flag)?);
+            }
+            "--bit-depth" => {
+                i += 1;
+                let v = take_val(args, i, flag)?;
+                options.bit_depth = Some(match v {
+                    "16" => BitDepth::Pcm16,
+                    "24" => BitDepth::Pcm24,
+                    "float32" => BitDepth::Float32,
+                    _ => return Err(format!("Invalid --bit-depth {v:?}; expected 16|24|float32")),
+                });
+            }
+            "--dither" => {
+                i += 1;
+                let v = take_val(args, i, flag)?;
+                options.dither = Some(match v {
+                    "tpdf" => Dither::Tpdf,
+                    "none" => Dither::None,
+                    _ => return Err(format!("Invalid --dither {v:?}; expected tpdf|none")),
+                });
+            }
+            "--bitrate-kbps" => {
+                i += 1;
+                options.bitrate_kbps = Some(parse_u32(take_val(args, i, flag)?, flag)?);
+            }
+            "--quality" => {
+                i += 1;
+                options.quality = Some(parse_f64(take_val(args, i, flag)?, flag)?);
+            }
+            "--compression-level" => {
+                i += 1;
+                let raw = parse_u32(take_val(args, i, flag)?, flag)?;
+                options.compression_level = Some(
+                    u8::try_from(raw)
+                        .map_err(|_| format!("Invalid --compression-level {raw}: out of range"))?,
+                );
+            }
+            "--resample-quality" => {
+                i += 1;
+                let v = take_val(args, i, flag)?;
+                options.resample_quality = Some(match v {
+                    "64-sinc" => ResampleQuality::Sinc64,
+                    "256-sinc" => ResampleQuality::Sinc256,
+                    "512-sinc" => ResampleQuality::Sinc512,
+                    _ => {
+                        return Err(format!(
+                            "Invalid --resample-quality {v:?}; expected 64-sinc|256-sinc|512-sinc"
+                        ))
+                    }
+                });
+            }
+            "--stems" => {
+                i += 1;
+                let v = take_val(args, i, flag)?;
+                options.stems = Some(match v {
+                    "none" => StemMode::None,
+                    "mixer-channels" => StemMode::MixerChannels,
+                    "tracks" => StemMode::Tracks,
+                    _ => {
+                        return Err(format!(
+                            "Invalid --stems {v:?}; expected none|mixer-channels|tracks"
+                        ))
+                    }
+                });
+            }
+            "--tail-seconds" => {
+                i += 1;
+                options.tail_seconds = Some(parse_f64(take_val(args, i, flag)?, flag)?);
+            }
+            "--metronome" => {
+                options.include_metronome = Some(true);
+            }
+            _ => return Err(crate::args::usage_line().to_string()),
+        }
+        i += 1;
+    }
+
+    Ok(RenderCommandArgs { input, options })
+}
+
+pub fn load_project_input(input: &Path) -> Result<LoadedProject, OxitoneError> {
+    if input.is_dir() || input.file_name() == Some(OsStr::new("oxitone.project.json")) {
+        LoadedProject::open(input)
+    } else {
+        LoadedProject::from_snapshot_file(input)
+    }
+}
+
+pub fn run(mut args: RenderCommandArgs) -> Result<(), OxitoneError> {
+    let loaded = load_project_input(&args.input)?;
+    args.options.asset_base_dir = Some(loaded.asset_base_dir.display().to_string());
+    let engine = Engine::new(None)?;
+    let report = engine.render_audio_wire(&loaded.snapshot, &args.options)?;
+    let text = serde_json::to_string_pretty(&report).map_err(|err| {
+        OxitoneError::new(
+            codes::INVALID_PROJECT,
+            format!("failed to serialize render report: {err}"),
+        )
+    })?;
+    println!("{text}");
+    Ok(())
+}
+
+fn infer_format_from_output(output: &str) -> Option<AudioExportFormat> {
+    let ext = Path::new(output)
+        .extension()?
+        .to_str()?
+        .to_ascii_lowercase();
+    parse_format(&ext).ok()
+}
+
+fn parse_format(raw: &str) -> Result<AudioExportFormat, String> {
+    match raw.to_ascii_lowercase().as_str() {
+        "wav" => Ok(AudioExportFormat::Wav),
+        "flac" => Ok(AudioExportFormat::Flac),
+        "mp3" => Ok(AudioExportFormat::Mp3),
+        "ogg" => Ok(AudioExportFormat::Ogg),
+        "m4a" => Ok(AudioExportFormat::M4a),
+        "aac" => Ok(AudioExportFormat::Aac),
+        _ => Err(format!("Unsupported audio format {raw:?}")),
+    }
+}
+
+fn take_val<'a>(args: &'a [String], idx: usize, flag: &str) -> Result<&'a str, String> {
+    let val = args
+        .get(idx)
+        .ok_or_else(|| format!("Missing value for {flag}"))?;
+    if val.starts_with('-') {
+        return Err(format!("Missing value for {flag}"));
+    }
+    Ok(val.as_str())
+}
+
+fn parse_u32(raw: &str, flag: &str) -> Result<u32, String> {
+    raw.parse::<u32>()
+        .map_err(|_| format!("Invalid integer for {flag}: {raw}"))
+}
+
+fn parse_f64(raw: &str, flag: &str) -> Result<f64, String> {
+    let n = raw
+        .parse::<f64>()
+        .map_err(|_| format!("Invalid number for {flag}: {raw}"))?;
+    if !n.is_finite() {
+        return Err(format!("Non-finite number for {flag}: {raw}"));
+    }
+    Ok(n)
+}

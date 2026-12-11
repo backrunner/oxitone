@@ -4547,6 +4547,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxitone-cli"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "flate2",
+ "oxitone",
+ "oxitone-core",
+ "oxitone-importers",
+ "oxitone-oxp",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "oxitone-core"
 version = "0.1.0"
 dependencies = [

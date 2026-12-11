@@ -1,0 +1,24 @@
+[package]
+name = "oxitone-cli"
+description = "Native Rust CLI for Oxitone (multi-format project import, offline render, MIDI export, OXP tooling, and Source-DAW delegation)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "oxitone"
+path = "src/main.rs"
+
+[dependencies]
+oxitone = { version = "0.1.0", path = "../oxitone" }
+oxitone-core = { version = "0.1.0", path = "../core" }
+oxitone-importers = { version = "0.1.0", path = "../importers" }
+oxitone-oxp = { version = "0.1.0", path = "../oxp" }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+crc32fast = "1"
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+tempfile = "3"
