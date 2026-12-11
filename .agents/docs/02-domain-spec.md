@@ -304,4 +304,4 @@ Transport 状态：`stopped|playing|paused|rendering`，游标为 sample frame �
 
 Offline render 使用相同 RenderGraph 和 block renderer，显式给出 `sampleRate`、`blockSize`、`start`、`end`、`tailSeconds`、`respectSolo`、`seed`、`resampleQuality`，并支持单遍流式导出多格式音频（`renderAudio`/`renderWav` 支持 `wav` 16/24/32f、`flac` 16/24、`mp3` CBR/VBR、`ogg` Vorbis，以及 macOS 原生 `m4a`/`aac`；若导出采样率高于有损编码上限则以 `512-sinc` 自动降采样，在 `RenderFileReport.{format, sampleRate}` 返回实际格式与采样率）。实时和离线必须共享 DSP 代码路径。
 
-MIDI export 使用 SMF Type 1：tempo/time-signature 在 conductor track，所有 Track 按 channel/track 输出，Note velocity 映射 1..127，automation 只对声明 MIDI CC 的参数导出。16 channel 上限与显式 `midiChannel` 分配规则见 `06-format-and-export.md`，超限导出报 `MidiChannelLimit`。禁止 `importMidi`；未来 converter 另立包。
+MIDI export 使用 SMF Type 1：tempo/time-signature 在 conductor track，所有 Track 按 channel/track 输出，Note velocity 映射 1..127，automation 只对声明 MIDI CC 的参数导出。16 channel 上限与显式 `midiChannel` 分配规则见 `06-format-and-export.md`，超限导出报 `MidiChannelLimit`。禁止 `importMidi`；多格式工程导入器独立置于 `crates/importers`（`oxitone-importers`）并经 `oxitone import` 暴露，见 [28-importers-and-rust-cli.md](28-importers-and-rust-cli.md)。
