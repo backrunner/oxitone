@@ -1,6 +1,6 @@
-import { ProjectDocument } from "../../cli/dist/source/project-document.js";
-import { DocumentDispatcher } from "../../cli/dist/source/document-dispatch.js";
-import { openDocumentBridge } from "../../cli/dist/source/document-bridge.js";
+import { ProjectDocument } from "@oxitone/cli/source";
+import { DocumentDispatcher } from "../../cli/dist/source/document/document-dispatch.js";
+import { openDocumentBridge } from "../../cli/dist/source/document/document-bridge.js";
 
 const document = await ProjectDocument.open({ entry: process.argv[2] });
 if (document.view.status !== "ready") throw new Error(JSON.stringify(document.view.diagnostic));

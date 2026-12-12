@@ -87,8 +87,7 @@ import，避开 type-only、别名和遮蔽，保留其他 import/export。工�
 或 `@oxitone/core` 决定新增 import，避免给仅安装 core 的项目引入缺失的 umbrella 包。
 完整候选仍须通过真实模块求值与依赖读集复核；这不是完整条件导出/definition resolver。
 
-现有引擎按旧事件身份随机，note chance 或所编辑 placement probability 非 1 时拒绝图形
-音符编辑。source slice 拆散也拒绝，等待保持相位的窗口/runtime origin 迁移。
+概率音符和 slice 窗口沿用 `oxitone-random-v2` 的音乐来源语义。候选仍需通过整份工程的范围校验。
 
 ## 文档 IPC、外部编辑器和冲突
 
@@ -210,7 +209,7 @@ loop.lengthBeats 或 4 beats，snapshot 中总有显式时长。移动/启停走
 
 Runtime 在控制线程将 enabled clips 和 enabled Tracks 的范围解析成有序、不重叠区间。
 每条 lane 最多 1024 placements，工程最多 65536。区间为 [start,end)，source 在片段本地
-beat 求值，再应用 lane.loop/lastBeat；同 lane 重叠时较晚起点优先，同起点取字典序较大 ID。
+beat 加 `sourceOffsetBeats`（缺省 0）后应用 lane.loop/lastBeat 并求值。同 lane 重叠时较晚起点优先，同起点取字典序较大 ID。
 覆盖结束后底层片段按自己的本地时间继续。区间外该 lane 不参与 combine；所有 lane 都
 不生效时恢复 snapshot 中的静态参数（未配置则 descriptor default）。播放、seek、离线渲染
 使用同一查表路径；片段起止及 source 跳变检查覆盖块内边界。restart chance 的本地 origin
@@ -243,6 +242,10 @@ Project automation store 分模块实现；工程规范见 [22](22-engineering.m
 所有 24 个 source builder 返回不可变 `AutomationSource`，支持 `.replaceRange({start,end,fadeBeats?}, sourceOrPoints)`。
 Document 自动捕获已绑定 source 对象，source 范围编辑默认只派生选中 lane 的本地引用，
 Shared source 显式改变共享定义。全工程等价比较同时核对其他 lanes、note/插件/路由不变。
+Document 的 `automationRange` 不带 clip 时使用 source 坐标。指定 clip 时，范围必须在该片段内，
+起止点按 `playlistBeat - clip.startBeat + sourceOffsetBeats` 转回 source 坐标，控制点仍相对范围起点。
+直接 AST 写入和 Project 回退使用相同换算。仅编辑一个片段时若有其他引用（包括停用片段），
+只分离选中的引用。进入循环重复区或超过保持点的片段范围拒绝写入，仍可直接编辑源曲线。
 重复相同 hard range 绘制合并 wrapper，范围按 wire rational 比较（Free 吸附的 k·(1/960) 与 k/960 视为同一边界）；
 fade 的叠加保留既有混合语义。
 
@@ -267,7 +270,7 @@ CLI 覆盖多文件共享/局部 edit、真实 npm 工厂拆散及副作用、im
 `scripts/smoke/smoke-daw.mjs` 启动真实 GPUI，执行音符控制器、Save/Undo/Redo，随后新进程重开；
 强制 simulated sink，不打开系统输出。聚焦 source-daw benchmark 测完整工程操作。
 
-完整剩余门禁包括完整 Definition resolver/typed runtime Target、保持相位的 split／源偏移与 Playlist 绘制、多个 Playlist clip 的 automation 覆盖编辑、
+完整剩余门禁包括完整 Definition resolver/typed runtime Target、多个 Playlist clip 的 automation 覆盖编辑、
 musical origin、原生 UI companion、Playlist/Mixer/Sample 完整编辑、lane/轮次 automation 范围、参数试听/
 active generation ack、插件安装管理、完整 IDE language service、资产 Save、增量性能。
 按设计矩阵逐项完成，不以 Pattern/目录 smoke 代替这些验收。

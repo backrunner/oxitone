@@ -1,12 +1,19 @@
 import { z } from "zod";
 import { projectSnapshotSchema } from "../engine/snapshot.js";
 import { entityIdSchema } from "../base/primitives.js";
+import { checkProjectFormatVersion, PROJECT_FORMAT_VERSION } from "../base/version.js";
 
-/** Portable on-disk format version, independent from the native protocol version. */
-export const PROJECT_FORMAT_VERSION = "1.0";
+export { PROJECT_FORMAT_VERSION };
+
 export const projectFileSchema = projectSnapshotSchema
   .safeExtend({
-    formatVersion: z.literal(PROJECT_FORMAT_VERSION),
+    formatVersion: z.string().superRefine((value, context) => {
+      try {
+        checkProjectFormatVersion(value);
+      } catch (error) {
+        context.addIssue({ code: "custom", message: (error as Error).message });
+      }
+    }),
     projectId: entityIdSchema,
   })
   .refine((document) => document.projectId === document.id, {

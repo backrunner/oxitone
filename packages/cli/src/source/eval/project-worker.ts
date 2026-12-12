@@ -29,7 +29,8 @@ try {
   const tracking = trackModuleReads(bundle);
   try {
     const loaded = await import(pathToFileURL(bundle).href);
-    const exported = loaded.default ?? loaded.createProject ?? loaded.project;
+    const exportName = loaded.default != null ? "default" : loaded.createProject != null ? "createProject" : "project";
+    const exported = loaded[exportName];
     const value = await (typeof exported === "function" ? exported() : exported);
     const project = value?.project ?? value;
     if (!project || typeof project.snapshot !== "function")
@@ -79,6 +80,10 @@ try {
     const projectCaptures = [...captures]
       .filter(([, c]) => c.count === 1 && c.values.has(project))
       .map(([handle]) => handle);
+    const resultCaptures =
+      value === project
+        ? []
+        : [...captures].filter(([, c]) => c.count === 1 && c.values.has(value)).map(([handle]) => handle);
     const patternSources = Object.fromEntries(
       patterns.filter((pattern) => pattern.parts.length === 0).map((pattern) => [pattern.id, pattern.toSource()]),
     );
@@ -91,6 +96,8 @@ try {
       laneCaptures,
       arrangementOrder,
       projectCaptures,
+      resultCaptures,
+      projectExport: exported === project ? exportName : undefined,
       ...configurationCaptures(project, captures),
       reads: tracking.snapshot(),
       assetBaseDir: resolve(

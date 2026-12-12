@@ -17,6 +17,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { signMacPath } from "./sign-macos.mjs";
 import { stageCliTree } from "./stage-cli-tree.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -38,8 +39,14 @@ const skipSmoke = process.argv.includes("--skip-smoke");
 const nativeBinary = join(root, "packages", `native-darwin-${arch}`, `oxitone-native.darwin-${arch}.node`);
 const vst3Host = join(root, "packages", `vst3-host-darwin-${arch}`, "bin", "oxitone-vst3-host");
 const previewApp = join(root, "packages", `preview-darwin-${arch}`, "Oxitone Preview.app");
+const rustCliBinary = join(root, "target", "release", "oxitone");
+
+if (!existsSync(rustCliBinary)) {
+  execFileSync("cargo", ["build", "-p", "oxitone-cli", "--release"], { cwd: root, stdio: "inherit" });
+}
 
 for (const [label, path] of [
+  ["native Rust CLI", rustCliBinary],
   ["native addon", nativeBinary],
   ["VST3 host", vst3Host],
   ["Preview app", previewApp],
@@ -52,11 +59,22 @@ const bundleDir = join(stageRoot, "bundle");
 const cliDir = join(bundleDir, "cli");
 
 try {
+  mkdirSync(join(bundleDir, "bin"), { recursive: true });
   mkdirSync(join(bundleDir, "native"), { recursive: true });
   mkdirSync(join(bundleDir, "vst3"), { recursive: true });
   mkdirSync(join(bundleDir, "LICENSES"), { recursive: true });
 
   stageCliTree(root, cliDir, arch);
+
+  const stagedRustCli = join(bundleDir, "bin", "oxitone");
+  copyFileSync(rustCliBinary, stagedRustCli);
+  chmodSync(stagedRustCli, 0o755);
+  signMacPath(stagedRustCli);
+
+  writeFileSync(
+    join(bundleDir, "install-receipt.json"),
+    `${JSON.stringify({ formatVersion: 1, channel: "standalone", version, arch }, null, 2)}\n`,
+  );
 
   copyFileSync(nativeBinary, join(bundleDir, "native", `oxitone-native.darwin-${arch}.node`));
   chmodSync(join(bundleDir, "native", `oxitone-native.darwin-${arch}.node`), 0o755);
@@ -97,11 +115,21 @@ function smokeExtractedArchive(archivePath, expectedVersion, targetArch) {
 
     const env = {
       ...process.env,
+      OXITONE_NO_UPDATE_CHECK: "1",
+      OXITONE_JS_RUNTIME: process.execPath,
       OXITONE_NATIVE_PATH: join(libexec, "native", `oxitone-native.darwin-${targetArch}.node`),
       OXITONE_VST3_HOST_PATH: join(libexec, "vst3", "oxitone-vst3-host"),
       OXITONE_PREVIEW_PATH: join(libexec, "Oxitone Preview.app"),
     };
+    const rustEntry = join(libexec, "bin", "oxitone");
     const cliEntry = join(libexec, "cli", "dist", "index.js");
+
+    const rustVerOut = execFileSync(rustEntry, ["--version"], {
+      cwd: projectDir,
+      env,
+      encoding: "utf8",
+    }).trim();
+    assert.equal(rustVerOut, `oxitone ${expectedVersion}`);
 
     const verOut = execFileSync(process.execPath, [cliEntry, "--version"], {
       cwd: projectDir,
@@ -123,12 +151,12 @@ export default function createProject() {
 `,
     );
     const builtPath = join(projectDir, "song.mjs");
-    execFileSync(process.execPath, [cliEntry, "build", songPath, "-o", builtPath], {
+    execFileSync(rustEntry, ["build", songPath, "-o", builtPath], {
       cwd: projectDir,
       env,
       stdio: "inherit",
     });
-    assert.ok(existsSync(builtPath), "oxitone build should emit standalone bundle");
+    assert.ok(existsSync(builtPath), "oxitone build (delegated from native Rust CLI) should emit standalone bundle");
 
     const snapshotPath = join(projectDir, "snapshot.json");
     execFileSync(
@@ -167,11 +195,13 @@ export default function createProject() {
       "oxitone export-midi must output valid MIDI",
     );
 
-    const doctor = JSON.parse(
-      execFileSync(process.execPath, [cliEntry, "doctor"], { cwd: projectDir, env, encoding: "utf8" }),
-    );
+    const doctor = JSON.parse(execFileSync(rustEntry, ["doctor"], { cwd: projectDir, env, encoding: "utf8" }));
     assert.ok(typeof doctor.protocolVersion === "string" && doctor.protocolVersion.length > 0);
-    console.log("Verified extracted Homebrew bundle outside repo (version, build, render, export-midi, doctor).");
+    assert.equal(doctor.channel, "standalone");
+    assert.equal(doctor.components?.tsDocumentService?.available, true);
+    console.log(
+      "Verified extracted release bundle outside repo (native + delegated CLI, build, render, export-midi, doctor).",
+    );
   } finally {
     rmSync(verifyRoot, { recursive: true, force: true });
   }

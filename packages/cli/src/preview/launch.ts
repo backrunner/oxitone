@@ -6,13 +6,22 @@ import { connect, type Socket } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
-import type { PreviewFrame } from "@oxitone/protocol";
+import {
+  ErrorCode,
+  OxitoneError,
+  PROTOCOL_MAJOR,
+  PROTOCOL_MINOR,
+  PROTOCOL_VERSION,
+  type PreviewFrame,
+  type PreviewResponse,
+} from "@oxitone/protocol";
 import { FrameDecoder, encodeFrame } from "./framing.js";
 import { parsePreviewResponse } from "./response.js";
 import { PreviewRunner, type RunnerOptions } from "./runner.js";
 import { DawRunner } from "./daw-runner.js";
 import { PreviewVst3Client } from "./vst3-client.js";
 import { resolveSourceProject } from "../source/files/project-config.js";
+import { assertSourceProjectCompatibility } from "../source/files/project-compatibility.js";
 
 export interface PreviewOptions extends RunnerOptions {
   viewer?: string;
@@ -106,6 +115,34 @@ async function openSocket(path: string, child: ChildProcess): Promise<Socket> {
   throw new Error("Preview viewer connection timed out");
 }
 
+export function verifyPreviewStateCompatibility(
+  response: Extract<PreviewResponse, { type: "state" }>,
+  requireDocumentProtocol = false,
+): void {
+  if (requireDocumentProtocol && response.documentProtocolVersion !== "2.0") {
+    throw new Error("DAW requires a viewer supporting document protocol 2.0; rebuild oxitone-preview");
+  }
+  if (response.engineProtocolVersion !== undefined) {
+    const match = /^(\d+)\.(\d+)$/.exec(response.engineProtocolVersion);
+    const major = match ? Number(match[1]) : Number.NaN;
+    const minor = match ? Number(match[2]) : Number.NaN;
+    if (!match || major !== PROTOCOL_MAJOR || minor < PROTOCOL_MINOR) {
+      throw new OxitoneError(
+        ErrorCode.ProtocolVersionUnsupported,
+        `Preview viewer speaks engine protocol ${response.engineProtocolVersion} (viewer ${response.engineVersion ?? "unknown"}), but CLI requires ${PROTOCOL_VERSION}; upgrade Oxitone or rebuild Oxitone Preview.app`,
+        {
+          details: {
+            viewerEngineProtocol: response.engineProtocolVersion,
+            ...(response.engineVersion ? { viewerVersion: response.engineVersion } : {}),
+            requiredProtocol: PROTOCOL_VERSION,
+            action: "upgrade-oxitone",
+          },
+        },
+      );
+    }
+  }
+}
+
 /** One frame in flight; latest queued snapshots replace superseded work. */
 export class PreviewConnection {
   private queue: PreviewFrame[] = [];
@@ -125,8 +162,8 @@ export class PreviewConnection {
       try {
         for (const value of this.decoder.push(chunk)) {
           const { response, documentRequests } = parsePreviewResponse(value);
-          if (this.requireDocumentProtocol && response.type === "state" && response.documentProtocolVersion !== "2.0") {
-            throw new Error("DAW requires a viewer supporting document protocol 2.0; rebuild oxitone-preview");
+          if (response.type === "state") {
+            verifyPreviewStateCompatibility(response, this.requireDocumentProtocol);
           }
           if (documentRequests.length) this.documentRequests(documentRequests);
           if (response.type === "rejected") {
@@ -247,6 +284,7 @@ export async function launchPreview(entry: string, options: PreviewOptions = {})
       await daw.start();
     } else {
       const resolved = await resolveSourceProject(entry);
+      assertSourceProjectCompatibility(resolved.projectRoot, resolved.config);
       const watchPaths = [...(options.watchPaths ?? []), ...(resolved.manifestPath ? [resolved.manifestPath] : [])];
       runner = new PreviewRunner(resolved.entry, send, { ...options, watchPaths, assetBaseDir: resolved.projectRoot });
       await runner.start();

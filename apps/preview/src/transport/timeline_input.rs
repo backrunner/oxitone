@@ -20,18 +20,17 @@ pub fn piano_beat(project: &ViewProject, clip_id: &str, local: f64, at: u64) -> 
     let (start, end) = project.clip_bounds(clip);
     let global = project.beat(at);
     let length = pattern.length_beats.to_f64();
-    let cycle = if global >= start && global < end {
-        ((project.global_to_local(&clip.track_id, global) - clip.start_beat.to_f64()) / length)
-            .floor()
+    let offset = clip.source_offset_beats.map_or(0., |b| b.to_f64());
+    let elapsed = if global >= start && global < end {
+        project.global_to_local(&clip.track_id, global) - clip.start_beat.to_f64()
     } else {
         0.
     };
+    let cycle = ((elapsed + offset) / length).floor();
+    let position = (cycle * length + local.clamp(0., length) - offset).max(0.);
     Some(
         project
-            .local_to_global(
-                &clip.track_id,
-                clip.start_beat.to_f64() + cycle * length + local.clamp(0., length),
-            )
+            .local_to_global(&clip.track_id, clip.start_beat.to_f64() + position)
             .clamp(start, end),
     )
 }

@@ -3,6 +3,7 @@ import { link, lstat, mkdir, open, readFile, realpath, rename, unlink } from "no
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import {
   canonicalEncode,
+  checkProjectFormatVersion,
   checkProtocolVersion,
   ErrorCode,
   OxitoneError,
@@ -159,14 +160,10 @@ export async function loadProject(directory: string): Promise<LoadedProject> {
   const root = directoryPath(directory);
   try {
     const raw: unknown = JSON.parse(await readFile(resolve(root, FILE), "utf8"));
-    if (
-      typeof raw !== "object" ||
-      raw === null ||
-      !("formatVersion" in raw) ||
-      raw.formatVersion !== PROJECT_FORMAT_VERSION
-    ) {
+    if (typeof raw !== "object" || raw === null || !("formatVersion" in raw) || typeof raw.formatVersion !== "string") {
       throw new OxitoneError(ErrorCode.ProtocolVersionUnsupported, "unsupported project formatVersion");
     }
+    checkProjectFormatVersion(raw.formatVersion);
     if (!("protocolVersion" in raw)) throw new OxitoneError(ErrorCode.InvalidProject, "missing protocolVersion");
     checkProtocolVersion(String(raw.protocolVersion));
     const parsed = projectFileSchema.safeParse(raw);

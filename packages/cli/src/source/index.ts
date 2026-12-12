@@ -13,3 +13,10 @@ export { ProjectDocument } from "./document/project-document.js";
 export type { ProjectDocumentOptions } from "./document/project-document.js";
 export { resolveSourceProject, tryResolveSourceManifest, SOURCE_PROJECT_MANIFEST } from "./files/project-config.js";
 export type { ResolvedSourceProject } from "./files/project-config.js";
+export {
+  assertSourceProjectCompatibility,
+  cliPackageVersion,
+  discoverProjectLocalSdkPackages,
+  inspectSourceProjectCompatibility,
+} from "./files/project-compatibility.js";
+export type { LocalSdkPackage, ProjectCompatibilityReport } from "./files/project-compatibility.js";

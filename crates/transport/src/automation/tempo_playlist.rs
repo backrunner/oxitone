@@ -2,7 +2,7 @@
 //!
 //! Aligns with FL Studio Playlist tempo clips:
 //! - Before the first active clip: project `tempoMap`.
-//! - Inside an active clip `[start, end)`: clip-local automation curve (`0..=duration`).
+//! - Inside an active clip `[start, end)`: clip-local curve starting at its source offset.
 //! - In gaps between clips and after the last clip: hold the preceding clip's terminal BPM.
 
 use oxitone_core::error::{codes, OxitoneError};
@@ -25,6 +25,7 @@ const MAX_BPM: f64 = 999.0;
 struct TempoClipSpan {
     start: f64,
     end: f64,
+    offset: f64,
     hold_bpm: f64,
 }
 
@@ -70,10 +71,12 @@ impl PlaylistTempoEval {
                 })?
                 .to_f64();
             let end = start + dur;
-            let hold_bpm = normalized_to_bpm(evaluator.value_at(time.map(dur), &ctx));
+            let offset = clip.source_offset_beats.map_or(0.0, |b| b.to_f64());
+            let hold_bpm = normalized_to_bpm(evaluator.value_at(time.map(offset + dur), &ctx));
             spans.push(TempoClipSpan {
                 start,
                 end,
+                offset,
                 hold_bpm,
             });
         }
@@ -102,7 +105,7 @@ impl PlaylistTempoEval {
         let idx = self.spans.partition_point(|s| s.start <= beat) - 1;
         let span = &self.spans[idx];
         if beat < span.end {
-            let local = self.time.map(beat - span.start);
+            let local = self.time.map((beat - span.start) + span.offset);
             normalized_to_bpm(self.evaluator.value_at(local, &self.ctx))
         } else {
             span.hold_bpm
@@ -138,11 +141,14 @@ impl PlaylistTempoEval {
             points.push(span.start);
             let local_horizon = (end_beat - span.start).min(span.end - span.start);
             if local_horizon > 0.0 {
-                for local_b in self
-                    .time
-                    .boundaries(&self.evaluator, local_horizon, &self.ctx)?
+                for local_b in
+                    self.time
+                        .boundaries(&self.evaluator, span.offset + local_horizon, &self.ctx)?
                 {
-                    let abs_b = span.start + local_b;
+                    if local_b <= span.offset {
+                        continue;
+                    }
+                    let abs_b = span.start + (local_b - span.offset);
                     if abs_b <= end_beat && abs_b < span.end {
                         points.push(abs_b);
                     }

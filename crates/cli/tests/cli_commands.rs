@@ -225,3 +225,48 @@ fn native_cli_reports_structured_errors_and_usage_exit_codes() {
     let err: serde_json::Value = serde_json::from_slice(&missing.stderr).unwrap();
     assert_eq!(err["code"], "AssetUnavailable");
 }
+
+#[test]
+fn native_cli_doctor_checks_components_project_and_cached_update_notice() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache_dir = dir.path().join("cache");
+    fs::create_dir_all(&cache_dir).unwrap();
+    fs::write(
+        cache_dir.join("update-check.json"),
+        r#"{"formatVersion":1,"checkedAtMs":1,"latestVersion":"9.9.0"}"#,
+    )
+    .unwrap();
+
+    let ver = bin()
+        .arg("--version")
+        .env("OXITONE_CACHE_DIR", &cache_dir)
+        .env("OXITONE_FORCE_UPDATE_CHECK", "1")
+        .output()
+        .unwrap();
+    assert!(ver.status.success());
+    assert!(String::from_utf8_lossy(&ver.stderr).contains("9.9.0"));
+
+    let bad_proj = dir.path().join("future-proj");
+    fs::create_dir_all(&bad_proj).unwrap();
+    fs::write(
+        bad_proj.join("oxitone.json"),
+        r#"{"formatVersion":99,"entry":"src/song.ts"}"#,
+    )
+    .unwrap();
+
+    let doc = bin()
+        .args(["doctor", "--project", bad_proj.to_str().unwrap()])
+        .env("OXITONE_CACHE_DIR", &cache_dir)
+        .env("OXITONE_FORCE_UPDATE_CHECK", "1")
+        .output()
+        .unwrap();
+    assert_eq!(doc.status.code(), Some(1));
+    assert!(
+        doc.stderr.is_empty(),
+        "doctor JSON command must not pollute output with update banner"
+    );
+    let parsed: serde_json::Value = serde_json::from_slice(&doc.stdout).unwrap();
+    assert_eq!(parsed["protocolVersion"], "1.7");
+    assert_eq!(parsed["project"]["ok"], false);
+    assert!(parsed["components"]["cli"]["available"] == true);
+}

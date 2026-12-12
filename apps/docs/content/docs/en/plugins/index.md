@@ -38,7 +38,7 @@ await project.renderWav({
 });
 ```
 
-End-to-end parity is verified on the 43-track *After the Horizon* project, yielding bitwise identical SHA-256 WAV output in both modes.
+End-to-end parity is verified on the 44-track *After the Horizon* project, yielding bitwise identical SHA-256 WAV output in both modes.
 
 ## Related Docs
 

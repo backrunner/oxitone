@@ -106,11 +106,25 @@ class Oxitone < Formula
     libexec.install Dir["*"]
     node_bin = Formula["node@24"].opt_bin/"node"
     arch = Hardware::CPU.arm? ? "arm64" : "x64"
+    (libexec/"install-receipt.json").atomic_write <<~JSON
+      {
+        "formatVersion": 1,
+        "channel": "homebrew",
+        "version": "${version}",
+        "arch": "#{arch}"
+      }
+    JSON
     (bin/"oxitone").write <<~EOS
       #!/bin/bash
+      export OXITONE_INSTALL_CHANNEL="homebrew"
+      export OXITONE_JS_RUNTIME="#{node_bin}"
+      export OXITONE_TS_CLI="#{libexec}/cli/dist/index.js"
       export OXITONE_NATIVE_PATH="#{libexec}/native/oxitone-native.darwin-#{arch}.node"
       export OXITONE_VST3_HOST_PATH="#{libexec}/vst3/oxitone-vst3-host"
       export OXITONE_PREVIEW_PATH="#{libexec}/Oxitone Preview.app"
+      if [ -x "#{libexec}/bin/oxitone" ]; then
+        exec "#{libexec}/bin/oxitone" "$@"
+      fi
       exec "#{node_bin}" "#{libexec}/cli/dist/index.js" "$@"
     EOS
     chmod 0755, bin/"oxitone"

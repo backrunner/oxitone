@@ -22,7 +22,8 @@ import {
 } from "../editing/project-edit-writer.js";
 import { formatSourceExpression, reindentEmitted } from "../syntax/format.js";
 import { authoringImport, authoringTypeImport, mergeImportPatches } from "../syntax/imports.js";
-import { expressionAt, sourceHash, sourceProgram } from "../syntax/program.js";
+import { expressionAt, sourceProgram } from "../syntax/program.js";
+import { projectWriteSite } from "../editing/project-site.js";
 
 export interface CommitArtifactOptions {
   track?: number;
@@ -122,18 +123,7 @@ function emitPatternExpression(
   options: CommitArtifactOptions,
   pattern: Pattern,
 ): Map<string, string> {
-  const rank = (label: string) => (label === "default export" ? 0 : label === "return" ? 1 : 2);
-  const site = [...before.projectSites].sort((a, b) => rank(a.label) - rank(b.label) || b.anchor.end - a.anchor.end)[0];
-  if (!site || rank(site.label) > 1) {
-    throw new OxitoneError(
-      ErrorCode.EditNotRepresentable,
-      "Pattern import requires a Project return or default export",
-    );
-  }
-  const text = files.get(site.fileName)!;
-  if (sourceHash(text) !== site.anchor.sourceHash) {
-    throw new OxitoneError(ErrorCode.SourceChanged, "Project source changed");
-  }
+  const { site, text } = projectWriteSite(before, files);
   const { file, checker } = sourceProgram(site.fileName, text);
   const expression = expressionAt(file, site.anchor.start, site.anchor.end);
   const patternImport = authoringImport(file, checker, expression, "Pattern");

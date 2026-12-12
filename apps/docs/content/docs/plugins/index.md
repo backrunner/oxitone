@@ -40,7 +40,7 @@ await project.renderWav({
 });
 ```
 
-43 轨示例工程 *After the Horizon* 已在 `loadBuiltins: false` 下完整验证通过，输出母带 WAV 与默认模式逐字节一致。
+44 轨示例工程 *After the Horizon* 已在 `loadBuiltins: false` 下完整验证通过，输出母带 WAV 与默认模式逐字节一致。
 
 ## 相关文档
 

@@ -234,8 +234,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm lint
-      - name: Build native addon, VST3 host, SDK, and CLI
-        run: pnpm build
+      - name: Build native addon, VST3 host, SDK, CLI, and native Rust CLI
+        run: |
+          pnpm build
+          cargo build -p oxitone-cli --release
       - name: Stage and sign platform packages
         run: |
           node scripts/release/build-native-package.mjs "${{ matrix.arch }}" --reuse
@@ -243,13 +245,17 @@ jobs:
           node scripts/release/build-preview-package.mjs "${{ matrix.arch }}" --notarize
       - name: Pack macOS platform npm tarballs
         run: node scripts/release/npm-packages.mjs pack --platform-only --arch "${{ matrix.arch }}" --out target/npm-platform
-      - name: Build Wasm and pack JS/Wasm npm tarballs
+      - name: Build Wasm, pack JS/Wasm npm tarballs, and package VS Code VSIX
         if: matrix.arch == 'arm64'
         env:
           OXITONE_SKIP_PREPACK_WASM: "1"
         run: |
           pnpm build:wasm
           node scripts/release/npm-packages.mjs pack --js-only --out target/npm-js
+          mkdir -p target/vscode-dist
+          pnpm --filter oxitone-vscode run build
+          pnpm --filter oxitone-vscode exec vsce package --no-dependencies \
+            --out "../../target/vscode-dist/oxitone-vscode-v${{ needs.plan.outputs.version }}.vsix"
       - name: Build and smoke-test Homebrew archive
         run: |
           node scripts/release/build-brew-bundle.mjs "${{ matrix.arch }}" \
@@ -266,6 +272,12 @@ jobs:
         with:
           name: npm-js
           path: target/npm-js/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: matrix.arch == 'arm64'
+        with:
+          name: vscode-vsix
+          path: target/vscode-dist/*
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
@@ -295,13 +307,20 @@ jobs:
           pattern: brew-bundle-*
           path: release-assets
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: vscode-vsix
+          path: release-assets
       - name: Generate release checksums
         env:
           VERSION: ${{ needs.plan.outputs.version }}
         run: |
           set -euo pipefail
           cd release-assets
-          sha256sum "oxitone-v${VERSION}-darwin-arm64.tar.gz" "oxitone-v${VERSION}-darwin-x64.tar.gz" \
+          sha256sum \
+            "oxitone-v${VERSION}-darwin-arm64.tar.gz" \
+            "oxitone-v${VERSION}-darwin-x64.tar.gz" \
+            "oxitone-vscode-v${VERSION}.vsix" \
             > "oxitone-v${VERSION}-checksums.txt"
           cat "oxitone-v${VERSION}-checksums.txt"
       - name: Create or update GitHub Release

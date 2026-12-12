@@ -67,6 +67,25 @@ it("resolves oxitone.json from directory, manifest path, or nested entry while e
   expect(await readFile(join(root, "src/part.ts"), "utf8")).toBe("export const part = 1;\n");
 });
 
+it("does not save a manifest that reopens against another entry or a different ownership boundary", async () => {
+  const root = await createManifestProject();
+  const path = join(root, "oxitone.json");
+  const text = await readFile(path, "utf8");
+  const document = await ProjectDocument.open({ entry: root });
+  cleanup.push(async () => document.close());
+  for (const change of [{ entry: "src/elsewhere.ts" }, { exclude: [] }, { sourceRoots: ["other"] }]) {
+    const original = document.frame;
+    const draft = JSON.stringify({ ...JSON.parse(text), ...change });
+    const view = await document.changeCode(document.view.revision, path, draft);
+    expect(view.status).toBe("invalid");
+    expect(view.diagnostic?.code).toBe("EditScopeConflict");
+    expect(document.frame).toEqual(original);
+    await expect(document.save(view.revision)).rejects.toMatchObject({ code: "DraftInvalid" });
+    expect(await readFile(path, "utf8")).toBe(text);
+    expect((await document.undo(view.revision)).status).toBe("ready");
+  }
+});
+
 it("rejects unsupported oxitone.json formatVersion and escaping paths without modifying disk", async () => {
   const root = await mkdtemp(join(tmpdir(), "oxitone-bad-manifest-"));
   cleanup.push(() => rm(root, { force: true, recursive: true }));

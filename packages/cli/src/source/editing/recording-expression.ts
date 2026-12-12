@@ -1,16 +1,11 @@
 import ts from "typescript";
 import type { Project } from "@oxitone/core";
-import {
-  ErrorCode,
-  OxitoneError,
-  type AutomationRecordingTarget,
-  type ParameterAutomationTarget,
-} from "@oxitone/protocol";
+import { type AutomationRecordingTarget, type ParameterAutomationTarget } from "@oxitone/protocol";
 import type { ProjectEvaluation } from "../eval/project-evaluation.js";
-import { expressionAt, sourceHash, sourceProgram } from "../syntax/program.js";
+import { expressionAt, sourceProgram } from "../syntax/program.js";
 import { authoringImport, authoringTypeImport, mergeImportPatches } from "../syntax/imports.js";
 import { formatSourceExpression, reindentEmitted } from "../syntax/format.js";
-import { selectProjectSite } from "./project-site.js";
+import { projectWriteSite } from "./project-site.js";
 
 /**
  * Emit ordinary captured Source/Lane builders for the Tracks `project` added, so recorded
@@ -23,10 +18,7 @@ export function recordingExpression(
   target: AutomationRecordingTarget | ParameterAutomationTarget,
   prefix = "recording",
 ): Map<string, string> {
-  const site = selectProjectSite(before, "Automation edits require a captured Project return or default export");
-  const text = files.get(site.fileName)!;
-  if (sourceHash(text) !== site.anchor.sourceHash)
-    throw new OxitoneError(ErrorCode.SourceChanged, "Project source changed");
+  const { site, text } = projectWriteSite(before, files);
   const { file, checker } = sourceProgram(site.fileName, text);
   const expression = expressionAt(file, site.anchor.start, site.anchor.end);
   const imported = authoringImport(file, checker, expression, "AutomationSource");

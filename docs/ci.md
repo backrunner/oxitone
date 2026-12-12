@@ -79,10 +79,11 @@ not publish packages.
 or OIDC preflight dispatches (`workflow_dispatch`):
 
 - **macOS build matrix (`macos-15` arm64 & `macos-15-intel` x64)**: builds the
-  workspace, stages platform npm packages (`@oxitone/native-darwin-*`,
+  workspace and native Rust `oxitone-cli`, stages platform npm packages (`@oxitone/native-darwin-*`,
   `@oxitone/vst3-host-darwin-*`, `@oxitone/preview-darwin-*`), packs JS/Wasm
-  packages on `arm64`, and builds + smoke-tests self-contained Homebrew archives
-  (`oxitone-v<version>-darwin-{arm64,x64}.tar.gz`) outside the repository.
+  packages and the VS Code VSIX (`oxitone-vscode-v<version>.vsix`) on `arm64`, and builds + smoke-tests self-contained release/Homebrew archives
+  (`oxitone-v<version>-darwin-{arm64,x64}.tar.gz`, including `bin/oxitone`, `cli/`, `native/`, `vst3/`, `Oxitone Preview.app`, and `install-receipt.json`) outside the repository.
+- **Channel-aware upgrades (`oxitone upgrade`)**: detects `homebrew`, `npm`/`pnpm`/`bun`, `standalone` (`scripts/release/install.sh`, supporting SHA-256 verification, atomic `versions/<ver>` staging, and `oxitone upgrade --rollback`), or `checkout`, while `oxitone project <check|upgrade>` and `oxitone doctor [--project <path>]` verify project/component version compatibility without modifying unrecovered save journals.
 - **Code signing**: defaults to verified ad-hoc signing (`codesign --sign -`),
   which is sufficient for npm optional packages and Homebrew Formula installs
   because neither applies a browser quarantine attribute. When Apple Developer

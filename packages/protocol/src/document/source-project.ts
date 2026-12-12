@@ -1,8 +1,15 @@
 import { z } from "zod";
+import { isValidVersionRange } from "../base/semver.js";
 import { oxpTargetIdSchema, sha256HexSchema } from "../plugins/oxp.js";
 import { pluginIdSchema } from "../plugins/plugin.js";
 
 export const SOURCE_PROJECT_FORMAT_VERSION = 1 as const;
+
+export const oxitoneVersionRangeSchema = z
+  .string()
+  .min(1)
+  .max(128)
+  .refine(isValidVersionRange, "oxitone version constraint must be a valid SemVer range");
 
 const relativePathSchema = z
   .string()
@@ -52,6 +59,7 @@ export type ProjectPluginsConfig = z.infer<typeof projectPluginsConfigSchema>;
 export const sourceProjectConfigSchema = z
   .object({
     formatVersion: z.literal(SOURCE_PROJECT_FORMAT_VERSION),
+    oxitone: oxitoneVersionRangeSchema.optional(),
     entry: relativePathSchema,
     sourceRoots: z.array(relativePathSchema).min(1).max(64).optional(),
     exclude: z.array(relativePathSchema).max(256).optional(),

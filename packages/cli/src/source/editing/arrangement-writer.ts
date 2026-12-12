@@ -6,6 +6,7 @@ import {
   type ProjectSnapshot,
 } from "@oxitone/protocol";
 import type { ProjectEvaluation } from "../eval/project-evaluation.js";
+import { translateProjectIds } from "./project-identities.js";
 import { appendProjectEdit, expectProject, restoreProject, type ExpectedProject } from "./project-edit-writer.js";
 
 /** Patch the captured final Project value, never an inferred identifier or source ordinal. */
@@ -48,6 +49,12 @@ export function assertArrangement(
     const b = actual.arrangementOrder[key].filter((id) => !old.has(id));
     if (a.length !== b.length) fail();
     a.forEach((id, i) => aliases.set(id, b[i]!));
+    const order = actual.arrangementOrder[key];
+    if (
+      expected.order[key].length !== order.length ||
+      expected.order[key].some((id, i) => (aliases.get(id) ?? id) !== order[i])
+    )
+      fail();
   }
   const oldMarkers = new Set(before.markers.map((marker) => marker.id));
   const markerKey = (marker: ProjectSnapshot["markers"][number]) =>
@@ -60,11 +67,6 @@ export function assertArrangement(
     .sort((a, b) => markerKey(a).localeCompare(markerKey(b)));
   if (newExpectedMarkers.length !== newActualMarkers.length) fail();
   newExpectedMarkers.forEach((marker, i) => aliases.set(marker.id, newActualMarkers[i]!.id));
-  for (const channel of expected.snapshot.channels) {
-    const other = result.channels.find((item) => item.id === aliases.get(channel.id));
-    if (other && channel.instrument.instanceId && other.instrument.instanceId)
-      aliases.set(channel.instrument.instanceId, other.instrument.instanceId);
-  }
   const instances = (snapshot: ProjectSnapshot) => [
     ...snapshot.channels.flatMap((c) => [c.instrument, ...(c.effectChain ?? [])]),
     ...snapshot.mixerChannels.flatMap((b) => b.inserts ?? []),
@@ -86,12 +88,10 @@ export function assertArrangement(
       });
     }
   }
-  const translated = JSON.parse(JSON.stringify(expected.snapshot), (_key, value: unknown) =>
-    typeof value === "string" ? (aliases.get(value) ?? value) : value,
-  ) as ProjectSnapshot;
+  const translated = translateProjectIds(expected.snapshot, aliases);
   translated.revision = result.revision;
-  for (const key of ALLOCATED) translated[key]?.sort((a, b) => a.id.localeCompare(b.id));
-  translated.markers.sort((a, b) => a.id.localeCompare(b.id));
+  for (const key of [...ALLOCATED, "markers"] as const)
+    translated[key]?.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   if (canonicalEncode(translated) !== canonicalEncode(result)) fail();
 }
 function fail(): never {

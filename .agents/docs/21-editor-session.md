@@ -25,8 +25,9 @@ baseline 同时记录接受它的 sessionId。重启后远端若与 baseline 和
 
 ## VS Code adapter
 
-`packages/editor-vscode` 是私有 VSIX 工程 `oxitone-vscode`，esbuild 将控制客户端打包成 CJS，
-只 externalize `vscode`，不加载 native engine。扩展要求 trusted local workspace。启动命令
+`packages/editor-vscode` 是私有 VSIX 工程 `oxitone-vscode`，Vite 将控制客户端打包成 CJS，
+只 externalize `vscode`，不加载 native engine。Extension Host 测试也打包 ESM 的 `@oxitone/cli/editor`，
+避免 CommonJS 宿主直接 require 仅提供 import 的入口。扩展要求 trusted local workspace。启动命令
 通过 ProcessExecution（不用 shell 字符串）运行项目 CLI，传 `--document-socket`；专用临时
 目录 0700、socket 0600。也可连接 `oxitone daw` 输出的已有 socket。同机多个 session 共存。
 

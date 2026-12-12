@@ -13,7 +13,9 @@ pnpm --filter @oxitone/native-generated run build
 
 `scripts/build-native.mjs` runs `napi build --platform --release` in
 `crates/napi` (binary name `oxitone-native`, configured in
-`crates/napi/package.json`) and copies the results into this package:
+`crates/napi/package.json`). Each output is staged locally and renamed into place.
+This lets running DAW sessions keep their mapped native binary during a rebuild.
+The generated files are
 
 - `index.js` / `index.d.ts` — the napi-rs generated binding glue and
   declarations (source of truth for the native function signatures),

@@ -39,6 +39,9 @@ impl Preview {
                 ("disk-keep", "Keep draft", "keep-draft"),
                 ("disk-merge", "Merge", "merge"),
             ] {
+                if conflict.deleted && resolution == "merge" {
+                    continue;
+                }
                 let operation = DocumentOperation::ResolveConflict {
                     file_name: conflict.path.clone(),
                     disk_hash: conflict.disk_hash.clone(),
@@ -75,7 +78,15 @@ impl Preview {
                         .flex()
                         .gap_3()
                         .child(text_pane("conflict-draft", "Unsaved draft", draft))
-                        .child(text_pane("conflict-disk", "Disk version", &conflict.disk)),
+                        .child(text_pane(
+                            "conflict-disk",
+                            if conflict.deleted {
+                                "Deleted on disk"
+                            } else {
+                                "Disk version"
+                            },
+                            &conflict.disk,
+                        )),
                 )
                 .child(controls);
         }

@@ -70,6 +70,7 @@ export const previewResponseSchema = z.discriminatedUnion("type", [
     type: z.literal("state"),
     revision: frameWireSchema.nullable(),
     seenRevision: frameWireSchema.nullable(),
+    activeGraphGeneration: frameWireSchema.optional(),
     cursor: frameWireSchema,
     audibleFrame: frameWireSchema,
     playing: z.boolean(),
@@ -78,6 +79,8 @@ export const previewResponseSchema = z.discriminatedUnion("type", [
     tracks: z.number().int().nonnegative(),
     patterns: z.number().int().nonnegative(),
     documentProtocolVersion: z.literal("2.0").optional(),
+    engineProtocolVersion: z.string().optional(),
+    engineVersion: z.string().optional(),
     documentRequests: z.array(documentRequestSchema).max(64).optional(),
   }),
   z.object({

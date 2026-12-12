@@ -18,9 +18,11 @@ import {
   type PreviewSnapshotFrame,
   type MaterializationReview,
   type AutomationRangeEdit,
+  type SourceProjectConfig,
 } from "@oxitone/protocol";
 import { projectSourceFiles } from "../files/project-files.js";
-import { resolveSourceProject, SOURCE_PROJECT_MANIFEST } from "../files/project-config.js";
+import { checkManifestLayout, resolveSourceProject, SOURCE_PROJECT_MANIFEST } from "../files/project-config.js";
+import { assertSourceProjectCompatibility } from "../files/project-compatibility.js";
 import { evaluateSourceProject, type ProjectEvaluation } from "../eval/project-evaluation.js";
 import { assertProjectNoteEdit, assertProjectAutomationEdit, assertFrameConfiguration } from "./project-equivalence.js";
 import { validateProjectFrame } from "./project-validate.js";
@@ -41,6 +43,7 @@ import {
 import { imageHash } from "../save/save-journal.js";
 import { ProjectPluginCatalog } from "../plugins/project-plugins.js";
 import { writeAutomationRange } from "../editing/automation-writer.js";
+import { automationTarget } from "../editing/automation-target.js";
 import { writeConfigurationEdit } from "../editing/configuration-writer.js";
 import { assertProjectConfigurationEdit, assertProjectEquivalent } from "./project-equivalence.js";
 import type { ConfigurationEdit } from "@oxitone/protocol";
@@ -52,7 +55,6 @@ import { writeEffectOrder, projectOrderEdit } from "../editing/effect-order-writ
 import { projectSites } from "./project-sites.js";
 import {
   resolveFallbackConfigurationTarget,
-  writeFallbackAutomationCandidate,
   writeFallbackConfigurationCandidate,
 } from "../editing/project-fallback-writers.js";
 import { resolveFallbackPattern, writeFallbackPatternCandidate } from "../editing/project-pattern-fallback.js";
@@ -85,6 +87,7 @@ export class ProjectDocument {
   readonly sessionId = randomUUID();
   private files: Map<string, string>;
   private disk: Map<string, string>;
+  private readonly externallyRemoved = new Set<string>();
   private revision = 0;
   private acceptedRevision = -1;
   private savedRevision = 0;
@@ -111,6 +114,7 @@ export class ProjectDocument {
     private readonly ownership: SourceOwnership,
     private readonly store: SourceSaveStore,
     files: Map<string, string>,
+    private readonly manifest?: SourceProjectConfig,
   ) {
     this.files = files;
     this.disk = new Map(files);
@@ -151,6 +155,7 @@ export class ProjectDocument {
     const exclude = options.projectRoot || options.sourceRoots ? [] : [...resolved.exclude];
     const manifestPath =
       resolved.manifestPath && dirname(resolved.manifestPath) === root ? resolved.manifestPath : undefined;
+    assertSourceProjectCompatibility(root, manifestPath ? resolved.config : undefined);
     const ownershipOptions = { saveRoot: root, exclude, ...(manifestPath ? { manifestPath } : {}) };
     // Recover before discovery: a prepared journal can remove or restore whole source files.
     await SourceSaveStore.open(root, await SourceOwnership.open(roots, [], ownershipOptions));
@@ -166,6 +171,7 @@ export class ProjectDocument {
       ownership,
       store,
       files,
+      manifestPath ? resolved.config : undefined,
     );
     await document.rebuild();
     if (document.status !== "ready") await document.refreshPlugins(document.revision);
@@ -208,6 +214,7 @@ export class ProjectDocument {
       ...new Set([
         ...this.files.keys(),
         ...this.disk.keys(),
+        ...this.externallyRemoved,
         ...this.plugins.dependencyPaths,
         ...this.generators.dependencyPaths,
         ...(this.accepted?.reads ?? []).flatMap((read) => [read.path, read.realPath]),
@@ -268,6 +275,7 @@ export class ProjectDocument {
   }
   private async evaluate(files: ReadonlyMap<string, string>, generation: number): Promise<ProjectEvaluation> {
     checkProjectText(files);
+    if (this.manifest) checkManifestLayout(files, this.options.projectRoot!, this.manifest);
     const removed = [...this.disk.keys()].filter((path) => !files.has(path));
     const result = await evaluateSourceProject(
       this.options.entry,
@@ -618,61 +626,16 @@ export class ProjectDocument {
     lane?: string,
     clipId?: string,
   ): Promise<DocumentView> {
-    const before = this.ready(revision),
-      site = before.automationSites.find((site) => this.handle(site) === handle);
-    if (!site) {
-      const raw = this.stripHandle(handle);
-      const fallback = raw ? writeFallbackAutomationCandidate(before, this.files, raw, edit, lane, clipId) : undefined;
-      if (!fallback) throw new OxitoneError(ErrorCode.EditTargetMissing, "automation source is no longer present");
-      if ("projectEdit" in fallback) return this.configure(revision, fallback.projectEdit);
-      return this.transact(before, fallback.files, (evaluated) =>
-        assertProjectAutomationEdit(before.frame.snapshot, evaluated.frame.snapshot, fallback.lanes, fallback.source),
-      );
-    }
-    if (lane && (site.scope !== "reference" || site.lanes.length !== 1 || site.lanes[0] !== lane)) {
-      throw new OxitoneError(ErrorCode.EditScopeConflict, "source boundary does not isolate this lane");
-    }
-    let sourceEdit = edit;
-    if (clipId !== undefined) {
-      const clip = before.frame.snapshot.automationClips?.find((item) => item.id === clipId);
-      if (!clip || !site.lanes.includes(clip.laneId))
-        throw new OxitoneError(ErrorCode.EditTargetMissing, "automation clip is not part of this source site");
-      const start = Number(clip.startBeat.numerator) / Number(clip.startBeat.denominator);
-      const duration =
-        clip.durationBeats === undefined
-          ? 0
-          : Number(clip.durationBeats.numerator) / Number(clip.durationBeats.denominator);
-      if (edit.start < start || edit.end > start + duration)
-        throw new OxitoneError(ErrorCode.EditScopeConflict, "automation edit falls outside the selected clip");
-      // Replacement points are already local to the edited range (the same
-      // convention as source-local replaceRange); only the clip window moves.
-      sourceEdit = { ...edit, start: edit.start - start, end: edit.end - start };
-      const siblings = (before.frame.snapshot.automationClips ?? []).filter(
-        (item) => item.laneId === clip.laneId && item.enabled !== false,
-      );
-      if (siblings.length > 1) {
-        const laneIndex = before.arrangementOrder.automation.indexOf(clip.laneId);
-        const clipIndex = before.arrangementOrder.automationClips.indexOf(clip.id);
-        if (laneIndex < 0 || clipIndex < 0)
-          throw new OxitoneError(ErrorCode.EditTargetMissing, "automation clip order missing");
-        return this.configure(revision, {
-          kind: "automationRange",
-          index: laneIndex,
-          clip: clipIndex,
-          edit: sourceEdit,
-        });
-      }
-    }
-    const candidate = writeAutomationRange(site.fileName, this.files.get(site.fileName)!, site, sourceEdit);
+    const before = this.ready(revision);
+    const site = before.automationSites.find((site) => this.handle(site) === handle);
+    const target = automationTarget(before, site, this.stripHandle(handle), edit, lane, clipId);
+    if ("index" in target) return this.configure(revision, { kind: "automationRange", ...target });
+    const direct = target.site;
+    const candidate = writeAutomationRange(direct.fileName, this.files.get(direct.fileName)!, direct, target.edit);
     const files = new Map(this.files);
-    files.set(site.fileName, candidate.text);
+    files.set(direct.fileName, candidate.text);
     return this.transact(before, files, (evaluated) =>
-      assertProjectAutomationEdit(
-        before.frame.snapshot,
-        evaluated.frame.snapshot,
-        lane ? [lane] : site.lanes,
-        candidate.source,
-      ),
+      assertProjectAutomationEdit(before.frame.snapshot, evaluated.frame.snapshot, direct.lanes, candidate.source),
     );
   }
   async arrange(revision: number, edit: import("@oxitone/protocol").ArrangementEdit): Promise<DocumentView> {
@@ -884,6 +847,7 @@ export class ProjectDocument {
     try {
       await this.store.save({ files, reads: accepted.reads, assertCurrent: () => this.check(generation) });
       this.disk = new Map(this.files);
+      for (const path of this.disk.keys()) this.externallyRemoved.delete(path);
       this.savedRevision = revision;
       for (const file of files) {
         if (file.text === null) {
@@ -911,10 +875,23 @@ export class ProjectDocument {
       this.check(generation);
       this.current(revision);
     };
-    const external = await readProjectDisk(this.files, this.disk, check);
+    const external = await readProjectDisk(this.files, this.disk, check, this.externallyRemoved);
     check();
+    if (external.changed) {
+      for (const path of this.disk.keys()) {
+        if (!external.disk.has(path)) {
+          this.ownership.markAbsent(path);
+          this.externallyRemoved.add(path);
+        }
+      }
+      for (const path of external.disk.keys()) this.externallyRemoved.delete(path);
+      this.files = external.files;
+      this.disk = external.disk;
+      this.history.length = 0;
+      this.future.length = 0;
+    }
     if (external.conflicts.length) {
-      if (JSON.stringify(this.conflicts) !== JSON.stringify(external.conflicts)) {
+      if (external.changed || JSON.stringify(this.conflicts) !== JSON.stringify(external.conflicts)) {
         this.begin();
         this.revision++;
       }
@@ -942,8 +919,6 @@ export class ProjectDocument {
       }
     }
     this.conflicts = [];
-    this.files = external.files;
-    this.disk = external.disk;
     this.history.length = 0;
     this.future.length = 0;
     this.revision++;
@@ -964,7 +939,7 @@ export class ProjectDocument {
     this.current(revision);
     const draft = this.files.get(conflict!.path);
     const merged =
-      resolution === "merge" && draft !== undefined
+      resolution === "merge" && draft !== undefined && !conflict!.deleted
         ? mergeThreeWay(conflict!.baseline, draft, conflict!.disk)
         : undefined;
     if (resolution === "merge" && merged === undefined)
@@ -972,9 +947,22 @@ export class ProjectDocument {
         ErrorCode.EditScopeConflict,
         "draft and disk edits overlap; choose one side or edit the conflict manually",
       );
-    this.disk.set(conflict!.path, conflict!.disk);
-    if (resolution === "use-disk") this.files.set(conflict!.path, conflict!.disk);
-    else if (resolution === "merge") this.files.set(conflict!.path, merged!);
+    const { path, disk, deleted } = conflict!;
+    const files = new Map(this.files);
+    if (resolution === "use-disk") {
+      if (deleted) files.delete(path);
+      else files.set(path, disk);
+    } else if (resolution === "merge") files.set(path, merged!);
+    checkProjectText(files);
+    this.files = files;
+    if (deleted) {
+      this.disk.delete(path);
+      this.ownership.markAbsent(path);
+      this.externallyRemoved.add(path);
+    } else {
+      this.disk.set(path, disk);
+      this.externallyRemoved.delete(path);
+    }
     this.conflicts = this.conflicts.filter((item) => item !== conflict);
     this.history.length = 0;
     this.future.length = 0;

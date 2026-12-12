@@ -356,7 +356,9 @@ impl Engine {
 
     pub fn state(&self) -> Value {
         let status = self.playback();
-        json!({"protocolVersion":"1.0","documentProtocolVersion":"2.0","type":"state", "revision":self.current.as_ref().map(|p| p.snapshot.revision.to_string()),
+        json!({"protocolVersion":"1.0","documentProtocolVersion":"2.0",
+            "engineProtocolVersion":oxitone_core::PROTOCOL_VERSION,"engineVersion":env!("CARGO_PKG_VERSION"),
+            "type":"state", "revision":self.current.as_ref().map(|p| p.snapshot.revision.to_string()),
             "seenRevision":self.seen.map(|r| r.to_string()), "activeGraphGeneration":self.active_graph_generation().to_string(),
             "cursor":status.cursor.to_string(), "audibleFrame":status.audible.to_string(),
             "playing":status.playing,"xruns":status.xruns,"pluginFaults":status.faults,

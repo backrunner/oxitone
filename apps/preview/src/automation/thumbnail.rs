@@ -47,20 +47,32 @@ impl ViewProject {
             .cloned()
     }
     /// Normalized curve values at `count + 1` evenly spaced points across a clip.
-    fn curve_samples(&self, id: &str, length: f64, count: usize) -> Option<Arc<[f32]>> {
+    fn curve_samples(
+        &self,
+        id: &str,
+        offset: f64,
+        length: f64,
+        count: usize,
+    ) -> Option<Arc<[f32]>> {
         let source = self.curve_preview(id)?;
-        let key = (id.to_string(), length.to_bits(), count);
+        let key = (id.to_string(), offset.to_bits(), length.to_bits(), count);
         Some(self.playlist.curves.get(key, || {
             (0..=count)
                 .map(|i| {
-                    let beat = lane_beat(&source, i as f64 / count as f64 * length);
+                    let beat = lane_beat(&source, offset + i as f64 / count as f64 * length);
                     source.automation.value_at(beat, &EvalContext::default()) as f32
                 })
                 .collect()
         }))
     }
 }
-pub fn view(project: Arc<ViewProject>, lane: &str, length: f64, color: u32) -> impl IntoElement {
+pub fn view(
+    project: Arc<ViewProject>,
+    lane: &str,
+    offset: f64,
+    length: f64,
+    color: u32,
+) -> impl IntoElement {
     let lane = lane.to_string();
     canvas(
         |_, _, _| {},
@@ -68,7 +80,7 @@ pub fn view(project: Arc<ViewProject>, lane: &str, length: f64, color: u32) -> i
             let width = f32::from(bounds.size.width);
             let height = f32::from(bounds.size.height);
             let count = (width.ceil() as usize).clamp(2, 1024);
-            let Some(values) = project.curve_samples(&lane, length, count) else {
+            let Some(values) = project.curve_samples(&lane, offset, length, count) else {
                 return;
             };
             let mut path = PathBuilder::stroke(px(1.5));
@@ -93,3 +105,7 @@ pub fn view(project: Arc<ViewProject>, lane: &str, length: f64, color: u32) -> i
     )
     .size_full()
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/automation/thumbnail.rs"]
+mod tests;

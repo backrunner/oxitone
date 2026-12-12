@@ -34,8 +34,16 @@ Sampler/Slicer seek now restarts the ADSR attack consistently; exact audio hashe
 after seek can change to match a fresh render.
 
 No caller-owned source files are rewritten by import or project restoration. Save
-is explicit. Unknown extension fields are currently dropped by schema parsing;
-round-tripping arbitrary third-party project metadata is not supported yet.
+is explicit. `oxitone.json` accepts an optional `oxitone` SemVer range constraint;
+`ProjectDocument.open`, `oxitone preview`, `oxitone build`, and `oxitone project check`
+verify CLI and project-local `oxitone`/`@oxitone/core` SDK compatibility before worker
+evaluation, while `oxitone project upgrade` explicitly aligns `package.json` and
+`oxitone.json` versions (refusing to touch projects with unrecovered `.oxitone-source-save`
+journals). Native `.node` addon loading (`getProtocolVersion` + `getEngineVersion`) and
+GPUI Preview `state` handshakes (`engineProtocolVersion`) also fail fast with
+`ProtocolVersionUnsupported` on component version drift. Unknown extension fields are
+currently dropped by schema parsing; round-tripping arbitrary third-party project
+metadata is not supported yet.
 
 The unified authoring facade is implemented in `packages/sdk`; the old low-level
 facade moved to package name `@oxitone/native` and remains re-exported from `oxitone`.

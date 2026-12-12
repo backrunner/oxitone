@@ -40,6 +40,7 @@ function isValueBoundary(node: ts.Expression): boolean {
   if (ts.isVariableDeclaration(parent) || ts.isPropertyAssignment(parent) || ts.isParameter(parent))
     return parent.initializer === node;
   if (ts.isExportAssignment(parent)) return !parent.isExportEquals && parent.expression === node;
+  if (ts.isExpressionStatement(parent)) return parent.expression === node && !ts.isStringLiteral(node);
   if (ts.isReturnStatement(parent)) return parent.expression === node;
   if (ts.isArrowFunction(parent)) return parent.body === node;
   if (ts.isCallExpression(parent) || ts.isNewExpression(parent))

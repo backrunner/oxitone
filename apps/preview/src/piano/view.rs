@@ -81,8 +81,9 @@ pub fn view(this: &mut Preview, width: f32, cx: &mut Context<Preview>) -> impl I
     }
     let global = project.beat(this.position_frame());
     let phase = (global >= start && global < end && clip.enabled != Some(false)).then(|| {
-        (project.global_to_local(&clip.track_id, global) - clip.start_beat.to_f64())
-            .rem_euclid(local_length)
+        (project.global_to_local(&clip.track_id, global) - clip.start_beat.to_f64()
+            + clip.source_offset_beats.map_or(0., |b| b.to_f64()))
+        .rem_euclid(local_length)
     });
     let [numerator, denominator] = project
         .plan

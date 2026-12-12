@@ -105,7 +105,15 @@ export const documentViewSchema = z.object({
   rackMaterialization: rackMaterializationReviewSchema.optional(),
   files: z.array(z.object({ path: z.string(), text: z.string() })).max(4096),
   conflicts: z
-    .array(z.object({ path: z.string(), baseline: z.string(), disk: z.string(), diskHash: z.string().length(64) }))
+    .array(
+      z.object({
+        path: z.string(),
+        baseline: z.string(),
+        disk: z.string(),
+        diskHash: z.string().length(64),
+        deleted: z.literal(true).optional(),
+      }),
+    )
     .max(4096),
   materialization: materializationReviewSchema.optional(),
   plugins: z.array(pluginCatalogEntrySchema).max(4096),

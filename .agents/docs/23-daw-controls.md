@@ -10,10 +10,15 @@
 边界的工程级回退操作：`pluginParameters`（原位修改参数/host mix/bypass 并保留 `instanceId` 与自动化绑定）、
 `patternNotes` / `patternLiteral`（按 builder 顺序编辑或拆散 leaf Pattern 及单 clip 脱离）与
 `automationRange`（按 builder 顺序对 lane 执行 `replaceRange`）。
-Document `project` operation 与回退写回均先校验 baseRevision，再按运行时求值顺序选择最外层捕获的
-最终 Project default export 或 return（避免错写进被调用的 helper 模块）。
+工程编辑、自动化录制和生成器写回共用最终 Project 表达式的选择规则。优先使用入口模块的
+default export 或最后一次捕获到的外层 return，包含表达式体箭头函数。对返回的对象字面量
+只改写能确定的 `project` 值，必要时展开简写属性，保留 `assetBaseDir` 等其他字段。
+直接导出的 `export const project` 或本地绑定的导出列表在模块初始化完成后追加调用，
+不能将轨道编辑提前到构造式。末尾已有返回该 Project 的语句时可在该语句上继续编辑。
 索引对应 builder 创建顺序，不对应 canonical snapshot 的 ID 排序；投影包含 channels 和
 mixerChannels 的顺序。GPUI 使用稳定执行引用查找当前索引，不将执行 ID 写入 TS。
+候选重求值后逐项核对 builder 顺序。新建实体按创建顺序配对，等价比较只转换有类型的身份与引用字段，
+不能改写恰好等于某个 ID 的名称、标签或插件自定义文本。
 
 ```ts
 export default project.configure({
@@ -78,7 +83,7 @@ Delete/Backspace 删除、M 启停。拖动按当前 viewport/lane bounds 查找
 右边缘调整 Pattern／Automation 时长。Pattern 已有 lastBeat 时更新结束位置，否则更新 duration。
 Sample 边缘使用独立 `fitSample` operation，沿用当前 tempoSync：off 是播放窗口，stretch／repitch
 按既有引擎规则适配 beat 时长；标签明确显示 AUDIO／STRETCH／REPITCH，不修改 sample 原文件。
-带局部 Track tempo 的移动、复制和长度调整暂时拒绝，避免把 project beat 当作 Track beat。
+Pattern 和 Sample 的落点及时长按目标 Track 的局部 tempo 换算。Automation 限定在跟随工程速度的 Track。
 相邻同片段的 resize/fit/enable 调用合并，无变化不落事务。全局显示留有尾部编排空间。
 
 P/B/E 对应绘制、连续刷子、选择工具；⌘ click 切换多选，E 或 ⌘ drag 框选，⌘A 全选。
@@ -91,8 +96,10 @@ P/B/E 对应绘制、连续刷子、选择工具；⌘ click 切换多选，E �
 通过 `paste` 操作生成新身份，即使原片段已剪切也可粘贴；资源不存在时拒绝。
 快捷键只作用于实际获得点击焦点的编辑区域，其他位置存在浮窗不阻挡编排操作。
 
-此处未提供左边缘源偏移、保持相位的 split 或跨 clip automation 绘制；
-它们不能通过复制后裁切冒充，仍依赖 musical origin／source window 的后续执行语义。
+`trimStart` 与 `split` 产生的源偏移在复制时保留。Pattern 音符与循环线、Automation 曲线和
+Sample 波形均投影当前源窗口，钢琴窗播放位置与定位使用相同的源起点。跨 clip automation 绘制仍未提供。
+波形缩略图按编译计划的循环起止与释放位置合并每列峰值，跨边界的列包含循环两侧。它是静态预览，
+不包含实时参数调制、效果器或时间拉伸后逐样本波形。
 
 ## Sample Browser
 

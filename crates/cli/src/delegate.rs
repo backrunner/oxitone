@@ -1,5 +1,5 @@
 //! Delegation bridge for TypeScript authoring & Source-DAW commands (`daw`, `preview`, `build`,
-//! `inspect`, `soundpacks`, and OXP scaffolding commands that depend on the JS Document Service).
+//! `inspect`, `soundpacks`, `upgrade`, `project`, and OXP scaffolding commands).
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
@@ -20,6 +20,34 @@ pub fn run_ts_cli(args: &[String]) -> Result<ExitCode, OxitoneError> {
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit());
 
+    if let Some(bundle_root) = detect_bundle_root(&entry) {
+        let arch = if cfg!(target_arch = "aarch64") {
+            "arm64"
+        } else {
+            "x64"
+        };
+        if std::env::var_os("OXITONE_NATIVE_PATH").is_none() {
+            let addon = bundle_root
+                .join("native")
+                .join(format!("oxitone-native.darwin-{arch}.node"));
+            if addon.is_file() {
+                cmd.env("OXITONE_NATIVE_PATH", addon);
+            }
+        }
+        if std::env::var_os("OXITONE_VST3_HOST_PATH").is_none() {
+            let vst3 = bundle_root.join("vst3").join("oxitone-vst3-host");
+            if vst3.is_file() {
+                cmd.env("OXITONE_VST3_HOST_PATH", vst3);
+            }
+        }
+        if std::env::var_os("OXITONE_PREVIEW_PATH").is_none() {
+            let preview = bundle_root.join("Oxitone Preview.app");
+            if preview.is_dir() {
+                cmd.env("OXITONE_PREVIEW_PATH", preview);
+            }
+        }
+    }
+
     let status = cmd.status().map_err(|err| {
         OxitoneError::with_path(
             codes::ASSET_UNAVAILABLE,
@@ -32,7 +60,17 @@ pub fn run_ts_cli(args: &[String]) -> Result<ExitCode, OxitoneError> {
     Ok(ExitCode::from(code))
 }
 
-fn locate_ts_cli_entry() -> Result<PathBuf, OxitoneError> {
+fn detect_bundle_root(ts_cli_entry: &Path) -> Option<PathBuf> {
+    // `<bundleRoot>/cli/dist/index.js` -> `<bundleRoot>`
+    let dist_dir = ts_cli_entry.parent()?;
+    let cli_dir = dist_dir.parent()?;
+    if cli_dir.file_name().and_then(|s| s.to_str()) == Some("cli") {
+        return cli_dir.parent().map(Path::to_path_buf);
+    }
+    None
+}
+
+pub fn locate_ts_cli_entry() -> Result<PathBuf, OxitoneError> {
     if let Ok(explicit) = std::env::var("OXITONE_TS_CLI") {
         let p = PathBuf::from(explicit);
         if p.is_file() {
@@ -42,7 +80,8 @@ fn locate_ts_cli_entry() -> Result<PathBuf, OxitoneError> {
 
     let mut search_roots = Vec::new();
     if let Ok(exe) = std::env::current_exe() {
-        for ancestor in exe.ancestors().skip(1).take(6) {
+        let resolved_exe = std::fs::canonicalize(&exe).unwrap_or(exe);
+        for ancestor in resolved_exe.ancestors().skip(1).take(6) {
             search_roots.push(ancestor.to_path_buf());
         }
     }
@@ -53,6 +92,7 @@ fn locate_ts_cli_entry() -> Result<PathBuf, OxitoneError> {
     }
 
     let rel_candidates = [
+        "cli/dist/index.js",
         "packages/cli/dist/index.js",
         "lib/node_modules/@oxitone/cli/dist/index.js",
         "libexec/oxitone/node_modules/@oxitone/cli/dist/index.js",
@@ -68,11 +108,11 @@ fn locate_ts_cli_entry() -> Result<PathBuf, OxitoneError> {
 
     Err(OxitoneError::new(
         codes::ASSET_UNAVAILABLE,
-        "unable to locate @oxitone/cli Document Service (packages/cli/dist/index.js); run `pnpm build` or set OXITONE_TS_CLI",
+        "unable to locate @oxitone/cli Document Service (cli/dist/index.js or packages/cli/dist/index.js); run `pnpm build` or set OXITONE_TS_CLI",
     ))
 }
 
-fn resolve_js_runtime() -> Result<(String, Vec<&'static str>), OxitoneError> {
+pub fn resolve_js_runtime() -> Result<(String, Vec<&'static str>), OxitoneError> {
     if let Ok(custom) = std::env::var("OXITONE_JS_RUNTIME") {
         if !custom.trim().is_empty() {
             return Ok((custom, Vec::new()));

@@ -8,6 +8,7 @@
 mod args;
 mod commands;
 mod delegate;
+mod update_notice;
 
 use std::process::ExitCode;
 
@@ -33,10 +34,12 @@ fn main() -> ExitCode {
     let raw_args: Vec<String> = std::env::args().skip(1).collect();
     match args::parse(&raw_args) {
         Ok(CliAction::PrintVersion) => {
+            update_notice::maybe_print_cached_notice();
             println!("oxitone {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
         Ok(CliAction::PrintHelp) => {
+            update_notice::maybe_print_cached_notice();
             println!("{}", args::help_text());
             ExitCode::SUCCESS
         }
@@ -56,10 +59,7 @@ fn main() -> ExitCode {
 
 fn dispatch(cmd: Command) -> Result<ExitCode, OxitoneError> {
     match cmd {
-        Command::Doctor => {
-            commands::doctor::run()?;
-            Ok(ExitCode::SUCCESS)
-        }
+        Command::Doctor { project } => commands::doctor::run(project.as_deref()),
         Command::Import(opts) => {
             commands::import_cmd::run(opts)?;
             Ok(ExitCode::SUCCESS)

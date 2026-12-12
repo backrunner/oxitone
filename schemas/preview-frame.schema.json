@@ -1020,6 +1020,10 @@
                             "type": "string",
                             "minLength": 64,
                             "maxLength": 64
+                          },
+                          "deleted": {
+                            "type": "boolean",
+                            "const": true
                           }
                         },
                         "required": [

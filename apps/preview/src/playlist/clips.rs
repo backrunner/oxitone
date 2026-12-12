@@ -172,6 +172,7 @@ pub fn view(
                 item = item.child(body.child(crate::automation::thumbnail::view(
                     project.clone(),
                     &clip.resource,
+                    clip.source_offset,
                     clip.length,
                     content,
                 )))

@@ -40,6 +40,60 @@ async function exists(path: string): Promise<boolean> {
   }
 }
 
+export function parseProjectManifestText(text: string, manifestPath: string): SourceProjectConfig {
+  if (Buffer.byteLength(text) > MAX_MANIFEST_BYTES)
+    throw new OxitoneError(ErrorCode.BudgetExceeded, "oxitone.json exceeds 1 MiB");
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch (cause) {
+    throw new OxitoneError(ErrorCode.InvalidProject, `invalid JSON in project manifest: ${manifestPath}`, {
+      cause,
+      details: { path: manifestPath },
+    });
+  }
+  if (
+    typeof raw === "object" &&
+    raw !== null &&
+    "formatVersion" in raw &&
+    (raw as { formatVersion?: unknown }).formatVersion !== SOURCE_PROJECT_FORMAT_VERSION
+  ) {
+    throw new OxitoneError(
+      ErrorCode.ProtocolVersionUnsupported,
+      `unsupported oxitone.json formatVersion: ${String((raw as { formatVersion?: unknown }).formatVersion)}`,
+      { details: { path: manifestPath } },
+    );
+  }
+  const parsed = sourceProjectConfigSchema.safeParse(raw);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    throw new OxitoneError(
+      ErrorCode.InvalidProject,
+      `invalid oxitone.json${issue ? ` at ${issue.path.join(".") || "root"}: ${issue.message}` : ""}`,
+      { details: { path: manifestPath } },
+    );
+  }
+  return parsed.data;
+}
+
+function layout(config: SourceProjectConfig, root: string): string {
+  const entry = resolve(root, config.entry);
+  const paths = (items: string[]) => [...new Set(items.map((item) => resolve(root, item)))].sort();
+  return JSON.stringify([entry, paths(config.sourceRoots ?? [dirname(entry)]), paths(config.exclude ?? [])]);
+}
+
+/** A running document cannot silently evaluate one entry while saving a different entry or ownership boundary. */
+export function checkManifestLayout(files: ReadonlyMap<string, string>, root: string, original: SourceProjectConfig) {
+  const path = join(root, SOURCE_PROJECT_MANIFEST);
+  const text = files.get(path);
+  if (text === undefined || layout(parseProjectManifestText(text, path), root) !== layout(original, root))
+    throw new OxitoneError(
+      ErrorCode.EditScopeConflict,
+      "Project entry, sourceRoots or exclude changed. Reopen the project to change its source layout.",
+      { details: { path } },
+    );
+}
+
 async function loadManifest(manifestPath: string): Promise<ResolvedSourceProject> {
   const resolved = resolve(manifestPath);
   const info = await lstat(resolved).catch((cause) => {
@@ -57,37 +111,7 @@ async function loadManifest(manifestPath: string): Promise<ResolvedSourceProject
       },
     );
   }
-  let raw: unknown;
-  try {
-    raw = JSON.parse(await readFile(resolved, "utf8"));
-  } catch (cause) {
-    throw new OxitoneError(ErrorCode.InvalidProject, `invalid JSON in project manifest: ${resolved}`, {
-      cause,
-      details: { path: resolved },
-    });
-  }
-  if (
-    typeof raw === "object" &&
-    raw !== null &&
-    "formatVersion" in raw &&
-    (raw as { formatVersion?: unknown }).formatVersion !== SOURCE_PROJECT_FORMAT_VERSION
-  ) {
-    throw new OxitoneError(
-      ErrorCode.ProtocolVersionUnsupported,
-      `unsupported oxitone.json formatVersion: ${String((raw as { formatVersion?: unknown }).formatVersion)}`,
-      { details: { path: resolved } },
-    );
-  }
-  const parsed = sourceProjectConfigSchema.safeParse(raw);
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    throw new OxitoneError(
-      ErrorCode.InvalidProject,
-      `invalid oxitone.json${issue ? ` at ${issue.path.join(".") || "root"}: ${issue.message}` : ""}`,
-      { details: { path: resolved } },
-    );
-  }
-  const config = parsed.data;
+  const config = parseProjectManifestText(await readFile(resolved, "utf8"), resolved);
   const projectRoot = dirname(resolved);
   const realRoot = await realpath(projectRoot);
   const entry = resolve(projectRoot, config.entry);

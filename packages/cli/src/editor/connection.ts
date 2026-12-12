@@ -23,6 +23,7 @@ export class EditorConnection {
   private attempt = 0;
   private currentView: DocumentView | undefined;
   private currentState: EditorConnectionState = "connecting";
+  private protocolError: OxitoneError | undefined;
   private readonly clientId = randomUUID();
   private sequence = 0;
   constructor(
@@ -37,6 +38,9 @@ export class EditorConnection {
   get view(): DocumentView | undefined {
     return this.currentView;
   }
+  get error(): OxitoneError | undefined {
+    return this.protocolError;
+  }
   private open(): void {
     if (this.closed) return;
     this.currentState = "connecting";
@@ -46,6 +50,22 @@ export class EditorConnection {
     socket.on("data", (chunk: Buffer) => {
       try {
         for (const raw of decoder.push(chunk)) {
+          if (
+            typeof raw === "object" &&
+            raw !== null &&
+            "documentProtocolVersion" in raw &&
+            (raw as { documentProtocolVersion?: unknown }).documentProtocolVersion !== "2.0"
+          ) {
+            const found = String((raw as { documentProtocolVersion?: unknown }).documentProtocolVersion);
+            this.protocolError = new OxitoneError(
+              ErrorCode.ProtocolVersionUnsupported,
+              `incompatible editor/DAW documentProtocolVersion ${found} (expected 2.0); align VS Code extension and Oxitone CLI versions`,
+              { details: { found, supported: "2.0", action: "upgrade-oxitone" } },
+            );
+            this.closed = true;
+            socket.destroy(this.protocolError);
+            return;
+          }
           const message = documentMessageSchema.parse(raw);
           if (message.type === "event") {
             if (

@@ -7,12 +7,15 @@ use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 
 use oxitone_core::wire::{decode_project_snapshot, ProjectSnapshot};
-use oxitone_core::{check_protocol_version, codes, OxitoneError};
+use oxitone_core::{
+    check_project_format_version, check_protocol_version, codes, OxitoneError,
+    PROJECT_FORMAT_VERSION as CORE_PROJECT_FORMAT_VERSION,
+};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 /// Current portable project manifest format version.
-pub const PROJECT_FORMAT_VERSION: &str = "1.0";
+pub const PROJECT_FORMAT_VERSION: &str = CORE_PROJECT_FORMAT_VERSION;
 const MANIFEST_FILENAME: &str = "oxitone.project.json";
 
 /// Verified project snapshot paired with its asset resolution directory.
@@ -42,12 +45,16 @@ impl LoadedProject {
                 "unsupported project formatVersion",
             )
         })?;
-        if obj.get("formatVersion").and_then(Value::as_str) != Some(PROJECT_FORMAT_VERSION) {
-            return Err(OxitoneError::new(
-                codes::PROTOCOL_VERSION_UNSUPPORTED,
-                "unsupported project formatVersion",
-            ));
-        }
+        let format_version = obj
+            .get("formatVersion")
+            .and_then(Value::as_str)
+            .ok_or_else(|| {
+                OxitoneError::new(
+                    codes::PROTOCOL_VERSION_UNSUPPORTED,
+                    "unsupported project formatVersion",
+                )
+            })?;
+        check_project_format_version(format_version)?;
         let protocol_version = obj
             .get("protocolVersion")
             .and_then(Value::as_str)

@@ -82,6 +82,7 @@ export async function buildOxpPlugins(opts = {}) {
   const sourceMtimeMs = await newestMtimeMs([
     "include/oxitone_plugin.h",
     "crates/core/src",
+    "crates/dsp/src",
     "crates/plugin/src",
     "crates/graph/src",
     "crates/samples/src",

@@ -6,6 +6,47 @@ use std::sync::Arc;
 
 const MAX_WAVEFORM_BINS: usize = 1024;
 
+/// Loop bounds and release point in prepared sample frames, before wrapping.
+#[derive(Clone, Copy)]
+struct WaveformLoop {
+    start: usize,
+    end: usize,
+    until: usize,
+}
+
+impl WaveformLoop {
+    fn wrap(self, frame: usize) -> usize {
+        if frame < self.end {
+            frame
+        } else {
+            self.start + (frame - self.start) % (self.end - self.start)
+        }
+    }
+
+    /// A column can straddle the wrap and the release. Visit a complete loop at most once.
+    fn spans(self, from: usize, to: usize, mut visit: impl FnMut(usize, usize)) {
+        if from < self.until {
+            let first = self.wrap(from);
+            let length = to.min(self.until) - from;
+            let head = length.min(self.end - first);
+            visit(first, first + head);
+            if length > head {
+                visit(
+                    self.start,
+                    self.start + (length - head).min(self.end - self.start),
+                );
+            }
+        }
+        if to > self.until {
+            let after = self.wrap(self.until);
+            visit(
+                after.saturating_add(from.saturating_sub(self.until)),
+                after.saturating_add(to - self.until),
+            );
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct SampleWaveform {
     pub sample_rate: u32,
@@ -53,12 +94,12 @@ impl SampleWaveform {
     }
 
     /// Extract `(min, max)` normalized column peaks for a clip window in source seconds.
-    pub fn peaks_for_window(
+    fn peaks_for_window(
         &self,
         offset_seconds: f64,
         span_seconds: f64,
         gain_linear: f32,
-        looping: bool,
+        region: Option<WaveformLoop>,
         cols: usize,
     ) -> Vec<(f32, f32)> {
         if self.peaks.is_empty() || self.frames == 0 || cols == 0 {
@@ -72,29 +113,30 @@ impl SampleWaveform {
             self.frames.saturating_sub(start_frame).max(1)
         };
         let n_bins = self.peaks.len();
+        let frame_at = |col: usize| {
+            start_frame
+                .saturating_add((col as u128 * window_frames as u128 / cols as u128) as usize)
+        };
         (0..cols)
             .map(|c| {
-                let raw0 = start_frame + c * window_frames / cols;
-                let raw1 = (start_frame + (c + 1) * window_frames / cols).max(raw0 + 1);
-                let (f0, f1) = if looping {
-                    let s = raw0 % self.frames;
-                    let len = (raw1 - raw0).min(self.frames - s).max(1);
-                    (s, s + len)
-                } else {
-                    if raw0 >= self.frames {
-                        return (0.0, 0.0);
-                    }
-                    (raw0, raw1.min(self.frames))
-                };
-                let b0 = (f0 * n_bins / self.frames).min(n_bins - 1);
-                let b1 = ((f1 * n_bins).div_ceil(self.frames))
-                    .max(b0 + 1)
-                    .min(n_bins);
+                let raw0 = frame_at(c);
+                let raw1 = frame_at(c + 1).max(raw0.saturating_add(1));
                 let mut lo = 0.0_f32;
                 let mut hi = 0.0_f32;
-                for &(p_lo, p_hi) in &self.peaks[b0..b1] {
-                    lo = lo.min(p_lo);
-                    hi = hi.max(p_hi);
+                let mut visit = |from: usize, to: usize| {
+                    if from >= self.frames || from >= to {
+                        return;
+                    }
+                    let b0 = from * n_bins / self.frames;
+                    let b1 = (to.min(self.frames) * n_bins).div_ceil(self.frames);
+                    for &(p_lo, p_hi) in &self.peaks[b0..b1] {
+                        lo = lo.min(p_lo);
+                        hi = hi.max(p_hi);
+                    }
+                };
+                match region {
+                    Some(region) => region.spans(raw0, raw1, visit),
+                    None => visit(raw0, raw1),
                 }
                 (
                     (lo * gain_linear).clamp(-1.0, 1.0),
@@ -127,27 +169,50 @@ pub fn view(project: Arc<ViewProject>, clip: Clip, color: u32) -> impl IntoEleme
                 .and_then(|c| c.gain)
                 .map_or(1.0_f32, |g| (g as f32).clamp(0.0, 2.0));
             let rate = spec.and_then(|c| c.rate).unwrap_or(1.0).max(0.05);
-            let looping = spec.is_some_and(|c| c.loop_spec.is_some());
-            let span_sec = if matches!(
+            let seconds = waveform.frames as f64 / f64::from(waveform.sample_rate.max(1));
+            let sample_window = project.plan.samples.get(source_id);
+            let synced = matches!(
                 spec.and_then(|c| c.tempo_sync),
                 Some(
                     oxitone_core::wire::TempoSync::Stretch | oxitone_core::wire::TempoSync::Repitch
                 )
-            ) {
-                waveform.frames as f64 / f64::from(waveform.sample_rate.max(1))
-            } else {
-                let wall_sec = project
-                    .plan
-                    .samples
-                    .iter()
-                    .find(|(id, _, _)| id == source_id)
-                    .map_or(0.0, |(_, a, b)| {
-                        b.saturating_sub(*a) as f64 / f64::from(project.snapshot.sample_rate.max(1))
-                    });
-                wall_sec * rate
+            );
+            let (offset_sec, span_sec) = match sample_window {
+                None => (0., seconds),
+                Some(window) if synced => {
+                    let per_beat = seconds * rate / window.unit_beats.max(1e-9);
+                    (
+                        clip.source_offset * per_beat,
+                        window.duration_beats * per_beat,
+                    )
+                }
+                Some(window) => {
+                    let per_frame = rate / f64::from(project.snapshot.sample_rate.max(1));
+                    (
+                        window.offset_frames as f64 * per_frame,
+                        window.end.saturating_sub(window.start) as f64 * per_frame,
+                    )
+                }
             };
+            let region = sample_window.and_then(|window| {
+                let region = window.loop_region?;
+                let elapsed = if synced {
+                    let local = |frame| project.global_to_local(&clip.track, project.beat(frame));
+                    (local(region.until_frame) - local(window.start)).max(0.) * seconds * rate
+                        / window.unit_beats.max(1e-9)
+                } else {
+                    region.until_frame.saturating_sub(window.start) as f64 * rate
+                        / f64::from(project.snapshot.sample_rate.max(1))
+                };
+                Some(WaveformLoop {
+                    start: region.start_frame as usize,
+                    end: region.end_frame as usize,
+                    until: ((offset_sec + elapsed) * f64::from(waveform.sample_rate)).round()
+                        as usize,
+                })
+            });
             let cols = (width as usize).clamp(4, 512);
-            let peaks = waveform.peaks_for_window(0.0, span_sec, gain_lin, looping, cols);
+            let peaks = waveform.peaks_for_window(offset_sec, span_sec, gain_lin, region, cols);
             if peaks.is_empty() {
                 return;
             }

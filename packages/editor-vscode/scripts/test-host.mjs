@@ -18,7 +18,7 @@ try {
     platform: "node",
     format: "cjs",
     target: "node20",
-    external: ["vscode", "@oxitone/cli/editor"],
+    external: ["vscode"],
   });
   await runTests({
     version: "1.96.4",

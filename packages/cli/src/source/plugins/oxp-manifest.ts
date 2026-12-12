@@ -11,16 +11,14 @@ import {
 import {
   ErrorCode,
   OxitoneError,
-  SOURCE_PROJECT_FORMAT_VERSION,
   pluginUiManifestSchema,
-  sourceProjectConfigSchema,
   type EngineOptions,
   type PluginUiManifest,
   type RegisterOxpOptions,
   type SourceProjectConfig,
 } from "@oxitone/protocol";
 import { captureSourceReads, type SourceRead } from "../files/read-set.js";
-import { SOURCE_PROJECT_MANIFEST } from "../files/project-config.js";
+import { parseProjectManifestText, SOURCE_PROJECT_MANIFEST } from "../files/project-config.js";
 
 export function canonicalPathSync(path: string): string {
   try {
@@ -36,40 +34,6 @@ export async function canonicalPath(path: string): Promise<string> {
   } catch {
     return resolve(path);
   }
-}
-
-function parseProjectManifestText(text: string, manifestPath: string): SourceProjectConfig {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text);
-  } catch (cause) {
-    throw new OxitoneError(ErrorCode.InvalidProject, `invalid JSON in project manifest: ${manifestPath}`, {
-      cause,
-      details: { path: manifestPath },
-    });
-  }
-  if (
-    typeof raw === "object" &&
-    raw !== null &&
-    "formatVersion" in raw &&
-    (raw as { formatVersion?: unknown }).formatVersion !== SOURCE_PROJECT_FORMAT_VERSION
-  ) {
-    throw new OxitoneError(
-      ErrorCode.ProtocolVersionUnsupported,
-      `unsupported oxitone.json formatVersion: ${String((raw as { formatVersion?: unknown }).formatVersion)}`,
-      { details: { path: manifestPath } },
-    );
-  }
-  const parsed = sourceProjectConfigSchema.safeParse(raw);
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    throw new OxitoneError(
-      ErrorCode.InvalidProject,
-      `invalid oxitone.json${issue ? ` at ${issue.path.join(".") || "root"}: ${issue.message}` : ""}`,
-      { details: { path: manifestPath } },
-    );
-  }
-  return parsed.data;
 }
 
 export async function readManifestConfig(

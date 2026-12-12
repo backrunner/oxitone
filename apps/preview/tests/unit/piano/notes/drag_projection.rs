@@ -16,6 +16,7 @@ fn clip() -> Clip {
         resource: "pattern".into(),
         track: "a".into(),
         start: 0.,
+        source_offset: 1.25,
         length: 4.,
         enabled: true,
     }
@@ -49,6 +50,7 @@ fn placement_move_copy_resize_and_resource_insertion_keep_actual_content() {
     assert_eq!(copied[1].track, "b");
     assert_ne!(copied[0].id, copied[1].id);
     assert_eq!(copied[0].resource, copied[1].resource);
+    assert_eq!(copied[1].source_offset, 1.25);
     d.mode = DragMode::Resize;
     d.length = 2.;
     assert_eq!(project(vec![clip()], Some(&d))[0].length, 2.);
@@ -163,7 +165,17 @@ fn sample_off_drag_projects_beat_width_under_tempo_changes() {
         enabled: None,
     });
     // 24,000 frames @ 48 kHz = 0.5 s = 1 beat at 120 BPM, 2 beats at 240 BPM.
-    pv.plan.samples.push(("scl_off".into(), 0, 24_000));
+    pv.plan.samples.insert(
+        "scl_off".into(),
+        crate::engine::model::ViewSample {
+            start: 0,
+            end: 24_000,
+            offset_frames: 0,
+            loop_region: None,
+            unit_beats: 1.,
+            duration_beats: 1.,
+        },
+    );
 
     let at_zero = sample_beat_length_at(pv, "scl_off", "trk_a", 0.0, 99.0);
     let at_four = sample_beat_length_at(pv, "scl_off", "trk_a", 4.0, 99.0);
@@ -176,6 +188,7 @@ fn sample_off_drag_projects_beat_width_under_tempo_changes() {
         resource: "smp_one".into(),
         track: "trk_a".into(),
         start: 0.0,
+        source_offset: 0.,
         length: 1.0,
         enabled: true,
     };

@@ -81,6 +81,8 @@ pub struct SourceConflict {
     pub path: String,
     pub disk: String,
     pub disk_hash: String,
+    #[serde(default)]
+    pub deleted: bool,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]

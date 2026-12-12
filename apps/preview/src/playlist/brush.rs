@@ -67,6 +67,7 @@ impl Preview {
                 resource: pattern.id.clone(),
                 track: String::new(),
                 start: 0.,
+                source_offset: 0.,
                 length: pattern.length_beats.to_f64(),
                 enabled: true,
             })

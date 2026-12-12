@@ -25,6 +25,20 @@ fn repeats_follow_the_pattern_length_and_stop_at_the_clip_end() {
 }
 
 #[test]
+fn trimmed_window_keeps_the_original_repeat_phase() {
+    let preview = PatternPreview::build(2., [(60, 0., 0.5)].into_iter());
+    let place = Placement {
+        x: |beat: f64| (beat * 10.) as f32,
+        local: (-1., 2.),
+        window: (0., 2.),
+        scale: 10.,
+    };
+    let mut bars = Vec::new();
+    spans(&preview, &preview.rows[0], &place, |a, b| bars.push((a, b)));
+    assert_eq!(bars, vec![(10., 14.5)]);
+}
+
+#[test]
 fn loop_marks_sit_on_visible_repeat_boundaries_when_repeats_are_wide() {
     let marks = |scale: f64, window: (f64, f64)| {
         let place = Placement {

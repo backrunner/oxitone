@@ -67,6 +67,7 @@ function applyArrangement(project: Project, edit: ArrangementSingleEdit): void {
         clip.durationBeats = edit.durationBeats;
       } else if (edit.action === "duplicate") {
         const copy = project.createAutomationClip(lane, track!, edit.startBeat, clip.durationBeats);
+        if (clip.sourceOffsetBeats) copy.sourceOffsetBeats = clip.sourceOffsetBeats;
         if (clip.toSpec().enabled !== undefined) copy.enabled = clip.enabled;
       } else {
         clip.relocate(track!, edit.startBeat);

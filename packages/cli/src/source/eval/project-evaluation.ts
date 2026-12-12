@@ -30,9 +30,12 @@ import {
   mergeOxpPlugins,
   mergePluginUis,
   oxpReadEvidencePaths,
+  readManifestConfig,
   resolveManifestOxpPlugins,
 } from "../plugins/oxp-discovery.js";
+import { assertSourceProjectCompatibility } from "../files/project-compatibility.js";
 import { sourceSpan } from "./source-timing.js";
+import { projectBoundaries } from "../editing/project-site.js";
 
 export interface EvaluatedSite extends SourceSite {
   patternId: string;
@@ -78,6 +81,9 @@ export async function evaluateSourceProject(
   removed: readonly string[] = [],
   assetBaseDir?: string,
 ): Promise<ProjectEvaluation> {
+  const projectRoot = assetBaseDir ?? dirname(entry);
+  const { config: manifestConfig } = await readManifestConfig(projectRoot, files);
+  assertSourceProjectCompatibility(projectRoot, manifestConfig);
   const key = `__oxitone_project_${randomUUID().replaceAll("-", "")}`;
   const reads = new Map<string, SourceRead>();
   for (const read of [...(await captureResolutionReads([entry])), ...(await captureSourceReads(readPaths))])
@@ -107,6 +113,8 @@ export async function evaluateSourceProject(
       placements: { handle: string; clipId: string }[];
       arrangementOrder: ProjectEvaluation["arrangementOrder"];
       projectCaptures: string[];
+      resultCaptures: string[];
+      projectExport?: string;
       automationSites: { handle: string; lanes: string[]; source: AutomationSourceSpec }[];
       laneCaptures: { handle: string; laneId: string }[];
       configurationSites: Pick<ConfigurationSite, "handle" | "kind" | "config" | "usages">[];
@@ -117,7 +125,6 @@ export async function evaluateSourceProject(
       allowPlugins?: EngineOptions["allowPlugins"];
       loadBuiltins?: boolean;
     };
-    const projectRoot = assetBaseDir ?? dirname(entry);
     const manifestOxp = await resolveManifestOxpPlugins(projectRoot, files);
     const codeOxp = value.oxpPlugins ?? [];
     const oxpPlugins = mergeOxpPlugins(manifestOxp.oxpPlugins, codeOxp);
@@ -270,9 +277,14 @@ export async function evaluateSourceProject(
       effectOwnerSites,
       reads: [...reads.values()],
       arrangementOrder: value.arrangementOrder,
-      projectSites: value.projectCaptures
-        .map((handle) => sites.find((site) => site.handle === handle))
-        .filter((site): site is SourceSite => site !== undefined),
+      projectSites: projectBoundaries(
+        entry,
+        files,
+        sites,
+        value.projectCaptures,
+        value.resultCaptures,
+        value.projectExport,
+      ),
     };
   } finally {
     await rm(directory, { recursive: true, force: true });

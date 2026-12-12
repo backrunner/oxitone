@@ -20,6 +20,12 @@ fn pointer_coordinates_respect_scroll_tempo_repeats_and_clip_truncation() {
         timeline_input::piano_beat(project, "pcl_keys", 1.25, 0),
         Some(13.)
     );
+    project.snapshot.pattern_clips[0].source_offset_beats = Some(Beat::new(1, 1).unwrap());
+    assert_eq!(
+        timeline_input::piano_beat(project, "pcl_keys", 1.25, 0),
+        Some(9.)
+    );
+    project.snapshot.pattern_clips[0].source_offset_beats = None;
     project.snapshot.pattern_clips[0].last_beat = Some(Beat::new(13, 2).unwrap());
     assert_eq!(
         timeline_input::piano_beat(project, "pcl_keys", 3., 0),

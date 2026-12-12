@@ -103,6 +103,7 @@ fn benchmark_editing_gestures() {
                 resource: "pattern".into(),
                 track: format!("track-{}", i % 32),
                 start: i as f64,
+                source_offset: 0.,
                 length: 4.,
                 enabled: true,
             })

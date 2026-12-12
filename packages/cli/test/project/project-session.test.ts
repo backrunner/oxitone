@@ -33,6 +33,114 @@ async function open(entry: string) {
   return document;
 }
 
+it.each(["keep-draft", "use-disk"] as const)(
+  "resolves a deleted module as absence, including concurrent clean changes (%s)",
+  async (choice) => {
+    const { root, entry } = await fixture();
+    const path = join(root, "other.ts");
+    await writeFile(path, "export const x = 0;");
+    const document = await open(entry);
+    const draft = "export const x = 1;";
+    await document.changeCode(0, path, draft);
+    await rm(path);
+    await writeFile(entry, source.replace("chord(60", "chord(72"));
+    const conflict = (await document.synchronizeDisk()).conflicts[0]!;
+    expect(conflict.deleted).toBe(true);
+    await expect(
+      document.resolveDiskConflict(document.view.revision, path, conflict.diskHash, "merge"),
+    ).rejects.toMatchObject({ code: "EditScopeConflict" });
+    await writeFile(path, "");
+    await expect(
+      document.resolveDiskConflict(document.view.revision, path, conflict.diskHash, choice),
+    ).rejects.toMatchObject({ code: "SourceChanged" });
+    await rm(path);
+    await symlink(join(root, "missing.ts"), path);
+    await expect(
+      document.resolveDiskConflict(document.view.revision, path, conflict.diskHash, choice),
+    ).rejects.toMatchObject({ code: "SourceChanged" });
+    await rm(path);
+    const resolved = await document.resolveDiskConflict(document.view.revision, path, conflict.diskHash, choice);
+    expect(resolved.status, resolved.diagnostic?.message).toBe("ready");
+    expect(document.frame!.snapshot.patterns[0]!.notes[0]!.pitch).toBe(72);
+    expect(resolved.files.find((file) => file.path === path)?.text).toBe(choice === "keep-draft" ? draft : undefined);
+    if (choice === "use-disk") await document.createFile(resolved.revision, path, draft);
+    await document.save(document.view.revision);
+    expect(await readFile(path, "utf8")).toBe(draft);
+  },
+);
+
+it("reaccepts a clean module recreated at the same path after external deletion", async () => {
+  const { root, entry } = await fixture();
+  const path = join(root, "part.ts");
+  await writeFile(path, "export const x = 1;");
+  const doc = await open(entry);
+  await rm(path);
+  expect((await doc.synchronizeDisk()).files.some((file) => file.path === path)).toBe(false);
+  expect(doc.dependencyPaths).toContain(path);
+  const replacement = "export const x = 2;";
+  await writeFile(path, replacement);
+  expect((await doc.synchronizeDisk()).files.find((file) => file.path === path)?.text).toBe(replacement);
+  expect(doc.view.modified).toBe(false);
+});
+
+it("writes back to the outer entry factory even when a helper exports the same project", async () => {
+  const { root, entry } = await fixture("import p from './base.js'; export default () => p;");
+  const base = join(root, "base.ts");
+  await writeFile(base, source);
+  const doc = await open(entry);
+  await doc.configure(0, { kind: "tempo", bpm: 146 });
+  expect(doc.view.files.find((f) => f.path === entry)!.text).toContain(".configure(");
+  await doc.save(1);
+  expect(await readFile(base, "utf8")).toBe(source);
+  expect((await open(entry)).frame!.snapshot.tempoMap[0]!.bpm).toBe(146);
+});
+
+it("supports concise factory returns without executing the expression twice", async () => {
+  const { entry } = await fixture(
+    "import { Project } from '@oxitone/core'; export const createProject = () => new Project();",
+  );
+  const doc = await open(entry);
+  await doc.configure(0, { kind: "tempo", bpm: 146 });
+  expect(doc.frame!.snapshot.tempoMap[0]!.bpm).toBe(146);
+});
+
+it.each(["export const project = new Project();", "const project = new Project(); export { project as default };"])(
+  "applies controls after initialization for live module exports (%s)",
+  async (declaration) => {
+    const { entry } = await fixture(`import { Project } from '@oxitone/core';
+${declaration}
+project.addTrack("Lead")
+// keep the arrangement`);
+    const doc = await open(entry);
+    for (const mute of [true, false, true]) {
+      await doc.configure(doc.view.revision, { kind: "track", index: 0, mute });
+    }
+    await doc.save(doc.view.revision);
+    const text = await readFile(entry, "utf8");
+    expect(text).toContain(declaration);
+    expect(text).toContain("// keep the arrangement");
+    expect(text.match(/\.configure\(/g)).toHaveLength(1);
+    expect((await open(entry)).frame!.snapshot.tracks[0]!.mute).toBe(true);
+  },
+);
+
+it.each(["project", "project: project"])(
+  "writes just the Project in a wrapped factory result (%s)",
+  async (property) => {
+    const { entry } = await fixture(`import { Project } from '@oxitone/core';
+    const project = new Project();
+    export default () => ({ ${property}, assetBaseDir: import.meta.dirname });`);
+    const doc = await open(entry);
+    await doc.configure(0, { kind: "tempo", bpm: 140 });
+    await doc.configure(1, { kind: "tempo", bpm: 150 });
+    await doc.save(2);
+    const text = await readFile(entry, "utf8");
+    expect(text).toContain("assetBaseDir: import.meta.dirname");
+    expect(text.match(/\.configure\(/g)).toHaveLength(1);
+    expect((await open(entry)).frame!.snapshot.tempoMap[0]!.bpm).toBe(150);
+  },
+);
+
 it("captures async local factories with their original this, module URL, exports and call count", async () => {
   const text =
     "import { Project } from '@oxitone/core'; import { make } from './phrase.js'; export default async function () { await Promise.resolve(); const project = new Project(); project.addTrack('Lead').pattern(make()).at({ bar: 1 }); return project; }";

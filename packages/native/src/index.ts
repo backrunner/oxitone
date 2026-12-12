@@ -352,3 +352,5 @@ export function getDiagnostics(engine: EngineHandle): EngineDiagnostics {
   const diagnostics = call((binding) => binding.getDiagnostics(engine.id));
   return engineDiagnosticsSchema.parse(JSON.parse(diagnostics));
 }
+
+export { getNativeAddonInfo, verifyAddonCompatibility, type NativeAddonInfo } from "./load.js";

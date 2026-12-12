@@ -1,8 +1,15 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ErrorCode, OxitoneError } from "@oxitone/protocol";
+import {
+  checkToolchainCompatibility,
+  ErrorCode,
+  OxitoneError,
+  PROTOCOL_MAJOR,
+  PROTOCOL_MINOR,
+  PROTOCOL_VERSION,
+} from "@oxitone/protocol";
 import type * as generated from "@oxitone/native-generated";
 
 export interface NativeBinding {
@@ -28,6 +35,7 @@ export interface NativeBinding {
   getDiagnostics: typeof generated.getDiagnostics;
   getOutputLatency: typeof generated.getOutputLatency;
   getProtocolVersion: typeof generated.getProtocolVersion;
+  getEngineVersion?: () => string;
   listOutputDevices: typeof generated.listOutputDevices;
   renderWav: typeof generated.renderWav;
   inspectAudio: typeof generated.inspectAudio;
@@ -35,9 +43,19 @@ export interface NativeBinding {
   setParameter: typeof generated.setParameter;
 }
 
+export interface NativeAddonInfo {
+  readonly path: string;
+  readonly protocolVersion: string;
+  readonly engineVersion?: string;
+}
+
 const require = createRequire(import.meta.url);
 const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
+const nativePackageVersion =
+  (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version?: string }).version ??
+  "0.0.0";
 const binaryStem = `oxitone-native.${process.platform}-${process.arch}`;
+let loadedAddonInfo: NativeAddonInfo | undefined;
 
 function siblingBinary(resolveTarget: string): string | undefined {
   try {
@@ -77,6 +95,62 @@ function loadAddon(path: string): NativeBinding {
   return addon.exports as unknown as NativeBinding;
 }
 
+export function verifyAddonCompatibility(
+  binding: Pick<NativeBinding, "getProtocolVersion" | "getEngineVersion">,
+  addonPath: string,
+  jsVersion = nativePackageVersion,
+): NativeAddonInfo {
+  if (typeof binding.getProtocolVersion !== "function") {
+    throw new OxitoneError(
+      ErrorCode.ProtocolVersionUnsupported,
+      `native addon at ${addonPath} does not export getProtocolVersion`,
+      { details: { path: addonPath, expectedProtocolVersion: PROTOCOL_VERSION, action: "upgrade-oxitone" } },
+    );
+  }
+  const addonProtocol = binding.getProtocolVersion();
+  const match = /^(\d+)\.(\d+)$/.exec(addonProtocol);
+  const major = match ? Number(match[1]) : Number.NaN;
+  const minor = match ? Number(match[2]) : Number.NaN;
+  if (!match || major !== PROTOCOL_MAJOR || minor !== PROTOCOL_MINOR) {
+    throw new OxitoneError(
+      ErrorCode.ProtocolVersionUnsupported,
+      `native addon at ${addonPath} speaks protocol ${addonProtocol}, expected ${PROTOCOL_VERSION}; align @oxitone/native and native binary versions`,
+      {
+        details: {
+          path: addonPath,
+          found: addonProtocol,
+          supported: PROTOCOL_VERSION,
+          action: "upgrade-oxitone",
+        },
+      },
+    );
+  }
+  const engineVersion = typeof binding.getEngineVersion === "function" ? binding.getEngineVersion() : undefined;
+  if (engineVersion !== undefined) {
+    const forward = checkToolchainCompatibility(jsVersion, engineVersion);
+    const reverse = checkToolchainCompatibility(engineVersion, jsVersion);
+    if (!forward.compatible || !reverse.compatible) {
+      throw new OxitoneError(
+        ErrorCode.ProtocolVersionUnsupported,
+        `native addon version ${engineVersion} at ${addonPath} does not match @oxitone/native ${jsVersion}; reinstall or run \`oxitone upgrade\``,
+        {
+          details: {
+            path: addonPath,
+            addonVersion: engineVersion,
+            jsVersion,
+            action: "upgrade-oxitone",
+          },
+        },
+      );
+    }
+  }
+  return {
+    path: addonPath,
+    protocolVersion: addonProtocol,
+    ...(engineVersion ? { engineVersion } : {}),
+  };
+}
+
 function nativePathOverride(): string | undefined {
   if (process.versions.deno) {
     const { Deno } = globalThis as unknown as {
@@ -89,9 +163,11 @@ function nativePathOverride(): string | undefined {
 }
 
 export function loadNativeBinding(): NativeBinding {
-  const candidates = [nativePathOverride(), nativeGeneratedBinary(), platformPackageBinary(), ...devBuildBinaries()];
+  const explicitOverride = nativePathOverride();
+  const candidates = [explicitOverride, nativeGeneratedBinary(), platformPackageBinary(), ...devBuildBinaries()];
   const attempted: string[] = [];
   let loadFailure: Error | undefined;
+  let versionFailure: OxitoneError | undefined;
   for (const candidate of candidates) {
     if (candidate === undefined) {
       continue;
@@ -101,11 +177,19 @@ export function loadNativeBinding(): NativeBinding {
       continue;
     }
     try {
-      return loadAddon(candidate);
+      const binding = loadAddon(candidate);
+      loadedAddonInfo = verifyAddonCompatibility(binding, candidate);
+      return binding;
     } catch (cause) {
-      if (cause instanceof Error) loadFailure ??= cause;
+      if (OxitoneError.isOxitoneError(cause)) {
+        if (candidate === explicitOverride) throw cause;
+        versionFailure ??= cause;
+      } else if (cause instanceof Error) {
+        loadFailure ??= cause;
+      }
     }
   }
+  if (versionFailure) throw versionFailure;
   throw new OxitoneError(
     ErrorCode.AssetUnavailable,
     loadFailure
@@ -113,4 +197,9 @@ export function loadNativeBinding(): NativeBinding {
       : `oxitone native binding not found; run \`pnpm build:native\` first (searched: ${attempted.join(", ") || "<none>"})`,
     { cause: loadFailure },
   );
+}
+
+export function getNativeAddonInfo(): NativeAddonInfo {
+  if (!loadedAddonInfo) loadNativeBinding();
+  return loadedAddonInfo!;
 }

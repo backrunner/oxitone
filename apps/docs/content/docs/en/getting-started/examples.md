@@ -1,14 +1,14 @@
 ---
 title: "Examples"
-description: "Four runnable workspace projects covering 43-track production, dynamic Rust/C plugins, offline rendering, and browser Wasm playback."
+description: "Four runnable workspace projects covering 44-track production, dynamic Rust/C plugins, offline rendering, and browser Wasm playback."
 order: 3
 ---
 
-The `examples/` directory provides four complete projects ranging from a minimal offline render to a 43-track mix and a browser player. They double as reference code and regression fixtures.
+The `examples/` directory provides four complete projects ranging from a minimal offline render to a 44-track mix and a browser player. They double as reference code and regression fixtures.
 
-## 1. After the Horizon (43-Track Production)
+## 1. After the Horizon (44-Track Production)
 
-A complete 3-minute, 112-bar melodic dubstep arrangement with 43 tracks, 24 buses, layered wavetable synths, a CC BY 4.0 two-microphone grand piano, public-domain strings, guitar, and drumkit recordings, plus the Circuit drum plugin.
+A complete 3-minute, 112-bar melodic dubstep arrangement with 44 tracks, 24 buses, layered wavetable synths, a CC BY 4.0 two-microphone grand piano, public-domain strings, guitar, and drumkit recordings, plus the Circuit drum plugin.
 
 ```sh
 # Download verified soundpacks and build the local drum plugin

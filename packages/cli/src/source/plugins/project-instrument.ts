@@ -10,6 +10,8 @@ export interface SourceSite {
   anchor: ExpressionAnchor;
   label: string;
   scope: "definition" | "reference";
+  shorthandProject?: boolean;
+  appendBinding?: string;
 }
 
 interface AnalyzedEntry {
@@ -72,6 +74,9 @@ function analyzeProjectSource(fileName: string, text: string): AnalyzedSource {
       scope = "definition";
     } else if (ts.isReturnStatement(node)) {
       expression = node.expression;
+      label = "return";
+    } else if (ts.isArrowFunction(node) && !ts.isBlock(node.body)) {
+      expression = node.body;
       label = "return";
     } else if (ts.isPropertyAssignment(node)) {
       expression = node.initializer;

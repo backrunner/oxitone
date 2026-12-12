@@ -193,3 +193,8 @@ pub fn dispose(engine_id: String) -> napi::Result<()> {
 pub fn get_protocol_version() -> String {
     PROTOCOL_VERSION.to_string()
 }
+
+#[napi(js_name = "getEngineVersion")]
+pub fn get_engine_version() -> String {
+    env!("CARGO_PKG_VERSION").to_string()
+}

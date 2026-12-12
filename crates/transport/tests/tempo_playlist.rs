@@ -93,6 +93,19 @@ fn playlist_tempo_clips_follow_fl_hold_and_keep_base_tempo_before_first_clip() {
             "missing boundary {expected} in {boundaries:?}"
         );
     }
+
+    // A trimmed window starts at source beat 1. Its step is at project beat 5
+    // and its end holds source beat 2.5, not beat 1.5.
+    let trimmed = AutomationClipSpec {
+        source_offset_beats: Some(b(1, 1)),
+        duration_beats: Some(b(3, 2)),
+        ..clip1
+    };
+    let eval = PlaylistTempoEval::new(&base_map, &lane, &[&trimmed], 48_000, 0).unwrap();
+    assert!((eval.bpm_at(4.99) - 120.0).abs() < 1e-6);
+    assert!((eval.bpm_at(5.0) - 180.0).abs() < 1e-6);
+    assert!((eval.bpm_at(6.0) - 180.0).abs() < 1e-6);
+    assert!(eval.boundaries(8.0).unwrap().contains(&5.0));
 }
 
 #[test]

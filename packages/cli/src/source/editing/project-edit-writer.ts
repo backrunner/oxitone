@@ -5,8 +5,6 @@ import { Project } from "@oxitone/core";
 import {
   arrangementEditSchema,
   canonicalEncode,
-  ErrorCode,
-  OxitoneError,
   projectEditSchema,
   type ProjectEdit,
   type ProjectSnapshot,
@@ -17,9 +15,9 @@ import {
 import type { ProjectEvaluation } from "../eval/project-evaluation.js";
 import { formatSourceExpression, reindentEmitted } from "../syntax/format.js";
 import { hasComments, readLiteral } from "../syntax/literals.js";
-import { expressionAt, sourceHash, sourceProgram } from "../syntax/program.js";
+import { expressionAt, sourceProgram } from "../syntax/program.js";
 import { mergeProjectEdit } from "./project-edit-merge.js";
-import { selectProjectSite } from "./project-site.js";
+import { projectWriteSite } from "./project-site.js";
 
 export type BuilderOrder = ProjectEvaluation["arrangementOrder"];
 /** A candidate's canonical snapshot plus the builder order its re-evaluated source must reproduce. */
@@ -89,10 +87,7 @@ export function appendProjectEdit(
   oxpRegistration?: RegisterOxpOptions;
   vst3Registration?: RegisterVst3Options;
 } {
-  const site = selectProjectSite(before);
-  const text = files.get(site.fileName)!;
-  if (sourceHash(text) !== site.anchor.sourceHash)
-    throw new OxitoneError(ErrorCode.SourceChanged, "Project source changed");
+  const { site, text } = projectWriteSite(before, files);
   const expression = expressionAt(sourceProgram(site.fileName, text).file, site.anchor.start, site.anchor.end);
   const newline = text.includes("\r\n") ? "\r\n" : "\n";
   let base = site.anchor.expression;

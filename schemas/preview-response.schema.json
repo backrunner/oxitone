@@ -1236,6 +1236,10 @@
             }
           ]
         },
+        "activeGraphGeneration": {
+          "type": "string",
+          "pattern": "^(0|[1-9]\\d{0,19})$"
+        },
         "cursor": {
           "type": "string",
           "pattern": "^(0|[1-9]\\d{0,19})$"
@@ -1270,6 +1274,12 @@
         "documentProtocolVersion": {
           "type": "string",
           "const": "2.0"
+        },
+        "engineProtocolVersion": {
+          "type": "string"
+        },
+        "engineVersion": {
+          "type": "string"
         },
         "documentRequests": {
           "maxItems": 64,

@@ -36,7 +36,7 @@ pub fn view(project: Arc<ViewProject>, clip: Clip, tint: u32) -> impl IntoElemen
             let place = Placement {
                 x: |local: f64| ((clock.to_global(local) - clip.start) / extent) as f32 * width,
                 local: (
-                    clock.to_local(clip.start),
+                    clock.to_local(clip.start) - clip.source_offset,
                     clock.to_local(clip.start + clip.length),
                 ),
                 window: (from, to),
@@ -128,7 +128,7 @@ fn spans<X: Fn(f64) -> f32>(
                 if offset + a >= end {
                     break;
                 }
-                let left = (place.x)(offset + a);
+                let left = (place.x)((offset + a).max(from));
                 let right = (place.x)((offset + b).min(end));
                 push(left, left + (right - left - 0.5).max(MIN_BAR));
             }

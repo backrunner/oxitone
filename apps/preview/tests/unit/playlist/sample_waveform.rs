@@ -1,4 +1,4 @@
-use super::SampleWaveform;
+use super::{SampleWaveform, WaveformLoop};
 use oxitone_core::wire::SampleFormat;
 use oxitone_render::{ChannelLayoutAction, PreparedSample, SampleMetadata};
 
@@ -31,14 +31,34 @@ fn waveform_extracts_midpoint_peaks_and_handles_window_clamping_and_looping() {
     assert!((wf.peaks[1].1 - 0.6).abs() < 1e-6);
 
     // Gain scaling clamps to [-1, 1], and past-EOF returns silence when non-looping.
-    let one_shot = wf.peaks_for_window(0.0, 2.0, 2.0, false, 4);
+    let one_shot = wf.peaks_for_window(0.0, 2.0, 2.0, None, 4);
     assert_eq!(one_shot.len(), 4);
     assert!((one_shot[0].1 - 1.0).abs() < 1e-6);
     assert_eq!(one_shot[2], (0.0, 0.0));
     assert_eq!(one_shot[3], (0.0, 0.0));
 
     // Looping wraps back to frame 0 for later columns.
-    let looped = wf.peaks_for_window(0.0, 2.0, 1.0, true, 4);
+    let region = Some(WaveformLoop {
+        start: 0,
+        end: 4,
+        until: 8,
+    });
+    let looped = wf.peaks_for_window(0.0, 2.0, 1.0, region, 4);
     assert_eq!(looped[2], looped[0]);
     assert_eq!(looped[3], looped[1]);
+
+    // This offset puts the tail and the first two frames in the same display column.
+    let wrapped = wf.peaks_for_window(0.75, 0.75, 1.0, region, 1);
+    assert!((wrapped[0].0 + 0.7).abs() < 1e-6);
+    assert!((wrapped[0].1 - 0.6).abs() < 1e-6);
+
+    let partial = Some(WaveformLoop {
+        start: 1,
+        end: 3,
+        until: 4,
+    });
+    let released = wf.peaks_for_window(0.5, 1.0, 1.0, partial, 4);
+    assert_eq!(released[0], released[2]);
+    assert!((released[1].1 - 0.6).abs() < 1e-6);
+    assert!((released[3].0 + 0.7).abs() < 1e-6);
 }

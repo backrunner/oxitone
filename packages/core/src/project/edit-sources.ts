@@ -111,10 +111,7 @@ export function applyAutomationRange(project: Project, edit: Extract<ProjectEdit
     if (clip.laneId !== lane.id) {
       throw new OxitoneError(ErrorCode.EditScopeConflict, "selected clip does not reference this AutomationLane");
     }
-    const enabledSiblings = project.automationClips.filter(
-      (candidate) => candidate.laneId === lane.id && candidate.enabled,
-    );
-    if (enabledSiblings.length > 1) {
+    if (project.automationClips.some((candidate) => candidate !== clip && candidate.laneId === lane.id)) {
       project.detachAutomationClip(clip, nextSource);
       return;
     }

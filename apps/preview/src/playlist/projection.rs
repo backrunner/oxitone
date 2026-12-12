@@ -66,21 +66,23 @@ fn collect(project: &ViewProject) -> Vec<Clip> {
                 resource: c.pattern_id.clone(),
                 track: c.track_id.clone(),
                 start,
+                source_offset: c.source_offset_beats.map_or(0., |b| b.to_f64()),
                 length: end - start,
                 enabled: c.enabled != Some(false),
             }
         })
         .collect();
     clips.extend(project.snapshot.sample_clips.iter().filter_map(|c| {
-        let (_, a, b) = project.plan.samples.iter().find(|p| p.0 == c.id)?;
-        let start = project.beat(*a);
+        let sample = project.plan.samples.get(&c.id)?;
+        let start = project.beat(sample.start);
         Some(Clip {
             kind: ResourceKind::Sample,
             id: c.id.clone(),
             resource: c.sample_id.clone(),
             track: c.track_id.clone(),
             start,
-            length: project.beat(*b) - start,
+            source_offset: c.source_offset_beats.map_or(0., |b| b.to_f64()),
+            length: project.beat(sample.end) - start,
             enabled: c.enabled != Some(false),
         })
     }));
@@ -97,6 +99,7 @@ fn collect(project: &ViewProject) -> Vec<Clip> {
                 resource: c.lane_id.clone(),
                 track: c.track_id.clone(),
                 start: c.start_beat.to_f64(),
+                source_offset: c.source_offset_beats.map_or(0., |b| b.to_f64()),
                 length: c.duration_beats.map_or(4., |b| b.to_f64()),
                 enabled: c.enabled != Some(false),
             }),
@@ -145,11 +148,11 @@ pub fn sample_beat_length_at(
     {
         return fallback;
     }
-    let Some((_, a, b)) = view.plan.samples.iter().find(|(id, _, _)| id == source_id) else {
+    let Some(sample) = view.plan.samples.get(source_id) else {
         return fallback;
     };
     let sr = f64::from(view.snapshot.sample_rate.max(1));
-    let dur_sec = b.saturating_sub(*a) as f64 / sr;
+    let dur_sec = sample.end.saturating_sub(sample.start) as f64 / sr;
     let start_b =
         oxitone_core::Beat::from_f64(start_beat.max(0.0)).unwrap_or(oxitone_core::Beat::ZERO);
     let start_sec = view.plan.tempo.beat_to_seconds(start_b);
@@ -192,6 +195,7 @@ fn project_inner(
         resource: drag.resource.clone(),
         track: track.clone(),
         start: *start,
+        source_offset: 0.,
         length: projected_len,
         enabled: true,
     });

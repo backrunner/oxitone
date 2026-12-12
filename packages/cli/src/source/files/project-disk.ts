@@ -1,7 +1,22 @@
+import { lstat } from "node:fs/promises";
 import { ErrorCode, OxitoneError, type DocumentView } from "@oxitone/protocol";
 import { sourceHash } from "../syntax/program.js";
 import { readSourceText, SOURCE_PROJECT_LIMIT } from "./project-files.js";
 import { imageHash, type SourceSaveFile } from "../save/save-journal.js";
+
+// An absence token can never equal the digest of an empty file.
+const absentHash = "0".repeat(64);
+
+/** A broken symlink still occupies the path and must never count as a deleted file. */
+async function pathAbsent(path: string): Promise<boolean> {
+  try {
+    await lstat(path);
+    return false;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return true;
+    throw error;
+  }
+}
 
 export function projectModified(files: ReadonlyMap<string, string>, disk: ReadonlyMap<string, string>): boolean {
   return files.size !== disk.size || [...files].some(([path, text]) => disk.get(path) !== text);
@@ -32,19 +47,24 @@ export async function readProjectDisk(
   files: ReadonlyMap<string, string>,
   disk: ReadonlyMap<string, string>,
   check: () => void,
+  absent: Iterable<string> = [],
 ) {
   const nextFiles = new Map(files),
     nextDisk = new Map(disk);
   const conflicts: DocumentView["conflicts"] = [];
   let changed = false;
   let total = 0;
-  for (const path of new Set([...disk.keys(), ...files.keys()])) {
+  for (const path of new Set([...disk.keys(), ...files.keys(), ...absent])) {
     const baseline = disk.get(path);
     let text: string;
     try {
       text = await readSourceText(path);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+        if (!(await pathAbsent(path)))
+          throw new OxitoneError(ErrorCode.SourceChanged, "source path changed while reading disk", {
+            details: { path },
+          });
         check();
         if (baseline === undefined) continue;
         if (files.get(path) === undefined) {
@@ -55,7 +75,7 @@ export async function readProjectDisk(
           nextDisk.delete(path);
           changed = true;
         } else {
-          conflicts.push({ path, baseline, disk: "", diskHash: sourceHash("") });
+          conflicts.push({ path, baseline, disk: "", deleted: true, diskHash: absentHash });
         }
         continue;
       }
@@ -84,7 +104,15 @@ export async function checkConflict(
   conflict: DocumentView["conflicts"][number] | undefined,
   diskHash: string,
 ): Promise<void> {
-  if (!conflict || sourceHash(conflict.disk) !== diskHash || (await readSourceText(conflict.path)) !== conflict.disk) {
-    throw new OxitoneError(ErrorCode.SourceChanged, "disk conflict changed; refresh before resolving it");
+  if (conflict?.deleted) {
+    if (conflict.diskHash === diskHash && diskHash === absentHash && (await pathAbsent(conflict.path))) return;
+  } else if (conflict && conflict.diskHash === diskHash) {
+    try {
+      const text = await readSourceText(conflict.path);
+      if (text === conflict.disk && sourceHash(text) === diskHash) return;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
   }
+  throw new OxitoneError(ErrorCode.SourceChanged, "disk conflict changed; refresh before resolving it");
 }

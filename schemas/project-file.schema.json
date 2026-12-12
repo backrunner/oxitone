@@ -1598,8 +1598,7 @@
       }
     },
     "formatVersion": {
-      "type": "string",
-      "const": "1.0"
+      "type": "string"
     },
     "projectId": {
       "type": "string",

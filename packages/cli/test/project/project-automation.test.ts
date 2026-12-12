@@ -108,7 +108,7 @@ it("writes shared or single-lane source ranges, reduces repeated drawing and reo
   }
 }, 60_000);
 
-it("edits a unique playlist automation clip in clip-local time and rejects shared clips", async () => {
+it("maps a unique trimmed Playlist clip to the direct automation source", async () => {
   const root = await mkdtemp(join(tmpdir(), "oxitone-automation-clip-document-"));
   let document: ProjectDocument | undefined;
   try {
@@ -120,7 +120,7 @@ it("edits a unique playlist automation clip in clip-local time and rejects share
     );
     const entry = join(root, "song.ts");
     const source =
-      "import { Project, createAutomationNamespace } from '@oxitone/core';\nconst project = new Project(); const channel = project.addChannel(); const track = project.addTrack('Automation'); const lane = project.addAutomationLane({ entityId: channel.id, parameterId: 'level' }, createAutomationNamespace().line(0.1, 0.9, 4), { playback: 'playlist' }); project.createAutomationClip(lane, track, 8, 4); export default project;\n";
+      "import { Project, createAutomationNamespace } from '@oxitone/core';\nconst project = new Project(); const channel = project.addChannel(); const track = project.addTrack('Automation'); const lane = project.addAutomationLane({ entityId: channel.id, parameterId: 'level' }, createAutomationNamespace().line(0.1, 0.9, 4), { playback: 'playlist' }); project.createAutomationClip(lane, track, 8, 4).sourceOffsetBeats = 0.5; export default project;\n";
     await writeFile(entry, source);
     document = await ProjectDocument.open({ entry });
     const site = document.view.automationSites.find((item) => item.clips.length === 1)!;
@@ -140,7 +140,11 @@ it("edits a unique playlist automation clip in clip-local time and rejects share
       clip,
     );
     const lane = document.frame!.snapshot.automation[0]!;
-    expect(lane.source).toMatchObject({ kind: "replaceRange", startBeat: { numerator: 1 }, endBeat: { numerator: 2 } });
+    expect(lane.source).toMatchObject({
+      kind: "replaceRange",
+      startBeat: { numerator: 3, denominator: 2 },
+      endBeat: { numerator: 5, denominator: 2 },
+    });
     expect(document.view.automationSites[0]!.clips).toEqual([clip]);
   } finally {
     document?.close();

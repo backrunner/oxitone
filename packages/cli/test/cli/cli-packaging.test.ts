@@ -52,6 +52,9 @@ describe("CLI packaging contracts", () => {
       expect(formula).toContain("OXITONE_NATIVE_PATH");
       expect(formula).toContain("OXITONE_VST3_HOST_PATH");
       expect(formula).toContain("OXITONE_PREVIEW_PATH");
+      expect(formula).toContain('OXITONE_INSTALL_CHANNEL="homebrew"');
+      expect(formula).toContain("install-receipt.json");
+      expect(formula).toContain("#{libexec}/bin/oxitone");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

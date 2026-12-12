@@ -1,9 +1,8 @@
-import { AutomationSource, pluginConfig } from "@oxitone/core";
+import { pluginConfig } from "@oxitone/core";
 import {
   canonicalEncode,
   ErrorCode,
   OxitoneError,
-  type AutomationRangeEdit,
   type ConfigurationEdit,
   type ConfigurationSite,
   type EffectRef,
@@ -127,66 +126,8 @@ export function writeFallbackConfigurationCandidate(
   };
 }
 
-export function writeFallbackAutomationCandidate(
-  before: ProjectEvaluation,
-  files: ReadonlyMap<string, string>,
-  rawHandle: string,
-  edit: AutomationRangeEdit,
-  lane?: string,
-  clipId?: string,
-) {
-  if (!rawHandle.startsWith(FALLBACK_AUTOMATION_PREFIX)) return undefined;
-  const laneId = rawHandle.slice(FALLBACK_AUTOMATION_PREFIX.length);
-  if (lane && lane !== laneId) {
-    throw new OxitoneError(ErrorCode.EditScopeConflict, "source boundary does not isolate this lane");
-  }
-  const target = before.frame.snapshot.automation.find((item) => item.id === laneId);
-  const laneIndex = before.arrangementOrder.automation.indexOf(laneId);
-  if (!target || laneIndex < 0) return undefined;
-  let sourceEdit = edit;
-  let detachClipIndex: number | undefined;
-  if (clipId !== undefined) {
-    const clip = before.frame.snapshot.automationClips?.find((item) => item.id === clipId);
-    if (!clip || clip.laneId !== laneId) {
-      throw new OxitoneError(ErrorCode.EditTargetMissing, "automation clip is not part of this source site");
-    }
-    const start = Number(clip.startBeat.numerator) / Number(clip.startBeat.denominator);
-    const duration =
-      clip.durationBeats === undefined
-        ? 0
-        : Number(clip.durationBeats.numerator) / Number(clip.durationBeats.denominator);
-    if (edit.start < start || edit.end > start + duration) {
-      throw new OxitoneError(ErrorCode.EditScopeConflict, "automation edit falls outside the selected clip");
-    }
-    sourceEdit = { ...edit, start: edit.start - start, end: edit.end - start };
-    const siblings = (before.frame.snapshot.automationClips ?? []).filter(
-      (item) => item.laneId === laneId && item.enabled !== false,
-    );
-    if (siblings.length > 1) {
-      const clipIndex = before.arrangementOrder.automationClips.indexOf(clipId);
-      if (clipIndex < 0) throw new OxitoneError(ErrorCode.EditTargetMissing, "automation clip order missing");
-      detachClipIndex = clipIndex;
-    }
-  }
-  if (detachClipIndex !== undefined) {
-    const projectEdit: ProjectEdit = {
-      kind: "automationRange",
-      index: laneIndex,
-      clip: detachClipIndex,
-      edit: sourceEdit,
-    };
-    return { projectEdit };
-  }
-  const range = {
-    start: sourceEdit.start,
-    end: sourceEdit.end,
-    ...(sourceEdit.fadeBeats === undefined ? {} : { fadeBeats: sourceEdit.fadeBeats }),
-  };
-  const source = new AutomationSource(target.source).replaceRange(range, sourceEdit.points).toSpec();
-  const projectEdit: ProjectEdit = { kind: "automationRange", index: laneIndex, edit: sourceEdit };
-  return {
-    files: appendProjectEdit(before, files, "configure", projectEdit).files,
-    lanes: [laneId],
-    source,
-  };
+export function fallbackAutomationLane(rawHandle: string | undefined): string | undefined {
+  return rawHandle?.startsWith(FALLBACK_AUTOMATION_PREFIX)
+    ? rawHandle.slice(FALLBACK_AUTOMATION_PREFIX.length)
+    : undefined;
 }

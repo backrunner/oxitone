@@ -10,8 +10,8 @@ use std::{
 /// Distinct entries kept per revision; zooming adds one curve per distinct clip width.
 const LIMIT: usize = 4096;
 
-/// Automation lane, clip length bits and sample count.
-pub type CurveKey = (String, u64, usize);
+/// Automation lane, source offset bits, clip length bits and sample count.
+pub type CurveKey = (String, u64, u64, usize);
 
 #[derive(Default)]
 pub struct PlaylistCache {

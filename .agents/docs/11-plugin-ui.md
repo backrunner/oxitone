@@ -211,7 +211,7 @@ DAW 的 bundled/third-party knob、fader、toggle、choice 共用文档编辑入
 - `oxitone.oscilloscope`：带迟滞上升沿触发/自由运行/节拍同步的实时波形示波器、超长窗峰谷包络抽取、Peak/RMS/DC 读数。
 - `oxitone.vectorscope`：Polar M/S 测角仪与 Lissajous L/R 立体声相位轨迹、Phase Correlation / Stereo Width / L/R Balance 实时仪。
 - `oxitone.spectrogram`：滚动二维时间 × 对数频率瀑布热图（Magma / Cyan / Mono 调色与倾斜/底噪调节）。
-- `oxitone.loudness`：ITU-R BS.1770-4 K 加权 Momentary / Short-term / Integrated LUFS、4× True Peak (dBTP)、Crest 与时序曲线，含 UI 局部 `Reset` 按钮（不触发文档/工程写入）。
+- `oxitone.loudness`：与导出共用双精度 ITU-R BS.1770-5 K 加权和双门限（见 [导出计量](06-format-and-export.md)），显示 Momentary / Short-term / Integrated LUFS、4× True Peak (dBTP)、Crest 与时序曲线，含 UI 局部 `Reset` 按钮（不触发文档/工程写入）。
 
 宿主栏对 visualizer 显示 `Audio passthrough · 0 latency`，并隐藏 Chain / Configuration 的 `Insert mix` 控件（保留 `Bypass` 用于切换音频与采样旁通及冻结显示）。修改 visualizer 显示参数或 bypass 通过源码指纹归一化走 UI-only refresh 与实时 `sync_visualizer_taps`，不重建音频图或打断播放。
 

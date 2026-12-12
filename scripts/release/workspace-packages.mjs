@@ -75,6 +75,13 @@ export function verifyWorkspaceVersion(expectedVersion, repoRoot = REPO_ROOT) {
       mismatches.push(`${pkg.relativePath}/package.json has ${pkg.version}, expected ${expectedVersion}`);
     }
   }
+  const vscodePkgPath = join(repoRoot, "packages", "editor-vscode", "package.json");
+  if (existsSync(vscodePkgPath)) {
+    const vscodePkg = JSON.parse(readFileSync(vscodePkgPath, "utf8"));
+    if (vscodePkg.version !== expectedVersion) {
+      mismatches.push(`packages/editor-vscode/package.json has ${vscodePkg.version}, expected ${expectedVersion}`);
+    }
+  }
   const cargoToml = readFileSync(join(repoRoot, "Cargo.toml"), "utf8");
   const cargoMatch = cargoToml.match(/\[workspace\.package\][\s\S]*?^version\s*=\s*"([^"]+)"/m);
   if (!cargoMatch || cargoMatch[1] !== expectedVersion) {

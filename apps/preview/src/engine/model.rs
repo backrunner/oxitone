@@ -28,7 +28,16 @@ pub struct ViewPlan {
     pub tempo: CompiledTempoMap,
     pub time_signatures: CompiledTimeSignatureMap,
     pub content_end_beat: Beat,
-    pub samples: Vec<(String, u64, u64)>,
+    pub samples: HashMap<String, ViewSample>,
+}
+#[derive(Clone)]
+pub struct ViewSample {
+    pub start: u64,
+    pub end: u64,
+    pub offset_frames: u64,
+    pub loop_region: Option<oxitone_graph::ClipLoop>,
+    pub unit_beats: f64,
+    pub duration_beats: f64,
 }
 impl From<&RenderPlan> for ViewPlan {
     fn from(plan: &RenderPlan) -> Self {
@@ -39,7 +48,19 @@ impl From<&RenderPlan> for ViewPlan {
             samples: plan
                 .sample_clips
                 .iter()
-                .map(|c| (c.id.clone(), c.start_frame, c.end_frame))
+                .map(|c| {
+                    (
+                        c.id.clone(),
+                        ViewSample {
+                            start: c.start_frame,
+                            end: c.end_frame,
+                            offset_frames: c.source_offset_frames,
+                            loop_region: c.loop_region,
+                            unit_beats: c.unit_beats,
+                            duration_beats: c.duration_beats.to_f64(),
+                        },
+                    )
+                })
                 .collect(),
         }
     }
@@ -113,7 +134,15 @@ impl ViewProject {
             .pattern_clips
             .iter()
             .map(|clip| self.clip_bounds(clip).1)
-            .chain(self.plan.samples.iter().map(|(_, _, end)| self.beat(*end)))
+            .chain(
+                self.plan
+                    .samples
+                    .values()
+                    .map(|sample| self.beat(sample.end)),
+            )
+            .chain(self.snapshot.automation_clips.iter().flatten().map(|clip| {
+                clip.start_beat.to_f64() + clip.duration_beats.map_or(4., |b| b.to_f64())
+            }))
             .fold(self.plan.content_end_beat.to_f64().max(16.0), f64::max)
     }
     pub fn clip_bounds(&self, clip: &oxitone_core::wire::PatternClipSpec) -> (f64, f64) {

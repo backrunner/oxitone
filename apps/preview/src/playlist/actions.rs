@@ -12,6 +12,7 @@ pub struct Clip {
     pub resource: String,
     pub track: String,
     pub start: f64,
+    pub source_offset: f64,
     pub length: f64,
     pub enabled: bool,
 }

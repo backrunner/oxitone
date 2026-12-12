@@ -56,7 +56,7 @@ runtime can also launch the [CLI and its project workers](docs/preview.md).
 
 `pnpm example:horizon:prepare && pnpm example:horizon` prepares and renders the
 flagship example [After the Horizon](examples/after-the-horizon): a 3-minute, 112-bar
-melodic dubstep production with 43 tracks, 24 buses, layered native synths, a CC BY 4.0
+melodic dubstep production with 44 tracks, 24 buses, layered native synths, a CC BY 4.0
 two-microphone grand piano, public-domain strings/guitar/drumkit recordings, and the Circuit
 drum plugin. Outputs go into
 `target/examples/after-the-horizon`.

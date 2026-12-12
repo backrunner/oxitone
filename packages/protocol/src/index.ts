@@ -1,6 +1,23 @@
 export { ErrorCode, ERROR_CODES, OxitoneError } from "./base/errors.js";
 export type { OxitoneErrorCode, OxitoneErrorDetails } from "./base/errors.js";
-export { PROTOCOL_VERSION, PROTOCOL_MAJOR, PROTOCOL_MINOR, checkProtocolVersion } from "./base/version.js";
+export {
+  PROTOCOL_VERSION,
+  PROTOCOL_MAJOR,
+  PROTOCOL_MINOR,
+  PROJECT_FORMAT_MAJOR,
+  PROJECT_FORMAT_MINOR,
+  checkProtocolVersion,
+  checkProjectFormatVersion,
+} from "./base/version.js";
+export type { VersionRemediationAction } from "./base/version.js";
+export {
+  parseSemver,
+  compareSemver,
+  isValidVersionRange,
+  matchesVersionRange,
+  checkToolchainCompatibility,
+} from "./base/semver.js";
+export type { ParsedSemver, ToolchainCompatibility } from "./base/semver.js";
 export {
   beatWireSchema,
   beatToWire,

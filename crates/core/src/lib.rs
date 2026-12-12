@@ -16,4 +16,6 @@ pub mod wire;
 pub use beat::Beat;
 pub use error::{codes, OxitoneError};
 pub use pcg32::{hash64, Hash64Part, Pcg32, PCG32_INCREMENT, PCG32_MULTIPLIER};
-pub use version::{check_protocol_version, PROTOCOL_VERSION};
+pub use version::{
+    check_project_format_version, check_protocol_version, PROJECT_FORMAT_VERSION, PROTOCOL_VERSION,
+};
