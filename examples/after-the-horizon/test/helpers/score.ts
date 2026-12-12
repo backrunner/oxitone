@@ -31,12 +31,12 @@ type Point = { beat: number; value: number };
 type Curve = { interpolation: string; points: Point[] };
 
 /**
- * Every curve inside the automation lane bound to one parameter of a named mixer bus, in beats.
+ * Every curve inside the automation lane bound to one parameter of a named mixer bus or instrument channel, in beats.
  * A lane written as `scale(multiply(a, b), 0.5)` returns `a` and `b` with their unscaled values.
  */
 export function laneCurves(s: ProjectSnapshot, busName: string, parameterId: string): Curve[] {
-  const bus = s.mixerChannels.find((m) => m.name === busName);
-  if (!bus) throw new Error(`No bus named ${busName}`);
+  const bus = s.mixerChannels.find((m) => m.name === busName) ?? s.channels.find((c) => c.name === busName);
+  if (!bus) throw new Error(`No bus or channel named ${busName}`);
   const lane = s.automation.find((a) => a.target.entityId === bus.id && a.target.parameterId === parameterId);
   if (!lane) throw new Error(`${busName} has no ${parameterId} lane`);
   const curves: Curve[] = [];

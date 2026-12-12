@@ -1,19 +1,17 @@
-//! Real-time ITU-R BS.1770-4 K-weighted Momentary / Short-term / Integrated LUFS & True Peak state.
-use oxitone_dsp::biquad::{design, Biquad, BiquadKind};
+//! Real-time ITU-R BS.1770-5 K-weighted Momentary / Short-term / Integrated LUFS & True Peak state.
+use oxitone_dsp::{
+    biquad::BiquadF64,
+    meter::{integrated_lufs, k_weighting},
+};
 use oxitone_mixer::TruePeakMeter;
 use std::collections::VecDeque;
 
-const SHELF_HZ: f64 = 1681.974450955533;
-const SHELF_Q: f64 = 0.7071752369554196;
-const SHELF_GAIN_DB: f64 = 3.99984385397;
-const HP_HZ: f64 = 38.13547087602444;
-const HP_Q: f64 = 0.5003270373238773;
 pub(super) const MAX_HISTORY: usize = 600;
 const MAX_INTEGRATED_HOPS: usize = 36_000;
 
 pub struct LoudnessState {
     sample_rate: u32,
-    k: [[Biquad; 2]; 2],
+    k: [[BiquadF64; 2]; 2],
     hop: usize,
     hop_pos: usize,
     acc: [f64; 2],
@@ -37,20 +35,9 @@ impl Default for LoudnessState {
 
 impl LoudnessState {
     pub fn new(sample_rate: u32) -> Self {
-        let sr = f64::from(sample_rate.max(8000));
-        let stage = |kind, hz, q, gain| Biquad::new(design(kind, sr, hz, q, gain));
         Self {
             sample_rate: sample_rate.max(8000),
-            k: [
-                [
-                    stage(BiquadKind::HighShelf, SHELF_HZ, SHELF_Q, SHELF_GAIN_DB),
-                    stage(BiquadKind::Highpass, HP_HZ, HP_Q, 0.0),
-                ],
-                [
-                    stage(BiquadKind::HighShelf, SHELF_HZ, SHELF_Q, SHELF_GAIN_DB),
-                    stage(BiquadKind::Highpass, HP_HZ, HP_Q, 0.0),
-                ],
-            ],
+            k: std::array::from_fn(|_| k_weighting(sample_rate)),
             hop: ((sample_rate.max(8000) as usize) / 10).max(1),
             hop_pos: 0,
             acc: [0.0; 2],
@@ -143,7 +130,7 @@ impl LoudnessState {
             let z: f64 = self.hops[self.hops.len() - 30..].iter().sum::<f64>() / (30.0 * hop);
             self.short_term = lufs(z);
         }
-        self.integrated = compute_integrated(&self.hops, self.hop);
+        self.integrated = integrated_lufs(&self.hops, self.hop) as f32;
         if self.history.len() >= MAX_HISTORY {
             self.history.pop_front();
         }
@@ -168,40 +155,5 @@ impl LoudnessState {
     pub(super) fn tail_history(&self, max_pts: usize) -> Vec<(f32, f32)> {
         let skip = self.history.len().saturating_sub(max_pts);
         self.history.iter().skip(skip).copied().collect()
-    }
-}
-
-pub fn compute_integrated(hops: &[f64], hop_frames: usize) -> f32 {
-    if hops.len() < 4 || hop_frames == 0 {
-        return f32::NEG_INFINITY;
-    }
-    let denom = 4.0 * hop_frames as f64;
-    let lufs = |z: f64| -0.691 + 10.0 * z.log10();
-    let mut sum_gated = 0.0_f64;
-    let mut count_gated = 0usize;
-    for w in hops.windows(4) {
-        let z = w.iter().sum::<f64>() / denom;
-        if z > 0.0 && lufs(z) >= -70.0 {
-            sum_gated += z;
-            count_gated += 1;
-        }
-    }
-    if count_gated == 0 {
-        return f32::NEG_INFINITY;
-    }
-    let threshold = lufs(sum_gated / count_gated as f64) - 10.0;
-    let mut sum_final = 0.0_f64;
-    let mut count_final = 0usize;
-    for w in hops.windows(4) {
-        let z = w.iter().sum::<f64>() / denom;
-        if z > 0.0 && lufs(z) > threshold {
-            sum_final += z;
-            count_final += 1;
-        }
-    }
-    if count_final == 0 {
-        f32::NEG_INFINITY
-    } else {
-        lufs(sum_final / count_final as f64) as f32
     }
 }

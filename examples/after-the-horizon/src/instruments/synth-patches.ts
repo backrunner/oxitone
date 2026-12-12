@@ -1,18 +1,19 @@
 import { additive, wavetable } from "@oxitone/core";
 
 /**
- * Main chord layer: nine saws around the pitch and seven more an octave above.
+ * Two fans of saws at written pitch. A holds the centre, B fills the gaps between
+ * its detuned voices with a wider, offset stack. Halo owns the octave above.
  * Macro 1 bends the whole patch down for the dives at the end of a phrase.
  */
 export const skyChords = () =>
   wavetable({
-    oscA: { wave: "saw", unison: 9, detune: 23, spread: 1, phaseSpread: 1 },
-    oscB: { wave: "saw", unison: 7, detune: 31, spread: 0.85, phaseSpread: 1, octave: 1, level: 0.72 },
-    mix: 0.36,
-    noise: { level: 0.035 },
+    oscA: { wave: "saw", unison: 7, detune: 16, spread: 0.85, phaseSpread: 0.83 },
+    oscB: { wave: "saw", unison: 8, detune: 29, spread: 1, phase: 0.27, phaseSpread: 1 },
+    mix: 0.46,
+    noise: { level: 0.012 },
     filter: { cutoff: 15000, resonance: 0.05 },
     filterEnvelope: { amount: 9, attack: 0.004, decay: 0.55, sustain: 0.5, release: 0.2 },
-    amp: { attack: 0.005, decay: 0.7, sustain: 0.86, release: 0.14 },
+    amp: { attack: 0.005, decay: 0.55, sustain: 0.93, release: 0.13 },
     macros: [0],
     modulation: [{ source: "macro1", target: "pitch", amount: -0.5 }],
   });
@@ -20,11 +21,20 @@ export const skyChords = () =>
 /** Thin, very wide octave layer. It carries only the upper chord tones. */
 export const haloChords = () =>
   wavetable({
-    oscA: { bank: "supersawCluster", position: 0.42, unison: 7, detune: 38, spread: 1, phaseSpread: 1, octave: 1 },
-    oscB: { wave: "saw", unison: 5, detune: 17, spread: 0.7, phaseSpread: 1, octave: 1, level: 0.6 },
-    mix: 0.42,
+    oscA: { wave: "saw", unison: 7, detune: 22, spread: 1, phaseSpread: 0.91, octave: 1 },
+    oscB: {
+      bank: "supersawCluster",
+      position: 0.35,
+      unison: 5,
+      detune: 11,
+      spread: 0.8,
+      phase: 0.41,
+      phaseSpread: 1,
+      octave: 1,
+    },
+    mix: 0.32,
     filter: { type: "highpass", cutoff: 620, resonance: 0.04 },
-    amp: { attack: 0.012, decay: 0.8, sustain: 0.8, release: 0.22 },
+    amp: { attack: 0.023, decay: 0.8, sustain: 0.9, release: 0.16 },
     macros: [0],
     modulation: [{ source: "macro1", target: "pitch", amount: -0.5 }],
   });
@@ -53,8 +63,8 @@ export const horizonLead = () =>
     mix: 0.3,
     voiceMode: "legato",
     glide: 0.055,
-    filter: { cutoff: 9500, resonance: 0.1 },
-    filterEnvelope: { amount: 12, attack: 0.004, decay: 0.26, sustain: 0.42, release: 0.14 },
+    filter: { cutoff: 7800, resonance: 0.05 },
+    filterEnvelope: { amount: 10, attack: 0.008, decay: 0.22, sustain: 0.27, release: 0.14 },
     amp: { attack: 0.006, decay: 0.3, sustain: 0.84, release: 0.13 },
     lfo: { rateHz: 5.4, pitch: 0.09 },
     modEnvelope: { attack: 0, decay: 0.06, sustain: 0, release: 0.04 },
@@ -136,5 +146,5 @@ export const starBell = () =>
     filter: { cutoff: 9000, resonance: 0.04 },
     modEnvelope: { attack: 0, decay: 0.5, sustain: 0, release: 0.3 },
     modulation: [{ source: "modEnv", target: "positionA", amount: 0.4 }],
-    amp: { attack: 0.002, decay: 0.55, sustain: 0, release: 0.45 },
+    amp: { attack: 0.004, decay: 0.38, sustain: 0, release: 0.23 },
   });

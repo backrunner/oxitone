@@ -30,10 +30,10 @@ export function createBassBuses(p: Project, percussion: ReturnType<typeof create
     inserts: [
       effect("filter", { mode: 1, slope: 1, cutoffHz: 115, resonance: 0.707 }),
       effect("multibandDynamics", {
-        depth: 0.45,
+        depth: 0.34,
         time: 0.6,
-        upwardDb: 12,
-        downwardRatio: 4,
+        upwardDb: 9,
+        downwardRatio: 3,
         midGainDb: 2,
         highGainDb: 6,
         outputDb: 5,
@@ -48,7 +48,7 @@ export function createBassBuses(p: Project, percussion: ReturnType<typeof create
         "band4.freqHz": 7000,
         "band4.gainDb": 2,
       }),
-      effect("clipper", { mode: 1, driveDb: 6, outputDb: -1 }),
+      effect("clipper", { mode: 1, driveDb: 4, outputDb: 0 }),
       // Keyed from the kick bus, which leaves its clipper `DRUM_GROUP_TRIM_DB` under full scale.
       effect("compressor", { thresholdDb: -12 - DRUM_GROUP_TRIM_DB, ratio: 4, attackMs: 1, releaseMs: 70, kneeDb: 4 }),
       effect("stereoImager", { lowHz: 260, highHz: 2600, lowWidth: 0, midWidth: 1.1, highWidth: 1.35 }),
@@ -63,27 +63,19 @@ export function createBassBuses(p: Project, percussion: ReturnType<typeof create
 }
 
 /** Integrated loudness of the master. The maximizer push below was fitted to it on the full render. */
-export const MASTER_LOUDNESS_LUFS = -10;
+export const MASTER_LOUDNESS_LUFS = -10.3;
 
-/**
- * The mix arrives with its peaks near −6 dBFS, and every stage of the master has one job:
- * a subsonic high-pass, a tonal correction, about 1.6 dB of glue in the drops, width, then the
- * maximizer, which sets the loudness, and a limiter that guarantees the ceiling.
- *
- * Nothing in this chain clips. The drops get their density from the bus compressors, and their
- * crest comes from the body of the kick, which a clipper cannot shorten: clipping 3 dB of peaks
- * here gained 0.3 LU. The previous chain clipped 5 dB off every kick to reach the same loudness.
- */
+/** Leave kick and snare attacks intact through the glue compressor. */
 export function configureMasterChain(p: Project) {
   p.master.inserts = [
     // Below 20 Hz there is only the DC that the saturators of the buses leave behind.
     effect("filter", { mode: 1, cutoffHz: 20, resonance: 0.707 }),
     effect("eq", { "band2.freqHz": 280, "band2.q": 0.8, "band2.gainDb": -1.5 }),
-    // Glue: 2:1, slow enough that the kick and snare pass before it acts.
+    // Slow enough that the kick and snare pass before it acts.
     effect("busCompressor", {
-      thresholdDb: -20,
-      ratio: 2,
-      attackMs: 30,
+      thresholdDb: -19,
+      ratio: 1.65,
+      attackMs: 35,
       releaseMs: 200,
       autoRelease: 1,
       kneeDb: 6,
@@ -92,11 +84,9 @@ export function configureMasterChain(p: Project) {
     // Mid/side width. A crossover imager here rotated the phase of kick and sub and raised the
     // peaks of the drops by 2.7 dB. The bass is already mono on its own buses.
     effect("utility", { width: 1.1 }),
-    // Loudness: 12 dB of push into a −1.5 dB ceiling. The drops sit at the ceiling and the builds
-    // under it, so a fast release lifts the drops more than the builds. Both processors leave
-    // only 0.09 dB for peaks between samples, so the export peaks about 0.2 dB over this ceiling.
-    effect("maximizer", { thresholdDb: -13.5, ceilingDb: -1.5, character: 0, releaseMs: 25 }),
-    // Safety: the true peak of the export stays under −1 dBTP whatever the maximizer lets past.
+    // Longer recovery avoids chasing the low sine on every half cycle.
+    effect("maximizer", { thresholdDb: -13.4, ceilingDb: -1.5, character: 0, releaseMs: 45 }),
+    // Catch remaining overshoots. Verify reconstructed peak on the finished PCM.
     effect("limiter", { ceilingDb: -1.3, releaseMs: 50 }),
   ];
 }

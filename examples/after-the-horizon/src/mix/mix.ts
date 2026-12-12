@@ -5,7 +5,15 @@ import { createBassChannels } from "./bass-channels.js";
 import { createBuses } from "./buses.js";
 import { createDrumMix } from "./drum-mix.js";
 import { channelStage, dB, MIX_BUS_DB, STAGE, under } from "./gain-staging.js";
-import { buildAir, downlifter, impactNoise, reverseSwell, riserTone, subFall } from "../instruments/fx-patches.js";
+import {
+  bowedGlass,
+  buildAir,
+  downlifter,
+  impactNoise,
+  reverseSwell,
+  riserTone,
+  subFall,
+} from "../instruments/fx-patches.js";
 import {
   bodySaws,
   buildPluck,
@@ -30,11 +38,11 @@ export function createMix(p: Project, assets: SongAssets) {
     name: "Sky · wide supersaw",
     instrument: skyChords(),
     mixerChannelId: buses.synthBus.id,
-    level: 0.88 * under("chords"),
-    effectChain: [effect("chorus", { rateHz: 0.31, depth: 0.3, delayMs: 14, width: 1.6, voices: 1 }, { mix: 0.26 })],
+    level: 1.05 * under("chords"),
+    effectChain: [effect("chorus", { rateHz: 0.31, depth: 0.3, delayMs: 14, width: 1.6, voices: 1 }, { mix: 0.13 })],
   });
-  const halo = synth("Halo · octave shimmer", haloChords(), buses.synthBus, 0.5 * under("chords"));
-  const body = synth("Body · centre saws", bodySaws(), buses.synthBus, 0.8 * under("chords"));
+  const halo = synth("Halo · octave shimmer", haloChords(), buses.synthBus, 0.72 * under("chords"));
+  const body = synth("Body · centre saws", bodySaws(), buses.synthBus, 0.62 * under("chords"));
   const lead = synth("Horizon · center lead", horizonLead(), buses.leadBus, 0.95 * under("lead"));
   const flare = p.addChannel({
     name: "Flare · octave lead",
@@ -56,15 +64,22 @@ export function createMix(p: Project, assets: SongAssets) {
     name: "Star · glass bell",
     instrument: starBell(),
     mixerChannelId: buses.pulseBus.id,
-    level: 0.5,
+    level: 0.72,
     pan: 0.2,
   });
 
+  const glass = p.addChannel({
+    name: "Aurora · bowed glass",
+    instrument: bowedGlass(),
+    mixerChannelId: buses.fxBus.id,
+    level: 0.65,
+    effectChain: [effect("chorus", { rateHz: 0.32, depth: 0.32, delayMs: 16, width: 1.45 }, { mix: 0.23 })],
+  });
   const lift = synth("Air · build breath", buildAir(), buses.fxBus, 0.4);
   const riser = synth("Riser · rising saws", riserTone(), buses.fxBus, 0.3);
   const fall = synth("Air · downlifter", downlifter(), buses.fxBus, 0.4);
-  const impact = synth("Impact · arrival noise", impactNoise(), buses.fxBus, 0.45);
-  const swell = synth("Swell · reverse noise", reverseSwell(), buses.fxBus, 0.36);
+  const impact = synth("Impact · arrival noise", impactNoise(), buses.fxBus, 0.38);
+  const swell = synth("Swell · reverse noise", reverseSwell(), buses.fxBus, 0.53);
   const boom = synth("Boom · falling sine", subFall(), buses.subBus, 0.5);
   for (const channel of p.channels) channel.level *= channelStage(channel);
   for (const bus of p.mixerChannels)
@@ -86,6 +101,7 @@ export function createMix(p: Project, assets: SongAssets) {
     inner,
     pluck,
     star,
+    glass,
     lift,
     riser,
     fall,

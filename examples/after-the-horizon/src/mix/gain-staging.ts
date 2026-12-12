@@ -11,12 +11,12 @@ import { effect, type Channel } from "@oxitone/core";
  * meters drop below full scale while every compressor, clipper and limiter sees the level it had.
  */
 export const BUS_TRIM_DB = {
-  /** Sixteen detuned saws align their phases now and then and peak 17 dB over their average. */
-  chords: 9.5,
+  /** Reserve room for peaks where the detuned saws line up. */
+  chords: 13,
   lead: 4.5,
   bassline: 4.5,
   inner: 2.5,
-  piano: 1.5,
+  piano: 5,
   kick: 1.5,
   snare: 8,
   tops: 4,

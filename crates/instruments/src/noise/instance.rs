@@ -8,7 +8,7 @@ use oxitone_dsp::voice::VoicePool;
 use oxitone_graph::abi::{PluginInstance, ProcessContext};
 
 use super::params as p;
-use super::voice::{NoiseVoice, VoiceContext, CONTROL_CHUNK};
+use super::voice::{NoiseVoice, VoiceContext};
 
 const MAX_VOICES: usize = 32;
 pub(super) const MAX_HELD: usize = 16;
@@ -25,10 +25,10 @@ pub struct NoiseSynthInstance {
     pub(super) width: OnePoleSmoother,
     pub(super) filter_cutoff: OnePoleSmoother,
     pub(super) filter_resonance: OnePoleSmoother,
-    density_chunks: Vec<f64>,
-    width_chunks: Vec<f64>,
-    cutoff_chunks: Vec<f64>,
-    resonance_chunks: Vec<f64>,
+    density_curve: Vec<f32>,
+    width_curve: Vec<f32>,
+    cutoff_curve: Vec<f32>,
+    resonance_curve: Vec<f32>,
     pub(super) held: [u8; MAX_HELD],
     pub(super) held_count: usize,
     pub(super) mono_slot: Option<usize>,
@@ -37,7 +37,6 @@ pub struct NoiseSynthInstance {
 
 impl NoiseSynthInstance {
     pub fn new(sample_rate: f64, max_block: usize, values: Vec<f64>) -> Self {
-        let cap = max_block / CONTROL_CHUNK + 2;
         let mut instance = Self {
             sample_rate,
             max_block,
@@ -49,10 +48,10 @@ impl NoiseSynthInstance {
             width: OnePoleSmoother::new(sample_rate, SMOOTH_MS),
             filter_cutoff: OnePoleSmoother::new(sample_rate, SMOOTH_MS),
             filter_resonance: OnePoleSmoother::new(sample_rate, SMOOTH_MS),
-            density_chunks: vec![0.0; cap],
-            width_chunks: vec![0.0; cap],
-            cutoff_chunks: vec![0.0; cap],
-            resonance_chunks: vec![0.0; cap],
+            density_curve: vec![0.0; max_block],
+            width_curve: vec![0.0; max_block],
+            cutoff_curve: vec![0.0; max_block],
+            resonance_curve: vec![0.0; max_block],
             held: [0; MAX_HELD],
             held_count: 0,
             mono_slot: None,
@@ -84,21 +83,13 @@ impl NoiseSynthInstance {
 
     fn render_segment(&mut self, out_l: &mut [f32], out_r: &mut [f32]) {
         let frames = out_l.len();
-        let chunks = frames.div_ceil(CONTROL_CHUNK);
-        for c in 0..chunks {
-            let n = CONTROL_CHUNK.min(frames - c * CONTROL_CHUNK);
-            let (mut d, mut w, mut hz, mut r) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
-            for _ in 0..n {
-                d = self.density.next_sample();
-                w = self.width.next_sample();
-                hz = self.filter_cutoff.next_sample();
-                r = self.filter_resonance.next_sample();
-            }
-            self.density_chunks[c] = f64::from(d);
-            self.width_chunks[c] = f64::from(w);
-            self.cutoff_chunks[c] = f64::from(hz);
-            self.resonance_chunks[c] = f64::from(r);
-        }
+        crate::synth_gain::fill_curve(&mut self.density, &mut self.density_curve[..frames]);
+        crate::synth_gain::fill_curve(&mut self.width, &mut self.width_curve[..frames]);
+        crate::synth_gain::fill_curve(&mut self.filter_cutoff, &mut self.cutoff_curve[..frames]);
+        crate::synth_gain::fill_curve(
+            &mut self.filter_resonance,
+            &mut self.resonance_curve[..frames],
+        );
         let filter_kind = [
             BiquadKind::Lowpass,
             BiquadKind::Highpass,
@@ -107,11 +98,11 @@ impl NoiseSynthInstance {
         let ctx = VoiceContext {
             sample_rate: self.sample_rate,
             color: self.values[p::COLOR] as usize,
-            density_chunks: &self.density_chunks[..chunks],
-            width_chunks: &self.width_chunks[..chunks],
+            density_curve: &self.density_curve[..frames],
+            width_curve: &self.width_curve[..frames],
             filter_kind,
-            cutoff_chunks: &self.cutoff_chunks[..chunks],
-            resonance_chunks: &self.resonance_chunks[..chunks],
+            cutoff_curve: &self.cutoff_curve[..frames],
+            resonance_curve: &self.resonance_curve[..frames],
             key_track: self.values[p::FILTER_KEY_TRACK],
             filter_env_amount: self.values[p::FILTER_ENV_AMOUNT],
             lfo_shape: self.values[p::LFO_SHAPE] as usize,
@@ -136,19 +127,7 @@ impl NoiseSynthInstance {
                 }
             }
         }
-        let mut k = 0usize;
-        while k < frames {
-            let end = (k + CONTROL_CHUNK).min(frames);
-            let pan = self.pan.value();
-            let (gl, gr) = (1.0 - pan.max(0.0), 1.0 + pan.min(0.0));
-            for j in k..end {
-                let gain = self.level.next_sample();
-                self.pan.next_sample();
-                out_l[j] *= gain * gl;
-                out_r[j] *= gain * gr;
-            }
-            k = end;
-        }
+        crate::synth_gain::apply_output(&mut self.level, &mut self.pan, out_l, out_r);
     }
 }
 
@@ -171,11 +150,10 @@ impl PluginInstance for NoiseSynthInstance {
         }
         if max_block != self.max_block {
             self.max_block = max_block;
-            let cap = max_block / CONTROL_CHUNK + 2;
-            self.density_chunks = vec![0.0; cap];
-            self.width_chunks = vec![0.0; cap];
-            self.cutoff_chunks = vec![0.0; cap];
-            self.resonance_chunks = vec![0.0; cap];
+            self.density_curve = vec![0.0; max_block];
+            self.width_curve = vec![0.0; max_block];
+            self.cutoff_curve = vec![0.0; max_block];
+            self.resonance_curve = vec![0.0; max_block];
         }
         self.snap_smoothers();
     }

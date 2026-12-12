@@ -1,0 +1,260 @@
+{
+  "title": "After the Horizon / piano, bass answers and supersaw voicing",
+  "reference": "Opening and FX revision, before changing piano voicing, drop layers and bass score. Same master chain, soundpacks and 26 OXP plug-ins. Files compared at 48 kHz stereo, PCM24 with TPDF, 128-frame blocks and a three-second tail. No output device or listening panel.",
+  "durationSeconds": 182.2,
+  "piano": {
+    "source": "Headroom Piano, Yamaha C3, stereo FLAC at 44100 Hz, PCM16. Close and Decca pairs, 17 roots per pair and five recorded dynamics.",
+    "resampling": "Per microphone, render the grand alone without channel inserts at 120 BPM, 900 ms hold every 1500 ms. Compare stereo float32 outputs over all 133 strikes with SNR = 20 log10(rms(256) / rms(256 - 512)). Use the same tuned regions and gain in both renders. The 512-tap render is a comparison, not a ground truth.",
+    "strikes": "85 calibration strikes plus MIDI keys 38, 40, 49, 50, 52, 59, 61, 62, 64, 68, 71, 73, 74, 76, 80, 83 at 0.69, 0.85 and 0.95.",
+    "sinc256vs512SnrDb": {
+      "close": 86.07,
+      "decca": 86.99
+    },
+    "independentCheck": "Compare each dry 256-tap output at 25–750 ms to the trimmed recording, interpolated at the tuned playback rate using 4x Kaiser-windowed polyphase interpolation followed by a fifth-order spline. Align the export latency and fit one gain across both channels. The residual includes differences in filtering and file edits.",
+    "medianSourceComparisonSnrDb": {
+      "close": 79.56,
+      "decca": 79.73
+    },
+    "calibration": "Measure the summed microphone channels over 60–700 ms before bus voicing. Compare stereo power with the power of (L + R) / 2. Use 17 roots, keys 37 and 83 at the edges, at velocities 0.30, 0.47, 0.69, 0.85, 0.95. Reproduce with pnpm example:horizon:audit.",
+    "maxMonoLossDb": {
+      "before": 7.589,
+      "after": 0.4664
+    },
+    "maxAbsoluteLevelErrorDb": 0.00664,
+    "oldWorstStrike": {
+      "pitch": 78,
+      "velocity": 0.69,
+      "monoLossDbAfter": 0.42
+    },
+    "openingBar2": {
+      "heldOverlapBeatsBefore": 2.095,
+      "heldOverlapBeatsAfter": 0
+    }
+  },
+  "mix": {
+    "method": "Use pnpm example:horizon and pnpm example:horizon:stems. Master figures cover the song. The piano and shared long hall are master-send stems over bars 41–48, the bass covers 73–80 and the chords cover 81–88. The bass attack sums the sub, harmonic bassline and mid bass stems in the first 180 ms of bars 74, 76, 78, 80. Levels are not loudness matched for measurement.",
+    "before": {
+      "wavSha256": "135282227a5f29ac609ce0c34947928492ddd5bbbb283f62c68efe0c1c88282d",
+      "lufs": -10.45,
+      "truePeakDbtp": -1.44,
+      "pianoRmsDbfs": -32.68,
+      "longHallRmsDbfs": -34.92,
+      "dropIIRmsDbfs": -11.44,
+      "midBassCrestDb": 15.27,
+      "bassAttackRmsDbfs": [-27.7, -27, -27, -30.6],
+      "chordRmsDbfs": -30.45,
+      "chordSideToMidDb": -4.73
+    },
+    "after": {
+      "wavSha256": "5cd37ca454561974517c0e42dea306a4fe16a4857d3df54cc23884e0b499ce0b",
+      "lufs": -10.42,
+      "truePeakDbtp": -1.39,
+      "pianoRmsDbfs": -31.66,
+      "longHallRmsDbfs": -41.22,
+      "dropIIRmsDbfs": -11.57,
+      "midBassCrestDb": 17.11,
+      "bassAttackRmsDbfs": [-26.6, -25.4, -25.8, -28.6],
+      "chordRmsDbfs": -30.45,
+      "chordSideToMidDb": -3.37
+    },
+    "fullAudit": {
+      "channelCount": 45,
+      "maxChannelDbtp": -6.0146,
+      "busCountExcludingMaster": 23,
+      "maxBusDbtp": -5.1526,
+      "monoSubMaxStep": 0.00173
+    }
+  },
+  "wasm": {
+    "method": "pnpm example:horizon:wasm, Node v26.13.1, full rendered PCM compared with native. Allocation counters over 4000 process blocks from zero-based bar 24.",
+    "maxPcmDifference": 7.152557373046875e-7,
+    "processAllocations": 0,
+    "processDeallocations": 0,
+    "memoryBytes": 792657920
+  },
+  "profile": {
+    "method": "Release song-profile, native builtin graph with hash-pinned Circuit. 128 warmup and 4000 timed blocks per zero-based start bar. First run overlapped the mix audit. The second pair ran sequentially. These are offline block times, not callback measurements.",
+    "cpu": "Apple M5 Max",
+    "device": "offline memory buffers",
+    "sampleRate": 48000,
+    "blockSize": 128,
+    "deadlineMs": 2.66667,
+    "callbackP95Ms": null,
+    "callbackP99Ms": null,
+    "xruns": null,
+    "initialAfter": [
+      {
+        "startBar": 0,
+        "p95Ms": 0.5181,
+        "p99Ms": 0.7242,
+        "maxMs": 1.6803,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 24,
+        "p95Ms": 0.4684,
+        "p99Ms": 0.5684,
+        "maxMs": 2.2348,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 40,
+        "p95Ms": 0.9413,
+        "p99Ms": 1.3793,
+        "maxMs": 14.6618,
+        "deadlineExceedances": 9
+      },
+      {
+        "startBar": 48,
+        "p95Ms": 0.9738,
+        "p99Ms": 1.1831,
+        "maxMs": 2.3105,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 72,
+        "p95Ms": 0.3957,
+        "p99Ms": 0.4738,
+        "maxMs": 1.976,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 80,
+        "p95Ms": 0.4001,
+        "p99Ms": 0.4861,
+        "maxMs": 0.8629,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 88,
+        "p95Ms": 0.4368,
+        "p99Ms": 0.6243,
+        "maxMs": 1.6637,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 104,
+        "p95Ms": 0.4377,
+        "p99Ms": 0.4789,
+        "maxMs": 0.892,
+        "deadlineExceedances": 0
+      }
+    ],
+    "before": [
+      {
+        "startBar": 0,
+        "p95Ms": 0.4618,
+        "p99Ms": 0.4979,
+        "maxMs": 0.6072,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 24,
+        "p95Ms": 0.3884,
+        "p99Ms": 0.4422,
+        "maxMs": 0.5879,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 40,
+        "p95Ms": 0.9706,
+        "p99Ms": 1.0425,
+        "maxMs": 1.74,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 48,
+        "p95Ms": 1.0753,
+        "p99Ms": 1.1538,
+        "maxMs": 1.3728,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 72,
+        "p95Ms": 0.3454,
+        "p99Ms": 0.4171,
+        "maxMs": 0.4665,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 80,
+        "p95Ms": 0.381,
+        "p99Ms": 0.4267,
+        "maxMs": 0.599,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 88,
+        "p95Ms": 0.3951,
+        "p99Ms": 0.453,
+        "maxMs": 0.5779,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 104,
+        "p95Ms": 0.416,
+        "p99Ms": 0.4793,
+        "maxMs": 0.596,
+        "deadlineExceedances": 0
+      }
+    ],
+    "after": [
+      {
+        "startBar": 0,
+        "p95Ms": 0.3829,
+        "p99Ms": 0.4162,
+        "maxMs": 0.6186,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 24,
+        "p95Ms": 0.3474,
+        "p99Ms": 0.4019,
+        "maxMs": 0.471,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 40,
+        "p95Ms": 0.7587,
+        "p99Ms": 0.8441,
+        "maxMs": 0.9743,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 48,
+        "p95Ms": 0.8361,
+        "p99Ms": 0.9765,
+        "maxMs": 2.0137,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 72,
+        "p95Ms": 0.3839,
+        "p99Ms": 0.4373,
+        "maxMs": 0.8646,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 80,
+        "p95Ms": 0.3968,
+        "p99Ms": 0.4777,
+        "maxMs": 2.0677,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 88,
+        "p95Ms": 0.4035,
+        "p99Ms": 0.4702,
+        "maxMs": 1.2779,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 104,
+        "p95Ms": 0.4028,
+        "p99Ms": 0.4359,
+        "maxMs": 1.1105,
+        "deadlineExceedances": 0
+      }
+    ]
+  }
+}

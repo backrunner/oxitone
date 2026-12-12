@@ -9,11 +9,10 @@ use oxitone_graph::{
     HostContext, Plugin, PluginCapabilities, PluginDescriptor, PluginInstance, ProcessContext,
 };
 
+use super::predelay::Predelay;
 use super::reverb_tank::Tank;
-use crate::effects::controls::Control as C;
+use crate::effects::controls::{Control as C, Controls};
 use crate::effects::descriptor;
-
-const MAX_PREDELAY_SECONDS: f64 = 0.1;
 
 const BASE: [C; 3] = [
     C::seconds("decaySeconds", "Decay Time", 0.1, 12.0, 1.8),
@@ -48,50 +47,12 @@ impl Plugin for ReverbPlugin {
     }
 }
 
-/// Preallocated delay line read a whole number of frames behind the write cursor.
-struct Predelay {
-    buf: Vec<f32>,
-    pos: usize,
-}
-
-impl Predelay {
-    fn new(sample_rate: f64) -> Self {
-        Self {
-            buf: vec![0.0; (MAX_PREDELAY_SECONDS * sample_rate) as usize + 2],
-            pos: 0,
-        }
-    }
-
-    /// Store `x` and return the sample stored `frames` calls earlier (`x` itself for zero).
-    #[inline]
-    fn next(&mut self, x: f32, frames: usize) -> f32 {
-        self.buf[self.pos] = x;
-        let read = if self.pos >= frames {
-            self.pos - frames
-        } else {
-            self.pos + self.buf.len() - frames
-        };
-        self.pos += 1;
-        if self.pos == self.buf.len() {
-            self.pos = 0;
-        }
-        self.buf[read]
-    }
-
-    fn clear(&mut self) {
-        self.buf.fill(0.0);
-        self.pos = 0;
-    }
-}
-
 struct ReverbInstance {
     sample_rate: f64,
-    decay_seconds: f64,
-    damping: f64,
-    /// Decay and damping the tank was last set to.
-    applied: (f64, f64),
-    predelay_ms: f64,
-    predelay: [Predelay; 2],
+    base: Controls<3>,
+    tick: u8,
+    first: bool,
+    predelay: Predelay,
     tank: Tank,
     tail_remaining: u64,
     shape: crate::effects::wet_shape::WetShape,
@@ -99,79 +60,65 @@ struct ReverbInstance {
 
 impl ReverbInstance {
     fn new(sample_rate: f64, _max_block_size: u32) -> Self {
-        let mut instance = Self {
+        Self {
             sample_rate,
-            decay_seconds: 1.8,
-            damping: 0.4,
-            applied: (f64::NAN, f64::NAN),
-            predelay_ms: 20.0,
-            predelay: [Predelay::new(sample_rate), Predelay::new(sample_rate)],
+            base: Controls::new(&BASE, sample_rate),
+            tick: 0,
+            first: true,
+            predelay: Predelay::new(sample_rate),
             tank: Tank::new(sample_rate),
             tail_remaining: 0,
             shape: crate::effects::wet_shape::WetShape::new(sample_rate),
-        };
-        instance.update_decay();
-        instance
-    }
-
-    fn set_parameter(&mut self, id: &str, value: f64) {
-        if !value.is_finite() {
-            return;
-        }
-        match id {
-            "decaySeconds" => self.decay_seconds = value.clamp(0.1, 12.0),
-            "damping" => self.damping = value.clamp(0.0, 1.0),
-            "predelayMs" => self.predelay_ms = value.clamp(0.0, 100.0),
-            _ => {}
-        }
-    }
-
-    /// Control rate: recompute the loop gains and filters only when a parameter moved.
-    fn update_decay(&mut self) {
-        let wanted = (self.decay_seconds, self.damping);
-        if wanted != self.applied {
-            self.applied = wanted;
-            self.tank.set_decay(self.decay_seconds, self.damping);
         }
     }
 
     fn max_tail_frames(&self) -> u64 {
         // -100 dB ≈ 5/3 × RT60, plus predelay and the longest loop.
-        (self.decay_seconds * self.sample_rate * (100.0 / 60.0)
-            + (self.predelay_ms / 1000.0 + 0.15) * self.sample_rate) as u64
+        let decay = self.base.target[0].max(self.base.current()[0]);
+        let requested = (self.base.target[2] * 0.001 * self.sample_rate).round() as usize;
+        (self.sample_rate * (decay * (100.0 / 60.0) + 0.15)) as u64
+            + requested.max(self.predelay.longest_tap()) as u64
     }
 }
 
 impl PluginInstance for ReverbInstance {
     fn prepare(&mut self, sample_rate: f64, _max_block_size: u32) {
         self.sample_rate = sample_rate;
-        self.applied = (f64::NAN, f64::NAN);
-        self.predelay = [Predelay::new(sample_rate), Predelay::new(sample_rate)];
+        self.base.set_rate(sample_rate);
+        self.predelay = Predelay::new(sample_rate);
         self.tank = Tank::new(sample_rate);
         self.shape.set_rate(sample_rate);
         self.reset();
-        self.update_decay();
     }
 
     fn process(&mut self, ctx: &mut ProcessContext<'_>) {
-        for event in ctx.parameter_events {
-            self.set_parameter(event.parameter_id, event.value);
-        }
-        self.update_decay();
+        self.base.events(ctx.parameter_events);
         let frames = ctx.frames;
-        let predelay_frames = ((self.predelay_ms / 1000.0 * self.sample_rate) as usize)
-            .min(self.predelay[0].buf.len() - 1);
+        if self.first && frames > 0 {
+            self.base.reset();
+            self.tank
+                .set_decay(self.base.target[0], self.base.target[1]);
+            self.first = false;
+        }
+        let predelay_frames = (self.base.target[2] * 0.001 * self.sample_rate).round() as usize;
         let mut block_peak = 0.0f32;
         for n in 0..frames {
+            if !self.base.is_settled() {
+                let [decay, damping, _] = self.base.next();
+                if self.tick == 0 || self.base.is_settled() {
+                    self.tank.set_decay(decay, damping);
+                }
+                self.tick = (self.tick + 1) & 31;
+            }
             let mut input = [ctx.inputs[0][n], ctx.inputs[1][n]];
-            for (sample, predelay) in input.iter_mut().zip(&mut self.predelay) {
+            for sample in &mut input {
                 if !sample.is_finite() {
                     *sample = 0.0;
                 }
                 block_peak = block_peak.max(sample.abs());
-                *sample = predelay.next(*sample, predelay_frames);
             }
-            let [left, right] = self.tank.next(input[0], input[1]);
+            let [l, r] = self.predelay.next(input, predelay_frames);
+            let [left, right] = self.tank.next(l, r);
             ctx.outputs[0][n] = left;
             ctx.outputs[1][n] = right;
         }
@@ -184,9 +131,10 @@ impl PluginInstance for ReverbInstance {
     }
 
     fn reset(&mut self) {
-        for line in &mut self.predelay {
-            line.clear();
-        }
+        self.predelay.reset();
+        self.first = true;
+        self.tick = 0;
+        self.base.reset();
         self.tank.reset();
         self.tail_remaining = 0;
         self.shape.reset();

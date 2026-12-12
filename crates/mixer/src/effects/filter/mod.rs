@@ -12,3 +12,4 @@ pub mod nonlinear_filter;
 pub mod resonator;
 #[cfg(feature = "effects-full")]
 pub mod spectral_balancer;
+mod state_variable;

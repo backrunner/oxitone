@@ -121,6 +121,7 @@ impl NoiseSynthInstance {
         );
         v.amp.note_on();
         v.filter_env.note_on();
+        v.invalidate_control();
     }
 
     fn note_on(&mut self, pitch: u8, velocity: f32) {
@@ -169,6 +170,7 @@ impl NoiseSynthInstance {
         };
         v.pitch_target = target;
         v.note = pitch;
+        v.invalidate_control();
         if let Some((raw, gain)) = vel_gain {
             v.raw_velocity = raw;
             v.velocity_gain = gain;

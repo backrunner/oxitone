@@ -124,6 +124,7 @@ prepare 资源查找。缓存导入后可删除源文件，保存/移动/恢复�
 - **Dither**：bit depth 降低只在导出边界发生。16/24-bit 导出默认加 1 LSB TPDF dither（`dither: 'none'` 可关闭）；32-bit float 不加 dither。dither 使用项目 seed 驱动的 versioned PRNG，保证相同快照导出字节一致。
 - **Stem 导出**：`stems: 'mixer-channels'|'tracks'` 时 `path` 是输出目录，master 文件始终附带。Mixer stems 使用同一 RenderGraph、seed 和 transport 区间，在各 bus 送入 Master 前、完成 PDC 后 tap；包含该 bus 实例直接送往 Master 的辅助输出，其余输出计入最终送入 Master 的目标 bus。求和重建的是这些 bus 对 Master 入口的贡献，不包含 Master inserts/fader 和最终 limiter；不能与经过非线性 Master 处理的文件直接逐样本相加比较。Track stems 分别关闭其他 Track 后通过完整图导出，保留辅助输入输出、侧链和效果路由；非线性/跨 Track 处理不承诺分轨求和等于总混音。
 - **Render report**：每次导出返回每个文件的 `durationSeconds`、`peakDbfs`、4x oversampled `truePeakDbfs`、EBU R128 `integratedLufs`，以及图内部总延迟 `graphLatencyFrames`。loudness 计算与导出共用同一遍渲染，不允许二次渲染引入差异。
+- 导出和预览都调用 `oxitone_dsp::meter` 的 K 加权和综合响度计算。48 kHz 的两级滤波分别对照 [ITU-R BS.1770-5](https://www.itu.int/rec/R-REC-BS.1770/en) 附件 1 的表 1、表 2，其他采样率按工作频率预畸变。每 100 ms 统计一次左右声道加权能量，用完整的 400 ms 窗口做两轮筛选，先排除不高于 −70 LUFS 的窗口，再同时应用绝对门限和相对门限（第一轮均值减 10 LU）。预览按保留历史计算，导出按完整文件计算。计量不改变送给编码器的 PCM。
 - Metronome 默认不进导出，`includeMetronome: true` 时混入 master 与所有 stem。
 
 ## Ogg Vorbis 导出
@@ -173,7 +174,7 @@ MIDI 只有 16 个 channel，分配规则如下：
 
 ## 兼容与迁移
 
-任何 format/protocol major bump 都提供迁移器和 changelog；minor 字段必须有默认值。旧项目导入时先验证，再迁移到内存中的最新 snapshot，写回由用户显式触发。项目文件不包含 native cache、设备路径、临时 meter 或 playback position。
+任何 format/protocol major bump 都提供迁移器和 changelog；minor 字段必须有默认值。`formatVersion` 与 `protocolVersion` 统一按 `major.minor` 校验：遇到更高 `major` 或更高 `minor` 时返回 `ProtocolVersionUnsupported` 并附带 `action: "upgrade-oxitone"` 提示升级宿主工具链，遇到更低不兼容 `major` 时附带 `action: "migrate-project"`。旧项目导入时先验证，再迁移到内存中的最新 snapshot，写回由用户显式触发（`oxitone project check` 只读检查，`oxitone project upgrade` 显式升级源码工程依赖与 `oxitone.json` 版本约束并离线自检，不覆盖未恢复的 `.oxitone-source-save` 日志）。项目文件不包含 native cache、设备路径、临时 meter 或 playback position。
 
 ## 预设（Preset）
 

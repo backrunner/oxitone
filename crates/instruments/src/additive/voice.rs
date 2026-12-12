@@ -4,7 +4,12 @@
 use std::sync::OnceLock;
 
 use oxitone_dsp::envelope::Adsr;
-use oxitone_dsp::gain_pan::equal_power_gains;
+#[path = "voice_spectrum.rs"]
+mod voice_spectrum;
+
+pub(super) fn warm_pan_table() {
+    pan_sin_table();
+}
 
 use super::spectrum::{compute_spectrum, fast_sin_unit, PartialBin, SpectrumConfig, MAX_PARTIALS};
 
@@ -28,17 +33,17 @@ fn pan_sin_table() -> &'static [f32; MAX_PARTIALS] {
 pub struct VoiceContext<'a> {
     pub sample_rate: f64,
     pub partials: usize,
-    pub rolloff_chunks: &'a [f64],
+    pub rolloff_curve: &'a [f32],
     pub even_odd: f64,
-    pub fundamental_chunks: &'a [f64],
+    pub fundamental_curve: &'a [f32],
     pub stretch: f64,
-    pub formant_chunks: &'a [f64],
+    pub formant_curve: &'a [f32],
     pub formant_width: f64,
     pub formant_depth: f64,
     pub comb: f64,
     pub harmonic_decay: f64,
     pub shimmer: f64,
-    pub spread_chunks: &'a [f32],
+    pub spread_curve: &'a [f32],
     pub mod_rolloff: f64,
     pub mod_formant: f64,
     pub lfo_shape: usize,
@@ -51,6 +56,8 @@ pub struct VoiceContext<'a> {
 pub struct AdditiveVoice {
     phases: [f64; MAX_PARTIALS],
     inc: [f64; MAX_PARTIALS],
+    spectrum: Option<(f64, SpectrumConfig)>,
+    amplitudes: [f32; MAX_PARTIALS],
     amp_l: [f32; MAX_PARTIALS],
     amp_r: [f32; MAX_PARTIALS],
     pan_l: [f32; MAX_PARTIALS],
@@ -58,6 +65,7 @@ pub struct AdditiveVoice {
     last_spread: f32,
     partial_decay: [f32; MAX_PARTIALS],
     active_partials: usize,
+    elapsed: usize,
     pub amp: Adsr,
     pub mod_env: Adsr,
     pub lfo_phase: f64,
@@ -75,6 +83,8 @@ impl AdditiveVoice {
         Self {
             phases: [0.0; MAX_PARTIALS],
             inc: [0.0; MAX_PARTIALS],
+            spectrum: None,
+            amplitudes: [0.; MAX_PARTIALS],
             amp_l: [0.0; MAX_PARTIALS],
             amp_r: [0.0; MAX_PARTIALS],
             pan_l: [std::f32::consts::FRAC_1_SQRT_2; MAX_PARTIALS],
@@ -82,6 +92,7 @@ impl AdditiveVoice {
             last_spread: 0.0,
             partial_decay: [1.0; MAX_PARTIALS],
             active_partials: 0,
+            elapsed: 0,
             amp: Adsr::new(sample_rate),
             mod_env: Adsr::new(sample_rate),
             lfo_phase: 0.0,
@@ -105,12 +116,14 @@ impl AdditiveVoice {
             self.phases[h] = (spread * ((h as f64 * 0.618_033_988_75).fract())).rem_euclid(1.0);
         }
         self.partial_decay.fill(1.0);
+        self.elapsed = 0;
         self.control_remaining = 0;
     }
 
     pub fn reset_playback_state(&mut self) {
         self.phases.fill(0.0);
         self.partial_decay.fill(1.0);
+        self.elapsed = 0;
         self.lfo_phase = 0.0;
         self.control_remaining = 0;
     }
@@ -124,76 +137,13 @@ impl AdditiveVoice {
         self.pitch_semis = if overshot { self.pitch_target } else { next };
     }
 
-    fn update_control(&mut self, ctx: &VoiceContext<'_>, chunk_idx: usize, chunk_frames: usize) {
-        let lfo = crate::wavetable::lfo_value(ctx.lfo_shape, self.lfo_phase);
-        let mod_val = f64::from(self.mod_env.level());
-        let modulated_semis = self.pitch_semis + lfo * ctx.lfo_pitch;
-        let base_freq = 440.0 * 2f64.powf((modulated_semis - 69.0) / 12.0);
-        let formant_semis = mod_val * ctx.mod_formant + lfo * ctx.lfo_formant;
-        let eff_formant =
-            (ctx.formant_chunks[chunk_idx] * 2f64.powf(formant_semis / 12.0)).clamp(40.0, 18_000.0);
-
-        let cfg = SpectrumConfig {
-            partials: ctx.partials,
-            rolloff: ctx.rolloff_chunks[chunk_idx] - mod_val * ctx.mod_rolloff * 1.2,
-            even_odd: ctx.even_odd + lfo * ctx.lfo_even_odd,
-            fundamental: ctx.fundamental_chunks[chunk_idx],
-            stretch: ctx.stretch,
-            formant_hz: eff_formant,
-            formant_width: ctx.formant_width,
-            formant_depth: ctx.formant_depth,
-            comb: ctx.comb,
-            shimmer: ctx.shimmer,
-        };
-        let mut bins = [PartialBin::default(); MAX_PARTIALS];
-        self.active_partials = compute_spectrum(base_freq, ctx.sample_rate, &cfg, &mut bins);
-
-        let inv_sr = 1.0 / ctx.sample_rate;
-        let dt = chunk_frames as f64 * inv_sr;
-        let spread = ctx.spread_chunks[chunk_idx];
-        if spread != self.last_spread {
-            self.last_spread = spread;
-            if spread == 0.0 {
-                self.pan_l.fill(std::f32::consts::FRAC_1_SQRT_2);
-                self.pan_r.fill(std::f32::consts::FRAC_1_SQRT_2);
-            } else {
-                let pan_sin = pan_sin_table();
-                self.pan_l[0] = std::f32::consts::FRAC_1_SQRT_2;
-                self.pan_r[0] = std::f32::consts::FRAC_1_SQRT_2;
-                for idx in 1..MAX_PARTIALS {
-                    let (gl, gr) = equal_power_gains(spread * pan_sin[idx]);
-                    self.pan_l[idx] = gl;
-                    self.pan_r[idx] = gr;
-                }
-            }
-        }
-        let damp_step = if ctx.harmonic_decay > 0.0 {
-            (-ctx.harmonic_decay * 6.0 / 31.0 * dt).exp()
-        } else {
-            1.0
-        };
-        let mut damp = 1.0f64;
-        for idx in 0..self.active_partials {
-            self.inc[idx] = bins[idx].freq_hz * inv_sr;
-            if idx > 0 && ctx.harmonic_decay > 0.0 {
-                damp *= damp_step;
-                self.partial_decay[idx] = (self.partial_decay[idx] * damp as f32).max(0.0);
-            }
-            let mag = bins[idx].amp * self.partial_decay[idx];
-            self.amp_l[idx] = mag * self.pan_l[idx];
-            self.amp_r[idx] = mag * self.pan_r[idx];
-        }
-    }
-
     pub fn render(&mut self, out_l: &mut [f32], out_r: &mut [f32], ctx: &VoiceContext<'_>) {
         let mut offset = 0usize;
         let total = out_l.len();
         while offset < total {
-            let chunk_idx = offset / CONTROL_CHUNK;
             if self.control_remaining == 0 {
-                let step_len = CONTROL_CHUNK.min(total - offset);
-                self.update_control(ctx, chunk_idx, step_len);
-                self.control_remaining = step_len;
+                self.update_control(ctx, offset);
+                self.control_remaining = CONTROL_CHUNK;
             }
             let n = self.control_remaining.min(total - offset);
             let active = self.active_partials;
@@ -283,6 +233,7 @@ impl AdditiveVoice {
                     next_lfo
                 };
             }
+            self.elapsed += n;
             self.advance_glide(n as f64);
             self.control_remaining -= n;
             offset += n;

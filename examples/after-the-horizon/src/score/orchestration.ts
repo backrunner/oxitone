@@ -1,4 +1,5 @@
 import type { Project } from "@oxitone/core";
+import { writeFirstLight } from "./first-light.js";
 import { form } from "./form.js";
 import { harmonyAt } from "./harmony.js";
 import type { createMix } from "../mix/mix.js";
@@ -13,6 +14,7 @@ export function writeOrchestra(p: Project, mix: ReturnType<typeof createMix>) {
   const violin = p.addTrack("Violins · upper line").use(mix.violins);
   const cello = p.addTrack("Cellos · lower line").use(mix.cellos);
   writePiano(soft, grand);
+  writeFirstLight(guitar, cello);
 
   // The guitar picks the chord in eighths from the fourth unit of the second pass, low string on
   // every beat, and carries that motion through the first eight bars of the build.
@@ -78,10 +80,29 @@ export function writeOrchestra(p: Project, mix: ReturnType<typeof createMix>) {
       note(80, 0.06, 2.3, 0.72),
       note(68, 2.5, 3.97, 0.54),
       note(64, 6.55, 1.32, 0.53),
-      note(69, 8, 7.68, 0.61),
+      note(73, 8, 7.68, 0.57),
       note(66, 16, 7.62, 0.56),
       note(64, 24, 5.32, 0.47),
     ],
     "Violins · carry the reprise",
   );
+
+  // Trade the voice for a low, slower A–G#–F#. Carry the F# across
+  // the change to D, then walk down to C# beneath the second piano chord.
+  phrase(
+    cello,
+    form.outro - 2,
+    6,
+    [
+      note(57, 0.12, 3.4, 0.49),
+      note(56, 4.05, 3.46, 0.46),
+      note(54, 7.85, 5.3, 0.52),
+      note(52, 13.5, 1.81, 0.42),
+      note(49, 16, 5.82, 0.44),
+    ],
+    "Cello · carry the answer into Horizon",
+  );
+  // The clean guitar takes over Orbit's rhythm, losing one note each time.
+  bar(guitar, form.outro + 1, [note(62, 1.51, 0.58, 0.41), note(66, 3.04, 0.71, 0.45)], "Guitar · D answer");
+  bar(guitar, form.outro + 3, [note(61, 2.98, 0.81, 0.37)], "Guitar · last echo");
 }

@@ -1,0 +1,395 @@
+{
+  "schema": "oxitone-song-production-v1",
+  "song": "After the Horizon",
+  "date": "2026-12-12",
+  "baseCommit": "368828e5a57f7593769dcb35108532200cee77ea",
+  "machine": {
+    "cpu": "Apple M5 Max",
+    "arch": "arm64",
+    "os": "macOS 27.2.1",
+    "node": "v26.13.1",
+    "rustc": "1.100.0"
+  },
+  "sampleRate": 48000,
+  "blockSize": 128,
+  "device": "offline memory buffers",
+  "callbackP95Ms": null,
+  "callbackP99Ms": null,
+  "cpuUtilization": null,
+  "xruns": null,
+  "method": "Both versions use a full PCM24 render through 26 standalone OXP plugins and the prepared soundpacks. The master includes 3 s of tail. Meter taps cover bars 1 through 112 with the full mix active. The before and after scores differ. Only the graph performance comparison holds the score fixed. These are offline measurements. No listening panel or device callback was used.",
+  "checks": ["pnpm example:horizon:prepare", "pnpm example:horizon", "pnpm example:horizon:stems", "pnpm example:horizon:audit", "pnpm build:wasm", "pnpm example:horizon:wasm"],
+  "before": {
+    "sha256": "d7de621907275a89ad36d54e41898a13c79b97f02a5c800505bf1e8cd2f27528",
+    "seconds": 182.2,
+    "notes": 3518,
+    "tracks": 43,
+    "standaloneOxp": 26,
+    "pluginFaults": 0,
+    "integratedLufs": -10.106,
+    "truePeakDbtp": -1.289,
+    "ffmpegEbur128": {
+      "integratedLufs": -10,
+      "lraLu": 9.1,
+      "peakDbtp": -1.3
+    },
+    "maxChannelDbtp": -6.015,
+    "maxBusDbtp": -4.619,
+    "graphLatencyFrames": 1680,
+    "sections": [
+      ["First light / Intro", -17.87, 16.284, -20.674, 0.61, -0.0000144],
+      ["Lift / Build I", -13.693, 12.404, -26.62, 0.753, -0.0002004],
+      ["Open sky / Drop I", -11.072, 9.57, -31.657, 0.844, 0.0001882],
+      ["Weightless / Break", -16.886, 15.303, -16.655, 0.491, -0.0001013],
+      ["Signal / Build II", -13.253, 11.794, -25.69, 0.75, -0.0003446],
+      ["Undertow / Drop II", -11.157, 9.763, -30.951, 0.868, 0.000237],
+      ["Beyond / Final chorus", -11.118, 9.712, -28.83, 0.82, 0.0002208],
+      ["Afterglow / Reprise", -18.249, 16.67, -24.036, 0.598, -0.0000429],
+      ["Horizon / Outro", -23.378, 18.455, -10.331, 0.411, 6e-7]
+    ],
+    "buildLiftDb": [2.621, 2.097],
+    "arrivalLiftDb": [16.271, 20.119],
+    "snareMedianMidLiftDb": [2.134, 2.173],
+    "breakLandingDb": 5.923,
+    "dropFourBarCrestDb": [
+      [25, 9.531],
+      [29, 9.563],
+      [33, 9.556],
+      [37, 9.594],
+      [73, 9.592],
+      [77, 9.859],
+      [81, 9.571],
+      [85, 9.729],
+      [89, 9.55],
+      [93, 9.622]
+    ],
+    "sub": {
+      "maximumStep": 0.10151757,
+      "maximumAtBar": 74.87499,
+      "stepsOver0_003": 27
+    },
+    "skyRelativeHighDbBars25to40": [-12.2, -11.3, -11.9, -11.1, -12.1, -11.2, -12.6, -11.6, -14, -13.7, -15.7, -15.3, -17.3, -17.7, -20.5, -19],
+    "drumBeatCrestP10P50P90Db": [
+      [25, 7.8, 8.8, 17.4],
+      [73, 7.1, 8.9, 16.6],
+      [81, 7.7, 8.7, 17.5]
+    ]
+  },
+  "after": {
+    "sha256": "e4a876a45d49fad0dfeae928701de6001b031f56604bb14c73f9b5f44e658789",
+    "seconds": 182.2,
+    "notes": 3558,
+    "tracks": 43,
+    "standaloneOxp": 26,
+    "pluginFaults": 0,
+    "integratedLufs": -10.461,
+    "truePeakDbtp": -1.442,
+    "ffmpegEbur128": {
+      "integratedLufs": -10.3,
+      "lraLu": 9,
+      "peakDbtp": -1.4
+    },
+    "maxChannelDbtp": -6.015,
+    "maxBusDbtp": -5.153,
+    "graphLatencyFrames": 1680,
+    "sections": [
+      ["First light / Intro", -18.253, 16.667, -19.935, 0.581, -0.0000114],
+      ["Lift / Build I", -14.191, 12.682, -25.668, 0.702, -0.0000945],
+      ["Open sky / Drop I", -11.296, 9.821, -32.299, 0.836, -0.0000139],
+      ["Weightless / Break", -17.026, 15.444, -16.114, 0.483, -0.0000449],
+      ["Signal / Build II", -13.699, 12.177, -24.569, 0.702, -0.0001771],
+      ["Undertow / Drop II", -11.456, 10.009, -31.815, 0.861, -0.0001931],
+      ["Beyond / Final chorus", -11.314, 9.868, -29.047, 0.811, 0.0001854],
+      ["Afterglow / Reprise", -18.632, 17.048, -23.751, 0.564, 0.0000465],
+      ["Horizon / Outro", -23.479, 18.455, -10.331, 0.411, 7e-7]
+    ],
+    "buildLiftDb": [2.895, 2.243],
+    "arrivalLiftDb": [15.364, 20.029],
+    "snareMedianMidLiftDb": [1.86, 1.774],
+    "breakLandingDb": 5.746,
+    "dropFourBarCrestDb": [
+      [25, 9.745],
+      [29, 9.763],
+      [33, 9.812],
+      [37, 9.815],
+      [73, 9.815],
+      [77, 10.126],
+      [81, 9.733],
+      [85, 9.854],
+      [89, 9.731],
+      [93, 9.927]
+    ],
+    "sub": {
+      "maximumStep": 0.0016606725,
+      "maximumAtBar": 76.82505,
+      "stepsOver0_003": 0
+    },
+    "skyRelativeHighDbBars25to40": [-12.1, -11.3, -12.1, -10.9, -12.2, -11.3, -12.5, -11.4, -12.9, -12.3, -13.1, -11.1, -12.6, -12.2, -13, -11.4],
+    "drumBeatCrestP10P50P90Db": [
+      [25, 8.7, 9.4, 17.4],
+      [73, 8, 9.5, 16.6],
+      [81, 8.5, 9.4, 17.5]
+    ]
+  },
+  "columns": {
+    "sections": ["section", "rmsDbfs", "crestDb", "lowSideToMidDb", "correlation", "dc"],
+    "dropFourBarCrestDb": ["firstBar", "crestDb"],
+    "drumBeatCrestP10P50P90Db": ["firstBar", "p10", "p50", "p90"],
+    "sub": "Maximum per-frame absolute difference of consecutive post-fader samples on the mono sine. The threshold is specific to this patch and fader.",
+    "skyRelativeHighDbBars25to40": "Fourth-order Butterworth high-pass at 6 kHz, restarted per bar, RMS relative to the full-band Sky channel.",
+    "drums": "Sample peak minus RMS for each quarter-note beat on the drum group over eight bars starting at bars 25, 73 and 81.",
+    "channel": ["name", "plugin", "insertChain", "bus", "beforeDbtp", "afterDbtp", "beforeRmsDbfs", "afterRmsDbfs"],
+    "bus": ["name", "insertChain", "auxiliary sends including automated zero starts", "beforeDbtp", "afterDbtp", "beforeRmsDbfs", "afterRmsDbfs"]
+  },
+  "channels": [
+    ["EDM · punch kick", "oxitone.drumkit", "", "Kick · detector", -6.53, -6.53, -26.348, -26.348],
+    ["Click · kick attack", "oxitone.noise", "", "Kick · detector", -10.784, -10.784, -47.334, -47.334],
+    ["Circuit · snare body", "example.drums", "", "Snare · backbeat", -6.015, -6.015, -34.657, -34.657],
+    ["EDM · snare", "oxitone.drumkit", "", "Snare · backbeat", -13.998, -13.998, -38.955, -38.955],
+    ["EDM · clap", "oxitone.drumkit", "filter", "Snare · backbeat", -15.228, -15.228, -44.837, -44.837],
+    ["Air · snare tail", "oxitone.noise", "", "Snare · backbeat", -24.702, -24.834, -53.503, -53.508],
+    ["EDM · open and closed hats", "oxitone.drumkit", "", "Tops · hats and cymbals", -14.192, -14.192, -38.186, -38.186],
+    ["Hands · maracas", "oxitone.drumkit", "", "Tops · hats and cymbals", -12.571, -12.571, -39.198, -39.198],
+    ["Rock · crash", "oxitone.drumkit", "", "Tops · hats and cymbals", -6.838, -6.838, -51.032, -51.032],
+    ["EDM · ride and crash layer", "oxitone.drumkit", "", "Tops · hats and cymbals", -21.003, -21.003, -46.978, -46.978],
+    ["EDM · tom and snare fills", "oxitone.drumkit", "", "Fills · toms and ghost snares", -7.778, -7.778, -33.076, -33.076],
+    ["EDM · ghost strokes", "oxitone.drumkit", "", "Fills · toms and ghost snares", -16.567, -16.567, -45.385, -45.385],
+    ["EDM · rim click", "oxitone.drumkit", "", "Percussion · hands and sticks", -15.04, -15.04, -47.377, -47.377],
+    ["Hands · tambourine", "oxitone.drumkit", "filter", "Percussion · hands and sticks", -14.479, -14.479, -45.644, -45.644],
+    ["Hands · bongos and congas", "oxitone.drumkit", "", "Percussion · hands and sticks", -9.468, -9.468, -40.161, -40.161],
+    ["Circuit · build snare roll", "example.drums", "", "Build · snare roll", -6.873, -6.873, -37.799, -37.799],
+    ["Soft Piano · close pair", "oxitone.multisampler", "utility", "Piano · close and hall pairs", -11.783, -11.783, -39.639, -39.639],
+    ["Soft Piano · hall pair", "oxitone.multisampler", "utility > filter", "Piano · close and hall pairs", -14.406, -14.406, -40.693, -40.693],
+    ["Grand Piano · close pair", "oxitone.multisampler", "utility", "Piano · close and hall pairs", -6.688, -6.688, -33.237, -33.237],
+    ["Grand Piano · hall pair", "oxitone.multisampler", "utility > filter", "Piano · close and hall pairs", -9.347, -9.347, -34.486, -34.486],
+    ["Clean Guitar · picking", "oxitone.multisampler", "filter", "Strings and plucked instruments", -11.861, -11.861, -37.006, -37.006],
+    ["Violin Section · upper line", "oxitone.multisampler", "", "Strings and plucked instruments", -14.994, -14.994, -35.317, -35.317],
+    ["Cello Section · lower line", "oxitone.multisampler", "", "Strings and plucked instruments", -10.861, -10.861, -32.149, -32.149],
+    ["Foundation · pure mono sub", "oxitone.wavetable", "", "Sub · short kick duck", -15.431, -15.248, -23.014, -23.027],
+    ["Foundation · harmonic bassline", "oxitone.wavetable", "", "Bassline · harmonic foundation", -6.35, -6.35, -25.578, -25.578],
+    ["Growl · yoi", "oxitone.wavetable", "distortion > nonlinear-filter", "Mid bass · kick sidechain", -10.471, -10.367, -29.949, -29.886],
+    ["Growl · wub", "oxitone.wavetable", "distortion > phaser", "Mid bass · kick sidechain", -7.491, -9.277, -31.875, -33.403],
+    ["Growl · screech", "oxitone.wavetable", "distortion > flanger", "Mid bass · kick sidechain", -6.413, -6.2, -40.696, -40.87],
+    ["Undertow · reese", "oxitone.wavetable", "", "Bassline · harmonic foundation", -15.802, -15.801, -33.522, -33.522],
+    ["Sky · wide supersaw", "oxitone.wavetable", "chorus", "Chords · rhythmic duck", -6.23, -6.513, -26.937, -27.6],
+    ["Halo · octave shimmer", "oxitone.wavetable", "", "Chords · rhythmic duck", -17.58, -16.477, -39.508, -38.62],
+    ["Body · centre saws", "oxitone.wavetable", "", "Chords · rhythmic duck", -11.206, -11.206, -29.317, -29.584],
+    ["Horizon · center lead", "oxitone.wavetable", "", "Hook · center", -6.606, -6.423, -25.626, -25.63],
+    ["Flare · octave lead", "oxitone.wavetable", "spreader", "Hook · center", -16.008, -16.008, -41.99, -41.99],
+    ["Voice · formant chop", "oxitone.additive", "", "Voice · chopped vowel", -10.691, -10.69, -30.421, -30.427],
+    ["Inner strings · additive", "oxitone.additive", "", "Harmony · sustained inner voices", -6.412, -6.412, -19.125, -19.125],
+    ["Orbit · build pluck", "oxitone.wavetable", "", "Orbit · pulse and echoes", -8.054, -8.076, -27.657, -28.007],
+    ["Star · glass bell", "oxitone.wavetable", "", "Orbit · pulse and echoes", -19.191, -15.882, -44.88, -47.022],
+    ["Air · build breath", "oxitone.noise", "", "Transitions · risers and impacts", -11.484, -11.487, -38.954, -38.954],
+    ["Riser · rising saws", "oxitone.wavetable", "", "Transitions · risers and impacts", -7.97, -7.584, -35.938, -35.399],
+    ["Air · downlifter", "oxitone.noise", "", "Transitions · risers and impacts", -14.883, -14.883, -44.46, -44.46],
+    ["Impact · arrival noise", "oxitone.noise", "", "Transitions · risers and impacts", -6.856, -6.855, -36.643, -36.643],
+    ["Swell · reverse noise", "oxitone.noise", "", "Transitions · risers and impacts", -8.863, -8.863, -39.755, -39.755],
+    ["Boom · falling sine", "oxitone.wavetable", "", "Sub · short kick duck", -13.982, -13.982, -39.232, -39.232]
+  ],
+  "busesIncludingMaster": [
+    ["Drums · glue", "utility > bus-compressor > clipper", "Hall · filtered return", -4.619, -5.153, -18.249, -19.765],
+    ["Kick · detector", "utility > eq > transient-shaper > clipper > filter", "Drums · glue, Drums · short room, Mid bass · kick sidechain (sidechain)", -8.2, -8.2, -26.036, -26.036],
+    ["Snare · backbeat", "utility > filter > eq > transient-shaper > clipper > filter", "Drums · glue, Drums · short room, Snare · plate", -6.353, -6.353, -27.816, -27.816],
+    ["Tops · hats and cymbals", "utility > filter > eq > stereo-imager > filter", "Drums · glue, Drums · short room", -7.684, -7.684, -35.13, -35.13],
+    ["Fills · toms and ghost snares", "filter > transient-shaper > filter", "Drums · glue, Drums · short room, Snare · plate", -7.832, -7.832, -34.953, -34.953],
+    ["Percussion · hands and sticks", "filter > transient-shaper > stereo-imager > filter", "Drums · glue, Drums · short room, Snare · plate", -11.807, -11.807, -42.716, -42.716],
+    ["Build · snare roll", "utility > filter", "Drums · glue, Drums · short room", -9.061, -9.061, -39.192, -39.192],
+    ["Drums · short room", "reverb", "", -23.782, -23.78, -49.723, -49.723],
+    ["Snare · plate", "reverb > eq", "", -16.806, -16.801, -42.542, -42.542],
+    ["Hall · filtered return", "reverb", "", -15.631, -15.274, -33.359, -33.281],
+    ["Hook · dotted echo", "delay", "Hall · filtered return", -24.286, -21.792, -48.178, -47.599],
+    ["Space · long hall", "reverb", "", -10.298, -10.843, -31.745, -31.742],
+    ["Piano · close and hall pairs", "utility > filter > eq > limiter > compressor > limiter", "Space · long hall, Hall · filtered return", -7.036, -7.036, -29.476, -29.476],
+    ["Strings and plucked instruments", "bus-compressor", "Hall · filtered return, Space · long hall", -13.024, -13.024, -32.648, -32.648],
+    ["Harmony · sustained inner voices", "utility > filter > chorus", "Hall · filtered return", -14.633, -14.633, -30.76, -30.76],
+    ["Chords · rhythmic duck", "utility > filter > multiband-dynamics > eq > stereo-imager > bus-compressor > limiter", "Hall · filtered return, Space · long hall", -9.383, -9.394, -24.673, -24.775],
+    ["Orbit · pulse and echoes", "filter", "Hook · dotted echo, Hall · filtered return, Space · long hall", -11.239, -11.67, -31.099, -31.41],
+    ["Hook · center", "utility > saturator > filter > multiband-dynamics > eq > compressor > limiter", "Hall · filtered return, Hook · dotted echo, Space · long hall", -10.381, -10.386, -26.496, -26.157],
+    ["Voice · chopped vowel", "filter > chorus", "Hall · filtered return, Hook · dotted echo", -14.016, -14.015, -34.754, -34.749],
+    ["Transitions · risers and impacts", "filter", "Hall · filtered return", -7.276, -7.137, -34.491, -34.296],
+    ["Sub · short kick duck", "saturator > filter > utility", "", -17.207, -17.033, -25.588, -25.6],
+    ["Bassline · harmonic foundation", "utility > filter > saturator > stereo-imager > limiter", "", -10.897, -10.897, -24.816, -24.816],
+    ["Mid bass · kick sidechain", "filter > multiband-dynamics > eq > clipper > compressor > stereo-imager > maximizer", "", -6.088, -6.084, -29.146, -29.42],
+    ["Master", "filter > eq > bus-compressor > utility > maximizer > limiter", "", -1.289, -1.442, -13.37, -13.665]
+  ],
+  "repeatedTapHashesMatched": 68,
+  "wasm": {
+    "title": "After the Horizon / 地平线之后",
+    "slug": "after-the-horizon",
+    "seconds": 182.2,
+    "sampleRate": 48000,
+    "blockSize": 128,
+    "samples": 226,
+    "renderSeconds": 81.11545525,
+    "realtimeMultiple": 2.2461810691742374,
+    "p95Ms": 0.981167000001733,
+    "p99Ms": 1.0391669999989972,
+    "processBlocks": 4000,
+    "processStartBar": 24,
+    "processAllocations": 0,
+    "processDeallocations": 0,
+    "peakDbfs": -1.4458165248325683,
+    "rmsDbfs": -13.737019303443194,
+    "maxPcmDifference": 5.960464477539062e-7,
+    "bytesBefore": 792330240,
+    "bytesAfter": 792330240
+  },
+  "matchedAb": {
+    "method": "Before then after per excerpt. PCM24, 20 ms cosine fades, 600 ms gaps. Constant gain per excerpt to -14 LUFS with pyloudnorm. Measured again on the written file.",
+    "parts": [
+      {
+        "bars": [21, 32],
+        "version": "before",
+        "seconds": 0,
+        "gainDb": -5.647,
+        "lufs": -14
+      },
+      {
+        "bars": [21, 32],
+        "version": "after",
+        "seconds": 19.8,
+        "gainDb": -5.337,
+        "lufs": -14
+      },
+      {
+        "bars": [73, 80],
+        "version": "before",
+        "seconds": 39.6,
+        "gainDb": -6.092,
+        "lufs": -14
+      },
+      {
+        "bars": [73, 80],
+        "version": "after",
+        "seconds": 53,
+        "gainDb": -5.712,
+        "lufs": -14
+      },
+      {
+        "bars": [89, 96],
+        "version": "before",
+        "seconds": 66.4,
+        "gainDb": -6.204,
+        "lufs": -14
+      },
+      {
+        "bars": [89, 96],
+        "version": "after",
+        "seconds": 79.8,
+        "gainDb": -5.889,
+        "lufs": -14
+      }
+    ]
+  },
+  "criterion": {
+    "method": "cargo bench -p oxitone-bench --bench noise --bench additive --bench synth_motion. Both revisions compiled separately. Ran binaries sequentially per bench with --bench --warm-up-time 1 --measurement-time 2 --sample-size 25 --noplot. No competing render commands.",
+    "columns": ["case", "beforeLowUs", "beforeEstimateUs", "beforeHighUs", "afterLowUs", "afterEstimateUs", "afterHighUs", "changePercent"],
+    "measurements": [
+      ["instruments/noise_8_voices_filtered/reset_first_128", 13.146, 13.182, 13.224, 10.472, 10.493, 10.521, -20.4],
+      ["instruments/noise_8_voices_filtered/sounding_128", 13.142, 13.23, 13.332, 10.471, 10.522, 10.579, -20.47],
+      ["instruments/additive_8_voices_64_partials/reset_first_128", 70.288, 70.752, 71.273, 52.062, 52.209, 52.376, -26.21],
+      ["instruments/additive_8_voices_64_partials/sounding_128", 69.556, 69.671, 69.8, 51.724, 52.036, 52.414, -25.31],
+      ["instruments/synth_motion/default_8_voices_128", 11.244, 11.29, 11.353, 7.3762, 7.3917, 7.4076, -34.53],
+      ["instruments/synth_motion/full_8_voices_128", 47.729, 47.827, 47.95, 39.599, 39.869, 40.192, -16.64],
+      ["instruments/synth_motion/electronic_8_voices_128", 72.728, 72.987, 73.264, 63.655, 64.021, 64.489, -12.28],
+      ["instruments/synth_motion/default_32_voices_128", 42.028, 42.115, 42.21, 30.489, 30.673, 30.875, -27.17],
+      ["instruments/synth_motion/full_32_voices_128", 186.01, 186.35, 186.79, 160.08, 161.46, 162.95, -13.36],
+      ["instruments/synth_motion/electronic_32_voices_128", 292.18, 293.67, 295.5, 256.32, 258.56, 261.57, -11.96]
+    ]
+  },
+  "graph": {
+    "method": "Release song-profile, builtin Rust graph plus hash-pinned Circuit drum plugin. Same final snapshot, zero-based start bars, 128 warmup blocks then 4000 timed blocks per region. Three pairs in AB, BA, AB order. Mean, p95 and p99 are medians of the runs. Max and deadline misses cover all three runs. The budget fraction is per block, independent of device callback overhead.",
+    "circuitSha256": "06337c6a23c5cd179072a23f205bc1123d4b7f719df77d87c34d4699a5336122",
+    "before": {
+      "pluginFaults": 0,
+      "regions": [
+        {
+          "startBar": 24,
+          "meanMs": 0.28275,
+          "p95Ms": 0.34371,
+          "p99Ms": 0.40346,
+          "p99ByRunMs": [0.40346, 0.42037, 0.39437],
+          "maxMs": 0.57863,
+          "p99PercentBudget": 15.1,
+          "deadlineExceedances": 0
+        },
+        {
+          "startBar": 72,
+          "meanMs": 0.27804,
+          "p95Ms": 0.34008,
+          "p99Ms": 0.38921,
+          "p99ByRunMs": [0.38921, 0.38471, 0.42692],
+          "maxMs": 0.62742,
+          "p99PercentBudget": 14.6,
+          "deadlineExceedances": 0
+        },
+        {
+          "startBar": 80,
+          "meanMs": 0.29101,
+          "p95Ms": 0.332,
+          "p99Ms": 0.38137,
+          "p99ByRunMs": [0.36767, 0.38137, 0.39463],
+          "maxMs": 0.56487,
+          "p99PercentBudget": 14.3,
+          "deadlineExceedances": 0
+        },
+        {
+          "startBar": 88,
+          "meanMs": 0.31487,
+          "p95Ms": 0.38833,
+          "p99Ms": 0.42867,
+          "p99ByRunMs": [0.43392, 0.39892, 0.42867],
+          "maxMs": 1.50887,
+          "p99PercentBudget": 16.1,
+          "deadlineExceedances": 0
+        }
+      ]
+    },
+    "after": {
+      "pluginFaults": 0,
+      "regions": [
+        {
+          "startBar": 24,
+          "meanMs": 0.2802,
+          "p95Ms": 0.34887,
+          "p99Ms": 0.42171,
+          "p99ByRunMs": [0.42667, 0.39167, 0.42171],
+          "maxMs": 1.36983,
+          "p99PercentBudget": 15.8,
+          "deadlineExceedances": 0
+        },
+        {
+          "startBar": 72,
+          "meanMs": 0.27987,
+          "p95Ms": 0.347,
+          "p99Ms": 0.40554,
+          "p99ByRunMs": [0.39312, 0.40554, 0.45037],
+          "maxMs": 0.68596,
+          "p99PercentBudget": 15.2,
+          "deadlineExceedances": 0
+        },
+        {
+          "startBar": 80,
+          "meanMs": 0.2969,
+          "p95Ms": 0.36154,
+          "p99Ms": 0.41696,
+          "p99ByRunMs": [0.41696, 0.42325, 0.39254],
+          "maxMs": 0.75758,
+          "p99PercentBudget": 15.6,
+          "deadlineExceedances": 0
+        },
+        {
+          "startBar": 88,
+          "meanMs": 0.31014,
+          "p95Ms": 0.3845,
+          "p99Ms": 0.4225,
+          "p99ByRunMs": [0.43788, 0.4225, 0.39588],
+          "maxMs": 0.56363,
+          "p99PercentBudget": 15.8,
+          "deadlineExceedances": 0
+        }
+      ]
+    }
+  }
+}

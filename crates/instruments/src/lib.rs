@@ -17,6 +17,8 @@ mod sample_voice;
 pub mod sampler;
 #[cfg(feature = "instruments-full")]
 pub mod slicer;
+mod synth_gain;
+mod voice_filter;
 pub mod wavetable;
 
 use std::sync::Arc;
@@ -85,3 +87,7 @@ pub fn plugin_by_id(plugin_id: &str) -> Option<Arc<dyn Plugin>> {
 #[cfg(test)]
 #[path = "../tests/unit/testutil.rs"]
 pub(crate) mod testutil;
+
+#[cfg(all(test, feature = "instruments-full"))]
+#[path = "../tests/unit/synth_continuity.rs"]
+mod synth_continuity;

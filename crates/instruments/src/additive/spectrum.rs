@@ -11,6 +11,10 @@ struct HarmonicTables {
     comb_sin2: [f64; MAX_PARTIALS],
 }
 
+pub(super) fn warm_tables() {
+    harmonic_tables();
+}
+
 fn harmonic_tables() -> &'static HarmonicTables {
     static TABLES: OnceLock<HarmonicTables> = OnceLock::new();
     TABLES.get_or_init(|| HarmonicTables {
@@ -31,7 +35,7 @@ fn harmonic_tables() -> &'static HarmonicTables {
 }
 
 /// Inputs evaluated at control rate to shape the harmonic bank.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct SpectrumConfig {
     pub partials: usize,
     pub rolloff: f64,

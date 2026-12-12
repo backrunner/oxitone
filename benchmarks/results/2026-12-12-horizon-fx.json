@@ -1,0 +1,474 @@
+{
+  "schema": "oxitone-song-production-v1",
+  "song": "After the Horizon",
+  "date": "2026-12-12",
+  "baseRecord": "2026-12-12-horizon-synth.json",
+  "machine": {
+    "cpu": "Apple M5 Max",
+    "arch": "arm64",
+    "os": "macOS 27.2.1",
+    "node": "v26.13.1",
+    "rustc": "1.100.0"
+  },
+  "sampleRate": 48000,
+  "blockSize": 128,
+  "device": "offline memory buffers",
+  "callbackP95Ms": null,
+  "callbackP99Ms": null,
+  "xruns": null,
+  "cpuUtilization": null,
+  "method": "Before is the preceding synth mix. After captures the opening, FX and spatial sends with the piano voicing and drop layers held at that mix. The snapshot hashes identify the exact arrangement for each measurement. Full 24-bit renders include the 3 s tail. Inspection is over bars 1 through 26 with the mix active. Bar numbers in the early measurements are one-based and inclusive. Null means absent or silent. No listening panel or hardware playback.",
+  "change": "Add cello, syncopated clean guitar and an early two-voice pad. Swell into the builds with pitched glass. Shape the rising saw and noise, soften the noise impact, automate dotted echo and long hall sends, and close the delay return in the gaps.",
+  "earlyColumns": [
+    "RMS dBFS",
+    "side RMS dBFS, (L-R)/2",
+    "above 6 kHz RMS dBFS, fourth-order Butterworth, reset for each window"
+  ],
+  "timing": "Release song-profile with the same Rust engine and hash-pinned Circuit for both scores. Start bars are zero-based. Each region has 128 warmup blocks and 4000 timed blocks. First pair ran during concurrent builds and workspace tests. The second pair ran in reverse order after workspace tests finished. Offline block timings include host load and do not measure the hardware callback.",
+  "before": {
+    "snapshotSha256": "dd0766c88e996f85fd0987c6c0b07a0fa9a6569bd1eeed46be0d78d1214f55c4",
+    "tracks": 43,
+    "channels": 44,
+    "notes": 3558,
+    "busesIncludingMaster": 24,
+    "oxpCount": 26,
+    "pluginFaults": 0,
+    "sha256": "e4a876a45d49fad0dfeae928701de6001b031f56604bb14c73f9b5f44e658789",
+    "integratedLufs": -10.460510537,
+    "truePeakDbtp": -1.441555525,
+    "introRms": -18.252678553,
+    "firstBuildRms": -14.191362826,
+    "firstDropRms": -11.296075208,
+    "liftDb": [
+      2.895287618,
+      2.243250297
+    ],
+    "dropCrestDb": [9.821397652, 10.009322464, 9.867714786],
+    "arrivalLiftDb": [
+      15.364030293,
+      20.028919359
+    ],
+    "snareMidContrastDb": [
+      1.85960695,
+      1.773849659
+    ],
+    "early": {
+      "Master": {
+        "1-8": [-18.253, -25.039, -50.664],
+        "9-14": [-15.966, -26.318, -29.658],
+        "15-16": [-13.88, -21.755, -26.267],
+        "17-24": [-13.282, -20.999, -28.218],
+        "25-26": [-11.44, -21.563, -21.775]
+      },
+      "Clean Guitar · picking": {
+        "1-8": null,
+        "9-14": null,
+        "15-16": null,
+        "17-24": null,
+        "25-26": null
+      },
+      "Cello Section · lower line": {
+        "1-8": null,
+        "9-14": null,
+        "15-16": null,
+        "17-24": null,
+        "25-26": null
+      },
+      "Piano · close and hall pairs": {
+        "1-8": [-25.738, -34.116, -62.222],
+        "9-14": [-28.439, -37.207, -67.047],
+        "15-16": [-31.294, -39.026, -70.049],
+        "17-24": [-65.384, -73.982, -98.517],
+        "25-26": null
+      },
+      "Chords · rhythmic duck": {
+        "1-8": null,
+        "9-14": null,
+        "15-16": [-22.525, -27.86, -67.778],
+        "17-24": [-20.543, -27.156, -40.532],
+        "25-26": [-22.085, -27.805, -31.218]
+      },
+      "Transitions · risers and impacts": {
+        "1-8": null,
+        "9-14": null,
+        "15-16": [-34.975, -37.971, -36.359],
+        "17-24": [-28.491, -34.224, -35.395],
+        "25-26": [-29.007, -32.103, -31.43]
+      },
+      "Hook · dotted echo": {
+        "1-8": [-50.576, -53.644, -81.964],
+        "9-14": [-50.374, -53.439, -77.944],
+        "15-16": [-49.972, -52.973, -76.106],
+        "17-24": [-44.589, -47.742, -67.787],
+        "25-26": [-52.117, -55.113, -62.451]
+      },
+      "Hall · filtered return": {
+        "1-8": [-40.327, -43.194, -74.943],
+        "9-14": [-41.897, -45.055, -73.848],
+        "15-16": [-34.188, -36.907, -62.888],
+        "17-24": [-30.532, -33.583, -52.118],
+        "25-26": [-31.104, -33.887, -44.262]
+      },
+      "Space · long hall": {
+        "1-8": [-28.489, -31.419, -66.061],
+        "9-14": [-30.038, -33.131, -70.464],
+        "15-16": [-32.711, -35.363, -72.951],
+        "17-24": [-46.118, -49.074, -72.974],
+        "25-26": [-64.16, -66.682, -101.531]
+      }
+    },
+    "introMaxDifferenceFromExport": 1.78e-7,
+    "graph": {
+      "sampleRate": 48000,
+      "blockSize": 128,
+      "tracks": 43,
+      "instrumentChannels": 44,
+      "mixerBuses": 24,
+      "graphLatencyFrames": 1680,
+      "pluginFaults": 0,
+      "device": "offline memory buffers",
+      "callbackP99Ms": null,
+      "xruns": null,
+      "regions": [
+        {
+          "startBar": 0,
+          "warmupBlocks": 128,
+          "blocks": 4000,
+          "meanMs": 0.415370563,
+          "p95Ms": 0.602959,
+          "p99Ms": 0.940542,
+          "maxMs": 27.2505,
+          "peak": 0.833087325,
+          "deadlineMs": 2.666666667,
+          "deadlineExceedances": 9
+        },
+        {
+          "startBar": 8,
+          "warmupBlocks": 128,
+          "blocks": 4000,
+          "meanMs": 0.393163612,
+          "p95Ms": 0.541833,
+          "p99Ms": 0.633708,
+          "maxMs": 1.313416,
+          "peak": 0.840315938,
+          "deadlineMs": 2.666666667,
+          "deadlineExceedances": 0
+        },
+        {
+          "startBar": 16,
+          "warmupBlocks": 128,
+          "blocks": 4000,
+          "meanMs": 0.374670499,
+          "p95Ms": 0.477917,
+          "p99Ms": 0.643084,
+          "maxMs": 4.01575,
+          "peak": 0.83718282,
+          "deadlineMs": 2.666666667,
+          "deadlineExceedances": 1
+        },
+        {
+          "startBar": 24,
+          "warmupBlocks": 128,
+          "blocks": 4000,
+          "meanMs": 0.388411384,
+          "p95Ms": 0.534333,
+          "p99Ms": 0.790583,
+          "maxMs": 6.288875,
+          "peak": 0.837818682,
+          "deadlineMs": 2.666666667,
+          "deadlineExceedances": 1
+        }
+      ]
+    },
+    "repeatRegions": [
+      {
+        "startBar": 0,
+        "meanMs": 0.383188,
+        "p95Ms": 0.548,
+        "p99Ms": 0.665625,
+        "maxMs": 0.978917,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 8,
+        "meanMs": 0.383588,
+        "p95Ms": 0.525917,
+        "p99Ms": 0.664541,
+        "maxMs": 7.275292,
+        "deadlineExceedances": 3
+      },
+      {
+        "startBar": 16,
+        "meanMs": 0.353283,
+        "p95Ms": 0.445125,
+        "p99Ms": 0.513792,
+        "maxMs": 1.758458,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 24,
+        "meanMs": 0.356856,
+        "p95Ms": 0.470541,
+        "p99Ms": 0.566209,
+        "maxMs": 1.723125,
+        "deadlineExceedances": 0
+      }
+    ]
+  },
+  "after": {
+    "snapshotSha256": "ba037a18615ca3f4a2af43ead01d128cee5d24652e9548ac323021c7dab8e3a8",
+    "tracks": 44,
+    "channels": 45,
+    "notes": 3626,
+    "busesIncludingMaster": 24,
+    "oxpCount": 26,
+    "pluginFaults": 0,
+    "sha256": "135282227a5f29ac609ce0c34947928492ddd5bbbb283f62c68efe0c1c88282d",
+    "integratedLufs": -10.449787553,
+    "truePeakDbtp": -1.441555525,
+    "introRms": -17.82495804,
+    "firstBuildRms": -13.983942988,
+    "firstDropRms": -11.280601918,
+    "liftDb": [
+      2.703341071,
+      2.269011175
+    ],
+    "dropCrestDb": [9.773882568, 9.99456481, 9.834390076],
+    "arrivalLiftDb": [
+      15.838260799,
+      21.115441579
+    ],
+    "snareMidContrastDb": [
+      1.859605983,
+      1.778962717
+    ],
+    "early": {
+      "Master": {
+        "1-8": [-17.825, -24.373, -44.59],
+        "9-14": [-15.16, -23.747, -29.605],
+        "15-16": [-13.823, -21.867, -27.075],
+        "17-24": [-13.308, -20.976, -28.24],
+        "25-26": [-11.387, -21.918, -22.374]
+      },
+      "Clean Guitar · picking": {
+        "1-8": [-37.526, -54.548, -68.23],
+        "9-14": [-31.943, -48.965, -64.907],
+        "15-16": [-45.77, -62.792, -81.178],
+        "17-24": null,
+        "25-26": null
+      },
+      "Cello Section · lower line": {
+        "1-8": [-33.721, -39.821, -80.716],
+        "9-14": [-30.036, -35.945, -68.322],
+        "15-16": null,
+        "17-24": null,
+        "25-26": null
+      },
+      "Aurora · bowed glass": {
+        "1-8": [-37.108, -43.075, -56.512],
+        "9-14": [-35.695, -41.598, -57.427],
+        "15-16": [-38.557, -44.876, -54.649],
+        "17-24": [-40.281, -46.453, -64.414],
+        "25-26": null
+      },
+      "Piano · close and hall pairs": {
+        "1-8": [-25.738, -34.116, -62.222],
+        "9-14": [-28.439, -37.207, -67.047],
+        "15-16": [-31.294, -39.026, -70.049],
+        "17-24": [-65.384, -73.982, -98.517],
+        "25-26": null
+      },
+      "Chords · rhythmic duck": {
+        "1-8": null,
+        "9-14": [-28.914, -33.837, -75.374],
+        "15-16": [-22.526, -27.862, -67.778],
+        "17-24": [-20.543, -27.156, -40.532],
+        "25-26": [-22.085, -27.805, -31.218]
+      },
+      "Transitions · risers and impacts": {
+        "1-8": [-39.252, -44.5, -49.654],
+        "9-14": [-37.803, -43.019, -50.531],
+        "15-16": [-38.663, -43.074, -45.151],
+        "17-24": [-28.823, -34.301, -35.244],
+        "25-26": [-33.44, -36.545, -38.578]
+      },
+      "Hook · dotted echo": {
+        "1-8": [-45.231, -48.307, -72.548],
+        "9-14": [-44.336, -47.395, -67.812],
+        "15-16": [-46.486, -49.485, -72.73],
+        "17-24": [-44.727, -47.877, -68.446],
+        "25-26": [-52.18, -55.176, -62.458]
+      },
+      "Hall · filtered return": {
+        "1-8": [-39.953, -42.805, -69.937],
+        "9-14": [-37.279, -40.164, -68.008],
+        "15-16": [-34.165, -36.896, -70.098],
+        "17-24": [-30.509, -33.55, -51.565],
+        "25-26": [-31.121, -33.905, -44.507]
+      },
+      "Space · long hall": {
+        "1-8": [-28.052, -30.969, -60.968],
+        "9-14": [-29.402, -32.528, -58.097],
+        "15-16": [-32.601, -35.267, -66.167],
+        "17-24": [-44.025, -47.004, -59.131],
+        "25-26": [-53.492, -56.448, -62.39]
+      }
+    },
+    "introMaxDifferenceFromExport": 1.78e-7,
+    "graph": {
+      "sampleRate": 48000,
+      "blockSize": 128,
+      "tracks": 44,
+      "instrumentChannels": 45,
+      "mixerBuses": 24,
+      "graphLatencyFrames": 1680,
+      "pluginFaults": 0,
+      "device": "offline memory buffers",
+      "callbackP99Ms": null,
+      "xruns": null,
+      "regions": [
+        {
+          "startBar": 0,
+          "warmupBlocks": 128,
+          "blocks": 4000,
+          "meanMs": 0.377068857,
+          "p95Ms": 0.551083,
+          "p99Ms": 0.660834,
+          "maxMs": 0.882792,
+          "peak": 0.833103776,
+          "deadlineMs": 2.666666667,
+          "deadlineExceedances": 0
+        },
+        {
+          "startBar": 8,
+          "warmupBlocks": 128,
+          "blocks": 4000,
+          "meanMs": 0.388261811,
+          "p95Ms": 0.536125,
+          "p99Ms": 0.673375,
+          "maxMs": 1.80325,
+          "peak": 0.839802146,
+          "deadlineMs": 2.666666667,
+          "deadlineExceedances": 0
+        },
+        {
+          "startBar": 16,
+          "warmupBlocks": 128,
+          "blocks": 4000,
+          "meanMs": 0.357506422,
+          "p95Ms": 0.502916,
+          "p99Ms": 0.691458,
+          "maxMs": 3.720291,
+          "peak": 0.844800413,
+          "deadlineMs": 2.666666667,
+          "deadlineExceedances": 2
+        },
+        {
+          "startBar": 24,
+          "warmupBlocks": 128,
+          "blocks": 4000,
+          "meanMs": 0.340892726,
+          "p95Ms": 0.441833,
+          "p99Ms": 0.577708,
+          "maxMs": 0.790125,
+          "peak": 0.837818801,
+          "deadlineMs": 2.666666667,
+          "deadlineExceedances": 0
+        }
+      ]
+    },
+    "audit": {
+      "signals": 69,
+      "channelMaxDbtp": -6.014611965,
+      "busMaxDbtp": -5.152630832,
+      "masterMaxDbtp": -1.441555525,
+      "subMaxStep": 0.001660672,
+      "builtinAndOxpWavIdentical": true
+    },
+    "wasm": {
+      "maxPcmDifference": 5.96e-7,
+      "processBlocks": 4000,
+      "processAllocations": 0,
+      "processDeallocations": 0,
+      "bytesBefore": 792657920,
+      "bytesAfter": 792657920,
+      "p95Ms": 1.809625,
+      "p99Ms": 2.004625
+    },
+    "repeatRegions": [
+      {
+        "startBar": 0,
+        "meanMs": 0.48399,
+        "p95Ms": 0.748375,
+        "p99Ms": 1.103334,
+        "maxMs": 10.387625,
+        "deadlineExceedances": 6
+      },
+      {
+        "startBar": 8,
+        "meanMs": 0.447949,
+        "p95Ms": 0.608083,
+        "p99Ms": 0.758625,
+        "maxMs": 8.894833,
+        "deadlineExceedances": 1
+      },
+      {
+        "startBar": 16,
+        "meanMs": 0.400292,
+        "p95Ms": 0.522583,
+        "p99Ms": 0.639333,
+        "maxMs": 3.288708,
+        "deadlineExceedances": 1
+      },
+      {
+        "startBar": 24,
+        "meanMs": 0.422286,
+        "p95Ms": 0.585666,
+        "p99Ms": 0.806375,
+        "maxMs": 1.747167,
+        "deadlineExceedances": 0
+      }
+    ]
+  },
+  "audition": {
+    "method": "Original and revised excerpts at -17 LUFS per excerpt. Constant gain only after 20 ms edge fades, 600 ms between clips. Loudness remeasured on the PCM24 file.",
+    "segments": [
+      [
+        "1-8",
+        "before",
+        0,
+        -17
+      ],
+      [
+        "1-8",
+        "after",
+        13.4,
+        -17
+      ],
+      [
+        "9-16",
+        "before",
+        26.8,
+        -17
+      ],
+      [
+        "9-16",
+        "after",
+        40.2,
+        -17
+      ],
+      [
+        "17-26",
+        "before",
+        53.6,
+        -17
+      ],
+      [
+        "17-26",
+        "after",
+        70.2,
+        -17
+      ]
+    ]
+  }
+}

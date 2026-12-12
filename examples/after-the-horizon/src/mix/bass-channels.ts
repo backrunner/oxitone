@@ -46,7 +46,7 @@ export function createBassChannels(p: Project, { subBus, lowBus, bassBus }: Bass
     name: "Growl · screech",
     instrument: screechBass(),
     mixerChannelId: bassBus.id,
-    level: 1.6,
+    level: 1.55,
     effectChain: [
       effect("distortion", { mode: 2, driveDb: 16, outputDb: -3, toneHz: 7000 }, { mix: 0.7 }),
       effect("flanger", { rateHz: 0.3, delayMs: 1.6, depthMs: 1.1, feedback: 0.5, stereo: 0.6 }, { mix: 0.35 }),

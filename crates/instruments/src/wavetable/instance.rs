@@ -13,7 +13,7 @@ use oxitone_dsp::voice::VoicePool;
 use oxitone_graph::abi::{NoteEventKind, PluginInstance, ProcessContext};
 
 use super::params as p;
-use super::voice::{Voice, VoiceContext, FILTER_CHUNK};
+use super::voice::{Voice, VoiceContext};
 
 const MAX_VOICES: usize = 64;
 const TABLE_LEN: usize = 2048;
@@ -42,8 +42,8 @@ pub struct WavetableSynthInstance {
     pub(super) cutoff: OnePoleSmoother,
     pub(super) resonance: OnePoleSmoother,
     mix_env: Vec<f32>,
-    cutoff_chunks: Vec<f64>,
-    resonance_chunks: Vec<f64>,
+    cutoff_curve: Vec<f32>,
+    resonance_curve: Vec<f32>,
     pub(super) held: [u8; MAX_HELD],
     pub(super) held_count: usize,
     pub(super) mono_slot: Option<usize>,
@@ -64,8 +64,8 @@ impl WavetableSynthInstance {
             cutoff: OnePoleSmoother::new(sample_rate, SMOOTH_MS),
             resonance: OnePoleSmoother::new(sample_rate, SMOOTH_MS),
             mix_env: vec![0.0; max_block],
-            cutoff_chunks: vec![0.0; max_block / FILTER_CHUNK + 2],
-            resonance_chunks: vec![0.0; max_block / FILTER_CHUNK + 2],
+            cutoff_curve: vec![0.0; max_block],
+            resonance_curve: vec![0.0; max_block],
             held: [0; MAX_HELD],
             held_count: 0,
             mono_slot: None,
@@ -102,6 +102,7 @@ impl WavetableSynthInstance {
     fn fix_voice_sample_rates(&mut self) {
         for i in 0..self.pool.capacity() {
             let voice = &mut self.pool.slot_mut(i).voice;
+            voice.gain = OnePoleSmoother::new(self.sample_rate, 0.75);
             voice.amp = Adsr::new(self.sample_rate);
             voice.fenv = Adsr::new(self.sample_rate);
             voice.mod_env = Adsr::new(self.sample_rate);
@@ -123,20 +124,9 @@ impl WavetableSynthInstance {
 
     fn render_segment(&mut self, out_l: &mut [f32], out_r: &mut [f32]) {
         let frames = out_l.len();
-        for x in self.mix_env[..frames].iter_mut() {
-            *x = self.mix.next_sample();
-        }
-        let chunks = frames / FILTER_CHUNK + 1;
-        for c in 0..chunks {
-            let n = FILTER_CHUNK.min(frames - c * FILTER_CHUNK);
-            let (mut cutoff, mut resonance) = (0.0f32, 0.0f32);
-            for _ in 0..n {
-                cutoff = self.cutoff.next_sample();
-                resonance = self.resonance.next_sample();
-            }
-            self.cutoff_chunks[c] = f64::from(cutoff);
-            self.resonance_chunks[c] = f64::from(resonance);
-        }
+        crate::synth_gain::fill_curve(&mut self.mix, &mut self.mix_env[..frames]);
+        crate::synth_gain::fill_curve(&mut self.cutoff, &mut self.cutoff_curve[..frames]);
+        crate::synth_gain::fill_curve(&mut self.resonance, &mut self.resonance_curve[..frames]);
         let filter_kind = match self.values[p::FILTER_TYPE] as usize {
             p::FILTER_HIGHPASS => BiquadKind::Highpass,
             p::FILTER_BANDPASS => BiquadKind::Bandpass,
@@ -145,28 +135,29 @@ impl WavetableSynthInstance {
                 BiquadKind::Lowpass
             }
         };
-        let motion = super::motion::Motion::from_values(&self.values, self.sample_rate);
+        let mut motion = super::motion::Motion::from_values(&self.values, self.sample_rate);
         let advanced = super::advanced::Advanced::new(&self.values, self.sample_rate);
+        motion.enabled |= advanced.uses_lfo1;
+        let ctx = VoiceContext {
+            table_a: &self.tables[self.values[p::OSC_A_WAVETABLE] as usize],
+            table_b: &self.tables[self.values[p::OSC_B_WAVETABLE] as usize],
+            morph_a: &self.tables[self.values[p::OSC_A_MORPH_TO] as usize],
+            morph_b: &self.tables[self.values[p::OSC_B_MORPH_TO] as usize],
+            motion,
+            advanced,
+            tables: &self.tables,
+            sub_wave: self.values[super::advanced::SUB_WAVE] as usize,
+            mix: &self.mix_env[..frames],
+            cutoff_curve: &self.cutoff_curve[..frames],
+            resonance_curve: &self.resonance_curve[..frames],
+            filter_kind,
+            fenv_amount_semis: self.values[p::FILTER_ENV_AMOUNT],
+            sample_rate: self.sample_rate,
+        };
         for i in 0..self.pool.capacity() {
             if !self.pool.slot(i).is_active() {
                 continue;
             }
-            let ctx = VoiceContext {
-                table_a: &self.tables[self.values[p::OSC_A_WAVETABLE] as usize],
-                table_b: &self.tables[self.values[p::OSC_B_WAVETABLE] as usize],
-                morph_a: &self.tables[self.values[p::OSC_A_MORPH_TO] as usize],
-                morph_b: &self.tables[self.values[p::OSC_B_MORPH_TO] as usize],
-                motion,
-                advanced,
-                tables: &self.tables,
-                sub_wave: self.values[super::advanced::SUB_WAVE] as usize,
-                mix: &self.mix_env[..frames],
-                cutoff_chunks: &self.cutoff_chunks[..chunks],
-                resonance_chunks: &self.resonance_chunks[..chunks],
-                filter_kind,
-                fenv_amount_semis: self.values[p::FILTER_ENV_AMOUNT],
-                sample_rate: self.sample_rate,
-            };
             let voice = &mut self.pool.slot_mut(i).voice;
             voice.render(out_l, out_r, &ctx);
             let level = voice.amp.level() * voice.velocity;
@@ -182,19 +173,7 @@ impl WavetableSynthInstance {
         // Global level/pan after the voice sum. `pan` is a stereo balance
         // here (unity gain at center); per-voice/unison pans already placed
         // the mono material with the equal-power law.
-        let mut k = 0usize;
-        while k < frames {
-            let end = (k + FILTER_CHUNK).min(frames);
-            let pan = self.pan.value();
-            let (gl, gr) = (1.0 - pan.max(0.0), 1.0 + pan.min(0.0));
-            for j in k..end {
-                let gain = self.level.next_sample();
-                self.pan.next_sample();
-                out_l[j] *= gain * gl;
-                out_r[j] *= gain * gr;
-            }
-            k = end;
-        }
+        crate::synth_gain::apply_output(&mut self.level, &mut self.pan, out_l, out_r);
     }
 }
 
@@ -217,8 +196,8 @@ impl PluginInstance for WavetableSynthInstance {
         if max_block != self.max_block {
             self.max_block = max_block;
             self.mix_env = vec![0.0; max_block];
-            self.cutoff_chunks = vec![0.0; max_block / FILTER_CHUNK + 2];
-            self.resonance_chunks = vec![0.0; max_block / FILTER_CHUNK + 2];
+            self.cutoff_curve = vec![0.0; max_block];
+            self.resonance_curve = vec![0.0; max_block];
         }
         self.snap_smoothers();
     }

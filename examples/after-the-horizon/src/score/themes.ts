@@ -113,8 +113,8 @@ export function dropMelody(kind: DropPhrase["kind"]): Hit[] {
   );
 }
 
-/** Two exposed notes before each drop. They stop before the last beat, which stays empty. */
+/** Leave the last 0.95 beat clear after each pickup. */
 export const dropPickup = (second: boolean): Hit[] =>
   second
-    ? [note(68, 1.5, 0.45, 0.6), note(69, 2, 0.45, 0.66), note(71, 2.5, 0.55, 0.74)]
-    : [note(69, 2, 0.45, 0.62), note(71, 2.5, 0.55, 0.7)];
+    ? [note(66, 1.5, 0.45, 0.6), note(68, 2, 0.45, 0.66), note(71, 2.5, 0.55, 0.74)]
+    : [note(68, 2, 0.45, 0.62), note(71, 2.5, 0.55, 0.7)];

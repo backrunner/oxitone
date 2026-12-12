@@ -35,7 +35,11 @@ impl Voice {
         ctx.advanced.evaluate(&[
             0.,
             lfo1,
-            lfo_value(ctx.advanced.lfo2_shape, self.lfo2_phase) as f32,
+            if ctx.advanced.uses_lfo2 {
+                lfo_value(ctx.advanced.lfo2_shape, self.lfo2_phase) as f32
+            } else {
+                0.
+            },
             self.amp.level(),
             self.fenv.level(),
             self.mod_env.level(),
@@ -98,6 +102,9 @@ impl OscState {
             (&ctx.tables[a], &ctx.tables[b], t)
         };
         let warp_mode = ctx.advanced.warp_modes[index];
+        if blend == 0. && (warp_mode == 0 || warp == 0.) && phase_mod == 0. {
+            return self.render_basic_sample(a, incs, active_mask);
+        }
         let (mut left, mut right) = (0., 0.);
         for u in 0..self.count {
             let sample = self.readers[u]

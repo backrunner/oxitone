@@ -32,9 +32,18 @@ const breakFloors = [
   ["Strings and plucked instruments", -37],
   ["Harmony · sustained inner voices", -38],
 ] as const;
+// The last eight bars deliberately fade the inner voices behind piano and cello.
+const outroFloors = [
+  ["Piano · close and hall pairs", -34],
+  ["Strings and plucked instruments", -38],
+  ["Space · long hall", -42],
+] as const;
 const introFloors = [
   ["Piano · close and hall pairs", -35],
   ["Orbit · pulse and echoes", -39],
+  ["Strings and plucked instruments", -38],
+  ["Transitions · risers and impacts", -44],
+  ["Hook · dotted echo", -49],
   ["Drums · glue", -43],
 ] as const;
 // Kick, snare and tops feed the drum group, so their own Master contributions are silent by design.
@@ -44,6 +53,8 @@ const excerpts = [
   { directory: "break-stems", name: "Weightless · first piano statement", start: 41, leadIn: 2, floors: breakFloors },
   { directory: "drop-ii-stems", name: "Undertow · bass sentences", start: 73, leadIn: 0, floors: heavyFloors },
   { directory: "final-stems", name: "Beyond · final chorus", start: 81, leadIn: 0, floors: dropFloors },
+  { directory: "reprise-stems", name: "Afterglow · handoff to the piano", start: 97, leadIn: 2, floors: breakFloors },
+  { directory: "outro-stems", name: "Horizon · cello across the bar line", start: 105, leadIn: 2, floors: outroFloors },
 ];
 
 const engine = createEngine({ allowPlugins: "any", loadBuiltins: false });
@@ -82,8 +93,24 @@ try {
       const rms = (name: string) => files.find((f) => f.name === name)!.level.rmsDbfs;
       assert(
         rms("Piano · close and hall pairs") > rms("Harmony · sustained inner voices") - 5,
-        "Sustained harmony masks the break piano",
+        `${excerpt.name} / sustained harmony masks the piano`,
       );
+      if (excerpt.start >= 97) {
+        const piano = rms("Piano · close and hall pairs");
+        const backing = rms("Harmony · sustained inner voices");
+        assert(piano - backing > (excerpt.start === 105 ? 8 : 3), "Piano lost the foreground");
+        for (const name of [
+          "Chords · rhythmic duck",
+          "Sub · short kick duck",
+          "Hook · center",
+          "Mid bass · kick sidechain",
+        ])
+          assert(rms(name) < -80, `${name} carried through the final release`);
+        if (excerpt.start === 105) {
+          assert(backing > -50 + MIX_BUS_DB, "Missing inner voices in the outro");
+          assert(rms("Drums · glue") < -80, "Drums crossed into the outro");
+        }
+      }
     }
     const report = {
       ...result,

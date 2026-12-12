@@ -18,13 +18,11 @@ export function createDrumBuses(p: Project) {
         autoRelease: 1,
         kneeDb: 6,
         sidechainHpHz: 120,
-        parallelMix: 0.55,
+        parallelMix: 0.42,
         makeupDb: 3,
       }),
-      // Hard mode leaves the kit untouched below the ceiling and squares off the top 7 dB of each hit.
-      // The peaks are removed here, where only drums are clipped, so the master never has to clip
-      // the chords and the lead along with them.
-      effect("clipper", { mode: 0, driveDb: 7, outputDb: -4 }),
+      // Trim only the highest drum peaks before the kit meets the pitched layers.
+      effect("clipper", { mode: 0, driveDb: 4.5, outputDb: -4 }),
     ],
   });
   const member = (name: string, inserts: EffectRef[]) => {

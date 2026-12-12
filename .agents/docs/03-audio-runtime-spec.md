@@ -118,9 +118,9 @@ Graph 节点包括 instrument、sample player、effect、mixer bus、meter 和 o
 Wavetable 的 A/B 各支持六种 source cycle（sine/saw/square/triangle/organ/glass），
 prepare 在控制线程构造并共享同采样率 mip tables。mip 每八度三级（共 31 级），每级保留的谐波数为
 上一级的 2^(−1/3)，谐波数相同的相邻级共用一张表；读取时取最高谐波仍低于 Nyquist 的第一级，
-因此任意音高的最高谐波都不低于 0.79×Nyquist（48 kHz 下 ≥ 18.5 kHz）。Wavetable 与 Noise 的
-`resonance` 0…1 经 `oxitone_dsp::biquad::resonance_q` 映射为 Q 0.707…10：0 为 Butterworth，
-截止频率以下不衰减。position 在相同 phase/mip 读取
+缓存级别仍满足这一条件时可直接沿用。实际带宽受整数谐波数、源波形和表长限制。生成偶数长度波表时，Nyquist 频点只计一次。
+Wavetable 与 Noise 使用双精度梯形积分状态变量滤波器，更新截止频率和 Q 时保留积分状态。
+`resonance` 0…1 经 `oxitone_dsp::biquad::resonance_q` 映射为 Q 0.707…10，0 对应 Butterworth。position 在相同 phase/mip 读取
 source 与 morph target 后线性插值，只前进一次 f64 phase；position=0 走旧读取路径。
 unison start phase/spread 在新声部起音时应用，不在 callback 构造波表。
 确定性 xorshift32 noise 进入滤波器，可选六种波形的 Sub 位于滤波器后、amp/velocity 前；
@@ -134,11 +134,13 @@ Sub octave 独立；两路 level 只控制进入 A/B mix 的幅度，B 为 A 的
 合成器内部 LFO 为逐声部 note-triggered Hz source（不是工程 AutomationSource）：
 四种双极形状，固定路由到 pitch/cutoff/两路 position/amp。position 与 tremolo 逐样本求值；
 pitch/cutoff 以 32-frame 声部控制周期更新，pitch/glide 改变时重选 mip。
-开启 LFO 的控制周期跨 process block 保留，note/parameter 更新使缓存失效；
-legato 保留 LFO phase/包络并更新音高，mono retrigger 重触发 LFO。关闭调制保留旧控制路径。
+Wavetable、Additive 与 Noise 的 32 帧控制周期按声部计时，跨 process 和事件切片延续。
+平滑控制曲线预分配，声部读取当前帧的值，声像和总增益逐采样应用。Additive 按实际经过的帧数计算分音衰减。
+Wavetable 在起音、切换音高和参数更新时重新计算控制值，包括关闭 warp 或 FM 后恢复原带宽。
+仅矩阵使用 LFO 时也要推进相位，针对音频速率目标逐采样求值。FM 路由在控制周期内预留带宽。
+legato 延续相位和包络。复用活动单音声部时重触发 LFO 和包络，保留 Sub 相位，力度增益按 0.75 ms 时间常数过渡。
 level 使用 `1 − depth * (1 − lfo) / 2`，position 夹紧到 0…1，cutoff 在叠加
-filter envelope 与 LFO 半音值后夹紧到 10 Hz…Nyquist−1。新增控制参数除 LFO
-逐样本内部计算外不另加参数平滑；工程 automation 仍遵守既有 control-rate 语义。
+filter envelope 与 LFO 半音值后夹紧到 10 Hz…Nyquist−1，滤波器系数计算上限为 0.49×sampleRate。工程 automation 仍遵守既有 control-rate 语义。
 跨 64/128/256 frames、非控制周期对齐起音、mono/legato glide 与零分配 seek/抢占有集成测试。
 
 每 block：transport event dispatch -> track note/sample events -> voice/instrument render -> channel inserts -> channel fader/pan -> pre sends -> mixer bus inserts -> post sends -> Master inserts -> output limiter/format -> meter enqueue。Effect tail 按节点报告的 tail length 保持；offline render 额外渲染 `tailSeconds`。
@@ -151,6 +153,7 @@ compiler 依据各 plugin 上报的 `latencyFrames` 执行全图 PDC（plugin de
 - 滤波器系数用 `f64` 计算；低 cutoff biquad 的 state 用 `f64`（防止低频系数发散），其余 DSP state 可用 `f32`。相位累加（oscillator、LFO、automation wave phase）一律用 `f64` 或从绝对整数 sample frame 推导，禁止累加 `f32` phase。
 - Headroom 依赖 `f32` 动态范围；Master 出口前有默认启用的最终 `oxitone.limiter`（4x lookahead，`ceilingDb: 0` dB 配 `0.99` 线性重建余量）保护节点（仅诊断场景可显式关闭），实时设备输出与 WAV export 共用该保护。
 - 立体声平衡法则：Channel、Mixer Bus、SampleClip 与 Sampler/Drumkit 居中平衡（`pan/balance = 0`）保持 `(1.0, 1.0)`（`0.00 dB` 单位增益），向左右偏移时保持等功率声道比（`stereo_balance_gains`），避免多级总线串联产生 `-3.01 dB/级` 级联衰减。
+- Mixer 的 `oxitone.filter` 和 `oxitone.eq` 使用双精度 TPT 状态变量滤波器，静态响应与 RBJ 一致，移动时逐样本更新。按相同帧位置传入参数事件时，输出不依赖宿主切块。延迟反馈和混响返回使用预畸变的一阶滤波，混响预延迟用固定双读点交叉淡化。时间常数和验证见 [效果器规范](14-effects-production.md#motion-and-wet-returns)。
 - 非线性处理器（4x Clipper、waveshaper 类、含反馈的 Phaser、4x Limiter/Maximizer）必须 2x/4x oversample 抑制 aliasing；oversampling 引入的 latency 经 `latencyFrames` 上报并参与 PDC。每级 2x 使用 97-tap Kaiser（β 6.8）half-band FIR：44.1 kHz 与 48 kHz 下 20 kHz 以内偏差 < 0.01 dB，阻带抑制 ≥ 70 dB，每级延迟 48 帧（4x 级联延迟 72 帧）。
 - Limiter/Maximizer 的增益不允许阶跃：peak-hold 求得的目标增益经两级整数滑动平均（总跨度等于 lookahead）后再作用于延迟信号，下降沿在峰值离开延迟线的同一采样到位，且任何时刻不高于该采样所需的增益。平滑器在 prepare 分配，回调内无分配。
 - Reverb 为 8 线 feedback delay network：每声道 4 级 allpass 扩散，Hadamard 反馈矩阵，线长互质并以 0.31–0.97 Hz 作 ±0.2 ms 漂移（三阶 Lagrange 读取，任何频率增益不超过 1）；每条线按自身长度换算 RT60 增益与 4 kHz 处的阻尼损耗，使整条尾音在每个频率只有一个衰减时间。左输出只读取左输入馈入的四条线，右输出读取另外四条。Delay 与 Chorus 的分数延迟读取同样采用三阶 Lagrange 插值以避免高频滚降。

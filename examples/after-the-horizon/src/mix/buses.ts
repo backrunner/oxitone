@@ -55,9 +55,8 @@ export function createBuses(p: Project, percussion: ReturnType<typeof createDrum
     name: "Piano · close and hall pairs",
     inserts: [inputTrim("piano"), ...pianoVoicing()],
   });
-  // The close pair has no room of its own. The long hall supplies it.
-  keysBus.send(space, { ratio: 1 });
-  keysBus.send(hall, { ratio: 0.35 });
+  // The Decca pair already contains the early reflections. Leave a single, quieter tail.
+  keysBus.send(space, { ratio: 0.43 });
   // About 3 dB of slow compression in the break evens the bowed swells and lifts the quiet builds by
   // 2.5 dB, without touching the attack of the guitar.
   const orchBus = p.addMixerChannel({
@@ -84,7 +83,7 @@ export function createBuses(p: Project, percussion: ReturnType<typeof createDrum
     inserts: [
       inputTrim("chords"),
       effect("filter", { mode: 1, slope: 1, cutoffHz: 120, resonance: 0.707 }),
-      effect("multibandDynamics", { depth: 0.3, time: 1, upwardDb: 10, downwardRatio: 3, highGainDb: 1.5 }),
+      effect("multibandDynamics", { depth: 0.22, time: 1, upwardDb: 8, downwardRatio: 2.5, highGainDb: 1 }),
       effect("eq", {
         "band2.freqHz": 720,
         "band2.q": 0.8,
@@ -96,17 +95,17 @@ export function createBuses(p: Project, percussion: ReturnType<typeof createDrum
         "band4.gainDb": 2.5,
       }),
       effect("stereoImager", { lowHz: 240, highHz: 2400, lowWidth: 0, midWidth: 1.35, highWidth: 1.5 }),
-      // About 2 dB of glue at 2:1 holds the chord level steady from voicing to voicing.
+      // Keep the first edge of each stab, then settle the sustained voices.
       effect("busCompressor", {
         thresholdDb: -17,
-        ratio: 2,
-        attackMs: 10,
+        ratio: 1.7,
+        attackMs: 18,
         releaseMs: 150,
         kneeDb: 6,
         sidechainHpHz: 120,
-        makeupDb: 2.3,
+        makeupDb: 1.7,
       }),
-      // Sixteen detuned saws drift in and out of phase, so the stack peaks far above its average.
+      // Detuned saws drift in and out of phase, so the stack peaks far above its average.
       // Holding those peaks here keeps them from reaching the master limiter together with the drums.
       effect("limiter", { ceilingDb: -6.3, releaseMs: 60 }),
     ],
@@ -128,7 +127,7 @@ export function createBuses(p: Project, percussion: ReturnType<typeof createDrum
       // Saturating a saw-plus-square stack leaves a DC offset. The high-pass after it removes that.
       effect("saturator", { curve: 0, oversample: 1, driveDb: 4, outputDb: -2.5 }),
       effect("filter", { mode: 1, slope: 1, cutoffHz: 210, resonance: 0.707 }),
-      effect("multibandDynamics", { depth: 0.2, upwardDb: 6, downwardRatio: 2.5 }),
+      effect("multibandDynamics", { depth: 0.13, upwardDb: 5, downwardRatio: 2 }),
       effect("eq", {
         "band2.freqHz": 900,
         "band2.q": 0.9,
@@ -137,10 +136,10 @@ export function createBuses(p: Project, percussion: ReturnType<typeof createDrum
         "band3.q": 0.8,
         "band3.gainDb": 0.5,
         "band4.freqHz": 9000,
-        "band4.gainDb": 2.5,
+        "band4.gainDb": 1.2,
       }),
-      // A lead must hold one level from its lowest to its highest note: about 3.5 dB at 3:1 in the drops.
-      effect("compressor", { thresholdDb: -14, ratio: 3, attackMs: 5, releaseMs: 100, kneeDb: 6, makeupDb: 3.7 }),
+      // Leave the scoop and the velocity accents audible over the sustained chord.
+      effect("compressor", { thresholdDb: -14, ratio: 2, attackMs: 13, releaseMs: 95, kneeDb: 6, makeupDb: 2.5 }),
       effect("limiter", { ceilingDb: -7.3, releaseMs: 60 }),
     ],
   });
@@ -160,7 +159,9 @@ export function createBuses(p: Project, percussion: ReturnType<typeof createDrum
     name: "Transitions · risers and impacts",
     inserts: [effect("filter", { mode: 1, cutoffHz: 160, resonance: 0.707 })],
   });
-  fxBus.send(hall, { ratio: 0.24 });
+  fxBus.send(hall, { ratio: 0.3 });
+  fxBus.send(space, { ratio: 0.14 });
+  fxBus.send(echo, { ratio: 0 });
 
   const bassBuses = createBassBuses(p, percussion);
   configureMasterChain(p);

@@ -27,7 +27,9 @@ const distance: readonly Distance[] = [
   [form.buildI, 2400, 5500, 1.3, 0.8, 0.14],
   [form.buildI + 2, 8000, 7500, 1.2, 0.82, 0.05],
   [form.buildI + 4, open, 11000, 1.1, 0.84, 0],
-  [form.buildI + 8, open, open, 1, 1, 0],
+  [form.buildI + 8, open, open, 1, 0.87, 0],
+  [form.dropI - 0.25, open, open, 1, 0.87, 0],
+  [form.dropI, open, open, 1, 1, 0],
   // Weightless: the landing kick and crash are sent to the hall, and then the kit is silent.
   [form.breakdown - 0.02, open, open, 1, 1, 0],
   [form.breakdown, open, open, 1, 1, 0.3],
@@ -37,7 +39,9 @@ const distance: readonly Distance[] = [
   [form.buildII - 2, 700, 4500, 1.35, 0.78, 0.28],
   [form.buildII, 2400, 5500, 1.3, 0.8, 0.14],
   [form.buildII + 2, open, 9000, 1.15, 0.84, 0],
-  [form.buildII + 8, open, open, 1, 1, 0],
+  [form.buildII + 8, open, open, 1, 0.87, 0],
+  [form.dropII - 0.25, open, open, 1, 0.87, 0],
+  [form.dropII, open, open, 1, 1, 0],
   // Afterglow: the landing hit, then the kit closes over the eight bars of the reprise.
   [form.reprise - 0.02, open, open, 1, 1, 0],
   [form.reprise, open, open, 1, 1, 0.3],

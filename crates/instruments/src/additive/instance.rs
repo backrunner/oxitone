@@ -7,7 +7,7 @@ use oxitone_dsp::voice::VoicePool;
 use oxitone_graph::abi::{PluginInstance, ProcessContext};
 
 use super::params as p;
-use super::voice::{AdditiveVoice, VoiceContext, CONTROL_CHUNK};
+use super::voice::{AdditiveVoice, VoiceContext};
 
 const MAX_VOICES: usize = 32;
 pub(super) const MAX_HELD: usize = 16;
@@ -24,10 +24,10 @@ pub struct AdditiveSynthInstance {
     pub(super) fundamental: OnePoleSmoother,
     pub(super) formant_center: OnePoleSmoother,
     pub(super) spread: OnePoleSmoother,
-    rolloff_chunks: Vec<f64>,
-    fundamental_chunks: Vec<f64>,
-    formant_chunks: Vec<f64>,
-    spread_chunks: Vec<f32>,
+    rolloff_curve: Vec<f32>,
+    fundamental_curve: Vec<f32>,
+    formant_curve: Vec<f32>,
+    spread_curve: Vec<f32>,
     pub(super) held: [u8; MAX_HELD],
     pub(super) held_count: usize,
     pub(super) mono_slot: Option<usize>,
@@ -35,7 +35,8 @@ pub struct AdditiveSynthInstance {
 
 impl AdditiveSynthInstance {
     pub fn new(sample_rate: f64, max_block: usize, values: Vec<f64>) -> Self {
-        let cap = max_block / CONTROL_CHUNK + 2;
+        super::spectrum::warm_tables();
+        super::voice::warm_pan_table();
         let mut instance = Self {
             sample_rate,
             max_block,
@@ -47,10 +48,10 @@ impl AdditiveSynthInstance {
             fundamental: OnePoleSmoother::new(sample_rate, SMOOTH_MS),
             formant_center: OnePoleSmoother::new(sample_rate, SMOOTH_MS),
             spread: OnePoleSmoother::new(sample_rate, SMOOTH_MS),
-            rolloff_chunks: vec![0.0; cap],
-            fundamental_chunks: vec![0.0; cap],
-            formant_chunks: vec![0.0; cap],
-            spread_chunks: vec![0.0; cap],
+            rolloff_curve: vec![0.0; max_block],
+            fundamental_curve: vec![0.0; max_block],
+            formant_curve: vec![0.0; max_block],
+            spread_curve: vec![0.0; max_block],
             held: [0; MAX_HELD],
             held_count: 0,
             mono_slot: None,
@@ -80,35 +81,24 @@ impl AdditiveSynthInstance {
 
     fn render_segment(&mut self, out_l: &mut [f32], out_r: &mut [f32]) {
         let frames = out_l.len();
-        let chunks = frames.div_ceil(CONTROL_CHUNK);
-        for c in 0..chunks {
-            let n = CONTROL_CHUNK.min(frames - c * CONTROL_CHUNK);
-            let (mut r, mut f, mut hz, mut s) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
-            for _ in 0..n {
-                r = self.rolloff.next_sample();
-                f = self.fundamental.next_sample();
-                hz = self.formant_center.next_sample();
-                s = self.spread.next_sample();
-            }
-            self.rolloff_chunks[c] = f64::from(r);
-            self.fundamental_chunks[c] = f64::from(f);
-            self.formant_chunks[c] = f64::from(hz);
-            self.spread_chunks[c] = s;
-        }
+        crate::synth_gain::fill_curve(&mut self.rolloff, &mut self.rolloff_curve[..frames]);
+        crate::synth_gain::fill_curve(&mut self.fundamental, &mut self.fundamental_curve[..frames]);
+        crate::synth_gain::fill_curve(&mut self.formant_center, &mut self.formant_curve[..frames]);
+        crate::synth_gain::fill_curve(&mut self.spread, &mut self.spread_curve[..frames]);
         let ctx = VoiceContext {
             sample_rate: self.sample_rate,
             partials: self.values[p::PARTIALS] as usize,
-            rolloff_chunks: &self.rolloff_chunks[..chunks],
+            rolloff_curve: &self.rolloff_curve[..frames],
             even_odd: self.values[p::EVEN_ODD],
-            fundamental_chunks: &self.fundamental_chunks[..chunks],
+            fundamental_curve: &self.fundamental_curve[..frames],
             stretch: self.values[p::STRETCH],
-            formant_chunks: &self.formant_chunks[..chunks],
+            formant_curve: &self.formant_curve[..frames],
             formant_width: self.values[p::FORMANT_WIDTH],
             formant_depth: self.values[p::FORMANT_DEPTH],
             comb: self.values[p::COMB],
             harmonic_decay: self.values[p::HARMONIC_DECAY],
             shimmer: self.values[p::SHIMMER],
-            spread_chunks: &self.spread_chunks[..chunks],
+            spread_curve: &self.spread_curve[..frames],
             mod_rolloff: self.values[p::MOD_ENV_ROLLOFF],
             mod_formant: self.values[p::MOD_ENV_FORMANT],
             lfo_shape: self.values[p::LFO_SHAPE] as usize,
@@ -133,19 +123,7 @@ impl AdditiveSynthInstance {
                 }
             }
         }
-        let mut k = 0usize;
-        while k < frames {
-            let end = (k + CONTROL_CHUNK).min(frames);
-            let pan = self.pan.value();
-            let (gl, gr) = (1.0 - pan.max(0.0), 1.0 + pan.min(0.0));
-            for j in k..end {
-                let gain = self.level.next_sample();
-                self.pan.next_sample();
-                out_l[j] *= gain * gl;
-                out_r[j] *= gain * gr;
-            }
-            k = end;
-        }
+        crate::synth_gain::apply_output(&mut self.level, &mut self.pan, out_l, out_r);
     }
 }
 
@@ -167,11 +145,10 @@ impl PluginInstance for AdditiveSynthInstance {
         }
         if max_block != self.max_block {
             self.max_block = max_block;
-            let cap = max_block / CONTROL_CHUNK + 2;
-            self.rolloff_chunks = vec![0.0; cap];
-            self.fundamental_chunks = vec![0.0; cap];
-            self.formant_chunks = vec![0.0; cap];
-            self.spread_chunks = vec![0.0; cap];
+            self.rolloff_curve = vec![0.0; max_block];
+            self.fundamental_curve = vec![0.0; max_block];
+            self.formant_curve = vec![0.0; max_block];
+            self.spread_curve = vec![0.0; max_block];
         }
         self.snap_smoothers();
     }

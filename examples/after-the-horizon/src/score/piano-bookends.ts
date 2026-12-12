@@ -4,10 +4,8 @@ import { harmonyAt } from "./harmony.js";
 import { note, phrase } from "../shared.js";
 
 // The pluck asks in the first bar of each pair. The piano answers in the second. The sampler has no
-// sustain pedal, so every note is written as long as a held pedal would let it ring. Where the piano
-// sounds with the pluck or the pulse it strikes on the bar line: a chord spread over 25 to 60 ms
-// against a synth that starts on time is heard as a smear, worst on the first sound of the song.
-// Only the answer, which the piano plays alone, keeps a little rubato.
+// sustain pedal, so the left hand holds through the phrase while the melody releases between steps.
+// Strike together with the pluck on the bar line and leave a little rubato in the answer.
 const opening = [
   { guide: 57, answer: [69, 68, 66] },
   { guide: 54, answer: [69, 66, 64] },
@@ -32,8 +30,9 @@ export function writePianoBookends(track: Track) {
       [
         note(bass, 0, 5.2, 0.58),
         note(guide, 0, 3.55, 0.55),
-        note(a, 4.025, 3.6, 0.74),
-        note(b, 5.53, 2.2, 0.63),
+        // Let the damper join the steps. Holding A over G# beats against the same sampled strings.
+        note(a, 4.025, 1.28, 0.74),
+        note(b, 5.53, 0.82, 0.63),
         note(c, 6.51, 1.4, 0.69),
       ],
       "First light · piano answers Orbit",
@@ -57,39 +56,54 @@ export function writePianoBookends(track: Track) {
       [
         note(i < 2 ? h.bass + 12 : h.left, 0, 3.49, 0.54),
         note(guide, 0, 3.35, 0.49),
-        note(a, 4.035, 3.6, 0.66 - i * 0.022),
+        note(a, 4.035, 1.84, 0.66 - i * 0.022),
         note(c, 6, 1.9, 0.58 - i * 0.02),
       ],
       "Lift · leave room for the pulse",
     );
   }
 
-  // The reprise starts on the bar line where the last chorus lands, so both hands play on the grid.
-  const returnLines = [
-    [73, 69, 66],
-    [74, 69, 66],
-    [73, 71, 69],
-  ] as const;
-  for (const [i, [a, b, c]] of returnLines.entries()) {
-    const start = form.reprise + i * 2;
-    phrase(
-      track,
-      start,
-      2,
-      [
-        note(harmonyAt(start).left, 0, 3.78, 0.53),
-        note(a, 0, 3.6, 0.73),
-        note(b, 1.5, 2.3, 0.63),
-        note(c, 3, 1.96, 0.69),
-      ],
-      "Afterglow · piano calls, Orbit answers",
-    );
-  }
+  // The last F# of the lead hangs in the hall. Pick up C# above the tonic,
+  // then bring the opening A–G#–F# answer forward into the first bar.
+  phrase(
+    track,
+    form.reprise,
+    2,
+    [
+      note(42, 0, 6.9, 0.61),
+      note(73, 0, 1.31, 0.77),
+      note(57, 0.065, 3.8, 0.49),
+      note(69, 1.5, 0.81, 0.68),
+      note(68, 2.5, 0.38, 0.58),
+      note(66, 3, 2.21, 0.71),
+    ],
+    "Afterglow · answer the lead",
+  );
+  phrase(
+    track,
+    form.reprise + 2,
+    2,
+    [note(50, 0, 5.1, 0.55), note(74, 0, 1.38, 0.73), note(69, 1.5, 1.38, 0.63), note(66, 3, 1.96, 0.69)],
+    "Afterglow · piano calls, Orbit answers",
+  );
+  phrase(
+    track,
+    form.reprise + 4,
+    2,
+    [note(57, 0, 4.7, 0.51), note(73, 0.03, 1.87, 0.71), note(71, 2.03, 0.82, 0.58), note(69, 3, 2.98, 0.65)],
+    "Afterglow · make room for the voice",
+  );
   phrase(
     track,
     form.reprise + 6,
     2,
-    [note(52, 0, 5.2, 0.57), note(69, 0, 3.45, 0.67), note(68, 4, 1.78, 0.68), note(71, 6.5, 0.98, 0.58)],
+    [
+      note(52, 0, 5.2, 0.57),
+      note(69, 0, 3.45, 0.67),
+      note(68, 4, 1.78, 0.68),
+      note(71, 6, 0.81, 0.58),
+      note(73, 7.03, 0.69, 0.61),
+    ],
     "Afterglow · resolve the suspension",
   );
 

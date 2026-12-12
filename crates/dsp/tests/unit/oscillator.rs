@@ -125,3 +125,23 @@ fn levels_with_the_same_harmonics_share_one_table() {
     assert!(std::ptr::eq(table.level_table(0), table.level_table(21)));
     assert!(!std::ptr::eq(table.level_table(21), table.level_table(22)));
 }
+
+#[test]
+fn reconstructs_unpaired_nyquist_and_selects_the_same_mips_on_return_glides() {
+    let cycle: Vec<_> = (0..256)
+        .map(|i| if i % 2 == 0 { 0.5 } else { -0.5 })
+        .collect();
+    let table = Wavetable::new(&cycle, 22, 48000.);
+    assert_eq!(&table.level_table(0)[..256], &cycle);
+    let mut reader = WavetableReader::new();
+    reader.set_phase(-1e-20);
+    assert!(reader.next(&table, 1.).is_finite());
+    for i in (1..24000).chain((1..24000).rev()) {
+        let hz = i as f64;
+        reader.prepare(&table, hz);
+        let expected = (0..table.level_count())
+            .find(|&l| table.level_harmonics(l) as f64 * hz < 24000.)
+            .unwrap();
+        assert_eq!(reader.level, expected);
+    }
+}

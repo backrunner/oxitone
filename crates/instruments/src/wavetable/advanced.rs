@@ -122,6 +122,10 @@ pub struct Advanced {
     routes: [Route; 8],
     pub route_count: usize,
     pub enabled: bool,
+    pub audio_routes: bool,
+    pub fm_bandwidth: bool,
+    pub uses_lfo1: bool,
+    pub uses_lfo2: bool,
     pub levels: [f32; 2],
 }
 impl Advanced {
@@ -159,6 +163,11 @@ impl Advanced {
                 || v[WARP_MODE_B] != 0.
                 || v[FM] != 0.
                 || v[RING] != 0.,
+            audio_routes: routes[..route_count].iter().any(|r| r.target >= 2),
+            // A route can open within a control tick, even if it starts on zero.
+            fm_bandwidth: v[FM] != 0. || routes[..route_count].iter().any(|r| r.target == 6),
+            uses_lfo1: routes[..route_count].iter().any(|r| r.source == 1),
+            uses_lfo2: routes[..route_count].iter().any(|r| r.source == 2),
             route_count,
             routes,
         }

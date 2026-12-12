@@ -163,7 +163,7 @@ fn loudness_state_measures_bs1770_and_resets() {
     let (m, s, i, tp, crest) = loudness.metrics();
     assert!((-8.0..-4.0).contains(&m), "momentary={m}");
     assert!((-8.0..-4.0).contains(&s), "short_term={s}");
-    assert!((-8.0..-4.0).contains(&i), "integrated={i}");
+    assert!((i + 6.).abs() < 0.02, "integrated={i}");
     assert!((-6.5..-5.5).contains(&tp), "true_peak={tp}");
     assert!((crest - 3.01).abs() < 0.6, "crest={crest}");
     loudness.reset();

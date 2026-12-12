@@ -48,7 +48,7 @@ export function createDubstepSong(makeAssets: SongAssetFactory = defaultSongAsse
   for (let b = 4; b < form.buildI; b++) drums.intro(b);
   for (const b of seams) drums.land(b);
   for (let b = form.buildII - 4; b < form.buildII; b++) drums.bridge(b);
-  for (let b = form.reprise; b < form.reprise + 7; b++) drums.reprise(b);
+  for (let b = form.reprise; b < form.reprise + 5; b++) drums.reprise(b);
 
   applyDucking(mix, drums);
   applyDrumDistance(mix);

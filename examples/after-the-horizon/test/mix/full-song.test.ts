@@ -116,12 +116,15 @@ it("keeps a single piano performance per bar and preserves the first hammer atta
       multisamplerStateSchema.parse(c.instrument.state).regions.map((r) => [r.rootKey, r.keyRange, r.velocityRange]),
     );
     expect(hall).toEqual(close);
-    expect(pairs[1]!.level).toBeLessThan(pairs[0]!.level);
+    expect(pairs[1]!.level / pairs[0]!.level).toBeCloseTo(0.14);
     expect(pairs[0]!.effectChain[0]).toMatchObject({
       pluginId: "oxitone.utility",
-      parameters: { width: 0.35, gainDb: 9 },
+      parameters: { width: 0.12, gainDb: 9 },
     });
-    expect(pairs[1]!.effectChain[0]).toMatchObject({ pluginId: "oxitone.utility", parameters: { gainDb: 9 } });
+    expect(pairs[1]!.effectChain[0]).toMatchObject({
+      pluginId: "oxitone.utility",
+      parameters: { width: 0.7, gainDb: 9 },
+    });
     expect(pairs[1]!.effectChain[1]).toMatchObject({ pluginId: "oxitone.filter", parameters: { mode: 1 } });
   }
   // A centred stage passes at unity, so the master needs no make-up of its own.
@@ -143,9 +146,16 @@ it("establishes F# minor, hands the pulse to the piano and brings the half-time 
   const opening = score(s, "Soft Piano · first light")[0]!.notes;
   expect(opening.filter((n) => n.start < 0.1).map((n) => n.pitch)).toEqual([42, 57]);
   expect(opening.filter((n) => n.start >= 4).map((n) => n.pitch)).toEqual([69, 68, 66]);
+  for (const clip of score(s, "Soft Piano · first light").filter((c) => c.bar < 16)) {
+    const answer = clip.notes.filter((n) => n.start >= 4);
+    for (const [i, n] of answer.slice(1).entries()) {
+      const previous = answer[i]!;
+      expect(previous.start + previous.duration).toBeLessThan(n.start);
+    }
+  }
   expect(["Kick", "Hats · pocket", "Half-time snare"].map((name) => score(s, name)[0]!.bar)).toEqual([4, 5, 6]);
   expect(score(s, "Half-time snare")[0]!.notes[0]!.start).toBe(2);
-  expect(score(s, "Clean Guitar · picked answer")[0]!.bar).toBe(form.buildII - 4);
+  expect(score(s, "Clean Guitar · picked answer")[0]!.bar).toBe(form.intro + 4);
   expect(pulse.find((c) => c.bar === form.reprise + 1)!.notes[0]!.start).toBe(1.5);
 });
 

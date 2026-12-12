@@ -162,18 +162,21 @@ impl Wavetable {
         }
     }
     /// Build mip levels from one cycle of `base`. Prepare-time only: the
-    /// naive DFT is O(levels · N²) and allocates all level tables.
+    /// DFT and all truncated inverse series share one cycle of twiddles.
     pub fn new(base: &[f32], level_count: usize, sample_rate: f64) -> Self {
         let n = base.len();
         assert!(n >= 4, "wavetable needs at least 4 samples");
         let levels_count = level_count.max(1);
+        let twiddles: Vec<_> = (0..n)
+            .map(|i| (TAU * i as f64 / n as f64).sin_cos())
+            .collect();
         let mut re = vec![0.0f64; n / 2 + 1];
         let mut im = vec![0.0f64; n / 2 + 1];
         for (h, (re_h, im_h)) in re.iter_mut().zip(im.iter_mut()).enumerate() {
             for (i, &x) in base.iter().enumerate() {
-                let ang = -TAU * h as f64 * i as f64 / n as f64;
-                *re_h += x as f64 * ang.cos();
-                *im_h += x as f64 * ang.sin();
+                let (sin, cos) = twiddles[h * i % n];
+                *re_h += x as f64 * cos;
+                *im_h -= x as f64 * sin;
             }
         }
         let mut tables: Vec<Vec<f32>> = Vec::new();
@@ -188,8 +191,10 @@ impl Wavetable {
             for i in 0..n {
                 let mut v = re[0] / n as f64;
                 for h in 1..=hmax {
-                    let ang = TAU * h as f64 * i as f64 / n as f64;
-                    v += 2.0 / n as f64 * (re[h] * ang.cos() - im[h] * ang.sin());
+                    let (sin, cos) = twiddles[h * i % n];
+                    // The Nyquist bin of an even-length cycle has no conjugate partner.
+                    let scale = if h * 2 == n { 1. } else { 2. };
+                    v += scale / n as f64 * (re[h] * cos - im[h] * sin);
                 }
                 table.push(v as f32);
             }
@@ -210,9 +215,8 @@ impl Wavetable {
     pub fn select_level(&self, freq_hz: f64) -> usize {
         let nyquist = self.sample_rate / 2.0;
         self.levels
-            .iter()
-            .position(|&(_, harmonics)| harmonics as f64 * freq_hz < nyquist)
-            .unwrap_or(self.levels.len() - 1)
+            .partition_point(|&(_, harmonics)| harmonics as f64 * freq_hz >= nyquist)
+            .min(self.levels.len() - 1)
     }
 
     pub fn level_table(&self, level: usize) -> &[f32] {

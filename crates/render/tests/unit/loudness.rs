@@ -29,7 +29,7 @@ fn integrated_loudness_of_1khz_sine_matches_r128_reference() {
     let meter = meter_sine(48_000, 4.0, 0.5, 1000.0);
     let (peak, _tp, lufs) = meter.finish();
     assert!((peak - (-6.02)).abs() < 0.1, "peak {peak}");
-    assert!((lufs - (-6.0)).abs() < 0.3, "lufs {lufs}");
+    assert!((lufs - (-6.02)).abs() < 0.02, "lufs {lufs}");
 }
 
 #[test]

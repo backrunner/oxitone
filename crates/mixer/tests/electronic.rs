@@ -135,7 +135,12 @@ fn delay_is_stereo_synchronous_ping_pongs_and_ducks_the_wet_signal() {
     let (left, right) = process(ping.as_mut(), &impulse, &[]);
     assert_eq!(left[96], 1.);
     assert_eq!(right[96], 0.);
-    assert!(right[192] > 0.3);
+    // The first two taps of the 8 kHz feedback low-pass follow the
+    // bilinear one-pole impulse response, with a zero at Nyquist.
+    let g = (std::f64::consts::PI * 8000. / 48000.).tan();
+    let b = g / (1. + g);
+    assert!((right[192] as f64 - 0.6 * b).abs() < 1e-6);
+    assert!((right[193] as f64 - 1.2 * b * (1. - b)).abs() < 1e-6);
     assert_eq!(left[192], 0.);
     ping.reset();
     assert_eq!((left, right), process(ping.as_mut(), &impulse, &[]));

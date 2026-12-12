@@ -10,6 +10,7 @@
     "test": "vitest run",
     "assets:prepare": "node dist/export/prepare.js",
     "render": "node dist/export/render.js",
+    "audit:mix": "node dist/export/audit.js && node dist/export/piano-audit.js",
     "stems": "node dist/export/stems.js",
     "start": "node dist/export/render.js"
   },

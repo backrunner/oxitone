@@ -15,7 +15,7 @@ import {
   registerOxp,
   renderWav,
 } from "oxitone";
-import { dropStarts } from "../score/form.js";
+import { dropPhrases, dropStarts } from "../score/form.js";
 import { MASTER_LOUDNESS_LUFS } from "../mix/master-chain.js";
 import createProject, { dubstep } from "../song.js";
 import { outputRoot } from "../paths.js";
@@ -57,7 +57,10 @@ for (const [song, create] of [[dubstep, createProject]] as const) {
       expectedSeconds = (song.bars * 4 * 60) / song.bpm + 3;
     assert(Math.abs(file.durationSeconds - expectedSeconds) < 0.01, "Incorrect song duration");
     assert(file.truePeakDbfs < -1 && file.peakDbfs > -3, "Unexpected song peak");
-    assert(Math.abs(file.integratedLufs - MASTER_LOUDNESS_LUFS) < 0.3, "Master missed its loudness target");
+    assert(
+      Math.abs(file.integratedLufs - MASTER_LOUDNESS_LUFS) < 0.3,
+      `Master measured ${file.integratedLufs} LUFS, expected ${MASTER_LOUDNESS_LUFS}`,
+    );
     const wav = inspectSample(file.path);
     assert.equal(wav.sampleRate, 48000);
     assert.equal(wav.channels, 2);
@@ -85,10 +88,11 @@ for (const [song, create] of [[dubstep, createProject]] as const) {
       "DC or stereo cancellation regression",
     );
     // Open sky and Undertow each follow a build. Beyond follows Undertow and must not fall below it.
-    for (const index of [2, 5]) {
+    for (const index of [2, 5, 6]) {
       const drop = sectionLevels[index]!;
-      assert(drop.crestDb > 6.5, "Drop transients over-compressed");
+      assert(drop.crestDb > 9, "Drop transients over-compressed");
       assert(drop.lowSideToMidDb < -20, "Drop bass lost its mono foundation");
+      if (index === 6) continue;
       assert(drop.rmsDbfs > sectionLevels[index - 1]!.rmsDbfs + 2, "Build no longer lifts into drop");
       assert(drop.rmsDbfs < sectionLevels[index - 1]!.rmsDbfs + 8, "Build is too quiet relative to drop");
     }
@@ -96,6 +100,11 @@ for (const [song, create] of [[dubstep, createProject]] as const) {
     assert(sectionLevels[3]!.rmsDbfs < sectionLevels[2]!.rmsDbfs - 5, "Break no longer contrasts with the drop");
     const phrases: Section[] = Array.from({ length: song.bars / 4 }, (_, i) => [`Phrase ${i + 1}`, i * 4]);
     const phraseLevels = inspectSections(file.path, phrases, song.bpm, song.bars);
+    for (const phrase of phraseLevels) {
+      if (dropPhrases.some(({ start }) => phrase.startBar > start && phrase.startBar <= start + 8)) {
+        assert(phrase.crestDb > 8.5, `Flattened drop phrase at bar ${phrase.startBar}`);
+      }
+    }
     const breakStart = sectionLevels[3]!.startBar;
     const previous = phraseLevels.find((phrase) => phrase.startBar === breakStart - 4)!;
     const landing = phraseLevels.find((phrase) => phrase.startBar === breakStart)!;

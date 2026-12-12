@@ -1,9 +1,10 @@
 //! WavetableSynth voice: dual mip-mapped wavetable oscillators with unison,
-//! stereo biquad filter, amp ADSR, and optional filter envelope. All state is
+//! stereo state-variable filter, amp ADSR, and optional filter envelope. All state is
 //! preallocated; `render` is RT-safe and allocation-free.
 
 use super::motion::{Motion, MotionState};
-use oxitone_dsp::biquad::{BiquadCoeffs, BiquadF64, BiquadKind};
+use crate::voice_filter::VoiceFilter;
+use oxitone_dsp::biquad::BiquadKind;
 #[path = "voice_oscillator.rs"]
 mod oscillator;
 #[path = "voice_render.rs"]
@@ -13,20 +14,8 @@ use oxitone_dsp::gain_pan::equal_power_gains;
 use oxitone_dsp::oscillator::{Wavetable, WavetableReader};
 use oxitone_dsp::unison::{plan_unison, MAX_UNISON};
 
-/// Filter coefficient update granularity in frames (control chunks). Filter
-/// cutoff/resonance smoothers and the filter envelope are evaluated per
-/// chunk, not per sample — transcendental coefficient math stays bounded.
+/// Coefficients sample the smoothed controls and envelope once per voice tick.
 pub const FILTER_CHUNK: usize = 32;
-
-fn unity_coeffs() -> BiquadCoeffs {
-    BiquadCoeffs {
-        b0: 1.0,
-        b1: 0.0,
-        b2: 0.0,
-        a1: 0.0,
-        a2: 0.0,
-    }
-}
 
 /// One oscillator's unison stack: readers plus the precomputed mix plan.
 pub struct OscState {
@@ -93,9 +82,9 @@ pub struct VoiceContext<'a> {
     pub sub_wave: usize,
     /// Per-sample osc-B mix (0 = A only), filled once per segment.
     pub mix: &'a [f32],
-    /// Per-`FILTER_CHUNK` smoothed cutoff Hz / resonance (0..1).
-    pub cutoff_chunks: &'a [f64],
-    pub resonance_chunks: &'a [f64],
+    /// Per-frame smoothed cutoff Hz / resonance (0..1).
+    pub cutoff_curve: &'a [f32],
+    pub resonance_curve: &'a [f32],
     pub filter_kind: BiquadKind,
     /// Filter envelope depth in semitones; 0 disables the filter envelope.
     pub fenv_amount_semis: f64,
@@ -112,10 +101,11 @@ pub struct Voice {
     pub note_random: f32,
     pub sub_reader: WavetableReader,
     pub modulation: [f32; 11],
-    filter_l: BiquadF64,
-    filter_r: BiquadF64,
+    filter_l: VoiceFilter,
+    filter_r: VoiceFilter,
     pub note: u8,
     pub velocity: f32,
+    pub(super) gain: oxitone_dsp::gain_pan::OnePoleSmoother,
     /// Current pitch in MIDI semitones (glide integrates toward the target).
     pub pitch_semis: f64,
     pub pitch_target: f64,
@@ -139,10 +129,11 @@ impl Voice {
             note_random: 0.,
             sub_reader: WavetableReader::new(),
             modulation: [0.; 11],
-            filter_l: BiquadF64::new(unity_coeffs()),
-            filter_r: BiquadF64::new(unity_coeffs()),
+            filter_l: VoiceFilter::new(),
+            filter_r: VoiceFilter::new(),
             note: 0,
             velocity: 0.0,
+            gain: oxitone_dsp::gain_pan::OnePoleSmoother::new(sample_rate, 0.75),
             pitch_semis: 60.0,
             pitch_target: 60.0,
             glide_step: 0.0,
@@ -176,8 +167,19 @@ impl Voice {
         self.modulation = [0.; 11];
     }
 
+    pub fn set_velocity(&mut self, value: f32) {
+        self.velocity = value;
+        if self.amp.level() > 0. {
+            self.gain.set_target(value);
+        } else {
+            self.gain.snap(value);
+        }
+    }
+
     pub fn invalidate_control(&mut self) {
         self.control_remaining = 0;
+        // Even at constant pitch, removing FM or warp changes the allowed bandwidth.
+        self.render_freq = 0.;
     }
 
     fn advance_glide(&mut self, frames: f64) {

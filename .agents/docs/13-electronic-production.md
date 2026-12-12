@@ -21,7 +21,7 @@ shimmer, stereo partial spread, mod envelope, and LFO.
 `oxitone.noise@1.0.0` provides a dedicated stereo multi-color noise generator
 (`white`, `pink`, `brown`, `blue`, `violet`, `crackle`) with sample-and-hold
 density, constant-power stereo width (`0` mono to `1` uncorrelated stereo),
-deterministic per-note seed, multi-mode biquad filter with key tracking and
+deterministic per-note seed, state-variable filter with key tracking and
 filter ADSR, LFO (`cutoff`, `level`, `pan`), amp ADSR, and poly/mono/legato glide.
 
 A/B `octave` is an integer −4…4 (default 0), added as 12×octave to the existing
@@ -32,8 +32,8 @@ octave −4…4 (default −1) and wave `sine/triangle/saw/square/pulse/rounded`
 default sine). Pulse is a DC-free 25% duty wave; rounded uses odd 1/n³ partials.
 Existing sine Sub preserves its analytic phase path. A/B octave never transposes
 Sub. Global pitch modulation/glide affects all three. Frequencies above 0.49 of
-the sample rate are suppressed. Mip levels are a third of an octave apart, so the highest
-harmonic of any note lies above 0.79 of Nyquist. Filter `resonance` 0 is a Butterworth
+the sample rate are suppressed. The mip table uses three levels per octave. The usable bandwidth
+depends on pitch and the available integer harmonics. Filter `resonance` 0 is a Butterworth
 response (Q 0.707), flat below the cutoff. Bank/warp/FM mip headroom reduces high-frequency
 content but is not a guarantee of alias-free audio-rate FM at extreme settings.
 
@@ -45,6 +45,11 @@ LFO/keytrack/random and unipolar for envelopes/velocity/macros. Amount ±1 spans
 ±24 semitones for pitch, ±48 semitones for cutoff and ±1 for normalized targets.
 Targets sum before clamping. Feedback between modulation slots is not allowed.
 Curve is a bounded monotonic remap. All storage and indices are fixed before DSP.
+An LFO assigned only through the matrix still drives its destinations. Pitch and
+cutoff sample the routes every 32 voice frames. Other destinations update at audio
+rate, including FM. Reserve bandwidth for enabled FM routes even at a zero crossing.
+Restore the normal mip when the last FM or warp control is disabled on a held note.
+See [runtime control timing](03-audio-runtime-spec.md) for filter and retrigger behavior.
 
 ADSR curve values −1..1 change segment curvature while preserving exact segment
 durations and continuity at retrigger/release. Zero retains the previous linear
@@ -82,35 +87,87 @@ shortens an active open hat to a five-millisecond fade. Native and Wasm share th
 
 ## Production and acceptance
 
-_After the Horizon_ is a 112-bar F# minor project at 150 BPM with nine sections: intro (bars 1–8), Build I (9–24), Drop I (25–40), break (41–56), Build II (57–72), the bass phrase of Drop II (73–80), final chorus (81–96), reprise (97–104) and outro (105–112). `form.ts` is the single source for these bar numbers. The opening pluck states C#–E–F# in a 3+3+2 eighth-note grouping over F#2 and A3 on soft piano. Piano answers in the following bar. The first kick, hats and snare enter in bars 5, 6 and 7 behind a low-pass that is fully open at bar 13.
+_After the Horizon_ runs for 112 bars in F# minor at 150 BPM. `form.ts` defines
+the intro (1–8), Build I (9–24), Drop I (25–40), break (41–56), Build II (57–72),
+bass phrase (73–80), final chorus (81–96), reprise (97–104) and outro (105–112).
 
-Drop I states the eight-bar lead hook and answers it up to C#6. Drop II opens with eight bars in which the lead and voice call in the odd bars and three growl voices answer in the even bars, one voice at a time, with the sub re-articulating on every syllable. The final chorus restates the hook with an octave lead, a sixteenth arpeggio and ride, then changes harmony to D–E–F#m–E while the lead reaches E6. Outside the bass phrase a growl may speak only after the bassline of that bar has ended. Sustained inner voices carry common notes across section boundaries.
+- The opening pluck states C#–E–F# in a 3+3+2 grouping. The piano answers
+  legato through the damper release. Release A4 before G#4 in bar 2.
+  Leave that first exchange exposed. The cello enters in bar 3 and clean guitar
+  answers between plucks from bars 5–14, leaving beat three clear. Two staggered
+  saw voices rise under bars 9–14 before the wider three-note chords. Build II
+  keeps its octave piano and continuous eighth-note guitar instead.
+  Each build ends with A resolving to G# over E and clears at least 0.9 beat before the drop.
+- In Drop I, the bright saw stack sustains through the answer. The bell moves against
+  the high lead. On the fourth bar of a melodic phrase, chord attacks stop before beat three.
+  Kept clear of the bassline, the growl pickups answer the hook.
+- A Dadd9 landing leads to the piano bridge. Cello enters in bar 45. The distant kit
+  returns in bar 53 and guitar carries the eighth-note pulse into Build II.
+- In bars 73–80, lead and voice trade bars with three growl voices. Keep the saws
+  out of the replies and leave the third beat clear for the snare. Match growl
+  pitch classes and durations on the E1–D2 sub, with short octave accents on
+  the first hit of each half. Wub cycles two, three or four times per beat.
+  Sky stacks seven and eight detuned saws at written pitch. Halo adds an octave
+  on the top two notes, expanding to three in the final chorus alongside the
+  octave lead and ride. A two-bar pluck figure leaves the
+  backbeat and high E6 clear.
+- The octave lead releases before bar 95. In bar 96, remove the upper saw,
+  stop bass and chords before the backbeat and let the final F# echo over
+  C#–E–F# glass. Reserve the double crash, sine fall and new saw attack for
+  bar 41. In bar 97 piano takes the A–G#–F# answer above a quieter kick.
+  Two backbeats yield to two rim clicks and the last kick falls in bar 101.
+  Cello stretches that answer across bars 103–106. Guitar picks two notes in
+  bar 106 and one in 108. The last F# minor chord rings into a three-second
+  export tail. Include two bars of lead-in for the reprise and outro stem checks.
 
-The sixteen-bar piano and cello bridge moves through D and A/C# and closes with Bm7–Esus4–E. Cello answers the held piano line and anticipates the A/C# bass in the second half. The guitar keeps its offbeat pulse into Build II, where bridge fragments lead to Bm7 and Esus4–E. Each build is eight bars of groove and eight bars of rise. The roll accelerates from quarters to thirty-seconds, and no note of any track sounds in the last 0.9 beat before a drop. At the reprise the piano calls and the pluck answers. Kit and voice leave in stages.
+Explicit preparation verifies eight packs. The Yamaha C3 uses five recorded dynamics.
+Keep the close pair centred and the Decca pair at 0.14 of the close fader. Send
+the piano only to the long hall at 0.43. Audit both microphone channels together
+after restoring channel headroom and before the piano EQ. Across 17 roots and five
+velocities, require less than 0.1 dB error against the calibration curve and less
+than 1 dB RMS loss in mono over 60–700 ms. See `export/piano-audit.ts`.
+`modern-edm-kit` provides the kick, layered snare, clap,
+hats, ghosts, rim, toms, ride and a crash. Circuit supplies the snare body and roll.
+A rock crash and hand percussion complete the kit. Hats share a choke group.
+Test that each scored pitch and velocity selects the intended region. Bound sample
+registration by the score to keep the Wasm export under 1 GiB. Reserve MIDI channel
+10 for drums in the exported copy. Tests use local fixtures and offline sinks.
 
-The Circuit kick anchors beat one and selected pickups. Use its snare on beat three. A high-passed sampled
-clap may follow the snare. Hats, ghost strokes and side stick are recordings from the rock kit, which also supplies toms and crash. Spread the hat strokes of a bar over at least two recorded dynamics, keep ghost strokes inside the quietest snare dynamic, and place no ghost stroke or side-stick click on a kick or on the backbeat. A hand-percussion kit supplies tambourine, bongos, congas and maracas. The electro kit supplies the clap layer, ride and a second crash. All hats share a choke group. A soundpack key range registers every sample inside it, and the Wasm build must fit all registered samples and the offline render in 1 GiB, so keep each range to the keys the score plays. Every
-scored sample pitch and velocity must select a region with the intended articulation. Reserve MIDI channel 10
-for Circuit and sampled drums in the exported copy. Native and Wasm playback retain independent channels.
+Kick, snare, tops, fills, hand percussion and the roll feed a common drum group with
+no direct master send. The group reaches full level on each drop. Actual kick and
+snare onsets drive velocity-weighted ducks of the sub, bassline, chords, lead and hall.
+Exclude rise kicks. The kick keys the growl compressor. A separate maximizer limits
+the growls themselves. Use `depth` with a fully wet multiband insert to avoid phase
+cancellation. Center the low end on its buses. Filter the room and dotted echo.
+Open the long hall on the last chord and lead at each landing.
+The transition bus combines pitched reverse chords with a band-pass noise sweep,
+an accelerating octave rise, a short impact and a descending pink tail. The glass
+chord anticipates the opening figure above both build entrances. Automate the
+pluck echo and long hall throws. Remove the transition echo before the first
+roll and attenuate both hall returns and the dotted echo for each pre-drop gap. The master uses a 20 Hz high-pass, EQ, slow compression,
+stereo width, maximizer and safety limiter.
 
-Kick, snare, tops, fills and percussion send to one drum group and keep `masterSendRatio` at 0. Use actual kick and backbeat onsets for the gain envelopes of sub, bassline, chords, lead and hall, and key the growl bus compressor from the kick bus. Kicks in the eight-bar rise stay out of the envelope list. Scale each dip by the velocity of the hit that causes it.
+The 48 kHz full render checks duration, tail, section DC and correlation, integrated
+loudness within 0.3 LU of −10.3 LUFS and true peak below −1 dBTP. Drop I, the bass
+phrase and the final chorus each require crest above 9 dB and side/mid below −20 dB
+after a fourth-order 150 Hz low-pass. Every four-bar phrase in these sections needs
+crest above 8.5 dB. Both drops must rise 2–8 dB RMS above the preceding build.
+The final chorus may fall at most 1 dB below the bass phrase. The break sits more
+than 5 dB below Drop I and its first phrase 3–14 dB below the preceding four bars.
+Require over 12 dB of lift from each gap to the arrival and over 1.5 dB median
+150 Hz–6 kHz contrast on the beat-three snare.
 
-The kit enters and leaves through five automated values kept in one table in `drum-motion.ts`: a low-pass at the end of the kick, snare, fill and percussion buses, a 12 dB per octave low-pass at the end of the tops bus, the fader of the tops bus, the fader of the drum group and the group's send to the hall. Every low-pass is 20 kHz and the hall send is 0 inside every drop phrase. The low-pass of the tops bus never falls below 2.5 kHz. After Drop I a crash marks bar 41 and the half-time groove continues for four bars with falling velocities. These kicks stay out of the envelope list. The snare leaves after bar 42, the hats after bar 43 and the kick after bar 44.
+Use `pnpm example:horizon:audit` for full-arrangement headroom and continuity.
+Require non-silent channels at or below −6 dBTP and buses at or below −4.5 dBTP
+excluding the master. The isolated post-fader sine must be finite and mono with
+a maximum absolute sample step of 0.003 at its scored level.
 
-A second reverb return with a longer decay and no ducking carries the piano, strings, guitar and pluck. The piano sends more to it than any other bus. The chord and lead buses send to it only during the last bar of Drop I and of the final chorus. Both reverb returns close during the empty beat before each drop. The bridge piano holds its left hand for the two bars of each chord and holds a melody note until just before the next one when they are less than a beat apart. Its melody stays inside one recorded dynamic layer.
-Keep low bass central and use filtered sends for the snare room, hall and lead echo. Set the amount of `multibandDynamics` with `depth` and leave the insert `mix` at 1: a dry/wet mix sums the input with the phase-shifted crossover output and cancels around the crossover frequencies. The piano uses one set of
-recorded attacks per part and a stereo imager on its bus that narrows the bass strings most. The last F# minor piano chord spans bars 111–112 and decays into the export tail. Peaks are held on the buses that make them: the drum group ends in a hard clipper and the chord, lead, bassline and growl buses each end in a limiter. The master ends with a hard clipper driven by 3 dB, a 20 Hz high-pass that removes the DC offset left by clipping, and the maximizer with `character: 0`. Reverb returns keep `width` at 1. The master holds its working level, which includes the center pan law after the limiter.
-
-Explicit preparation verifies seven selected CC0 packs. Both pianos are built from the `steinway-grand` pack and register only the keys and dynamics their scores play: the soft piano the quietest dynamic down to E2, the bridge piano the two quieter dynamics. A piano note may lie at most two semitones from its recorded root.
-The score bounds the registered regions. Tests use local fixtures, and real-asset validation runs offline.
-See the [demo production notes](../../examples/after-the-horizon/PRODUCTION.md).
-
-The full render verifies duration, section correlation and DC, integrated loudness between −10.5 and −7.5 LUFS,
-and true peak below −1 dBTP. Drop I and the bass phrase must each have crest above 6.5 dB, low side/mid below −20 dB after a fourth-order 150 Hz low-pass and section RMS
-2–8 dB above the preceding build. The final chorus may sit at most 1 dB below the bass phrase, and the break at least 5 dB below Drop I. The first four bars of the break sit 3–14 dB below the preceding four-bar phrase. Require more than 12 dB between the pre-drop gap and the arrival, and more
-than 1.5 dB of median 150 Hz–6 kHz contrast after the beat-three snare. The first and last quarter-seconds of the three-second export tail check that the final chord rings and settles. Intro stems check the piano, pluck and drum group. Mixer stems check the drum group, sub, bassline, inner harmony, saw chords and lead in the first eight bars of Drop I and of the final chorus, and the growl bus and voice in the bass phrase. The break stems include two bars of lead-in and check the balance of piano, acoustic ensemble and sustained harmony in bars 41–48. The Wasm render compares every master
-PCM sample against native and records processing percentiles and allocation counts.
-The [transition measurements](../../benchmarks/results/2026-12-06-horizon-transitions.json) compare the kit entries and exits, the piano and the top octaves with the preceding master. The [150 BPM rework measurements](../../benchmarks/results/2026-12-06-horizon-energetic.json) compare that master with the 104-bar one before it. The [mix and processing measurements](../../benchmarks/results/2026-12-05-horizon-mix.json), the [arrangement comparison](../../benchmarks/results/2026-12-05-horizon-arrangement.json) and the [whole-song comparison](../../benchmarks/results/2026-12-06-horizon-whole-song.json) document the earlier 140 BPM revisions.
+Check five stem excerpts. The intro must retain its acoustic answer, transition bus
+and dotted echo alongside the piano, pulse and drums. Compare the complete Wasm PCM against native.
+Record process percentiles and allocation counts separately from device callbacks.
+See [production notes](../../examples/after-the-horizon/PRODUCTION.md), the
+[synth and mix measurements](../../benchmarks/results/2026-12-12-horizon-synth.json)
+and the [opening and effects comparison](../../benchmarks/results/2026-12-12-horizon-fx.json).
 
 Capability references:
 

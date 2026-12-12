@@ -72,11 +72,9 @@ export function writePulse(track: Track) {
     }
   }
   // At the return the piano asks first. Enter after the held piano note and shorten the answer each turn.
-  for (const [i, keys] of cell.entries()) {
+  for (const [i, keys] of cell.slice(0, 3).entries()) {
     const notes =
-      i < 2
-        ? [note(keys[1], 1.5, 0.42, 0.56), note(keys[2], 3, 0.68, 0.62)]
-        : [note(keys[1], 3, 0.55, i === 2 ? 0.51 : 0.44)];
+      i < 2 ? [note(keys[1], 1.5, 0.42, 0.56), note(keys[2], 3, 0.68, 0.62)] : [note(keys[1], 3, 0.55, 0.51)];
     bar(track, form.reprise + 1 + 2 * i, notes, "Orbit · answer the reprise");
   }
 }

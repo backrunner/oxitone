@@ -1,6 +1,67 @@
 //! Peak/RMS metering helpers for mixer channels. All functions are RT-safe;
 //! meters only write plain state, atomics/rings live in the mixer crate.
 
+use crate::biquad::{BiquadCoeffs, BiquadF64};
+
+/// One channel of ITU-R BS.1770-5 K-weighting (Annex 1, Tables 1–2).
+/// Derive both poles at the working rate. The first stage specifies
+/// separate high and band gains, the RLB numerator remains [1, -2, 1].
+pub fn k_weighting(sample_rate: u32) -> [BiquadF64; 2] {
+    let rate = f64::from(sample_rate.max(8000));
+    let section = |hz: f64, q: f64, gains: Option<(f64, f64)>| {
+        let g = (std::f64::consts::PI * hz / rate).tan();
+        let k = g / q;
+        let g2 = g * g;
+        let scale = (1. + k + g2).recip();
+        let [b0, b1, b2] = match gains {
+            Some((high, band)) => [
+                (high + g2 + band * k) * scale,
+                2. * (g2 - high) * scale,
+                (high + g2 - band * k) * scale,
+            ],
+            None => [1., -2., 1.],
+        };
+        BiquadF64::new(BiquadCoeffs {
+            b0,
+            b1,
+            b2,
+            a1: 2. * (g2 - 1.) * scale,
+            a2: (1. - k + g2) * scale,
+        })
+    };
+    let high = 10f64.powf(3.999843853973347 / 20.);
+    let band = high.powf(0.4996667741545416);
+    [
+        section(1681.974450955533, 0.7071752369554196, Some((high, band))),
+        section(38.13547087602444, 0.5003270373238773, None),
+    ]
+}
+
+/// Stereo integrated LUFS from sums of K-weighted squares in complete
+/// 100 ms hops. Evaluate both gates in linear energy so the viewer can
+/// reuse this routine on its retained history without scratch allocation.
+pub fn integrated_lufs(hops: &[f64], hop_frames: usize) -> f64 {
+    if hops.len() < 4 || hop_frames == 0 {
+        return f64::NEG_INFINITY;
+    }
+    let frames = 4. * hop_frames as f64;
+    let absolute = 10f64.powf((-70. + 0.691) / 10.);
+    let mean_above = |threshold: f64| {
+        let mut sum = 0.;
+        let mut count = 0usize;
+        for window in hops.windows(4) {
+            let energy = window.iter().sum::<f64>() / frames;
+            if energy > threshold {
+                sum += energy;
+                count += 1;
+            }
+        }
+        sum / count.max(1) as f64
+    };
+    let relative = mean_above(absolute) * 0.1;
+    -0.691 + 10. * mean_above(absolute.max(relative)).log10()
+}
+
 /// Absolute peak of a block. RT-safe.
 pub fn peak(buf: &[f32]) -> f32 {
     buf.iter().fold(0.0f32, |acc, &x| acc.max(x.abs()))

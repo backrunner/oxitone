@@ -78,7 +78,34 @@ eight-line feedback delay network of `03-audio-runtime-spec.md`: a mono input re
 uncorrelated channels at `width: 1`, so `width` above 1 puts the tail out of phase), and delay adding
 `stereoOffset`, feedback `saturation`, and quadrature echo modulation (`modRateHz`, `modDepth`). Filter
 adds `Notch`/`Allpass` modes (`0..4`) and selectable 12/24 dB/oct `slope` (`0..1`),
-and cutoff redesign uses a persistent 32-frame cycle, independent of host blocks.
+with a double-precision topology-preserving state-variable filter per section.
+
+### Motion and wet returns
+
+- `oxitone.filter` and the four bands of `oxitone.eq` share the same two integrator
+  states per channel and section. Recompute the response on each moving sample
+  and reuse it while stationary. Filter cutoff and Q use 15 and 5 ms time
+  constants. EQ frequency and Q use 10 ms, gain uses 20 ms. The first audio
+  frame after reset uses the supplied settings. Zero-frame calls set targets only.
+  Stationary transfer functions must match the [RBJ reference](https://www.w3.org/TR/audio-eq-cookbook/),
+  including the unity-peak bandpass. Compare identical automation in 17 and
+  256 frame partitions and check unity DC gain through a moving cascaded low-pass.
+- Reverb predelay changes crossfade between two fixed stereo taps for 12 ms.
+  During a fade the most recent request waits for the next transition.
+  Decay and damping smooth over 5 ms with tank updates every 32 moving samples
+  and at settlement. The first frame sets the taps and tank immediately.
+- Reverb wet tone and delay feedback use bilinear first-order cuts. Cache
+  coefficients while stationary. Blend into high-pass bypass from 21 down to
+  20 Hz and low-pass bypass from 19 up to 20 kHz. Delay feedback has an 18 kHz
+  maximum and remains filtered. Automating delay time uses a 250 ms double-precision
+  glide. A stereo peak follower with 120 ms release feeds a gain smoother
+  with a 3 ms time constant, shortened to one fifth of the target echo interval
+  for delays below 15 ms. Ducking affects the wet output only.
+- These four inserts retain their zero reported latency. Verify with
+  `cargo test -p oxitone-mixer --test production mix_motion`.
+
+### Modulation and panels
+
 Chorus adds `voices` (Dual/4-voice Ensemble), signed `feedback`, wet `highpassHz`/`lowpassHz`,
 M/S wet `width`, and `reports_tail: true` while keeping existing defaults bit-identical.
 All 40 effects have dedicated native panels with parameter-derived response diagrams;
@@ -93,6 +120,8 @@ zero tail) so project graphs compile and run identically everywhere without expo
 builders on `@oxitone/core`'s `effect(...)`. Programmatic/offline execution passes
 stereo audio through bit-identically with no tap allocation; live insert capture runs
 only when preview telemetry attaches per-insert `AudioTap`s.
+
+### Dynamics, imaging and tone
 
 - Transient Shaper: zero-latency differential multi-envelope attack/sustain shaper (`attackDb`,
   `sustainDb`, `attackMs`, `releaseMs`, `detectorHz`, optional soft `clip`, `outputDb`) with

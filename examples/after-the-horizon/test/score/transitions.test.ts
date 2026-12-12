@@ -178,9 +178,9 @@ it("throws the last chord of a drop into the long hall and clears both returns b
       expect(open(start * 4)).toBe(1);
     }
   }
-  // The piano reaches the long hall directly, with more send than any other bus. Nothing ducks that return.
+  // Keep one quiet tail behind the Decca recording. No extra short hall on the hammers.
   const sendTo = (name: string) => bus(name).sends.find((x) => x.destinationId === space.id)?.ratio ?? 0;
-  expect(sendTo("Piano · close and hall pairs")).toBeGreaterThanOrEqual(0.5);
+  expect(bus("Piano · close and hall pairs").sends).toEqual([{ destinationId: space.id, ratio: 0.43 }]);
   for (const m of s.mixerChannels)
     if (m.name !== "Piano · close and hall pairs")
       expect(sendTo(m.name!)).toBeLessThan(sendTo("Piano · close and hall pairs"));

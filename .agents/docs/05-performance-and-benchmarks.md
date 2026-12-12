@@ -232,6 +232,19 @@ FM、曲线包络及两条矩阵路由。Effects 单独测 distortion/multiband/
 此为 DSP microbench，device、CPU utilization、callback p95/p99、xruns 未测记 null；
 不能冒充系统输出或 soak 验收。全曲另测 native/Wasm PCM parity、process timings 和内存。
 
+[After the Horizon 尾奏与混音效果器基准](../../benchmarks/results/2026-12-12-horizon-exit.json)
+记录重编前、仅重编、重编并更换 DSP 的三份渲染。对同一份新编曲快照运行
+`song-profile`（零基小节 24、40、72、88、94、96、104），用 `effects-profile`
+测量 40 种默认效果和长 IR。每个效果先预热 128 blocks，再计时 3000 blocks。
+默认 EQ 为平直响应，实际增益和扫频另由整图覆盖。记录原生与 Wasm 离线
+处理时间和 PCM 差异，设备回调、CPU 占用与 xruns 未测。
+
+[After the Horizon 合成器与混音基准](../../benchmarks/results/2026-12-12-horizon-synth.json)
+另含 `additive` 和 `noise` 的起音与持续声部对照。用同一份最终 snapshot 运行
+两个版本的 `song-profile`，从零基小节 24、72、80、88 各预热 128 blocks，
+测量 4000 blocks，分别报告整图处理 p95/p99 和超时次数。独立 OXP 导出负责
+音质和混音验收。计时图使用内置 Rust 插件与单独注册的 Circuit。
+
 `cargo bench -p oxitone-bench --bench insert_automation` 覆盖 insert 参数路径：
 48 kHz / 128 frames，1 wavetable Track，3 mixer buses（含 Master），4 utility
 inserts 和 4 条 polarity gate lanes（period 0.01 beat、duty 0.5、seed 7）。

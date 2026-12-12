@@ -54,13 +54,13 @@ export function createDrumArrangement(p: Project, d: ReturnType<typeof createDru
       bar(clap, b, [note(39, 2.028, 0.15, 0.82)], "Clap · behind the snare");
       bar(hats, b, dropHats(phrase, pos, plan), "Hats · offbeat accents");
       if (phrase.full || phrase.kind === "answer")
-        bar(shaker, b, shakerBar(plan.turn === "full" ? 2.5 : 4), "Shaker · sixteenths");
+        bar(shaker, b, shakerBar(plan.turn === "stop" ? 1.8 : plan.turn === "full" ? 2.5 : 4), "Shaker · sixteenths");
 
       // A recorded crash opens each phrase with an electronic crash under it. The same kit marks bar five
       // and plays the ride of the final chorus.
       if (pos === 0) bar(crash, b, [note(49, 0, 1.5, 0.94)], "Crash · phrase entry");
       const layer = pos % 4 === 0 ? [note(49, 0, 1, pos === 0 ? 0.7 : 0.72)] : [];
-      if (phrase.full && plan.turn !== "full")
+      if (phrase.full && plan.turn !== "full" && plan.turn !== "stop")
         layer.push(
           ...[0, 1, 2, 3].filter((t) => pos % 4 !== 0 || t > 0).map((t) => note(51, t, 0.4, t === 2 ? 0.5 : 0.64)),
         );
@@ -152,21 +152,23 @@ export function createDrumArrangement(p: Project, d: ReturnType<typeof createDru
         "Hats · two and four",
       );
     },
-    /**
-     * The downbeat on which a drop ends: one full kick and both crashes. The fill of the bar before
-     * runs up to it, and nothing of the groove follows.
-     */
+    // Keep the double crash for the bridge. Leave the piano attack clear on the return.
     land(b: number) {
+      if (b === form.reprise) {
+        kicks(b, [0], () => 0.63, "Afterglow · soft landing");
+        return;
+      }
       kicks(b, [0], () => 0.95, "Landing · last kick");
       bar(crash, b, [note(49, 0, 2.5, 0.9)], "Crash · landing");
       bar(ride, b, [note(49, 0, 1.5, 0.7)], "Crash · electronic layer");
     },
-    /** After the last chorus has landed the half-time groove fades over seven bars. */
+    /** Trade the backbeat for a rim click, then let the bow carry the final two bars. */
     reprise(b: number) {
       const pos = b - form.reprise;
-      if (pos > 0) kicks(b, [0], () => 0.54 - pos * 0.044, "Reprise · fading pulse");
-      if (pos < 4) bar(snare, b, [note(38, 2, 0.1, 0.46 - pos * 0.06)], "Reprise · backbeat");
-      if (pos < 6) {
+      if (pos > 0 && pos <= 4) kicks(b, [0], () => 0.55 - pos * 0.05, "Reprise · fading pulse");
+      if (pos < 2) bar(snare, b, [note(38, 2, 0.1, 0.46 - pos * 0.06)], "Reprise · backbeat");
+      else if (pos < 4) bar(stick, b, [note(37, 2.01, 0.08, pos === 2 ? 0.42 : 0.34)], "Reprise · rim echo");
+      if (pos < 4) {
         const v = 0.43 - pos * 0.024;
         bar(hats, b, [note(42, 1.5, 0.06, v - 0.06), note(42, 3.5, 0.06, v)], "Hats · reprise");
       }

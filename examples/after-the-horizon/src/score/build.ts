@@ -24,7 +24,18 @@ export function writeBuilds(p: Project, mix: Mix, drums: DrumArrangement) {
       const b = start + pos,
         h = harmonyAt(b);
       drums.build(b, pos, second);
-      if (pos % 2 === 0 && pos >= 6) {
+      // Only the first lift needs a pad under the acoustic answer. The second
+      // already has octave piano and eighth-note guitar in the same register.
+      if (!second && pos < 6 && pos % 2 === 0) {
+        const strength = 0.29 + pos * 0.05;
+        phrase(
+          saw,
+          b,
+          2,
+          [note(h.sky[1], 0.5, 7.25, strength), note(h.sky[2], 1.5, 6.19, strength * 0.91)],
+          "Sky · two voices behind the piano",
+        );
+      } else if (pos % 2 === 0 && pos >= 6) {
         // Two-bar chords. Only a voice whose note changes is re-struck, so suspensions resolve inside the tie.
         const length = pos === 14 ? 6 : 7.82;
         phrase(
@@ -74,7 +85,7 @@ export function writeBuilds(p: Project, mix: Mix, drums: DrumArrangement) {
         bar(
           vox,
           b,
-          [0, 0.5, 1, 1.5].map((t) => note(81, t, 0.36, 0.8 + t * 0.04)),
+          [0, 0.5, 1, 1.5].map((t) => note(80, t, 0.36, 0.8 + t * 0.04)),
           "Voice · eighth-note chops",
         );
       }

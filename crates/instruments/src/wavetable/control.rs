@@ -108,7 +108,7 @@ impl WavetableSynthInstance {
         }
         voice.pitch_target = target;
         voice.note = pitch;
-        voice.velocity = velocity;
+        voice.set_velocity(velocity);
         voice.base_freq = 440.0 * 2f64.powf((target - 69.0) / 12.0);
         voice.amp.set_params(
             self.values[p::AMP_ATTACK],
@@ -158,7 +158,13 @@ impl WavetableSynthInstance {
                 self.values[p::OSC_B_PHASE_SPREAD],
             );
         }
+        // A reused mono slot may still carry a nonzero release tail.
+        // Its sub must continue in phase just like oscillators A and B.
+        let sub_phase = voice.motion.sub_phase;
         voice.motion.reset(pitch, self.values[p::LFO_PHASE]);
+        if from_glide {
+            voice.motion.sub_phase = sub_phase;
+        }
         voice.invalidate_control();
     }
 
@@ -195,7 +201,7 @@ impl WavetableSynthInstance {
                     }
                     voice.pitch_target = target;
                     voice.note = pitch;
-                    voice.velocity = velocity;
+                    voice.set_velocity(velocity);
                     voice.base_freq = 440.0 * 2f64.powf((target - 69.0) / 12.0);
                 } else {
                     self.start_voice(slot, pitch, velocity, reused);

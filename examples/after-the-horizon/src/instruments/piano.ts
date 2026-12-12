@@ -6,7 +6,7 @@ import {
   soundpackAssetPath,
   type SoundpackId,
 } from "oxitone/soundpacks";
-import { CLOSE_TRIM_DB, HALL_TRIM_DB, SUM_TRIM_DB, type Dynamic, type RootTrims } from "./piano-levels.js";
+import { CLOSE_TRIM_DB, HALL_TRIM_DB, type Dynamic, type RootTrims } from "./piano-levels.js";
 import { PIANO_TUNING_CENTS } from "./piano-tuning.js";
 
 /**
@@ -27,7 +27,7 @@ const KEEP_SECONDS = 6,
 
 /**
  * The manifests raise the softest dynamic by 10.5 dB, and a region may raise a recording by 12 dB at
- * most, while the hall pair asks up to 7.8 dB more for some roots. The regions play 9 dB lower
+ * most, while the hall pair asks up to 9.24 dB more for some roots. The regions play 9 dB lower
  * than the manifests and trims ask, and each microphone channel adds the 9 dB back.
  */
 export const REGION_HEADROOM_DB = 9;
@@ -46,8 +46,8 @@ export const VELOCITY_CURVE: Readonly<Record<Dynamic, readonly [number, number]>
   120: [116, 127],
 };
 
-/** Within one recorded dynamic, velocity still shades the level a little. */
-const VELOCITY_SENSITIVITY = 0.35;
+/** Keep the level moving through each layer, with smaller steps at recording changes. */
+const VELOCITY_SENSITIVITY = 0.85;
 
 /** The two microphone positions of one piano. A track plays both. */
 export interface PianoMicrophones {
@@ -64,9 +64,11 @@ export interface SongPianos {
 
 type Keys = readonly [low: number, high: number];
 
-/** The pair's own trim and the trim both pairs share, for one recorded root of one dynamic. */
-const trim = (own: RootTrims, dynamic: number, root: number) =>
-  (own[dynamic as Dynamic][root] ?? 0) + (SUM_TRIM_DB[dynamic as Dynamic][root] ?? 0);
+function trim(own: RootTrims, dynamic: number, root: number) {
+  const value = own[dynamic as Dynamic]?.[root];
+  if (value === undefined) throw new Error(`Uncalibrated piano root ${root} at velocity ${dynamic}`);
+  return value;
+}
 
 type SoundpackFile = ReturnType<typeof getSoundpackManifest>["files"][number];
 
@@ -137,11 +139,11 @@ export function songPianos(project: Project): SongPianos {
   const piano = (regions: ReturnType<typeof microphone>) => ({
     soft: multisampler(regions([40, 76]), {
       velocitySensitivity: VELOCITY_SENSITIVITY,
-      amp: { attack: 0.004, decay: 0, sustain: 1, release: 0.62 },
+      amp: { attack: 0.012, decay: 0, sustain: 1, release: 0.35 },
     }),
     grand: multisampler(regions([37, 83]), {
       velocitySensitivity: VELOCITY_SENSITIVITY,
-      amp: { attack: 0.002, decay: 0, sustain: 1, release: 0.55 },
+      amp: { attack: 0.006, decay: 0, sustain: 1, release: 0.28 },
     }),
   });
   const close = piano(microphone(project, PIANO_SOUNDPACKS.close, CLOSE_TRIM_DB)),

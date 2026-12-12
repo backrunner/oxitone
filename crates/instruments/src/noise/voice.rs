@@ -1,6 +1,8 @@
 //! Per-voice stereo noise synthesis, modulated biquad filtering, ADSR envelopes, and LFO.
 
-use oxitone_dsp::biquad::{design, resonance_q, BiquadF64, BiquadKind};
+use crate::voice_filter::VoiceFilter;
+use oxitone_dsp::biquad::resonance_q;
+use oxitone_dsp::biquad::BiquadKind;
 use oxitone_dsp::envelope::Adsr;
 
 use crate::wavetable::lfo_value;
@@ -14,11 +16,11 @@ pub const CONTROL_CHUNK: usize = 32;
 pub struct VoiceContext<'a> {
     pub sample_rate: f64,
     pub color: usize,
-    pub density_chunks: &'a [f64],
-    pub width_chunks: &'a [f64],
+    pub density_curve: &'a [f32],
+    pub width_curve: &'a [f32],
     pub filter_kind: BiquadKind,
-    pub cutoff_chunks: &'a [f64],
-    pub resonance_chunks: &'a [f64],
+    pub cutoff_curve: &'a [f32],
+    pub resonance_curve: &'a [f32],
     pub key_track: f64,
     pub filter_env_amount: f64,
     pub lfo_shape: usize,
@@ -30,8 +32,8 @@ pub struct VoiceContext<'a> {
 
 pub struct NoiseVoice {
     core: StereoNoiseCore,
-    filter_l: BiquadF64,
-    filter_r: BiquadF64,
+    filter_l: VoiceFilter,
+    filter_r: VoiceFilter,
     pub amp: Adsr,
     pub filter_env: Adsr,
     pub lfo_phase: f64,
@@ -50,11 +52,10 @@ pub struct NoiseVoice {
 
 impl NoiseVoice {
     pub fn new(sample_rate: f64) -> Self {
-        let coeffs = design(BiquadKind::Lowpass, sample_rate, 20_000.0, 0.5, 0.0);
         Self {
             core: StereoNoiseCore::new(1, 0),
-            filter_l: BiquadF64::new(coeffs),
-            filter_r: BiquadF64::new(coeffs),
+            filter_l: VoiceFilter::new(),
+            filter_r: VoiceFilter::new(),
             amp: Adsr::new(sample_rate),
             filter_env: Adsr::new(sample_rate),
             lfo_phase: 0.0,
@@ -105,20 +106,18 @@ impl NoiseVoice {
         let mut offset = 0usize;
 
         while offset < frames {
-            let chunk_idx = offset / CONTROL_CHUNK;
             if self.control_remaining == 0 {
-                let step_len = CONTROL_CHUNK.min(frames - offset);
+                let frame = offset;
                 self.chunk_params = NoiseChunkParams::new(
                     ctx.color,
-                    ctx.density_chunks[chunk_idx],
-                    ctx.width_chunks[chunk_idx],
+                    f64::from(ctx.density_curve[frame]),
+                    f64::from(ctx.width_curve[frame]),
                     ctx.sample_rate,
                 );
-                let base_cutoff = ctx.cutoff_chunks[chunk_idx];
-                let q = resonance_q(ctx.resonance_chunks[chunk_idx]);
+                let base_cutoff = f64::from(ctx.cutoff_curve[frame]);
+                let q = resonance_q(f64::from(ctx.resonance_curve[frame]));
 
                 let lfo = lfo_value(ctx.lfo_shape, self.lfo_phase);
-                self.lfo_phase = (self.lfo_phase + ctx.lfo_inc * step_len as f64).rem_euclid(1.0);
 
                 let env_mod = f64::from(self.filter_env.level()) * ctx.filter_env_amount;
                 let key_mod = (self.pitch_semis - 60.0) * ctx.key_track;
@@ -126,7 +125,12 @@ impl NoiseVoice {
                 let cutoff = (base_cutoff * 2.0f64.powf((env_mod + key_mod + lfo_cut_mod) / 12.0))
                     .clamp(20.0, nyquist_guard);
 
-                let coeffs = design(ctx.filter_kind, ctx.sample_rate, cutoff, q, 0.0);
+                let coeffs = crate::voice_filter::Coefficients::new(
+                    ctx.filter_kind,
+                    ctx.sample_rate,
+                    cutoff,
+                    q,
+                );
                 self.filter_l.set_coeffs(coeffs);
                 self.filter_r.set_coeffs(coeffs);
 
@@ -134,7 +138,7 @@ impl NoiseVoice {
                 let pan = (lfo * ctx.lfo_pan).clamp(-1.0, 1.0) as f32;
                 self.pan_l = 1.0 - pan.max(0.0);
                 self.pan_r = 1.0 + pan.min(0.0);
-                self.control_remaining = step_len;
+                self.control_remaining = CONTROL_CHUNK;
             }
 
             let n = self.control_remaining.min(frames - offset);
@@ -152,6 +156,7 @@ impl NoiseVoice {
                 out_r[i] += fr * env * pan_r;
             }
 
+            self.lfo_phase = (self.lfo_phase + ctx.lfo_inc * n as f64).rem_euclid(1.0);
             self.advance_glide(n);
             self.control_remaining -= n;
             offset += n;

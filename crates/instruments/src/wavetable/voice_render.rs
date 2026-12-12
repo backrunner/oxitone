@@ -1,5 +1,5 @@
 use super::{Voice, VoiceContext, FILTER_CHUNK};
-use oxitone_dsp::biquad::{design, resonance_q};
+use oxitone_dsp::biquad::resonance_q;
 use oxitone_dsp::unison::MAX_UNISON;
 
 #[inline(always)]
@@ -28,9 +28,7 @@ impl Voice {
             && ctx.advanced.levels == [1.0, 1.0];
         let mut i = 0usize;
         while i < frames {
-            let chunk = i / FILTER_CHUNK;
-            let update =
-                !(ctx.motion.enabled || ctx.advanced.enabled) || self.control_remaining == 0;
+            let update = self.control_remaining == 0;
             if update {
                 self.control_remaining = FILTER_CHUNK;
             }
@@ -43,7 +41,7 @@ impl Voice {
                 } else {
                     0.0
                 };
-                let cutoff = (ctx.cutoff_chunks[chunk]
+                let cutoff = (f64::from(ctx.cutoff_curve[i])
                     * 2f64.powf(
                         (ctx.fenv_amount_semis * fenv
                             + ctx.motion.cutoff * modulation
@@ -51,8 +49,13 @@ impl Voice {
                             / 12.0,
                     ))
                 .clamp(10.0, ctx.sample_rate / 2.0 - 1.0);
-                let q = resonance_q(ctx.resonance_chunks[chunk]);
-                let coeffs = design(ctx.filter_kind, ctx.sample_rate, cutoff, q, 0.0);
+                let q = resonance_q(f64::from(ctx.resonance_curve[i]));
+                let coeffs = crate::voice_filter::Coefficients::new(
+                    ctx.filter_kind,
+                    ctx.sample_rate,
+                    cutoff,
+                    q,
+                );
                 self.filter_l.set_coeffs(coeffs);
                 self.filter_r.set_coeffs(coeffs);
                 let freq = 440.0
@@ -62,8 +65,9 @@ impl Voice {
                             + self.modulation[0] as f64 * 24.)
                             / 12.0,
                     );
+                let pitch_changed = freq != self.render_freq;
                 self.render_freq = freq;
-                if ctx.motion.pitch != 0. || self.glide_step != 0. || ctx.advanced.enabled {
+                if pitch_changed {
                     let warp = |idx: usize| {
                         if ctx.advanced.warp_modes[idx] == 0 {
                             1.
@@ -71,11 +75,7 @@ impl Voice {
                             12.
                         }
                     };
-                    let fm = if ctx.advanced.fm != 0. || self.modulation[6] != 0. {
-                        16.
-                    } else {
-                        1.
-                    };
+                    let fm = if ctx.advanced.fm_bandwidth { 16. } else { 1. };
                     for u in 0..self.osc_a.count {
                         self.osc_a.readers[u]
                             .prepare(ctx.table_a, freq * self.osc_a.ratios[u] * warp(0) * fm);
@@ -123,8 +123,9 @@ impl Voice {
                         let (al, ar) = self.osc_a.render_basic_sample(ctx.table_a, &incs_a, mask_a);
                         let l = self.filter_l.next(al);
                         let r = self.filter_r.next(ar);
-                        let e = self.amp.next_sample() * self.velocity;
+                        let e = self.amp.next_sample() * self.gain.next_sample();
                         self.fenv.next_sample();
+                        self.mod_env.next_sample();
                         out_l[k] += l * e;
                         out_r[k] += r * e;
                     }
@@ -136,8 +137,9 @@ impl Voice {
                         let ma = 1.0 - mb;
                         let l = self.filter_l.next(al * ma + bl * mb);
                         let r = self.filter_r.next(ar * ma + br * mb);
-                        let e = self.amp.next_sample() * self.velocity;
+                        let e = self.amp.next_sample() * self.gain.next_sample();
                         self.fenv.next_sample();
+                        self.mod_env.next_sample();
                         out_l[k] += l * e;
                         out_r[k] += r * e;
                     }
@@ -156,7 +158,11 @@ impl Voice {
                 };
                 for k in i..end {
                     let lfo = ctx.motion.value(self.motion.phase) as f32;
-                    let modulation = self.matrix_with_lfo1(ctx, lfo);
+                    let modulation = if ctx.advanced.audio_routes {
+                        self.matrix_with_lfo1(ctx, lfo)
+                    } else {
+                        self.modulation
+                    };
                     self.motion.phase = wrap_unit(self.motion.phase + ctx.motion.increment);
                     let position_a = (ctx.motion.positions[0]
                         + lfo * ctx.motion.positions_depth[0]
@@ -216,7 +222,7 @@ impl Voice {
                     let l = self.filter_l.next(al * ma + bl * mb + noise) + sub;
                     let r = self.filter_r.next(ar * ma + br * mb + noise) + sub;
                     let e = self.amp.next_sample()
-                        * self.velocity
+                        * self.gain.next_sample()
                         * (1. - ctx.motion.level * (1. - lfo) * 0.5)
                         * (1. + modulation[10]).clamp(0., 2.);
                     self.fenv.next_sample();

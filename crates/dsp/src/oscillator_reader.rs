@@ -9,7 +9,12 @@ fn advance_phase(phase: f64, inc: f64) -> f64 {
     } else if next >= 1.0 && next < 2.0 {
         next - 1.0
     } else {
-        next.rem_euclid(1.0)
+        let wrapped = next.rem_euclid(1.0);
+        if wrapped == 1. {
+            0.
+        } else {
+            wrapped
+        }
     }
 }
 
@@ -125,11 +130,20 @@ impl WavetableReader {
 
     /// Control-rate mip selection (per note-on / per block). Not per sample.
     pub fn prepare(&mut self, table: &Wavetable, freq_hz: f64) {
+        // Vibrato and small glides usually stay in the current band.
+        let nyquist = table.sample_rate * 0.5;
+        if self.level < table.level_count()
+            && table.level_harmonics(self.level) as f64 * freq_hz < nyquist
+            && (self.level == 0
+                || table.level_harmonics(self.level - 1) as f64 * freq_hz >= nyquist)
+        {
+            return;
+        }
         self.level = table.select_level(freq_hz);
     }
 
     pub fn set_phase(&mut self, phase: f64) {
-        self.phase = phase.rem_euclid(1.0);
+        self.phase = advance_phase(0., phase);
     }
 
     /// Advance phase without reading the wavetable (for silent/skipped oscillator paths).

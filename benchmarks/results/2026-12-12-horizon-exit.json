@@ -1,0 +1,661 @@
+{
+  "title": "After the Horizon / Drop II release and mix processor audit",
+  "format": "Stereo 48 kHz 24-bit WAV with TPDF. Render in 128-frame blocks, 112 bars plus 3 seconds. Offline PCM analysis only.",
+  "reference": "The before WAV is the piano and Drop II revision. Arrangement uses its frozen .oxp archives on the revised score. Final uses rebuilt archives with the same revised snapshot. Loudness for all three is remeasured from WAV with the 48 kHz coefficients in BS.1770-5 Annex 1. Each A/B uses a single trim per excerpt, 8 ms edge fades and 0.6 s separation.",
+  "comparison": {
+    "before": {
+      "sha256": "5cd37ca454561974517c0e42dea306a4fe16a4857d3df54cc23884e0b499ce0b",
+      "snapshotSha256": "272275060d525402620780063429419d5b5df3a1101c589aab63dbefd21566dc",
+      "lufsBS1770": -10.274024327824643,
+      "truePeakDbtp": -1.390441301,
+      "barRmsDbfs93to112": [
+        -11.41,
+        -11.271,
+        -11.181,
+        -11.492,
+        -14.274,
+        -19.412,
+        -18.204,
+        -20.73,
+        -19.133,
+        -20.968,
+        -22.669,
+        -23.645,
+        -22.891,
+        -25.94,
+        -23.563,
+        -27.248,
+        -24.175,
+        -26.362,
+        -21.249,
+        -34.633
+      ],
+      "beatRmsDbfs96to97": [
+        -11.134,
+        -11.549,
+        -11.153,
+        -12.22,
+        -12.268,
+        -13.356,
+        -15.537,
+        -17.942
+      ]
+    },
+    "arrangement": {
+      "sha256": "2d20bc98e83b1c72bdf674785a5a8d1b9ad4348fd39a9b7f439e2d408c80ed04",
+      "snapshotSha256": "e3c8f659997e723621601f9cde051ceeeb1181f1ff8f10ed3e857534196393fe",
+      "lufsBS1770": -10.330278812968805,
+      "truePeakDbtp": -1.390441301,
+      "barRmsDbfs93to112": [
+        -11.41,
+        -11.271,
+        -11.187,
+        -12.584,
+        -15.874,
+        -18.723,
+        -18.517,
+        -21.218,
+        -19.711,
+        -22.147,
+        -23.04,
+        -21.588,
+        -21.626,
+        -23.655,
+        -22.724,
+        -24.98,
+        -24.121,
+        -26.362,
+        -21.249,
+        -34.633
+      ],
+      "beatRmsDbfs96to97": [
+        -11.119,
+        -11.98,
+        -11.478,
+        -20.544,
+        -13.501,
+        -17.921,
+        -16.151,
+        -17.361
+      ]
+    },
+    "final": {
+      "sha256": "037c278a3e9b35712c9e3cfa7ccf7300f284d2bbc915ee12063112e49e4520c3",
+      "snapshotSha256": "e3c8f659997e723621601f9cde051ceeeb1181f1ff8f10ed3e857534196393fe",
+      "lufsBS1770": -10.328266031454989,
+      "truePeakDbtp": -1.388625988,
+      "barRmsDbfs93to112": [
+        -11.41,
+        -11.271,
+        -11.184,
+        -12.589,
+        -15.866,
+        -18.717,
+        -18.51,
+        -21.214,
+        -19.693,
+        -22.142,
+        -23.026,
+        -21.573,
+        -21.603,
+        -23.642,
+        -22.714,
+        -24.973,
+        -24.104,
+        -26.342,
+        -21.229,
+        -34.595
+      ],
+      "beatRmsDbfs96to97": [
+        -11.126,
+        -12.004,
+        -11.473,
+        -20.477,
+        -13.496,
+        -17.91,
+        -16.139,
+        -17.348
+      ]
+    }
+  },
+  "excerpts": [
+    {
+      "file": "Drop II to Outro - AB.wav",
+      "stages": [
+        "before",
+        "final"
+      ],
+      "startBar": 93,
+      "lastBar": "end including release",
+      "lufs": [
+        -15,
+        -14.999999998
+      ],
+      "secondStartsSeconds": 35.6,
+      "deltaRmsDbRelativeToA": -6.298413023
+    },
+    {
+      "file": "Arrangement only - AB.wav",
+      "stages": [
+        "before",
+        "arrangement"
+      ],
+      "startBar": 95,
+      "lastBar": 108,
+      "lufs": [
+        -15.000000002,
+        -15
+      ],
+      "secondStartsSeconds": 23,
+      "deltaRmsDbRelativeToA": -4.047791301
+    },
+    {
+      "file": "Mix FX only - AB.wav",
+      "stages": [
+        "arrangement",
+        "final"
+      ],
+      "startBar": 1,
+      "lastBar": 12,
+      "lufs": [
+        -14.999999997,
+        -14.999999998
+      ],
+      "secondStartsSeconds": 19.8,
+      "deltaRmsDbRelativeToA": -24.795818529
+    }
+  ],
+  "probes": {
+    "run": "cargo test -p oxitone-mixer --test production mix_motion -- --nocapture",
+    "baseline": "Previous plug-in implementation in the same harness, before the changes to EQ, filter and delay.",
+    "eqAutomationMaxDelta17vs256": {
+      "before": 0.0900296,
+      "after": 0
+    },
+    "lowpassDcSweepMaxDeviation": {
+      "before": 0.08404285,
+      "after": 0
+    },
+    "delayDuckMaxStep": {
+      "before": 0.09788194,
+      "after": 0.00066945
+    },
+    "stationaryImpulse": "Three frequency settings in each of eight modes, absolute error below 2e-6 against RBJ.",
+    "meter": {
+      "sameFileSha256": "037c278a3e9b35712c9e3cfa7ccf7300f284d2bbc915ee12063112e49e4520c3",
+      "oldLufs": -10.472181255,
+      "newLufs": -10.328266031,
+      "ffmpegEbur128Lufs": -10.3,
+      "ffmpegTruePeak": -1.4
+    }
+  },
+  "render": {
+    "tracks": 44,
+    "notes": 3608,
+    "durationSeconds": 182.2,
+    "integratedLufs": -10.328266031,
+    "truePeakDbfs": -1.388625988,
+    "peakDbfs": -1.389396295,
+    "renderSeconds": 38.095286291,
+    "realtimeMultiple": 4.782743949,
+    "insertFamilies": 20,
+    "standaloneOxp": 26,
+    "pluginFaults": 0,
+    "sectionLevels": [
+      {
+        "name": "Undertow / Drop II",
+        "startBar": 73,
+        "rmsDbfs": -11.563418822,
+        "crestDb": 10.116288729,
+        "stereoCorrelation": 0.867431492,
+        "lowSideToMidDb": -31.390457944
+      },
+      {
+        "name": "Beyond / Final chorus",
+        "startBar": 81,
+        "rmsDbfs": -11.370372611,
+        "crestDb": 9.980976316,
+        "stereoCorrelation": 0.795598996,
+        "lowSideToMidDb": -29.394833247
+      },
+      {
+        "name": "Afterglow / Reprise",
+        "startBar": 97,
+        "rmsDbfs": -19.49891754,
+        "crestDb": 17.914025564,
+        "stereoCorrelation": 0.779538466,
+        "lowSideToMidDb": -24.570724102
+      },
+      {
+        "name": "Horizon / Outro",
+        "startBar": 105,
+        "rmsDbfs": -23.733541852,
+        "crestDb": 19.193157441,
+        "stereoCorrelation": 0.779370037,
+        "lowSideToMidDb": -13.621118064
+      }
+    ],
+    "tailQuarterSecondsDbfs": [
+      -47.642482378,
+      -95.134688821
+    ],
+    "stems": [
+      {
+        "firstBar": 97,
+        "leadIn": 2,
+        "measuredBars": 8,
+        "directStemRmsDbfs": {
+          "Drums · glue": -35.833817132,
+          "Drums · short room": -67.132848823,
+          "Piano · close and hall pairs": -34.968303433,
+          "Strings and plucked instruments": -40.979014577,
+          "Harmony · sustained inner voices": -40.25458451,
+          "Chords · rhythmic duck": -200,
+          "Hook · center": -200,
+          "Hook · dotted echo": -60.493746382,
+          "Space · long hall": -44.049549391,
+          "Sub · short kick duck": -200,
+          "Bassline · harmonic foundation": -200,
+          "Mid bass · kick sidechain": -200
+        }
+      },
+      {
+        "firstBar": 105,
+        "leadIn": 2,
+        "measuredBars": 8,
+        "directStemRmsDbfs": {
+          "Drums · glue": -200,
+          "Drums · short room": -200,
+          "Piano · close and hall pairs": -36.597122573,
+          "Strings and plucked instruments": -42.373653182,
+          "Harmony · sustained inner voices": -48.762175745,
+          "Chords · rhythmic duck": -200,
+          "Hook · center": -200,
+          "Hook · dotted echo": -200,
+          "Space · long hall": -44.789117333,
+          "Sub · short kick duck": -200,
+          "Bassline · harmonic foundation": -200,
+          "Mid bass · kick sidechain": -200
+        }
+      }
+    ],
+    "stemNote": "Master contributions before the master chain. The routing trim is -8 dB and silent stems are reported as -200 dBFS.",
+    "signals": 69,
+    "postFaderMaxDbtp": -6.014611965,
+    "busMaxDbtp": -5.152622399,
+    "subMaxStep": 0.001729867,
+    "piano": {
+      "count": 85,
+      "maxErrorDb": 0.008636429,
+      "maxMonoLossDb": 0.466427601
+    }
+  },
+  "timing": {
+    "hardware": "Apple M5 Max, macOS 27.2.1 (26B131), arm64, Rust 1.100.0, LLVM 23.1.6",
+    "scope": "Release offline measurements. The song profile uses the built-in graph and a hash-pinned Circuit plug-in. Timings measure render calls. Start bars in profiles are zero-based.",
+    "cpuUtilization": null,
+    "callbackP95Ms": null,
+    "callbackP99Ms": null,
+    "xruns": null,
+    "graph": {
+      "snapshot": "target/examples/after-the-horizon/after-the-horizon.snapshot.json",
+      "sampleRate": 48000,
+      "blockSize": 128,
+      "tracks": 44,
+      "instrumentChannels": 45,
+      "mixerBuses": 24,
+      "graphLatencyFrames": 1512,
+      "pluginFaults": 0,
+      "device": "offline memory buffers",
+      "callbackP99Ms": null,
+      "xruns": null,
+      "regions": [
+        {
+          "startBar": 24,
+          "warmupBlocks": 128,
+          "blocks": 4000,
+          "meanMs": 0.288556418,
+          "p95Ms": 0.341,
+          "p99Ms": 0.414042,
+          "maxMs": 0.510666,
+          "peak": 0.838163972,
+          "deadlineMs": 2.666666667,
+          "deadlineExceedances": 0
+        },
+        {
+          "startBar": 40,
+          "warmupBlocks": 128,
+          "blocks": 4000,
+          "meanMs": 0.509233132,
+          "p95Ms": 0.757625,
+          "p99Ms": 0.821084,
+          "maxMs": 0.900375,
+          "peak": 0.832976639,
+          "deadlineMs": 2.666666667,
+          "deadlineExceedances": 0
+        },
+        {
+          "startBar": 72,
+          "warmupBlocks": 128,
+          "blocks": 4000,
+          "meanMs": 0.27627559,
+          "p95Ms": 0.344167,
+          "p99Ms": 0.39,
+          "maxMs": 0.453875,
+          "peak": 0.839610338,
+          "deadlineMs": 2.666666667,
+          "deadlineExceedances": 0
+        },
+        {
+          "startBar": 88,
+          "warmupBlocks": 128,
+          "blocks": 4000,
+          "meanMs": 0.298433944,
+          "p95Ms": 0.3555,
+          "p99Ms": 0.413959,
+          "maxMs": 0.534583,
+          "peak": 0.837198853,
+          "deadlineMs": 2.666666667,
+          "deadlineExceedances": 0
+        },
+        {
+          "startBar": 94,
+          "warmupBlocks": 128,
+          "blocks": 4000,
+          "meanMs": 0.279372,
+          "p95Ms": 0.335667,
+          "p99Ms": 0.365583,
+          "maxMs": 0.460792,
+          "peak": 0.838790536,
+          "deadlineMs": 2.666666667,
+          "deadlineExceedances": 0
+        },
+        {
+          "startBar": 96,
+          "warmupBlocks": 128,
+          "blocks": 4000,
+          "meanMs": 0.303000137,
+          "p95Ms": 0.373541,
+          "p99Ms": 0.425125,
+          "maxMs": 0.634333,
+          "peak": 0.833206892,
+          "deadlineMs": 2.666666667,
+          "deadlineExceedances": 0
+        },
+        {
+          "startBar": 104,
+          "warmupBlocks": 128,
+          "blocks": 4000,
+          "meanMs": 0.329590111,
+          "p95Ms": 0.401167,
+          "p99Ms": 0.422333,
+          "maxMs": 0.498042,
+          "peak": 0.58576268,
+          "deadlineMs": 2.666666667,
+          "deadlineExceedances": 0
+        }
+      ]
+    },
+    "wasm": {
+      "processStartBar": 24,
+      "processBlocks": 4000,
+      "samples": 226,
+      "renderSeconds": 74.305158625,
+      "realtimeMultiple": 2.452050482,
+      "processAllocations": 0,
+      "processDeallocations": 0,
+      "p95Ms": 1.034459,
+      "p99Ms": 1.302917,
+      "maxPcmDifference": 0.0000027418136596679688
+    },
+    "effectConditions": "effects-profile defaults, 48 kHz, stereo, 128 frames. 128 warm-up blocks and 3000 timed blocks per insert. Default EQ is flat. The song profile exercises active EQ, filter sweeps and non-default chains.",
+    "effects": [
+      {
+        "id": "oxitone.eq",
+        "p95Us": 0.042,
+        "p99Us": 0.042,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.filter",
+        "p95Us": 1.125,
+        "p99Us": 1.167,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.reverb",
+        "p95Us": 4.75,
+        "p99Us": 4.792,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.compressor",
+        "p95Us": 1.125,
+        "p99Us": 1.25,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.delay",
+        "p95Us": 1.875,
+        "p99Us": 3.667,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.gate",
+        "p95Us": 0.667,
+        "p99Us": 0.709,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.chorus",
+        "p95Us": 1.625,
+        "p99Us": 1.667,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.saturator",
+        "p95Us": 7.959,
+        "p99Us": 8.458,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.utility",
+        "p95Us": 0.334,
+        "p99Us": 0.334,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.limiter",
+        "p95Us": 8.125,
+        "p99Us": 8.416,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.balance",
+        "p95Us": 0.584,
+        "p99Us": 0.666,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.clipper",
+        "p95Us": 6.666,
+        "p99Us": 6.834,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.phaser",
+        "p95Us": 8.25,
+        "p99Us": 8.75,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.distortion",
+        "p95Us": 8.25,
+        "p99Us": 8.875,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.multiband",
+        "p95Us": 3.833,
+        "p99Us": 3.959,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.nonlinear-filter",
+        "p95Us": 10.708,
+        "p99Us": 11.333,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.compactor",
+        "p95Us": 2.5,
+        "p99Us": 2.542,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.multiband-dynamics",
+        "p95Us": 10.459,
+        "p99Us": 11.125,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.resonator",
+        "p95Us": 7.25,
+        "p99Us": 7.458,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.frequency-shifter",
+        "p95Us": 6.625,
+        "p99Us": 6.708,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.pitch-shifter",
+        "p95Us": 3.208,
+        "p99Us": 3.292,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.flanger",
+        "p95Us": 1.875,
+        "p99Us": 1.917,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.convolver",
+        "p95Us": 13.334,
+        "p99Us": 13.625,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.bitcrush",
+        "p95Us": 0.584,
+        "p99Us": 0.667,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.tape",
+        "p95Us": 9.292,
+        "p99Us": 9.5,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.spreader",
+        "p95Us": 1,
+        "p99Us": 1.084,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.transient-shaper",
+        "p95Us": 3.958,
+        "p99Us": 4.125,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.maximizer",
+        "p95Us": 9.75,
+        "p99Us": 10.125,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.de-esser",
+        "p95Us": 1.916,
+        "p99Us": 2,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.auto-pan",
+        "p95Us": 1.667,
+        "p99Us": 1.791,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.exciter",
+        "p95Us": 19.375,
+        "p99Us": 20.209,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.stereo-imager",
+        "p95Us": 6.584,
+        "p99Us": 6.708,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.dynamic-eq",
+        "p95Us": 4.917,
+        "p99Us": 5,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.multiband-transient",
+        "p95Us": 7.75,
+        "p99Us": 8.125,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.spectral-balancer",
+        "p95Us": 8.417,
+        "p99Us": 9.083,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.bus-compressor",
+        "p95Us": 3.917,
+        "p99Us": 4,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.warmth",
+        "p95Us": 8.834,
+        "p99Us": 9.417,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.bass-enhancer",
+        "p95Us": 8.792,
+        "p99Us": 9.417,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.bass-contour",
+        "p95Us": 6.875,
+        "p99Us": 7.5,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.isolator",
+        "p95Us": 5.5,
+        "p99Us": 5.667,
+        "deadlineExceedances": 0
+      },
+      {
+        "id": "oxitone.convolver/262144-frame-ir",
+        "p95Us": 130.666,
+        "p99Us": 132.334,
+        "deadlineExceedances": 0
+      }
+    ]
+  }
+}

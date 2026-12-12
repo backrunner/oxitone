@@ -19,7 +19,7 @@ export function midiSnapshot(source: ProjectSnapshot): ProjectSnapshot {
     [/^(Orbit|Star)/, 13],
     [/^Violin Section/, 14],
     [/^Inner strings/, 15],
-    [/^(Air|Riser|Impact|Swell)/, 16],
+    [/^(Air|Riser|Impact|Swell|Aurora)/, 16],
   ];
   for (const track of [...copy.tracks].sort((a, b) => a.id.localeCompare(b.id))) {
     const channel = copy.channels.find((c) => c.id === track.channelIds[0]);
