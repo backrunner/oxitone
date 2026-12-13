@@ -55,10 +55,10 @@
     "@oxitone/protocol": "workspace:*",
     "@oxitone/soundpacks": "workspace:*",
     "@oxitone/vst3": "workspace:*",
-    "diff": "^8.0.2",
+    "diff": "^9.0.0",
     "esbuild": "^0.28.2",
     "oxitone": "workspace:*",
-    "prettier": "3.9.6",
+    "prettier": "3.10.2",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3"
   },
@@ -67,6 +67,6 @@
     "@oxitone/preview-darwin-x64": "workspace:*"
   },
   "devDependencies": {
-    "vitest": "^4.1.11"
+    "vitest": "^5.1.2"
   }
 }
