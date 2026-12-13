@@ -1,0 +1,58 @@
+{
+  "benchmark": "render/realtime soak",
+  "plugin": null,
+  "pluginFaults": null,
+  "date": "2026-12-14",
+  "machine": {
+    "cpu": "Apple M5 Max",
+    "os": "macOS 27.2.1",
+    "arch": "aarch64",
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+  },
+  "sink": "simulated",
+  "device": null,
+  "config": {
+    "sampleRate": 48000,
+    "blockSize": 128,
+    "renderAheadBlocks": 4,
+    "latencyMode": "buffered",
+    "tracks": 8,
+    "automationLanes": 8,
+    "seed": 7,
+    "seconds": 3600,
+    "metronome": false,
+    "metronomeToggles": 0,
+    "loopEndFrame": 768000,
+    "workerJitter": null
+  },
+  "latency": {
+    "frames": 674,
+    "seconds": 0.014041666666666666,
+    "breakdown": {
+      "ring": 512,
+      "resampler": 0,
+      "deviceBuffer": 128,
+      "safetyOffset": 10,
+      "deviceLatency": 24
+    }
+  },
+  "results": {
+    "blocks": 1351384,
+    "xruns": 0,
+    "deadlineMisses": 0,
+    "nanBlocks": 0,
+    "queueDrops": 0,
+    "performanceWarnings": 0,
+    "engineLoadEma": 0.038122103547771985,
+    "engineLoadMax": 0.07713785250279866,
+    "ringOccupancyMaxFrames": 512,
+    "blockTimeNs": {
+      "p50": 262144,
+      "p95": 262144,
+      "p99": 262144,
+      "max": 2097152,
+      "deadline": 2666666
+    },
+    "events": []
+  }
+}

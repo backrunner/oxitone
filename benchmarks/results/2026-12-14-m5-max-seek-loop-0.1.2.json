@@ -1,0 +1,122 @@
+{
+  "benchmark": "0.1.2 CLI init seek and loop",
+  "date": "2026-12-14",
+  "machine": {
+    "cpu": "Apple M5 Max",
+    "os": "macOS 27.2.1",
+    "arch": "arm64",
+    "node": "24.24.0"
+  },
+  "settings": {
+    "audioBackend": "simulated",
+    "renderAheadBlocks": 16,
+    "sampleRate": 48000,
+    "blockSize": 128,
+    "loopStartFrame": 0,
+    "loopEndFrame": 96000,
+    "seekFrames": [
+      0,
+      12000,
+      24000,
+      36000,
+      48000,
+      60000,
+      72000,
+      84000
+    ],
+    "seekIntervalMs": 2500
+  },
+  "seconds": 600.529969333,
+  "seeks": 240,
+  "samples": [
+    {
+      "seeks": 24,
+      "blocks": 21994,
+      "xruns": 0,
+      "nanBlocks": 0,
+      "queueDrops": 0
+    },
+    {
+      "seeks": 48,
+      "blocks": 43552,
+      "xruns": 0,
+      "nanBlocks": 0,
+      "queueDrops": 0
+    },
+    {
+      "seeks": 72,
+      "blocks": 63869,
+      "xruns": 0,
+      "nanBlocks": 0,
+      "queueDrops": 0
+    },
+    {
+      "seeks": 96,
+      "blocks": 84765,
+      "xruns": 0,
+      "nanBlocks": 0,
+      "queueDrops": 0
+    },
+    {
+      "seeks": 120,
+      "blocks": 107167,
+      "xruns": 0,
+      "nanBlocks": 0,
+      "queueDrops": 0
+    },
+    {
+      "seeks": 144,
+      "blocks": 127522,
+      "xruns": 0,
+      "nanBlocks": 0,
+      "queueDrops": 0
+    },
+    {
+      "seeks": 168,
+      "blocks": 147993,
+      "xruns": 0,
+      "nanBlocks": 0,
+      "queueDrops": 0
+    },
+    {
+      "seeks": 192,
+      "blocks": 169538,
+      "xruns": 0,
+      "nanBlocks": 0,
+      "queueDrops": 0
+    },
+    {
+      "seeks": 216,
+      "blocks": 191475,
+      "xruns": 0,
+      "nanBlocks": 0,
+      "queueDrops": 0
+    },
+    {
+      "seeks": 240,
+      "blocks": 213927,
+      "xruns": 0,
+      "nanBlocks": 0,
+      "queueDrops": 0
+    }
+  ],
+  "results": {
+    "state": "stopped",
+    "cursor": "0",
+    "blocks": 213927,
+    "deadlineMisses": 0,
+    "xruns": 0,
+    "nanBlocks": 0,
+    "queueDrops": 0,
+    "performanceWarnings": 0,
+    "engineLoad": 0.013053281005313902,
+    "ringOccupancyFrames": 2048,
+    "blockTimeNs": {
+      "p50": 32768,
+      "p95": 65536,
+      "p99": 65536,
+      "max": 2097152
+    },
+    "events": []
+  }
+}
