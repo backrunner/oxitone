@@ -1,0 +1,113 @@
+{
+  "benchmark": "0.1.1 CLI init seek and loop",
+  "date": "2026-12-14",
+  "machine": {
+    "cpu": "Apple M5 Max",
+    "os": "macOS 27.2.1",
+    "arch": "arm64",
+    "node": "24.24.0"
+  },
+  "settings": {
+    "sampleRate": 48000,
+    "blockSize": 128,
+    "loopStartFrame": 0,
+    "loopEndFrame": 96000,
+    "seekFrames": [0, 12000, 24000, 36000, 48000, 60000, 72000, 84000],
+    "seekIntervalMs": 2500,
+    "audioBackend": "simulated",
+    "renderAheadBlocks": 16
+  },
+  "seconds": 600.384917458,
+  "seeks": 240,
+  "samples": [
+    {
+      "seeks": 24,
+      "blocks": 22466,
+      "xruns": 0,
+      "nanBlocks": 0,
+      "queueDrops": 0
+    },
+    {
+      "seeks": 48,
+      "blocks": 44981,
+      "xruns": 0,
+      "nanBlocks": 0,
+      "queueDrops": 0
+    },
+    {
+      "seeks": 72,
+      "blocks": 67496,
+      "xruns": 0,
+      "nanBlocks": 0,
+      "queueDrops": 0
+    },
+    {
+      "seeks": 96,
+      "blocks": 89989,
+      "xruns": 0,
+      "nanBlocks": 0,
+      "queueDrops": 0
+    },
+    {
+      "seeks": 120,
+      "blocks": 111899,
+      "xruns": 0,
+      "nanBlocks": 0,
+      "queueDrops": 0
+    },
+    {
+      "seeks": 144,
+      "blocks": 134145,
+      "xruns": 0,
+      "nanBlocks": 0,
+      "queueDrops": 0
+    },
+    {
+      "seeks": 168,
+      "blocks": 155891,
+      "xruns": 0,
+      "nanBlocks": 0,
+      "queueDrops": 0
+    },
+    {
+      "seeks": 192,
+      "blocks": 177625,
+      "xruns": 0,
+      "nanBlocks": 0,
+      "queueDrops": 0
+    },
+    {
+      "seeks": 216,
+      "blocks": 198979,
+      "xruns": 0,
+      "nanBlocks": 0,
+      "queueDrops": 0
+    },
+    {
+      "seeks": 240,
+      "blocks": 221390,
+      "xruns": 0,
+      "nanBlocks": 0,
+      "queueDrops": 0
+    }
+  ],
+  "results": {
+    "state": "playing",
+    "cursor": "84000",
+    "blocks": 221390,
+    "deadlineMisses": 0,
+    "xruns": 0,
+    "nanBlocks": 0,
+    "queueDrops": 0,
+    "performanceWarnings": 0,
+    "engineLoad": 0.017652728327038115,
+    "ringOccupancyFrames": 2048,
+    "blockTimeNs": {
+      "p50": 65536,
+      "p95": 131072,
+      "p99": 131072,
+      "max": 524288
+    },
+    "events": []
+  }
+}
