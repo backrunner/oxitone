@@ -10,6 +10,30 @@ use std::time::{Duration, Instant};
 #[path = "common/stream_fixture.rs"]
 mod fixture;
 use fixture::{helper, options, start, wait_until};
+
+#[test]
+fn stream_helper_does_not_hold_another_launchers_pipe_open() {
+    use std::os::fd::{FromRawFd, OwnedFd};
+
+    let executable = helper();
+    let mut fds = [-1; 2];
+    // Model another thread between pipe() and setting its close-on-exec flags.
+    assert_eq!(unsafe { libc::pipe(fds.as_mut_ptr()) }, 0);
+    // SAFETY: pipe returned two fresh descriptors, each transferred once.
+    let (reader, writer) = unsafe { (OwnedFd::from_raw_fd(fds[0]), OwnedFd::from_raw_fd(fds[1])) };
+    let (mut session, _port) = Session::spawn(executable, start("echo"), options()).unwrap();
+    drop(writer);
+    let mut byte = 0u8;
+    // SAFETY: the reader is still owned and the buffer has space for one byte.
+    unsafe {
+        assert_eq!(libc::fcntl(fds[0], libc::F_SETFL, libc::O_NONBLOCK), 0);
+        assert_eq!(libc::read(fds[0], (&mut byte as *mut u8).cast(), 1), 0);
+    }
+    drop(reader);
+    assert_eq!(session.status(), Status::Running);
+    session.close();
+}
+
 #[test]
 fn repeated_stream_blocks_preserve_order_and_close_reaps_the_process() {
     let (mut session, mut port) = Session::spawn(helper(), start("echo"), options()).unwrap();

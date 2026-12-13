@@ -651,6 +651,9 @@ tempo 和 timeSignature，source 沿用精确 class/hash/签名策略与加载�
 - `Session::spawn` 是同步控制操作，有单独的启动 deadline（默认 30 秒，1 ms…600 秒）。
   启动回复必须版本、身份和能力一致，参数去重；不认识的字段/版本均拒绝。初始化失败杀死并
   回收 helper。每次会话使用私有 Unix socket，fd 3 为双向协议；插件 stdout/stderr 不参与协议。
+  macOS 通过 `posix_spawn` 在独立进程组启动，默认关闭继承的文件描述符。
+  只传递会话 socket，标准输入输出与错误流指向 `/dev/null`。
+  并行加载多个实例时，helper 不得持有其他启动操作的管道或延迟其 EOF。
   握手后还必须在同一启动 deadline 内等到 IO worker 完成调度与等待器初始化，才交出端口。
 - 控制期预分配 2…16 个音频块（默认 4），每块每总线最多 4096 帧 stereo f32，总线数按实际布局分配，另有 256 个事件和 16384 bytes payload。
   `submit(left,right,events)` 校验后复制进有界队列，返回从 0 开始的连续 sequence。

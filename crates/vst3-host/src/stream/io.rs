@@ -15,7 +15,7 @@ use std::{
 pub(super) fn run(
     shared: Arc<Shared>,
     mut socket: TimedSocket,
-    mut child: ChildGuard,
+    child: ChildGuard,
     timeout: Duration,
     ready: SyncSender<()>,
     controls: std::sync::mpsc::Receiver<crate::stream::control::Pending>,
@@ -87,7 +87,7 @@ pub(super) fn run(
             // In-flight EOF is immediate. An idle crash needs no 10 kHz waitpid polling.
             let before = Instant::now();
             if before >= check_exit {
-                if !matches!(child.0.try_wait(), Ok(None)) {
+                if !child.running() {
                     shared.stop(Status::Crashed);
                     break;
                 }

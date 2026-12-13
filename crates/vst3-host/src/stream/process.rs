@@ -8,17 +8,16 @@ use crate::{
 use std::{
     io,
     net::Shutdown,
-    os::{
-        fd::AsRawFd,
-        unix::{net::UnixStream, process::CommandExt},
-    },
+    os::unix::net::UnixStream,
     path::Path,
-    process::{Child, Command, Stdio},
     sync::{mpsc, Arc},
     thread::{self, JoinHandle},
     time::{Duration, Instant},
 };
 
+#[path = "child.rs"]
+mod child;
+use child::ChildGuard;
 #[path = "io.rs"]
 mod worker;
 use worker::TimedSocket;
@@ -44,17 +43,6 @@ pub struct Session {
     worker: Option<JoinHandle<()>>,
     pid: u32,
 }
-pub(super) struct ChildGuard(pub(super) Child);
-impl Drop for ChildGuard {
-    fn drop(&mut self) {
-        // This command is a fresh process group; stop descendants as well as a stuck plugin destructor.
-        unsafe {
-            libc::kill(-(self.0.id() as i32), libc::SIGKILL);
-        }
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
 impl Session {
     /// Control thread only. The helper must have both `host` and `stream` features enabled.
     pub fn spawn(
@@ -78,30 +66,9 @@ impl Session {
             ));
         }
         let (parent, child_socket) = UnixStream::pair().map_err(io_error)?;
-        let fd = child_socket.as_raw_fd();
-        let mut command = Command::new(path);
-        command
-            .arg("--stream")
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .process_group(0);
-        // Only async-signal-safe fd operations between fork and exec. fd 3 is a dedicated duplex socket.
-        unsafe {
-            command.pre_exec(move || {
-                if libc::dup2(fd, 3) < 0 || libc::fcntl(3, libc::F_SETFD, 0) < 0 {
-                    return Err(io::Error::last_os_error());
-                }
-                Ok(())
-            });
-        }
-        let child = ChildGuard(
-            command
-                .spawn()
-                .map_err(|e| Error::new("PluginHostUnavailable", e))?,
-        );
-        drop(child_socket);
-        let pid = child.0.id();
+        let child = ChildGuard::spawn(path, child_socket)
+            .map_err(|e| Error::new("PluginHostUnavailable", e))?;
+        let pid = child.id();
         let interrupt = parent.try_clone().map_err(io_error)?;
         let mut socket = TimedSocket {
             stream: parent,

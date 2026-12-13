@@ -11,6 +11,10 @@ conventional commits (`type(scope): description`).
 - New standalone projects explicitly disable esbuild's install script so
   pnpm 12 can install the CLI without a build approval prompt. Projects inside
   a pnpm workspace inherit the parent policy.
+- File watching retries a disk read superseded by a local edit or save. Real
+  conflicts still preserve the draft and require explicit resolution.
+- Concurrent VST3 helpers no longer inherit each other's startup pipes,
+  preventing an intermittent hang when rendering multiple plugin instances.
 
 ## [0.1.1] - 2026-12-14
 
