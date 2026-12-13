@@ -13,7 +13,10 @@
     "url": "https://github.com/backrunner/oxitone/issues"
   },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "executableFiles": [
+      "Oxitone Preview.app/Contents/MacOS/oxitone-preview"
+    ]
   },
   "engines": {
     "node": ">=24",

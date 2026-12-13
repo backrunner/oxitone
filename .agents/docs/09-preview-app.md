@@ -17,6 +17,10 @@ Engine 1.6 insertRoutes 投影为 Mixer 的输入/输出连接，标签包含当
 
 ## 定位与边界
 
+macOS 两个架构的 npm 平台包通过 `publishConfig.executableFiles` 保留
+`Oxitone Preview.app/Contents/MacOS/oxitone-preview` 执行权限。打包后解压实际 tarball，
+校验签名并运行 `--help`，不修复文件模式，不依赖工作区 viewer 回退。
+
 README 原生截图可通过 `OXITONE_PREVIEW_CAPTURE_LAYOUT=readme` 选择第二个 Pattern、
 关闭 Patterns 浮窗并打开 Piano/Mixer dock；`status` 仅打开底栏会话卡片。该 opt-in capture 只改变视图偏好，使用
 模拟 sink、保持停止状态，不提交文档事务或修改源码/音频数据。

@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { verifyPreviewArchive } from "./verify-preview-archive.mjs";
 import {
   bumpWorkspaceVersion,
   discoverPublishablePackages,
@@ -104,6 +105,7 @@ function packSelection(packages, outDir) {
       stdio: "inherit",
     });
     if (!existsSync(outPath)) throw new Error(`Expected packed tarball at ${outPath}`);
+    if (pkg.name.startsWith("@oxitone/preview-darwin-")) verifyPreviewArchive(outPath);
     entries.push({ name: pkg.name, version: pkg.version, filename, platform: pkg.platform });
     console.log(`Packed ${pkg.name}@${pkg.version} -> ${filename}`);
   }
