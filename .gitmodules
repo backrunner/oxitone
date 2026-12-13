@@ -1,0 +1,3 @@
+[submodule "vendor/acemusic-mlx"]
+	path = vendor/acemusic-mlx
+	url = https://github.com/backrunner/acemusic-mlx.git
