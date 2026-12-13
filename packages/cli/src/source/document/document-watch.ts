@@ -1,5 +1,6 @@
 import { statSync, watch, type FSWatcher } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { DocumentRevisionChanged } from "./revision-changed.js";
 
 function fileIdentity(path: string): string | undefined {
   try {
@@ -30,16 +31,21 @@ export function watchProjectDocument(
   let pending = false;
   let active = false;
   let closed = false;
+  const canScan = () => {
+    if (closed || active) return false;
+    const { status, saving } = document.view;
+    return !saving && status !== "building" && status !== "closed";
+  };
   const schedule = (debounce = false) => {
-    if (closed || active || document.view.saving || document.view.status === "building") return;
     if (!pending && !renamedDirectories.size) return;
+    if (!canScan()) return;
     if (timer) {
       if (!debounce) return;
       clearTimeout(timer);
     }
     timer = setTimeout(() => {
       timer = undefined;
-      if (closed || document.view.saving || document.view.status === "building") return;
+      if (!canScan()) return;
       // Bun can report only the temporary filename of an atomic save on macOS.
       // Check files in those directories before asking the document to rehash its inputs.
       for (const directory of renamedDirectories) {
@@ -56,7 +62,12 @@ export function watchProjectDocument(
       active = true;
       void document
         .synchronizeDisk()
-        .catch(onError)
+        .catch((error) => {
+          if (closed || document.view.status === "closed") return;
+          // A save or edit can invalidate the read after we consumed the only file event.
+          if (error instanceof DocumentRevisionChanged) pending = true;
+          else onError(error);
+        })
         .finally(() => {
           active = false;
           schedule();

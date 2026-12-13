@@ -1,7 +1,8 @@
 import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
+import { ErrorCode, OxitoneError } from "@oxitone/protocol";
 import { ProjectDocument } from "../../src/source/index.js";
 import { watchProjectDocument } from "../../src/source/document/document-watch.js";
 import { runEvaluationProcess } from "../../src/source/eval/evaluation-process.js";
@@ -230,6 +231,41 @@ it("terminates runaway project workers and honors cancellation", async () => {
   const rejected = expect(pending).rejects.toMatchObject({ code: "SourceChanged" });
   controller.abort();
   await rejected;
+});
+
+it("rescans when a save supersedes an in-flight watcher read without another file event", async () => {
+  const { entry } = await fixture();
+  const document = await open(entry);
+  const sync = document.synchronizeDisk.bind(document);
+  const calls = vi.spyOn(document, "synchronizeDisk").mockImplementationOnce(async () => {
+    // Even a clean save advances the control generation without changing any files.
+    const [view] = await Promise.all([sync(), document.save(document.view.revision)]);
+    return view;
+  });
+  const errors: unknown[] = [];
+  const stop = watchProjectDocument(document, entry, (error) => errors.push(error));
+  cleanup.push(async () => stop());
+  const external = source + "// external edit\n";
+  await writeFile(entry, external);
+  await until(
+    () => errors.length > 0 || (document.view.status === "ready" && document.view.files[0]?.text === external),
+  );
+  expect(errors).toEqual([]);
+  expect(calls.mock.calls.length).toBeGreaterThanOrEqual(2);
+  expect(document.view.files[0]?.text).toBe(external);
+});
+
+it("reports a path error even when it shares the stale revision error code", async () => {
+  const { entry } = await fixture();
+  const document = await open(entry);
+  const failure = new OxitoneError(ErrorCode.SourceChanged, "path changed", { details: { path: entry } });
+  vi.spyOn(document, "synchronizeDisk").mockRejectedValueOnce(failure);
+  const errors: unknown[] = [];
+  const stop = watchProjectDocument(document, entry, (error) => errors.push(error));
+  cleanup.push(async () => stop());
+  await writeFile(entry, source + "// external edit\n");
+  await until(() => errors.length > 0);
+  expect(errors).toEqual([failure]);
 });
 
 it("watches atomic saves, resolves dirty conflicts and rebuilds changed imported source", async () => {

@@ -63,6 +63,7 @@ import { mergeThreeWay } from "../save/three-way-merge.js";
 import { sourceSpan } from "../eval/source-timing.js";
 import { DocumentGenerators } from "../generators/document-generators.js";
 import { DocumentVst3Recording } from "./vst3-recording.js";
+import { DocumentRevisionChanged } from "./revision-changed.js";
 
 export interface ProjectDocumentOptions {
   entry: string;
@@ -73,7 +74,7 @@ export interface ProjectDocumentOptions {
   vst3Runtime?: Vst3Runtime;
 }
 function changed(): never {
-  throw new OxitoneError(ErrorCode.SourceChanged, "document revision changed or conflicts with external source");
+  throw new DocumentRevisionChanged();
 }
 const textBytes = (files: ReadonlyMap<string, string>) =>
   [...files.values()].reduce((sum, text) => sum + Buffer.byteLength(text), 0);
