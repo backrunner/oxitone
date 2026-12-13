@@ -1,0 +1,30 @@
+{
+  "name": "@oxitone/plugin-ace-music-v1",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Zero-Python native Rust + Metal/C++20 ACE-Music-V1 + Suno 12/16-stem DAW generator plugin for Oxitone",
+  "license": "MPL-2.0",
+  "type": "module",
+  "os": [
+    "darwin"
+  ],
+  "cpu": [
+    "arm64"
+  ],
+  "bin": {
+    "oxitone-ace-music": "./bin/oxitone-ace-music.mjs"
+  },
+  "oxitone": {
+    "generators": "./oxitone-generators.json"
+  },
+  "scripts": {
+    "build:native": "node ./bin/oxitone-ace-music.mjs build-native",
+    "install:daw": "node ./bin/oxitone-ace-music.mjs install",
+    "uninstall:daw": "node ./bin/oxitone-ace-music.mjs uninstall",
+    "setup": "node ./bin/oxitone-ace-music.mjs setup",
+    "daemon": "node ./bin/oxitone-ace-music.mjs daemon",
+    "benchmark": "node ./bin/oxitone-ace-music.mjs benchmark",
+    "doctor": "node ./bin/oxitone-ace-music.mjs doctor",
+    "test": "node --test ./test/mcp-bridge.test.mjs"
+  }
+}

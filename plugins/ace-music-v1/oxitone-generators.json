@@ -1,0 +1,160 @@
+{
+  "formatVersion": 1,
+  "generators": [
+    {
+      "kind": "mcp",
+      "generatorId": "oxitone.ace-music-v1",
+      "version": "0.1.0",
+      "displayName": "ACE Music V1 (Local MLX)",
+      "vendor": "Oxitone",
+      "license": "MPL-2.0",
+      "transport": {
+        "kind": "http",
+        "url": "http://127.0.0.1:23766/mcp"
+      },
+      "polling": {
+        "statusTool": "get_task_status",
+        "taskIdField": "taskId",
+        "statusArgField": "taskId",
+        "statusField": "status",
+        "completedValues": ["complete", "completed", "succeeded", "done"],
+        "failedValues": ["failed", "error", "cancelled"],
+        "intervalMs": 400,
+        "maxAttempts": 600
+      },
+      "actions": [
+        {
+          "id": "generate_music",
+          "title": "Generate Song / Loop",
+          "kind": "generateAudio",
+          "description": "Generate 48 kHz stereo WAV songs, loops, or multi-track arrangements synced to the DAW selection using Apple Silicon MLX.",
+          "acceptsSelection": true,
+          "acceptsReferenceAudio": true,
+          "fields": [
+            {
+              "id": "prompt",
+              "kind": "textarea",
+              "label": "Style & Instrumentation Prompt",
+              "required": true
+            },
+            {
+              "id": "lyrics",
+              "kind": "textarea",
+              "label": "Lyrics (optional [Verse] / [Chorus] tags)"
+            },
+            {
+              "id": "abcScore",
+              "kind": "textarea",
+              "label": "ABC Melody / Chord Score (optional)"
+            },
+            {
+              "id": "instrumental",
+              "kind": "toggle",
+              "label": "Instrumental Only",
+              "defaultToggle": false
+            },
+            {
+              "id": "autoSplitStems",
+              "kind": "select",
+              "label": "Output Mode / Auto-Split Stems",
+              "options": ["off", "12-stem", "16-stem", "4-stem", "2-stem"],
+              "defaultText": "off"
+            },
+            {
+              "id": "pruneSilentStems",
+              "kind": "toggle",
+              "label": "Skip Silent Stem Tracks (<-60 dBFS)",
+              "defaultToggle": true
+            },
+            {
+              "id": "precision",
+              "kind": "select",
+              "label": "MLX LM Precision",
+              "options": ["4-bit", "8-bit"],
+              "defaultText": "4-bit"
+            },
+            {
+              "id": "loopDepth",
+              "kind": "select",
+              "label": "Looped Transformer Depth",
+              "options": ["2", "1", "3"],
+              "defaultText": "2"
+            },
+            {
+              "id": "seed",
+              "kind": "number",
+              "label": "Seed (-1 for random)",
+              "defaultNumber": -1,
+              "min": -1,
+              "max": 2147483647
+            }
+          ]
+        },
+        {
+          "id": "split_stems",
+          "title": "Split Stems (Suno 12 / 16)",
+          "kind": "transformAudio",
+          "description": "Demix the selected Arrangement WAV clip into phase-conserving Suno 12-stem or 16-stem (+Drum Kit) tracks via MLX RoFormer.",
+          "acceptsSelection": false,
+          "acceptsReferenceAudio": false,
+          "fields": [
+            {
+              "id": "mode",
+              "kind": "select",
+              "label": "Stem Breakdown",
+              "options": ["12-stem", "16-stem", "4-stem", "2-stem"],
+              "defaultText": "12-stem"
+            },
+            {
+              "id": "pruneSilentStems",
+              "kind": "toggle",
+              "label": "Skip Silent Stem Tracks (<-60 dBFS)",
+              "defaultToggle": true
+            },
+            {
+              "id": "preserveMixResidual",
+              "kind": "toggle",
+              "label": "Exact Mix Conservation (FX / Other Residual)",
+              "defaultToggle": true
+            }
+          ]
+        },
+        {
+          "id": "retake_music",
+          "title": "Retake / Variation",
+          "kind": "transformAudio",
+          "description": "Generate a fresh musical variation or continuation aligned to the selected clip's BPM and bar length.",
+          "acceptsSelection": true,
+          "acceptsReferenceAudio": true,
+          "fields": [
+            {
+              "id": "prompt",
+              "kind": "textarea",
+              "label": "Variation Style Prompt",
+              "required": true
+            },
+            {
+              "id": "lyrics",
+              "kind": "textarea",
+              "label": "Lyrics (optional)"
+            },
+            {
+              "id": "instrumental",
+              "kind": "toggle",
+              "label": "Instrumental Only",
+              "defaultToggle": false
+            },
+            {
+              "id": "seed",
+              "kind": "number",
+              "label": "Seed (-1 for random)",
+              "defaultNumber": -1,
+              "min": -1,
+              "max": 2147483647
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
