@@ -1,6 +1,6 @@
 {
   "name": "@oxitone/protocol",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Versioned wire schemas and codecs for the Oxitone TypeScript/Rust boundary",
   "license": "MPL-2.0",
   "homepage": "https://oxitone.alkinum.com",
@@ -38,8 +38,8 @@
     "generate": "vite build && node dist/generate.js"
   },
   "dependencies": {
-    "@noble/hashes": "^2.4.0",
-    "zod": "^4.6.5"
+    "@noble/hashes": "^2.5.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "typescript": "^6.0.3",

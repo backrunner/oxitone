@@ -225,7 +225,9 @@ describe("channel-aware upgrade, standalone rollback, notifier, and doctor", () 
     });
     const doctor = JSON.parse(doctorOut);
     expect(doctor.protocolVersion).toBe("1.7");
-    expect(doctor.version).toBe("0.1.0");
+    expect(doctor.version).toBe(
+      JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version,
+    );
     expect(doctor.components.cli.available).toBe(true);
     expect(doctor.components.nativeAddon.available).toBe(true);
   });

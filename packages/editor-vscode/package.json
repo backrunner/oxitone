@@ -2,7 +2,7 @@
   "name": "oxitone-vscode",
   "displayName": "Oxitone",
   "publisher": "oxitone",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Live TypeScript editing for the Oxitone DAW",
   "license": "MPL-2.0",

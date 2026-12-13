@@ -1,6 +1,6 @@
 {
   "name": "@oxitone/web",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Shared Oxitone Rust engine for Wasm runtimes and Web Audio",
   "type": "module",
   "license": "MPL-2.0",

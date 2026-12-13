@@ -1,6 +1,6 @@
 {
   "name": "@oxitone/mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Optional MCP and generator plugin bridge for Oxitone DAW authoring",
   "license": "MPL-2.0",
   "homepage": "https://oxitone.alkinum.com",

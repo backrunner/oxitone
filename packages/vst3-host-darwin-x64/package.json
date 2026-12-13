@@ -1,6 +1,6 @@
 {
   "name": "@oxitone/vst3-host-darwin-x64",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Isolated Oxitone VST3 helper for macOS Intel",
   "license": "MPL-2.0",
   "homepage": "https://oxitone.alkinum.com",

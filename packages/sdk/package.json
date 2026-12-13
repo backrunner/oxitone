@@ -1,6 +1,6 @@
 {
   "name": "oxitone",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "TypeScript music authoring SDK with a native Rust audio engine",
   "license": "MPL-2.0",
   "homepage": "https://oxitone.alkinum.com",

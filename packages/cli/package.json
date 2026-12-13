@@ -1,6 +1,6 @@
 {
   "name": "@oxitone/cli",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Command line tools for Oxitone rendering and diagnostics",
   "license": "MPL-2.0",
   "homepage": "https://oxitone.alkinum.com",
@@ -59,7 +59,7 @@
     "esbuild": "^0.28.2",
     "oxitone": "workspace:*",
     "prettier": "3.9.6",
-    "tsx": "^4.23.13",
+    "tsx": "^4.23.15",
     "typescript": "^6.0.3"
   },
   "optionalDependencies": {

@@ -10,7 +10,7 @@ crate-type = ["cdylib", "rlib"]
 bench = false
 
 [dependencies]
-oxitone-plugin = { version = "0.1.0", path = "../plugin" }
+oxitone-plugin = { version = "0.1.1", path = "../plugin" }
 
 [dev-dependencies]
 criterion = "0.5"

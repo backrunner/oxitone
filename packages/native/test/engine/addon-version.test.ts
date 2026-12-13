@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ErrorCode, PROTOCOL_VERSION } from "@oxitone/protocol";
 import { getNativeAddonInfo, verifyAddonCompatibility } from "../../src/index.js";
@@ -6,7 +7,8 @@ describe("native addon compatibility handshake", () => {
   it("reports the loaded native addon protocol and engine version", () => {
     const info = getNativeAddonInfo();
     expect(info.protocolVersion).toBe(PROTOCOL_VERSION);
-    expect(info.engineVersion).toBe("0.1.0");
+    const manifest = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
+    expect(info.engineVersion).toBe(manifest.version);
     expect(info.path.length).toBeGreaterThan(0);
   });
 

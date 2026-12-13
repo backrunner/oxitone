@@ -195,15 +195,17 @@ describe("source-project version compatibility preflights and explicit upgrade",
       { encoding: "utf8" },
     );
     const upgraded = JSON.parse(upgradedOut);
+    const targetRange =
+      "^" + JSON.parse(await readFile(new URL("../../package.json", import.meta.url), "utf8")).version;
     expect(upgraded).toMatchObject({
       action: "upgraded",
       kind: "source",
-      targetRange: "^0.1.0",
+      targetRange,
       verified: true,
     });
     const updatedManifest = JSON.parse(await readFile(join(root, "oxitone.json"), "utf8"));
     const updatedPkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
-    expect(updatedManifest.oxitone).toBe("^0.1.0");
-    expect(updatedPkg.dependencies.oxitone).toBe("^0.1.0");
+    expect(updatedManifest.oxitone).toBe(targetRange);
+    expect(updatedPkg.dependencies.oxitone).toBe(targetRange);
   });
 });
