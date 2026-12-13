@@ -138,18 +138,17 @@ function smokeExtractedArchive(archivePath, expectedVersion, targetArch) {
     }).trim();
     assert.equal(verOut, `oxitone ${expectedVersion}`);
 
-    const songPath = join(projectDir, "song.ts");
-    writeFileSync(
-      songPath,
-      `import { Pattern, Project, wavetable } from "oxitone";
-export default function createProject() {
-  const project = new Project({ name: "Brew Smoke", seed: 11 });
-  const lead = project.addChannel({ name: "Lead", instrument: wavetable() });
-  project.addTrack("Lead").use(lead).add(new Pattern({ lengthBeats: 2, notes: [{ pitch: 60, start: 0, duration: 1, velocity: 0.7 }] })).at({ bar: 1 });
-  return project;
-}
-`,
+    const run = (...args) => execFileSync(rustEntry, args, { cwd: projectDir, env, encoding: "utf8" });
+    assert.equal(
+      run("--help"),
+      execFileSync(process.execPath, [cliEntry, "--help"], { cwd: projectDir, env, encoding: "utf8" }),
     );
+    run("init", ".");
+    assert.ok(JSON.parse(run("project", "check", ".", "--json")).ok);
+    const songPath = join(projectDir, "src", "song.ts");
+    const audio = JSON.parse(run("render", songPath, "starter.wav"));
+    assert.ok(audio.files[0].peakDbfs > -50);
+    assert.equal(JSON.parse(run("export-midi", songPath, "starter.mid")).diagnostics.noteTrackCount, 1);
     const builtPath = join(projectDir, "song.mjs");
     execFileSync(rustEntry, ["build", songPath, "-o", builtPath], {
       cwd: projectDir,
@@ -164,7 +163,7 @@ export default function createProject() {
       [
         "--input-type=module",
         "-e",
-        `import { writeFileSync } from "node:fs"; import { pathToFileURL } from "node:url"; const mod = await import(pathToFileURL(process.argv[1]).href); writeFileSync(process.argv[2], JSON.stringify(mod.default().snapshot()));`,
+        `import { writeFileSync } from "node:fs"; import { pathToFileURL } from "node:url"; const mod = await import(pathToFileURL(process.argv[1]).href); writeFileSync(process.argv[2], JSON.stringify(mod.default.snapshot()));`,
         builtPath,
         snapshotPath,
       ],

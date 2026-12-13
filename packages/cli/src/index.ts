@@ -1,39 +1,39 @@
 #!/usr/bin/env node
-import { readFileSync } from "node:fs";
+import { help, usageFor } from "./help.js";
+import { exportSource, isSourceEntry } from "./source-export.js";
 import process from "node:process";
 import { createEngine, dispose, exportMidi, registerOxp, renderAudio } from "@oxitone/native";
 import { engineOptionsSchema, OxitoneError } from "@oxitone/protocol";
 import { loadInput } from "./input.js";
 import { parseRenderArgs } from "./render-command.js";
-import { assertSourceProjectCompatibility } from "./source/files/project-compatibility.js";
+import { assertSourceProjectCompatibility, cliPackageVersion } from "./source/files/project-compatibility.js";
 import { resolveManifestOxpPlugins } from "./source/plugins/oxp-discovery.js";
 import { maybeNotifyUpdateAvailable } from "./upgrade/notifier.js";
 import { resolve, parse } from "node:path";
 
-function cliVersion(): string {
-  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version?: string };
-  return pkg.version ?? "0.0.0";
-}
-
-function usage(): never {
-  console.error(
-    "Usage: oxitone [--version] | oxitone upgrade [--check] [--rollback] | oxitone project <check|upgrade> [path] | oxitone import [flp|auto] <input> -o <dir> [--format ts|snapshot|both] | oxitone inspect <project> <directory> [--help] | oxitone doctor [--project <path>] | oxitone oxp <init|pack|convert|inspect|verify|list|install|typegen> | oxitone soundpacks <list|install|verify> | oxitone <render|export-midi> <snapshot.json|project-directory> <output> [render options] | oxitone build <entry.ts> [-o project.mjs] [--watch] | oxitone <daw|preview> <entry.ts> [--no-watch] [--viewer path]",
-  );
-  process.exit(2);
-}
-
 async function main(argv: string[]): Promise<void> {
   const [command, input, output] = argv;
-  if (!command) usage();
-  maybeNotifyUpdateAvailable(command);
-  if (command === "--version" || command === "-v") {
-    console.log(`oxitone ${cliVersion()}`);
+  if (!command || command === "--help" || command === "-h") {
+    console.log(help);
     return;
   }
-  if (command === "--help" || command === "-h") {
-    console.log(
-      "Oxitone: --version · upgrade [--check] [--rollback] · project <check|upgrade> [path] · import [flp|auto] <input> -o <dir> · inspect <project> <directory> (inspect --help for ranges and taps) · oxp <init|pack|convert|inspect|verify|list|install|typegen> · daw <entry.ts> [--no-watch] [--viewer path] · build <entry.ts> [-o project.mjs] [--watch] · preview <entry.ts|project.mjs> [--no-watch] [--watch-path path] [--viewer path] · render <project> <wav> · export-midi <project> <mid> · soundpacks <list|install|verify> · doctor [--project <path>]",
-    );
+  const syntax = usageFor(command);
+  function usage(): never {
+    console.error(syntax ?? `Unknown command ${JSON.stringify(command)}. Run 'oxitone --help'.`);
+    process.exit(2);
+  }
+  if (syntax && argv.length === 2 && (input === "--help" || input === "-h")) {
+    console.log(syntax);
+    return;
+  }
+  if (command === "init") {
+    const { runInit } = await import("./project-cmd/init.js");
+    await runInit(argv.slice(1));
+    return;
+  }
+  maybeNotifyUpdateAvailable(command);
+  if (command === "--version" || command === "-v") {
+    console.log(`oxitone ${cliPackageVersion()}`);
     return;
   }
   if (command === "upgrade") {
@@ -86,6 +86,7 @@ async function main(argv: string[]): Promise<void> {
     return;
   }
   if (command === "preview" || command === "daw") {
+    if (!input || input.startsWith("-")) usage();
     const { launchPreview, parsePreviewArgs } = await import("./preview/launch.js");
     const { entry, options } = parsePreviewArgs(argv.slice(1));
     await launchPreview(entry, { ...options, edit: command === "daw" });
@@ -97,6 +98,8 @@ async function main(argv: string[]): Promise<void> {
     return;
   }
   if (command === "render" && input && output) {
+    const options = parseRenderArgs(argv, usage);
+    if (isSourceEntry(input)) return exportSource(input, options);
     const project = await loadInput(input);
     const manifestOxp = await resolveManifestOxpPlugins(project.assetBaseDir);
     const engine = createEngine(
@@ -107,7 +110,7 @@ async function main(argv: string[]): Promise<void> {
     );
     try {
       for (const oxp of manifestOxp.oxpPlugins) registerOxp(engine, oxp);
-      const options = parseRenderArgs(argv, project.assetBaseDir, usage);
+      options.assetBaseDir = project.assetBaseDir;
       console.log(JSON.stringify(renderAudio(engine, project.snapshot, options), null, 2));
     } finally {
       dispose(engine);
@@ -115,6 +118,8 @@ async function main(argv: string[]): Promise<void> {
     return;
   }
   if (command === "export-midi" && input && output && argv.length === 3) {
+    if (input.startsWith("-") || output.startsWith("-")) usage();
+    if (isSourceEntry(input)) return exportSource(input, { midi: output });
     const project = await loadInput(input);
     const engine = createEngine();
     try {

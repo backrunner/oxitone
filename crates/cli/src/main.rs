@@ -38,9 +38,9 @@ fn main() -> ExitCode {
             println!("oxitone {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
-        Ok(CliAction::PrintHelp) => {
+        Ok(CliAction::PrintHelp(text)) => {
             update_notice::maybe_print_cached_notice();
-            println!("{}", args::help_text());
+            println!("{text}");
             ExitCode::SUCCESS
         }
         Ok(CliAction::Run(cmd)) => match dispatch(cmd) {

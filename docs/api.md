@@ -257,7 +257,13 @@ explicit shared `midiChannel` assignments (1..16), otherwise `MidiChannelLimit` 
 returned. Apply those assignments to an export snapshot copy to keep the audio project
 independent; the full-song example does this in `full/midi-export.ts`.
 
-The CLI accepts a snapshot JSON file, portable project directory or its
+`oxitone init [directory]` creates an editable source project in a new or empty
+directory (default `.`). It never installs packages. Open it with `oxitone daw .`
+or pass the entry explicitly to `oxitone render src/song.ts song.wav` and
+`oxitone export-midi src/song.ts song.mid`. Source files execute in a worker
+with the runtime's permissions. Use trusted code only.
+
+The export commands also accept a snapshot JSON file, portable project directory or its
 `oxitone.project.json`. Snapshot assets resolve relative to the input file; outputs
 resolve relative to the current working directory:
 

@@ -10,7 +10,7 @@ use crate::commands::render::RenderCommandArgs;
 #[derive(Debug)]
 pub enum CliAction {
     PrintVersion,
-    PrintHelp,
+    PrintHelp(String),
     Run(Command),
 }
 
@@ -26,20 +26,74 @@ pub enum Command {
 }
 
 pub fn usage_line() -> &'static str {
-    "Usage: oxitone [--version] | oxitone upgrade [--check] [--rollback] | oxitone project <check|upgrade> [path] | oxitone import [flp|auto] <input> -o <dir> [--format ts|snapshot|both] [--samples-dir <dir>] [--arrangement <idx|name>] [--keep-empty-mixer] [--no-verify] [--report <path>] [--force] | oxitone import --list-formats | oxitone inspect <project> <directory> [--help] | oxitone doctor [--project <path>] | oxitone oxp <init|pack|convert|inspect|verify|list|install|typegen> | oxitone soundpacks <list|install|verify> | oxitone <render|export-midi> <snapshot.json|project-directory> <output> [render options] | oxitone build <entry.ts> [-o project.mjs] [--watch] | oxitone <daw|preview> <entry.ts> [--no-watch] [--viewer path]"
+    "Usage: oxitone <command> [options]\nRun 'oxitone --help' to see commands."
 }
 
-pub fn help_text() -> &'static str {
-    "Oxitone: --version · upgrade [--check] [--rollback] · project <check|upgrade> [path] · import [flp|auto] <input> -o <dir> · inspect <project> <directory> · oxp <init|pack|convert|inspect|verify|list|install|typegen> · daw <entry.ts> [--no-watch] [--viewer path] · build <entry.ts> [-o project.mjs] [--watch] · preview <entry.ts|project.mjs> [--no-watch] [--watch-path path] [--viewer path] · render <project> <audio> · export-midi <project> <mid> · soundpacks <list|install|verify> · doctor [--project <path>]"
+fn help_text() -> &'static str {
+    r#"Oxitone   •   TypeScript music production
+
+Usage: oxitone <command> [options]
+
+Start a song
+  init [directory]             Create an editable song in an empty directory
+  daw <project>                Open the editor
+  preview <project>            Watch a song without editing
+  build <project> [-o file]    Bundle a song as an ES module
+
+Import and export
+  import <input> -o <dir>      Import an FL Studio project or ZIP
+  render <input> <audio>       Render WAV, FLAC, MP3, OGG, M4A or AAC
+  export-midi <input> <mid>    Export a MIDI file
+  inspect <input> <dir>        Analyze audio offline
+
+Manage
+  project check|upgrade        Check compatibility or upgrade a project
+  oxp                          Create, pack, install or verify plugins
+  soundpacks                   List, install or verify sample packs
+  doctor [--project path]      Check the installation
+  upgrade [--check]            Check for or install an update
+  -v, --version                Show the installed version
+
+Try  oxitone init my-song
+     oxitone render my-song/src/song.ts song.wav"#
 }
 
 pub fn parse(argv: &[String]) -> Result<CliAction, String> {
     let Some(command) = argv.first().map(String::as_str) else {
-        return Err(usage_line().to_string());
+        return Ok(CliAction::PrintHelp(help_text().into()));
     };
+    if matches!(command, "render" | "export-midi") {
+        if let Some(input) = argv.get(1) {
+            if matches!(
+                std::path::Path::new(input)
+                    .extension()
+                    .and_then(|s| s.to_str()),
+                Some("ts" | "mts" | "js" | "mjs" | "tsx")
+            ) && !input.starts_with('-')
+            {
+                return Ok(CliAction::Run(Command::Delegate(argv.to_vec())));
+            }
+        }
+    }
+    if argv.len() == 2 && matches!(argv[1].as_str(), "--help" | "-h") {
+        let help = match command {
+            "import" => Some(crate::commands::import_cmd::import_usage()),
+            "render" => Some(crate::commands::render::render_usage().into()),
+            "export-midi" => Some(
+                "Usage: oxitone export-midi <entry.ts|snapshot.json|portable-dir> <output.mid>"
+                    .into(),
+            ),
+            "doctor" => Some("Usage: oxitone doctor [--project path]".into()),
+            "oxp" => Some(crate::commands::oxp_args::oxp_usage()),
+            _ => None,
+        };
+        if let Some(text) = help {
+            return Ok(CliAction::PrintHelp(text));
+        }
+    }
     match command {
         "--version" | "-v" => Ok(CliAction::PrintVersion),
-        "--help" | "-h" => Ok(CliAction::PrintHelp),
+        "--help" | "-h" => Ok(CliAction::PrintHelp(help_text().into())),
         "doctor" => {
             let project = match &argv[1..] {
                 [] => None,
@@ -72,9 +126,11 @@ pub fn parse(argv: &[String]) -> Result<CliAction, String> {
             let sub = crate::commands::oxp_cmd::parse_args(&argv[1..])?;
             Ok(CliAction::Run(Command::Oxp(sub)))
         }
-        "daw" | "preview" | "build" | "inspect" | "soundpacks" | "upgrade" | "project" => {
+        "init" | "daw" | "preview" | "build" | "inspect" | "soundpacks" | "upgrade" | "project" => {
             Ok(CliAction::Run(Command::Delegate(argv.to_vec())))
         }
-        _ => Err(usage_line().to_string()),
+        _ => Err(format!(
+            "Unknown command {command:?}. Run 'oxitone --help'."
+        )),
     }
 }

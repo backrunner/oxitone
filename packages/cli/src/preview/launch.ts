@@ -289,7 +289,8 @@ export async function launchPreview(entry: string, options: PreviewOptions = {})
       runner = new PreviewRunner(resolved.entry, send, { ...options, watchPaths, assetBaseDir: resolved.projectRoot });
       await runner.start();
     }
-    console.error(`Oxitone preview · ${options.watch === false ? "single build" : "watching"} ${entry}`);
+    const mode = options.edit ? "DAW" : "preview";
+    console.error(`Oxitone ${mode} · ${options.watch === false ? "single build" : "watching"} ${entry}`);
     await finished;
   } finally {
     process.removeListener("SIGINT", signal);

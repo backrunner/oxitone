@@ -8,14 +8,14 @@ import {
   type ImportProjectOptions,
 } from "@oxitone/native";
 
+const help = [
+  "Usage:",
+  "  oxitone import --list-formats",
+  "  oxitone import [flp|auto] <input> -o <output-dir> [--format ts|snapshot|both] [--samples-dir <dir>] [--arrangement <index|name>] [--keep-empty-mixer] [--no-verify] [--report <path>] [--force]",
+].join("\n");
+
 function usage(): never {
-  console.error(
-    [
-      "Usage:",
-      "  oxitone import --list-formats",
-      "  oxitone import [flp|auto] <input> -o <output-dir> [--format ts|snapshot|both] [--samples-dir <dir>] [--arrangement <index|name>] [--keep-empty-mixer] [--no-verify] [--report <path>] [--force]",
-    ].join("\n"),
-  );
+  console.error(help);
   process.exit(2);
 }
 
@@ -30,7 +30,8 @@ function nextValue(args: readonly string[], index: number, flag: string): string
 
 /** Run `oxitone import ...` backed by the native Rust `oxitone-importers` crate. */
 export async function runImportCommand(args: readonly string[]): Promise<void> {
-  if (args.length === 0 || args.includes("--help") || args.includes("-h")) {
+  if (args.includes("--help") || args.includes("-h")) return console.log(help);
+  if (args.length === 0) {
     usage();
   }
   if (args.length === 1 && args[0] === "--list-formats") {

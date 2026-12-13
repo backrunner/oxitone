@@ -131,6 +131,15 @@ fn zip_single(name: &str, data: &[u8]) -> Vec<u8> {
 
 #[test]
 fn version_help_and_list_formats_succeed() {
+    for command in ["render", "export-midi", "doctor", "import", "oxp"] {
+        let help = bin()
+            .args([command, "--help"])
+            .env("PATH", "")
+            .output()
+            .unwrap();
+        assert!(help.status.success());
+        assert!(String::from_utf8_lossy(&help.stdout).contains(&format!("oxitone {command}")));
+    }
     let ver = bin().arg("--version").output().unwrap();
     assert!(ver.status.success());
     assert!(String::from_utf8_lossy(&ver.stdout).starts_with("oxitone "));

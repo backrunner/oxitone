@@ -18,10 +18,27 @@ and handles playback, WAV rendering and MIDI export. The native callback runs no
 JavaScript; the Web Audio worklet only copies pre-rendered PCM from shared memory.
 
 macOS 13+ is the target platform. Apple Silicon is the primary development target;
-the macOS CI matrix also builds and tests Intel. This is an unreleased development
-workspace. The shared Rust engine also runs in Wasm runtimes and browsers through
-`@oxitone/web`. `oxitone` is the native unified authoring entry; publishing signed platform
-binaries remains tracked work.
+the macOS CI matrix also builds and tests Intel. The shared Rust engine also runs
+in Wasm runtimes and browsers through `@oxitone/web`.
+
+## Start a song
+
+With the CLI from this checkout (`pnpm install:cli`) or version 0.1.1 or later,
+create a song in a new or empty directory. The first render uses the CLI's
+bundled SDK and needs no additional downloads.
+
+```sh
+oxitone init my-song
+cd my-song
+oxitone project check .
+oxitone render src/song.ts song.wav
+oxitone export-midi src/song.ts song.mid
+oxitone daw .
+```
+
+Edit `src/song.ts` to change the melody. Only run source entries you trust.
+For editor types and project-local scripts, run `pnpm install` once the
+matching SDK and CLI versions are available on npm.
 
 ## Run from a checkout
 

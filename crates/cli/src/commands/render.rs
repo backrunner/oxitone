@@ -15,9 +15,17 @@ pub struct RenderCommandArgs {
     pub options: RenderOptions,
 }
 
+pub(crate) fn render_usage() -> &'static str {
+    "Usage: oxitone render <entry.ts|snapshot.json|portable-dir> <audio>
+  --format wav|flac|mp3|ogg|m4a|aac   --sample-rate Hz   --bit-depth 16|24|float32
+  --dither tpdf|none   --bitrate-kbps N   --quality N   --compression-level N
+  --resample-quality 64-sinc|256-sinc|512-sinc   --tail-seconds N
+  --stems none|mixer-channels|tracks   --metronome"
+}
+
 pub fn parse_args(args: &[String]) -> Result<RenderCommandArgs, String> {
     if args.len() < 2 || args[0].starts_with('-') || args[1].starts_with('-') {
-        return Err(crate::args::usage_line().to_string());
+        return Err(render_usage().to_string());
     }
     let input = PathBuf::from(&args[0]);
     let output = args[1].clone();
@@ -128,7 +136,12 @@ pub fn parse_args(args: &[String]) -> Result<RenderCommandArgs, String> {
             "--metronome" => {
                 options.include_metronome = Some(true);
             }
-            _ => return Err(crate::args::usage_line().to_string()),
+            _ => {
+                return Err(format!(
+                    "Unknown render option {flag:?}\n{}",
+                    render_usage()
+                ))
+            }
         }
         i += 1;
     }

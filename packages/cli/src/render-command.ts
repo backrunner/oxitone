@@ -30,10 +30,10 @@ function parseNumberArg(raw: string, flag: string, usage: () => never): number {
 }
 
 /** Parse `oxitone render <input> <output> [flags...]` into validated `RenderOptions`. */
-export function parseRenderArgs(argv: string[], assetBaseDir: string | undefined, usage: () => never): RenderOptions {
+export function parseRenderArgs(argv: string[], usage: () => never): RenderOptions {
   const [, input, output, ...rest] = argv;
   if (!input || !output || input.startsWith("-") || output.startsWith("-")) usage();
-  const options: RenderOptions = { path: output, ...(assetBaseDir ? { assetBaseDir } : {}) };
+  const options: RenderOptions = { path: output };
   const inferred = inferFormatFromOutput(output);
   if (inferred) options.format = inferred;
 
@@ -71,6 +71,7 @@ export function parseRenderArgs(argv: string[], assetBaseDir: string | undefined
     } else if (flag === "--metronome") {
       options.includeMetronome = true;
     } else {
+      console.error(`Unknown render option ${JSON.stringify(flag)}`);
       usage();
     }
   }

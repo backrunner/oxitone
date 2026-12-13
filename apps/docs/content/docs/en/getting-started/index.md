@@ -6,7 +6,24 @@ order: 1
 
 This guide walks through building the workspace from source, running the offline example without opening speakers, and rendering a short wavetable phrase.
 
-## Prerequisites
+## Start a song with the CLI
+
+On macOS with Node.js 24+ and Oxitone CLI 0.1.1 or later, choose a new or empty directory.
+The bundled SDK can render the first song offline.
+
+```sh
+oxitone init my-song
+cd my-song
+oxitone project check .
+oxitone render src/song.ts song.wav
+oxitone export-midi src/song.ts song.mid
+oxitone daw .
+```
+
+Edit `src/song.ts` to change the melody. Only run source entries you trust.
+Run `pnpm install` for editor types and a project-local CLI.
+
+## Prerequisites for a source build
 
 On macOS 13+, install:
 
@@ -18,7 +35,7 @@ On macOS 13+, install:
 ## Clone and Build
 
 ```sh
-git clone https://github.com/backrunner/oxitone.git
+git clone --recurse-submodules https://github.com/backrunner/oxitone.git
 cd oxitone
 pnpm install --frozen-lockfile
 pnpm build:native

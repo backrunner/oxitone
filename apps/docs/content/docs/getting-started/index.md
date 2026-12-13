@@ -6,7 +6,24 @@ order: 1
 
 本页介绍如何在本地构建 Oxitone 工作区、跑通离线示例，并用几行 TypeScript 渲染第一段音频。整个过程不需要打开系统扬声器。
 
-## 环境要求
+## 用 CLI 新建歌曲
+
+macOS 上安装 Node.js 24+ 和 Oxitone CLI 0.1.1 或更高版本后，在新目录或空目录创建工程。
+CLI 自带 SDK，第一次导出可以离线完成。
+
+```sh
+oxitone init my-song
+cd my-song
+oxitone project check .
+oxitone render src/song.ts song.wav
+oxitone export-midi src/song.ts song.mid
+oxitone daw .
+```
+
+编辑 `src/song.ts` 即可修改旋律。命令会执行指定的入口文件，请只打开可信源码。
+运行 `pnpm install` 可安装编辑器类型和项目本地的 CLI。
+
+## 从源码构建的环境要求
 
 在 macOS 13+ 上安装：
 
@@ -18,7 +35,7 @@ order: 1
 ## 检出并构建工作区
 
 ```sh
-git clone https://github.com/backrunner/oxitone.git
+git clone --recurse-submodules https://github.com/backrunner/oxitone.git
 cd oxitone
 pnpm install --frozen-lockfile
 pnpm build:native

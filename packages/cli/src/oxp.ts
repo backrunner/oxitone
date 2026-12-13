@@ -25,21 +25,21 @@ import {
 import { cmdInit } from "./oxp-init.js";
 import { cmdInstall, readProjectConfig } from "./oxp-install.js";
 
+const help = [
+  "Usage:",
+  "  oxitone oxp init <pluginId> [--dir <path>] [--lang rust|c] [--kind effect|instrument] [--name <name>] [--vendor <vendor>] [--license <spdx>]",
+  "  oxitone oxp pack --config <oxp-pack.json> [-o <out.oxp>] [--format solid|bundle] [--compression deflate|store]",
+  "  oxitone oxp pack --manifest <manifest.json> --target <target>=<binary> [-o <out.oxp>] [--format solid|bundle] [--compression deflate|store] [--ui <panel.json>] [--preset <id>:<name>=<file>] [--resource <entry>=<file>]",
+  "  oxitone oxp convert <input.oxp> <output.oxp> --format solid|bundle [--compression deflate|store] [--align-4k|--no-align-4k]",
+  "  oxitone oxp inspect <plugin.oxp>",
+  "  oxitone oxp verify <plugin.oxp> [--sha256 <hex>]",
+  "  oxitone oxp list [--project <dir>] [--global-only]",
+  "  oxitone oxp install <plugin.oxp> [--global | --project <dir>] [--no-manifest]",
+  "  oxitone oxp typegen [--project <dir>] [--out <file.d.ts>]",
+].join("\n");
+
 function usage(): never {
-  console.error(
-    [
-      "Usage:",
-      "  oxitone oxp init <pluginId> [--dir <path>] [--lang rust|c] [--kind effect|instrument] [--name <name>] [--vendor <vendor>] [--license <spdx>]",
-      "  oxitone oxp pack --config <oxp-pack.json> [-o <out.oxp>] [--format solid|bundle] [--compression deflate|store]",
-      "  oxitone oxp pack --manifest <manifest.json> --target <target>=<binary> [-o <out.oxp>] [--format solid|bundle] [--compression deflate|store] [--ui <panel.json>] [--preset <id>:<name>=<file>] [--resource <entry>=<file>]",
-      "  oxitone oxp convert <input.oxp> <output.oxp> --format solid|bundle [--compression deflate|store] [--align-4k|--no-align-4k]",
-      "  oxitone oxp inspect <plugin.oxp>",
-      "  oxitone oxp verify <plugin.oxp> [--sha256 <hex>]",
-      "  oxitone oxp list [--project <dir>] [--global-only]",
-      "  oxitone oxp install <plugin.oxp> [--global | --project <dir>] [--no-manifest]",
-      "  oxitone oxp typegen [--project <dir>] [--out <file.d.ts>]",
-    ].join("\n"),
-  );
+  console.error(help);
   process.exit(2);
 }
 
@@ -270,7 +270,8 @@ async function cmdTypegen(args: string[]): Promise<void> {
 
 export async function runOxpCommand(args: string[]): Promise<void> {
   const [sub, ...rest] = args;
-  if (!sub || sub === "--help" || sub === "-h") usage();
+  if (sub === "--help" || sub === "-h") return console.log(help);
+  if (!sub) usage();
   if (sub === "init") return cmdInit(rest, usage);
   if (sub === "pack") return cmdPack(rest);
   if (sub === "convert") return cmdConvert(rest);

@@ -13,7 +13,7 @@ pub enum ImportCommandArgs {
     Import(ImportOptions),
 }
 
-fn import_usage() -> String {
+pub(crate) fn import_usage() -> String {
     [
         "Usage:",
         "  oxitone import --list-formats",
