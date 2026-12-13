@@ -6,6 +6,12 @@ conventional commits (`type(scope): description`).
 
 ## [Unreleased]
 
+### Fixed
+
+- New standalone projects explicitly disable esbuild's install script so
+  pnpm 12 can install the CLI without a build approval prompt. Projects inside
+  a pnpm workspace inherit the parent policy.
+
 ## [0.1.1] - 2026-12-14
 
 ### Added

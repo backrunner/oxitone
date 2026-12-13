@@ -1,5 +1,6 @@
-import { lstat, mkdir, open, readdir, rmdir, unlink } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { lstat, mkdir, open, readdir, realpath, rmdir, unlink } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
 import { ErrorCode, OxitoneError, SOURCE_PROJECT_FORMAT_VERSION } from "@oxitone/protocol";
 import { cliPackageVersion } from "../source/files/project-compatibility.js";
 
@@ -36,14 +37,21 @@ function json(value: unknown): string {
   return JSON.stringify(value, null, 2) + "\n";
 }
 
-function starterFiles(root: string): Record<string, string> {
+function hasParentWorkspace(root: string): boolean {
+  for (let parent = dirname(root); ; parent = dirname(parent)) {
+    if (existsSync(join(parent, "pnpm-workspace.yaml"))) return true;
+    if (dirname(parent) === parent) return false;
+  }
+}
+
+async function starterFiles(root: string): Promise<Record<string, string>> {
   const versionRange = "^" + cliPackageVersion();
   const name = basename(root)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 100);
-  return {
+  const files: Record<string, string> = {
     "package.json": json({
       name: name || "oxitone-song",
       private: true,
@@ -70,6 +78,9 @@ function starterFiles(root: string): Record<string, string> {
       sourceRoots: ["src"],
     }),
   };
+  // pnpm 12 needs an explicit decision. The platform package provides esbuild's binary.
+  if (!hasParentWorkspace(await realpath(root))) files["pnpm-workspace.yaml"] = "allowBuilds:\n  esbuild: false\n";
+  return files;
 }
 
 async function createStarter(root: string): Promise<void> {
@@ -81,7 +92,7 @@ async function createStarter(root: string): Promise<void> {
   await mkdir(src);
   const written: string[] = [];
   try {
-    for (const [relative, text] of Object.entries(starterFiles(root))) {
+    for (const [relative, text] of Object.entries(await starterFiles(root))) {
       const path = join(root, relative);
       const handle = await open(path, "wx");
       written.push(path);

@@ -22,6 +22,7 @@ it("creates an editable source project and exports real audio and MIDI outside t
   const message = run("init", name);
   expect(message).toContain("oxitone render src/song.ts song.wav");
   const root = join(cwd, name);
+  expect(readFileSync(join(root, "pnpm-workspace.yaml"), "utf8")).toBe("allowBuilds:\n  esbuild: false\n");
   const entry = join(root, "src/song.ts");
   expect(JSON.parse(run("project", "check", root, "--json"))).toMatchObject({ kind: "source", ok: true });
   const doc = await ProjectDocument.open({ entry });
@@ -38,6 +39,15 @@ it("creates an editable source project and exports real audio and MIDI outside t
   expect(JSON.parse(run("export-midi", entry, "song.mid")).diagnostics.noteTrackCount).toBe(1);
   expect(readFileSync(join(cwd, "song.mid")).toString("ascii", 0, 4)).toBe("MThd");
 }, 60_000);
+
+it("keeps a nested project under the existing pnpm workspace's build policy", () => {
+  const policy = "packages:\n  - 'songs/*'\nallowBuilds:\n  esbuild: true\n";
+  const workspace = join(cwd, "pnpm-workspace.yaml");
+  writeFileSync(workspace, policy);
+  run("init", "songs/demo");
+  expect(readdirSync(join(cwd, "songs/demo"))).not.toContain("pnpm-workspace.yaml");
+  expect(readFileSync(workspace, "utf8")).toBe(policy);
+});
 
 it("defaults to the working directory and refuses to overwrite existing files or follow a target symlink", () => {
   run("init");

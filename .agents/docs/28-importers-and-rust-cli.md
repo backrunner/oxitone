@@ -61,4 +61,5 @@
 
 - Rust 与 npm 入口的无参数调用及 `-h` / `--help` 显示分组帮助与首个导出示例，成功退出。
 - `oxitone init [directory]` 委托 TS CLI，默认当前目录。仅创建新目录或使用空目录（允许已有 .git），拒绝目标符号链接和覆盖，保留已有文件和恢复日志。生成 `oxitone.json`、`src/song.ts`、`package.json`、`tsconfig.json` 与 `.gitignore`。不联网安装。CLI 内置 SDK 可直接打开工程或渲染，安装包后可用本地脚本和类型。
+- 独立工程另生成 `pnpm-workspace.yaml`，显式禁用 esbuild 安装脚本，使用随平台包安装的二进制。上级目录已有 pnpm 工作区时沿用其策略，不生成嵌套工作区，也不写入父级文件。
 - `render` / `export-midi` 接受显式 .ts、.mts、.tsx、.js、.mjs 入口。只运行可信源码。Rust 将这些输入委托给 TS CLI，沿用 Preview 独立进程、SDK 兼容性检查与插件注册，使用 Rust 离线导出，用户日志与 stdout 的 JSON 结果分离。目录和 JSON 继续走原来的便携工程或快照加载路径，不隐式执行目录内的脚本。

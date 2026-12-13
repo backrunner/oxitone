@@ -21,7 +21,10 @@ oxitone daw .
 ```
 
 Edit `src/song.ts` to change the melody. Only run source entries you trust.
-Run `pnpm install` for editor types and a project-local CLI.
+Run `npm install` for editor types and a project-local CLI.
+If pnpm 12 reports `ERR_PNPM_IGNORED_BUILDS` for esbuild in a standalone 0.1.1
+project, run `pnpm approve-builds '!esbuild'` and repeat `pnpm install`.
+This keeps the install script disabled and uses the macOS binary package.
 
 ## Prerequisites for a source build
 
