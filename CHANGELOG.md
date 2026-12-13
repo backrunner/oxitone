@@ -6,6 +6,32 @@ conventional commits (`type(scope): description`).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-14
+
+### Added
+
+- Run `oxitone init my-song` to create an editable TypeScript project in a
+  new or empty directory. Render a trusted source entry to WAV or MIDI with
+  the CLI's bundled SDK, even before installing local dependencies.
+- The native macOS CLI imports FL Studio projects and ZIP archives, checks
+  installed components with `doctor` and supports channel-aware upgrades.
+  The GitHub release includes Apple Silicon and Intel archives and a VS Code extension.
+
+### Changed
+
+- Grouped CLI help by task and added an example for the first export.
+- Updated the Preview editor and audio decoder. New AAC imports use Symphonia
+  0.6's ADTS reader. Existing source records retain their decoder metadata.
+
+### Fixed
+
+- Project checks ignore global SDK caches while still resolving workspace dependencies.
+- Preview retains its executable permissions when installed from npm.
+- Opening an unsupported live VST3 editor returns a capability error before
+  launching AppKit and leaves the processing session available.
+
+## [0.1.0] - 2026-12-10
+
 ### Added
 
 - **Unified Plugin ABI 1.0 & OXP 1.0 (Oxitone Plugin) standard**:

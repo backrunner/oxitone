@@ -23,8 +23,15 @@ in Wasm runtimes and browsers through `@oxitone/web`.
 
 ## Start a song
 
-With the CLI from this checkout (`pnpm install:cli`) or version 0.1.1 or later,
-create a song in a new or empty directory. The first render uses the CLI's
+On macOS with Node.js 24 or later, install the CLI from npm. You can also
+use `brew install backrunner/tap/oxitone` or build from this checkout with
+`pnpm install:cli`.
+
+```sh
+npm install -g @oxitone/cli
+```
+
+Create a song in a new or empty directory. The first render uses the CLI's
 bundled SDK and needs no additional downloads.
 
 ```sh
@@ -37,8 +44,7 @@ oxitone daw .
 ```
 
 Edit `src/song.ts` to change the melody. Only run source entries you trust.
-For editor types and project-local scripts, run `pnpm install` once the
-matching SDK and CLI versions are available on npm.
+For editor types and project-local scripts, run `pnpm install` in the new project.
 
 ## Run from a checkout
 
