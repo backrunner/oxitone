@@ -14,20 +14,23 @@ pure authoring and the native permission error with Deno FFI disabled. Each runn
 records repeated DAW edits, saves and project reopens in a separate
 `target/ci/source-daw-<runtime>.json` benchmark report for each runtime.
 
-Each fresh checkout installs the repository's pinned pnpm version and frozen
-lockfile. The pnpm store and Cargo registry/target are cached between runs;
-cheap gates (rustfmt, prettier, repo-wide `eslint .` covering packages,
-examples and tooling scripts) run before the builds so common failures stop
-the job within a minute. It then builds the native addon, SDK, GPUI viewer bundle and TypeScript examples, checks
-generated schema drift and types (`tsc --noEmit` resolves workspace packages
-through built `dist` output, so it stays after the build), and runs all Rust/TS tests, the portable offline
-examples (including the dynamic drum/effect chain) and focused Slicer, insert,
-dynamic-effect, drum DSP and preview-telemetry benchmarks. Preview tests use a real
-Unix socket and simulated sink to check watch, transport, rejection and recovery.
-No native build output is reused from
-the developer checkout. Failures stop the job; the 120-minute bound covers a
-cold cache plus the Intel leg. The existing opt-in GPUI layout
-benchmark is ignored by the normal Rust test run; functional tests are not skipped.
+Each architecture runs two independent jobs with separate Cargo caches and
+120-minute timeouts.
+
+- The SDK job installs the pinned pnpm version and frozen lockfile. It runs
+  rustfmt, Prettier and ESLint before restoring the Cargo cache. It builds the
+  addon, SDK, Wasm engine, GPUI viewer and examples before checking schemas
+  and types. It runs the VST3 integration scripts, TypeScript tests, browser
+  checks and offline examples. Node reuses compiled JavaScript within the test
+  step. Preview tests use a real Unix socket and simulated sink.
+- The native job runs the locked Rust workspace and VST3 host/stream suites,
+  then benchmarks Slicer, insert automation, dynamic effects, drums and preview
+  telemetry. Criterion runs on a separate runner from the SDK tests. Its
+  reports are in the `native-<arch>` artifact. The opt-in GPUI layout benchmark
+  remains ignored by the normal Rust test run.
+
+Development and benchmark builds omit debug symbols in this workflow. Debug
+assertions, test timeouts, benchmark sampling and release packaging are unchanged.
 
 Tests never open system audio outputs. Native facade transport/latency tests use
 `audioBackend: 'simulated'`, exercising the Rust worker, ring and PCM callback without
