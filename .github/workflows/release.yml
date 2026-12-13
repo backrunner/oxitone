@@ -165,6 +165,8 @@ jobs:
       HAS_NOTARY_KEY: ${{ (secrets.APPLE_API_KEY_BASE64 != '' || secrets.APP_STORE_CONNECT_API_KEY_P8_BASE64 != '') && (secrets.APPLE_API_KEY_ID != '' || secrets.APP_STORE_CONNECT_API_KEY_ID != '') && (secrets.APPLE_API_ISSUER != '' || secrets.APP_STORE_CONNECT_API_ISSUER_ID != '') }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:

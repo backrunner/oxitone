@@ -27,8 +27,10 @@ binaries remains tracked work.
 
 Install Node.js 24+, Rust with `rustfmt`, Xcode Command Line Tools and the pnpm
 version specified by `packageManager` in [package.json](package.json).
+Cargo resolves the ACE Music path dependencies even for builds that skip the generator.
 
 ```sh
+git submodule update --init --recursive
 pnpm install --frozen-lockfile
 pnpm build
 pnpm example

@@ -9,7 +9,9 @@ project format and plugin ABI should be discussed in an issue before implementat
 - Node.js 24+ and the pnpm version declared in `package.json`
 - Rust stable with `rustfmt` and Xcode Command Line Tools
 
-Install dependencies with `pnpm install --frozen-lockfile`. Keep TypeScript authoring code in `packages/*/src` and
+Run `git submodule update --init --recursive` before invoking Cargo so it can resolve
+the pinned ACE Music crates. Install dependencies with `pnpm install --frozen-lockfile`.
+Keep TypeScript authoring code in `packages/*/src` and
 native implementation in `crates/*`; generated bindings in `packages/native-generated` are never edited by hand.
 Realtime callbacks must remain allocation-free, lock-free, non-blocking and free of JavaScript/N-API calls.
 

@@ -73,6 +73,9 @@ oxitone/
     vst3-host/            # oxitone-vst3-host: isolated macOS helper + optional bounded native stream
     bench/                # oxitone-bench: criterion + callback harness
     example-drums/        # oxitone-example-drums: safe oxitone-plugin drum-machine cdylib example
+    acemusic-mlx/         # oxitone-acemusic-mlx: offline generation and Metal stem separation daemon
+  vendor/acemusic-mlx/    # pinned Git submodule providing acemusic-mlx and acemusic-daemon
+  plugins/ace-music-v1/   # DAW generator manifest, installer and MCP stdio bridge
   apps/
     preview/              # oxitone-preview: GPUI read-only viewer; links engine crates directly
   schemas/                # JSON schema / protocol fixtures
