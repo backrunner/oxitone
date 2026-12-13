@@ -6,22 +6,11 @@ use gpui::*;
 
 pub struct PaintLayer {
     child: AnyElement,
-    outset: Pixels,
 }
 
-/// `outset` widens the ordering bounds to cover shadows painted outside the element.
-pub fn layer(child: impl IntoElement, outset: Pixels) -> PaintLayer {
+pub fn layer(child: impl IntoElement) -> PaintLayer {
     PaintLayer {
         child: child.into_any_element(),
-        outset,
-    }
-}
-
-impl IntoElement for PaintLayer {
-    type Element = Self;
-
-    fn into_element(self) -> Self {
-        self
     }
 }
 
@@ -64,13 +53,13 @@ impl Element for PaintLayer {
         &mut self,
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
-        bounds: Bounds<Pixels>,
+        _: Bounds<Pixels>,
         _: &mut (),
         _: &mut (),
         window: &mut Window,
         cx: &mut App,
     ) {
         let child = &mut self.child;
-        window.paint_layer(bounds.dilate(self.outset), |window| child.paint(window, cx));
+        window.paint_layer(|window| child.paint(window, cx));
     }
 }

@@ -65,7 +65,7 @@ impl Preview {
         if self.document.show_code {
             self.flush_code(cx);
             self.document.show_code = false;
-            self.workspace_focus.focus(window);
+            self.workspace_focus.focus(window, cx);
         } else {
             self.document.show_code = true;
             match &self.code.input {

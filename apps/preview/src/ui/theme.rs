@@ -142,7 +142,7 @@ impl Theme {
     /// Diagonal hatch drawn over `out_of_range` so the boundary reads without color.
     pub fn hatch(self) -> gpui::Background {
         gpui::pattern_slash(
-            crate::app::preview::alpha(self.text, if self.dark { 0.06 } else { 0.08 }).into(),
+            crate::app::preview::alpha(self.text, if self.dark { 0.06 } else { 0.08 }),
             1.,
             6.,
         )

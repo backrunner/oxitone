@@ -23,7 +23,7 @@ impl Smoke {
                 );
                 s.workspace.mode = EditorMode::Piano;
                 s.workspace.dock_open = true;
-                s.piano_focus.focus(window);
+                s.piano_focus.focus(window, cx);
                 self.count = s.pattern_site().unwrap().outputs.len();
                 cx.notify();
             }),
@@ -63,7 +63,7 @@ impl Smoke {
                 view.update(cx, |s, cx| {
                     s.workspace.dock_open = false;
                     s.workspace.mode = EditorMode::Split;
-                    s.workspace_focus.focus(window);
+                    s.workspace_focus.focus(window, cx);
                     cx.notify();
                 });
                 eprintln!("Piano clipboard smoke passed: focused Copy/Cut/Paste, acknowledged selection, Undo and Save");
@@ -76,5 +76,8 @@ impl Smoke {
     }
 }
 fn press(key: &str, window: &mut Window, cx: &mut App) {
-    window.dispatch_keystroke(Keystroke::parse(key).unwrap(), cx);
+    window.dispatch_keystroke(
+        Keystroke::parse_with_os(key, gpui::OperatingSystem::Mac).unwrap(),
+        cx,
+    );
 }

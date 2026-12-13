@@ -56,7 +56,7 @@ pub fn menu(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                 }
             }))
             .on_click(cx.listener(move |this, _, window, cx| {
-                this.open_view(view, window);
+                this.open_view(view, window, cx);
                 cx.stop_propagation();
                 cx.notify();
             })),
@@ -79,7 +79,7 @@ pub fn menu(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
             )
             .child(
                 anchored()
-                    .anchor(Corner::TopRight)
+                    .anchor(Anchor::TopRight)
                     .position(point(button.right(), button.bottom() + px(6.)))
                     .snap_to_window_with_margin(px(8.))
                     .child(menu),
@@ -109,7 +109,7 @@ impl Preview {
                 "home" => self.view_menu.selected = Some(0),
                 "end" => self.view_menu.selected = Some(count - 1),
                 "enter" | "space" if !event.is_held => {
-                    self.open_view(options[selected.min(count - 1)], window)
+                    self.open_view(options[selected.min(count - 1)], window, cx)
                 }
                 "f5" | "f7" | "f9" => {
                     self.view_menu.selected = None;

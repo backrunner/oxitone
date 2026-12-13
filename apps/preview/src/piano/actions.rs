@@ -6,7 +6,7 @@ use crate::{
 use gpui::*;
 
 impl Preview {
-    pub fn scroll_piano(&mut self, event: &ScrollWheelEvent) {
+    pub fn scroll_piano(&mut self, event: &ScrollEvent) {
         let Some(l) = self.piano_layout() else { return };
         let delta = event.delta.pixel_delta(px(20.));
         if self.document.gesture.is_some()

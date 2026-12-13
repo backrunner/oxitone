@@ -83,7 +83,7 @@ impl Preview {
             };
             tree.scroll.set_offset(point(
                 px(0.),
-                (tree.scroll.offset().y + dy).clamp(-tree.scroll.max_offset().height, px(0.)),
+                (tree.scroll.offset().y + dy).clamp(-tree.scroll.max_offset().y, px(0.)),
             ));
         }
         true

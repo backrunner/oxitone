@@ -31,7 +31,7 @@ pub fn view(
             |_, _, _| {},
             // One layer: quads keep paint order and the heads (paths) still draw above them.
             move |bounds, _, window, _| {
-                window.paint_layer(bounds, |window| {
+                window.paint_layer(|window| {
                     let at = |x: f32, y: f32| bounds.origin + point(px(x), px(y));
                     for band in &paint_grid.bands {
                         window.paint_quad(fill(
@@ -130,7 +130,7 @@ pub fn view(
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, event, window, cx| {
-                        this.workspace_focus.focus(window);
+                        this.workspace_focus.focus(window, cx);
                         this.timeline_click(beat, event);
                         cx.stop_propagation();
                         cx.notify();

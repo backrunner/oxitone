@@ -1,7 +1,5 @@
 //! Format dispatch, content-hash verification, and channel-layout handling.
 
-#[cfg(feature = "decode-aac")]
-mod adts;
 mod aiff;
 #[cfg(any(
     feature = "decode-flac",
@@ -36,12 +34,7 @@ pub(crate) fn unsupported(message: impl Into<String>) -> OxitoneError {
 
 /// Lowercase hex SHA-256 of `bytes`.
 pub fn sha256_hex(bytes: &[u8]) -> String {
-    let digest = Sha256::digest(bytes);
-    let mut out = String::with_capacity(64);
-    for b in digest {
-        out.push_str(&format!("{b:02x}"));
-    }
-    out
+    oxitone_core::digest::sha256_text(Sha256::digest(bytes))
 }
 
 /// Decode `bytes` as `format` into non-interleaved `f32`. No hash check; use

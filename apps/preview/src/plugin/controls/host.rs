@@ -84,7 +84,7 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
                 if !enabled {
                     return;
                 }
-                this.focus(window);
+                this.focus(window, cx);
                 let _ = this.owner.update(cx, |owner, cx| {
                     owner.set_plugin_parameter(
                         &target,
@@ -101,7 +101,7 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
                     if !can_auto_bypass {
                         return;
                     }
-                    this.focus(window);
+                    this.focus(window, cx);
                     let _ = this.owner.update(cx, |owner, cx| {
                         owner.automate_plugin_parameter(&target_auto_bypass, &bypass_auto);
                         cx.notify();
@@ -160,7 +160,7 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
                         if !can_auto_mix {
                             return;
                         }
-                        this.focus(window);
+                        this.focus(window, cx);
                         let _ = this.owner.update(cx, |owner, cx| {
                             owner.automate_plugin_parameter(&target_auto_mix, &mix_auto);
                             cx.notify();
@@ -174,7 +174,7 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
                         if !enabled {
                             return;
                         }
-                        this.focus(window);
+                        this.focus(window, cx);
                         let _ = this.owner.update(cx, |owner, cx| {
                             if event.click_count == 2 {
                                 owner.set_plugin_parameter(&mix_target, &mix_identity, &mix, 1.);

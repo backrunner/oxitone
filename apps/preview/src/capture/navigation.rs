@@ -7,7 +7,7 @@ use gpui::*;
 
 pub fn step(frame: usize, view: &Entity<Preview>, window: &mut Window, cx: &mut App) {
     match frame {
-        3 => view.read(cx).piano_focus.focus(window),
+        3 => view.read(cx).piano_focus.clone().focus(window, cx),
         4 => {
             // Short patterns use a capped default beat width and may still fit after one step.
             for _ in 0..12 {
@@ -24,7 +24,7 @@ pub fn step(frame: usize, view: &Entity<Preview>, window: &mut Window, cx: &mut 
         5 => {
             assert!(view.read(cx).piano.zoom > 1., "piano keyboard focus/zoom");
             view.update(cx, |state, cx| {
-                state.scroll_piano(&ScrollWheelEvent {
+                state.scroll_piano(&ScrollEvent {
                     delta: ScrollDelta::Pixels(point(px(-40.), px(0.))),
                     ..Default::default()
                 });
@@ -77,7 +77,7 @@ pub fn step(frame: usize, view: &Entity<Preview>, window: &mut Window, cx: &mut 
                 view.read(cx).workspace.mode,
                 crate::workspace::layout::EditorMode::Mixer
             );
-            view.read(cx).mixer_focus.focus(window);
+            view.read(cx).mixer_focus.clone().focus(window, cx);
         }
         8 => {
             window.dispatch_keystroke(Keystroke::parse("end").unwrap(), cx);
@@ -87,7 +87,7 @@ pub fn step(frame: usize, view: &Entity<Preview>, window: &mut Window, cx: &mut 
             let strips = crate::mixer::model::strips(state.project.as_ref().unwrap());
             let last = strips.iter().rev().find(|s| s.id != "mix_master").unwrap();
             assert_eq!(state.selected_scope, last.id, "mixer keyboard selection");
-            if state.workspace.mixer.max_offset().width > px(0.) {
+            if state.workspace.mixer.max_offset().x > px(0.) {
                 assert!(
                     state.workspace.mixer.offset().x < px(0.),
                     "selected strip is revealed"
@@ -97,7 +97,7 @@ pub fn step(frame: usize, view: &Entity<Preview>, window: &mut Window, cx: &mut 
         }
         10 => {
             let state = view.read(cx);
-            if state.workspace.mixer.max_offset().height > px(0.) {
+            if state.workspace.mixer.max_offset().y > px(0.) {
                 assert!(
                     state.workspace.mixer.offset().y < px(0.),
                     "mixer vertical scrolling"

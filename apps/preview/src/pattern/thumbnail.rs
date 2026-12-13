@@ -48,7 +48,7 @@ pub fn view(project: Arc<ViewProject>, clip: Clip, tint: u32) -> impl IntoElemen
             // One layer gives every bar the same draw order, so GPUI skips its per-quad
             // overlap search; same-color bars look identical in any order.
             window.with_content_mask(Some(ContentMask { bounds }), |window| {
-                window.paint_layer(bounds, |window| {
+                window.paint_layer(|window| {
                     // Where the Pattern loops, under the notes (quads keep paint order).
                     loop_marks(preview.length, &place, |x| {
                         let at = bounds.origin + point(px(x), px(0.));

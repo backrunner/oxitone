@@ -86,7 +86,7 @@ fn sample_ref_for(
     SampleRef {
         id: id.into(),
         asset_uri: uri.into(),
-        sha256: format!("{:x}", Sha256::digest(bytes)),
+        sha256: oxitone_core::digest::sha256_text(Sha256::digest(bytes)),
         format,
         sample_rate,
         channels,

@@ -59,7 +59,7 @@ impl Preview {
                 .unwrap_or(true)
         });
         let workspace_focus = cx.focus_handle();
-        workspace_focus.focus(window);
+        workspace_focus.focus(window, cx);
         crate::capture::runner::schedule(window, cx);
         crate::document::code::theme::apply(Theme::from_appearance(window.appearance()), cx);
         cx.observe_window_appearance(window, |this, window, cx| {

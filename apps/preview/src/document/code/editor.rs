@@ -8,13 +8,13 @@ use crate::{
     document::wire::DocumentOperation,
 };
 use gpui::*;
-use gpui_component::input::{InputEvent, InputState};
+use gpui_component::input::{EditorState, InputEvent};
 use std::{collections::HashMap, time::Duration};
 
 const DEBOUNCE: Duration = Duration::from_millis(350);
 
 pub struct CodeEditor {
-    pub input: Option<Entity<InputState>>,
+    pub input: Option<Entity<EditorState>>,
     pub file: Option<String>,
     pub files: HashMap<String, FileSync>,
     /// Remote text that conflicts with unsynced editor text, awaiting a choice.
@@ -174,8 +174,8 @@ impl Preview {
         cx: &mut Context<Self>,
     ) {
         let input = cx.new(|cx| {
-            InputState::new(window, cx)
-                .code_editor(LANGUAGE)
+            EditorState::new(window, cx)
+                .language(LANGUAGE)
                 .line_number(true)
                 .default_value(text.to_owned())
         });

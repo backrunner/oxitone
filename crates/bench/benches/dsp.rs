@@ -8,7 +8,8 @@
 
 mod common;
 
-use criterion::{black_box, criterion_group, criterion_main, BatchSize, Criterion, Throughput};
+use criterion::{criterion_group, criterion_main, BatchSize, Criterion, Throughput};
+use std::hint::black_box;
 
 use oxitone_dsp::biquad::{design, Biquad, BiquadF64, BiquadKind};
 use oxitone_dsp::envelope::Adsr;

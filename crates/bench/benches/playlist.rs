@@ -1,8 +1,9 @@
 //! Playlist automation spans at the supported per-lane placement budget.
 mod common;
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use criterion::{criterion_group, criterion_main, Criterion};
 use oxitone_core::wire::*;
 use oxitone_render::{builtin_registry, RenderGraph, RenderGraphOptions, SampleStore};
+use std::hint::black_box;
 
 fn bench(c: &mut Criterion) {
     let registry = builtin_registry().unwrap();

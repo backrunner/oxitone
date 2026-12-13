@@ -1,6 +1,7 @@
 //! Native C ABI 1.0 entry, four active voices and same-frame parameter/note handling.
-use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion};
+use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion};
 use oxitone_plugin::abi::*;
+use std::hint::black_box;
 
 fn bench(c: &mut Criterion) {
     let entry = unsafe { &*oxitone_example_drums::oxitone_plugin_entry_v1() };

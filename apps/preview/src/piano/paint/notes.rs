@@ -94,14 +94,8 @@ pub fn paint_notes(
         let active = sounding[usize::from(note.pitch)]
             && phase.is_some_and(|beat| beat >= note.start && beat < note.start + note.duration);
         // One layer per note keeps its body, marks and label in order; later notes still
-        // draw above it. The outset covers the sounding glow.
-        let area = Bounds::new(
-            p.origin + point(px(x), px(y)),
-            size(px(width), px(l.key_height)),
-        );
-        p.layer(area.dilate(px(2.)), |p| {
-            paint_note(p, l, s, item, x, y, width, active)
-        });
+        // draw above it.
+        p.layer(|p| paint_note(p, l, s, item, x, y, width, active));
     }
 }
 

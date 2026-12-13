@@ -1,7 +1,8 @@
 mod common;
 use common::*;
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use criterion::{criterion_group, criterion_main, Criterion};
 use oxitone_render::{builtin_registry, RenderGraph, RenderGraphOptions, SampleStore};
+use std::hint::black_box;
 
 fn preview(c: &mut Criterion) {
     let mut s = base_snapshot();

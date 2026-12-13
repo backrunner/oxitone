@@ -127,7 +127,7 @@ impl Smoke {
                             px(layout.x(note.start + note.duration * 0.5)),
                             px(layout.y(note.pitch) + layout.key_height * 0.5),
                         );
-                    state.piano_focus.focus(window);
+                    state.piano_focus.focus(window, cx);
                     assert!(state.press_note(&MouseDownEvent {
                         position: at,
                         ..Default::default()
@@ -258,7 +258,7 @@ impl Smoke {
                     state.document.browser_open = patterns;
                     state.document.show_code = !manager && !automation && !patterns;
                     state.document.manager.open = manager;
-                    state.workspace_focus.focus(window);
+                    state.workspace_focus.focus(window, cx);
                     cx.notify();
                 });
                 eprintln!("DAW smoke passed: GPUI drag, isolated placement, native projection, Save, Undo, Redo, materialization review, confirmation, Save");

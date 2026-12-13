@@ -36,14 +36,17 @@ impl Smoke {
                     s.document.show_code = false;
                     s.show_shortcuts = true;
                     // Deliberately retain child focus: a modal must capture before piano handlers.
-                    s.piano_focus.focus(window);
+                    s.piano_focus.focus(window, cx);
                     cx.notify();
                 });
             }
             1 => {
                 let before = view.read(cx).workspace.mode;
                 for key in ["cmd-z", "delete", "space", "f9", "cmd-w"] {
-                    window.dispatch_keystroke(Keystroke::parse(key).unwrap(), cx);
+                    window.dispatch_keystroke(
+                        Keystroke::parse_with_os(key, gpui::OperatingSystem::Mac).unwrap(),
+                        cx,
+                    );
                 }
                 let s = view.read(cx);
                 assert!(s.show_shortcuts && s.document.pending.is_none());

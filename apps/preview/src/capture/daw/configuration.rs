@@ -59,7 +59,7 @@ impl Smoke {
                     );
                     state.document.automation.open = false;
                     state.document.show_code = false;
-                    state.workspace_focus.focus(window);
+                    state.workspace_focus.focus(window, cx);
                     state.document_request(operation);
                     cx.notify();
                 });
@@ -118,7 +118,7 @@ impl Smoke {
                         select_all: false,
                         range: (f64::MIN, f64::MAX),
                     });
-                    state.workspace_focus.focus(window);
+                    state.workspace_focus.focus(window, cx);
                     cx.notify();
                 });
                 self.review_frame = frame;

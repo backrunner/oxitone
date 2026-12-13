@@ -81,7 +81,7 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
                             },
                         )
                         .on_click(cx.listener(move |this, _, window, cx| {
-                            this.focus(window);
+                            this.focus(window, cx);
                             let _ = this.owner.update(cx, |owner, cx| {
                                 owner.automate_plugin_parameter(&target_btn, &p_btn);
                                 cx.notify();
@@ -95,7 +95,7 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
                     if !can_automate {
                         return;
                     }
-                    this.focus(window);
+                    this.focus(window, cx);
                     let _ = this.owner.update(cx, |owner, cx| {
                         owner.automate_plugin_parameter(&target_auto, &p_auto);
                         cx.notify();

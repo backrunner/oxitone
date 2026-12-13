@@ -1,10 +1,11 @@
 //! Audible Slicer graph under a changing tempo, including restart cost.
 mod common;
 use common::*;
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use criterion::{criterion_group, criterion_main, Criterion};
 use oxitone_core::wire::{SampleFormat, SampleRef};
 use oxitone_render::{RenderGraph, RenderGraphOptions, SampleStore};
 use oxitone_samples::{ChannelLayoutAction, PreparedSample, SampleMetadata};
+use std::hint::black_box;
 use std::sync::Arc;
 
 fn slicer(c: &mut Criterion) {

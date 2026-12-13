@@ -40,8 +40,9 @@ impl Preview {
         mode: DragMode,
         event: &MouseDownEvent,
         window: &mut Window,
+        cx: &mut gpui::App,
     ) {
-        self.workspace_focus.focus(window);
+        self.workspace_focus.focus(window, cx);
         self.document.playlist.focused = true;
         let playlist = &mut self.document.playlist;
         if event.modifiers.platform || event.modifiers.control {
@@ -124,7 +125,7 @@ pub fn left_edge(this: &Preview, clip: Clip, cx: &Context<Preview>) -> impl Into
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, event, window, cx| {
-                this.begin_clip(&clip, DragMode::TrimStart, event, window);
+                this.begin_clip(&clip, DragMode::TrimStart, event, window, cx);
                 cx.stop_propagation();
                 cx.notify();
             }),
@@ -144,7 +145,7 @@ pub fn edge(this: &Preview, clip: Clip, cx: &Context<Preview>) -> impl IntoEleme
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, event, window, cx| {
-                this.begin_clip(&clip, DragMode::Resize, event, window);
+                this.begin_clip(&clip, DragMode::Resize, event, window, cx);
                 cx.stop_propagation();
                 cx.notify();
             }),

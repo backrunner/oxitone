@@ -1,5 +1,5 @@
 //! 39 mapped regions / 32 voices. Assets and lookup tables are prepared outside timing.
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use criterion::{criterion_group, criterion_main, Criterion};
 use oxitone_core::wire::{ResampleQuality, SampleFormat};
 use oxitone_graph::{
     CreateContext, HostContext, NoteEvent, NoteEventKind, Plugin, PluginResources,
@@ -7,6 +7,7 @@ use oxitone_graph::{
 };
 use oxitone_instruments::multisampler::MultisamplerPlugin;
 use oxitone_samples::{ChannelLayoutAction, PreparedSample, SampleMetadata};
+use std::hint::black_box;
 use std::{collections::BTreeMap, sync::Arc};
 
 fn benchmark(c: &mut Criterion) {

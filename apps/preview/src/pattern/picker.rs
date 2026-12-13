@@ -40,7 +40,7 @@ pub fn menu(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.select_pattern(&id);
                     this.pattern_picker.selected = None;
-                    this.workspace_focus.focus(window);
+                    this.workspace_focus.focus(window, cx);
                     cx.stop_propagation();
                     cx.notify();
                 })),

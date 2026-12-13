@@ -93,7 +93,7 @@ pub fn knob(
                 let Some(identity) = identity.as_ref().filter(|_| enabled) else {
                     return;
                 };
-                window.focus(&this.workspace_focus);
+                window.focus(&this.workspace_focus, cx);
                 if event.click_count == 2 {
                     this.set_plugin_parameter(&target, identity, &parameter, 1.);
                 } else {
@@ -123,7 +123,14 @@ impl Preview {
             _ => false,
         }
     }
-    pub fn mix_action(&mut self, owner: &str, index: usize, action: Action, window: &mut Window) {
+    pub fn mix_action(
+        &mut self,
+        owner: &str,
+        index: usize,
+        action: Action,
+        window: &mut Window,
+        cx: &mut gpui::App,
+    ) {
         let Some(strip) = self.project.as_ref().and_then(|p| {
             crate::mixer::model::strips(p)
                 .iter()
@@ -154,7 +161,7 @@ impl Preview {
                 self.document.automation.selected = lane;
                 self.document.automation.open = true;
                 self.document.windows.focus(WindowId::Automation);
-                window.focus(&self.workspace_focus);
+                window.focus(&self.workspace_focus, cx);
             }
             _ => {}
         }

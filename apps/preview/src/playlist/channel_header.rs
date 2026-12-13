@@ -64,7 +64,7 @@ pub fn view(
                 )
                 .tooltip(move |_, cx| crate::ui::controls::tip(theme, tip, cx))
                 .on_click(cx.listener(move |this, _, window, cx| {
-                    this.workspace_focus.focus(window);
+                    this.workspace_focus.focus(window, cx);
                     toggle(this, &id, control, !active);
                     cx.stop_propagation();
                     cx.notify();
@@ -111,7 +111,7 @@ pub fn view(
                 .bg(alpha(tint, if enabled { 1. } else { 0.22 }))
                 .tooltip(move |_, cx| crate::ui::controls::tip(theme, "Enable track", cx))
                 .on_click(cx.listener(move |this, _, window, cx| {
-                    this.workspace_focus.focus(window);
+                    this.workspace_focus.focus(window, cx);
                     toggle(this, &id, Control::Enabled, !enabled);
                     cx.stop_propagation();
                     cx.notify();
@@ -171,7 +171,7 @@ pub fn view(
                                         crate::ui::controls::tip(theme, "Remove track", cx)
                                     })
                                     .on_click(cx.listener(move |this, _, window, cx| {
-                                        this.workspace_focus.focus(window);
+                                        this.workspace_focus.focus(window, cx);
                                         remove_track(this, &remove_id);
                                         cx.stop_propagation();
                                         cx.notify();

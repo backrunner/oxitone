@@ -73,7 +73,7 @@ impl Preview {
                         )
                         .h(px(26.))
                         .on_click(cx.listener(|this, _, window, cx| {
-                            this.workspace_focus.focus(window);
+                            this.workspace_focus.focus(window, cx);
                             this.toggle_playback();
                             cx.notify();
                         })),
@@ -82,7 +82,7 @@ impl Preview {
                         t.icon_button("stop", Icon::Stop, "Stop · Shift Space")
                             .h(px(26.))
                             .on_click(cx.listener(|this, _, window, cx| {
-                                this.workspace_focus.focus(window);
+                                this.workspace_focus.focus(window, cx);
                                 this.stop_at_cue();
                                 cx.notify();
                             })),
@@ -92,7 +92,7 @@ impl Preview {
                             .h(px(26.))
                             .opacity(if self.project.is_some() { 1. } else { 0.4 })
                             .on_click(cx.listener(|this, _, window, cx| {
-                                this.workspace_focus.focus(window);
+                                this.workspace_focus.focus(window, cx);
                                 if this.project.is_some() {
                                     this.toggle_loop();
                                 }

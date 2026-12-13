@@ -1,11 +1,12 @@
 //! 8-voice × 64-partial additive synthesis at 48 kHz / stereo / 128 frames.
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use criterion::{criterion_group, criterion_main, Criterion};
 use oxitone_core::wire::ResampleQuality;
 use oxitone_graph::{
     CreateContext, HostContext, NoteEvent, NoteEventKind, Plugin, PluginResources, ProcessContext,
 };
 use oxitone_instruments::additive::AdditiveSynthPlugin;
 use std::collections::BTreeMap;
+use std::hint::black_box;
 
 fn benchmark(c: &mut Criterion) {
     let host = HostContext {

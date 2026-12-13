@@ -42,7 +42,7 @@ impl Smoke {
                 view.update(cx, |state, cx| {
                     state.document.show_code = false;
                     state.document.manager.open = false;
-                    state.piano_focus.focus(window);
+                    state.piano_focus.focus(window, cx);
                     cx.notify();
                 });
                 self.stage = 1;

@@ -112,6 +112,7 @@ pub fn view(this: &Preview, selected: &Strip, width: f32, cx: &mut Context<Previ
                             this.dock_editor(
                                 crate::workspace::windows::manager::WindowId::Mixer,
                                 window,
+                                cx,
                             );
                         } else {
                             this.float_editor(crate::workspace::layout::EditorMode::Mixer);
@@ -133,7 +134,7 @@ pub fn view(this: &Preview, selected: &Strip, width: f32, cx: &mut Context<Previ
                         "Maximize / restore · F9",
                     )
                     .on_click(cx.listener(|this, _, window, cx| {
-                        this.toggle_editor(crate::workspace::layout::EditorMode::Mixer, window);
+                        this.toggle_editor(crate::workspace::layout::EditorMode::Mixer, window, cx);
                         cx.notify();
                     })),
             )
@@ -142,7 +143,7 @@ pub fn view(this: &Preview, selected: &Strip, width: f32, cx: &mut Context<Previ
 
 fn nudge(scroll: &ScrollHandle, amount: f32) {
     scroll.set_offset(point(
-        (scroll.offset().x + px(amount)).clamp(-scroll.max_offset().width, px(0.)),
+        (scroll.offset().x + px(amount)).clamp(-scroll.max_offset().x, px(0.)),
         scroll.offset().y,
     ));
 }

@@ -25,7 +25,7 @@ impl Smoke {
             0 => view.update(cx, |s, cx| {
                 self.revision = s.document.view.as_ref().unwrap().revision;
                 s.document.show_code = false;
-                s.open_view(VIEWS[0], window);
+                s.open_view(VIEWS[0], window, cx);
                 cx.notify();
             }),
             1 | 6 | 9 | 12 | 17 | 21 | 23 | 26 | 29 | 32 => {
@@ -72,13 +72,16 @@ impl Smoke {
             }
             8 => {
                 // Capture must precede child handlers even if a child retains focus.
-                view.read(cx).piano_focus.focus(window);
+                let front = view.read(cx).document.windows.front();
+                assert_eq!(front, Some(WindowId::Generators));
+                view.read(cx).piano_focus.clone().focus(window, cx);
                 for key in ["delete", "cmd-z", "cmd-w"] {
                     press(key, window, cx);
+                    let state = view.read(cx);
+                    assert!(state.view_menu.selected.is_some());
+                    assert_eq!(state.document.windows.front(), front);
+                    assert!(state.document.pending.is_none());
                 }
-                assert!(view.read(cx).view_menu.selected.is_some());
-                assert!(VIEWS[6].active(view.read(cx)));
-                assert!(view.read(cx).document.pending.is_none());
                 press("home", window, cx);
                 press("up", window, cx);
                 assert_eq!(view.read(cx).view_menu.selected, Some(VIEWS.len() - 1));
@@ -92,8 +95,8 @@ impl Smoke {
                 press("escape", window, cx);
                 assert!(view.read(cx).view_menu.selected.is_none());
                 view.update(cx, |s, cx| {
-                    s.close_internal(WindowId::Piano, window);
-                    s.open_view(VIEWS[0], window);
+                    s.close_internal(WindowId::Piano, window, cx);
+                    s.open_view(VIEWS[0], window, cx);
                     cx.notify();
                 });
             }
@@ -146,7 +149,7 @@ impl Smoke {
                 assert!(s.view_menu.selected.is_some());
                 assert_eq!(s.document.view.as_ref().unwrap().revision, self.revision);
                 assert_eq!(cx.windows().len(), 1);
-                eprintln!("View menu smoke passed: nine native menu targets including Source, current-view selection, keyboard navigation, Escape/Tab/trigger dismissal, outside dismissal without editing or seeking, F5/F7/F9, unchanged source, one native window");
+                eprintln!("View menu smoke passed: {} native menu targets including Source, current-view selection, keyboard navigation, Escape/Tab/trigger dismissal, outside dismissal without editing or seeking, F5/F7/F9, unchanged source, one native window", VIEWS.len());
             }
             _ => unreachable!(),
         }
@@ -154,7 +157,10 @@ impl Smoke {
     }
 }
 fn press(key: &str, window: &mut Window, cx: &mut App) {
-    window.dispatch_keystroke(Keystroke::parse(key).unwrap(), cx);
+    window.dispatch_keystroke(
+        Keystroke::parse_with_os(key, gpui::OperatingSystem::Mac).unwrap(),
+        cx,
+    );
 }
 fn pointer(window: &Window, position: Point<Pixels>, up: bool, cx: &App) {
     crate::capture::pointer::dispatch(

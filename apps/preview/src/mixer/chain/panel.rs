@@ -84,7 +84,7 @@ fn add(this: &Preview, strip: &Strip, cx: &Context<Preview>) -> Stateful<Div> {
         )
         .child("Add effect")
         .on_click(cx.listener(move |this, _, window, cx| {
-            this.choose_plugin(slot.clone(), window);
+            this.choose_plugin(slot.clone(), window, cx);
             cx.notify();
         }))
 }

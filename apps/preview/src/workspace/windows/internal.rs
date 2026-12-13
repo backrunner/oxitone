@@ -108,7 +108,7 @@ pub fn overlay(this: &mut Preview, cx: &mut Context<Preview>) -> Div {
 }
 
 impl Preview {
-    pub fn close_internal(&mut self, id: WindowId, window: &mut Window) {
+    pub fn close_internal(&mut self, id: WindowId, window: &mut Window, cx: &mut gpui::App) {
         match id {
             WindowId::Patterns => self.document.patterns_open = false,
             WindowId::Browser => self.document.browser_open = false,
@@ -140,12 +140,12 @@ impl Preview {
         if let Some(front) = self.document.windows.front() {
             self.document.windows.focus(front);
             match front {
-                WindowId::Piano => self.piano_focus.focus(window),
-                WindowId::Mixer => self.mixer_focus.focus(window),
-                _ => self.workspace_focus.focus(window),
+                WindowId::Piano => self.piano_focus.focus(window, cx),
+                WindowId::Mixer => self.mixer_focus.focus(window, cx),
+                _ => self.workspace_focus.focus(window, cx),
             }
         } else {
-            self.workspace_focus.focus(window);
+            self.workspace_focus.focus(window, cx);
         }
     }
 
@@ -165,8 +165,8 @@ impl Preview {
         self.document.windows.focus(id);
     }
 
-    pub fn dock_editor(&mut self, id: WindowId, window: &mut Window) {
-        self.close_internal(id, window);
+    pub fn dock_editor(&mut self, id: WindowId, window: &mut Window, cx: &mut gpui::App) {
+        self.close_internal(id, window, cx);
         self.workspace.mode = EditorMode::Split;
         self.workspace.dock = if id == WindowId::Piano {
             DockMode::Piano

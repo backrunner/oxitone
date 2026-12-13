@@ -68,7 +68,7 @@ pub fn library_hash(path: &Path) -> Result<String, OxitoneError> {
         }
         hash.update(&bytes[..n]);
     }
-    Ok(format!("{:x}", hash.finalize()))
+    Ok(oxitone_core::digest::sha256_text(hash.finalize()))
 }
 
 #[cfg(not(target_family = "wasm"))]

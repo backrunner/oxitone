@@ -38,6 +38,7 @@ pub fn view(
                         this.dock_editor(
                             crate::workspace::windows::manager::WindowId::Piano,
                             window,
+                            cx,
                         );
                     } else {
                         this.float_editor(EditorMode::Piano);
@@ -56,7 +57,7 @@ pub fn view(
                 "Maximize / restore · F7",
             )
             .on_click(cx.listener(|this, _, window, cx| {
-                this.toggle_editor(EditorMode::Piano, window);
+                this.toggle_editor(EditorMode::Piano, window, cx);
                 cx.notify();
             })),
         );
@@ -82,7 +83,7 @@ pub fn view(
                 t.icon_tool(id, icon, tip, this.piano.tool == tool)
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.piano.tool = tool;
-                        this.piano_focus.focus(window);
+                        this.piano_focus.focus(window, cx);
                         cx.notify();
                     })),
             );
@@ -102,7 +103,7 @@ pub fn view(
                     )
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.piano.magnet = !this.piano.magnet;
-                        this.piano_focus.focus(window);
+                        this.piano_focus.focus(window, cx);
                         cx.notify();
                     })),
                 )
@@ -120,7 +121,7 @@ pub fn view(
                     .on_click(cx.listener(
                         |this, event: &ClickEvent, window, cx| {
                             this.piano.snap_menu = Some(event.position() + point(px(0.), px(16.)));
-                            this.piano_focus.focus(window);
+                            this.piano_focus.focus(window, cx);
                             cx.notify();
                         },
                     )),

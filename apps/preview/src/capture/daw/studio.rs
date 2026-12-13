@@ -35,7 +35,7 @@ impl Smoke {
                 );
                 s.workspace.dock_open = false;
                 s.document.show_code = false;
-                s.open_view(View::Patterns, window);
+                s.open_view(View::Patterns, window, cx);
                 cx.notify();
             }),
             1 => {
@@ -111,7 +111,7 @@ impl Smoke {
                     return;
                 }
                 view.update(cx, |s, cx| {
-                    s.open_view(View::Browser, window);
+                    s.open_view(View::Browser, window, cx);
                     cx.notify();
                 });
             }
@@ -139,7 +139,7 @@ impl Smoke {
                 assert_eq!(s.document.windows.front(), Some(WindowId::Browser));
                 view.update(cx, |s, cx| {
                     s.dock_browser();
-                    s.open_view(View::Patterns, window);
+                    s.open_view(View::Patterns, window, cx);
                     cx.notify();
                 });
             }
@@ -155,8 +155,12 @@ impl Smoke {
                     }
                     self.cursor = s.playback.cursor;
                 }
-                let b = view.read(cx).workflow_bounds.get();
-                self.at = point(b.right() - px(14.), b.center().y);
+                // The metronome is centered between the tempo display and Export.
+                let s = view.read(cx);
+                let tempo = s.document.tempo.bounds.get();
+                let export_left =
+                    s.workflow_bounds.get().right() - px(crate::ui::tokens::size::ICON_BUTTON);
+                self.at = point((tempo.right() + export_left) * 0.5, tempo.center().y);
                 pointer(window, self.at, false, cx);
             }
             21 => {
@@ -209,7 +213,7 @@ impl Smoke {
                     s.piano_pattern().unwrap().id,
                     s.active_pattern().unwrap().id
                 );
-                s.close_internal(WindowId::Piano, window);
+                s.close_internal(WindowId::Piano, window, cx);
                 cx.notify();
             }),
             30 => {
@@ -220,7 +224,7 @@ impl Smoke {
                 let Some(id @ WindowId::Plugin(_)) = s.document.windows.front() else {
                     panic!("rack instrument opens its native plugin panel");
                 };
-                s.close_internal(id, window);
+                s.close_internal(id, window, cx);
                 // Keep the short fixture's note onset in view for the live waveform capture.
                 s.loop_enabled = true;
                 s.loop_start = 0.;
@@ -275,7 +279,10 @@ impl Smoke {
     }
 }
 fn press(key: &str, window: &mut Window, cx: &mut App) {
-    window.dispatch_keystroke(Keystroke::parse(key).unwrap(), cx);
+    window.dispatch_keystroke(
+        Keystroke::parse_with_os(key, gpui::OperatingSystem::Mac).unwrap(),
+        cx,
+    );
 }
 fn pointer(window: &Window, position: Point<Pixels>, up: bool, cx: &App) {
     crate::capture::pointer::dispatch(

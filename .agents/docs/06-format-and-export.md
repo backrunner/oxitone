@@ -82,7 +82,7 @@ decoder 名称及声道转换。PCM 的采样率保持原值，SRC/trim 在 prep
 声道按 ITU-R BS.775 矩阵下混为 stereo，帧数表示解码结果（压缩格式启用 gapless 裁剪：Ogg
 按 granule position、MP3 按 Xing/LAME Info tag、MP4/M4A 按 `elst` 与 Apple `iTunSMPB` 原子裁去编码器 priming delay 与尾填充）。
 WAV/AIFF decoder 标识为 `oxitone-wav-v1`/`oxitone-aiff-v1`，压缩格式沿用
-`symphonia 0.5/<codec>`。文件系统路径支持 Unicode 和空格。
+`symphonia 0.6/<codec>`。文件系统路径支持 Unicode 和空格。
 
 指定 `importSample(path, { cacheDir, assetBaseDir? })` 时，Rust 控制线程把任意支持的
 源格式解码为 `wav-f32-v1`：原采样率、mono/stereo、little-endian float32，无增益归一化、

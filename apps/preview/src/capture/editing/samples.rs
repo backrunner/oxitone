@@ -31,7 +31,7 @@ impl Smoke {
                 s.workspace.arrangement.set_offset(point(px(0.), px(0.)));
                 self.samples = s.project.as_ref().unwrap().snapshot.samples.len();
                 self.clips = s.project.as_ref().unwrap().snapshot.pattern_clips.len();
-                s.workspace_focus.focus(window);
+                s.workspace_focus.focus(window, cx);
                 cx.notify();
             }),
             1 | 3 => {
@@ -144,7 +144,7 @@ impl Smoke {
                     );
                     s.plugin_windows.clear();
                     s.document.windows.visible.clear();
-                    s.workspace_focus.focus(window);
+                    s.workspace_focus.focus(window, cx);
                     s.document.playlist.focused = true;
                     s.document.playlist.brush_clip = Some(
                         crate::playlist::projection::placements(s.project.as_ref().unwrap())[0]
@@ -251,7 +251,10 @@ impl Smoke {
     }
 }
 fn press(key: &str, window: &mut Window, cx: &mut App) {
-    window.dispatch_keystroke(Keystroke::parse(key).unwrap(), cx);
+    window.dispatch_keystroke(
+        Keystroke::parse_with_os(key, gpui::OperatingSystem::Mac).unwrap(),
+        cx,
+    );
 }
 fn pointer(window: &Window, position: Point<Pixels>, kind: u8, cx: &App) {
     crate::capture::pointer::dispatch(

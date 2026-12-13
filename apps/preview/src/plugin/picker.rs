@@ -25,7 +25,7 @@ impl Slot {
     }
 }
 impl Preview {
-    pub fn choose_plugin(&mut self, slot: Slot, window: &mut Window) {
+    pub fn choose_plugin(&mut self, slot: Slot, window: &mut Window, cx: &mut gpui::App) {
         if !self.document_ready() {
             return;
         }
@@ -42,7 +42,7 @@ impl Preview {
         state.select_all = true;
         state.input_error = None;
         self.document.windows.focus(WindowId::Plugins);
-        self.workspace_focus.focus(window);
+        self.workspace_focus.focus(window, cx);
     }
     pub fn assign_selected_plugin(&mut self) {
         let state = &self.document.manager;

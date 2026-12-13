@@ -139,7 +139,7 @@ describe("file sample import through Rust", () => {
       const imported = importSample(compressed);
       expect(imported.format).toBe("m4a");
       expect(imported.sha256).toBe(createHash("sha256").update(readFileSync(compressed)).digest("hex"));
-      expect(imported.provenance.decoder).toMatch(/^symphonia 0\.5\/aac$/);
+      expect(imported.provenance.decoder).toBe("symphonia 0.6/aac");
       expect(imported.frames).toBeGreaterThanOrEqual(4800n);
       const project = new Project();
       project.addTrack().use(project.addChannel()).sample(project.addSample(imported)).at({ bar: 1 });

@@ -139,7 +139,7 @@ impl Preview {
             "enter" if count > 0 && !event.is_held => {
                 self.select_pattern(&options[index.min(count - 1)]);
                 self.pattern_picker.selected = None;
-                self.workspace_focus.focus(window);
+                self.workspace_focus.focus(window, cx);
             }
             _ => {}
         }
@@ -194,7 +194,7 @@ pub fn selector(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                 this.piano.snap_menu = None;
                 this.document.tempo.input = None;
                 crate::app::pointer_capture::cancel(this);
-                this.workspace_focus.focus(window);
+                this.workspace_focus.focus(window, cx);
                 cx.notify();
             })),
     );
@@ -207,7 +207,7 @@ pub fn selector(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                 .w(px(22.))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.step_pattern(direction);
-                    this.workspace_focus.focus(window);
+                    this.workspace_focus.focus(window, cx);
                     cx.notify();
                 })),
         );

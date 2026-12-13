@@ -134,7 +134,7 @@ impl Output {
             .collect::<Vec<_>>();
         let mut summary = json!({
             "formatVersion": 1, "projectId": source.id, "revision": source.revision.to_string(),
-            "snapshotSha256": format!("{hash:x}"), "sampleRate": t.rate, "blockSize": graph.block_size,
+            "snapshotSha256": oxitone_core::digest::sha256_text(hash), "sampleRate": t.rate, "blockSize": graph.block_size,
             "seed": source.seed, "startFrame": t.start.to_string(), "endFrame": t.end.to_string(),
             "contentEndFrame": content_end.to_string(), "graphLatencyFrames": graph.graph_latency_frames().to_string(),
             "selection": options.selection, "regions": regions,

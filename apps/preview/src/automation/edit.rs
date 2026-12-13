@@ -272,7 +272,7 @@ impl Preview {
             self.document.automation.pending = Some(gesture);
         }
     }
-    pub fn scroll_automation(&mut self, event: &ScrollWheelEvent) {
+    pub fn scroll_automation(&mut self, event: &ScrollEvent) {
         if self.document.automation.gesture.is_some() {
             return;
         }

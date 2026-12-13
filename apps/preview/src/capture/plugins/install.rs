@@ -16,7 +16,7 @@ pub fn prepare(view: &Entity<Preview>, window: &mut Window, cx: &mut App) {
         s.document.manager.searching = true;
         s.document.manager.package_input = "@fixture/missing@1.0.0".into();
         s.document.windows.focus(WindowId::Plugins);
-        s.workspace_focus.focus(window);
+        s.workspace_focus.focus(window, cx);
         cx.notify();
     });
 }

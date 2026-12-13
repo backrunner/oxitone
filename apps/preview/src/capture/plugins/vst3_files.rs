@@ -187,5 +187,8 @@ fn env(name: &str) -> String {
     std::env::var(name).unwrap()
 }
 fn key(window: &mut Window, text: &str, cx: &mut App) {
-    window.dispatch_keystroke(Keystroke::parse(text).unwrap(), cx);
+    window.dispatch_keystroke(
+        Keystroke::parse_with_os(text, gpui::OperatingSystem::Mac).unwrap(),
+        cx,
+    );
 }

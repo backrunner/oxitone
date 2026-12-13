@@ -154,7 +154,7 @@ impl Preview {
                 Action::Open => {
                     self.open_plugin(target, cx);
                 }
-                _ => self.choose_plugin(slot, window),
+                _ => self.choose_plugin(slot, window, cx),
             }
             return;
         };
@@ -164,14 +164,14 @@ impl Preview {
             strip.effects[index].bypass,
         );
         if menu.mix {
-            self.mix_action(&menu.owner, index, action, window);
+            self.mix_action(&menu.owner, index, action, window, cx);
             return;
         }
         match action {
             Action::Open => {
                 self.open_plugin(target, cx);
             }
-            Action::Replace => self.choose_plugin(slot, window),
+            Action::Replace => self.choose_plugin(slot, window, cx),
             Action::Bypass => self.set_insert_bypass(&target, !bypass),
             Action::Remove => self.remove_plugin_slot(&slot),
             Action::Earlier | Action::Later => {

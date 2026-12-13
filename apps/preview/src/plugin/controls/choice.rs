@@ -72,7 +72,7 @@ pub fn view(
             t.muted,
         ))
         .on_click(cx.listener(move |this, _, window, cx| {
-            this.focus(window);
+            this.focus(window, cx);
             this.choice_open = if open { None } else { Some(id.clone()) };
             cx.notify();
         }))
@@ -82,7 +82,7 @@ pub fn view(
                 if !automatable {
                     return;
                 }
-                this.focus(window);
+                this.focus(window, cx);
                 this.choice_open = None;
                 let _ = this.owner.update(cx, |owner, cx| {
                     owner.automate_plugin_parameter(&target_auto, &p_auto);
@@ -153,7 +153,7 @@ pub fn view(
                     if !enabled {
                         return;
                     }
-                    this.focus(window);
+                    this.focus(window, cx);
                     this.choice_open = None;
                     let _ = this.owner.update(cx, |owner, cx| {
                         owner.set_plugin_parameter(&target, &identity, &p, value);

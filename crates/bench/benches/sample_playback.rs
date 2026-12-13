@@ -1,5 +1,5 @@
 //! First block after clip reset: varispeed initialization and WSOLA buffer reuse.
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use criterion::{criterion_group, criterion_main, Criterion};
 use oxitone_core::{
     wire::{SampleFormat, TempoSync},
     Beat,
@@ -7,6 +7,7 @@ use oxitone_core::{
 use oxitone_graph::compile::SampleClipPlan;
 use oxitone_render::player::SampleClipPlayer;
 use oxitone_samples::{ChannelLayoutAction, PreparedSample, SampleMetadata};
+use std::hint::black_box;
 use std::sync::Arc;
 
 fn playback(c: &mut Criterion) {

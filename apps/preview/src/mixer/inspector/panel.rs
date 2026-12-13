@@ -62,7 +62,7 @@ pub fn view(
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(|this, _, window, cx| {
-                this.inspector_focus.focus(window);
+                this.inspector_focus.focus(window, cx);
                 cx.stop_propagation();
             }),
         )

@@ -1,8 +1,9 @@
 //! C ABI adapter cost, including event conversion and finite-output checks.
-use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
+use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
 use oxitone_core::wire::{AllowPlugins, RegisterPluginOptions};
 use oxitone_graph::{HostContext, ParameterEvent, Plugin, ProcessContext};
 use oxitone_render::plugins::load_plugin;
+use std::hint::black_box;
 use std::{path::PathBuf, process::Command};
 
 fn bench_plugin(c: &mut Criterion) {

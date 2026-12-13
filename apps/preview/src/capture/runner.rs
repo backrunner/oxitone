@@ -81,7 +81,7 @@ pub fn schedule(window: &Window, cx: &mut Context<Preview>) {
         } else {
             150
         } {
-            Timer::after(std::time::Duration::from_millis(100)).await;
+            cx.background_executor().timer(std::time::Duration::from_millis(100)).await;
             let Ok(current) = this.update(cx, |this, _| {
                 this.project.as_ref().map(|p| p.snapshot.revision)
             }) else {

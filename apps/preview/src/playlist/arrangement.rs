@@ -89,7 +89,7 @@ pub fn view(
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(|this, event, window, cx| {
-                                this.workspace_focus.focus(window);
+                                this.workspace_focus.focus(window, cx);
                                 this.press_playlist(event);
                                 cx.notify();
                             }),
@@ -137,7 +137,7 @@ pub fn view(
                                 .on_mouse_down(
                                     MouseButton::Left,
                                     cx.listener(|this, event, window, cx| {
-                                        this.workspace_focus.focus(window);
+                                        this.workspace_focus.focus(window, cx);
                                         this.start_playlist_tool(event);
                                         cx.notify();
                                     }),
@@ -145,41 +145,37 @@ pub fn view(
                                 .on_mouse_down(
                                     MouseButton::Right,
                                     cx.listener(|this, event, window, cx| {
-                                        this.workspace_focus.focus(window);
+                                        this.workspace_focus.focus(window, cx);
                                         this.start_playlist_tool(event);
                                         cx.notify();
                                     }),
                                 )
-                                .on_scroll_wheel(cx.listener(
-                                    |this, event: &ScrollWheelEvent, _, cx| {
-                                        let scroll = &this.workspace.arrangement;
-                                        let delta = event.delta.pixel_delta(px(24.));
-                                        if event.modifiers.platform || event.modifiers.control {
-                                            let old = this.zoom;
-                                            this.zoom = (old * (f32::from(delta.y) / 150.).exp())
-                                                .clamp(0.01, 120.);
-                                            scroll.set_offset(point(
-                                                scroll.offset().x * (this.zoom / old),
-                                                scroll.offset().y,
-                                            ));
+                                .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
+                                    let scroll = &this.workspace.arrangement;
+                                    let delta = event.delta.pixel_delta(px(24.));
+                                    if event.modifiers.platform || event.modifiers.control {
+                                        let old = this.zoom;
+                                        this.zoom = (old * (f32::from(delta.y) / 150.).exp())
+                                            .clamp(0.01, 120.);
+                                        scroll.set_offset(point(
+                                            scroll.offset().x * (this.zoom / old),
+                                            scroll.offset().y,
+                                        ));
+                                    } else {
+                                        let delta = if event.modifiers.shift {
+                                            point(delta.x + delta.y, px(0.))
                                         } else {
-                                            let delta = if event.modifiers.shift {
-                                                point(delta.x + delta.y, px(0.))
-                                            } else {
-                                                delta
-                                            };
-                                            let max = scroll.max_offset();
-                                            scroll.set_offset(point(
-                                                (scroll.offset().x + delta.x)
-                                                    .clamp(-max.width, px(0.)),
-                                                (scroll.offset().y + delta.y)
-                                                    .clamp(-max.height, px(0.)),
-                                            ));
-                                        }
-                                        cx.stop_propagation();
-                                        cx.notify();
-                                    },
-                                )),
+                                            delta
+                                        };
+                                        let max = scroll.max_offset();
+                                        scroll.set_offset(point(
+                                            (scroll.offset().x + delta.x).clamp(-max.x, px(0.)),
+                                            (scroll.offset().y + delta.y).clamp(-max.y, px(0.)),
+                                        ));
+                                    }
+                                    cx.stop_propagation();
+                                    cx.notify();
+                                })),
                         ),
                 )
                 .child(crate::ui::scrollbar::view(

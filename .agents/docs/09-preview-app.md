@@ -259,16 +259,16 @@ Channel Volume、Bus Balance、send 目的地、插件 descriptor 名称和 host
   可通过 `node scripts/install-cli.mjs <bin-directory>` 选择目录。不覆盖其他安装；
   bin 目录不在 PATH 时提示用户添加，而不是修改无关 shell 配置。外部独立工程未本地安装 `oxitone`/`@oxitone/*` 时，bundler 在工程自身解析失败后回退到该 checkout 的构建产物（工程自身依赖始终优先）。
 - viewer 以平台二进制分发：`@oxitone/preview-darwin-arm64`（x64 同规则），npm 安装，规则同 native 包；不允许运行时下载。
-- GPUI 依赖 pin 到具体 git rev，升级必须过 viewer 的 smoke test；GPUI 的 UI 线程模型不得反向约束音频线程。
-  内嵌代码编辑器使用 `gpui-component =0.5.1`（Apache-2.0，tree-sitter 编辑器），根 `Cargo.toml` 以
-  `[patch.crates-io]` 把其依赖的 crates.io `gpui 0.2.2` 指向同一 pin（源码与该 rev 一致），保证只有一份 GPUI；
+- GPUI 与平台后端固定到相同的精确版本，升级必须过 viewer 的 smoke test；GPUI 的 UI 线程模型不得反向约束音频线程。
+  内嵌代码编辑器使用 `gpui-component =0.13.0`（Apache-2.0，Editor 与 EditorState），
+  与应用共享 `gpui-pre =0.3.16`，通过 `gpui-pre-platform =0.3.16` 创建应用；
   不启用其全部语法特性，只在 `code_theme` 注册 TypeScript（tree-sitter-typescript + javascript 高亮查询）。
   窗口根为 `gpui_component::Root`（输入焦点跟踪所需），并把 Root 上下文的 Tab/Shift-Tab 绑定为 NoAction，
   保留菜单与 transport 的既有 Tab 语义；编辑器在更深的 Input 上下文保留自己的 Tab 缩进。
 
 当前源码入口和 unsigned 开发 app bundle 已提供，`pnpm build:preview` 构建后
 `pnpm preview <entry.ts>` 默认 watch；`--viewer` 可指定二进制或 `.app`，`--no-watch`
-只构建一次。GPUI pin 为 `69e2130295c2649963eb639fc70b4f2ee8ea1624`，必须启用 `font-kit` 原生文字后端；关闭默认 features 时仅启用 runtime_shaders 会落入 dummy 文字系统，导致文字消失。启动 GUI 检查系统字体列表非空；headless 不初始化文字后端。runtime_shaders
+只构建一次。GPUI 平台后端必须启用 `font-kit` 原生文字后端；关闭默认 features 时仅启用 runtime_shaders 会落入 dummy 文字系统，导致文字消失。启动 GUI 检查系统字体列表非空；headless 不初始化文字后端。runtime_shaders
 不依赖单独的 Metal compiler。正式 npm 平台包与签名分发仍是发布门禁，不能把本地
 bundle 视为已发布包。详细入口/controls 示例见 `docs/preview.md`。
 开发 bundle 重建使用临时副本 + rename 原子替换 executable，保证新 inode；禁止原地覆盖已运行过的 Mach-O，避免 macOS 沿用旧代码签名缓存并以 SIGKILL 拒绝启动。

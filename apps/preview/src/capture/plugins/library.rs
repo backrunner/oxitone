@@ -38,7 +38,7 @@ impl Smoke {
                     s.document.manager.open = true;
                     s.document.show_code = false;
                     s.document.windows.focus(WindowId::Plugins);
-                    s.workspace_focus.focus(window);
+                    s.workspace_focus.focus(window, cx);
                     cx.notify();
                 });
             }
@@ -184,7 +184,7 @@ impl Smoke {
                 if s.document.manager.section == Some(LibrarySection::Details) {
                     let details = &s.document.manager.details_scroll;
                     assert!(
-                        details.max_offset().height > px(0.),
+                        details.max_offset().y > px(0.),
                         "details must remain scrollable"
                     );
                     self.button = point(
@@ -204,7 +204,7 @@ impl Smoke {
                 if s.document.manager.section == Some(LibrarySection::Details) {
                     let scroll = &s.document.manager.details_scroll;
                     assert!(
-                        (f32::from(scroll.offset().y + scroll.max_offset().height)).abs() < 1.,
+                        (f32::from(scroll.offset().y + scroll.max_offset().y)).abs() < 1.,
                         "detail scrollbar reaches the last metadata row"
                     );
                     assert!(
@@ -222,7 +222,10 @@ impl Smoke {
     }
 }
 fn key(window: &mut Window, value: &str, cx: &mut App) {
-    window.dispatch_keystroke(Keystroke::parse(value).unwrap(), cx);
+    window.dispatch_keystroke(
+        Keystroke::parse_with_os(value, gpui::OperatingSystem::Mac).unwrap(),
+        cx,
+    );
 }
 fn pointer(window: &Window, position: Point<Pixels>, up: bool, cx: &App) {
     let event = if up {

@@ -1,11 +1,12 @@
 //! Compile, resolve, and process a channel/bus/master insert automation graph.
 mod common;
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use criterion::{criterion_group, criterion_main, Criterion};
 use oxitone_core::wire::*;
 use oxitone_render::{
     builtin_registry, resolve_parameter_event, ParamTargetIndex, ParameterEventInput, RenderGraph,
     RenderGraphOptions, SampleStore,
 };
+use std::hint::black_box;
 
 fn scenario() -> ProjectSnapshot {
     let mut s = common::typical_snapshot(1, 4, 0);

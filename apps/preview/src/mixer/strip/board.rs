@@ -95,38 +95,31 @@ pub fn view(
                         .overflow_scroll()
                         .track_scroll(&this.workspace.mixer)
                         // Intercept in the content before the native parent scroll handler.
-                        .child(
-                            bank.id("mixer-bank")
-                                .min_w_full()
-                                .min_h_full()
-                                .on_scroll_wheel(cx.listener(
-                                    |this, event: &ScrollWheelEvent, _, cx| {
-                                        let delta = event.delta.pixel_delta(px(28.));
-                                        let scroll = &this.workspace.mixer;
-                                        let movement = if delta.x.abs() > px(0.) {
-                                            delta.x
-                                        } else {
-                                            delta.y
-                                        };
-                                        let old = scroll.offset();
-                                        scroll.set_offset(if event.modifiers.alt {
-                                            point(
-                                                old.x,
-                                                (old.y + delta.y)
-                                                    .clamp(-scroll.max_offset().height, px(0.)),
-                                            )
-                                        } else {
-                                            point(
-                                                (old.x + movement)
-                                                    .clamp(-scroll.max_offset().width, px(0.)),
-                                                old.y,
-                                            )
-                                        });
-                                        cx.stop_propagation();
-                                        cx.notify();
-                                    },
-                                )),
-                        ),
+                        .child(bank.id("mixer-bank").min_w_full().min_h_full().on_scroll(
+                            cx.listener(|this, event: &ScrollEvent, _, cx| {
+                                let delta = event.delta.pixel_delta(px(28.));
+                                let scroll = &this.workspace.mixer;
+                                let movement = if delta.x.abs() > px(0.) {
+                                    delta.x
+                                } else {
+                                    delta.y
+                                };
+                                let old = scroll.offset();
+                                scroll.set_offset(if event.modifiers.alt {
+                                    point(
+                                        old.x,
+                                        (old.y + delta.y).clamp(-scroll.max_offset().y, px(0.)),
+                                    )
+                                } else {
+                                    point(
+                                        (old.x + movement).clamp(-scroll.max_offset().x, px(0.)),
+                                        old.y,
+                                    )
+                                });
+                                cx.stop_propagation();
+                                cx.notify();
+                            }),
+                        )),
                 )
                 .child(crate::ui::scrollbar::view(
                     "mixer-scrollbar",
@@ -167,7 +160,7 @@ pub fn view(
         .track_focus(&this.mixer_focus)
         .on_mouse_down(
             MouseButton::Left,
-            cx.listener(|this, _, window, _| this.mixer_focus.focus(window)),
+            cx.listener(|this, _, window, cx| this.mixer_focus.focus(window, cx)),
         )
         .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
             if !event.keystroke.modifiers.platform

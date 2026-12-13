@@ -47,6 +47,7 @@ impl Smoke {
                         label: "Keys · Add effect".into(),
                     },
                     window,
+                    cx,
                 );
                 let handle = s.document.view.as_ref().unwrap().plugins.iter();
                 let handle = handle
@@ -157,7 +158,7 @@ impl Smoke {
                 );
                 view.update(cx, |s, cx| {
                     let panel = s.plugin_windows[&self.delay].entity_id().as_u64();
-                    s.close_internal(WindowId::Plugin(panel), window);
+                    s.close_internal(WindowId::Plugin(panel), window, cx);
                     s.remove_plugin_slot(&Slot {
                         owner: owner.to_owned(),
                         target: "channelInsert".into(),

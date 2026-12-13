@@ -177,12 +177,18 @@ fn single_pass_exports_wav_flac_mp3_ogg_and_downsamples_lossy_above_ceiling() {
         assert_eq!(aac_rep.sample_rate, 48_000);
         let aac_bytes = std::fs::read(&aac_rep.path).unwrap();
         assert!(aac_bytes.len() > 100);
-        // ADTS sync word 0xFFF, and round-trips through Oxitone's ADTS AAC decoder.
+        // ADTS sync word 0xFFF, and round-trip through Symphonia's ADTS reader.
         assert_eq!(aac_bytes[0], 0xFF);
         assert_eq!(aac_bytes[1] & 0xF0, 0xF0);
         let aac_dec = decode_bytes(&aac_bytes, SampleFormat::Aac).unwrap();
         assert_eq!(aac_dec.sample_rate, 48_000);
         assert!(aac_dec.channels[0].iter().any(|&x| x.abs() > 0.01));
+        assert_eq!(
+            aac_dec.metadata.decoder.as_deref(),
+            Some("symphonia 0.6/aac")
+        );
+        // A truncated last payload must not silently import as a shorter song.
+        assert!(decode_bytes(&aac_bytes[..aac_bytes.len() - 1], SampleFormat::Aac).is_err());
     }
 }
 

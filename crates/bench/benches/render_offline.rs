@@ -11,7 +11,8 @@
 
 mod common;
 
-use criterion::{black_box, criterion_group, criterion_main, Criterion, Throughput};
+use criterion::{criterion_group, criterion_main, Criterion, Throughput};
+use std::hint::black_box;
 
 use oxitone_render::render_wav::BitDepth;
 use oxitone_render::wav::WavWriter;

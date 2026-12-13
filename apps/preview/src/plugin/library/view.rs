@@ -57,7 +57,7 @@ pub fn search(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
             this.document.manager.adding = false;
             this.document.manager.searching = true;
             this.document.manager.select_all = true;
-            this.workspace_focus.focus(window);
+            this.workspace_focus.focus(window, cx);
             cx.notify();
         }))
 }
@@ -92,7 +92,7 @@ pub fn install(this: &Preview, cx: &mut Context<Preview>) -> Div {
                 }))
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.document.manager.searching = true;
-                    this.workspace_focus.focus(window);
+                    this.workspace_focus.focus(window, cx);
                     cx.notify();
                 })),
         )
@@ -161,7 +161,7 @@ pub fn filters(this: &Preview, cx: &mut Context<Preview>) -> Div {
                 state.section = None;
                 state.searching = false;
                 state.list_scroll.set_offset(point(px(0.), px(0.)));
-                this.workspace_focus.focus(window);
+                this.workspace_focus.focus(window, cx);
                 cx.notify();
             })),
         );
@@ -253,7 +253,7 @@ pub fn list(this: &Preview, entries: &[&CatalogEntry], cx: &mut Context<Preview>
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                        this.press_library_row(handle.clone(), event, window);
+                        this.press_library_row(handle.clone(), event, window, cx);
                         cx.stop_propagation();
                         cx.notify();
                     }),

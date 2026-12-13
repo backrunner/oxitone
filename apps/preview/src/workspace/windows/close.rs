@@ -30,7 +30,7 @@ impl Preview {
         self.pattern_picker.selected = None;
         self.view_menu.selected = None;
         crate::app::pointer_capture::cancel(self);
-        self.workspace_focus.focus(window);
+        self.workspace_focus.focus(window, cx);
         cx.notify();
         false
     }
@@ -59,7 +59,7 @@ impl Preview {
         if self.close.open {
             if key.key == "escape" {
                 self.close.cancel();
-                self.workspace_focus.focus(window);
+                self.workspace_focus.focus(window, cx);
             } else if key.key == "enter" && !event.is_held {
                 self.save_and_close(cx);
             }
@@ -68,14 +68,14 @@ impl Preview {
         } else if self.show_shortcuts {
             if key.key == "escape" || key.key == "?" || (key.key == "/" && key.modifiers.shift) {
                 self.show_shortcuts = false;
-                self.workspace_focus.focus(window);
+                self.workspace_focus.focus(window, cx);
             }
             cx.stop_propagation();
             cx.notify();
         } else if self.show_about {
             if matches!(key.key.as_str(), "escape" | "enter") {
                 self.show_about = false;
-                self.workspace_focus.focus(window);
+                self.workspace_focus.focus(window, cx);
             }
             cx.stop_propagation();
             cx.notify();
@@ -85,7 +85,7 @@ impl Preview {
                 && !self.document.export.running
             {
                 self.document.export.open = false;
-                self.workspace_focus.focus(window);
+                self.workspace_focus.focus(window, cx);
             }
             cx.stop_propagation();
             cx.notify();
@@ -159,7 +159,7 @@ impl Preview {
                             .child(t.button("close-cancel", "Cancel").on_click(cx.listener(
                                 |this, _, window, cx| {
                                     this.close.cancel();
-                                    this.workspace_focus.focus(window);
+                                    this.workspace_focus.focus(window, cx);
                                     cx.notify();
                                 },
                             )))

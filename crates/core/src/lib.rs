@@ -5,6 +5,7 @@
 
 pub mod beat;
 pub mod canonical;
+pub mod digest;
 pub mod error;
 pub mod id;
 pub mod midi_bytes;

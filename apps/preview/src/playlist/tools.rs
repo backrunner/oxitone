@@ -19,7 +19,7 @@ pub fn view(this: &Preview, cx: &Context<Preview>) -> Div {
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.document.playlist.tool = tool;
                     this.document.playlist.focused = true;
-                    this.workspace_focus.focus(window);
+                    this.workspace_focus.focus(window, cx);
                     cx.notify();
                 })),
         );
@@ -42,7 +42,7 @@ pub fn view(this: &Preview, cx: &Context<Preview>) -> Div {
                                     },
                                 },
                             );
-                            this.workspace_focus.focus(window);
+                            this.workspace_focus.focus(window, cx);
                             cx.notify();
                         })),
                 )
@@ -59,7 +59,7 @@ pub fn view(this: &Preview, cx: &Context<Preview>) -> Div {
                                         },
                                 },
                             );
-                            this.workspace_focus.focus(window);
+                            this.workspace_focus.focus(window, cx);
                             cx.notify();
                         })),
                 )
@@ -69,7 +69,7 @@ pub fn view(this: &Preview, cx: &Context<Preview>) -> Div {
                             .ghost("arrange-split", "Split")
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.split_selected_clip();
-                                this.workspace_focus.focus(window);
+                                this.workspace_focus.focus(window, cx);
                                 cx.notify();
                             })),
                     )
@@ -84,7 +84,7 @@ pub fn view(this: &Preview, cx: &Context<Preview>) -> Div {
                 )
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.open_generator_for_arrangement(false);
-                    this.workspace_focus.focus(window);
+                    this.workspace_focus.focus(window, cx);
                     cx.notify();
                 })),
         );
@@ -92,7 +92,7 @@ pub fn view(this: &Preview, cx: &Context<Preview>) -> Div {
             tools = tools.child(this.theme.ghost("arrange-transform", "Transform").on_click(
                 cx.listener(|this, _, window, cx| {
                     this.open_generator_for_arrangement(true);
-                    this.workspace_focus.focus(window);
+                    this.workspace_focus.focus(window, cx);
                     cx.notify();
                 }),
             ));

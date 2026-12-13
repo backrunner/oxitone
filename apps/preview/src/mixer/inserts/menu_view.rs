@@ -89,7 +89,7 @@ pub fn menu(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
             .on_mouse_down(MouseButton::Right, cx.listener(close))
             .child(
                 anchored()
-                    .anchor(Corner::TopLeft)
+                    .anchor(Anchor::TopLeft)
                     .position(state.at + point(px(2.), px(2.)))
                     .snap_to_window_with_margin(px(8.))
                     .child(list),

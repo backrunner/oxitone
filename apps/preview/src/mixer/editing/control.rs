@@ -62,7 +62,7 @@ pub fn control(
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, event, window, cx| {
-                window.focus(&this.workspace_focus);
+                window.focus(&this.workspace_focus, cx);
                 this.begin_mix(id.clone(), instrument, kind, value, event);
                 cx.stop_propagation();
                 cx.notify();

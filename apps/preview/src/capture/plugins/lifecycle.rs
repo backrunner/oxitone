@@ -88,7 +88,7 @@ pub fn navigate(
         .unwrap()
         .clone();
     if frame == 10 || frame == 12 {
-        entity.update(cx, |view, _| view.focus(window));
+        entity.update(cx, |view, cx| view.focus(window, cx));
         window.dispatch_keystroke(
             Keystroke::parse(if frame == 10 { "end" } else { "home" }).unwrap(),
             cx,
@@ -96,7 +96,7 @@ pub fn navigate(
     } else {
         let view = entity.read(cx);
         let expected = if frame == 11 {
-            -view.scroll.max_offset().height
+            -view.scroll.max_offset().y
         } else {
             px(0.)
         };

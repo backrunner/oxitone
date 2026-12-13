@@ -25,7 +25,11 @@ impl Preview {
     pub fn about_action(&mut self, _: &ShowAbout, window: &mut Window, cx: &mut Context<Self>) {
         if !self.close.open {
             self.show_shortcuts = false;
-            self.open_view(crate::workspace::windows::navigation::View::About, window);
+            self.open_view(
+                crate::workspace::windows::navigation::View::About,
+                window,
+                cx,
+            );
             cx.notify();
         }
     }
@@ -33,7 +37,7 @@ impl Preview {
         if !self.close.open {
             self.show_about = false;
             self.show_shortcuts = true;
-            self.workspace_focus.focus(window);
+            self.workspace_focus.focus(window, cx);
             cx.notify();
         }
     }
@@ -54,7 +58,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
             t.icon_button("about-close", Icon::Close, "Close")
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.show_about = false;
-                    this.workspace_focus.focus(window);
+                    this.workspace_focus.focus(window, cx);
                     cx.notify();
                 })),
         );

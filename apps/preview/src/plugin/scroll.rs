@@ -18,7 +18,7 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> impl IntoEle
                 |_, _, _| {},
                 move |at, _, window, _| {
                     measured.set(at);
-                    let max = f32::from(scroll.max_offset().height);
+                    let max = f32::from(scroll.max_offset().y);
                     let (start, length) = thumb(
                         f32::from(at.size.height),
                         f32::from(scroll.bounds().size.height),
@@ -43,7 +43,7 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> impl IntoEle
             MouseButton::Left,
             cx.listener(move |this, event: &MouseDownEvent, _, cx| {
                 let at = bounds.get();
-                let max = f32::from(this.scroll.max_offset().height);
+                let max = f32::from(this.scroll.max_offset().y);
                 let track = f32::from(at.size.height);
                 let (start, length) = thumb(
                     track,

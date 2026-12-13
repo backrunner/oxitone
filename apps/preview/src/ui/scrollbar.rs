@@ -31,7 +31,7 @@ pub fn view(
                 |_, _, _| {},
                 move |at, _, window, _| {
                     measured.set(at);
-                    let max = axis.extent(paint_handle.max_offset());
+                    let max = axis.coordinate(paint_handle.max_offset());
                     let (start, length) = thumb(
                         axis.extent(at.size),
                         axis.extent(paint_handle.bounds().size),
@@ -60,7 +60,7 @@ pub fn view(
             MouseButton::Left,
             cx.listener(move |this, event: &MouseDownEvent, _, cx| {
                 let at = bounds.get();
-                let max = axis.extent(input_handle.max_offset());
+                let max = axis.coordinate(input_handle.max_offset());
                 let track = axis.extent(at.size);
                 let (start, length) = thumb(
                     track,

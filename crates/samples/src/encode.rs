@@ -82,7 +82,7 @@ pub fn encode_ogg_vorbis(
     Ok(EncodedAudioInfo {
         protocol_version: PROTOCOL_VERSION.into(),
         path: request.output.clone(),
-        sha256: format!("{:x}", Sha256::digest(&bytes)),
+        sha256: oxitone_core::digest::sha256_text(Sha256::digest(&bytes)),
         format: SampleFormat::Ogg,
         sample_rate: rate,
         channels: channels.len() as u8,

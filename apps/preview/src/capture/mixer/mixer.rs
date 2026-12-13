@@ -79,14 +79,14 @@ pub fn step(this: &mut Preview, frame: usize, mode: &str, cx: &mut Context<Previ
 
 pub fn keyboard(frame: usize, view: &Entity<Preview>, window: &mut Window, cx: &mut App) {
     match frame {
-        9 => view.read(cx).inspector_focus.focus(window),
+        9 => view.read(cx).inspector_focus.clone().focus(window, cx),
         10 => {
             window.dispatch_keystroke(Keystroke::parse("end").unwrap(), cx);
         }
         11 => {
             let scroll = &view.read(cx).workspace.inspector;
             assert!(
-                (f32::from(scroll.offset().y + scroll.max_offset().height)).abs() < 1.,
+                (f32::from(scroll.offset().y + scroll.max_offset().y)).abs() < 1.,
                 "inspector End scrolls its own content"
             );
             window.dispatch_keystroke(Keystroke::parse("home").unwrap(), cx);

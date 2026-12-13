@@ -50,7 +50,7 @@ pub fn paint(
             };
             // Guides, range wash, stems and playhead are all quads: one layer keeps their
             // paint order without a per-quad overlap search.
-            p.layer(mask, |p| {
+            p.layer(|p| {
                 for value in [0., 0.25, 0.5, 0.75, 1.] {
                     let y = baseline - value * travel;
                     let strength = if value == 0.5 || value == 1. {

@@ -40,7 +40,7 @@ pub fn menu(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.piano.snap = snap;
                     this.piano.snap_menu = None;
-                    this.piano_focus.focus(window);
+                    this.piano_focus.focus(window, cx);
                     cx.notify();
                     cx.stop_propagation();
                 })),

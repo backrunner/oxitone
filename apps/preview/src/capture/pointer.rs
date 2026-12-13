@@ -103,7 +103,7 @@ pub fn dispatch_checked(
                 _ => { let _: () = msg_send![*view, mouseMoved: event]; }
             }
         }
-        app.update(|cx| after(cx)).unwrap();
+        app.update(|cx| after(cx));
     }).detach();
 }
 #[cfg(not(target_os = "macos"))]

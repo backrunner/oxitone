@@ -15,7 +15,10 @@ pub struct Smoke {
     detail: Option<Entity<PluginWindow>>,
 }
 fn key(window: &mut Window, cx: &mut App, text: &str) {
-    window.dispatch_keystroke(Keystroke::parse(text).unwrap(), cx);
+    window.dispatch_keystroke(
+        Keystroke::parse_with_os(text, gpui::OperatingSystem::Mac).unwrap(),
+        cx,
+    );
 }
 fn click(
     view: &Entity<Preview>,
@@ -36,10 +39,10 @@ fn click(
     };
     view.update(cx, |state, cx| {
         if piano {
-            state.piano_focus.focus(window);
+            state.piano_focus.focus(window, cx);
             state.press_piano(&event);
         } else {
-            state.workspace_focus.focus(window);
+            state.workspace_focus.focus(window, cx);
             state.press_playlist(&event);
         }
         cx.notify();
@@ -78,6 +81,7 @@ impl Smoke {
                 view.update(cx, |state, cx| {
                     state.workspace_key(
                         &KeyDownEvent {
+                            prefer_character_input: false,
                             keystroke: Keystroke::parse("space").unwrap(),
                             is_held: true,
                         },
@@ -180,12 +184,13 @@ impl Smoke {
                             entity.entity_id().as_u64(),
                         ),
                         window,
+                        cx,
                     );
                     cx.notify();
                 });
             }
             32 => {
-                view.read(cx).workspace_focus.focus(window);
+                view.read(cx).workspace_focus.clone().focus(window, cx);
                 key(window, cx, "?");
             }
             34 => {

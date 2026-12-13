@@ -292,5 +292,5 @@ fn file_sha256_hex(path: &Path) -> Result<String, OxitoneError> {
         }
         hasher.update(&buf[..n]);
     }
-    Ok(format!("{:x}", hasher.finalize()))
+    Ok(oxitone_core::digest::sha256_text(hasher.finalize()))
 }

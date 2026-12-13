@@ -151,5 +151,5 @@ pub fn text(
             (bounds.right() - line.width - px(4.)).max(bounds.left() + px(4.)),
         );
     }
-    let _ = line.paint(at, px(12.), window, cx);
+    let _ = line.paint(at, px(12.), gpui::TextAlign::Left, None, window, cx);
 }

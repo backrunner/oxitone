@@ -99,7 +99,7 @@ impl Preview {
             })
             .collect()
     }
-    pub fn open_view(&mut self, view: View, window: &mut Window) {
+    pub fn open_view(&mut self, view: View, window: &mut Window, cx: &mut gpui::App) {
         self.view_menu.selected = None;
         self.pattern_picker.selected = None;
         self.piano.snap_menu = None;
@@ -152,7 +152,7 @@ impl Preview {
                 }
             }
         }
-        self.workspace_focus.focus(window);
+        self.workspace_focus.focus(window, cx);
     }
     pub fn header_tools(&self, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
@@ -203,7 +203,7 @@ impl Preview {
                     this.piano.snap_menu = None;
                     this.pattern_picker.selected = None;
                     crate::app::pointer_capture::cancel(this);
-                    this.workspace_focus.focus(window);
+                    this.workspace_focus.focus(window, cx);
                     cx.notify();
                 })),
             )

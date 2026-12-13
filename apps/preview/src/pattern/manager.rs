@@ -170,7 +170,7 @@ pub fn view(this: &mut Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                            this.workspace_focus.focus(window);
+                            this.workspace_focus.focus(window, cx);
                             if kind == ResourceKind::Pattern {
                                 this.select_pattern(&id);
                                 if event.click_count == 2 {

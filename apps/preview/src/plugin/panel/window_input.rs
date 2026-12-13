@@ -7,7 +7,7 @@ impl Render for PluginWindow {
         let theme = self.theme;
         self.parameter_bounds.borrow_mut().clear();
         if self.request_focus {
-            self.focus.focus(window);
+            self.focus.focus(window, cx);
             self.request_focus = false;
         }
         div()
@@ -44,7 +44,7 @@ impl Render for PluginWindow {
                         cx.entity_id().as_u64(),
                     );
                     let _ = this.owner.update(cx, |owner, cx| {
-                        owner.close_internal(id, window);
+                        owner.close_internal(id, window, cx);
                         cx.notify();
                     });
                     cx.stop_propagation();
@@ -65,15 +65,15 @@ impl Render for PluginWindow {
                     "down" => Some(-32.),
                     "pageup" => Some(f32::from(this.scroll.bounds().size.height)),
                     "pagedown" => Some(-f32::from(this.scroll.bounds().size.height)),
-                    "home" => Some(f32::from(this.scroll.max_offset().height)),
-                    "end" => Some(-f32::from(this.scroll.max_offset().height)),
+                    "home" => Some(f32::from(this.scroll.max_offset().y)),
+                    "end" => Some(-f32::from(this.scroll.max_offset().y)),
                     _ => None,
                 };
                 if let Some(delta) = delta {
                     this.scroll.set_offset(point(
                         px(0.),
                         (this.scroll.offset().y + px(delta))
-                            .clamp(-this.scroll.max_offset().height, px(0.)),
+                            .clamp(-this.scroll.max_offset().y, px(0.)),
                     ));
                     cx.stop_propagation();
                     cx.notify();
@@ -85,7 +85,7 @@ impl Render for PluginWindow {
                 }
                 if let Some((pointer, offset, scale)) = this.scroll_drag {
                     let next = (offset - (f32::from(event.position.y) - pointer) * scale)
-                        .clamp(-f32::from(this.scroll.max_offset().height), 0.);
+                        .clamp(-f32::from(this.scroll.max_offset().y), 0.);
                     this.scroll.set_offset(point(px(0.), px(next)));
                     cx.notify();
                 }

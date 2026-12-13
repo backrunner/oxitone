@@ -29,7 +29,7 @@ pub struct SampleMetadata {
     pub source_channels: u8,
     pub source_bit_depth: Option<u8>,
     pub channel_layout_action: ChannelLayoutAction,
-    /// Decoder name/version for compressed formats (e.g. `symphonia 0.5/aac`);
+    /// Decoder name/version for compressed formats (e.g. `symphonia 0.6/aac`);
     /// `None` for the internal WAV/AIFF decoders.
     pub decoder: Option<String>,
 }

@@ -229,7 +229,7 @@ pub fn dock_tabs(this: &Preview, cx: &mut Context<Preview>) -> Div {
 }
 
 impl Preview {
-    pub fn toggle_editor(&mut self, mode: EditorMode, window: &mut Window) {
+    pub fn toggle_editor(&mut self, mode: EditorMode, window: &mut Window, cx: &mut gpui::App) {
         if mode == EditorMode::Split {
             self.document.windows.hidden = true;
         }
@@ -261,9 +261,9 @@ impl Preview {
         self.document.notes.marquee = None;
         self.document.manager.searching = false;
         match self.workspace.mode {
-            EditorMode::Piano => self.piano_focus.focus(window),
-            EditorMode::Mixer => self.mixer_focus.focus(window),
-            EditorMode::Split => self.workspace_focus.focus(window),
+            EditorMode::Piano => self.piano_focus.focus(window, cx),
+            EditorMode::Mixer => self.mixer_focus.focus(window, cx),
+            EditorMode::Split => self.workspace_focus.focus(window, cx),
         }
     }
 }

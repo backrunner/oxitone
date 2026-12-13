@@ -14,6 +14,7 @@ actions!(
 pub fn install(cx: &mut App) {
     cx.set_menus(vec![
         Menu {
+            disabled: false,
             name: "Oxitone".into(),
             items: vec![
                 MenuItem::action("About Oxitone", ShowAbout),
@@ -22,6 +23,7 @@ pub fn install(cx: &mut App) {
             ],
         },
         Menu {
+            disabled: false,
             name: "File".into(),
             items: vec![
                 MenuItem::action("Save", SaveProject),
@@ -29,6 +31,7 @@ pub fn install(cx: &mut App) {
             ],
         },
         Menu {
+            disabled: false,
             name: "Edit".into(),
             items: vec![
                 MenuItem::action("Undo", UndoEdit),
@@ -36,10 +39,12 @@ pub fn install(cx: &mut App) {
             ],
         },
         Menu {
+            disabled: false,
             name: "Playback".into(),
             items: vec![MenuItem::action("Toggle loop", ToggleLoop)],
         },
         Menu {
+            disabled: false,
             name: "Help".into(),
             items: vec![MenuItem::action("Keyboard shortcuts", ShowShortcuts)],
         },
@@ -80,7 +85,7 @@ impl Preview {
     ) {
         if self.menu_command_available() && self.project.is_some() {
             self.document.export.open_for(self.project.as_deref());
-            self.workspace_focus.focus(window);
+            self.workspace_focus.focus(window, cx);
             cx.notify();
         }
     }

@@ -8,39 +8,31 @@ use std::io::Cursor;
 use oxitone_core::error::codes;
 use oxitone_core::wire::SampleFormat;
 use oxitone_core::OxitoneError;
-use symphonia::core::audio::SampleBuffer;
-use symphonia::core::codecs::DecoderOptions;
+use symphonia::core::codecs::audio::AudioDecoderOptions;
 use symphonia::core::errors::Error as SymphoniaError;
-use symphonia::core::formats::FormatOptions;
+use symphonia::core::formats::probe::Hint;
+use symphonia::core::formats::{FormatOptions, TrackType};
 use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
-use symphonia::core::probe::Hint;
 
 use crate::decode::{asset_err, deinterleave, unsupported};
 use crate::types::{ChannelLayoutAction, DecodedSample, SampleMetadata};
 
 /// Pinned symphonia version recorded in sample metadata; keep in sync with
 /// the dependency in `crates/samples/Cargo.toml`.
-const SYMPHONIA_VERSION: &str = "0.5";
+const SYMPHONIA_VERSION: &str = "0.6";
 
 fn corrupt(message: impl Into<String>) -> OxitoneError {
     asset_err(codes::ASSET_UNAVAILABLE, message)
 }
 
-/// `gapless` honours container start/end trim metadata (Ogg granule position,
+/// Packet trimming honours container start/end metadata (Ogg granule position,
 /// MP3 LAME/Xing delay+padding, MP4/M4A edit lists) so compressed imports keep
 /// tight transient alignment.
 pub(crate) fn decode_compressed(
     bytes: &[u8],
     format_kind: SampleFormat,
 ) -> Result<DecodedSample, OxitoneError> {
-    if format_kind == SampleFormat::Aac {
-        #[cfg(feature = "decode-aac")]
-        return super::adts::decode_adts(bytes, SYMPHONIA_VERSION);
-        #[cfg(not(feature = "decode-aac"))]
-        return Err(unsupported("AAC decoding is not enabled in this build"));
-    }
-    let gapless = true;
     let mut hint = Hint::new();
     match format_kind {
         SampleFormat::Flac => {
@@ -65,49 +57,43 @@ pub(crate) fn decode_compressed(
     }
     let source = Cursor::new(bytes.to_vec());
     let mss = MediaSourceStream::new(Box::new(source), Default::default());
-    let probed = symphonia::default::get_probe()
-        .format(
+    let mut format = symphonia::default::get_probe()
+        .probe(
             &hint,
             mss,
-            &FormatOptions {
-                enable_gapless: gapless,
-                ..FormatOptions::default()
-            },
-            &MetadataOptions::default(),
+            FormatOptions::default(),
+            MetadataOptions::default(),
         )
         .map_err(|e| unsupported(format!("unrecognized compressed audio container: {e}")))?;
-    let mut format = probed.format;
     let track = format
-        .default_track()
+        .default_track(TrackType::Audio)
         .ok_or_else(|| corrupt("container has no audio track"))?;
     let track_id = track.id;
-    let source_bit_depth = track
+    let params = track
         .codec_params
+        .as_ref()
+        .and_then(|params| params.audio())
+        .ok_or_else(|| unsupported("missing audio codec parameters"))?;
+    let source_bit_depth = params
         .bits_per_sample
         .and_then(|b| u8::try_from(b).ok())
         .filter(|&b| b > 0);
-    let codec = track.codec_params.codec;
     let decoder_name = symphonia::default::get_codecs()
-        .get_codec(codec)
-        .map(|d| d.short_name)
+        .get_audio_decoder(params.codec)
+        .map(|d| d.codec.info.short_name)
         .unwrap_or("unknown");
     let mut decoder = symphonia::default::get_codecs()
-        .make(&track.codec_params, &DecoderOptions::default())
+        .make_audio_decoder(params, &AudioDecoderOptions::default())
         .map_err(|e| unsupported(format!("unsupported codec in container: {e}")))?;
 
     let mut interleaved: Vec<f32> = Vec::new();
     let mut channels = 0usize;
     let mut sample_rate = 0u32;
-    loop {
-        let packet = match format.next_packet() {
-            Ok(packet) => packet,
-            Err(SymphoniaError::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
-                break
-            }
-            Err(SymphoniaError::IoError(_)) => break,
-            Err(e) => return Err(corrupt(format!("container demux failed: {e}"))),
-        };
-        if packet.track_id() != track_id {
+    while let Some(packet) = format
+        .next_packet()
+        .map_err(|e| corrupt(format!("container demux failed: {e}")))?
+    {
+        if packet.track_id != track_id {
             continue;
         }
         let audio = match decoder.decode(&packet) {
@@ -115,20 +101,20 @@ pub(crate) fn decode_compressed(
             Err(SymphoniaError::DecodeError(_)) => continue,
             Err(e) => return Err(corrupt(format!("codec decode failed: {e}"))),
         };
-        let spec = *audio.spec();
+        let spec = audio.spec();
         if channels == 0 {
-            channels = spec.channels.count();
-            sample_rate = spec.rate;
-        } else if spec.channels.count() != channels || spec.rate != sample_rate {
+            channels = spec.channels().count();
+            sample_rate = spec.rate();
+        } else if spec.channels().count() != channels || spec.rate() != sample_rate {
             return Err(corrupt(
                 "stream changes channel count or sample rate mid-file",
             ));
         }
-        let mut buffer = SampleBuffer::<f32>::new(audio.capacity() as u64, spec);
-        buffer.copy_interleaved_ref(audio);
-        interleaved.extend_from_slice(buffer.samples());
+        let start = interleaved.len();
+        interleaved.resize(start + audio.samples_interleaved(), 0.0);
+        audio.copy_to_slice_interleaved(&mut interleaved[start..]);
     }
-    if channels == 0 {
+    if channels == 0 || interleaved.is_empty() {
         return Err(corrupt("compressed asset decoded to zero frames"));
     }
     if !interleaved.iter().all(|v| v.is_finite()) {

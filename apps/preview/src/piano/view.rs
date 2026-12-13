@@ -232,7 +232,7 @@ pub fn view(this: &mut Preview, width: f32, cx: &mut Context<Preview>) -> impl I
                     cx.notify();
                 }
             }))
-            .on_scroll_wheel(cx.listener(|this, event, _, cx| {
+            .on_scroll(cx.listener(|this, event, _, cx| {
                 this.scroll_piano(event);
                 cx.stop_propagation();
                 cx.notify();
@@ -240,7 +240,7 @@ pub fn view(this: &mut Preview, width: f32, cx: &mut Context<Preview>) -> impl I
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, event, window, cx| {
-                    this.piano_focus.focus(window);
+                    this.piano_focus.focus(window, cx);
                     if !this.pan_piano(event) && !this.press_note(event) {
                         this.press_piano(event);
                     }
@@ -250,7 +250,7 @@ pub fn view(this: &mut Preview, width: f32, cx: &mut Context<Preview>) -> impl I
             .on_mouse_down(
                 MouseButton::Middle,
                 cx.listener(|this, event, window, cx| {
-                    this.piano_focus.focus(window);
+                    this.piano_focus.focus(window, cx);
                     this.pan_piano(event);
                     cx.stop_propagation();
                     cx.notify();
@@ -259,7 +259,7 @@ pub fn view(this: &mut Preview, width: f32, cx: &mut Context<Preview>) -> impl I
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(|this, event, window, cx| {
-                    this.piano_focus.focus(window);
+                    this.piano_focus.focus(window, cx);
                     this.press_note(event);
                     cx.stop_propagation();
                     cx.notify();

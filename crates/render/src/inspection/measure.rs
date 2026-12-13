@@ -162,7 +162,7 @@ impl Measurement {
         let (peak, tp, lufs) = self.meter.finish();
         json!({
             "signalIndex": index, "name": self.name, "tap": self.tap, "latencyFrames": self.latency.to_string(),
-            "pcmSha256": format!("{:x}",self.hash.clone().finalize()),
+            "pcmSha256": oxitone_core::digest::sha256_text(self.hash.clone().finalize()),
             "digitalSilence": self.total.peak==0., "rmsDbfs": self.total.rms(),
             "midRmsDbfs": self.total.power(self.total.mid), "sideRmsDbfs": self.total.power(self.total.side),
             "peakDbfs": peak.is_finite().then_some(peak), "truePeakDbfs": tp.is_finite().then_some(tp),

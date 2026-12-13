@@ -7,7 +7,7 @@ use crate::{
     ui::notice::Tone,
 };
 use gpui::{prelude::*, *};
-use gpui_component::input::Input;
+use gpui_component::input::Editor;
 
 impl Preview {
     /// Editor sync state for the panel chip; Document states take priority.
@@ -176,7 +176,7 @@ pub fn view(
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.flush_code(cx);
                     this.document.show_code = false;
-                    this.workspace_focus.focus(window);
+                    this.workspace_focus.focus(window, cx);
                     cx.notify();
                 })),
         );
@@ -225,7 +225,7 @@ pub fn view(
     }
     let editor = match &this.code.input {
         Some(input) => div().flex_1().min_h_0().child(
-            Input::new(input)
+            Editor::new(input)
                 .appearance(false)
                 .h_full()
                 .font_family(MONO_FONT)

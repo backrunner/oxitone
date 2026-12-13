@@ -144,7 +144,7 @@ impl Preview {
             && !self.document.windows.hidden
         {
             if let Some(id) = self.document.windows.visible.last().copied() {
-                self.close_internal(id, window);
+                self.close_internal(id, window, cx);
                 cx.stop_propagation();
                 cx.notify();
                 return;
@@ -200,7 +200,7 @@ impl Preview {
             };
             if let Some(mode) = mode {
                 if !event.is_held {
-                    self.toggle_editor(mode, window);
+                    self.toggle_editor(mode, window, cx);
                 }
                 cx.stop_propagation();
                 cx.notify();
@@ -215,7 +215,7 @@ impl Preview {
         {
             if !event.is_held {
                 self.document.export.open_for(self.project.as_deref());
-                self.workspace_focus.focus(window);
+                self.workspace_focus.focus(window, cx);
             }
             cx.stop_propagation();
             cx.notify();
@@ -285,7 +285,7 @@ impl Preview {
         }
         if plain && (key.key == "?" || (key.key == "/" && key.modifiers.shift)) {
             self.show_shortcuts = true;
-            self.workspace_focus.focus(window);
+            self.workspace_focus.focus(window, cx);
         } else if let Some(shortcut) = playback(key) {
             if !event.is_held || shortcut.repeats() {
                 self.playback_shortcut(shortcut);

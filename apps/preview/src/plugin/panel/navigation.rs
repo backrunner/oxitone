@@ -28,7 +28,7 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
                         this.page == id,
                     )
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        this.focus(window);
+                        this.focus(window, cx);
                         this.page = id.clone();
                         this.choice_open = None;
                         this.scroll.set_offset(point(px(0.), px(0.)));

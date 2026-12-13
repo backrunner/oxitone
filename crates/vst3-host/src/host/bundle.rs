@@ -61,7 +61,7 @@ pub fn file_hash(path: &Path) -> Result<String> {
         }
         hash.update(&buffer[..count]);
     }
-    Ok(format!("{:x}", hash.finalize()))
+    Ok(oxitone_core::digest::sha256_text(hash.finalize()))
 }
 pub fn bundle_hash(root: &Path) -> Result<String> {
     let mut hash = Sha256::new();
@@ -135,7 +135,7 @@ pub fn bundle_hash(root: &Path) -> Result<String> {
             return Err(asset("non-regular bundle entry"));
         }
     }
-    Ok(format!("{:x}", hash.finalize()))
+    Ok(oxitone_core::digest::sha256_text(hash.finalize()))
 }
 pub fn asset(error: impl ToString) -> Error {
     Error::new("AssetUnavailable", error)

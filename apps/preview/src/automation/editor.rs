@@ -76,7 +76,7 @@ impl Preview {
             .flex_1()
             .min_h(px(60.))
             .overflow_hidden()
-            .on_scroll_wheel(cx.listener(|this, event, _, cx| {
+            .on_scroll(cx.listener(|this, event, _, cx| {
                 this.scroll_automation(event);
                 cx.stop_propagation();
                 cx.notify();
@@ -84,7 +84,7 @@ impl Preview {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, event, window, cx| {
-                    this.workspace_focus.focus(window);
+                    this.workspace_focus.focus(window, cx);
                     this.press_curve(event);
                     cx.stop_propagation();
                     cx.notify();
@@ -93,7 +93,7 @@ impl Preview {
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(|this, event, window, cx| {
-                    this.workspace_focus.focus(window);
+                    this.workspace_focus.focus(window, cx);
                     this.press_curve(event);
                     cx.stop_propagation();
                     cx.notify();

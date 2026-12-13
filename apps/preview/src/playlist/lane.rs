@@ -163,7 +163,7 @@ fn grid_canvas(
         // A layer shares one draw order across the lane's grid quads (kept in paint order),
         // so GPUI does not search earlier overlaps for every line.
         move |bounds, _, window, _| {
-            window.paint_layer(bounds, |window| {
+            window.paint_layer(|window| {
                 let height = bounds.size.height;
                 let at = |x: f32| bounds.origin + point(px(x), px(0.));
                 for band in &grid.bands {

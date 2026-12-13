@@ -64,8 +64,8 @@ pub struct PluginWindow {
 }
 
 impl PluginWindow {
-    pub fn focus(&self, window: &mut Window) {
-        self.focus.focus(window);
+    pub fn focus(&self, window: &mut Window, cx: &mut App) {
+        self.focus.focus(window, cx);
     }
     pub(crate) fn new(
         target: DetailTarget,

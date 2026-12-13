@@ -25,11 +25,11 @@ acemusic-mlx = { path = "../../vendor/acemusic-mlx/crates/acemusic-mlx" }
 acemusic-daemon = { path = "../../vendor/acemusic-mlx/crates/acemusic-daemon" }
 oxitone-core = { path = "../core" }
 oxitone-samples = { path = "../samples" }
-dirs = "6"
+dirs = "7"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 half = "2.7"
 memmap2 = "0.9"
-metal = "0.29"
+metal = "0.33"
 objc = "0.2"
 tiny_http = "0.12"
 

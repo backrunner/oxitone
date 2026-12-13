@@ -78,6 +78,7 @@ pub fn view(
             // Selection adds an outer ring so it reads at any zoom and on any track hue.
             .when(selected, |d| {
                 d.shadow(vec![BoxShadow {
+                    inset: false,
                     color: alpha(theme.text, 0.35).into(),
                     offset: point(px(0.), px(0.)),
                     blur_radius: px(0.),
@@ -194,7 +195,7 @@ pub fn view(
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(|this, event, window, cx| {
-                    this.workspace_focus.focus(window);
+                    this.workspace_focus.focus(window, cx);
                     this.start_playlist_tool(event);
                     cx.stop_propagation();
                     cx.notify();
@@ -212,6 +213,7 @@ pub fn view(
                         },
                         event,
                         window,
+                        cx,
                     );
                     if clip.kind == ResourceKind::Automation {
                         this.document.automation.selected = Some(clip.resource.clone());
@@ -227,7 +229,7 @@ pub fn view(
                     cx.notify();
                 }),
             );
-        lane = lane.child(crate::ui::paint_layer::layer(item, px(1.)));
+        lane = lane.child(crate::ui::paint_layer::layer(item));
     }
     lane
 }

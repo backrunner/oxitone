@@ -29,6 +29,7 @@ impl Smoke {
                             label: "Keys · Add effect".into(),
                         },
                         window,
+                        cx,
                     );
                     let handle = s
                         .document
@@ -86,6 +87,7 @@ impl Smoke {
                             label: "Keys · Replace effect".into(),
                         },
                         window,
+                        cx,
                     );
                     let handle = s
                         .document

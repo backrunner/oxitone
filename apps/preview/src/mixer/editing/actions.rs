@@ -8,13 +8,13 @@ pub fn scroll_details(scroll: &ScrollHandle, key: &str) -> bool {
         "down" => -32.,
         "pageup" => f32::from(scroll.bounds().size.height),
         "pagedown" => -f32::from(scroll.bounds().size.height),
-        "home" => f32::from(scroll.max_offset().height),
-        "end" => -f32::from(scroll.max_offset().height),
+        "home" => f32::from(scroll.max_offset().y),
+        "end" => -f32::from(scroll.max_offset().y),
         _ => return false,
     };
     scroll.set_offset(point(
         px(0.),
-        (scroll.offset().y + px(delta)).clamp(-scroll.max_offset().height, px(0.)),
+        (scroll.offset().y + px(delta)).clamp(-scroll.max_offset().y, px(0.)),
     ));
     true
 }
@@ -45,7 +45,7 @@ impl Preview {
                 };
                 scroll.set_offset(point(
                     scroll.offset().x,
-                    (scroll.offset().y + px(delta)).clamp(-scroll.max_offset().height, px(0.)),
+                    (scroll.offset().y + px(delta)).clamp(-scroll.max_offset().y, px(0.)),
                 ));
                 return true;
             }
@@ -83,7 +83,7 @@ impl Preview {
                 scroll.offset().x
             };
             scroll.set_offset(point(
-                offset.clamp(-scroll.max_offset().width, px(0.)),
+                offset.clamp(-scroll.max_offset().x, px(0.)),
                 scroll.offset().y,
             ));
         }

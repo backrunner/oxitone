@@ -228,7 +228,7 @@ impl Preview {
                         select_all: true,
                         range: (min, max),
                     });
-                    this.workspace_focus.focus(window);
+                    this.workspace_focus.focus(window, cx);
                     cx.notify();
                 })),
         )

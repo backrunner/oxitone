@@ -49,12 +49,13 @@ impl Preview {
         handle: String,
         event: &MouseDownEvent,
         window: &mut Window,
+        cx: &mut gpui::App,
     ) {
         self.select_library_plugin(handle.clone());
         if event.click_count == 2 {
             self.toggle_library_section(LibrarySection::Uses);
         }
-        self.workspace_focus.focus(window);
+        self.workspace_focus.focus(window, cx);
         let Some(entry) = self
             .library_entries()
             .into_iter()
@@ -213,7 +214,7 @@ pub fn ghost(this: &Preview) -> AnyElement {
         ));
     deferred(
         anchored()
-            .anchor(Corner::TopLeft)
+            .anchor(Anchor::TopLeft)
             .position(drag.position + point(px(14.), px(16.)))
             .snap_to_window_with_margin(px(8.))
             .child(label),

@@ -37,7 +37,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                             this.metronome_pending = Some(enabled);
                         }
                     }
-                    this.workspace_focus.focus(window);
+                    this.workspace_focus.focus(window, cx);
                     cx.notify();
                 })),
         )
@@ -52,7 +52,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
             .on_click(cx.listener(|this, _, window, cx| {
                 if this.project.is_some() {
                     this.document.export.open_for(this.project.as_deref());
-                    this.workspace_focus.focus(window);
+                    this.workspace_focus.focus(window, cx);
                     cx.notify();
                 }
             })),

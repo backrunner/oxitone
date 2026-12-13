@@ -51,7 +51,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                     if !this.document.export.running {
                         this.document.export.open = false;
                         this.document.export.editing_path = false;
-                        this.workspace_focus.focus(window);
+                        this.workspace_focus.focus(window, cx);
                         cx.notify();
                     }
                 })),
@@ -214,7 +214,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                     if !this.document.export.running {
                         this.document.export.open = false;
                         this.document.export.editing_path = false;
-                        this.workspace_focus.focus(window);
+                        this.workspace_focus.focus(window, cx);
                         cx.notify();
                     }
                 })),

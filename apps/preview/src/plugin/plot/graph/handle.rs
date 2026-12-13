@@ -181,7 +181,7 @@ pub fn begin(
     window: &mut Window,
     cx: &mut Context<PluginWindow>,
 ) {
-    this.focus(window);
+    this.focus(window, cx);
     this.choice_open = None;
     this.graph_selected = Some(handle.key());
     let Some(details) = &this.details else { return };

@@ -1,11 +1,12 @@
 //! Control-thread file read + SHA-256 + decode + PCM disposal (warm filesystem cache).
-use criterion::{black_box, criterion_group, criterion_main, BatchSize, Criterion, Throughput};
+use criterion::{criterion_group, criterion_main, BatchSize, Criterion, Throughput};
 use oxitone_core::{
     wire::{CacheSampleRequest, InspectSampleRequest},
     PROTOCOL_VERSION,
 };
 use oxitone_render::{render_wav::BitDepth, wav::WavWriter};
 use oxitone_samples::{cache_sample, inspect_sample};
+use std::hint::black_box;
 
 fn sample_import(c: &mut Criterion) {
     let directory =

@@ -284,7 +284,7 @@ pub fn panel_view(this: &PluginWindow, _width: f32, cx: &mut Context<PluginWindo
                                     owner.visualizers.reset_loudness(&identity);
                                     cx.notify();
                                 });
-                                this.focus(window);
+                                this.focus(window, cx);
                                 cx.notify();
                             })),
                     )

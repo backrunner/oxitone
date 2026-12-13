@@ -1,6 +1,7 @@
 //! DSP-only cost of new effects, including decaying denormal tails. No output device.
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use criterion::{criterion_group, criterion_main, Criterion};
 use oxitone_graph::{HostContext, ParameterEvent, ProcessContext};
+use std::hint::black_box;
 
 fn benchmark(c: &mut Criterion) {
     let mut group = c.benchmark_group("effects/electronic");

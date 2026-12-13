@@ -278,7 +278,7 @@ fn aac_m4a_roundtrip_via_afconvert() {
     assert!(decoded.frames() >= 8192, "AAC padding should not shorten");
     let decoder = decoded.metadata.decoder.expect("decoder recorded");
     assert!(decoder.contains("aac"), "unexpected decoder {decoder}");
-    assert!(decoder.starts_with("symphonia 0.5/"));
+    assert!(decoder.starts_with("symphonia 0.6/"));
     assert_eq!(decoded.metadata.sha256, crate::sha256_hex(&bytes));
 
     let skip = 2048 + 64; // encoder priming + decoder delay

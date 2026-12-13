@@ -53,7 +53,7 @@ impl Preview {
                             this.document.manager.select_all = true;
                             this.document.manager.input_error = None;
                             this.document.manager.section = None;
-                            this.workspace_focus.focus(window);
+                            this.workspace_focus.focus(window, cx);
                             cx.notify();
                         },
                     )))

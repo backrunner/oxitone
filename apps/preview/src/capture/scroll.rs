@@ -26,9 +26,9 @@ fn arrangement(step: usize, this: &mut Preview) {
     let handle = &this.workspace.arrangement;
     let (max, t) = (handle.max_offset(), sweep(step));
     handle.set_offset(match step / SWEEP {
-        0 => point(-max.width * t, px(0.)),
-        1 => point(px(0.), -max.height * t),
-        _ => point(-max.width * t, -max.height * t),
+        0 => point(-max.x * t, px(0.)),
+        1 => point(px(0.), -max.y * t),
+        _ => point(-max.x * t, -max.y * t),
     });
 }
 
@@ -58,7 +58,9 @@ async fn frame(
     surface.redraw();
     let elapsed = start.elapsed();
     // Let the drawable return to the pool so presentation does not throttle the next sample.
-    Timer::after(Duration::from_millis(12)).await;
+    cx.background_executor()
+        .timer(Duration::from_millis(12))
+        .await;
     elapsed
 }
 

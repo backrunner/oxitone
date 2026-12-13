@@ -43,7 +43,7 @@ png = "0.18"
 plotters = { version = "0.3.7", default-features = false, features = ["bitmap_backend", "ttf"] }
 rustfft = "6.4"
 tempfile = "3"
-libloading = "0.8"
+libloading = "0.9"
 mp3lame-encoder = "0.3.0"
 oxitone-io-macos = { path = "../io-macos" }
 vorbis_rs = { version = "0.5", default-features = false }

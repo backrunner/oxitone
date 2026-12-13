@@ -234,7 +234,7 @@ pub fn input_row(
         .text_size(px(font::BODY))
         .on_click(cx.listener(move |this, _, window, cx| {
             this.start_generator_field(target.clone(), value.clone());
-            this.workspace_focus.focus(window);
+            this.workspace_focus.focus(window, cx);
             cx.notify();
         }));
     let field_box = if multiline {
@@ -293,7 +293,7 @@ pub fn input_chip(
         .child(shown)
         .on_click(cx.listener(move |this, _, window, cx| {
             this.start_generator_field(target.clone(), value.clone());
-            this.workspace_focus.focus(window);
+            this.workspace_focus.focus(window, cx);
             cx.notify();
         }))
 }

@@ -59,7 +59,7 @@ pub fn field(this: &Preview, label: &str, id: Field, value: String, cx: &Context
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.start_vst3_field(id, value.clone());
                     this.document.manager.searching = false;
-                    this.workspace_focus.focus(window);
+                    this.workspace_focus.focus(window, cx);
                     cx.notify();
                 })),
         )

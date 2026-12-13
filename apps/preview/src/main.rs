@@ -54,7 +54,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         return Ok(());
     }
-    Application::new()
+    gpui_platform::application()
         .with_assets(app::about::BrandAssets)
         .run(move |cx: &mut App| {
             assert!(
@@ -70,7 +70,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ]);
             document::code::theme::register_language();
             let bounds = Bounds::centered(None, capture::runner::window_size(), cx);
-            cx.open_window(
+            let open = cx.open_window(
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(bounds)),
                     titlebar: Some(TitlebarOptions {
@@ -90,10 +90,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     // gpui-component inputs track focus through a Root window layer.
                     cx.new(|cx| gpui_component::Root::new(view, window, cx))
                 },
-            )
-            .expect("open preview window");
+            );
+            cx.spawn(async move |_| {
+                open.await.expect("open preview window");
+            })
+            .detach();
             app::native_menu::install(cx);
-            cx.on_window_closed(|cx| {
+            cx.on_window_closed(|cx, _| {
                 if cx.windows().is_empty() {
                     cx.quit();
                 }

@@ -246,7 +246,7 @@ pub fn add(this: &Preview, strip: &Strip, edge: Edge, cx: &Context<Preview>) -> 
         .hover(move |s| s.bg(rgb(t.button_hover)).text_color(rgb(t.text)))
         .child("+ Add FX")
         .on_click(cx.listener(move |this, _, window, cx| {
-            this.choose_plugin(slot.clone(), window);
+            this.choose_plugin(slot.clone(), window, cx);
             cx.stop_propagation();
             cx.notify();
         }))

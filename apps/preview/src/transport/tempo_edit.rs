@@ -181,14 +181,14 @@ pub fn view(this: &Preview, bpm: f64, cx: &Context<Preview>) -> impl IntoElement
                 this.document.manager.searching = false;
                 this.document.tempo.input = Some(format!("{bpm:.1}"));
                 this.document.tempo.select_all = true;
-                this.workspace_focus.focus(window);
+                this.workspace_focus.focus(window, cx);
             }
             cx.notify();
         }))
         .on_mouse_down(
             MouseButton::Right,
             cx.listener(move |this, _, window, cx| {
-                this.workspace_focus.focus(window);
+                this.workspace_focus.focus(window, cx);
                 this.automate_tempo(bpm);
                 cx.stop_propagation();
                 cx.notify();

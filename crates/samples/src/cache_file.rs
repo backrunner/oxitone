@@ -61,7 +61,7 @@ fn verify_existing(path: &Path, expected: &str) -> io::Result<()> {
         }
         hash.update(&block[..count]);
     }
-    if format!("{:x}", hash.finalize()) != expected {
+    if oxitone_core::digest::sha256_text(hash.finalize()) != expected {
         return Err(io::Error::other("cache asset content hash mismatch"));
     }
     Ok(())
@@ -82,7 +82,7 @@ pub(crate) fn publish(
         };
         encode(&mut writer)?;
         writer.flush()?;
-        let hash = format!("{:x}", writer.hash.finalize());
+        let hash = oxitone_core::digest::sha256_text(writer.hash.finalize());
         file.sync_all()?;
         let path = directory.join(format!("{hash}.wav"));
         error_path = path.clone();

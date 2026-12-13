@@ -50,7 +50,7 @@ fn portable_project_loads_verifies_assets_and_renders() {
     let assets_dir = dir.join("assets");
     std::fs::create_dir_all(&assets_dir).unwrap();
     let wav = minimal_wav_bytes();
-    let sha = format!("{:x}", Sha256::digest(&wav));
+    let sha = oxitone_core::digest::sha256_text(Sha256::digest(&wav));
     let rel = format!("assets/{sha}.wav");
     std::fs::write(dir.join(&rel), &wav).unwrap();
 
@@ -119,7 +119,7 @@ fn portable_project_rejects_bad_versions_hashes_and_symlinks() {
     let assets_dir = dir.join("assets");
     std::fs::create_dir_all(&assets_dir).unwrap();
     let wav = minimal_wav_bytes();
-    let sha = format!("{:x}", Sha256::digest(&wav));
+    let sha = oxitone_core::digest::sha256_text(Sha256::digest(&wav));
     let outside = dir.join("outside.wav");
     std::fs::write(&outside, &wav).unwrap();
 

@@ -11,7 +11,7 @@ serde_json.workspace = true
 sha2.workspace = true
 # Import-time decode of compressed assets (06-format-and-export.md §Sample
 # 导入策略); the realtime path never touches compressed data.
-symphonia = { version = "0.5.5", optional = true, default-features = false }
+symphonia = { version = "0.6.1", optional = true, default-features = false }
 # Ogg Vorbis export (aoTuV libvorbis, built from vendored C); native hosts
 # only, so the Wasm build never compiles C.
 vorbis_rs = { version = "0.5", optional = true, default-features = false }

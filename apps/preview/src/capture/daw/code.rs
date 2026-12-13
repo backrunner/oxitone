@@ -95,13 +95,21 @@ impl Smoke {
             3 => {
                 let s = view.read(cx);
                 let document = s.document.view.as_ref().unwrap();
-                if document.revision <= self.revision || !s.document_ready() {
+                // The document reply can arrive between the last render and this step.
+                // Wait for the editor panel to reconcile that exact revision.
+                if document.revision <= self.revision
+                    || !s.document_ready()
+                    || s.code.seen != Some(document.revision)
+                {
                     return;
                 }
                 let text = s.code.input.as_ref().unwrap().read(cx).value();
                 assert!(
                     text.contains("133"),
-                    "DAW tempo edit reaches the editor buffer"
+                    "DAW tempo edit reaches the editor buffer (revision {}, dirty {}, conflict {})",
+                    document.revision,
+                    s.code.dirty,
+                    s.code.conflict.is_some()
                 );
                 assert!(
                     text.contains(TYPED),

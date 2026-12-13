@@ -42,7 +42,7 @@ pub fn view(
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                        this.workspace_focus.focus(window);
+                        this.workspace_focus.focus(window, cx);
                         if event.click_count == 2 {
                             this.document.windows.toggle_maximize(id);
                         } else {
@@ -59,7 +59,7 @@ pub fn view(
         header = header.child(
             t.icon_button("internal-dock", Icon::Split, "Dock")
                 .on_click(cx.listener(move |this, _, window, cx| {
-                    this.dock_editor(id, window);
+                    this.dock_editor(id, window, cx);
                     cx.notify();
                 })),
         );
@@ -92,7 +92,7 @@ pub fn view(
         .child(
             t.icon_button("internal-close", Icon::Close, "Close")
                 .on_click(cx.listener(move |this, _, window, cx| {
-                    this.close_internal(id, window);
+                    this.close_internal(id, window, cx);
                     cx.notify();
                 })),
         );
@@ -128,7 +128,7 @@ pub fn view(
             }),
         )
         .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
-        .on_scroll_wheel(|_, _, cx| cx.stop_propagation())
+        .on_scroll(|_, _, cx| cx.stop_propagation())
         .child(header)
         .child(
             div()

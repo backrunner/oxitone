@@ -22,7 +22,7 @@ impl Smoke {
                 s.document.windows.hidden = true;
                 s.document.notes.clear();
                 s.piano.fit();
-                s.piano_focus.focus(window);
+                s.piano_focus.focus(window, cx);
                 self.revision = s.document.view.as_ref().unwrap().revision;
                 self.velocities = s.pattern_site().unwrap().outputs.iter().map(|o| o.note.velocity).collect();
                 cx.notify();

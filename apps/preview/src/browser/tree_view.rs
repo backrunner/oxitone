@@ -164,7 +164,7 @@ pub fn view(this: &mut Preview, cx: &mut Context<Preview>) -> Div {
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                        this.workspace_focus.focus(window);
+                        this.workspace_focus.focus(window, cx);
                         this.document.browser.focused = true;
                         this.document.browser.selected = Some(action_path.clone());
                         if entry.directory {

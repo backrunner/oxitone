@@ -51,7 +51,7 @@ impl Smoke {
                 bounds.width = 630.;
                 bounds.height = 520.;
                 s.document.windows.set_bounds(WindowId::Plugins, bounds);
-                s.workspace_focus.focus(window);
+                s.workspace_focus.focus(window, cx);
                 cx.notify();
             }),
             1 => self.click("field-Bundle", view, window, cx),
@@ -192,7 +192,10 @@ impl Smoke {
 pub(crate) fn paste(window: &mut Window, text: &str, cx: &mut App) {
     cx.write_to_clipboard(ClipboardItem::new_string(text.to_owned()));
     for key in ["cmd-a", "cmd-v", "enter"] {
-        window.dispatch_keystroke(Keystroke::parse(key).unwrap(), cx);
+        window.dispatch_keystroke(
+            Keystroke::parse_with_os(key, gpui::OperatingSystem::Mac).unwrap(),
+            cx,
+        );
     }
 }
 pub(crate) fn pointer(window: &Window, at: Point<Pixels>, up: bool, cx: &App) {

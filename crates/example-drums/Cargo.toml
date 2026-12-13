@@ -13,7 +13,7 @@ bench = false
 oxitone-plugin = { version = "0.1.1", path = "../plugin" }
 
 [dev-dependencies]
-criterion = "0.5"
+criterion = "0.8"
 serde_json.workspace = true
 
 [[bench]]

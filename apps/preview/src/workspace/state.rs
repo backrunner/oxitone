@@ -130,7 +130,7 @@ impl crate::app::preview::Preview {
             } => {
                 let value = (axis.coordinate(*offset)
                     - (axis.coordinate(event.position) - pointer) * scale)
-                    .clamp(-axis.extent(handle.max_offset()), 0.);
+                    .clamp(-axis.coordinate(handle.max_offset()), 0.);
                 let at = match axis {
                     Axis::Horizontal => point(px(value), offset.y),
                     Axis::Vertical => point(offset.x, px(value)),

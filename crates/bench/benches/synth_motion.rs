@@ -1,11 +1,12 @@
 //! Native synth at 48 kHz / stereo / 128 frames. No device or mixer in this microbench.
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use criterion::{criterion_group, criterion_main, Criterion};
 use oxitone_core::wire::ResampleQuality;
 use oxitone_graph::{
     CreateContext, HostContext, NoteEvent, NoteEventKind, Plugin, PluginResources, ProcessContext,
 };
 use oxitone_instruments::wavetable::WavetableSynthPlugin;
 use std::collections::BTreeMap;
+use std::hint::black_box;
 
 fn benchmark(c: &mut Criterion) {
     let host = HostContext {

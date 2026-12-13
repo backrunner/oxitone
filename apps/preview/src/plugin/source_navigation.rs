@@ -95,7 +95,7 @@ impl Preview {
         editor.shared = false;
         editor.input = None;
         self.document.windows.focus(WindowId::Configuration);
-        self.workspace_focus.focus(window);
+        self.workspace_focus.focus(window, cx);
         cx.notify();
     }
 }

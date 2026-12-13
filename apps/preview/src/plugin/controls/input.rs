@@ -71,7 +71,7 @@ pub fn view(
                 if !editable {
                     return;
                 }
-                this.focus(window);
+                this.focus(window, cx);
                 this.choice_open = None;
                 let _ = this.owner.update(cx, |owner, cx| {
                     if event.click_count == 2 {
@@ -97,7 +97,7 @@ pub fn view(
                 if !automatable {
                     return;
                 }
-                this.focus(window);
+                this.focus(window, cx);
                 this.choice_open = None;
                 let _ = this.owner.update(cx, |owner, cx| {
                     owner.automate_plugin_parameter(&target_auto, &p_auto);
@@ -179,7 +179,7 @@ pub fn waveform(
                 if !enabled {
                     return;
                 }
-                this.focus(window);
+                this.focus(window, cx);
                 this.choice_open = None;
                 let _ = this.owner.update(cx, |owner, cx| {
                     if event.click_count == 2 {
