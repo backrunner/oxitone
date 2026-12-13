@@ -4,4 +4,7 @@ packages:
 allowBuilds:
   "@vscode/vsce-sign": false
   esbuild: true
-  keytar: false
+overrides:
+  "@vscode/vsce>minimatch@10": 11.0.12
+  "@azure/identity@>=4.13.2 <4.14.1": 4.14.1
+  "qs@>=6.0.0 <6.16.1": 6.17.2
