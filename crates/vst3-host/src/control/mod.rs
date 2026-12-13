@@ -187,11 +187,7 @@ impl Controls {
             Command::OpenEditor {} => {
                 #[cfg(target_os = "macos")]
                 if self.editor.is_none() {
-                    self.editor = Some(EditorWindow::open(
-                        plugin,
-                        window::initialize()?,
-                        Mode::Live,
-                    )?);
+                    self.editor = Some(EditorWindow::open(plugin, Mode::Live, window::initialize)?);
                 }
                 #[cfg(not(target_os = "macos"))]
                 return Err(crate::unsupported("macOS VST3 editors only"));

@@ -177,10 +177,16 @@ impl EditorWindow {
         self.size = size;
         Ok(())
     }
-    pub(crate) fn open(plugin: &mut Plugin, mtm: MainThreadMarker, mode: Mode) -> Result<Self> {
+    pub(crate) fn open(
+        plugin: &mut Plugin,
+        mode: Mode,
+        initialize_app: impl FnOnce() -> Result<MainThreadMarker>,
+    ) -> Result<Self> {
         if !plugin.has_editor() {
             return Err(crate::unsupported("This VST3 plugin has no native editor"));
         }
+        // A headless live session must not wait for AppKit to launch just to reject a request.
+        let mtm = initialize_app()?;
         let mut ui = Self::new(plugin, mtm, mode)?;
         // SAFETY: Container is retained until close() detaches the vendor view, including errors.
         let parent = unsafe {
@@ -209,7 +215,7 @@ pub(super) fn show(
     silent: &mut SilentProcessing,
     mtm: MainThreadMarker,
 ) -> Result<bool> {
-    let mut ui = EditorWindow::open(plugin, mtm, Mode::Configuration)?;
+    let mut ui = EditorWindow::open(plugin, Mode::Configuration, || Ok(mtm))?;
     let result = (|| -> Result<bool> {
         loop {
             let outcome = ui.poll(plugin, mtm, 1. / 60.)?;

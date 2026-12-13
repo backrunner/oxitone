@@ -175,6 +175,8 @@ helper 生命周期。`openEditor` / `closeEditor` / `poll` / `setParameter` / `
 随后是有长度上限的 control 1 JSON。音频仍用原有 40 字节包头和多总线 PCM；stream 1…10
 及未来版本拒绝。控制不进入 RealtimePort，也不调用 JavaScript。
 
+live 的 `openEditor` 在启动 AppKit 前先检查插件的编辑器能力。无原生编辑器时返回
+`PluginCapabilityUnsupported`，会话保持运行且 `editorOpen` 为 false。
 helper 主线程在音频块之间和空闲时泵送 AppKit，所有厂商调用串行。live 窗口只提供 Close，
 关闭仅 detach view，处理实例与当前参数继续存活；没有虚假的 Cancel 回滚。setParameter
 验证实际 ParamID/可写性，并通过零样本 process 刷入同一个 DSP；capture 返回该实例的

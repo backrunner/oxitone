@@ -29,6 +29,9 @@ fn main() {
                 .code,
             "PluginCapabilityUnsupported"
         );
+        let state = control.request(Command::Poll {}, timeout).unwrap();
+        assert!(!state.editor_open);
+        assert_eq!(session.status(), Status::Running);
         for parameter_id in [90, 9999] {
             assert_eq!(
                 control
