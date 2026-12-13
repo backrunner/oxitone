@@ -10,9 +10,9 @@ repository.workspace = true
 crc32fast = "1"
 encoding_rs = "0.8"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
-oxitone = { version = "0.1.1", path = "../oxitone" }
-oxitone-core = { version = "0.1.1", path = "../core" }
-oxitone-samples = { version = "0.1.1", path = "../samples" }
+oxitone = { version = "0.1.2", path = "../oxitone" }
+oxitone-core = { version = "0.1.2", path = "../core" }
+oxitone-samples = { version = "0.1.2", path = "../samples" }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

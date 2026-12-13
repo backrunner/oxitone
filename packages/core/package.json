@@ -1,6 +1,6 @@
 {
   "name": "@oxitone/core",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "TypeScript authoring domain model for Oxitone projects",
   "license": "MPL-2.0",
   "homepage": "https://oxitone.alkinum.com",

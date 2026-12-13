@@ -11,10 +11,10 @@ name = "oxitone"
 path = "src/main.rs"
 
 [dependencies]
-oxitone = { version = "0.1.1", path = "../oxitone" }
-oxitone-core = { version = "0.1.1", path = "../core" }
-oxitone-importers = { version = "0.1.1", path = "../importers" }
-oxitone-oxp = { version = "0.1.1", path = "../oxp" }
+oxitone = { version = "0.1.2", path = "../oxitone" }
+oxitone-core = { version = "0.1.2", path = "../core" }
+oxitone-importers = { version = "0.1.2", path = "../importers" }
+oxitone-oxp = { version = "0.1.2", path = "../oxp" }
 serde.workspace = true
 serde_json.workspace = true
 

@@ -5012,7 +5012,7 @@ dependencies = [
 
 [[package]]
 name = "oxitone"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "oxitone-core",
  "oxitone-graph",
@@ -5029,7 +5029,7 @@ dependencies = [
 
 [[package]]
 name = "oxitone-acemusic-mlx"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "acemusic-daemon",
  "acemusic-mlx",
@@ -5051,7 +5051,7 @@ dependencies = [
 
 [[package]]
 name = "oxitone-bench"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "criterion",
  "oxitone-core",
@@ -5069,7 +5069,7 @@ dependencies = [
 
 [[package]]
 name = "oxitone-cli"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "crc32fast",
  "flate2",
@@ -5084,7 +5084,7 @@ dependencies = [
 
 [[package]]
 name = "oxitone-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -5094,14 +5094,14 @@ dependencies = [
 
 [[package]]
 name = "oxitone-dsp"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "oxitone-core",
 ]
 
 [[package]]
 name = "oxitone-example-drums"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "criterion",
  "oxitone-plugin",
@@ -5110,7 +5110,7 @@ dependencies = [
 
 [[package]]
 name = "oxitone-graph"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "oxitone-core",
  "oxitone-plugin",
@@ -5122,7 +5122,7 @@ dependencies = [
 
 [[package]]
 name = "oxitone-importers"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "crc32fast",
  "encoding_rs",
@@ -5138,7 +5138,7 @@ dependencies = [
 
 [[package]]
 name = "oxitone-instruments"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "oxitone-core",
  "oxitone-dsp",
@@ -5150,7 +5150,7 @@ dependencies = [
 
 [[package]]
 name = "oxitone-io-macos"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "coreaudio-sys",
  "oxitone-core",
@@ -5159,7 +5159,7 @@ dependencies = [
 
 [[package]]
 name = "oxitone-mixer"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "oxitone-core",
  "oxitone-dsp",
@@ -5168,7 +5168,7 @@ dependencies = [
 
 [[package]]
 name = "oxitone-napi"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "napi",
  "napi-build",
@@ -5181,7 +5181,7 @@ dependencies = [
 
 [[package]]
 name = "oxitone-oxp"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "crc32fast",
  "flate2",
@@ -5196,7 +5196,7 @@ dependencies = [
 
 [[package]]
 name = "oxitone-oxp-builtin"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "oxitone",
  "oxitone-core",
@@ -5211,11 +5211,11 @@ dependencies = [
 
 [[package]]
 name = "oxitone-plugin"
-version = "0.1.1"
+version = "0.1.2"
 
 [[package]]
 name = "oxitone-preview"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "env_logger",
  "gpui-component",
@@ -5241,7 +5241,7 @@ dependencies = [
 
 [[package]]
 name = "oxitone-render"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "crossbeam-queue",
  "flacenc",
@@ -5269,7 +5269,7 @@ dependencies = [
 
 [[package]]
 name = "oxitone-samples"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "oxitone-core",
  "oxitone-dsp",
@@ -5281,7 +5281,7 @@ dependencies = [
 
 [[package]]
 name = "oxitone-transport"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "oxitone-core",
  "sha2 0.11.3",
@@ -5289,7 +5289,7 @@ dependencies = [
 
 [[package]]
 name = "oxitone-vst3-host"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "base64 0.23.1",
  "crossbeam-queue",
@@ -5307,7 +5307,7 @@ dependencies = [
 
 [[package]]
 name = "oxitone-wasm"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "oxitone-core",
  "oxitone-example-drums",

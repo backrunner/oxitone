@@ -6,6 +6,8 @@ conventional commits (`type(scope): description`).
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-14
+
 ### Fixed
 
 - New standalone projects explicitly disable esbuild's install script so

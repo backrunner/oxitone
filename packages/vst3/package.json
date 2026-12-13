@@ -1,6 +1,6 @@
 {
   "name": "@oxitone/vst3",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Optional isolated VST3 project, inspection and offline render adapter",
   "license": "MPL-2.0",
   "homepage": "https://oxitone.alkinum.com",

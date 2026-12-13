@@ -1,6 +1,6 @@
 {
   "name": "@oxitone/native",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Oxitone public facade: loads the native engine addon and exposes the typed authoring API",
   "license": "MPL-2.0",
   "homepage": "https://oxitone.alkinum.com",

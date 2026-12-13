@@ -21,7 +21,7 @@ oxitone daw .
 ```
 
 编辑 `src/song.ts` 即可修改旋律。命令会执行指定的入口文件，请只打开可信源码。
-运行 `npm install` 可安装编辑器类型和项目本地的 CLI。
+运行 `pnpm install` 或 `npm install` 可安装编辑器类型和项目本地的 CLI。
 用 0.1.1 创建的独立工程中，如果 pnpm 12 提示 esbuild 触发了 `ERR_PNPM_IGNORED_BUILDS`，
 请运行 `pnpm approve-builds '!esbuild'` 后重新执行 `pnpm install`。
 这样会禁用安装脚本，直接使用 macOS 平台包中的二进制文件。
