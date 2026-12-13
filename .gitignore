@@ -36,6 +36,8 @@ tmp/
 .oxitone-save-*.tmp
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.venv/
 
 # OS, environment, editor & local tool state
 .DS_Store
@@ -48,11 +50,17 @@ __pycache__/
 .claude/
 .cursor/
 
-# Benchmarks & generated audio/MIDI artifacts
+# Local model weights and checkpoints
+*.safetensors
+*.ckpt
+
+# Benchmarks & generated audio, MIDI and video exports
 benches/results/
 benchmarks/results/*
 !benchmarks/results/*.json
 *.wav
 *.flac
 *.mid
+*.mp4
+*.mov
 !benches/golden/**/*.wav
