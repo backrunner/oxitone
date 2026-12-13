@@ -1,5 +1,4 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -44,40 +43,30 @@ function isInside(root: string, target: string): boolean {
   return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
 
-function resolvePackageJsonFrom(req: ReturnType<typeof createRequire>, pkgName: string): string | undefined {
-  try {
-    return req.resolve(`${pkgName}/package.json`);
-  } catch {
-    try {
-      let current = dirname(req.resolve(pkgName));
-      while (true) {
-        const candidate = join(current, "package.json");
-        if (existsSync(candidate)) {
-          const meta = JSON.parse(readFileSync(candidate, "utf8")) as { name?: string };
-          if (meta.name === pkgName) return candidate;
-        }
-        const parent = dirname(current);
-        if (parent === current) return undefined;
-        current = parent;
-      }
-    } catch {
-      return undefined;
-    }
+// Runtime resolution can fall back to Bun's global cache or NODE_PATH.
+// Only an installation visible to the project's bundler constrains its SDK.
+function localManifest(root: string, pkgName: string): string | undefined {
+  let current = root;
+  while (true) {
+    const candidate = join(current, "node_modules", pkgName, "package.json");
+    if (existsSync(candidate)) return candidate;
+    const parent = dirname(current);
+    if (parent === current) return undefined;
+    current = parent;
   }
 }
 
 export function discoverProjectLocalSdkPackages(projectRoot: string): LocalSdkPackage[] {
   const absRoot = resolve(projectRoot);
   if (!existsSync(absRoot)) return [];
-  const req = createRequire(join(absRoot, "__oxitone_probe__.js"));
   const cliInternalModules = join(CLI_ROOT, "node_modules");
   const realCliModules = existsSync(cliInternalModules) ? realpathSync(cliInternalModules) : undefined;
 
   const found: LocalSdkPackage[] = [];
   const seenPaths = new Set<string>();
   for (const pkgName of PROBED_PACKAGES) {
-    const pkgJsonPath = resolvePackageJsonFrom(req, pkgName);
-    if (!pkgJsonPath || !existsSync(pkgJsonPath)) continue;
+    const pkgJsonPath = localManifest(absRoot, pkgName);
+    if (!pkgJsonPath) continue;
     const realPkgJson = realpathSync(pkgJsonPath);
     if (realCliModules && isInside(realCliModules, realPkgJson)) continue;
     if (seenPaths.has(realPkgJson)) continue;

@@ -28,6 +28,8 @@ projectRoot 默认为 entry 目录；sourceRoots 显式登记 monorepo 源码包
 本地原生模块重建时，构建脚本在包目录暂存新文件并逐个原子替换，避免原地覆盖 DAW 进程已映射的
 macOS 签名代码页。运行中的会话继续使用原映射，新进程加载新版本。
 打开和草稿求值共用 `oxitone.json` 的版本、结构和 1 MiB 限额检查，以及 `oxitone.json` 可选 `oxitone`（SemVer 范围，如 `"^0.1.0"`）与工程本地 `node_modules/{oxitone,@oxitone/core}` 相对当前 CLI 的前置兼容性预检（不兼容时在 worker 执行前直接报 `ProtocolVersionUnsupported` 并给出 `upgrade-oxitone` 或 `upgrade-project` 修复动作）。会话固定入口和文件所有权。
+SDK 预检按包名查找工程目录及祖先目录最近的 node_modules，支持工作区提升和符号链接。
+不查询 Bun 全局缓存和 NODE_PATH。未安装本地 SDK 的新工程使用 CLI 自带的 SDK。
 如果草稿改变解析后的 `entry`、`sourceRoots` 或 `exclude`，保留上次接受的工程并拒绝保存，
 可以撤销。需要改变目录布局时在磁盘上修改后重新打开。插件依赖等非布局字段仍可在会话内修改。
 

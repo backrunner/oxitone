@@ -95,12 +95,22 @@ export default project;
 const selected = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(commands);
 const root = realpathSync(mkdtempSync(join(tmpdir(), "oxitone runtimes-")));
 let reference;
+let starterWav;
 try {
   for (const runtime of selected) {
     const [binary, ...flags] = commands[runtime];
     const cwd = join(root, runtime);
-    prepare(cwd, runtime);
+    mkdirSync(cwd);
     const run = (...args) => execFileSync(binary, [...flags, ...args], { cwd, stdio: "inherit", timeout: 60_000 });
+    // Exercise the bundled SDK before any local package links exist.
+    run(cli, "init", "starter");
+    run(cli, "project", "check", "starter", "--json");
+    run(cli, "render", "starter/src/song.ts", "starter.wav");
+    const rendered = readFileSync(join(cwd, "starter.wav"));
+    assert.equal(rendered.toString("ascii", 0, 4), "RIFF");
+    if (starterWav) assert.deepEqual(rendered, starterWav);
+    starterWav = rendered;
+    prepare(cwd, runtime);
     run(cli, "build", "song.ts", "-o", "project.mjs");
     run("consumer.mjs", runtime, runner);
     if (runtime === "deno") {

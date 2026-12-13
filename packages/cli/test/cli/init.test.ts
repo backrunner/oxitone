@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -51,6 +51,23 @@ it("defaults to the working directory and refuses to overwrite existing files or
   symlinkSync(target, join(cwd, "link"), "dir");
   expect(spawnSync(process.execPath, [cli, "init", "link"], { cwd }).status).toBe(1);
   expect(readdirSync(target)).toEqual([]);
+});
+
+it("ignores global SDKs but still checks a hoisted workspace SDK", () => {
+  run("init", "song");
+  const global = mkdtempSync(join(cwd, "global-"));
+  const fake = join(global, "oxitone");
+  mkdirSync(fake);
+  writeFileSync(join(fake, "package.json"), JSON.stringify({ name: "oxitone", version: "0.0.1" }));
+  const check = () =>
+    spawnSync(process.execPath, [cli, "project", "check", "song", "--json"], {
+      cwd,
+      env: { ...process.env, NODE_PATH: global },
+      encoding: "utf8",
+    });
+  expect(JSON.parse(check().stdout)).toMatchObject({ ok: true, localPackages: [] });
+  symlinkSync(global, join(cwd, "node_modules"), "dir");
+  expect(JSON.parse(check().stdout)).toMatchObject({ ok: false, localPackages: [{ version: "0.0.1" }] });
 });
 
 it("keeps help successful and bad usage actionable without creating files", () => {
