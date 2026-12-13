@@ -123,6 +123,7 @@ jobs:
           OXITONE_VST3_RESTART_REPORT: target/ci/vst3-restart.json
         run: node scripts/vst3/smoke-vst3-restart.mjs
       - name: Verify VST3 MIDI, SysEx, MIDI-only chains and source persistence without devices
+        timeout-minutes: 8
         env:
           OXITONE_VST3_MIDI_REPORT: target/ci/vst3-midi.json
         run: node scripts/vst3/smoke-vst3-midi.mjs

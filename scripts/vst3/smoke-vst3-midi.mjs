@@ -62,8 +62,10 @@ try {
     }),
   );
   const probe = join(root, "probe.json");
+  console.log("VST3 MIDI · checking native stream and fault handling");
   run("target/release/examples/vst3-midi-probe", [host.hostPath, start, probe]);
   const report = JSON.parse(await readFile(probe, "utf8"));
+  console.log("VST3 MIDI · registering processors and checking offline routes");
   const project = new Project({ seed: 129 });
   const normal = await registerVst3Plugin(project, source("7980"), host);
   const emitter = await registerVst3Plugin(project, source("7986"), host);
@@ -117,6 +119,7 @@ try {
   assert.deepEqual(await render(project), generated);
   const playback = midiPlaybackProject(project);
   report.simulatedBlockSize = playback.blockSize;
+  console.log(`VST3 MIDI · simulated playback and seek at ${playback.blockSize} frames`);
   const session = await playback.compile({ audioBackend: "simulated", latencyMode: "direct", renderAheadBlocks: 16 });
   try {
     await session.play({ bar: 1 }, { startFrame: 0, endFrame: 6000 });
@@ -156,8 +159,11 @@ try {
     cpu: cpus()[0].model,
     os: `${process.platform} ${release()}`,
   });
+  console.log("VST3 MIDI · checking document edits and save/reopen");
   report.sourceTransactions = await checkMidiDocument(project.registeredVst3Plugins, root);
+  console.log("VST3 MIDI · checking MIDI-only chains");
   report.midiOnly = await checkMidiOnly(source, host, root);
+  console.log("VST3 MIDI · checking SysEx routing, playback and recovery");
   report.sysexGraph = await checkSysEx(source, host, root);
   const output = resolve(process.env.OXITONE_VST3_MIDI_REPORT ?? "target/vst3-midi.json");
   await writeFile(output, `${JSON.stringify(report, null, 2)}\n`);
