@@ -1,0 +1,38 @@
+[package]
+name = "oxitone-acemusic-mlx"
+description = "Unified native Apple Silicon ACE-Music-V1-Flash (vendor/acemusic-mlx) and pure-Rust Metal Suno 2/4/12/16-stem separation engine & MCP daemon"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "oxitone_acemusic_mlx"
+path = "src/lib.rs"
+
+[[bin]]
+name = "oxitone-acemusic-mlx"
+path = "src/main.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
+acemusic-mlx = { path = "../../vendor/acemusic-mlx/crates/acemusic-mlx" }
+acemusic-daemon = { path = "../../vendor/acemusic-mlx/crates/acemusic-daemon" }
+oxitone-core = { path = "../core" }
+oxitone-samples = { path = "../samples" }
+dirs = "6"
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+half = "2.7"
+memmap2 = "0.9"
+metal = "0.29"
+objc = "0.2"
+tiny_http = "0.12"
+
+[dev-dependencies]
+crc32fast = "1"
+tempfile = "3"

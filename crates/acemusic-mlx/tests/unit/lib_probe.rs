@@ -1,0 +1,17 @@
+use super::*;
+
+#[test]
+fn crate_reexports_submodule_hardware_probe() {
+    assert!(SUPPORTED_PLATFORM);
+    let hw = probe_hardware().expect("Apple Silicon MLX hardware probe should succeed");
+    assert!(hw.total_ram_gib > 4.0);
+    assert!(!hw.device_name.is_empty());
+}
+
+#[test]
+fn suno_stem_taxonomy_counts_are_consistent() {
+    assert_eq!(stems::taxonomy::SUNO_12_ORDER.len(), 12);
+    assert_eq!(stems::taxonomy::SUNO_16_ORDER.len(), 16);
+    assert_eq!(stems::taxonomy::DEFAULT_BANDS.iter().sum::<usize>(), 1025);
+    assert_eq!(stems::taxonomy::active_mega_instruments().len(), 29);
+}

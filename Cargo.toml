@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-exclude = ["vendor/vst3-host"]
+exclude = ["vendor/vst3-host", "vendor/acemusic-mlx"]
 members = [
     "crates/core",
     "crates/plugin",
@@ -22,6 +22,7 @@ members = [
     "crates/example-drums",
     "crates/oxp-builtin",
     "crates/vst3-host",
+    "crates/acemusic-mlx",
     "apps/preview",
 ]
 
