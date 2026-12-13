@@ -1,6 +1,6 @@
 import type { Project } from "@oxitone/core";
 import type { createDrumMix } from "../mix/drum-mix.js";
-import { fullTurn, halfTurn } from "./drum-fills.js";
+import { fullTurn, halfTurn, undertowFill } from "./drum-fills.js";
 import { form, type DropPhrase } from "./form.js";
 import { ghostStrokes, handDrums, liftDetail, shakerBar, stickBar, tambourineBar } from "./percussion-score.js";
 import { dropBar, dropHats } from "./phrasing.js";
@@ -51,23 +51,34 @@ export function createDrumArrangement(p: Project, d: ReturnType<typeof createDru
       kicks(b, plan.kicks, (t) => (t === 0 ? 1 : t % 0.5 === 0 ? 0.86 : 0.78), "Kick · downbeat and pickups");
       backbeats.push({ beat: b * 4 + 2, weight: 1 });
       bar(snare, b, [note(38, 2, 0.14, 0.97)], "Snare · beat three");
-      bar(clap, b, [note(39, 2.028, 0.15, 0.82)], "Clap · behind the snare");
+      const response = phrase.kind === "undertow";
+      bar(clap, b, [note(39, response ? 2.043 : 2.028, 0.15, response ? 0.95 : 0.82)], "Clap · behind the snare");
       bar(hats, b, dropHats(phrase, pos, plan), "Hats · offbeat accents");
-      if (phrase.full || phrase.kind === "answer")
+      if ((phrase.full && b > form.finale) || phrase.kind === "answer")
         bar(shaker, b, shakerBar(plan.turn === "stop" ? 1.8 : plan.turn === "full" ? 2.5 : 4), "Shaker · sixteenths");
 
-      // A recorded crash opens each phrase with an electronic crash under it. The same kit marks bar five
-      // and plays the ride of the final chorus.
-      if (pos === 0) bar(crash, b, [note(49, 0, 1.5, 0.94)], "Crash · phrase entry");
-      const layer = pos % 4 === 0 ? [note(49, 0, 1, pos === 0 ? 0.7 : 0.72)] : [];
-      if (phrase.full && plan.turn !== "full" && plan.turn !== "stop")
+      // Use only the recorded cymbal on the two sides of Undertow.
+      // Save the doubled crash for the third melodic call, four bars in.
+      const singleCrash = b === form.dropII || b === form.finale;
+      if (pos === 0 || (response && pos === 4)) {
+        const strength = singleCrash ? 0.72 : pos === 0 ? 0.94 : 0.81;
+        bar(crash, b, [note(49, 0, 1.5, strength)], "Crash · phrase entry");
+      }
+      const layer = pos % 4 === 0 && !singleCrash ? [note(49, 0, 1, pos === 0 ? 0.7 : 0.72)] : [];
+      if (phrase.full && b >= form.finale + 2 && plan.turn !== "full" && plan.turn !== "stop")
         layer.push(
           ...[0, 1, 2, 3].filter((t) => pos % 4 !== 0 || t > 0).map((t) => note(51, t, 0.4, t === 2 ? 0.5 : 0.64)),
         );
       bar(ride, b, layer, pos % 4 === 0 ? "Crash · electronic layer" : "Ride · final chorus");
 
       const fill =
-        plan.turn === "full" ? fullTurn(phrase.start / 8) : plan.turn === "half" ? halfTurn(phrase.start / 8) : [];
+        phrase.kind === "undertow"
+          ? undertowFill(pos)
+          : plan.turn === "full"
+            ? fullTurn(phrase.start / 8)
+            : plan.turn === "half"
+              ? halfTurn(phrase.start / 8)
+              : [];
       bar(toms, b, fill, "Toms · phrase turn");
       if (plan.turn === "none") bar(ghost, b, ghostStrokes(pos, plan), "Snare · ghost strokes");
       bar(stick, b, stickBar(phrase, pos, plan), "Side stick · syncopation");

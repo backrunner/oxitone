@@ -60,6 +60,8 @@ export function writeOrchestra(p: Project, mix: ReturnType<typeof createMix>) {
     for (const [i, k] of keys.entries())
       phrase(violin, start + 2 * i, 2, [note(k, 0.07, 7.62, 0.53 + i * 0.025)], "Violins · lift");
   }
+  // Let the cello take E from the last bass reply and walk to F# under the hook.
+  bar(cello, form.finale - 1, [note(52, 2.05, 1.8, 0.52)], "Cello · lead into Beyond");
   // Final chorus: one chord tone per harmony, rising from C#5 to A5 under the lead. C#5 is tied
   // across the D chord as its major seventh, in unison with the lead's C#5 there.
   const ascent = [73, 73, 76, 76, 78, 80, 81] as const;

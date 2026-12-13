@@ -1,22 +1,25 @@
-import { dropStarts, form, seams } from "../score/form.js";
+import { form, seams } from "../score/form.js";
 import type { Mix } from "../mix/mix.js";
 import { automation } from "../shared.js";
 import { STAGE } from "../mix/gain-staging.js";
 
-/**
- * A gain that is 1 everywhere except the empty beat before each drop, where a reverb return would
- * otherwise ring through the silence. It closes after the last note and opens again on the downbeat.
- */
-export const clearBeforeDrops = () =>
-  automation.polyline([
+/** Keep the first drop's short breath. At the second entrance, hold
+ * the earlier chord and delay tails down until the bass has spoken. */
+export const clearBeforeDrops = () => {
+  const first = form.dropI * 4;
+  const second = form.dropII * 4;
+  return automation.polyline([
     { beat: 0, value: 1 },
-    ...dropStarts.flatMap((bar) => [
-      { beat: bar * 4 - 1.6, value: 1 },
-      { beat: bar * 4 - 0.9, value: 0.08 },
-      { beat: bar * 4 - 0.05, value: 0.08 },
-      { beat: bar * 4, value: 1 },
-    ]),
+    { beat: first - 1.6, value: 1 },
+    { beat: first - 0.9, value: 0.08 },
+    { beat: first - 0.05, value: 0.08 },
+    { beat: first, value: 1 },
+    { beat: second - 1.6, value: 1 },
+    { beat: second - 0.9, value: 0 },
+    { beat: second + 0.12, value: 0 },
+    { beat: second + 0.85, value: 1 },
   ]);
+};
 
 /**
  * Reverb throws. The last chord and the last lead note of a drop are sent into the long hall while

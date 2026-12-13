@@ -1,5 +1,6 @@
 import type { DropPhrase } from "./form.js";
 import { note, type Hit } from "../shared.js";
+import { undertow } from "./undertow.js";
 
 type Stroke = readonly [start: number, length: number];
 
@@ -14,7 +15,6 @@ export interface DropBar {
 }
 
 const kickCycle = [[0], [0, 1.5], [0, 3.5], [0, 1.5], [0], [0, 1.5], [0, 2.75, 3.5], [0]] as const;
-const heavyKicks = [[0], [0, 0.75, 3.5], [0, 1.5], [0, 0.75], [0], [0, 0.75, 3.5], [0, 1.5], [0]] as const;
 
 export function dropBar(phrase: DropPhrase, pos: number): DropBar {
   if (phrase.kind === "climax" && pos === 7) {
@@ -28,20 +28,13 @@ export function dropBar(phrase: DropPhrase, pos: number): DropBar {
     };
   }
   const turn = pos === 7 ? "full" : pos === 3 ? "half" : "none";
-  const heavy = phrase.kind === "heavy";
-  const kicks = (heavy ? heavyKicks : kickCycle)[pos]!;
+  if (phrase.kind === "undertow") {
+    const { kicks, strokes } = undertow[pos]!;
+    return { kicks, strokes, turn };
+  }
+  const kicks = kickCycle[pos]!;
   let strokes: readonly Stroke[];
-  if (heavy) {
-    // Call bars state the 3+3+2 stab rhythm. Reply bars leave the midrange to the growls.
-    strokes =
-      pos % 2 === 0
-        ? [
-            [0, 1.3],
-            [1.5, 1.3],
-            [3, 0.5],
-          ]
-        : [];
-  } else if (pos === 7) {
+  if (pos === 7) {
     // Two stabs, then the fill.
     strokes = [
       [0, 1.4],
@@ -90,6 +83,7 @@ export function dropBar(phrase: DropPhrase, pos: number): DropBar {
  * Closed hats switch sample at velocity 64. The quieter one marks the beat.
  */
 export function dropHats(phrase: DropPhrase, pos: number, bar: DropBar): Hit[] {
+  if (phrase.kind === "undertow") return undertowHats(pos);
   const busy = phrase.full || phrase.kind !== "hook";
   const limit = bar.turn === "stop" ? 1.9 : bar.turn === "full" ? 2.9 : 4;
   const hits: Hit[] = [];
@@ -110,4 +104,21 @@ export function dropHats(phrase: DropPhrase, pos: number, bar: DropBar): Hit[] {
   return hits
     .filter((n) => n.start < limit && !(rolled && n.start >= 2.99 && n.duration > 0.05))
     .sort((a, b) => a.start - b.start);
+}
+
+/** Open on the push into a long chord, choke on the next sixteenth.
+ * Pull the hats out of the split bass phrases, then tighten the roll in bar 79. */
+function undertowHats(pos: number): Hit[] {
+  const answer = pos % 2 === 1;
+  const hits = [note(42, 0.51, 0.09, pos % 4 === 0 ? 0.76 : 0.65), note(42, 1, 0.08, 0.36)];
+  if (pos >= 4) hits.push(note(44, 0.758, 0.06, 0.38));
+  if (pos === 4 || pos === 5) hits.push(note(44, 1.756, 0.06, 0.43));
+  hits.push(note(42, 1.51, 0.1, answer ? 0.61 : 0.75));
+  if (!answer) {
+    hits.push(note(46, 2.51, 0.36, 0.74), note(42, 2.76, 0.08, 0.53));
+    if (pos === 6) {
+      for (let i = 0; i < 6; i++) hits.push(note(42, 3.25 + i / 8, 0.05, 0.51 + i * 0.046));
+    } else if (pos !== 4) hits.push(note(42, 3, 0.08, 0.32), note(42, 3.51, 0.12, 0.64));
+  } else if (pos % 4 === 1) hits.push(note(42, 2.51, 0.09, 0.55), note(46, 3.51, 0.27, 0.67));
+  return hits.sort((a, b) => a.start - b.start);
 }

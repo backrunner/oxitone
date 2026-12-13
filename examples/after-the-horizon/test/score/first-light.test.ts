@@ -56,6 +56,7 @@ it("anticipates the build in glass, brings in filtered air and clears the echo b
   const level = lane(s, echo.name!, "level");
   for (const drop of dropStarts) {
     expect(level(drop * 4 - 0.5)).toBeLessThan(0.1);
-    expect(level(drop * 4)).toBe(1);
+    expect(level(drop * 4)).toBe(drop === form.dropII ? 0 : 1);
+    expect(level(drop * 4 + 1)).toBe(1);
   }
 });

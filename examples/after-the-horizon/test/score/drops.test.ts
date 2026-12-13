@@ -3,7 +3,7 @@ import { dropPhrases, form } from "../../src/score/form.js";
 import { dB, DRUM_GROUP_TRIM_DB } from "../../src/mix/gain-staging.js";
 import { createDubstepSong } from "../../src/song.js";
 import { dropMelody } from "../../src/score/themes.js";
-import { events, lane, score } from "../helpers/score.js";
+import { at, events, lane, laneCurves, score } from "../helpers/score.js";
 
 const growls = ["Growl · yoi replies", "Growl · wub replies", "Growl · screech accents"];
 
@@ -22,52 +22,32 @@ it("states the hook in Drop I and the final chorus, answers it higher and saves 
     expect(line.slice(i + 2).every((later) => later.t >= n.t + n.duration)).toBe(true);
 });
 
-it("gives every second bar of the heavy phrase to the growl basses, one voice at a time", () => {
+it("gives Drop II its own mono fundamental and quiet second harmonic with kick ducking", () => {
   const s = createDubstepSong().snapshot();
-  const spoken = growls.flatMap((name) => events(s, name)).sort((a, b) => a.t - b.t);
-  for (const [i, n] of spoken.entries()) {
-    const next = spoken[i + 1];
-    if (next) expect(n.t + n.duration).toBeLessThanOrEqual(next.t);
+  const curves = laneCurves(s, "Sub · short kick duck", "level");
+  const gain = (beat: number) => curves.reduce((value, c) => value * at(c.points, beat), 1);
+  // All eight bars share a clear half-beat after the first kick.
+  const betweenKicks = (bar: number) => gain(bar * 4 + 0.5);
+  const sub = s.channels.find((c) => c.name === "Pressure · mono sub")!;
+  expect(sub.instrument.parameters).toMatchObject({
+    "sub.level": 1,
+    "sub.wave": 0,
+    "sub.octave": 0,
+    "oscA.wavetable": 0,
+    "oscA.octave": 1,
+    "oscA.level": 0.24,
+    "oscB.level": 0,
+  });
+  expect(sub.mixerChannelId).toBe(s.mixerChannels.find((b) => b.name === "Sub · short kick duck")!.id);
+  const unity = betweenKicks(form.dropI);
+  expect(betweenKicks(form.finale) / unity).toBeCloseTo(dB(4));
+  expect(betweenKicks(form.finale + 2)).toBeLessThan(betweenKicks(form.finale));
+  expect(betweenKicks(form.finale + 4)).toBeCloseTo(unity);
+  for (let bar = form.dropII; bar < form.finale; bar++) {
+    expect(betweenKicks(bar) / unity).toBeCloseTo(dB(4.4));
+    expect(gain(bar * 4 + 2) / betweenKicks(bar)).toBeCloseTo(0.28);
+    expect(gain(bar * 4)).toBeLessThan(betweenKicks(bar) * 0.1);
   }
-  const lead = events(s, "Lead · horizon theme");
-  const sub = events(s, "Sub");
-  const chords = events(s, "Supersaw chords");
-  const bass = events(s, "Bassline · harmonic weight");
-  for (let pos = 0; pos < 8; pos++) {
-    const from = (form.dropII + pos) * 4,
-      inBar = <T extends { t: number }>(notes: T[]) => notes.filter((n) => n.t >= from && n.t < from + 4);
-    if (pos % 2 === 0) {
-      expect(inBar(spoken)).toEqual([]);
-      expect(inBar(lead).length).toBeGreaterThan(0);
-      continue;
-    }
-    // The lead has finished its call, and the sine re-articulates with every syllable.
-    expect(lead.every((n) => n.t + n.duration <= from || n.t >= from + 4)).toBe(true);
-    expect(inBar(spoken).length).toBeGreaterThanOrEqual(3);
-    expect(inBar(chords)).toEqual([]);
-    expect(inBar(spoken).every((n) => n.t + n.duration <= from + 1.85 || n.t >= from + 2.25)).toBe(true);
-    const syllables = (notes: typeof sub) => inBar(notes).map((n) => [n.t, n.duration, n.pitch % 12]);
-    expect(syllables(sub)).toEqual(syllables(spoken));
-    expect(inBar(sub).every((n) => n.pitch >= 28 && n.pitch <= 38)).toBe(true);
-    const accents = inBar(bass);
-    expect(accents).toHaveLength(2);
-    for (const accent of accents) {
-      const sine = inBar(sub).find((n) => n.t === accent.t)!;
-      expect(accent.pitch).toEqual(sine.pitch + 12);
-      expect(accent.duration).toBeLessThanOrEqual(Math.min(0.5, sine.duration));
-    }
-  }
-  // Each sentence has its own rhythm.
-  const rhythms = [1, 3, 5, 7].map((pos) =>
-    spoken
-      .filter((n) => Math.floor(n.t / 4) === form.dropII + pos)
-      .map((n) => n.t % 4)
-      .join(),
-  );
-  expect(new Set(rhythms).size).toBe(4);
-  const reply = sub.filter((n) => n.t >= form.dropII * 4 && n.t < form.finale * 4);
-  expect(reply.some((n) => n.duration < 0.25)).toBe(true);
-  expect(reply.at(-1)!.t + reply.at(-1)!.duration).toBeLessThan(form.finale * 4 - 0.5);
 });
 
 it("keeps both saw stacks at written pitch and expands the octave layer in the final chorus", () => {
@@ -79,13 +59,14 @@ it("keeps both saw stacks at written pitch and expands the octave layer in the f
   const halo = score(s, "Supersaw · octave shimmer");
   const voices = (bar: number) => halo.find((clip) => clip.bar === bar)!.notes.filter((n) => n.start === 0).length;
   expect(voices(form.dropI)).toBe(2);
-  expect(voices(form.finale)).toBe(3);
+  expect(voices(form.finale)).toBe(2);
+  expect(voices(form.finale + 2)).toBe(3);
 });
 
 it("lets the bass reply only where the bassline rests in the melodic phrases", () => {
   const s = createDubstepSong().snapshot();
   const bassline = events(s, "Bassline · harmonic weight");
-  const replies = growls
+  const replies = [...growls, "Growl · talking bass"]
     .flatMap((name) => events(s, name))
     .filter((n) => Math.floor(n.t / 4) < form.dropII || n.t >= form.finale * 4);
   expect(replies.length).toBeGreaterThan(20);
@@ -95,26 +76,32 @@ it("lets the bass reply only where the bassline rests in the melodic phrases", (
     for (const n of bassline.filter((n) => Math.floor(n.t / 4) === bar))
       expect(n.t + n.duration).toBeLessThanOrEqual(first);
   }
-  // Timbre is scored too: a vowel per yoi note and a wobble rate per wub note, both as step automation.
-  for (const [channel, parameterId, name] of [
-    ["Growl · yoi", "macro1", "Growl · yoi replies"],
-    ["Growl · wub", "lfo.rateHz", "Growl · wub replies"],
-  ] as const) {
-    const id = s.channels.find((c) => c.name === channel)!.id;
-    const lane = s.automation.find((a) => a.target.entityId === id && a.target.parameterId === parameterId)!;
-    expect(lane.source).toMatchObject({ kind: "curve", interpolation: "step" });
-    const points = (lane.source as { points: unknown[] }).points;
-    expect(points).toHaveLength(events(s, name).length + 1);
-  }
+  const vowels = events(s, "Growl · yoi replies");
+  const [changes] = laneCurves(s, "Growl · yoi", "macro1");
+  expect(changes!.interpolation).toBe("step");
+  expect(changes!.points.map((p) => p.beat)).toEqual([0, ...vowels.map((n) => n.t)]);
 });
 
-it("adds the octave lead, the arpeggio and the ride only where the chorus is at its fullest", () => {
+it("carries two plucked eighths into the chorus before adding octave lead and ride on D", () => {
   const s = createDubstepSong().snapshot();
   const bars = (name: string) => [...new Set(score(s, name).map((c) => c.bar))];
   expect(bars("Lead · octave layer")).toEqual([form.dropI + 8, form.finale, form.finale + 8]);
-  expect(bars("Orbit · final arpeggio")).toEqual(Array.from({ length: 8 }, (_, i) => form.finale + i * 2));
+  expect(bars("Orbit · final arpeggio")).toEqual([
+    form.finale - 1,
+    ...Array.from({ length: 8 }, (_, i) => form.finale + i * 2),
+  ]);
+  const end = form.finale * 4;
+  const arpeggio = events(s, "Orbit · final arpeggio");
+  expect(arpeggio.filter((n) => n.t < end).map((n) => n.t - end)).toEqual([-1, -0.5]);
+  expect(arpeggio.filter((n) => n.t >= end && n.t < end + 4).every((n) => Number.isInteger(n.t * 2))).toBe(true);
+  const first = (name: string) => events(s, name).find((n) => n.t >= end)!.t;
+  expect(first("Shaker · sixteenths")).toBeCloseTo(end + 4.006);
+  expect(first("Lead · octave layer")).toBe(end + 8);
   const ride = events(s, "Ride and crash layer").filter((n) => n.pitch === 51);
-  expect(ride.length).toBeGreaterThan(40);
+  expect(ride[0]!.t).toBe(end + 8);
+  expect(new Set(ride.map((n) => Math.floor(n.t / 4)))).toEqual(
+    new Set([2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14].map((i) => form.finale + i)),
+  );
   expect(ride.every((n) => n.t >= form.finale * 4 && n.t < form.reprise * 4)).toBe(true);
   for (const { start } of dropPhrases) expect(events(s, "Crash").map((n) => n.t)).toContain(start * 4);
 });
@@ -163,7 +150,7 @@ it("keeps the saw stack open through both answers and hands the turns to the bas
   const chords = events(s, "Supersaw chords");
   for (const { start, kind } of dropPhrases) {
     for (let i = 0; i < 32; i++) expect(20 * 1000 ** tone(start * 4 + i)).toBeGreaterThan(11000);
-    if (kind === "heavy") continue;
+    if (kind === "undertow") continue;
     const backbeat = (start + 3) * 4 + 2;
     const stabs = chords.filter((n) => n.t >= backbeat - 2 && n.t < backbeat + 2);
     expect(stabs.length).toBeGreaterThan(0);
@@ -197,6 +184,27 @@ it("resolves the final build suspension to G sharp in the pluck, voice and expos
         .map((n) => n.pitch % 12);
       expect(pitches).toContain(8);
       expect(pitches).not.toContain(9);
+    }
+  }
+});
+
+it("clears the returning lead's G#5 in the upper saws and arpeggio", () => {
+  const s = createDubstepSong().snapshot();
+  const start = form.finale * 4;
+  const lead = events(s, "Lead · horizon theme");
+  const turns = lead.filter((n) => n.pitch === 80 && n.t >= start && n.t < start + 24);
+  expect(turns.map((n) => n.t - start)).toEqual([7, 18.5]);
+  for (const [track, shift] of [
+    ["Supersaw · octave shimmer", 12],
+    ["Orbit · final arpeggio", 0],
+  ] as const) {
+    const notes = events(s, track);
+    for (const turn of turns) {
+      // With legato the next attack takes the mono voice while the old key is still down.
+      const change = lead.find((n) => n.t > turn.t)!;
+      const end = Math.min(turn.t + turn.duration, change.t);
+      const during = notes.filter((n) => n.t < end && n.t + n.duration > turn.t);
+      expect(during.every((n) => n.pitch + shift !== 81)).toBe(true);
     }
   }
 });

@@ -7,6 +7,13 @@ const HIGH = 50,
   FLOOR = 41,
   SNARE = 38;
 
+/** Short pickups in the space left by the bass, leaving the last beat of bar 80 to the lead. */
+export function undertowFill(pos: number): Hit[] {
+  if (pos === 3) return [note(HIGH, 3.5, 0.12, 0.76), note(LOW, 3.75, 0.17, 0.87)];
+  if (pos === 7) return [note(MID, 2.5, 0.12, 0.66), note(FLOOR, 2.75, 0.19, 0.84)];
+  return [];
+}
+
 /** Bar four: a short answer after the backbeat that leaves the downbeat clean. */
 export function halfTurn(variant: number): Hit[] {
   if (variant % 2 === 0) return [note(SNARE, 3.25, 0.1, 0.5), note(HIGH, 3.5, 0.16, 0.74), note(LOW, 3.75, 0.18, 0.86)];

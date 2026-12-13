@@ -47,8 +47,9 @@ export function writePulse(track: Track) {
           b,
           [
             note(keys[0]! + upper, 0, 0.4, 0.67),
-            note(keys[1]! + upper, 1.5, 0.27, 0.6),
-            note(keys[2]! + upper, 2.5, 0.24, 0.54),
+            ...(second
+              ? [note(keys[2]! + upper, 1.5, 0.26, 0.52)]
+              : [note(keys[1]! + upper, 1.5, 0.27, 0.6), note(keys[2]! + upper, 2.5, 0.24, 0.54)]),
           ],
           "Orbit · yield to the lead",
         );

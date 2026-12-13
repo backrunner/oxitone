@@ -4,7 +4,7 @@ import { harmonyAt } from "./harmony.js";
 import type { Mix } from "../mix/mix.js";
 import { bar, note, phrase } from "../shared.js";
 
-/** Risers into each drop, an impact on each arrival and a swell before every phrase inside a drop. */
+/** Use risers into both drops and leave the two sides of Undertow clear of impacts. */
 export function writeTransitions(p: Project, mix: Mix) {
   const glass = p.addTrack("Aurora · reverse chords").use(mix.glass);
   const lift = p.addTrack("Noise · build lift").use(mix.lift);
@@ -50,17 +50,18 @@ export function writeTransitions(p: Project, mix: Mix) {
     phrase(riser, start + 8, 8, [note(54, 0, 30.9, 0.7)], "Riser · one octave in eight bars");
     bar(swell, start + 7, [note(72, 2, 1.98, 0.6)], "Swell · into the rise");
   }
-  for (const start of dropStarts) {
-    bar(impact, start, [note(60, 0, 3.5, 0.95)], "Impact · drop");
-    phrase(fall, start, 2, [note(72, 0, 6.5, 0.8)], "Air · release");
-  }
+  // Only the first entrance needs a noise transient. Leave the second
+  // kick and hook exposed, with a softer wash just behind them.
+  bar(impact, form.dropI, [note(60, 0, 3.5, 0.95)], "Impact · drop");
+  phrase(fall, form.dropI, 2, [note(72, 0, 6.5, 0.8)], "Air · release");
+  phrase(fall, form.dropII, 2, [note(72, 0.14, 5.6, 0.4)], "Air · behind the hook");
   for (const { start, kind } of dropPhrases) {
     if (!dropStarts.includes(start as (typeof dropStarts)[number])) {
-      bar(swell, start - 1, [note(72, 2, 1.98, kind === "hook" ? 0.9 : 0.72)], "Swell · into the phrase");
-      bar(impact, start, [note(60, 0, 3, start === form.finale ? 0.9 : 0.62)], "Impact · phrase");
+      bar(swell, start - 1, [note(72, 2, 1.98, kind === "hook" ? 0.56 : 0.72)], "Swell · into the phrase");
+      if (start !== form.finale) bar(impact, start, [note(60, 0, 3, 0.62)], "Impact · phrase");
     }
   }
-  phrase(fall, form.finale, 2, [note(72, 0, 6.5, 0.7)], "Air · release");
+  phrase(fall, form.finale, 2, [note(72, 0, 6.5, 0.48)], "Air · release");
 
   // Only the first drop lands with an impact. The second resolves through pitched glass.
   const b = form.breakdown;

@@ -1,7 +1,9 @@
+import { pressureSub } from "../instruments/bass-patches.js";
 import { effect, type InstrumentRef, type MixerChannel, type Project } from "@oxitone/core";
 import type { SongAssets } from "../instruments/acoustic-assets.js";
 import { createAcousticChannels } from "./acoustic-channels.js";
 import { createBassChannels } from "./bass-channels.js";
+import { createGrowlSaw } from "./growl-rack.js";
 import { createBuses } from "./buses.js";
 import { createDrumMix } from "./drum-mix.js";
 import { channelStage, dB, MIX_BUS_DB, STAGE, under } from "./gain-staging.js";
@@ -17,10 +19,13 @@ import {
 import {
   bodySaws,
   buildPluck,
+  dropSupersaw,
   flareLead,
   haloChords,
   horizonLead,
   innerStrings,
+  mistPad,
+  prismLead,
   skyChords,
   starBell,
   voxChop,
@@ -43,6 +48,7 @@ export function createMix(p: Project, assets: SongAssets) {
   });
   const halo = synth("Halo · octave shimmer", haloChords(), buses.synthBus, 0.72 * under("chords"));
   const body = synth("Body · centre saws", bodySaws(), buses.synthBus, 0.62 * under("chords"));
+  const core = synth("Sky · drop supersaw", dropSupersaw(), buses.synthBus, 0.96 * under("chords"));
   const lead = synth("Horizon · center lead", horizonLead(), buses.leadBus, 0.95 * under("lead"));
   const flare = p.addChannel({
     name: "Flare · octave lead",
@@ -81,6 +87,18 @@ export function createMix(p: Project, assets: SongAssets) {
   const impact = synth("Impact · arrival noise", impactNoise(), buses.fxBus, 0.38);
   const swell = synth("Swell · reverse noise", reverseSwell(), buses.fxBus, 0.53);
   const boom = synth("Boom · falling sine", subFall(), buses.subBus, 0.5);
+  const padBus = p.addMixerChannel({
+    name: "Mist · break atmosphere",
+    inserts: [
+      effect("filter", { mode: 1, slope: 1, cutoffHz: 112, resonance: 0.707 }),
+      effect("chorus", { rateHz: 0.22, depth: 0.32, delayMs: 22, width: 1.65 }, { mix: 0.27 }),
+    ],
+  });
+  padBus.send(buses.space, { ratio: 0.38 });
+  const pad = synth("Mist · warm pad", mistPad(), padBus, 0.38);
+  const prism = synth("Horizon · pulse lead", prismLead(), buses.leadBus, 0.73 * under("lead"));
+  const pressure = synth("Pressure · mono sub", pressureSub(), buses.subBus, 0.46);
+  const growlSaw = createGrowlSaw(p, buses.rackBus);
   for (const channel of p.channels) channel.level *= channelStage(channel);
   for (const bus of p.mixerChannels)
     if (!bus.isMaster) {
@@ -93,6 +111,7 @@ export function createMix(p: Project, assets: SongAssets) {
     ...bass,
     percussion,
     saw,
+    core,
     halo,
     body,
     lead,
@@ -108,6 +127,10 @@ export function createMix(p: Project, assets: SongAssets) {
     impact,
     swell,
     boom,
+    pad,
+    prism,
+    pressure,
+    growlSaw,
   };
 }
 

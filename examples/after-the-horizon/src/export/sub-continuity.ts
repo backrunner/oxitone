@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-// This tap precedes saturation and ducking. The limit belongs to this low sine
+// This tap precedes saturation and ducking. The limit belongs to these sub patches
 // at its scored level and pitch range. Drum transients can legitimately exceed it.
 export function checkSubContinuity(wav: Buffer, frames: number) {
   // The inspection writer emits a canonical 44-byte stereo IEEE float header.

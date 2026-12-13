@@ -15,6 +15,7 @@ export const BUS_TRIM_DB = {
   chords: 13,
   lead: 4.5,
   bassline: 4.5,
+  growl: 8,
   inner: 2.5,
   piano: 5,
   kick: 1.5,

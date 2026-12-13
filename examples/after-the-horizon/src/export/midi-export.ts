@@ -7,7 +7,7 @@ export function midiSnapshot(source: ProjectSnapshot): ProjectSnapshot {
   const families: [RegExp, number][] = [
     [/^Soft Piano/, 1],
     [/^Grand Piano/, 2],
-    [/pure mono sub|^Boom/, 3],
+    [/mono sub|^Boom/, 3],
     [/harmonic bassline/, 4],
     [/^Undertow/, 5],
     [/^Growl/, 6],
@@ -19,7 +19,7 @@ export function midiSnapshot(source: ProjectSnapshot): ProjectSnapshot {
     [/^(Orbit|Star)/, 13],
     [/^Violin Section/, 14],
     [/^Inner strings/, 15],
-    [/^(Air|Riser|Impact|Swell|Aurora)/, 16],
+    [/^(Air|Riser|Impact|Swell|Aurora|Mist)/, 16],
   ];
   for (const track of [...copy.tracks].sort((a, b) => a.id.localeCompare(b.id))) {
     const channel = copy.channels.find((c) => c.id === track.channelIds[0]);

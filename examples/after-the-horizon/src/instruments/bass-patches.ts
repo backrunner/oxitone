@@ -1,7 +1,7 @@
 import { wavetable } from "@oxitone/core";
 import { hzPerBeat } from "../score/form.js";
 
-/** The only source below 90 Hz apart from the kick: one sine, mono, no detune. */
+/** The two choruses use a single sine with no detune. */
 export const subBass = () =>
   wavetable({
     oscA: { level: 0 },
@@ -9,6 +9,19 @@ export const subBass = () =>
     sub: { wave: "sine", octave: 0, level: 1 },
     voiceMode: "mono",
     amp: { attack: 0.006, decay: 0.1, sustain: 1, release: 0.05 },
+  });
+
+/** Drop II only. Both oscillators follow the same envelope and reset
+ * together. The quiet second harmonic makes the 37–62 Hz line audible
+ * higher up without adding a second oscillator at the fundamental. */
+export const pressureSub = () =>
+  wavetable({
+    oscA: { wave: "sine", octave: 1, level: 0.24, phase: 0 },
+    oscB: { level: 0 },
+    mix: 0,
+    sub: { wave: "sine", octave: 0, level: 1 },
+    voiceMode: "mono",
+    amp: { attack: 0.009, decay: 0.12, sustain: 1, release: 0.031 },
   });
 
 /** A low-passed saw and square one octave above the sub give the root a pitch on small speakers. */
@@ -47,7 +60,7 @@ export const yoiBass = () =>
     amp: { attack: 0.004, decay: 0.2, sustain: 0.8, release: 0.045 },
   });
 
-/** "Wub": a tempo-locked LFO opens and closes the filter. The score steps its rate. */
+/** "Wub": a tempo-locked LFO opens and closes the filter on every sixteenth of the Drop I pickups. */
 export const wubBass = () =>
   wavetable({
     oscA: { bank: "acidReso", position: 0.3, unison: 3, detune: 14, spread: 0.35, phaseSpread: 0.4 },
@@ -55,7 +68,7 @@ export const wubBass = () =>
     mix: 0.4,
     voiceMode: "mono",
     filter: { cutoff: 540, resonance: 0.19 },
-    lfo: { shape: "sine", phase: 0.25, rateHz: hzPerBeat * 2, cutoff: 35, positionA: 0.28, level: 0.68 },
+    lfo: { shape: "sine", phase: 0.25, rateHz: hzPerBeat * 4, cutoff: 35, positionA: 0.28, level: 0.68 },
     amp: { attack: 0.004, decay: 0.2, sustain: 0.85, release: 0.04 },
   });
 

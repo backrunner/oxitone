@@ -1,9 +1,12 @@
+import { applyGrowlMotion } from "./growl-motion.js";
 import type { BassColors } from "../score/drop-bass.js";
-import { builds, dropPhrases, form, hzPerBeat } from "../score/form.js";
+import { builds, dropPhrases, form } from "../score/form.js";
+import { dropMelody } from "../score/themes.js";
+import { dB } from "../mix/gain-staging.js";
 import type { Mix } from "../mix/mix.js";
-import { automation, hz, logScale } from "../shared.js";
+import { automation, hz } from "../shared.js";
 
-/** Filter openings, pitch dives, growl vowels and echo throws. None of these change a level. */
+/** Filter openings, pitch dives, growl articulations and echo throws. */
 export function applyTimbre(mix: Mix, colors: BassColors) {
   // Orbit opens through each build and is brightest as the final arpeggio.
   const pulseTone: readonly [number, number][] = [
@@ -36,43 +39,59 @@ export function applyTimbre(mix: Mix, colors: BassColors) {
       { beat: beat + 48, value: hz(2400) },
       { beat: beat + 62.5, value: hz(6800) },
       { beat: beat + 64, value: hz(11800) },
-      // Hold through the answer. Only close after the landing chord releases.
+      // Keep both answers bright through the end of each drop.
       { beat: seam * 4 - 32, value: hz(13500) },
-      { beat: seam * 4 + 3, value: hz(13500) },
+      { beat: seam * 4, value: hz(13500) },
     );
+    // After the last kick, take the edge off the Dadd9 as the piano steps down.
+    if (!second) cutoff.push({ beat: seam * 4 + 3.5, value: hz(1550) });
   }
   mix.saw.automate("filter.cutoff", automation.polyline(cutoff));
 
-  // Macro 1 bends the three chord layers downward: a short dive on the second stab of the last bar
+  // Macro 1 bends the chord layers downward: a short dive on the second stab of the last bar
   // before a full fill. Keep the final Eadd9 in tune as it rings into the piano.
   const dive = [{ beat: 0, value: 0 }];
   for (const { start, kind } of dropPhrases) {
     const last = (start + 7) * 4;
-    if (kind === "heavy" || kind === "climax") continue;
+    if (kind === "undertow" || kind === "climax") continue;
     dive.push({ beat: last + 1.8, value: 0 }, { beat: last + 2.45, value: 0.6 });
     // Hold the bend through the release, then reset in the silence.
     dive.push({ beat: last + 3.4, value: 0.6 }, { beat: last + 3.5, value: 0 });
   }
-  for (const layer of [mix.saw, mix.halo, mix.body]) layer.automate("macro1", automation.polyline(dive));
+  for (const layer of [mix.saw, mix.core, mix.halo, mix.body]) layer.automate("macro1", automation.polyline(dive));
 
-  // Step automation gives each bass syllable its own vowel or wobble rate.
   const steps = (events: { beat: number; value: number }[], first: number) =>
     automation.curve([{ beat: 0, value: first }, ...events.filter((e) => e.beat > 0)], "step");
   mix.yoi.automate("macro1", steps(colors.vowels, 0));
-  mix.wub.automate(
-    "lfo.rateHz",
-    steps(
-      colors.wobbles.map(({ beat, perBeat }) => ({ beat, value: logScale(hzPerBeat * perBeat, 0.01, 30) })),
-      logScale(hzPerBeat * 2, 0.01, 30),
-    ),
-  );
+  // The final chorus speaks an octave lower. Close its vowels and make up for the fundamental that
+  // the bus filter leaves to the sine.
+  const second = (before: number, after: number) => steps([{ beat: form.finale * 4, value: after }], before);
+  mix.yoi.automate("filter.cutoff", second(hz(3600), hz(2300)));
+  mix.yoi.automate("level", second(mix.yoi.level / 2, (mix.yoi.level * dB(2.5)) / 2));
+  applyGrowlMotion(mix, colors.talk);
 
   // The echo send opens on the last notes of a phrase and closes before the next one.
   const dry = 0.07,
     wet = 0.4;
   const throws = [{ beat: 0, value: dry }];
   for (const { start, kind } of dropPhrases) {
-    for (const bar of kind === "heavy" ? [0, 2, 4, 6] : [3, 7]) {
+    if (kind === "undertow") {
+      // Echo the last note of each call across the bass reply.
+      const line = dropMelody(kind);
+      for (const [i, release] of line.entries()) {
+        const end = release.start + release.duration;
+        if ((line[i + 1]?.start ?? 32) - end < 0.75) continue;
+        const beat = start * 4 + end;
+        throws.push(
+          { beat: beat - 0.42, value: dry },
+          { beat: beat - 0.22, value: 0.27 },
+          { beat: beat + 0.05, value: 0.27 },
+          { beat: beat + 0.28, value: dry },
+        );
+      }
+      continue;
+    }
+    for (const bar of [3, 7]) {
       const beat = (start + bar) * 4;
       if (kind === "climax" && bar === 7) {
         // Catch the sustained F# before it releases. One dotted repeat leads into the piano.

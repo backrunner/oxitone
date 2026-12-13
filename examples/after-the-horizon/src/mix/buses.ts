@@ -4,6 +4,10 @@ import { configureMasterChain, createBassBuses } from "./master-chain.js";
 import { inputTrim } from "./gain-staging.js";
 import { pianoVoicing } from "./piano-voicing.js";
 
+// The dry path stays time-aligned with the 4x soft clipper. Match the small-signal
+// gain and let the drop automation blend in just the rounded peaks.
+const peakClip = (driveDb: number) => effect("clipper", { mode: 1, driveDb, outputDb: -driveDb }, { mix: 0 });
+
 export function createBuses(p: Project, percussion: ReturnType<typeof createDrumMix>) {
   // Returns are filtered and duck under their own input, so tails bloom in the gaps.
   const hall = p.addMixerChannel({
@@ -105,8 +109,9 @@ export function createBuses(p: Project, percussion: ReturnType<typeof createDrum
         sidechainHpHz: 120,
         makeupDb: 1.7,
       }),
-      // Detuned saws drift in and out of phase, so the stack peaks far above its average.
-      // Holding those peaks here keeps them from reaching the master limiter together with the drums.
+      // The four saw layers occasionally line up. Round those crests before
+      // the limiter can turn down the whole chord for the next 60 ms.
+      peakClip(0.5),
       effect("limiter", { ceilingDb: -6.3, releaseMs: 60 }),
     ],
   });
@@ -140,6 +145,7 @@ export function createBuses(p: Project, percussion: ReturnType<typeof createDrum
       }),
       // Leave the scoop and the velocity accents audible over the sustained chord.
       effect("compressor", { thresholdDb: -14, ratio: 2, attackMs: 13, releaseMs: 95, kneeDb: 6, makeupDb: 2.5 }),
+      peakClip(1.5),
       effect("limiter", { ceilingDb: -7.3, releaseMs: 60 }),
     ],
   });

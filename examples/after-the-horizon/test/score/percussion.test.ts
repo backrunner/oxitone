@@ -60,7 +60,7 @@ it("adds ghost strokes, side stick and hand drums between the kick and the backb
       expect(free(n.start, [...taken, ...ghosts.map((g) => g.start)]), `stick ${b}:${n.start}`).toBe(true);
     }
     const pickup = hands.get(b) ?? [];
-    expect(pickup.length > 0).toBe(phrase.kind !== "heavy" && pos % 4 === 1);
+    expect(pickup.length > 0).toBe(phrase.kind !== "undertow" && pos % 4 === 1);
     for (const n of pickup) expect(n.start).toBeGreaterThan(2.4);
   }
   const lift = [form.buildI, form.buildII].flatMap((start) => [4, 5, 6, 7].map((pos) => start + pos));

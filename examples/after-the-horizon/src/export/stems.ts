@@ -7,6 +7,7 @@ import { horizonOxpRegistrations } from "../plugin.js";
 import { outputRoot } from "../paths.js";
 import { inspectSections } from "./verify.js";
 import { MIX_BUS_DB } from "../mix/gain-staging.js";
+import { form } from "../score/form.js";
 
 /**
  * Floors of each bus's own level. A stem is the bus as it reaches the master, `MIX_BUS_DB` lower,
@@ -20,11 +21,13 @@ const dropFloors = [
   ["Hook · center", -27],
   ["Harmony · sustained inner voices", -35],
 ] as const;
-const heavyFloors = [
+const undertowFloors = [
   ["Drums · glue", -24],
-  ["Sub · short kick duck", -26],
-  ["Mid bass · kick sidechain", -27],
-  ["Chords · rhythmic duck", -30],
+  ["Sub · short kick duck", -19],
+  ["Growl rack · kick sidechain", -21],
+  ["Bassline · harmonic foundation", -27],
+  ["Chords · rhythmic duck", -26],
+  ["Hook · center", -27],
   ["Voice · chopped vowel", -36],
 ] as const;
 const breakFloors = [
@@ -51,7 +54,7 @@ const excerpts = [
   { directory: "intro-stems", name: "First light · call and answer", start: 1, leadIn: 0, floors: introFloors },
   { directory: "drop-stems", name: "Open sky · hook", start: 25, leadIn: 0, floors: dropFloors },
   { directory: "break-stems", name: "Weightless · first piano statement", start: 41, leadIn: 2, floors: breakFloors },
-  { directory: "drop-ii-stems", name: "Undertow · bass sentences", start: 73, leadIn: 0, floors: heavyFloors },
+  { directory: "drop-ii-stems", name: "Undertow · half-time bass calls", start: 73, leadIn: 0, floors: undertowFloors },
   { directory: "final-stems", name: "Beyond · final chorus", start: 81, leadIn: 0, floors: dropFloors },
   { directory: "reprise-stems", name: "Afterglow · handoff to the piano", start: 97, leadIn: 2, floors: breakFloors },
   { directory: "outro-stems", name: "Horizon · cello across the bar line", start: 105, leadIn: 2, floors: outroFloors },
@@ -91,6 +94,24 @@ try {
     }
     if (excerpt.leadIn) {
       const rms = (name: string) => files.find((f) => f.name === name)!.level.rmsDbfs;
+      if (excerpt.start === form.breakdown + 1) {
+        // Only the first four bars need support. Averaging the whole break would hide a loud pad.
+        const phrases = (name: string) =>
+          inspectSections(
+            files.find((f) => f.name === name)!.path,
+            [
+              ["Piano", excerpt.leadIn],
+              ["Cello", excerpt.leadIn + 4],
+            ],
+            dubstep.bpm,
+            excerpt.leadIn + 8,
+          );
+        const [pad, tail] = phrases("Mist · break atmosphere");
+        const [piano] = phrases("Piano · close and hall pairs");
+        const gap = piano!.rmsDbfs - pad!.rmsDbfs;
+        assert(gap > 3 && gap < 10, `Break pad must sit behind the piano, measured gap ${gap} dB`);
+        assert(tail!.rmsDbfs < pad!.rmsDbfs - 15, "Break pad obscures the cello entrance");
+      }
       assert(
         rms("Piano · close and hall pairs") > rms("Harmony · sustained inner voices") - 5,
         `${excerpt.name} / sustained harmony masks the piano`,
@@ -104,6 +125,7 @@ try {
           "Sub · short kick duck",
           "Hook · center",
           "Mid bass · kick sidechain",
+          "Growl rack · kick sidechain",
         ])
           assert(rms(name) < -80, `${name} carried through the final release`);
         if (excerpt.start === 105) {

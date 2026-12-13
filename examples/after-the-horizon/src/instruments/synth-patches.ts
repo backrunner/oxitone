@@ -18,6 +18,20 @@ export const skyChords = () =>
     modulation: [{ source: "macro1", target: "pitch", amount: -0.5 }],
   });
 
+/** Drop-only inner voicing. Sixteen saws fan out around a tight, phase-offset centre.
+ * The low-pass opens for each stroke, then rolls back under the lead. */
+export const dropSupersaw = () =>
+  wavetable({
+    oscA: { wave: "saw", unison: 16, detune: 21, spread: 0.92, phase: 0.16, phaseSpread: 0.79 },
+    oscB: { wave: "saw", unison: 3, detune: 5, spread: 0.22, phase: 0.49, phaseSpread: 0.32 },
+    mix: 0.38,
+    filter: { type: "lowpass", cutoff: 3300, resonance: 0.09 },
+    filterEnvelope: { amount: 22, attack: 0.007, decay: 0.31, decayCurve: -0.28, sustain: 0.26, release: 0.11 },
+    amp: { attack: 0.009, decay: 0.36, sustain: 0.9, release: 0.092 },
+    macros: [0],
+    modulation: [{ source: "macro1", target: "pitch", amount: -0.5 }],
+  });
+
 /** Thin, very wide octave layer. It carries only the upper chord tones. */
 export const haloChords = () =>
   wavetable({
@@ -75,6 +89,25 @@ export const horizonLead = () =>
     ],
   });
 
+/** Undertow's lower lead. The pulse narrows on each strike, leaving a soft
+ * octave of saws behind it. Retrigger on the grid under Horizon's legato. */
+export const prismLead = () =>
+  wavetable({
+    oscA: { bank: "pwm", position: 0.18, unison: 5, detune: 12, spread: 0.84, phaseSpread: 0.58 },
+    oscB: { wave: "saw", octave: 1, unison: 7, detune: 20, spread: 1, phaseSpread: 0.83, phase: 0.27 },
+    mix: 0.37,
+    voiceMode: "mono",
+    filter: { cutoff: 1830, resonance: 0.08 },
+    filterEnvelope: { attack: 0.012, decay: 0.21, sustain: 0.19, release: 0.05, amount: 22 },
+    modEnvelope: { attack: 0.001, decay: 0.078, sustain: 0, release: 0.04 },
+    modulation: [
+      { source: "modEnv", target: "pitch", amount: -0.047 },
+      { source: "filterEnv", target: "positionA", amount: 0.45 },
+      { source: "velocity", target: "cutoff", amount: 0.09 },
+    ],
+    amp: { attack: 0.004, decay: 0.19, sustain: 0.69, release: 0.046 },
+  });
+
 /** Octave doubling for the final chorus, spread wide so the centre stays with the main lead. */
 export const flareLead = () =>
   wavetable({
@@ -102,6 +135,19 @@ export const voxChop = () =>
     voiceMode: "legato",
     glide: 0.07,
     amp: { attack: 0.012, decay: 0.3, sustain: 0.74, release: 0.16 },
+  });
+
+/** A soft triangle under a filtered octave of saws. Open slowly as the landing chord recedes. */
+export const mistPad = () =>
+  wavetable({
+    oscA: { wave: "triangle", unison: 5, detune: 6, spread: 0.86, phaseSpread: 0.64 },
+    oscB: { wave: "saw", octave: 1, unison: 3, detune: 9, spread: 1, phase: 0.32, phaseSpread: 0.58 },
+    mix: 0.42,
+    noise: { level: 0.018 },
+    filter: { type: "lowpass", cutoff: 930, resonance: 0.06 },
+    filterEnvelope: { amount: 7, attack: 1.35, decay: 1.8, sustain: 0.48, release: 1.1 },
+    lfo: { shape: "sine", rateHz: 0.18, cutoff: 1.5 },
+    amp: { attack: 0.94, decay: 1.4, sustain: 0.91, release: 1.28 },
   });
 
 /** Slow, bow-like inner voices carry the chord while the saws and bass articulate the groove. */

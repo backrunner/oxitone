@@ -72,20 +72,21 @@ export function writeBuilds(p: Project, mix: Mix, drums: DrumArrangement) {
         );
       }
       if (pos >= 8 && pos < 14 && pos % 2 === 0) {
-        const [a, c, e] = calls[(pos - 8) / 2]!;
+        // Over Bm7 the last call lands on B, leaving the violin on D.
+        const [a, c, e] = second && pos === 12 ? ([78, 81, 83] as const) : calls[(pos - 8) / 2]!;
         bar(vox, b, [note(a, 0, 1.42, 0.7), note(c, 1.5, 1.58, 0.74), note(e, 3, 0.95, 0.8)], "Voice · rising call");
       } else if (pos === 14) {
         bar(
           vox,
           b,
-          [0, 1, 2, 3].map((t) => note(81, t, 0.7, 0.72 + t * 0.03)),
-          "Voice · quarter-note chops",
+          (second ? [0, 1.5, 3] : [0, 1, 2, 3]).map((t) => note(81, t, 0.7, 0.72 + t * 0.03)),
+          second ? "Voice · anticipate the hook" : "Voice · quarter-note chops",
         );
       } else if (pos === 15) {
         bar(
           vox,
           b,
-          [0, 0.5, 1, 1.5].map((t) => note(80, t, 0.36, 0.8 + t * 0.04)),
+          (second ? [0, 0.5, 1] : [0, 0.5, 1, 1.5]).map((t) => note(80, t, 0.36, 0.8 + t * 0.04)),
           "Voice · eighth-note chops",
         );
       }

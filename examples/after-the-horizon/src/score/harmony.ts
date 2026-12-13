@@ -2,11 +2,11 @@ import { form } from "./form.js";
 
 /** The sub root, piano left hand, sustained inner voices and supersaw voicing are scored independently. */
 export interface Chord {
-  /** Sub root between E1 and D2, where a sine still reads on small speakers. */
+  /** Written bass from D1 to D2. Drop II takes the D root down an octave. */
   bass: number;
   left: number;
   inner: readonly [number, number, number];
-  /** Every chorus voicing keeps E5 on top as a pedal under the lead. */
+  /** The wide layer usually keeps E5 on top. B minor follows the melody. */
   sky: readonly [number, number, number, number];
 }
 
@@ -22,14 +22,17 @@ const eSuspended: Chord = { ...eMajor, inner: [59, 64, 69], sky: [59, 64, 69, 76
 const eAddNine: Chord = { ...eMajor, inner: [59, 64, 66] };
 
 const chorus = [fSharp, dMajor, aMajor, eMajor];
+// Keep the chorus voicings. D1 keeps the sub below the kick in Drop II.
+const deepD: Chord = { ...dMajor, bass: 26 };
 const bridge = [dMajor, aOverCSharp, fSharp, eMajor, dMajor, aOverCSharp, bMinor, eSuspended];
 /** The last eight bars of the final chorus lift through VI and VII before landing on the tonic. */
 const climax = [dMajor, eMajor, fSharp, eMajor];
 const outro = [dMajor, dMajor, aOverCSharp, aOverCSharp, eSuspended, eMajor, fSharp, fSharp];
 
-/** Two bars per chord. Suspensions mark the last bars before each section change. */
+/** All three statements of the hook share the same two-bar changes. */
 export function harmonyAt(bar: number): Chord {
   if (bar >= form.outro) return outro[Math.min(bar - form.outro, outro.length - 1)]!;
+  if (bar === form.dropII + 2 || bar === form.dropII + 3) return deepD;
   if (bar === form.buildII + 12 || bar === form.buildII + 13) return bMinor;
   if (bar === 6 || bar === form.dropI - 2 || bar === form.dropII - 2 || bar === form.outro - 2) return eSuspended;
   if (bar === form.breakdown - 1 || bar === form.reprise - 1) return eAddNine;
@@ -41,6 +44,7 @@ export function harmonyAt(bar: number): Chord {
 
 /** Fifth and octave above the bassline, for the centred low saw layer. */
 export function powerChord(bar: number): readonly [number, number] {
-  const { bass } = harmonyAt(bar);
+  const root = harmonyAt(bar).bass;
+  const bass = root === deepD.bass ? dMajor.bass : root;
   return [bass + 19, bass + 24];
 }

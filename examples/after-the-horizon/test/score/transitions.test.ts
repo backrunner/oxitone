@@ -133,6 +133,66 @@ it("lands the drop on the downbeat of the break and brings the pulse back on the
   }
 });
 
+it("peels the landing chord away in stages under the piano's F#–E–D", () => {
+  const s = createDubstepSong().snapshot();
+  const start = form.breakdown * 4;
+  const landing = (name: string) => events(s, name).filter((n) => n.t >= start && n.t < start + 4);
+  const melody = landing("Grand Piano · breakdown").filter((n) => n.pitch >= 74);
+  expect(melody.map((n) => n.pitch)).toEqual([78, 76, 74]);
+  const e = melody[1]!.t - start;
+  const d = melody[2]!.t - start;
+  for (const [name, from, to] of [
+    ["Supersaw · octave shimmer", 0, e],
+    ["Supersaw · low fifths", 2, d],
+    ["Supersaw chords", d, 4],
+  ] as const) {
+    const layer = landing(name);
+    expect(layer.length, name).toBeGreaterThan(0);
+    for (const n of layer) {
+      expect(n.t).toBe(start);
+      expect(n.duration).toBeGreaterThan(from);
+      expect(n.duration).toBeLessThan(to);
+    }
+  }
+
+  const tone = lane(s, "Sky · wide supersaw", "filter.cutoff");
+  expect(hertz(tone(start))).toBeGreaterThan(11000);
+  expect(tone(start + e)).toBeLessThan(tone(start));
+  expect(hertz(tone(start + d))).toBeLessThan(3000);
+  const release = laneCurves(s, "Chords · rhythmic duck", "level").find((c) =>
+    c.points.some((p) => p.beat === start + 4 && p.value === 0),
+  )!;
+  expect(release.interpolation).toBe("smooth");
+  const support = release.points.find((p) => p.beat > start + 2 && p.beat < start + d)!;
+  expect(support.value).toBeGreaterThan(0.3);
+  expect(support.value).toBeLessThan(0.65);
+  expect(release.points.at(-1)).toMatchObject({ value: 1 });
+});
+
+it("holds A and E under the first piano phrase and releases the pad into the cello", () => {
+  const s = createDubstepSong().snapshot();
+  const pads = score(s, "Mist · break pad");
+  expect(pads).toHaveLength(1);
+  expect(pads[0]!.bar).toBe(form.breakdown);
+  const notes = pads[0]!.notes;
+  const sounding = (beat: number) =>
+    notes
+      .filter((n) => n.start <= beat && n.start + n.duration > beat)
+      .map((n) => n.pitch)
+      .sort((a, b) => a - b);
+  expect(sounding(4)).toEqual([50, 57, 64, 66]);
+  expect(sounding(12)).toEqual([49, 57, 64, 71]);
+  expect(notes.filter((n) => n.start < 8 && n.start + n.duration > 8).map((n) => n.pitch)).toEqual([57, 64]);
+  const cello = events(s, "Cellos · lower line").find((n) => n.t >= form.breakdown * 4)!;
+  expect(notes.every((n) => form.breakdown * 4 + n.start + n.duration < cello.t)).toBe(true);
+  const pad = s.channels.find((c) => c.name === "Mist · warm pad")!;
+  expect(pad.instrument.parameters["amp.attack"]).toBeGreaterThan(0.6);
+  expect(pad.instrument.parameters["amp.release"]).toBeGreaterThan(1);
+  const bus = s.mixerChannels.find((m) => m.id === pad.mixerChannelId)!;
+  const space = s.mixerChannels.find((m) => m.name === "Space · long hall")!;
+  expect(bus.sends.some((send) => send.destinationId === space.id && send.ratio > 0)).toBe(true);
+});
+
 it("holds the pedal through each harmony of the break and plays the melody legato in the loud dynamics", () => {
   const s = createDubstepSong().snapshot();
   const clips = score(s, "Grand Piano · breakdown").filter((c) => c.bar >= form.breakdown && c.bar < form.buildII);
@@ -175,7 +235,8 @@ it("throws the last chord of a drop into the long hall and clears both returns b
     for (const start of dropStarts) {
       expect(open(start * 4 - 2)).toBe(1);
       expect(open(start * 4 - 0.5)).toBeLessThan(0.1);
-      expect(open(start * 4)).toBe(1);
+      expect(open(start * 4)).toBe(start === form.dropII ? 0 : 1);
+      expect(open(start * 4 + 1)).toBe(1);
     }
   }
   // Keep one quiet tail behind the Decca recording. No extra short hall on the hammers.
@@ -185,4 +246,20 @@ it("throws the last chord of a drop into the long hall and clears both returns b
     if (m.name !== "Piano · close and hall pairs")
       expect(sendTo(m.name!)).toBeLessThan(sendTo("Piano · close and hall pairs"));
   expect(space.inserts[0]).toMatchObject({ pluginId: "oxitone.reverb" });
+});
+
+it("leaves the second kick clear of the build tail, impact burst and doubled cymbal", () => {
+  const s = createDubstepSong().snapshot();
+  const beat = form.dropII * 4;
+  const starts = (name: string) => events(s, name).filter((n) => n.t >= beat && n.t < beat + 0.1);
+  for (const name of ["Kick", "Crash", "Lead · horizon theme", "Pressure · drop sub"])
+    expect(starts(name)).toHaveLength(1);
+  for (const name of ["Impact · arrivals", "Noise · release", "Ride and crash layer", "Growl · talking bass"])
+    expect(starts(name)).toEqual([]);
+  for (const name of ["Space · long hall", "Hall · filtered return", "Hook · dotted echo"]) {
+    const gain = lane(s, name, "level");
+    expect(gain(beat - 0.03)).toBe(0);
+    expect(gain(beat + 0.1)).toBe(0);
+    expect(gain(beat + 0.5)).toBeGreaterThan(0);
+  }
 });

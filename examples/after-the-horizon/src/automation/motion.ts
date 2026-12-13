@@ -1,10 +1,11 @@
-import type { AutomationSource } from "@oxitone/core";
+import type { AutomationSource, MixerChannel } from "@oxitone/core";
 import type { DrumArrangement } from "../score/drum-arrangement.js";
-import { form } from "../score/form.js";
+import { dropPhrases, dropStarts, form, seams } from "../score/form.js";
 import type { Mix } from "../mix/mix.js";
 import { automation } from "../shared.js";
+import { undertow } from "../score/undertow.js";
 import { clearBeforeDrops } from "./space-motion.js";
-import { STAGE } from "../mix/gain-staging.js";
+import { dB, STAGE } from "../mix/gain-staging.js";
 
 interface Duck {
   beat: number;
@@ -59,7 +60,33 @@ const levels = (shape: readonly (readonly [bar: number, gain: number])[]) =>
     "smooth",
   );
 
+const inDrop = (beat: number) => dropPhrases.some(({ start }) => beat >= start * 4 && beat < (start + 8) * 4);
+
+/** Fade in over the pre-drop gap and back out in the fill, before the piano lands. */
+function dropMix(bus: MixerChannel, plugin: "clipper" | "compressor", wet: number) {
+  const slot = bus.inserts.findIndex((insert) => insert.pluginId === `oxitone.${plugin}`);
+  if (slot < 0) throw new Error(`Missing ${plugin} on ${bus.name}`);
+  bus.automate(
+    `insert.${slot}.mix`,
+    automation.curve(
+      [
+        { beat: 0, value: 0 },
+        ...dropStarts.flatMap((start, i) => [
+          { beat: start * 4 - 0.25, value: 0 },
+          { beat: start * 4, value: wet },
+          { beat: seams[i]! * 4 - 0.75, value: wet },
+          { beat: seams[i]! * 4 - 0.25, value: 0 },
+        ]),
+      ],
+      "smooth",
+    ),
+  );
+}
+
 export function applyDucking(mix: Mix, drums: DrumArrangement) {
+  dropMix(mix.synthBus, "clipper", 0.48);
+  dropMix(mix.leadBus, "clipper", 0.36);
+  dropMix(mix.subBus, "compressor", 1);
   const { kickHits: kicks, backbeats: snares } = drums;
   // A soft kick ducks less: the dip scales with the strength of the hit that causes it.
   const onKick = (floor: number, length: number) =>
@@ -67,16 +94,84 @@ export function applyDucking(mix: Mix, drums: DrumArrangement) {
   const onSnare = (floor: number, length: number, before = 0.02) =>
     snares.map(({ beat, weight }) => ({ beat, floor: 1 - (1 - floor) * weight, length, before }));
 
-  mix.subBus.automate("level", atUnity(duck([...onKick(0.06, 0.42), ...onSnare(0.55, 0.3)])));
+  // Let the chorus sine inherit the weight of the E pedal. It plays
+  // more quietly than Pressure, so keep the lift through the first F#.
+  const subWeight = levels([
+    [0, 1],
+    [form.dropII - 0.04, 1],
+    [form.dropII, dB(4.4)],
+    [form.finale - 0.5, dB(4.4)],
+    [form.finale, dB(4)],
+    [form.finale + 1.75, dB(4)],
+    [form.finale + 4, 1],
+  ]);
+  // Keep the short lead-in to the transient. Hand the rest of the dip to
+  // the kick detector instead of stacking two full recovery envelopes.
+  const onPressure = (beat: number) => beat >= form.dropII * 4 && beat < form.finale * 4;
+  const subKicks = kicks.map(({ beat, weight }) => {
+    if (!inDrop(beat)) return { beat, floor: 1 - 0.94 * weight, length: 0.42 };
+    return { beat, floor: 1 - 0.92 * weight, length: onPressure(beat) ? 0.27 : 0.33 };
+  });
+  // Dip into each backbeat without turning off the low oscillator.
+  const subSnares = onSnare(0.55, 0.3).map((hit) =>
+    onPressure(hit.beat) ? { ...hit, before: 0.24, length: 0.38, floor: 0.28 } : hit,
+  );
+  const subDuck = duck([...subKicks, ...subSnares]);
+  mix.subBus.automate("level", automation.multiply(subWeight, subDuck));
   mix.lowBus.automate("level", atUnity(duck([...onKick(0.2, 0.4), ...onSnare(0.4, 0.4)])));
-  mix.synthBus.automate("level", atUnity(duck([...onKick(0.24, 0.72), ...onSnare(0.3, 0.6, 0.1)])));
-  mix.leadBus.automate("level", atUnity(duck([...onKick(0.62, 0.4), ...onSnare(0.6, 0.35)])));
+  // Release the snare dip before the first bass cut, a sixteenth after the hit.
+  const rackDips = onSnare(0.45, 0.4, 0.3).map((hit) => (onPressure(hit.beat) ? { ...hit, length: 0.19 } : hit));
+  mix.rackBus.automate("level", atUnity(duck(rackDips)));
+  // Let the landing chord bloom out of the kick, then yield to the piano over one bar.
+  const landing = form.breakdown * 4;
+  const release = automation.curve(
+    [
+      { beat: landing + 0.5, value: 1 },
+      { beat: landing + 1.5, value: 0.58 },
+      { beat: landing + 2.5, value: 0.48 },
+      { beat: landing + 4, value: 0 },
+      { beat: landing + 8, value: 1 },
+    ],
+    "smooth",
+  );
+  // Ride the thicker stack after the chord limiter. Take the lift back out in
+  // the last fill so the piano inherits the original landing level.
+  const chordWeight = levels([
+    [0, 1],
+    [form.dropI - 0.25, 1],
+    [form.dropI, dB(1.8)],
+    [form.breakdown - 0.5, dB(1.8)],
+    [form.breakdown, 1],
+    [form.dropII - 0.25, 1],
+    [form.dropII, dB(1.5)],
+    [form.reprise - 0.5, dB(1.5)],
+    [form.reprise, 1],
+  ]);
+  // Start ducking the stacked chords before the snare cracks through the middle.
+  const backbeats = onSnare(0.3, 0.6, 0.1).map((hit) => (inDrop(hit.beat) ? { ...hit, before: 0.34 } : hit));
+  const chords = duck([...onKick(0.24, 0.72), ...backbeats]);
+  mix.synthBus.automate("level", automation.multiply(chordWeight, automation.multiply(chords, release)));
+  // Bring the calls forward, returning to unison level for the last upbeat.
+  const leadGain = levels([
+    [0, 1],
+    [form.dropII, 1],
+    [form.dropII + 0.25, dB(0.9)],
+    [form.finale - 0.5, dB(0.9)],
+    [form.finale, 1],
+  ]);
+  const leadDuck = duck([...onKick(0.62, 0.4), ...onSnare(0.6, 0.35)]);
+  mix.leadBus.automate("level", automation.multiply(leadGain, leadDuck));
   // The pluck starts its figure on the kick. A shallow dip leaves the first note of the motif audible.
   mix.pulseBus.automate("level", atUnity(duck(onKick(0.7, 0.4))));
-  mix.hall.automate(
-    "level",
-    atUnity(automation.multiply(duck([...onKick(0.5, 0.6), ...onSnare(0.6, 0.4)]), clearBeforeDrops())),
-  );
+  // Pull the chord tail behind the first vowel. The hall is back up
+  // before each snare, including the last answer into the chorus.
+  const handoffs = undertow.flatMap(({ bed, pulls }, i) => {
+    if (!bed) return [];
+    const beat = (form.dropII + i) * 4 + pulls[0]!.start;
+    return [{ beat, floor: 0.5, length: 2.15, before: 0.4 }];
+  });
+  const hall = duck([...onKick(0.5, 0.6), ...onSnare(0.6, 0.4), ...handoffs]);
+  mix.hall.automate("level", atUnity(automation.multiply(hall, clearBeforeDrops())));
 
   // The sustained voices swell under the hand-offs and stay out of the way inside the drops.
   const bed = levels([

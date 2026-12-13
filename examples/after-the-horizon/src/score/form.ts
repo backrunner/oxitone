@@ -28,10 +28,10 @@ export const sectionNames = [
   ["Horizon / Outro", form.outro],
 ] as const;
 
-/** A drop is scored in eight-bar phrases. `heavy` trades the lead for bass replies. */
+/** A drop is scored in eight-bar phrases. Undertow gives every second bar to the bass. */
 export interface DropPhrase {
   start: number;
-  kind: "hook" | "answer" | "heavy" | "climax";
+  kind: "hook" | "answer" | "undertow" | "climax";
   /** Layers added for the last chorus: octave lead, ride, arpeggio. */
   full: boolean;
 }
@@ -39,7 +39,7 @@ export interface DropPhrase {
 export const dropPhrases: readonly DropPhrase[] = [
   { start: form.dropI, kind: "hook", full: false },
   { start: form.dropI + 8, kind: "answer", full: false },
-  { start: form.dropII, kind: "heavy", full: false },
+  { start: form.dropII, kind: "undertow", full: false },
   { start: form.finale, kind: "hook", full: true },
   { start: form.finale + 8, kind: "climax", full: true },
 ];

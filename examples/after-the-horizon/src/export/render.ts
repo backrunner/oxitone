@@ -47,12 +47,15 @@ for (const [song, create] of [[dubstep, createProject]] as const) {
     const started = performance.now();
     const result = renderWav(engine, snapshot, {
       path: join(outputRoot, `${song.slug}.wav`),
+      stems: "none",
       end: { beat: beatToWire(song.bars * 4) },
       tailSeconds: 3,
       bitDepth: 24,
       dither: "tpdf",
     });
     const renderSeconds = (performance.now() - started) / 1000;
+    assert.equal(result.files.length, 1, "Expected a single master WAV");
+    assert.equal(result.files[0]!.stem, undefined, "Expected the master mix");
     const file = result.files[0]!,
       expectedSeconds = (song.bars * 4 * 60) / song.bpm + 3;
     assert(Math.abs(file.durationSeconds - expectedSeconds) < 0.01, "Incorrect song duration");
@@ -96,7 +99,7 @@ for (const [song, create] of [[dubstep, createProject]] as const) {
       assert(drop.rmsDbfs > sectionLevels[index - 1]!.rmsDbfs + 2, "Build no longer lifts into drop");
       assert(drop.rmsDbfs < sectionLevels[index - 1]!.rmsDbfs + 8, "Build is too quiet relative to drop");
     }
-    assert(sectionLevels[6]!.rmsDbfs > sectionLevels[5]!.rmsDbfs - 1, "Final chorus is quieter than the heavy phrase");
+    assert(sectionLevels[6]!.rmsDbfs > sectionLevels[5]!.rmsDbfs - 1, "Final chorus loses over 1 dB after Drop II");
     assert(sectionLevels[3]!.rmsDbfs < sectionLevels[2]!.rmsDbfs - 5, "Break no longer contrasts with the drop");
     const phrases: Section[] = Array.from({ length: song.bars / 4 }, (_, i) => [`Phrase ${i + 1}`, i * 4]);
     const phraseLevels = inspectSections(file.path, phrases, song.bpm, song.bars);

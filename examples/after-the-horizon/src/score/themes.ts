@@ -5,7 +5,7 @@ import { note, type Hit } from "../shared.js";
 type Tone = readonly [pitch: number, beat: number, length: number, slide?: "slide"];
 
 // The lead is monophonic with glide. A note that overlaps its successor slides into it,
-// a note that ends early is re-articulated. Each two-bar cell keeps the 3+3+2 grouping of the intro.
+// a note that ends early is re-articulated.
 const hook: readonly Tone[] = [
   // F#m: the C#–E–F# cell, answered from A
   [73, 0, 1.42],
@@ -86,35 +86,38 @@ const climax: readonly Tone[] = [
   [78, 29.5, 1.35],
 ];
 
-// In the heavy phrase the lead only calls. Every second bar belongs to the bass.
-const calls: readonly Tone[] = [
+// Drop I's question, a descending answer, then the rising A and the E answer.
+// The last eighth of each call is sung by the bass. G#–B recalls the build.
+const undertow: readonly Tone[] = [
   [73, 0, 1.42],
   [76, 1.5, 1.58, "slide"],
-  [78, 3, 0.95],
+  [78, 3, 0.38],
   [78, 8, 1.42],
   [76, 9.5, 1.58, "slide"],
-  [73, 11, 0.95],
-  [81, 16, 1.42],
-  [80, 17.5, 1.58, "slide"],
-  [76, 19, 0.95],
+  [74, 11, 0.38],
+  [73, 16, 1.42],
+  [76, 17.5, 1.58, "slide"],
+  [81, 19, 0.38],
   [80, 24, 1.42],
   [83, 25.5, 1.58, "slide"],
-  [80, 27, 0.95],
+  [80, 27, 0.38],
+  [68, 31, 0.43],
+  [71, 31.5, 0.44],
 ];
 
-const lines = { hook, answer, climax, heavy: calls } as const;
+const lines = { hook, answer, climax, undertow } as const;
 
 /** Long notes and the top of each phrase are played harder. */
 export function dropMelody(kind: DropPhrase["kind"]): Hit[] {
   const line = lines[kind];
   const peak = Math.max(...line.map(([pitch]) => pitch));
+  // Leave room for the octave pulses beneath the B5 accent.
+  const accent = kind === "undertow" ? 0.88 : 0.94;
   return line.map(([pitch, beat, length]) =>
-    note(pitch, beat, length, pitch === peak ? 0.94 : length > 2 ? 0.9 : beat % 4 === 0 ? 0.85 : 0.79),
+    note(pitch, beat, length, pitch === peak ? accent : length > 2 ? 0.9 : beat % 4 === 0 ? 0.85 : 0.79),
   );
 }
 
-/** Leave the last 0.95 beat clear after each pickup. */
+/** Release the second pickup early so its tail can clear before the bass. */
 export const dropPickup = (second: boolean): Hit[] =>
-  second
-    ? [note(66, 1.5, 0.45, 0.6), note(68, 2, 0.45, 0.66), note(71, 2.5, 0.55, 0.74)]
-    : [note(68, 2, 0.45, 0.62), note(71, 2.5, 0.55, 0.7)];
+  second ? [note(68, 2, 0.43, 0.66), note(71, 2.5, 0.31, 0.68)] : [note(68, 2, 0.45, 0.62), note(71, 2.5, 0.55, 0.7)];

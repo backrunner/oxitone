@@ -17,8 +17,8 @@ const SNARE = 38,
 /** Where a bar stops so that its fill or its hand-off has room. */
 const limit = (bar: DropBar) => (bar.turn === "stop" ? 1.9 : bar.turn === "full" ? 2.2 : bar.turn === "half" ? 2.9 : 4);
 const within = (bar: DropBar, hits: Hit[]) => hits.filter((hit) => hit.start < limit(bar));
-/** The bars that carry the hand-drum pickup: the second of every four, outside the bass phrase. */
-const handBar = (phrase: DropPhrase, pos: number) => phrase.kind !== "heavy" && pos % 4 === 1;
+/** The second of every four chorus bars. In Undertow the bass plays the pickup. */
+const handBar = (phrase: DropPhrase, pos: number) => phrase.kind !== "undertow" && pos % 4 === 1;
 
 /**
  * Ghost strokes around the backbeat for the three bars of every four that have no fill.

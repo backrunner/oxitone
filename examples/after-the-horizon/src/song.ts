@@ -1,6 +1,6 @@
 import { Project } from "@oxitone/core";
 import { defaultSongAssets, type SongAssetFactory } from "./instruments/acoustic-assets.js";
-import { writeInnerVoices } from "./score/bed.js";
+import { writeBreakPad, writeInnerVoices } from "./score/bed.js";
 import { writeBuilds } from "./score/build.js";
 import { applyBuildMotion } from "./automation/build-motion.js";
 import { writeDrops } from "./score/drop.js";
@@ -16,7 +16,7 @@ import { writePulse } from "./score/pulse.js";
 import { preview } from "./plugin.js";
 import { sections } from "./shared.js";
 import { applySpace } from "./automation/space-motion.js";
-import { writeSparkle } from "./score/sparkle.js";
+import { writePrism, writeSparkle } from "./score/sparkle.js";
 import { applyTimbre } from "./automation/timbre-motion.js";
 
 export const dubstep = {
@@ -49,6 +49,8 @@ export function createDubstepSong(makeAssets: SongAssetFactory = defaultSongAsse
   for (const b of seams) drums.land(b);
   for (let b = form.buildII - 4; b < form.buildII; b++) drums.bridge(b);
   for (let b = form.reprise; b < form.reprise + 5; b++) drums.reprise(b);
+  writeBreakPad(p.addTrack("Mist · break pad").use(mix.pad));
+  writePrism(p.addTrack("Prism · lower hook").use(mix.prism));
 
   applyDucking(mix, drums);
   applyDrumDistance(mix);
