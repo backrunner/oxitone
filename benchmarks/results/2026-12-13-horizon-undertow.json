@@ -1,0 +1,117 @@
+{
+  "title": "After the Horizon / Undertow bass voices",
+  "reference": "Working revision with the three-layer wobble (vowel wavetable, reese and FM rasp on the shared mid-bass bus), before replacing the Drop II replies. Same master chain and soundpacks. The reference uses 28 OXP plug-ins and the revision 29 (adds oxitone.resonator). Files compared at 48 kHz stereo, PCM24 with TPDF, 128-frame blocks and a three-second tail. No output device or listening panel: every figure comes from rendered PCM.",
+  "durationSeconds": 182.2,
+  "master": {
+    "method": "pnpm example:horizon. Section and phrase figures come from the export report. The alignment row cross-correlates the left channel of bars 3–6 and reports the residual of each section after removing the lag.",
+    "before": {
+      "wavSha256": "f6f79e069e841ea7f295da861f08e2890c2ce1c58b5b4e32ccd8803d3f8b9ec3",
+      "lufs": -10.36,
+      "truePeakDbtp": -1.4,
+      "undertowRmsDbfs": -11.44,
+      "undertowCrestDb": 10.0,
+      "undertowPhraseCrestDb": [9.88, 10.01],
+      "undertowStereoCorrelation": 0.83,
+      "undertowBandRmsDbfs": { "below150": -16.03, "150to1000": -17.64, "1000to6000": -19.21, "above6000": -25.33 },
+      "finalChorusRmsDbfs": -11.6,
+      "dropIIArrivalLiftDb": 21.24,
+      "dropIISnareMedianMidLiftDb": 1.67
+    },
+    "after": {
+      "wavSha256": "6e125b329e1093f63dcf05a1f553207b65ad372a843b91e87645bf1a2120cb35",
+      "lufs": -10.28,
+      "truePeakDbtp": -1.4,
+      "undertowRmsDbfs": -11.15,
+      "undertowCrestDb": 9.71,
+      "undertowPhraseCrestDb": [9.61, 9.71],
+      "undertowStereoCorrelation": 0.76,
+      "undertowBandRmsDbfs": { "below150": -16.41, "150to1000": -17.28, "1000to6000": -18.25, "above6000": -24.78 },
+      "finalChorusRmsDbfs": -11.58,
+      "dropIIArrivalLiftDb": 20.91,
+      "dropIISnareMedianMidLiftDb": 1.65
+    },
+    "alignment": {
+      "lagFrames": 72,
+      "note": "The revision arrives 72 frames later. The new channel and bus inserts lengthen the longest compensated path to 1584 frames.",
+      "residualBelowSectionDb": {
+        "intro": 50.4,
+        "buildI": 47.7,
+        "dropI": 43.8,
+        "break": 48.5,
+        "buildII": 47.8,
+        "undertow": 1.3,
+        "finalChorus": 18.4,
+        "repriseAndOutro": 47.9
+      }
+    }
+  },
+  "replies": {
+    "method": "oxitone inspect over bars 73–80 with bus and post-fader taps. Reply figures join bars 74, 76, 78 and 80; call figures join bars 73, 75, 77 and 79. Loudness applies the 48 kHz K-weighting to each joined excerpt without gating. Active crest uses the 20 ms frames within 13 dB of the loudest frame. Band figures are Welch power sums. The bass bus is the shared mid-bass bus in the reference and the Undertow bus in the revision.",
+    "before": {
+      "bassBusReplyLufs": -14.5,
+      "bassBusPeakDbfs": -6.1,
+      "bassBusActiveCrestDb": 10.8,
+      "bassBusCorrelation": 0.72,
+      "bassBusBandDb": { "180to260": -25.9, "1000to1400": -29.3, "2000to2800": -29.9, "8000to11200": -40.2 },
+      "basslineBusReplyLufs": -21.1,
+      "masterReplyLufs": -8.3,
+      "masterCallLufs": -8.3,
+      "masterReplyBandDb": { "90to130": -22.6, "130to180": -21.5, "1000to1400": -25.4, "2000to2800": -25.3 }
+    },
+    "after": {
+      "bassBusReplyLufs": -11.7,
+      "bassBusPeakDbfs": -6.3,
+      "bassBusActiveCrestDb": 8.6,
+      "bassBusCorrelation": 0.56,
+      "bassBusBandDb": { "180to260": -28.1, "1000to1400": -24.7, "2000to2800": -25.2, "8000to11200": -36.6 },
+      "basslineBusReplyLufs": -18.6,
+      "masterReplyLufs": -7.4,
+      "masterCallLufs": -8.0,
+      "masterReplyBandDb": { "90to130": -24.5, "130to180": -22.8, "1000to1400": -22.5, "2000to2800": -22.9 }
+    }
+  },
+  "fullAudit": {
+    "method": "pnpm example:horizon:audit and pnpm example:horizon:stems on the revision.",
+    "channelCount": 51,
+    "maxChannelDbtp": -6.0146,
+    "busCountExcludingMaster": 25,
+    "maxBusDbtp": -5.1526,
+    "undertowBusDbtp": -6.109,
+    "undertowChannelDbtp": { "talk": -9.69, "roar": -9.07, "laser": -12.15, "stab": -10.16 },
+    "monoSubMaxStep": 0.00173,
+    "pianoStrikes": 85,
+    "pianoMaxMonoLossDb": 0.47
+  },
+  "wasm": {
+    "method": "pnpm build:wasm and pnpm example:horizon:wasm, Node v26.13.1, full rendered PCM compared with native. Allocation counters over 4000 process blocks from zero-based bar 24.",
+    "maxPcmDifference": 2.384185791015625e-6,
+    "processAllocations": 0,
+    "processDeallocations": 0,
+    "memoryBytes": 795934720
+  },
+  "profile": {
+    "method": "Release song-profile on the revision's snapshot, native builtin graph with the hash-pinned Circuit library. 128 warmup and 4000 timed blocks per zero-based start bar. Two sequential runs. Another process on the machine used about three cores during the first run. These are offline block times, not callback measurements. The reference snapshot was not profiled.",
+    "cpu": "Apple M5 Max",
+    "device": "offline memory buffers",
+    "sampleRate": 48000,
+    "blockSize": 128,
+    "deadlineMs": 2.66667,
+    "callbackP95Ms": null,
+    "callbackP99Ms": null,
+    "xruns": null,
+    "graphLatencyFrames": 1584,
+    "pluginFaults": 0,
+    "firstRun": [
+      { "startBar": 24, "p95Ms": 0.453, "p99Ms": 0.518, "maxMs": 0.769, "deadlineExceedances": 0 },
+      { "startBar": 72, "p95Ms": 0.522, "p99Ms": 0.631, "maxMs": 3.59, "deadlineExceedances": 1 },
+      { "startBar": 80, "p95Ms": 1.131, "p99Ms": 3.229, "maxMs": 16.977, "deadlineExceedances": 53 },
+      { "startBar": 88, "p95Ms": 0.577, "p99Ms": 0.793, "maxMs": 12.089, "deadlineExceedances": 5 }
+    ],
+    "secondRun": [
+      { "startBar": 24, "p95Ms": 0.464, "p99Ms": 0.527, "maxMs": 0.644, "deadlineExceedances": 0 },
+      { "startBar": 72, "p95Ms": 0.486, "p99Ms": 0.549, "maxMs": 0.894, "deadlineExceedances": 0 },
+      { "startBar": 80, "p95Ms": 0.514, "p99Ms": 0.586, "maxMs": 0.847, "deadlineExceedances": 0 },
+      { "startBar": 88, "p95Ms": 0.518, "p99Ms": 0.596, "maxMs": 0.893, "deadlineExceedances": 0 }
+    ]
+  }
+}

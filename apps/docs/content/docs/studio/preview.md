@@ -22,7 +22,7 @@ pnpm install:cli
 # 以只读预览模式打开离线示例
 oxitone preview examples/offline/src/preview.ts
 
-# 以双向 DAW 模式打开 44 轨示例工程
+# 以双向 DAW 模式打开 50 轨示例工程
 pnpm example:horizon:prepare
 oxitone daw examples/after-the-horizon
 ```

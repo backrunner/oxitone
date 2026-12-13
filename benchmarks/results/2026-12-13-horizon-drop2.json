@@ -1,0 +1,237 @@
+{
+  "title": "After the Horizon / Drop II, bars 73–80",
+  "scope": "The reference is the working arrangement with alternating full-bar growls. Both renders use the same 150 BPM clock, standalone OXP plug-ins, master settings, PCM24 TPDF and three-second tail. All checks were offline.",
+  "method": "Full masters from pnpm example:horizon. Snare contrast uses the first eight beat-three hits of the Drop II impact report, limited to bars 73–80. Bus RMS adds 8 dB to the direct master sends in the corresponding pnpm example:horizon:stems excerpts.",
+  "before": {
+    "wavSha256": "6e125b329e1093f63dcf05a1f553207b65ad372a843b91e87645bf1a2120cb35",
+    "masterLufs": -10.2759,
+    "masterTruePeakDbtp": -1.3979,
+    "dropLufs": -7.688,
+    "dropRmsDbfs": -11.1501,
+    "crestDb": 9.7089,
+    "lowSideToMidDb": -30.0783,
+    "barRmsDbfs": [
+      -11.7094,
+      -10.499,
+      -11.396,
+      -11.0808,
+      -11.5512,
+      -10.4826,
+      -11.4901,
+      -11.1699
+    ],
+    "snareMedian8BarsDb": 1.9441,
+    "arrivalLiftDb": 20.9138,
+    "busRmsDbfs": {
+      "Drums": -16.6146,
+      "Chords": -23.5728,
+      "Hook": -24.8513,
+      "Voice": -28.9499,
+      "Hall": -32.3605,
+      "Sub": -21.6814,
+      "Bassline": -21.0464,
+      "Growl rack": -18.238
+    }
+  },
+  "after": {
+    "wavSha256": "ce31a65d84d6dfd3b1ba695faf4ae312586984da3861f305de1ef8594a45e2bc",
+    "masterLufs": -10.337,
+    "masterTruePeakDbtp": -1.3979,
+    "dropLufs": -8.1433,
+    "dropRmsDbfs": -11.3371,
+    "crestDb": 9.8259,
+    "lowSideToMidDb": -31.316,
+    "barRmsDbfs": [
+      -11.5428,
+      -11.2133,
+      -11.3822,
+      -11.2441,
+      -11.2384,
+      -11.1677,
+      -11.3449,
+      -11.5829
+    ],
+    "snareMedian8BarsDb": 3.1286,
+    "arrivalLiftDb": 20.8228,
+    "busRmsDbfs": {
+      "Drums": -15.9637,
+      "Chords": -22.6435,
+      "Hook": -23.8369,
+      "Voice": -33.9012,
+      "Hall": -31.8675,
+      "Sub": -21.5361,
+      "Bassline": -22.059,
+      "Growl rack": -21.5321
+    }
+  },
+  "comparison": {
+    "method": "Fixed gain per 12.8 s side, 6 ms edge fades, 400 ms silent gap. The isolated bass sums the sub, bassline and growl rack sends with kick ducking intact. Each side was checked separately with FFmpeg ebur128.",
+    "mixLufs": [
+      -14,
+      -14
+    ],
+    "bassLufs": [
+      -17,
+      -17
+    ],
+    "mixGainDb": [
+      -6.3119,
+      -5.8566
+    ],
+    "bassGainDb": [
+      3.386,
+      5.9451
+    ]
+  },
+  "scopeCheck": "All 3432 events outside Drop II match by instrument name, pitch, velocity, onset and duration. The PCM matches exactly through bar 72. Later sections have different PCM with less than 0.004 dB change in section RMS.",
+  "audit": {
+    "meters": 79,
+    "maxInstrumentDbtp": -6.0146,
+    "maxBusDbtp": -5.1526,
+    "monoSubMaxStep": 0.00171256857,
+    "pianoStrikes": 85
+  },
+  "wasm": {
+    "method": "pnpm example:horizon:wasm compares the entire master. Its 4000-block allocation check starts at zero-based bar 24.",
+    "maxPcmDifference": 0.00000250339508,
+    "processAllocations": 0,
+    "processDeallocations": 0
+  },
+  "profile": {
+    "method": "Release song-profile. Native offline graph using built-in DSP and the hash-pinned Circuit library with the rendered project snapshot. Zero-based start bars. Other CPU-intensive jobs were active on this machine. Runs were recorded in order of new score, original working score, then new score again. Starts 72 and 76 are in Drop II and 80 is in the next chorus. Each window covers about 10.67 s after warmup and can cross a section boundary. Deadline counts measure wall time in memory, without an audio device.",
+    "cpu": "Apple M5 Max",
+    "os": "macOS 27.2.1",
+    "rust": "1.100.0",
+    "llvm": "23.1.6",
+    "snapshot": "target/examples/after-the-horizon/after-the-horizon.snapshot.json",
+    "sampleRate": 48000,
+    "blockSize": 128,
+    "tracks": 52,
+    "instrumentChannels": 53,
+    "mixerBuses": 26,
+    "graphLatencyFrames": 1584,
+    "pluginFaults": 0,
+    "device": "offline memory buffers",
+    "callbackP99Ms": null,
+    "xruns": null,
+    "regions": [
+      {
+        "startBar": 72,
+        "warmupBlocks": 128,
+        "blocks": 4000,
+        "meanMs": 0.431615093,
+        "p95Ms": 0.547167,
+        "p99Ms": 0.63525,
+        "maxMs": 0.922125,
+        "peak": 0.835533857,
+        "deadlineMs": 2.66666667,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 76,
+        "warmupBlocks": 128,
+        "blocks": 4000,
+        "meanMs": 0.444115492,
+        "p95Ms": 0.5615,
+        "p99Ms": 0.652125,
+        "maxMs": 0.815125,
+        "peak": 0.843648076,
+        "deadlineMs": 2.66666667,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 80,
+        "warmupBlocks": 128,
+        "blocks": 4000,
+        "meanMs": 0.457012019,
+        "p95Ms": 0.535125,
+        "p99Ms": 0.641042,
+        "maxMs": 3.700541,
+        "peak": 0.83588469,
+        "deadlineMs": 2.66666667,
+        "deadlineExceedances": 4
+      }
+    ],
+    "referenceSnapshot": "target/horizon-drop2/before/after-the-horizon.snapshot.json",
+    "referenceTracks": 50,
+    "referenceInstrumentChannels": 51,
+    "referenceRegions": [
+      {
+        "startBar": 72,
+        "warmupBlocks": 128,
+        "blocks": 4000,
+        "meanMs": 0.427929068,
+        "p95Ms": 0.5565,
+        "p99Ms": 0.637375,
+        "maxMs": 0.96,
+        "peak": 0.839800775,
+        "deadlineMs": 2.66666667,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 76,
+        "warmupBlocks": 128,
+        "blocks": 4000,
+        "meanMs": 0.44758174,
+        "p95Ms": 0.576541,
+        "p99Ms": 0.669583,
+        "maxMs": 1.0335,
+        "peak": 0.835826874,
+        "deadlineMs": 2.66666667,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 80,
+        "warmupBlocks": 128,
+        "blocks": 4000,
+        "meanMs": 0.460917808,
+        "p95Ms": 0.567791,
+        "p99Ms": 0.660208,
+        "maxMs": 0.870833,
+        "peak": 0.835880518,
+        "deadlineMs": 2.66666667,
+        "deadlineExceedances": 0
+      }
+    ],
+    "repeatRegions": [
+      {
+        "startBar": 72,
+        "warmupBlocks": 128,
+        "blocks": 4000,
+        "meanMs": 0.443083403,
+        "p95Ms": 0.565167,
+        "p99Ms": 0.67575,
+        "maxMs": 1.025125,
+        "peak": 0.835533857,
+        "deadlineMs": 2.66666667,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 76,
+        "warmupBlocks": 128,
+        "blocks": 4000,
+        "meanMs": 0.454756577,
+        "p95Ms": 0.572583,
+        "p99Ms": 0.678167,
+        "maxMs": 1.851,
+        "peak": 0.843648076,
+        "deadlineMs": 2.66666667,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 80,
+        "warmupBlocks": 128,
+        "blocks": 4000,
+        "meanMs": 0.472385683,
+        "p95Ms": 0.57675,
+        "p99Ms": 0.663667,
+        "maxMs": 3.615458,
+        "peak": 0.83588469,
+        "deadlineMs": 2.66666667,
+        "deadlineExceedances": 1
+      }
+    ],
+    "referencePluginFaults": 0,
+    "repeatPluginFaults": 0
+  }
+}

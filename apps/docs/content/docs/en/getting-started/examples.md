@@ -1,39 +1,31 @@
 ---
 title: "Examples"
-description: "Four runnable workspace projects covering 44-track production, dynamic Rust/C plugins, offline rendering, and browser Wasm playback."
+description: "Four runnable workspace projects covering 50-track production, dynamic Rust/C plugins, offline rendering, and browser Wasm playback."
 order: 3
 ---
 
-The `examples/` directory provides four complete projects ranging from a minimal offline render to a 44-track mix and a browser player. They double as reference code and regression fixtures.
+The `examples/` directory provides four complete projects ranging from a minimal offline render to a 50-track mix and a browser player. They double as reference code and regression fixtures.
 
-## 1. After the Horizon (44-Track Production)
+## 1. After the Horizon (50-Track Production)
 
-A complete 3-minute, 112-bar melodic dubstep arrangement with 44 tracks, 24 buses, layered wavetable synths, a CC BY 4.0 two-microphone grand piano, public-domain strings, guitar, and drumkit recordings, plus the Circuit drum plugin.
+A complete 3-minute, 112-bar melodic dubstep arrangement with 50 tracks, 25 buses, layered wavetable synths, a CC BY 4.0 two-microphone grand piano, public-domain strings, guitar, and drumkit recordings, plus the Circuit drum plugin.
 
 ```sh
-# Download verified soundpacks and build the local drum plugin
+# Prepare verified soundpacks and the song's standalone plugins
 pnpm example:horizon:prepare
 
 # Render full master WAV and MIDI into target/examples/after-the-horizon
 pnpm example:horizon
 
-# Export individual stems
-pnpm example:horizon:stems
-
 # Open in the native macOS GPUI DAW
 pnpm daw examples/after-the-horizon/src/song.ts
 ```
 
-### Pure `.oxp` Parity Check (`loadBuiltins: false`)
+### Check the master
 
-*After the Horizon* also verifies decoupled OXP execution. Build all 54 standalone `.oxp` packages, then run the project with compiled-in built-ins disabled (`loadBuiltins: false`):
+The default render writes one stereo WAV. For programmatic rendering, `renderWav` defaults to `stems: "none"`. Check `report.json` for integrated loudness, true peak and the dynamics of each section. To isolate mixer buses in seven excerpts, run the optional `pnpm example:horizon:stems` command.
 
-```sh
-pnpm build:oxp --all
-pnpm example:horizon
-```
-
-Both compiled-in execution and pure `.oxp` execution produce bitwise identical SHA-256 WAV masters.
+Preparation builds and pins the standalone `.oxp` packages used by this project. The native render runs with `loadBuiltins: false` and checks plugin formats and fault counts. Repeat the preparation step when adding a new plugin.
 
 ## 2. Midnight Circuit (Dynamic Rust & C Plugins)
 

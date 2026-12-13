@@ -1,0 +1,207 @@
+{
+  "title": "After the Horizon / Drop II, bars 73–80",
+  "scope": "The reference is the working arrangement with the octave lead answers and 16 foreground bass cuts. Both renders use the same 150 BPM clock, standalone OXP plug-ins, master settings, PCM24 TPDF and three-second tail. All checks were offline.",
+  "method": "Full masters from pnpm example:horizon. Snare contrast uses the first eight beat-three hits of the Drop II impact report, limited to bars 73–80. Bus RMS adds 8 dB to the direct master sends in the corresponding pnpm example:horizon:stems excerpts. The 35-100 Hz measurement uses a third-order Butterworth band-pass on both channels of the full-master excerpt. Sub frequency is the strongest FFT bin from 26-80 Hz in a Hann window spanning samples 8500 through 34399 of each sub-stem bar (0.1 Hz bins with zero padding). Null growl levels indicate silence.",
+  "before": {
+    "wavSha256": "ce31a65d84d6dfd3b1ba695faf4ae312586984da3861f305de1ef8594a45e2bc",
+    "masterLufs": -10.337,
+    "masterTruePeakDbtp": -1.3979,
+    "dropLufs": -8.1433,
+    "masterBand35to100HzRmsDbfs": -16.4523,
+    "subPeakHz": [
+      46.2,
+      73.4,
+      55,
+      41.2,
+      46.2,
+      73.4,
+      61.7,
+      41.2
+    ],
+    "dropRmsDbfs": -11.3371,
+    "crestDb": 9.8259,
+    "lowSideToMidDb": -31.316,
+    "barRmsDbfs": [
+      -11.5428,
+      -11.2133,
+      -11.3822,
+      -11.2441,
+      -11.2384,
+      -11.1677,
+      -11.3449,
+      -11.5829
+    ],
+    "growlBarRmsDbfs": [
+      null,
+      -19.4,
+      null,
+      -20.39,
+      -19.53,
+      -18.88,
+      null,
+      -19.38
+    ],
+    "snareMedian8BarsDb": 3.1286,
+    "arrivalLiftDb": 20.8228,
+    "busRmsDbfs": {
+      "Drums": -15.9637,
+      "Chords": -22.6435,
+      "Hook": -23.8369,
+      "Voice": -33.9012,
+      "Hall": -31.8675,
+      "Sub": -21.5361,
+      "Bassline": -22.059,
+      "Growl rack": -21.5321
+    }
+  },
+  "after": {
+    "wavSha256": "8e0cb2440f533ac9cf8f4da8c596666f31252c023d783c25f88b8125458cd47d",
+    "masterLufs": -10.3293,
+    "masterTruePeakDbtp": -1.3979,
+    "dropLufs": -8.0821,
+    "masterBand35to100HzRmsDbfs": -14.7269,
+    "subPeakHz": [
+      46.2,
+      46.2,
+      55,
+      41.2,
+      46.2,
+      36.7,
+      61.7,
+      41.2
+    ],
+    "dropRmsDbfs": -10.7429,
+    "crestDb": 9.28,
+    "lowSideToMidDb": -33.2896,
+    "barRmsDbfs": [
+      -10.7553,
+      -10.639,
+      -10.4727,
+      -10.9615,
+      -10.692,
+      -10.8017,
+      -10.5138,
+      -11.1471
+    ],
+    "growlBarRmsDbfs": [
+      -17.25,
+      -20.12,
+      -19.91,
+      -17.01,
+      -18.8,
+      -21.18,
+      -18.51,
+      -18.11
+    ],
+    "snareMedian8BarsDb": 3.1959,
+    "arrivalLiftDb": 21.6989,
+    "busRmsDbfs": {
+      "Drums": -16.0054,
+      "Chords": -25.3314,
+      "Hook": -26.0635,
+      "Voice": -33.3659,
+      "Hall": -34.2569,
+      "Sub": -17.0517,
+      "Bassline": -21.5821,
+      "Growl rack": -18.6556
+    }
+  },
+  "comparison": {
+    "method": "Fixed gain per 12.8 s side, 6 ms edge fades, 400 ms silent gap. The isolated bass sums the sub, bassline and growl rack sends with kick ducking intact. The rhythm comparison adds the drum group. Each side was checked separately with FFmpeg ebur128.",
+    "mixLufs": [
+      -14,
+      -14
+    ],
+    "bassLufs": [
+      -17,
+      -17
+    ],
+    "rhythmLufs": [
+      -16,
+      -16
+    ],
+    "rhythmGainDb": [
+      2.8657,
+      1.7124
+    ],
+    "mixGainDb": [
+      -5.8566,
+      -5.9178
+    ],
+    "bassGainDb": [
+      5.9451,
+      3.4759
+    ]
+  },
+  "scopeCheck": "All 3432 events outside Drop II match by instrument name, pitch, velocity, onset and duration. The PCM matches exactly through bar 72. Later sections have different PCM with less than 0.005 dB change in section RMS.",
+  "audit": {
+    "meters": 80,
+    "maxInstrumentDbtp": -6.0146,
+    "maxBusDbtp": -5.1526,
+    "monoSubMaxStep": 0.0016260753,
+    "pressureMaxStep": 0.00275084574,
+    "pianoStrikes": 85
+  },
+  "wasm": {
+    "method": "pnpm example:horizon:wasm compares the entire master. Its 4000-block allocation check starts at zero-based bar 24.",
+    "maxPcmDifference": 0.00000250339508,
+    "processAllocations": 0,
+    "processDeallocations": 0
+  },
+  "profile": {
+    "method": "Release song-profile. Native offline graph using built-in DSP and the hash-pinned Circuit library with the rendered project snapshot. Zero-based start bars. Other CPU-intensive jobs were active on this machine.",
+    "cpu": "Apple M5 Max",
+    "os": "macOS 27.2.1",
+    "rust": "1.100.0",
+    "llvm": "23.1.6",
+    "snapshot": "target/examples/after-the-horizon/after-the-horizon.snapshot.json",
+    "sampleRate": 48000,
+    "blockSize": 128,
+    "tracks": 53,
+    "instrumentChannels": 54,
+    "mixerBuses": 26,
+    "graphLatencyFrames": 1584,
+    "pluginFaults": 0,
+    "device": "offline memory buffers",
+    "callbackP99Ms": null,
+    "xruns": null,
+    "regions": [
+      {
+        "startBar": 72,
+        "warmupBlocks": 128,
+        "blocks": 4000,
+        "meanMs": 0.37066171,
+        "p95Ms": 0.475792,
+        "p99Ms": 0.541958,
+        "maxMs": 0.686125,
+        "peak": 0.841441154,
+        "deadlineMs": 2.66666667,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 76,
+        "warmupBlocks": 128,
+        "blocks": 4000,
+        "meanMs": 0.382423529,
+        "p95Ms": 0.477875,
+        "p99Ms": 0.5545,
+        "maxMs": 0.703209,
+        "peak": 0.835356116,
+        "deadlineMs": 2.66666667,
+        "deadlineExceedances": 0
+      },
+      {
+        "startBar": 80,
+        "warmupBlocks": 128,
+        "blocks": 4000,
+        "meanMs": 0.39244686,
+        "p95Ms": 0.489875,
+        "p99Ms": 0.553042,
+        "maxMs": 0.717917,
+        "peak": 0.83588469,
+        "deadlineMs": 2.66666667,
+        "deadlineExceedances": 0
+      }
+    ]
+  }
+}

@@ -1,39 +1,31 @@
 ---
 title: "示例项目"
-description: "仓库内置的四个完整示例：After the Horizon（44 轨编曲）、Midnight Circuit（动态插件）、Offline 与 Web 浏览器演示。"
+description: "仓库内置的四个完整示例：After the Horizon（50 轨编曲）、Midnight Circuit（动态插件）、Offline 与 Web 浏览器演示。"
 order: 3
 ---
 
-仓库的 `examples/` 目录包含四个可直接运行的工程，覆盖从单轨离线渲染到 44 轨完整混音及浏览器播放等常见场景，同时也是回归与性能验证用例。
+仓库的 `examples/` 目录包含四个可直接运行的工程，覆盖从单轨离线渲染到 50 轨完整混音及浏览器播放等常见场景，同时也是回归与性能验证用例。
 
-## 1. After the Horizon（44 轨 Melodic Dubstep）
+## 1. After the Horizon（50 轨 Melodic Dubstep）
 
-这是一首完整的 3 分钟、112 小节编曲工程，包含 44 条轨道、24 条混音总线、多层波表合成器、CC BY 4.0 双麦克风三角钢琴采样、公共领域弦乐/吉他/鼓组录音以及 Circuit 动态鼓机插件。
+这是一首完整的 3 分钟、112 小节编曲工程，包含 50 条轨道、25 条混音总线、多层波表合成器、CC BY 4.0 双麦克风三角钢琴采样、公共领域弦乐/吉他/鼓组录音以及 Circuit 动态鼓机插件。
 
 ```sh
-# 下载并校验所需音色包，同时构建本地鼓机插件
+# 下载并校验音色包，构建工程使用的独立插件
 pnpm example:horizon:prepare
 
 # 渲染完整母带 WAV 与 MIDI 到 target/examples/after-the-horizon
 pnpm example:horizon
 
-# 导出全部分轨 Stems
-pnpm example:horizon:stems
-
 # 在 macOS 原生 DAW 中打开工程
 pnpm daw examples/after-the-horizon/src/song.ts
 ```
 
-### 纯 `.oxp` 模式验证（`loadBuiltins: false`）
+### 检查母带
 
-*After the Horizon* 同时用于验证 OXP 的完全解耦加载。先将全部 54 个内置和示例插件打包为独立 `.oxp`，再在禁用编译期内置插件（`loadBuiltins: false`）的模式下渲染：
+默认只渲染一份立体声母带 WAV。通过程序调用 `renderWav` 时，`stems` 默认为 `"none"`。可在 `report.json` 中检查综合响度、真峰值和各段动态。需要单独检查混音总线时，再运行 `pnpm example:horizon:stems` 导出七个片段的分轨。
 
-```sh
-pnpm build:oxp --all
-pnpm example:horizon
-```
-
-纯 `.oxp` 模式与默认内置模式输出的完整母带 WAV，其 SHA-256 校验值完全一致。
+准备步骤会构建工程实际使用的独立 `.oxp` 插件并记录哈希值。原生渲染时禁用内置插件（`loadBuiltins: false`），逐个检查插件格式和故障次数。新增插件后请重新运行准备步骤。
 
 ## 2. Midnight Circuit（动态 Rust / C 插件）
 
