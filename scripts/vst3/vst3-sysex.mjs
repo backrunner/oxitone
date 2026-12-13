@@ -4,7 +4,7 @@ import { access } from "node:fs/promises";
 import { join } from "node:path";
 import { Project, Pattern } from "../../packages/core/dist/index.js";
 import { registerVst3Plugin, renderVst3Wav, vst3Config } from "../../packages/vst3/dist/index.js";
-import { compare, pcm } from "./vst3-project-audio.mjs";
+import { compare, midiPlaybackProject, pcm } from "./vst3-project-audio.mjs";
 
 export async function checkSysEx(source, host, root) {
   const project = new Project({ seed: 147 });
@@ -93,7 +93,8 @@ export async function checkSysEx(source, host, root) {
   );
   await assert.rejects(access(tooMuch), { code: "ENOENT" });
 
-  const session = await project.compile({ audioBackend: "simulated", renderAheadBlocks: 16 });
+  const playback = midiPlaybackProject(project);
+  const session = await playback.compile({ audioBackend: "simulated", renderAheadBlocks: 16 });
   let diagnostics;
   try {
     await session.play({ bar: 1 }, { startFrame: 0, endFrame: 6000 });
@@ -121,5 +122,12 @@ export async function checkSysEx(source, host, root) {
   } finally {
     await session.dispose();
   }
-  return { checks, diagnostics, standaloneInput: true, outputOwnership: true, overflowNoFile: true };
+  return {
+    checks,
+    diagnostics,
+    simulatedBlockSize: playback.blockSize,
+    standaloneInput: true,
+    outputOwnership: true,
+    overflowNoFile: true,
+  };
 }

@@ -1,5 +1,15 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { Project } from "../../packages/core/dist/index.js";
+
+// Multiple serial helper round trips share one simulated device period.
+// Keep the 128-frame port and offline PCM tests independent of this clock.
+export function midiPlaybackProject(project) {
+  if (process.arch !== "x64") return project;
+  const playback = Project.fromSnapshot({ ...project.snapshot(), blockSize: 512 });
+  for (const registration of project.registeredVst3Plugins) playback.registerVst3(registration);
+  return playback;
+}
 
 export async function pcm(path) {
   const bytes = await readFile(path);

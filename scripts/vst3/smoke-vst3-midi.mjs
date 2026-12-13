@@ -6,7 +6,7 @@ import { cpus, release, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Project, Pattern } from "../../packages/core/dist/index.js";
 import { registerVst3Plugin, vst3Config } from "../../packages/vst3/dist/index.js";
-import { compare, pcm } from "./vst3-project-audio.mjs";
+import { compare, midiPlaybackProject, pcm } from "./vst3-project-audio.mjs";
 import { checkMidiDocument } from "./vst3-midi-document.mjs";
 import { checkMidiOnly } from "./vst3-midi-only.mjs";
 import { checkSysEx } from "./vst3-sysex.mjs";
@@ -115,7 +115,9 @@ try {
   );
   origin.reorderEffects([insert]);
   assert.deepEqual(await render(project), generated);
-  const session = await project.compile({ audioBackend: "simulated", latencyMode: "direct", renderAheadBlocks: 16 });
+  const playback = midiPlaybackProject(project);
+  report.simulatedBlockSize = playback.blockSize;
+  const session = await playback.compile({ audioBackend: "simulated", latencyMode: "direct", renderAheadBlocks: 16 });
   try {
     await session.play({ bar: 1 }, { startFrame: 0, endFrame: 6000 });
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -131,7 +133,12 @@ try {
     report.simulated = await session.diagnostics();
     assert.ok(report.simulated.blocks > 100, `expected >100 blocks, got ${report.simulated.blocks}`);
     // Worker timing stays in the report; an over-budget block is not a ring underrun.
-    for (const key of ["xruns", "nanBlocks", "queueDrops"]) assert.equal(report.simulated[key], 0, key);
+    for (const key of ["xruns", "nanBlocks", "queueDrops"])
+      assert.equal(
+        report.simulated[key],
+        0,
+        `${key} at ${playback.blockSize} frames: ${JSON.stringify(report.simulated)}`,
+      );
     assert.ok(session.pluginDiagnostics().every((p) => p.faults === 0));
   } finally {
     await session.dispose();

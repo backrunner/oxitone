@@ -246,6 +246,9 @@ instrument 节点使用，经 routeMidi 连接下游音源；本节点的乐器�
 
 验证：`node scripts/vst3/smoke-vst3-midi.mjs` 使用真实原生 fixture，分别进行 400 次音频/MIDI 与
 400 次纯 MIDI port 往返，再对照两级 MIDI-only 链、自主生成器的离线 PCM 和模拟 sink。
+端口、离线 PCM 和双插件自主生成器仍用 128 帧。多进程 MIDI 和 SysEx 链的模拟播放在
+x64 用 512 帧，arm64 用 128 帧，报告记录实际块大小。两者均要求超过 100 块，且
+xrun、非有限块、队列丢弃与插件故障均为零。
 包含故障注入、reset、配置恢复、运行中捕获、无输入能力拒绝、保存/恢复与源码事务；
 不打开硬件音频输出。
 

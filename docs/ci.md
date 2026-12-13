@@ -66,6 +66,13 @@ shared runners can preempt the worker. Functional gates still require zero `xrun
 `nanBlocks`, `queueDrops` and plugin faults, alongside exact offline PCM/routing and
 source-transaction checks. Physical performance acceptance remains a separate gate.
 
+The MIDI and SysEx playback graphs with three or more helper processes use a
+512-frame simulated sink on x64 (10.67 ms at 48 kHz) and 128 frames on arm64.
+Both run for over 100 blocks and record the block size. The port, offline
+timing comparisons and two-plugin MIDI generator retain 128 frames on both.
+The ACE Music hardware probe checks the linked SDK when available and requires
+the explicit `NativeUnavailable` result on hosts built without MLX.
+
 These files establish the automation but are not evidence of a successful remote
 run. Record the first successful runs in the milestone audit after CI executes.
 Physical-device switching/unplugging, 10/60-minute sustained load, minimum macOS
