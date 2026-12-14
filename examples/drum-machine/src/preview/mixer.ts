@@ -1,9 +1,9 @@
 import { createAutomationNamespace } from "@oxitone/core";
-import createProject from "./song.js";
+import { createPreviewProject } from "./song.js";
 
 /** A routed version of Midnight Circuit for exploring the read-only Mixer. */
 export default function createMixerPreview() {
-  const project = createProject();
+  const project = createPreviewProject("routed");
   const drums = project.addMixerChannel({ name: "Drum bus" });
   const music = project.addMixerChannel({
     name: "Music bus",

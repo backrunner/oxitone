@@ -98,7 +98,8 @@ pnpm preview examples/drum-machine/src/preview/mixer.ts
 
 It routes instruments through Drum/Music buses, adds Room reverb and Tape echo returns,
 and includes pre/post-fader sends, an automated send and a drum sidechain into the
-Music bus compressor. The original song/export entry stays available separately.
+Music bus compressor. This preview loads the built-in catalog alongside the two
+hash-pinned external plugins. The original song preview and export use standalone OXP packages.
 
 Change `examples/drum-machine/src/score/song.ts` while it plays. The runner watches local
 static imports, evaluates the project, and sends each changed snapshot to
