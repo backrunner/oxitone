@@ -183,10 +183,10 @@ impl WindowManager {
                     340.
                 })
                 .min(w);
-                let min_h = (if drag.id == WindowId::Plugins {
-                    300_f32
-                } else {
-                    180.
+                let min_h = (match drag.id {
+                    WindowId::Plugins => 300_f32,
+                    WindowId::Mixer => 260.,
+                    _ => 180.,
                 })
                 .min(h);
                 if left {

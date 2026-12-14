@@ -126,6 +126,7 @@ impl Preview {
     }
 
     fn poll(&mut self, cx: &mut Context<Self>) {
+        self.scroll_chain_drag();
         while let Ok(event) = self.backend.events.try_recv() {
             match event {
                 UiEvent::Metronome(enabled) => {
@@ -141,20 +142,23 @@ impl Preview {
                             .windows
                             .focus(crate::workspace::windows::manager::WindowId::Patterns);
                     }
-                    if !project
-                        .telemetry
-                        .channels
-                        .iter()
-                        .chain(&project.telemetry.buses)
-                        .any(|node| node.id == self.selected_scope)
+                    if self.selected_scope != "mix_master"
+                        && !project
+                            .telemetry
+                            .channels
+                            .iter()
+                            .chain(&project.telemetry.buses)
+                            .any(|node| node.id == self.selected_scope)
                     {
                         self.selected_scope = "mix_master".into();
+                        self.workspace.chain.reset_owner();
                     }
                     if !self.project.as_ref().is_some_and(|old| {
                         std::sync::Arc::ptr_eq(&old.telemetry, &project.telemetry)
                     }) {
                         self.analysis.clear();
                     }
+                    self.reconcile_chain(&project);
                     self.project = Some(project);
                     self.reconcile_pattern_selection();
                     self.reveal_new_automation();

@@ -5,7 +5,6 @@ use crate::{
     mixer::inserts::insert::{Surface, Zone},
     mixer::inserts::rack_plan::{LINE, ROW, TALL},
     mixer::inserts::slot_controls::{drop_marker, power, probe},
-    mixer::inspector::InspectorTab,
     mixer::model::{Strip, STRIP_WIDTH},
     plugin::details::DetailTarget,
     ui::icons::{icon, Icon},
@@ -255,20 +254,19 @@ pub fn add(this: &Preview, strip: &Strip, edge: Edge, cx: &Context<Preview>) -> 
 pub fn more(
     t: Theme,
     strip: &Strip,
-    hidden: usize,
+    first_hidden: usize,
     edge: Edge,
     cx: &Context<Preview>,
 ) -> Stateful<Div> {
     let id = strip.id.clone();
+    let hidden = strip.effects.len() - first_hidden;
     row(format!("rack-more-{}", strip.id), ROW, edge, t)
         .justify_center()
         .text_color(rgb(t.muted))
         .hover(move |s| s.bg(rgb(t.button_hover)).text_color(rgb(t.text)))
         .child(format!("+{hidden} more"))
         .on_click(cx.listener(move |this, _, _, cx| {
-            this.select_mixer(&id);
-            this.workspace.inspector_open = true;
-            this.workspace.inspector_tab = InspectorTab::Chain;
+            this.open_chain(&id, Some(first_hidden));
             cx.stop_propagation();
             cx.notify();
         }))

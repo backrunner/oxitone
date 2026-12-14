@@ -1,90 +1,153 @@
-//! Chain panel for the selected strip in signal order: a SOURCE card with the instrument,
-//! then an INSERTS card of numbered effects ending in an add row. Rows share one grid.
+//! A horizontal device lane attached to the Mixer, independent of the routing sidebar.
+use super::{
+    device,
+    layout::{Layout, EDGE, GAP},
+    state, toolbar,
+};
 use crate::{
     app::preview::Preview,
-    mixer::inserts::slot_controls::label,
-    mixer::model::Strip,
-    ui::icons::{icon, Icon},
+    mixer::{
+        inserts::{
+            insert::{Surface, Zone},
+            slot_controls::probe,
+        },
+        model::Strip,
+    },
+    workspace::state::Axis,
 };
 use gpui::{prelude::*, *};
 
-pub fn view(this: &Preview, strip: &Strip, width: f32, cx: &Context<Preview>) -> Div {
+pub fn view(
+    this: &Preview,
+    strip: &Strip,
+    width: f32,
+    layout: Layout,
+    height: f32,
+    cx: &mut Context<Preview>,
+) -> Div {
     let t = this.theme;
-    let editable = this.document.view.is_some();
-    let mut panel = div().p(px(10.)).flex().flex_col();
-    if strip.instrument {
-        panel = panel
-            .child(label(t, "SOURCE", None, 18.))
-            .child(card(t).child(crate::mixer::chain::row::source(this, strip, cx)))
-            .child(div().h(px(14.)));
+    let chain = &this.workspace.chain;
+    let scroll = &chain.scroll;
+    let source = usize::from(strip.instrument);
+    let count = source + strip.effects.len();
+    let previous = chain.layout.replace(layout);
+    let offset = -f32::from(scroll.offset().x);
+    let x = if let Some(i) = chain.reveal.take() {
+        layout.left(source + i) - EDGE
+    } else if layout != previous {
+        offset * layout.stride() / previous.stride()
+    } else {
+        offset
+    };
+    let left = x.clamp(0., (layout.width(count) - width).max(0.));
+    scroll.set_offset(point(px(-left), px(0.)));
+    let mut lane = div()
+        .id("chain-devices")
+        .relative()
+        .w(px(layout.width(count).max(width)))
+        .h_full()
+        .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
+            let delta = event.delta.pixel_delta(px(36.));
+            let movement = if delta.x.abs() > delta.y.abs() {
+                delta.x
+            } else {
+                delta.y
+            };
+            state::scroll(&this.workspace.chain.scroll, -f32::from(movement));
+            cx.stop_propagation();
+            cx.notify();
+        }));
+    for pos in layout.visible(count, left, width) {
+        let index = pos.checked_sub(source);
+        let x = layout.left(pos);
+        lane = lane.child(
+            div()
+                .absolute()
+                .left(px(x))
+                .top(px(EDGE))
+                .bottom(px(2.))
+                .w(px(layout.stride() - GAP))
+                .child(device::view(this, strip, index, layout, cx)),
+        );
+        if pos > 0 {
+            lane = lane.child(
+                div()
+                    .absolute()
+                    .left(px(x - GAP))
+                    .w(px(GAP))
+                    .top(relative(0.5))
+                    .h(px(2.))
+                    .bg(rgb(t.border_strong)),
+            );
+        }
     }
-    let mut inserts = card(t);
-    for index in 0..strip.effects.len() {
-        inserts = inserts.child(crate::mixer::chain::row::insert(
-            this,
-            strip,
-            index,
-            width >= 250.,
-            cx,
+    if count == 0 {
+        lane = lane.child(t.empty_state(
+            "No effects",
+            if this.document.view.is_some() {
+                "Add an effect or drop one here"
+            } else {
+                "Signal goes straight to the fader"
+            },
         ));
     }
-    if editable {
-        inserts = inserts.child(add(this, strip, cx));
-    } else if strip.effects.is_empty() {
-        inserts = inserts.child(
-            crate::mixer::chain::row::row("chain-empty".into(), true, t)
-                .text_size(px(10.5))
-                .text_color(rgb(t.muted))
-                .child("No effects · the signal goes straight to the fader"),
-        );
-    }
-    panel = panel
-        .child(label(t, "INSERTS", Some(strip.effects.len()), 18.))
-        .child(inserts);
-    if editable && !strip.effects.is_empty() {
-        panel = panel.child(
+    if let Some(drag) =
+        this.document.mixer.insert.drag.as_ref().filter(|d| {
+            d.surface == Surface::Chain && d.owner == strip.id && d.destination().is_some()
+        })
+    {
+        let x = layout.left(source + drag.gap.unwrap()) - GAP / 2.;
+        lane = lane.child(
             div()
-                .pt(px(8.))
-                .px(px(2.))
-                .text_size(px(9.5))
-                .text_color(rgb(t.muted))
-                .child("Drag to reorder · Right-click a slot or knob for more"),
+                .absolute()
+                .left(px(x - 1.))
+                .top(px(4.))
+                .bottom_0()
+                .w(px(2.))
+                .bg(rgb(t.accent)),
         );
     }
-    panel
-}
-
-fn card(t: crate::ui::theme::Theme) -> Div {
+    let target = this.plugin_drop_target(Surface::Chain, &strip.id, None);
     div()
         .flex()
         .flex_col()
-        .rounded(px(6.))
-        .border_1()
-        .border_color(rgb(t.border))
-        .bg(rgb(t.panel))
-        .overflow_hidden()
-}
-
-/// Last INSERTS row: the add command placed on the name column of the shared grid.
-fn add(this: &Preview, strip: &Strip, cx: &Context<Preview>) -> Stateful<Div> {
-    let t = this.theme;
-    let slot = strip.add_slot();
-    crate::mixer::chain::row::row("chain-add-effect".into(), strip.effects.is_empty(), t)
-        .rounded_b(px(5.))
-        .text_color(rgb(t.muted))
-        .opacity(if this.document_ready() { 1. } else { 0.45 })
-        .hover(move |s| s.bg(rgb(t.button_hover)).text_color(rgb(t.text)))
+        .flex_shrink_0()
+        .h(px(layout.height()))
+        .bg(rgb(t.bg))
+        .border_t_1()
+        .border_color(rgb(t.border_strong))
+        .child(toolbar::view(
+            this,
+            strip,
+            width,
+            layout,
+            height >= Layout::MIN_FULL_HEIGHT,
+            cx,
+        ))
         .child(
             div()
-                .w(px(18. + 6. + 14.))
-                .flex_shrink_0()
-                .flex()
-                .justify_center()
-                .child(icon(Icon::Plus, t.muted)),
+                .relative()
+                .flex_1()
+                .min_h_0()
+                .child(probe(
+                    this.document.mixer.insert.bounds.clone(),
+                    (Surface::Chain, strip.id.clone(), Zone::Strip),
+                ))
+                .child(
+                    div()
+                        .id("chain-scroll")
+                        .size_full()
+                        .overflow_x_scroll()
+                        .track_scroll(scroll)
+                        .child(lane),
+                )
+                .when(target, |d| d.child(crate::mixer::plugin_drop::highlight(t))),
         )
-        .child("Add effect")
-        .on_click(cx.listener(move |this, _, window, cx| {
-            this.choose_plugin(slot.clone(), window, cx);
-            cx.notify();
-        }))
+        .child(crate::ui::scrollbar::view(
+            "chain-scrollbar",
+            Axis::Horizontal,
+            scroll,
+            this,
+            cx,
+        ))
 }

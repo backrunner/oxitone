@@ -1,13 +1,13 @@
 //! Real pointer review of the mixer Chain panel: drag-reorder, slot menu commands, Library
 //! drops and the open menu left on screen for the UI review capture. Uses the fixture's
 //! three Keys inserts.
+mod long;
 mod mix_knob;
 mod plugin_drop;
 use crate::{
     app::preview::Preview,
     mixer::inserts::insert::{Surface, Zone},
     mixer::inserts::menu::Action,
-    mixer::inspector::InspectorTab,
     workspace::layout::EditorMode,
 };
 use gpui::*;
@@ -21,14 +21,22 @@ pub struct Smoke {
     at: Point<Pixels>,
     drop: plugin_drop::Smoke,
     knob: mix_knob::Smoke,
+    long: long::Smoke,
 }
 impl Smoke {
     pub fn complete(&self) -> bool {
-        std::env::var_os("OXITONE_PREVIEW_CAPTURE_INSERTS").is_none() || self.stage == 11
+        match std::env::var("OXITONE_PREVIEW_CAPTURE_INSERTS").as_deref() {
+            Ok("long") => self.long.complete(),
+            Ok(_) => self.stage == 11,
+            Err(_) => true,
+        }
     }
     pub fn step(&mut self, view: &Entity<Preview>, window: &mut Window, cx: &mut App) {
         if self.complete() || !view.read(cx).document_ready() {
             return;
+        }
+        if std::env::var("OXITONE_PREVIEW_CAPTURE_INSERTS").is_ok_and(|s| s == "long") {
+            return self.long.step(view, window, cx);
         }
         let chain = |cx: &App| -> Vec<(String, bool)> {
             view.read(cx).project.as_ref().unwrap().snapshot.channels[0]
@@ -52,20 +60,19 @@ impl Smoke {
                     s.document.windows.hidden = true;
                     s.document.show_code = false;
                     s.workspace.mode = EditorMode::Mixer;
-                    s.workspace.inspector_open = true;
-                    s.workspace.inspector_tab = InspectorTab::Chain;
-                    s.workspace.inspector_width = 300.;
+                    s.workspace.chain.open = true;
                     s.select_mixer(&self.owner);
                     cx.notify();
                 });
             }
             1 => {
-                self.at = row(0, cx).center();
+                let first = row(0, cx);
+                self.at = point(first.center().x, first.top() + px(15.));
                 pointer(window, self.at, Phase::Down(MouseButton::Left), cx);
             }
             2 => {
                 let last = row(2, cx);
-                self.at = point(last.center().x, last.bottom() - px(3.));
+                self.at = point(last.right() - px(3.), last.top() + px(15.));
                 pointer(window, self.at, Phase::Move, cx);
             }
             3 => {

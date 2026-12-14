@@ -19,6 +19,8 @@ const scenarios = [
   ["controls-light-small", "1060x720", "light", { CONTROLS: "1" }, "Controls smoke passed:"],
   ["inserts-dark", "1440x920", "dark", { INSERTS: "1" }, "Insert rack smoke passed:"],
   ["inserts-light-small", "1060x720", "light", { INSERTS: "1" }, "Insert rack smoke passed:"],
+  ["chain-dark", "1440x920", "dark", { INSERTS: "long" }, "Long chain smoke passed:"],
+  ["chain-light-small", "1060x720", "light", { INSERTS: "long" }, "Long chain smoke passed:"],
   ["library-dark", "1440x920", "dark", { MANAGER: "1", LIBRARY: "1" }, "Plugin library smoke passed:"],
   ["library-light-small", "1060x720", "light", { MANAGER: "1", LIBRARY: "1" }, "Plugin library smoke passed:"],
   [

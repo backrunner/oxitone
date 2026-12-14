@@ -68,7 +68,7 @@ pub fn view(
                 .flex_shrink_0()
                 .bg(alpha(tint, if selected { 1. } else { 0.7 })),
         )
-        .child(header(this, strip, related, tint))
+        .child(header(this, strip, related, tint, cx))
         .child(crate::mixer::inserts::rack::view(
             this,
             strip,
@@ -132,16 +132,33 @@ pub fn view(
         })
 }
 
-fn header(this: &Preview, strip: &Strip, related: Option<&'static str>, tint: u32) -> Div {
+fn header(
+    this: &Preview,
+    strip: &Strip,
+    related: Option<&'static str>,
+    tint: u32,
+    cx: &Context<Preview>,
+) -> Div {
     let master = strip.id == "mix_master";
+    let owner = strip.id.clone();
+    let t = this.theme;
+    let active = this.workspace.chain.open && this.selected_scope == owner;
+    let count = strip.effects.len();
+    let tip: SharedString = format!(
+        "{} · {} effects · {} bypassed",
+        strip.name,
+        count,
+        strip.effects.iter().filter(|e| e.bypass).count()
+    )
+    .into();
     div()
         .h(px(HEADER))
         .flex_shrink_0()
         .px_2()
-        .pt(px(5.))
+        .pt(px(2.))
         .flex()
         .flex_col()
-        .gap(px(2.))
+        .gap(px(1.))
         .child(
             div()
                 .flex()
@@ -163,7 +180,35 @@ fn header(this: &Preview, strip: &Strip, related: Option<&'static str>, tint: u3
                             .bg(alpha(tint, 0.18))
                             .child(relation),
                     )
-                }),
+                })
+                .child(
+                    t.tool(
+                        format!("strip-chain-{owner}"),
+                        format!("FX {count}"),
+                        active,
+                    )
+                    .h(px(crate::ui::tokens::size::CHIP))
+                    .px(px(4.))
+                    .text_size(px(crate::ui::tokens::font::MICRO))
+                    .text_color(rgb(if active {
+                        t.accent
+                    } else if count > 0 {
+                        t.text
+                    } else {
+                        t.muted
+                    }))
+                    .bg(if active {
+                        rgb(t.selected)
+                    } else {
+                        alpha(t.muted, 0.1)
+                    })
+                    .tooltip(move |_, cx| crate::ui::controls::tip(t, tip.clone(), cx))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.open_chain(&owner, None);
+                        cx.stop_propagation();
+                        cx.notify();
+                    })),
+                ),
         )
         .child(
             div()

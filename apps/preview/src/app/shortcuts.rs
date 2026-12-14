@@ -124,7 +124,7 @@ impl Preview {
             cx.stop_propagation();
             return;
         }
-        if self.code_focused(window, cx) {
+        if self.code_focused(window, cx) || self.workspace.chain.focused(window, cx) {
             if command && key.key == "s" {
                 if !event.is_held {
                     self.save_with_code(cx);

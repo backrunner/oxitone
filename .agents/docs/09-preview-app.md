@@ -108,8 +108,9 @@ Engine 1.4 的乐器辅助输出也进入 Mixer 的 Routing/Signal Flow 和目�
   （`display_order`），只读 preview 没有该顺序时仍按 snapshot 顺序。
 - 编排区按 Track 展示；Track 是乐曲时间线容器，可以叠放多个 PatternClip、SampleClip 和 Automation 片段。Channel 负责乐器与 Mixer 绑定，Pattern 声部选择各自的 Channel。资源浏览器以紧凑行提供可拖入 Playlist 的 Pattern、Sample 与 Automation；拖放、移动和删除通过 Node Document Service 的单一语义事务写回源码。Browser 只保留资源名称与长度，不常驻显示 placements 详情或操作教程。Automation 片段显示参数归属和原生求值的本地曲线缩略图。
 - **Piano roll**：完整 128 MIDI 音高范围，固定琴键、局部 Pattern bar.beat 标尺和 velocity lane；琴键按真实钢琴比例绘制（白键跨相邻黑键半行、短黑键、C 键标注八度），悬停行与发声键高亮；网格按小节分带并区分小节/拍/细分线，超出 Pattern 长度的网格、标尺与 velocity 区加暗并叠加斜线纹理、标出 2 px 结束线（仍可编辑并延长）；空 Pattern 在网格中央显示可编辑/只读对应的提示；音符与力度柄使用所在 Track 颜色，选中色向文本色提升；自动适配选中音符，播放头及 native note-on/off 高亮。音符与琴键可滚动、缩放；DAW 的音符手势通过 Document Service 回写。网格与 velocity lane 各在一个 GPUI paint layer 中绘制（均为矩形，保持绘制顺序），每个可见音符一个 layer（主体、标记与标签顺序不变，后绘音符仍在上方）；每帧的源音符只构造一次并移入绘制列表，16k 音符 Pattern 的滚动成本与 4k 音符相当。
-- **Mixer**：紧凑通道条、固定 Master、通道颜色、level/pan/mute/solo、分段 peak/RMS 表（两列不是 L/R）；推子槽以通道色填充当前电平，pan 旋钮显示自中心的数值弧，dB 读数位于凹陷显示框，选中通道以自身颜色轻度染色；通道条自上而下为编号/名称、按剩余高度适配的 rack（Source 块、“FX”insert 井与 SENDS 分区，名称放不下时换为两行）、主输出路由 chip、pan、推子/电平表、dB 与 M/S。insert 槽单击打开实例面板，按住拖动在本链内重排，电源灯切换 host bypass（与面板相同的配置事务），右键或悬停 ⌄ 打开槽位菜单（打开、替换、旁通、上移/下移、删除），“+ Add FX”添加，也可从 Library 拖入效果器追加或替换槽位；放不下时折叠为“+N more”并打开 Chain inspector。Sends 行显示目的地、比例条与 PRE/SC 标记，单击跟随连接，仍由源码编辑；DAW 控件通过 [23](23-daw-controls.md) 写回，preview 保持只读。独立可收起的效果器/路由 inspector 展示完整名称、bypass、send 和 Master scope true-peak。
-- Mixer 详情采用 Chain/Routing 标签：Chain 以 SOURCE/INSERTS 卡片按信号顺序显示乐器与编号 insert 行（电源灯、名称、可自动化的 wet/dry 旋钮、槽位菜单）和末尾添加行，支持拖动重排；交互与事务见 [23](23-daw-controls.md)。路由卡片显示直接输出、独立 Master 比例、aux/sidechain sends 和输入来源，含比例/dB、实际 pre/post tap 和自动化标识。Channel 只拥有直达 bus 的输出；其下游 send 标为 “Sends via …”，不冒充 Channel 自己的 send。侧链遵循引擎固定 post-insert/pre-fader detector tap，不进入目标音频求和。
+- **Mixer**：紧凑通道条、固定 Master、通道颜色、level/pan/mute/solo、分段 peak/RMS 表（两列不是 L/R）；推子槽以通道色填充当前电平，pan 旋钮显示自中心的数值弧，dB 读数位于凹陷显示框，选中通道以自身颜色轻度染色；通道条自上而下为编号与常驻 FX 数量、名称、按剩余高度适配的 rack（Source、insert 与 SENDS 分区，名称放不下时换为两行）、主输出路由 chip、pan、推子/电平表、dB 与 M/S。Sends 行显示目的地、比例条与 PRE/SC 标记，单击跟随连接，仍由源码编辑。
+- **Chain**：点击通道条 FX 数量或 Mixer 标题栏 Chain 打开底部横向设备面板，随所选 Channel、Bus 或 Master 切换。“+N more”直接定位首个未显示的效果器。音源与编号效果器按信号顺序连接，可按名称、槽号或旁通状态定位。插件菜单、旋钮、添加、替换与拖动重排通过 [23](23-daw-controls.md) 写回，preview 保持只读。
+- **Routing**：右侧面板独立开关，可与 Chain 同时打开。路由卡片显示直接输出、独立 Master 比例、aux/sidechain sends 和输入来源，含比例/dB、实际 pre/post tap 和自动化标识。Channel 只拥有直达 bus 的输出；其下游 send 标为 “Sends via …”，不冒充 Channel 自己的 send。侧链遵循引擎固定 post-insert/pre-fader detector tap，不进入目标音频求和。
 - 通道条显示输出目标与 send 数；选择连接跳转并显示目标通道，关联输入/输出标为 IN/OUT。Inspector 按宽度适配，Mixer 可展开到整个编辑区并恢复 Split。所有导航仅改变视图；路由模型随已接受快照缓存，换图更新，拒绝换图保持上次合法连接。
 - **插件详情窗口**：Mixer 的音源入口、Channel/Mixer/Master 的每个效果器实例均可独立打开。窗口按稳定实例身份复用；不同实例可并排查看。插件参数绑定使用 EffectRef.instanceId；重排后详情仍跟随原实例，替换或删除后显示未挂载状态，不自动控制新占位插件。无实例身份的只读投影保留槽位寻址。
 - 详情来自已接受快照与控制线程复制的权威 descriptor，包含参数显式值/默认值、物理范围/单位、平滑/rate/mapping、自动化绑定、效果器 mix/bypass、音源资源/structured state、布局/复音/capabilities、内置或动态库来源及已验证 hash。参数是 source 初始配置，不能冒充自动化/平滑后的实时有效值；不创建第二个 DSP 实例、不调用插件 process/getter、不持有动态库或 DSP 指针。
@@ -303,9 +304,12 @@ Mixer、Track/BPM、片段复制/长度/启停/删除和插件实例选择的当
   循环菜单与 About/输入框隔离；DAW 基线通过 native action 分发验证菜单 Save/Undo/Redo，
   Views 场景包含 Code editor 入口。菜单分发不替代物理鼠标操作系统菜单的验收。
   Inserts 场景（`OXITONE_PREVIEW_CAPTURE_INSERTS=1`，Keys 预置三个 insert）以真实指针在 Chain 中
-  拖动重排、右键菜单旁通、从 Library 行拖到通道条追加及拖到 Chain insert 替换、旋钮纵向拖动和
-  Create automation clip（编辑器打开新 lane），首个 insert 为长名称以检查换行，并保留打开的槽位菜单供截图审查；Controls 场景覆盖通道条 rack 的拖动、
-  右键删除与单击打开。
+  拖动重排、右键菜单旁通、从 Library 行拖到通道条追加及拖到 Chain 设备替换、旋钮纵向拖动和
+  Create automation clip（编辑器打开新 lane），首个 insert 为长名称以检查换行，并保留打开的槽位菜单供截图审查。
+  `OXITONE_PREVIEW_CAPTURE_INSERTS=long` 预置 24 个效果器，通过 FX 数量打开 Chain，键盘搜索并定位第二个同名
+  Delay，检查菜单旁通、设备旋钮、拖到边缘自动滚动、跨屏重排、切换 Master 和保存重开后的实例数据。
+  在浮动 Mixer 中检查展开与恢复窗口、旁通结果导航和紧凑布局，用户手动调整的尺寸应保留。
+  Controls 场景覆盖通道条 rack 的拖动、右键删除与单击打开。
 - `OXITONE_PREVIEW_CAPTURE_UI_REVIEW=1` 配合 `scripts/smoke/smoke-daw.mjs` 验证弹层输入隔离、
   插件 Edit configuration 的真实按钮命中、错误代码恢复、AppKit 关闭拦截、保存锁失败后保留草稿，
   最后保存关闭并重开核对。`OXITONE_PREVIEW_CAPTURE_OUTPUT` 可指定该脚本的 PNG 路径与相邻 `.log`。
@@ -327,5 +331,5 @@ Mixer、Track/BPM、片段复制/长度/启停/删除和插件实例选择的当
   此测试主动注入故障，期间出现的错误 UI 是验收内容；脚本逐阶段标记预期故障，成功后
   总结恢复结果。完整 stdout/stderr 写入 `target/*-panels-watch.log`，`--verbose` 可实时
   输出；真正失败仍输出原始日志并返回非零，不屏蔽产品诊断。
-- `OXITONE_PREVIEW_CAPTURE_MIXER=split|expanded|chain` 搭配 `examples/drum-machine/src/preview/mixer.ts` 验证发送比例/自动化、发送目标与输入反向导航、右侧独立键盘滚动；与 navigation/plugin capture 模式分别运行。该可运行示例独立于原始歌曲导出，包含 Drum/Music bus、Reverb/Delay return、pre/post send 和 sidechain，不伪造 UI 数据。
+- `OXITONE_PREVIEW_CAPTURE_MIXER=split|expanded|chain` 搭配 `examples/drum-machine/src/preview/mixer.ts` 验证发送比例/自动化、发送目标与输入反向导航、右侧独立键盘滚动；chain 同时展示所选总线的设备和路由。与 navigation/plugin capture 模式分别运行。示例包含 Drum/Music bus、Reverb/Delay return、pre/post send 和 sidechain。路由版从引擎加载包括 Compressor、Reverb 在内的内置插件，外部鼓机和 Gain 仍按哈希注册。原曲预览与导出保持纯 OXP。
 - `OXITONE_PREVIEW_CAPTURE_TRANSPORT=1` 必须与其他 capture 冒烟分别运行。它使用真实 GPUI 键盘分发、基于实测布局的鼠标控制器和真实 Rust engine + simulated sink，验证时间线／钢琴点击、双击与 Alt 播放、cue 重播/停止、循环边界、连续定位与多窗口快捷键，断言 snapshot 不变。该模式会播放模拟输出，始终不打开音频设备；普通截图不启动播放。它不证明物理鼠标命中、设备 callback 或 xrun 长测结果。

@@ -11,12 +11,13 @@ pub fn view(this: &Preview, selected: &Strip, width: f32, cx: &mut Context<Previ
     theme
         .panel_header(
             Icon::Effect,
-            if this.document.windows.mixer_open {
+            if this.document.windows.mixer_open || width < 510. {
                 ""
             } else {
                 "Mixer"
             },
         )
+        .when(width < 510., |d| d.px(px(4.)).gap(px(2.)))
         .child(theme.panel_context(None, selected.name.clone()).flex_1())
         .when(this.document_ready(), |d| {
             let sel_id = selected.id.clone();
@@ -25,6 +26,7 @@ pub fn view(this: &Preview, selected: &Strip, width: f32, cx: &mut Context<Previ
             d.child(
                 theme
                     .ghost("mixer-add-channel", "+ Ch")
+                    .when(width < 510., |d| d.px(px(5.)))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.create_channel();
                         cx.notify();
@@ -33,6 +35,7 @@ pub fn view(this: &Preview, selected: &Strip, width: f32, cx: &mut Context<Previ
             .child(
                 theme
                     .ghost("mixer-add-bus", "+ Bus")
+                    .when(width < 510., |d| d.px(px(5.)))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.create_bus();
                         cx.notify();
@@ -42,6 +45,7 @@ pub fn view(this: &Preview, selected: &Strip, width: f32, cx: &mut Context<Previ
                 d.child(
                     theme
                         .ghost("mixer-remove-strip", "×")
+                        .when(width < 510., |d| d.px(px(5.)))
                         .tooltip(move |_, cx| {
                             crate::ui::controls::tip(
                                 theme,
@@ -62,26 +66,36 @@ pub fn view(this: &Preview, selected: &Strip, width: f32, cx: &mut Context<Previ
         })
         .child(
             theme
-                .icon_button("mixer-prev", Icon::Left, "Previous channels")
+                .tool("mixer-chain", "Chain", this.workspace.chain.open)
                 .on_click(cx.listener(|this, _, _, cx| {
-                    nudge(&this.workspace.mixer, STRIP_WIDTH * 2.);
+                    this.set_chain_open(!this.workspace.chain.open);
                     cx.notify();
                 })),
         )
-        .child(
-            theme
-                .icon_button("mixer-next", Icon::Right, "Next channels")
-                .on_click(cx.listener(|this, _, _, cx| {
-                    nudge(&this.workspace.mixer, -STRIP_WIDTH * 2.);
-                    cx.notify();
-                })),
-        )
+        .when(width >= 405., |bar| {
+            bar.child(
+                theme
+                    .icon_button("mixer-prev", Icon::Left, "Previous channels")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        nudge(&this.workspace.mixer, STRIP_WIDTH * 2.);
+                        cx.notify();
+                    })),
+            )
+            .child(
+                theme
+                    .icon_button("mixer-next", Icon::Right, "Next channels")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        nudge(&this.workspace.mixer, -STRIP_WIDTH * 2.);
+                        cx.notify();
+                    })),
+            )
+        })
         .child(
             theme
                 .icon_tool(
                     "mixer-inspector",
                     Icon::Route,
-                    "Channel details",
+                    "Routing",
                     this.workspace.inspector_open,
                 )
                 .on_click(cx.listener(|this, _, _, cx| {

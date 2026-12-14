@@ -1,4 +1,4 @@
-//! Scrollable mixer bank, pinned master and a separate insert/routing inspector.
+//! Scrollable mixer bank, pinned master, routing sidebar and selected strip's device chain.
 use crate::{
     app::preview::{alpha, Preview},
     mixer::model::STRIP_WIDTH,
@@ -20,7 +20,10 @@ pub fn view(
         .copied()
         .find(|s| s.id == this.selected_scope)
         .unwrap_or(master);
-    let strip_height = (height - 54.).max(356.);
+    let chain = &this.workspace.chain;
+    let layout = crate::mixer::chain::layout::Layout::for_mixer(height, chain.preferred);
+    let chain_height = if chain.open { layout.height() } else { 0. };
+    let strip_height = (height - 54. - chain_height).max(356.);
     let inspector_width = this
         .workspace
         .inspector_width
@@ -162,7 +165,23 @@ pub fn view(
             MouseButton::Left,
             cx.listener(|this, _, window, cx| this.mixer_focus.focus(window, cx)),
         )
-        .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+        .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+            if this.workspace.chain.focused(window, cx) {
+                return;
+            }
+            if (event.keystroke.modifiers.platform || event.keystroke.modifiers.control)
+                && event.keystroke.key == "f"
+                && this.workspace.chain.open
+            {
+                if let Some(input) = &this.workspace.chain.input {
+                    input.update(cx, |state, cx| {
+                        state.focus(window, cx);
+                        state.select_all(window, cx);
+                    });
+                    cx.stop_propagation();
+                }
+                return;
+            }
             if !event.keystroke.modifiers.platform
                 && !event.keystroke.modifiers.control
                 && !event.keystroke.modifiers.alt
@@ -180,4 +199,9 @@ pub fn view(
         .bg(rgb(theme.bg))
         .child(crate::mixer::header::view(this, selected, width, cx))
         .child(body)
+        .when(chain.open, |d| {
+            d.child(crate::mixer::chain::panel::view(
+                this, selected, width, layout, height, cx,
+            ))
+        })
 }

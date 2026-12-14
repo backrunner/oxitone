@@ -1,7 +1,7 @@
 # Instrument and effect windows
 
-Double-click an instrument's Mixer strip, or select its card under **Details → Chain**.
-Click any Channel, bus or Master effect card to open it. Each slot gets an independent
+Double-click an instrument's Mixer strip, or click its **FX** count to open **Chain**.
+Click an instrument or effect title in the chain to open it. Each slot gets an independent
 window; reopening a slot focuses its existing window.
 
 **Panel** shows a native instrument/effect face. Wavetable has Oscillators, Tone,

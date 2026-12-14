@@ -12,6 +12,7 @@ const root = await mkdtemp(join(tmpdir(), "oxitone-daw-smoke-"));
 const automation = !!process.env.OXITONE_PREVIEW_CAPTURE_AUTOMATION;
 const configuration = !!process.env.OXITONE_PREVIEW_CAPTURE_CONFIGURATION;
 const patterns = !!process.env.OXITONE_PREVIEW_CAPTURE_PATTERNS;
+const longChain = process.env.OXITONE_PREVIEW_CAPTURE_INSERTS === "long";
 const output = resolve(
   process.env.OXITONE_PREVIEW_CAPTURE_OUTPUT ??
     (process.env.OXITONE_PREVIEW_CAPTURE_UI_REVIEW
@@ -53,7 +54,30 @@ try {
           "const motion = createAutomationNamespace().sine({ periodBeats: 4 });\nkeys.automate('level', motion); keys.automate('pan', motion);\nexport default project;",
         ),
     );
-  if (process.env.OXITONE_PREVIEW_CAPTURE_INSERTS)
+  if (longChain) {
+    const effects = ["eq", "delay", "reverb", "chorus", "compressor", "saturator", "clipper", "multiband-dynamics"];
+    const chain = Array.from({ length: 24 }, (_, index) => ({
+      pluginId: `oxitone.${effects[index % effects.length]}`,
+      pluginVersion: "1.0.0",
+      parameters: {},
+      mix: (10 - (index % 6)) / 10,
+      bypass: index % 5 === 2,
+    }));
+    await writeFile(
+      entry,
+      (await readFile(entry, "utf8"))
+        .replace("name: 'Keys'", `name: 'Keys', effectChain: ${JSON.stringify(chain)}`)
+        .replace(
+          "export default project;",
+          ["Bass", "Pluck", "Lead", "Pad", "Percussion", "Arp", "Strings", "Chords"]
+            .map(
+              (name, i) =>
+                `project.addChannel({ name: '${name}', instrument: wavetable({}), effectChain: ${JSON.stringify(chain.slice(i, i + (i % 5)))} });`,
+            )
+            .join("\n") + "\nexport default project;",
+        ),
+    );
+  } else if (process.env.OXITONE_PREVIEW_CAPTURE_INSERTS)
     await writeFile(
       entry,
       (await readFile(entry, "utf8")).replace(
@@ -109,7 +133,8 @@ try {
     throw new Error(result.stderr);
   if (process.env.OXITONE_PREVIEW_CAPTURE_CONTROLS && !result.stderr.includes("Controls smoke passed:"))
     throw new Error(result.stderr);
-  if (process.env.OXITONE_PREVIEW_CAPTURE_INSERTS && !result.stderr.includes("Insert rack smoke passed:"))
+  if (longChain && !result.stderr.includes("Long chain smoke passed:")) throw new Error(result.stderr);
+  if (!longChain && process.env.OXITONE_PREVIEW_CAPTURE_INSERTS && !result.stderr.includes("Insert rack smoke passed:"))
     throw new Error(result.stderr);
   if (process.env.OXITONE_PREVIEW_CAPTURE_VIEW_MENU && !result.stderr.includes("View menu smoke passed:"))
     throw new Error(result.stderr);
@@ -133,6 +158,15 @@ try {
   const reopened = await ProjectDocument.open({ entry });
   try {
     const snapshot = reopened.frame?.snapshot;
+    if (longChain) {
+      const chain = snapshot?.channels.find((channel) => channel.name === "Keys")?.effectChain;
+      if (
+        chain?.length !== 24 ||
+        chain[9].pluginId !== "oxitone.reverb" ||
+        !chain.slice(10).some((fx) => fx.pluginId === "oxitone.delay" && fx.bypass && Object.keys(fx.parameters).length)
+      )
+        throw new Error("Long chain edits did not survive source reopen");
+    }
     if (
       process.env.OXITONE_VST3_PRESET &&
       (snapshot?.samples.length !== 1 ||

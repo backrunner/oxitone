@@ -67,8 +67,11 @@ impl Preview {
         if id != "mix_master" && !ids.iter().any(|s| s == id) {
             return;
         }
-        self.selected_scope = id.to_owned();
-        self.workspace.inspector.set_offset(point(px(0.), px(0.)));
+        if self.selected_scope != id {
+            self.selected_scope = id.to_owned();
+            self.workspace.chain.reset_owner();
+            self.workspace.inspector.set_offset(point(px(0.), px(0.)));
+        }
         if id != "mix_master" {
             let index = ids.iter().position(|s| s == id).unwrap();
             let scroll = &self.workspace.mixer;

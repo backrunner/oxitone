@@ -1,7 +1,7 @@
 //! Insert wet/dry knob. Vertical drag is one host configuration transaction (Shift for fine
 //! steps), double click resets to 100%, and right click offers reset and automation.
 use crate::{
-    app::preview::Preview, mixer::chain::row::CONTROL, mixer::inserts::menu::Action,
+    app::preview::Preview, mixer::chain::layout::Layout, mixer::inserts::menu::Action,
     mixer::model::Strip, workspace::windows::manager::WindowId,
 };
 use gpui::{prelude::*, *};
@@ -10,13 +10,14 @@ pub fn knob(
     this: &Preview,
     strip: &Strip,
     index: usize,
-    wide: bool,
+    layout: Layout,
     cx: &Context<Preview>,
 ) -> Stateful<Div> {
     let t = this.theme;
     let effect = &strip.effects[index];
     let value = this.insert_mix_value(strip, index);
-    let parameter = strip.insert_mix(index);
+    let mut parameter = strip.insert_mix(index);
+    parameter.value = value;
     let target = strip.insert_target(index);
     let identity = effect.instance.clone();
     let enabled = this.document_ready() && identity.is_some();
@@ -39,33 +40,15 @@ pub fn knob(
         this.document.mixer.bounds.clone(),
         format!("{}-mix-{index}", strip.id),
     );
-    div()
+    super::parameters::dial(t, &parameter, color, layout)
         .id(SharedString::from(format!(
             "chain-mix-{}-{index}",
             strip.id
         )))
         .relative()
-        .w(px(if wide { CONTROL } else { 28. }))
-        .h(px(30.))
-        .flex_shrink_0()
-        .flex()
-        .items_center()
-        .justify_end()
-        .gap(px(5.))
-        .px(px(2.))
-        .rounded(px(5.))
         .when(enabled, |d| {
             d.cursor(CursorStyle::ResizeUpDown)
                 .hover(move |s| s.bg(rgb(t.button)))
-        })
-        .when(wide, |d| {
-            d.child(
-                div()
-                    .text_size(px(10.))
-                    .font(crate::ui::theme::numeric_font(FontWeight::MEDIUM))
-                    .text_color(rgb(if automated { t.gold } else { t.muted }))
-                    .child(readout),
-            )
         })
         .child(
             canvas(
@@ -78,13 +61,6 @@ pub fn knob(
             .inset_0()
             .size_full(),
         )
-        .child(crate::mixer::knob::knob(
-            value as f32,
-            false,
-            rgb(color),
-            t,
-            24.,
-        ))
         .tooltip(move |_, cx| crate::ui::controls::tip(t, tip.clone(), cx))
         .on_mouse_down(
             MouseButton::Left,
@@ -93,7 +69,7 @@ pub fn knob(
                 let Some(identity) = identity.as_ref().filter(|_| enabled) else {
                     return;
                 };
-                window.focus(&this.workspace_focus, cx);
+                window.focus(&this.mixer_focus, cx);
                 if event.click_count == 2 {
                     this.set_plugin_parameter(&target, identity, &parameter, 1.);
                 } else {

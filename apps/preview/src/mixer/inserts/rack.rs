@@ -2,7 +2,9 @@
 //! areas, fitted to the strip height. Slot actions reuse Document transactions; sends navigate.
 use crate::{
     app::preview::Preview,
-    mixer::inserts::rack_plan::{plan, Entry, AREA_GAP, INSET, LABEL, ROW, SEND_GAP, SOURCE},
+    mixer::inserts::rack_plan::{
+        measurement_limit, plan, Entry, AREA_GAP, INSET, LABEL, ROW, SEND_GAP, SOURCE,
+    },
     mixer::inserts::slot_controls::label,
     mixer::inserts::slots::Edge,
     mixer::model::Strip,
@@ -18,6 +20,7 @@ pub fn view(this: &Preview, strip: &Strip, height: f32, tint: u32, cx: &Context<
     let inserts: Vec<f32> = strip
         .effects
         .iter()
+        .take(measurement_limit(height))
         .map(|e| this.slot_height(&e.name, ROW, cx))
         .collect();
     let sends: Vec<&Route> = strip.sends().collect();
@@ -67,14 +70,11 @@ pub fn view(this: &Preview, strip: &Strip, height: f32, tint: u32, cx: &Context<
                     cx,
                 ),
                 Entry::Add => crate::mixer::inserts::slots::add(this, strip, edge, cx),
-                Entry::More(hidden) => {
-                    crate::mixer::inserts::slots::more(t, strip, hidden, edge, cx)
-                }
+                Entry::More => crate::mixer::inserts::slots::more(t, strip, i, edge, cx),
             });
         }
         rack = rack
             .when(prior, |d| d.child(div().h(px(AREA_GAP)).flex_shrink_0()))
-            .child(label(t, "FX", Some(strip.effects.len()), LABEL))
             .child(well);
         prior = true;
     }

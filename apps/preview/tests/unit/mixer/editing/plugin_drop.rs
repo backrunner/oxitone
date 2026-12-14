@@ -6,6 +6,7 @@ use crate::{
 
 fn strip(instrument: bool) -> Strip {
     let effect = |instance: Option<&str>| EffectSlot {
+        controls: Default::default(),
         instance: instance.map(str::to_owned),
         name: "Delay".into(),
         visualizer: false,
@@ -18,6 +19,7 @@ fn strip(instrument: bool) -> Strip {
         name: "Keys".into(),
         kind: "Wavetable".into(),
         instrument,
+        source_controls: Default::default(),
         index: 1,
         color_index: 0,
         level: 1.,

@@ -7,7 +7,7 @@ pub const ROW: f32 = 20.;
 pub const TALL: f32 = 31.;
 /// Source tile height for a single-line instrument name.
 pub const SOURCE: f32 = 22.;
-/// Section label above the FX well and the sends.
+/// Section label above the sends. The FX count lives in the strip header.
 pub const LABEL: f32 = 15.;
 /// Space separating the source, FX and sends areas.
 pub const AREA_GAP: f32 = 7.;
@@ -23,7 +23,7 @@ const WELL_BORDER: f32 = 2.;
 pub enum Entry {
     Insert(usize),
     Add,
-    More(usize),
+    More,
 }
 
 #[derive(Debug, PartialEq)]
@@ -33,8 +33,14 @@ pub struct Plan {
     pub sends: usize,
 }
 
+/// Even at minimum row height this prefix proves overflow. The rest of a
+/// long chain never needs text measurement to render its strip.
+pub fn measurement_limit(height: f32) -> usize {
+    (height / ROW).floor() as usize + 1
+}
+
 /// Fit the areas into `height`. `source` is the source tile height (channels only) and
-/// `inserts` the measured height of each insert row.
+/// `inserts` the measured prefix of insert rows.
 pub fn plan(
     source: Option<f32>,
     inserts: &[f32],
@@ -45,8 +51,8 @@ pub fn plan(
     let mut left = height - INSET - source.unwrap_or(0.);
     let mut gap = if source.is_some() { AREA_GAP } else { 0. };
     let mut well = Vec::new();
-    if (!inserts.is_empty() || editable) && left >= gap + LABEL + WELL_BORDER + ROW {
-        left -= gap + LABEL + WELL_BORDER;
+    if (!inserts.is_empty() || editable) && left >= gap + WELL_BORDER + ROW {
+        left -= gap + WELL_BORDER;
         gap = AREA_GAP;
         let add = if editable { ROW + LINE } else { 0. };
         let total = inserts.iter().map(|h| h + LINE).sum::<f32>() + add - LINE;
@@ -63,7 +69,7 @@ pub fn plan(
                 shown += 1;
             }
             well.extend((0..shown).map(Entry::Insert));
-            well.push(Entry::More(inserts.len() - shown));
+            well.push(Entry::More);
             left -= used + ROW;
         }
     }

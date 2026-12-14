@@ -13,6 +13,7 @@ pub struct InsertDrag {
     pub owner: String,
     pub from: usize,
     pub anchor: Point<Pixels>,
+    position: Point<Pixels>,
     /// Insertion gap (0..=len) under the pointer once the drag has moved.
     pub gap: Option<usize>,
     pub moved: bool,
@@ -48,46 +49,86 @@ impl Preview {
             owner: owner.to_owned(),
             from,
             anchor: event.position,
+            position: event.position,
             gap: None,
             moved: false,
         });
     }
     pub fn move_insert_drag(&mut self, position: Point<Pixels>) {
-        let slots = self.insert_drag_slots();
+        let gap = self.insert_gap(position);
         let Some(drag) = &mut self.document.mixer.insert.drag else {
             return;
         };
         drag.moved |= (position - drag.anchor).magnitude() > f64::from(THRESHOLD);
+        drag.position = position;
         // Only an editable, instance-addressed chain previews a drop position.
-        drag.gap = (drag.moved && !slots.is_empty()).then(|| gap(&slots, position.y));
+        drag.gap = gap.filter(|_| drag.moved);
     }
-    /// Bounds for the dragged chain on its surface, or empty when it cannot be reordered.
-    fn insert_drag_slots(&self) -> Vec<Bounds<Pixels>> {
-        let Some(drag) = &self.document.mixer.insert.drag else {
-            return Vec::new();
-        };
-        let Some(project) = &self.project else {
-            return Vec::new();
-        };
-        let Some(strip) = crate::mixer::model::strips(project)
+    /// The horizontal lane is virtualized. Never infer its indices by counting the
+    /// visible (possibly clipped) hit rectangles.
+    fn insert_gap(&self, position: Point<Pixels>) -> Option<usize> {
+        let drag = self.document.mixer.insert.drag.as_ref()?;
+        let strip = crate::mixer::model::strips(self.project.as_ref()?)
             .iter()
-            .find(|s| s.id == drag.owner)
-        else {
-            return Vec::new();
-        };
+            .find(|s| s.id == drag.owner)?;
         let len = strip.effects.len();
         if !self.document_ready() || len < 2 || strip.effects.iter().any(|e| e.instance.is_none()) {
-            return Vec::new();
+            return None;
         }
         let bounds = self.document.mixer.insert.bounds.borrow();
-        (0..len)
-            .map(|i| {
+        let area = bounds.get(&(drag.surface, drag.owner.clone(), Zone::Strip))?;
+        if !area.contains(&position)
+            || self
+                .document
+                .windows
+                .hit(position)
+                .is_some_and(|id| id != crate::workspace::windows::manager::WindowId::Mixer)
+        {
+            return None;
+        }
+        if drag.surface == Surface::Chain {
+            let chain = &self.workspace.chain;
+            let x = position.x - area.left() - chain.scroll.offset().x;
+            return Some(chain.layout.get().gap(f32::from(x), strip.instrument, len));
+        }
+        let slots: Vec<_> = (0..len)
+            .map_while(|i| {
                 bounds
-                    .get(&(drag.surface, drag.owner.clone(), Zone::Insert(i)))
+                    .get(&(Surface::Rack, drag.owner.clone(), Zone::Insert(i)))
                     .copied()
             })
-            .collect::<Option<Vec<_>>>()
-            .unwrap_or_default()
+            .collect();
+        if slots.is_empty()
+            || position.y < slots.first()?.top()
+            || position.y > slots.last()?.bottom()
+        {
+            return None;
+        }
+        Some(gap(&slots, position.y))
+    }
+
+    pub fn scroll_chain_drag(&mut self) {
+        let Some(drag) = self
+            .document
+            .mixer
+            .insert
+            .drag
+            .as_ref()
+            .filter(|d| d.surface == Surface::Chain && d.gap.is_some())
+        else {
+            return;
+        };
+        let position = drag.position;
+        let handle = &self.workspace.chain.scroll;
+        let area = handle.bounds();
+        let amount = crate::mixer::chain::layout::edge_scroll(
+            f32::from(position.x - area.left()),
+            f32::from(area.size.width),
+        );
+        if amount != 0. {
+            crate::mixer::chain::state::scroll(handle, amount);
+            self.move_insert_drag(position);
+        }
     }
     pub fn finish_insert_drag(&mut self, cx: &mut Context<Self>) {
         let Some(drag) = self.document.mixer.insert.drag.take() else {
@@ -130,7 +171,16 @@ impl Preview {
         drag.destination()?;
         match drag.gap? {
             gap if gap == index => Some(true),
-            gap if gap == len && index + 1 == len => Some(false),
+            gap if gap == index + 1
+                && (gap == len
+                    || !self.document.mixer.insert.bounds.borrow().contains_key(&(
+                        surface,
+                        owner.to_owned(),
+                        Zone::Insert(gap),
+                    ))) =>
+            {
+                Some(false)
+            }
             _ => None,
         }
     }

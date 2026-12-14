@@ -14,12 +14,14 @@ pub struct EffectSlot {
     pub mix: f64,
     /// Lanes automating this insert's host mix (typed instance or `insert.N.mix` path).
     pub mix_lanes: Vec<String>,
+    pub controls: std::sync::OnceLock<Vec<crate::plugin::details::ParameterDetail>>,
 }
 pub struct Strip {
     pub id: String,
     pub name: String,
     pub kind: String,
     pub instrument: bool,
+    pub source_controls: std::sync::OnceLock<Vec<crate::plugin::details::ParameterDetail>>,
     pub index: usize,
     pub color_index: usize,
     pub level: f64,
@@ -58,6 +60,7 @@ fn build(project: &ViewProject) -> Vec<Strip> {
             .iter()
             .enumerate()
             .map(|(slot, e)| EffectSlot {
+                controls: Default::default(),
                 mix_lanes: mix_lanes(s, owner, slot, e.instance_id.as_deref()),
                 instance: e.instance_id.clone(),
                 name: crate::plugin::catalog::display_name(
@@ -87,6 +90,7 @@ fn build(project: &ViewProject) -> Vec<Strip> {
                 &c.instrument.plugin_version,
             ),
             instrument: true,
+            source_controls: Default::default(),
             index: i + 1,
             color_index: s
                 .tracks
@@ -113,6 +117,7 @@ fn build(project: &ViewProject) -> Vec<Strip> {
             }
             .into(),
             instrument: false,
+            source_controls: Default::default(),
             index: s.channels.len() + i + 1,
             color_index: s.tracks.len() + i,
             level: b.level,
@@ -130,6 +135,7 @@ fn build(project: &ViewProject) -> Vec<Strip> {
             name: "Master".into(),
             kind: "Stereo output".into(),
             instrument: false,
+            source_controls: Default::default(),
             index: 0,
             color_index: 0,
             level: 1.,

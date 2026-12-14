@@ -1,3 +1,7 @@
-pub(crate) mod mix;
+mod device;
+pub(crate) mod layout;
+mod mix;
 pub(crate) mod panel;
-pub(crate) mod row;
+mod parameters;
+pub(crate) mod state;
+mod toolbar;

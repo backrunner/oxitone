@@ -1,16 +1,10 @@
 use crate::{
     app::preview::{alpha, Preview},
-    mixer::inserts::insert::{Surface, Zone},
     mixer::model::Strip,
     ui::icons::{icon, Icon},
     workspace::state::Axis,
 };
 use gpui::{prelude::*, *};
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum InspectorTab {
-    Chain,
-    Routing,
-}
 
 pub fn view(
     this: &Preview,
@@ -20,42 +14,6 @@ pub fn view(
 ) -> impl IntoElement {
     let theme = this.theme;
     let tint = this.strip_tint(strip);
-    let mut tabs = div()
-        .flex()
-        .px_3()
-        .gap_4()
-        .h(px(33.))
-        .flex_shrink_0()
-        .border_b_1()
-        .border_color(rgb(theme.border));
-    for (tab, label, count) in [
-        (InspectorTab::Chain, "Chain", strip.effects.len()),
-        (
-            InspectorTab::Routing,
-            "Routing",
-            strip.outputs.len() + strip.inputs.len(),
-        ),
-    ] {
-        tabs = tabs.child(
-            theme
-                .tab(
-                    label,
-                    format!("{label}  {count}"),
-                    this.workspace.inspector_tab == tab,
-                )
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.workspace.inspector_tab = tab;
-                    this.workspace.inspector.set_offset(point(px(0.), px(0.)));
-                    cx.notify();
-                })),
-        );
-    }
-    let chain = this.workspace.inspector_tab == InspectorTab::Chain;
-    let target = chain && this.plugin_drop_target(Surface::Chain, &strip.id, None);
-    let content = match this.workspace.inspector_tab {
-        InspectorTab::Routing => crate::mixer::routing::view::view(this, strip, cx),
-        InspectorTab::Chain => crate::mixer::chain::panel::view(this, strip, width, cx),
-    };
     div()
         .id("mixer-detail-panel")
         .track_focus(&this.inspector_focus)
@@ -144,7 +102,17 @@ pub fn view(
                         ),
                 ),
         )
-        .child(tabs)
+        .child(
+            div()
+                .px_3()
+                .py_1()
+                .border_b_1()
+                .border_color(rgb(theme.border))
+                .child(theme.label(format!(
+                    "Routing  {}",
+                    strip.outputs.len() + strip.inputs.len()
+                ))),
+        )
         .child(
             div()
                 .flex_1()
@@ -159,16 +127,7 @@ pub fn view(
                         .h_full()
                         .overflow_y_scroll()
                         .track_scroll(&this.workspace.inspector)
-                        .child(content)
-                        .when(chain, |d| {
-                            d.child(crate::mixer::inserts::slot_controls::probe(
-                                this.document.mixer.insert.bounds.clone(),
-                                (Surface::Chain, strip.id.clone(), Zone::Strip),
-                            ))
-                        })
-                        .when(target, |d| {
-                            d.child(crate::mixer::plugin_drop::highlight(theme))
-                        }),
+                        .child(crate::mixer::routing::view::view(this, strip, cx)),
                 )
                 .child(crate::ui::scrollbar::view(
                     "inspector-scrollbar",

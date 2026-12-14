@@ -10,6 +10,9 @@ impl Render for Preview {
             crate::app::pointer_capture::cancel(self);
         }
         let theme = self.theme;
+        self.prepare_chain(window, cx);
+        // Hit tests only use zones painted in this frame, including virtualized devices.
+        self.document.mixer.insert.bounds.borrow_mut().clear();
         let mut root = div()
             .id("preview-workspace")
             .track_focus(&self.workspace_focus)

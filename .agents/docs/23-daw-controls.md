@@ -161,18 +161,23 @@ Velocity 区左键直接按绝对高度设值（绘制与 `note_velocity::veloci
 
 ## 插件选择与实例
 
-Mixer 效果器管理参考 FL Studio 的槽位面板与 Ableton Live 的设备链，通道条 rack 与 Chain 面板共用
-同一套槽位语义，Source 与效果器分区呈现。Chain 以 SOURCE、INSERTS 两张卡片按信号顺序列出 Channel
-乐器与编号 insert，INSERTS 末行为“Add effect”；两张卡片共用一套列网格：编号、电源灯（host bypass）、
-名称、host wet/dry 旋钮与读数、⌄ 菜单按钮，名称过长时换行而不截断。通道条（100 px）rack 自上而下为
-带通道色的 Source 块、“FX n”标签下的分隔线 insert 井（末行“+ Add FX”）和“SENDS”区；名称按实测宽度
-放不下时该行增高为两行，悬停 ⌄ 覆盖在行内不占名称宽度，完整名称见提示。rack 提供同样的单击打开、
-拖动重排、电源灯与右键／⌄ 菜单；放不下时井末行折叠为“+N more”并打开 Chain。
+通道条（100 px）顶部常驻 FX 数量按钮，下方 rack 按可用空间展示音源、insert 与 SENDS。点击 FX 数量
+选中并展开该通道的 Chain，“+N more”定位首个未显示的 insert。Mixer 标题栏 Chain 按钮切换底部设备面板，
+Routing 侧栏保持独立。面板跟随所选 Channel、Bus 或 Master；切换时清空搜索并回到链头，同一通道打开菜单
+或编辑参数时保留位置。浮动 Mixer 在桌面可用范围内增高，若用户没有移动或调整尺寸，收起后恢复原窗口。
 
-- 按下 insert 后移动超过 4 px 进入重排，插入线指示落点，释放提交一次 `effectOrder`，实例和 automation
-  绑定保持；未移动的单击打开实例面板。拖动限于同一 owner 与同一表面，不跨通道移动实例。含无实例
-  引用的旧链不提供重排。
-- 右键或 ⌄ 打开槽位菜单：Open editor、Replace…、Bypass（勾选表示已旁通）、Move up/down、Remove；
+- Chain 自左向右显示 Channel 乐器（如有）和编号效果器。仅构建视口及左右各一个相邻设备，支持滚轮、
+  横向滚动条和左右按钮。低高度时默认紧凑布局，可手动切换。工具栏固定显示归属、搜索和 DAW 的
+  “+ Add FX”。没有搜索条件时新增效果器后滚动到链尾。
+- Mixer 聚焦且已展开 Chain 时 ⌘/Ctrl+F 搜索效果器名称或序号（如 #07）。Bypassed 可单独使用或与查询
+  组合，Enter/Shift+Enter 和左右按钮循环定位并高亮结果；保留完整的信号顺序、编号和落点。
+  同名插件重排后按实例跟踪当前结果。输入时隔离播放与编辑快捷键。
+- 常规设备显示最多三个乐器参数或两个效果器参数，优先已显式配置的连续参数，沿用实例配置手势。
+  紧凑设备保留标题、旁通、菜单与 Dry/Wet；可视化设备显示类型。preview 模式仅查看。
+- 按下设备标题或 rack 槽位后移动超过 4 px 进入重排，插入线指示落点，靠近 Chain 左右边缘时连续滚动。
+  释放提交一次 `effectOrder`，实例和 automation 绑定保持；未移动的单击打开实例面板。
+  拖动限于同一 owner 与同一表面，不跨通道移动实例。含无实例引用的旧链不提供重排。
+- 右键或 ⌄ 打开槽位菜单：Open editor、Replace…、Bypass（勾选表示已旁通）、Move earlier/later、Remove；
   Channel 乐器只提供 Open／Replace。首尾槽位禁用对应移动；菜单和拖动按索引寻址，新 revision、会话变化
   或 Escape 均关闭它们。
 - wet/dry 旋钮纵向拖动为一次 host mix 配置事务（向上增大），Shift 精调，双击恢复 100%；拖动与 pending

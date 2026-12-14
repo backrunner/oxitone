@@ -1,5 +1,5 @@
 //! Development smoke for routing navigation using the real routed example.
-use crate::{app::preview::Preview, mixer::inspector::InspectorTab, mixer::model as mixer_model};
+use crate::{app::preview::Preview, mixer::model as mixer_model};
 use gpui::*;
 pub fn step(this: &mut Preview, frame: usize, mode: &str, cx: &mut Context<Preview>) {
     let Some(project) = &this.project else {
@@ -14,7 +14,6 @@ pub fn step(this: &mut Preview, frame: usize, mode: &str, cx: &mut Context<Previ
             assert!(selected.outputs.iter().all(|route| route.is_output()));
             let id = selected.id.clone();
             this.select_mixer(&id);
-            this.workspace.inspector_tab = InspectorTab::Routing;
             this.workspace.inspector_open = true;
             this.workspace.mode = crate::workspace::layout::EditorMode::Mixer;
             cx.notify();
@@ -33,9 +32,8 @@ pub fn step(this: &mut Preview, frame: usize, mode: &str, cx: &mut Context<Previ
         let id = selected.id.clone();
         assert_eq!(selected.sends().count(), 2);
         this.select_mixer(&id);
-        this.workspace.inspector_tab = InspectorTab::Routing;
         this.workspace.inspector_open = true;
-        this.workspace.mode = if mode == "expanded" {
+        this.workspace.mode = if matches!(mode, "expanded" | "chain") {
             crate::workspace::layout::EditorMode::Mixer
         } else {
             crate::workspace::layout::EditorMode::Split
@@ -67,7 +65,7 @@ pub fn step(this: &mut Preview, frame: usize, mode: &str, cx: &mut Context<Previ
             .clone();
         this.select_mixer(&music);
         if mode == "chain" {
-            this.workspace.inspector_tab = InspectorTab::Chain;
+            this.workspace.chain.open = true;
         }
         cx.notify();
     } else if frame == 12 {

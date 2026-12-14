@@ -179,27 +179,6 @@ impl Theme {
             .text_color(rgb(self.muted))
             .child(text.into())
     }
-
-    pub fn tab(self, id: &'static str, label: String, selected: bool) -> Stateful<Div> {
-        div()
-            .id(id)
-            .h_full()
-            .flex()
-            .items_center()
-            .px_1()
-            .border_b_2()
-            .border_color(if selected {
-                rgb(self.accent)
-            } else {
-                alpha(self.border, 0.)
-            })
-            .text_size(px(font::SMALL))
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(rgb(if selected { self.text } else { self.muted }))
-            .cursor_pointer()
-            .hover(move |s| s.text_color(rgb(self.text)))
-            .child(label)
-    }
 }
 
 fn tip_view(theme: Theme, text: &'static str, cx: &mut App) -> AnyView {

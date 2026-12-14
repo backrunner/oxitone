@@ -52,6 +52,7 @@ impl Preview {
                     self.document.pending_note_source.clear();
                     self.document.presentation_revision = None;
                     self.document.mixer.pending = None;
+                    self.workspace.chain.reset_owner();
                     self.document.manager.assignment_pending = false;
                     self.document.automation.pending = None;
                     self.document.manager.vst3 = Default::default();

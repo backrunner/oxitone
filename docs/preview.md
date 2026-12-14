@@ -197,21 +197,28 @@ Select a row with a click or the arrow keys; ⌘/Ctrl+F searches. **Used in proj
 opens instance shortcuts, and **Details** reveals package information and maintenance
 actions. Enter toggles usage shortcuts and Escape closes the drawer. Browsing the
 library does not change an open settings editor. Add package remains in the toolbar;
-the library does not show parameter tables. Use **+ Add FX** on a strip, **+ Add effect**
-in Mixer Chain, or **Replace…** in a slot menu to open a picker for that slot. Select a
+the library does not show parameter tables. Use **+ Add FX** on a strip or in Mixer
+Chain, or **Replace…** in a slot menu to open a picker for that slot. Select a
 compatible plugin and press Enter or Add/Replace.
 
-Mixer effects are managed like a hardware insert rack. Chain lists the instrument source,
-then numbered inserts in signal order, in separate SOURCE and INSERTS cards. Click a slot
-to open its panel, or press and drag it within the same chain to reorder it; one release is
-one undoable edit. The power light bypasses an insert. Drag its wet/dry knob up or down to
+Click the **FX** count on a Mixer strip to open **Chain** below the mixer. It follows the
+selected Channel, Bus or Master. The instrument (if present) and numbered effects run
+from left to right in signal order. **+N more** jumps to the first hidden effect.
+Scroll through devices or switch to compact mode to see more at once.
+
+With the Mixer focused, press ⌘/Ctrl+F to find an effect by name or slot (e.g. `#07`).
+**Bypassed** limits results to bypassed effects. Enter and Shift+Enter cycle through
+matches while the full signal path stays visible in order. Click a title to open the
+plugin window. In DAW mode, drag the title to reorder the effect in one undoable edit.
+Hold it near an edge to keep scrolling. Drag the device knobs to adjust common parameters.
+The power light bypasses an insert. Drag its Dry/Wet knob up or down to
 set the mix (Shift for fine steps, double-click for 100%). Right-click the knob to reset it,
 **Create automation clip** (a new Track with a flat clip at the current value that opens in
 the Automation editor) or **Edit automation**; automated knobs are drawn in gold. Any
 automatable instrument, effect, or host (`Bypass`/`Mix`) control inside a plugin panel
 supports the same right-click automation (and **+ Auto** / **+ Clip** in the Parameters tab),
 using stepped discrete curves and state labels for binary and multi-state enum controls. Right-click
-a slot, or use its ⌄ button, for Open editor, Replace…, Bypass, Move up/down and Remove.
+a slot, or use its ⌄ button, for Open editor, Replace…, Bypass, Move earlier/later and Remove.
 Strip slots offer the same gestures: each strip shows its instrument, an FX well and sends
 as separate areas, and long effect names wrap onto a second line instead of being cut.
 You can also drag a plugin out of the Library: drop an effect on a strip or empty Chain
@@ -266,8 +273,8 @@ musical edits leave package files intact.
   moves to the loop start. The **?** button in the transport bar opens the shortcut guide.
 - Click a Channel or bus strip to select the waveform, Hann-512 spectrum and Mid/Side
   stereo scope. Each strip's rack lists its instrument and insert slots: click a slot to
-  open its panel, click the dot to bypass it, right-click to replace it, hover and click ×
-  to remove it, or use **+ Add FX**. Sends show their destination and level and, like the
+  open its panel, click the dot to bypass it, right-click to replace or remove it,
+  or use **+ Add FX**. Sends show their destination and level and, like the
   output chip, jump to the destination strip when clicked. In DAW mode, drag level/pan, hold Shift for fine adjustment, or
   double-click to reset. M/S toggles mute/solo. Release commits one undoable source
   edit; Escape cancels. Routing remains a source readout. Peak/RMS and note-gate
@@ -276,8 +283,8 @@ musical edits leave package files intact.
   Projects with tempo automation or a multisegment tempo map retain their existing
   tempo definition. The input consumes typing without starting playback.
 - Master stays at the left of the Mixer. Scroll or use **‹/›** to browse strips;
-  **Details** toggles the independently scrolling inspector. **Chain** shows instrument
-  and compact effect rows with open/replace/remove controls; **Routing** shows sends first, then output and inputs.
+  **Chain** toggles the device panel along the bottom. **Routing** opens a separate
+  sidebar with sends, output and inputs. Both can stay open together.
   Send cards show source percentage/dB, pre/post-fader, detector-only sidechain and
   automation status. A Channel's downstream sends are labeled **Sends via [bus]**;
   the sends belong to that bus. Click a route to select/reveal its other endpoint.
@@ -287,7 +294,7 @@ musical edits leave package files intact.
   complete list in Routing). At small panel heights, Alt-scroll or drag the vertical
   scrollbar to reach lower readouts.
   After clicking the Mixer, Left/Right and Home/End select and reveal a strip;
-  Up/Down and Page Up/Down scroll vertically. After clicking Details, navigation keys
+  Up/Down and Page Up/Down scroll vertically. After clicking Routing, navigation keys
   scroll that panel independently. Meter columns mean **peak and RMS**.
 - Drag the horizontal divider above the editors to change their height, or the
   divider between the piano roll and Mixer to change their widths.
@@ -397,6 +404,7 @@ The process exits after capture and the CLI cleans up its socket.
 With `examples/drum-machine/src/preview/mixer.ts`, `OXITONE_PREVIEW_CAPTURE_MIXER=split|expanded|chain` checks
 send values/automation, follows an outgoing send and returns via an incoming route,
 and dispatches Home/End to verify independent inspector scrolling before capture.
+Use `chain` to show the Music bus devices and routing sidebar together.
 Use it separately from the navigation/plugin capture modes.
 
 For instrument/effect windows, set `OXITONE_PREVIEW_CAPTURE_PLUGIN` to `instrument`,

@@ -110,6 +110,10 @@
   helper，测试实际 opaque state 和归一化参数。`OXITONE_VST3_BENCH_OUTPUT` 指定 JSON 归档。设备、callback、CPU 占用、
   xrun 未测记 null；不能推导实时适配成本或 GUI 帧率。
 
+- `preview/chain`：`cargo test --release -p oxitone-preview benchmark_chain_navigation -- --ignored --nocapture`。
+  32 和 1024 个效果器分别预热 100 次、采样 1000 次，记录名称匹配、结果导航与可见设备范围计算的合计
+  p50/p95/p99。仅计 CPU 耗时，不衡量 GPU 绘制、交互帧率或音频回调。
+
 - `preview/editing`：`cargo test --release -p oxitone-preview benchmark_editing_gestures -- --ignored --nocapture`。
   UI/control 线程测 128/10000 音符组变换与内容投影、128/4096 片段跨轨拖拽投影、
   128/4096 点原生曲线编译及 1024 点预览求值，

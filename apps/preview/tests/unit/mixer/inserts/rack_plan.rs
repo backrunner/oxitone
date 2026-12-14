@@ -9,12 +9,26 @@ fn everything_fits_in_a_tall_strip() {
 
 #[test]
 fn overflowing_inserts_collapse_and_hide_add() {
-    // 4 inset + 22 source + 7 gap + 15 label + 2 border leave 62 px: two rows and "+N".
-    let p = plan(Some(SOURCE), &[ROW, ROW, ROW], true, 2, 112.);
-    assert_eq!(p.well, [Entry::Insert(0), Entry::Insert(1), Entry::More(1)]);
+    // 4 inset + 22 source + 7 gap + 2 border leave 62 px: two rows and "+N".
+    let p = plan(Some(SOURCE), &[ROW, ROW, ROW], true, 2, 97.);
+    assert_eq!(p.well, [Entry::Insert(0), Entry::Insert(1), Entry::More]);
     assert_eq!(p.sends, 0);
-    let p = plan(Some(SOURCE), &[TALL, ROW], true, 0, 92.);
-    assert_eq!(p.well, [Entry::More(2)]);
+    let p = plan(Some(SOURCE), &[TALL, ROW], true, 0, 77.);
+    assert_eq!(p.well, [Entry::More]);
+}
+
+#[test]
+fn measuring_only_a_prefix_keeps_the_first_hidden_slot() {
+    let heights = [ROW, TALL, ROW].repeat(320);
+    for height in [48., 78., 122., 356., 800.] {
+        let prefix = &heights[..super::measurement_limit(height)];
+        for editable in [true, false] {
+            assert_eq!(
+                plan(None, prefix, editable, 3, height),
+                plan(None, &heights, editable, 3, height)
+            );
+        }
+    }
 }
 
 #[test]
