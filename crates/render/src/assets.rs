@@ -169,11 +169,20 @@ impl oxitone_mixer::effects::space::convolver::ImpulseProvider for SampleStore {
                 "effect.resources.impulse",
             ));
         }
+        let right = sample.channels.get(1).unwrap_or(first);
+        let src_sr = sample.metadata.source_sample_rate;
+        let dst_sr = sample.sample_rate;
+        let channels = if src_sr > 0 && dst_sr > 0 && src_sr != dst_sr {
+            let scale = (f64::from(src_sr) / f64::from(dst_sr)) as f32;
+            [
+                first.iter().map(|&v| v * scale).collect(),
+                right.iter().map(|&v| v * scale).collect(),
+            ]
+        } else {
+            [first.clone(), right.clone()]
+        };
         Ok(oxitone_mixer::effects::space::convolver::Impulse {
-            channels: [
-                first.clone(),
-                sample.channels.get(1).unwrap_or(first).clone(),
-            ],
+            channels,
             sample_rate: sample.sample_rate as f64,
         })
     }

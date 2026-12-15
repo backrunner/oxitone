@@ -27,6 +27,22 @@ fn mode_changes_only_reveal_relevant_controls_without_changing_values() {
     assert_eq!(value(&d, "oscA.detune"), 8.);
 }
 #[test]
+fn custom_frames_and_drawn_curves_keep_their_own_controls() {
+    let mut d = details();
+    d.state = Some(serde_json::json!({"version":1,"oversampling":1,"oscC":[vec![0.;32]]}));
+    assert!(!active(&d, "oscC.wavetable"));
+    assert!(active(&d, "oscC.position"));
+    assert!(!active(&d, "filter2.cutoff"));
+    set(&mut d, "filter2.routing", 3.);
+    assert!(active(&d, "filter2.cutoff"));
+    set(&mut d, "lfo4.count", 5.);
+    assert!(active(&d, "lfo4.point5"));
+    assert!(!active(&d, "lfo4.point6"));
+    set(&mut d, "mod.15.source", 14.);
+    assert!(group_visible(&d, "route15"));
+}
+
+#[test]
 fn routing_keeps_active_slots_and_one_empty_slot_accessible() {
     let mut d = details();
     assert!(group_visible(&d, "route0"));

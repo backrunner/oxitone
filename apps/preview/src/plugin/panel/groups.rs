@@ -47,6 +47,11 @@ pub fn view(
             control_theme.accent = t.track(group_index + 1);
         }
         let mut rows = Vec::new();
+        if synth && matches!(group.id.as_str(), "lfo3" | "lfo4") {
+            rows.push(crate::plugin::plot::response_view::drawn_lfo(
+                &group.id, details, t,
+            ));
+        }
         let mut cells = Vec::new();
         let mut extras = Vec::new();
         let mut choices = Vec::new();

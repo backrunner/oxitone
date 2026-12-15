@@ -24,6 +24,7 @@ pub struct ClipFeeder {
     len: u64,
     loop_region: Option<(u64, u64)>,
     xfade: usize,
+    pre_loop_xfade: bool,
     xfade_left: usize,
     curve: FadeCurve,
     looping: bool,
@@ -56,18 +57,25 @@ impl ClipFeeder {
             .and_then(|spec| spec.curve)
             .unwrap_or(FadeCurve::Linear);
 
-        let (region, xfade) = match loop_region {
+        let (region, xfade, pre_loop_xfade) = match loop_region {
             Some((start, end)) if start < end && end <= len => {
                 let region_len = end - start;
                 let max_region = (region_len / 4).min(region_len.saturating_sub(1)) as usize;
-                let xfade = if end < len {
-                    desired_xfade.min(max_region).min((len - end) as usize)
+                let want = desired_xfade.min(max_region);
+                let post_avail = (len - end) as usize;
+                if want == 0 {
+                    (Some((start, end)), 0, false)
+                } else if post_avail >= want {
+                    (Some((start, end)), want, false)
+                } else if start >= want as u64 {
+                    (Some((start, end)), want, true)
+                } else if post_avail > 0 {
+                    (Some((start, end)), post_avail, false)
                 } else {
-                    desired_xfade.min(max_region)
-                };
-                (Some((start, end)), xfade)
+                    (Some((start, end)), want.min(64), false)
+                }
             }
-            _ => (None, 0),
+            _ => (None, 0, false),
         };
         Self {
             sample,
@@ -75,6 +83,7 @@ impl ClipFeeder {
             len,
             loop_region: region,
             xfade,
+            pre_loop_xfade,
             xfade_left: 0,
             curve,
             looping: region.is_some(),
@@ -133,23 +142,42 @@ impl ClipFeeder {
     #[inline]
     fn value(&self, chan: usize) -> f32 {
         let head = self.content(chan, self.pos);
-        if self.xfade_left > 0 {
-            let i = self.xfade - self.xfade_left;
-            let tail = self
-                .loop_region
-                .map(|(_, end)| {
-                    if end < self.len {
-                        self.content(chan, end + i as u64)
-                    } else {
-                        self.content(chan, end - 1)
+        if let Some((start, end)) = self.loop_region {
+            if self.looping && self.xfade > 0 {
+                if self.pre_loop_xfade {
+                    let xfade_u64 = self.xfade as u64;
+                    if self.pos >= end - xfade_u64 {
+                        let rem = end - self.pos;
+                        let lead_in = self.content(chan, start - rem);
+                        let p = (xfade_u64 - rem) as f64 / self.xfade as f64;
+                        let (g_in, g_out) = self.blend_gains(p);
+                        return lead_in * g_in + head * g_out;
                     }
-                })
-                .unwrap_or(0.0);
-            let (g_head, g_tail) = self.blend_gains(i as f64 / self.xfade as f64);
-            head * g_head + tail * g_tail
-        } else {
-            head
+                } else if end >= self.len {
+                    // Full-sample loop without post-loop tail or pre-loop lead-in:
+                    // C1 raised-cosine boundary taper avoids frozen-sample DC shelves.
+                    let taper = self.xfade as u64;
+                    if self.pos >= end - taper {
+                        let rem = (end - self.pos) as f64;
+                        let w = 0.5 - 0.5 * (std::f64::consts::PI * rem / self.xfade as f64).cos();
+                        return head * w as f32;
+                    }
+                }
+            }
+            if self.xfade_left > 0 {
+                let i = self.xfade - self.xfade_left;
+                if end < self.len {
+                    let tail = self.content(chan, end + i as u64);
+                    let (g_head, g_tail) = self.blend_gains(i as f64 / self.xfade as f64);
+                    return head * g_head + tail * g_tail;
+                } else {
+                    let w = 0.5
+                        - 0.5 * (std::f64::consts::PI * (i + 1) as f64 / self.xfade as f64).cos();
+                    return head * w as f32;
+                }
+            }
         }
+        head
     }
 
     /// Fill both outputs with `out_l.len()` content frames (mono content
@@ -172,7 +200,7 @@ impl ClipFeeder {
             if let Some((start, end)) = self.loop_region {
                 if self.looping && self.pos >= end {
                     self.pos = start;
-                    self.xfade_left = self.xfade;
+                    self.xfade_left = if self.pre_loop_xfade { 0 } else { self.xfade };
                 }
             }
         }

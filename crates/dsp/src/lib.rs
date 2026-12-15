@@ -15,6 +15,7 @@ pub mod ftz;
 pub mod gain_pan;
 pub mod meter;
 pub mod oscillator;
+pub mod oversample;
 pub mod resample;
 pub mod unison;
 pub mod voice;

@@ -1,0 +1,16 @@
+{
+  "formatVersion": 1,
+  "entry": "src/song.ts",
+  "sourceRoots": ["src"],
+  "plugins": {
+    "policy": "any",
+    "loadBuiltins": false,
+    "resolveGlobal": false,
+    "directories": ["target"],
+    "dependencies": {
+      "oxitone.patina": { "scope": "project", "version": "1.0.0" },
+      "oxitone.additive": { "scope": "project", "version": "1.0.0" },
+      "example.drums": { "scope": "project", "version": "1.0.0" }
+    }
+  }
+}

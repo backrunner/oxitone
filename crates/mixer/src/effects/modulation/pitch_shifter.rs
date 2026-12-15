@@ -1,7 +1,7 @@
 //! `oxitone.pitch-shifter` — duration-preserving pitch/frequency processor
 //! supporting musical transposition (`Pitch`: semitones + cents), harmonic
 //! Hz-to-Hz tuning (`Tune Hz`: `sourceHz` → `targetHz`), and latency-aligned
-//! linear frequency shifting (`Shift Hz`: additive ±Hz via 257-tap Hilbert
+//! linear frequency shifting (`Shift Hz`: additive ±Hz via rate-scaled Hilbert
 //! SSB). Constant latency (`window / 2 + 8` frames) across all modes.
 
 use std::sync::OnceLock;
@@ -14,9 +14,6 @@ use crate::effects::{
     controls::{Control as C, Controls},
     fractional::FractionalDelay,
 };
-
-const TAPS: usize = 257;
-const HILBERT_DELAY: usize = 128;
 
 const TABLE: [C; 7] = [
     C::linear("semitones", "Semitones", -24., 24., 7.),
@@ -48,18 +45,34 @@ impl Plugin for PitchShifterPlugin {
     fn create(&self, h: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(Instance::new(h.sample_rate))
     }
+
+    fn try_create_configured(
+        &self,
+        h: &HostContext,
+        parameters: &std::collections::BTreeMap<String, f64>,
+        state: Option<&serde_json::Value>,
+    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+        crate::effects::reject_state(state)?;
+        let mut instance = Instance::new(h.sample_rate);
+        instance.controls.snap_map(parameters);
+        Ok(Box::new(instance))
+    }
 }
 
-fn hilbert_taps() -> [f64; TAPS] {
-    std::array::from_fn(|i| {
-        let n = i as i32 - HILBERT_DELAY as i32;
-        if n % 2 == 0 {
-            return 0.;
-        }
-        let angle = std::f64::consts::TAU * i as f64 / (TAPS - 1) as f64;
-        2. / (std::f64::consts::PI * n as f64)
-            * (0.42 - 0.5 * angle.cos() + 0.08 * (2. * angle).cos())
-    })
+fn design_hilbert(rate: f64) -> (usize, usize, Vec<f64>) {
+    let scale = (rate / 48_000.0).round().max(1.0) as usize;
+    let delay = 128 * scale;
+    let taps = 2 * delay + 1;
+    let half_taps = (0..delay / 2)
+        .map(|j| {
+            let d = 2 * j + 1;
+            let i = delay + d;
+            let angle = std::f64::consts::TAU * i as f64 / (taps - 1) as f64;
+            2. / (std::f64::consts::PI * d as f64)
+                * (0.42 - 0.5 * angle.cos() + 0.08 * (2. * angle).cos())
+        })
+        .collect();
+    (taps, delay, half_taps)
 }
 
 struct Instance {
@@ -67,8 +80,10 @@ struct Instance {
     controls: Controls<7>,
     lines: [FractionalDelay; 2],
     raw_lines: [FractionalDelay; 2],
-    taps: [f64; TAPS],
-    hilbert_hist: [[f32; TAPS]; 2],
+    hilbert_taps: usize,
+    hilbert_delay: usize,
+    half_taps: Vec<f64>,
+    hilbert_hist: [Vec<f32>; 2],
     hilbert_pos: usize,
     ssb_phase: f64,
     phase: f64,
@@ -79,14 +94,17 @@ struct Instance {
 
 impl Instance {
     fn new(rate: f64) -> Self {
-        let window = ((rate * 0.05).round() as usize / 2 * 2).max(264);
+        let (hilbert_taps, hilbert_delay, half_taps) = design_hilbert(rate);
+        let window = ((rate * 0.05).round() as usize / 2 * 2).max(2 * hilbert_delay + 8);
         Self {
             rate,
             controls: Controls::new(&TABLE, rate),
             lines: std::array::from_fn(|_| FractionalDelay::new(window + 16)),
             raw_lines: std::array::from_fn(|_| FractionalDelay::new(window + 16)),
-            taps: hilbert_taps(),
-            hilbert_hist: [[0.; TAPS]; 2],
+            hilbert_taps,
+            hilbert_delay,
+            half_taps,
+            hilbert_hist: [vec![0.; hilbert_taps * 2], vec![0.; hilbert_taps * 2]],
             hilbert_pos: 0,
             ssb_phase: 0.,
             phase: 0.5,
@@ -98,10 +116,19 @@ impl Instance {
 }
 
 impl PluginInstance for Instance {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
+
     fn prepare(&mut self, rate: f64, _: u32) {
-        let window = ((rate * 0.05).round() as usize / 2 * 2).max(264);
+        let (hilbert_taps, hilbert_delay, half_taps) = design_hilbert(rate);
+        let window = ((rate * 0.05).round() as usize / 2 * 2).max(2 * hilbert_delay + 8);
         self.rate = rate;
         self.window = window;
+        self.hilbert_taps = hilbert_taps;
+        self.hilbert_delay = hilbert_delay;
+        self.half_taps = half_taps;
+        self.hilbert_hist = [vec![0.; hilbert_taps * 2], vec![0.; hilbert_taps * 2]];
         self.controls.set_rate(rate);
         self.lines = std::array::from_fn(|_| FractionalDelay::new(window + 16));
         self.raw_lines = std::array::from_fn(|_| FractionalDelay::new(window + 16));
@@ -110,7 +137,9 @@ impl PluginInstance for Instance {
 
     fn process(&mut self, ctx: &mut ProcessContext<'_>) {
         self.controls.events(ctx.parameter_events);
-        let align_delay = (self.window / 2 + 8 - HILBERT_DELAY) as f64;
+        let htaps = self.hilbert_taps;
+        let hdelay = self.hilbert_delay;
+        let align_delay = (self.window / 2 + 8 - hdelay) as f64;
         for n in 0..ctx.frames {
             let v = self.controls.next();
             let mode = v[3].round() as u8;
@@ -131,14 +160,18 @@ impl PluginInstance for Instance {
                 (0., 1.)
             };
 
+            let pos = self.hilbert_pos;
+            let center = pos + htaps - hdelay;
             for ch in 0..2 {
-                let raw = ctx.inputs[ch][n];
+                let in_x = ctx.inputs[ch][n];
+                let raw = if in_x.is_finite() { in_x } else { 0.0 };
                 active |= raw.abs() > 1e-9;
 
                 // Keep latency-aligned raw history warm for click-free mode switches.
                 let aligned = self.raw_lines[ch].read(align_delay);
                 self.raw_lines[ch].push(raw);
-                self.hilbert_hist[ch][self.hilbert_pos] = aligned;
+                self.hilbert_hist[ch][pos] = aligned;
+                self.hilbert_hist[ch][pos + htaps] = aligned;
 
                 // Keep grain delay lines warm across all modes.
                 let a = self.lines[ch].read(8. + self.phase * self.window as f64);
@@ -156,13 +189,12 @@ impl PluginInstance for Instance {
                 self.lines[ch].push(if ratio > 1.00001 { x as f32 } else { raw });
 
                 ctx.outputs[ch][n] = if mode == 2 {
-                    let real = self.hilbert_hist[ch]
-                        [(self.hilbert_pos + TAPS - HILBERT_DELAY) % TAPS]
-                        as f64;
+                    let hist = &self.hilbert_hist[ch];
+                    let real = hist[center] as f64;
                     let mut imag = 0.;
-                    for k in (1..TAPS).step_by(2) {
-                        imag += self.taps[k]
-                            * self.hilbert_hist[ch][(self.hilbert_pos + TAPS - k) % TAPS] as f64;
+                    for (j, &tap) in self.half_taps.iter().enumerate() {
+                        let d = 2 * j + 1;
+                        imag += tap * f64::from(hist[center - d] - hist[center + d]);
                     }
                     ((real * ssb_cos - imag * ssb_sin) * gain as f64) as f32
                 } else {
@@ -170,7 +202,7 @@ impl PluginInstance for Instance {
                 };
             }
 
-            self.hilbert_pos = (self.hilbert_pos + 1) % TAPS;
+            self.hilbert_pos = if pos + 1 == htaps { 0 } else { pos + 1 };
             self.ssb_phase = (self.ssb_phase + v[6] / self.rate).rem_euclid(1.);
             self.phase = (self.phase + (1. - ratio) / self.window as f64).rem_euclid(1.);
             self.tail = if active {
@@ -186,7 +218,9 @@ impl PluginInstance for Instance {
         self.phase = 0.5;
         self.ssb_phase = 0.;
         self.hilbert_pos = 0;
-        self.hilbert_hist = [[0.; TAPS]; 2];
+        for h in &mut self.hilbert_hist {
+            h.fill(0.);
+        }
         self.tail = 0;
         self.low = [[0.; 2]; 2];
         for l in &mut self.lines {

@@ -40,10 +40,16 @@ pub fn pages() -> Vec<Page> {
             groups: vec![
                 oscillator::group("oscA", "Oscillator A"),
                 oscillator::group("oscB", "Oscillator B"),
+                oscillator::group("oscC", "Oscillator C"),
             ],
         },
         shaping(),
         modulation(),
+        Page {
+            id: "curves".into(),
+            title: "Curves".into(),
+            groups: vec![curve("lfo3", "LFO 3"), curve("lfo4", "LFO 4")],
+        },
         matrix::page(),
     ]
 }
@@ -67,11 +73,31 @@ fn shaping() -> Page {
                     choice(
                         "filter.type",
                         "Mode",
-                        &["Low pass", "High pass", "Band pass"],
+                        &["Low pass", "High pass", "Band pass", "Off"],
                     ),
                     knob("filter.cutoff", "Cutoff"),
                     knob("filter.resonance", "Resonance"),
                     knob("filterEnv.amount", "Envelope depth"),
+                ],
+            ),
+            group(
+                "filter2",
+                "Filter 2",
+                3,
+                vec![
+                    choice(
+                        "filter2.routing",
+                        "Routing",
+                        &["Off", "Serial", "Parallel", "Split A / B+C"],
+                    ),
+                    choice(
+                        "filter2.type",
+                        "Mode",
+                        &["Low pass", "High pass", "Band pass"],
+                    ),
+                    knob("filter2.cutoff", "Cutoff"),
+                    knob("filter2.resonance", "Resonance"),
+                    knob("filter2.mix", "Mix"),
                 ],
             ),
             group(
@@ -125,6 +151,14 @@ fn modulation() -> Page {
         id: "modulation".into(),
         title: "Modulation".into(),
         groups: vec![
+            group(
+                "macros",
+                "Macros",
+                4,
+                (1..=4)
+                    .map(|i| knob(&format!("macro{i}"), &format!("Macro {i}")))
+                    .collect(),
+            ),
             envelope("amp", "Amplitude envelope"),
             envelope("filterEnv", "Filter envelope"),
             lfo("lfo", "LFO 1"),
@@ -144,6 +178,20 @@ fn modulation() -> Page {
             envelope("modEnv", "Modulation envelope"),
         ],
     }
+}
+fn curve(id: &str, title: &str) -> Group {
+    let mut controls = vec![
+        choice(&format!("{id}.mode"), "Playback", &["Loop", "One shot"]),
+        choice(
+            &format!("{id}.interpolation"),
+            "Curve",
+            &["Smooth", "Linear"],
+        ),
+        knob(&format!("{id}.beats"), "Beats"),
+        knob(&format!("{id}.count"), "Points"),
+    ];
+    controls.extend((1..=16).map(|i| knob(&format!("{id}.point{i}"), &format!("Point {i}"))));
+    group(id, title, 4, controls)
 }
 fn lfo(id: &str, title: &str) -> Group {
     group(

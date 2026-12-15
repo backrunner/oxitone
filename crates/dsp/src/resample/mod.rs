@@ -4,7 +4,9 @@
 //! playback position is an `f64` advanced once per output sample.
 
 mod kernel;
+mod sinc;
 mod varispeed;
 
 pub use kernel::{CUTOFF, SINC_PHASES, SINC_TAPS};
-pub use varispeed::{Processed, SincResampler, VarispeedReader};
+pub use sinc::{Processed, SincResampler};
+pub use varispeed::VarispeedReader;

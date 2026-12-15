@@ -156,3 +156,79 @@ fn turning_off_phase_modulation_restores_the_unwarped_spectrum() {
         .fold(0., f32::max);
     assert!(error < 1e-5, "stale mip after FM automation: {error}");
 }
+
+#[test]
+fn additive_reset_clears_envelope_memory_for_subsequent_notes() {
+    let settings = [("amp.attack", 0.05), ("amp.release", 2.0)];
+    let mut fresh = patch(&AdditiveSynthPlugin, &settings);
+    let mut reused = patch(&AdditiveSynthPlugin, &settings);
+
+    let mut warmup = silence(4);
+    warmup[0].notes.push(note_on(0, 60, 1.0));
+    let _ = run(&mut reused, &warmup);
+    reused.reset();
+
+    let mut trigger = silence(4);
+    trigger[0].notes.push(note_on(0, 64, 0.8));
+    assert_eq!(run(&mut fresh, &trigger), run(&mut reused, &trigger));
+}
+
+#[test]
+fn subtle_fm_preserves_upper_harmonics_without_abrupt_mip_stripping() {
+    let mut synth = patch(
+        &WavetableSynthPlugin,
+        &[
+            ("oscA.wavetable", 1.),
+            ("fm", 0.04),
+            ("filter.cutoff", 20_000.),
+            ("amp.attack", 0.),
+            ("amp.sustain", 1.),
+        ],
+    );
+    let mut blocks = silence(16);
+    blocks[0].notes.push(note_on(0, 69, 1.0)); // 440 Hz
+    let (pcm, _) = run(&mut synth, &blocks);
+    let steady = &pcm[8 * FRAMES..16 * FRAMES];
+    // 10th harmonic (4400 Hz) would be stripped to zero by a fixed 16x mip jump.
+    let mut re = 0.0f64;
+    let mut im = 0.0f64;
+    for (i, &s) in steady.iter().enumerate() {
+        let (sin, cos) = (std::f64::consts::TAU * 4400.0 * i as f64 / 48_000.0).sin_cos();
+        re += f64::from(s) * cos;
+        im += f64::from(s) * sin;
+    }
+    let mag = 2.0 * re.hypot(im) / steady.len() as f64;
+    assert!(
+        mag > 0.015,
+        "10th harmonic should remain audible under subtle FM, got {mag}"
+    );
+}
+
+#[test]
+fn polyphonic_voice_stealing_declicks_across_slot_replacement() {
+    let mut synth = patch(
+        &AdditiveSynthPlugin,
+        &[
+            ("partials", 1.0),
+            ("amp.attack", 0.0),
+            ("amp.sustain", 1.0),
+            ("amp.release", 4.0),
+            ("level", 0.25),
+        ],
+    );
+    let mut setup = silence(8);
+    for p in 0..32u8 {
+        setup[0].notes.push(note_on(0, 36 + p, 0.9));
+    }
+    let (pre_l, _) = run(&mut synth, &setup);
+    let last_before = *pre_l.last().unwrap();
+
+    let mut steal = silence(2);
+    steal[0].notes.push(note_on(0, 84, 1.0));
+    let (post_l, _) = run(&mut synth, &steal);
+    let boundary_step = (post_l[0] - last_before).abs();
+    assert!(
+        boundary_step < 0.35,
+        "voice-steal boundary jumped by {boundary_step}"
+    );
+}

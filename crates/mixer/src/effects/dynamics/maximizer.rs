@@ -7,9 +7,9 @@ use crate::effects::{
     peak_window::PeakWindow,
 };
 
-/// Narrow reconstruction reserve below the selected ceiling for 4x downsample
-/// ripple (~-0.09 dB).
-const RECONSTRUCTION_MARGIN: f32 = 0.99;
+/// Narrow reconstruction reserve below the selected ceiling for two-stage 4x->1x
+/// half-band downsample Gibbs ripple (~-0.13 dB).
+const RECONSTRUCTION_MARGIN: f32 = 0.985;
 use oxitone_graph::{
     HostContext, Plugin, PluginCapabilities, PluginDescriptor, PluginInstance, ProcessContext,
 };
@@ -37,6 +37,17 @@ impl Plugin for MaximizerPlugin {
     fn create(&self, h: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(Instance::new(h.sample_rate, h.max_block_size))
     }
+    fn try_create_configured(
+        &self,
+        h: &HostContext,
+        parameters: &std::collections::BTreeMap<String, f64>,
+        state: Option<&serde_json::Value>,
+    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+        crate::effects::reject_state(state)?;
+        let mut instance = Instance::new(h.sample_rate, h.max_block_size);
+        instance.controls.snap_map(parameters);
+        Ok(Box::new(instance))
+    }
 }
 
 struct Instance {
@@ -48,8 +59,8 @@ struct Instance {
     position: usize,
     peaks: [PeakWindow; 2],
     ramps: [GainRamp; 2],
-    gain: [f32; 2],
-    slow_gain: [f32; 2],
+    gain: [f64; 2],
+    slow_gain: [f64; 2],
 }
 
 impl Instance {
@@ -72,6 +83,9 @@ impl Instance {
 }
 
 impl PluginInstance for Instance {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
     fn prepare(&mut self, rate: f64, block: u32) {
         let max_block = (block as usize).max(1);
         self.rate = rate;
@@ -89,30 +103,31 @@ impl PluginInstance for Instance {
         if ctx.frames == 0 {
             return;
         }
-        let slow_atk = (-1. / (0.015 * self.rate * 4.)).exp() as f32;
+        crate::effects::pass_inputs(ctx);
+        let slow_atk = (-1. / (0.015 * self.rate * 4.)).exp();
         let mut offset = 0usize;
         while offset < ctx.frames {
             let frames = self.max_block.min(ctx.frames - offset);
             let (os_l, os_r) = self.os.split_at_mut(1);
-            let left = os_l[0].upsample(&ctx.inputs[0][offset..offset + frames]);
-            let right = os_r[0].upsample(&ctx.inputs[1][offset..offset + frames]);
+            let left = os_l[0].upsample(&ctx.outputs[0][offset..offset + frames]);
+            let right = os_r[0].upsample(&ctx.outputs[1][offset..offset + frames]);
             let delay_len = self.delay[0].len();
             let settled = self.controls.is_settled();
             let mut push = 1.0f32;
             let mut ceiling = 0.9f32;
             let mut char_amt = 0.0f32;
-            let mut link = 1.0f32;
-            let mut fast_c = 0.0f32;
-            let mut slow_c = 0.0f32;
+            let mut link = 1.0f64;
+            let mut fast_c = 0.0f64;
+            let mut slow_c = 0.0f64;
             if settled {
                 let v = *self.controls.current();
                 push = crate::effects::db_to_linear(v[1] - v[0]);
                 ceiling = crate::effects::db_to_linear(v[1])
                     * (RECONSTRUCTION_MARGIN - 0.11 * v[2] as f32);
                 char_amt = v[2] as f32;
-                link = v[4] as f32;
-                fast_c = (-1. / ((v[3] * 0.15).max(1.) * 0.001 * self.rate * 4.)).exp() as f32;
-                slow_c = (-1. / (v[3] * 0.001 * self.rate * 4.)).exp() as f32;
+                link = v[4];
+                fast_c = (-1. / ((v[3] * 0.15).max(1.) * 0.001 * self.rate * 4.)).exp();
+                slow_c = (-1. / (v[3] * 0.001 * self.rate * 4.)).exp();
             }
             for n in 0..frames * 4 {
                 if !settled {
@@ -122,37 +137,59 @@ impl PluginInstance for Instance {
                     ceiling = crate::effects::db_to_linear(v[1])
                         * (RECONSTRUCTION_MARGIN - 0.11 * v[2] as f32);
                     char_amt = v[2] as f32;
-                    link = v[4] as f32;
-                    fast_c = (-1. / ((v[3] * 0.15).max(1.) * 0.001 * self.rate * 4.)).exp() as f32;
-                    slow_c = (-1. / (v[3] * 0.001 * self.rate * 4.)).exp() as f32;
+                    link = v[4];
+                    fast_c = (-1. / ((v[3] * 0.15).max(1.) * 0.001 * self.rate * 4.)).exp();
+                    slow_c = (-1. / (v[3] * 0.001 * self.rate * 4.)).exp();
                 }
-                let x = [left[n] * push, right[n] * push];
+                let x = [
+                    if left[n].is_finite() {
+                        left[n] * push
+                    } else {
+                        0.
+                    },
+                    if right[n].is_finite() {
+                        right[n] * push
+                    } else {
+                        0.
+                    },
+                ];
                 let p = [
-                    self.peaks[0].next(x[0].abs()),
-                    self.peaks[1].next(x[1].abs()),
+                    f64::from(self.peaks[0].next(x[0].abs())),
+                    f64::from(self.peaks[1].next(x[1].abs())),
                 ];
                 let p_max = p[0].max(p[1]);
+                let ceil64 = f64::from(ceiling);
                 for ch in 0..2 {
                     let eff_peak = p[ch] * (1. - link) + p_max * link;
-                    let target = (ceiling / eff_peak.max(1e-12)).min(1.);
+                    let target = (ceil64 / eff_peak.max(1e-12)).min(1.);
                     self.slow_gain[ch] = if target < self.slow_gain[ch] {
                         target + (self.slow_gain[ch] - target) * slow_atk
                     } else {
-                        target + (self.slow_gain[ch] - target) * slow_c
+                        let next = target + (self.slow_gain[ch] - target) * slow_c;
+                        if (target - next).abs() < 1e-12 {
+                            target
+                        } else {
+                            next
+                        }
                     };
                     self.gain[ch] = if target < self.gain[ch] {
                         target
                     } else {
                         let floor = self.slow_gain[ch].min(target).max(self.gain[ch]);
-                        floor + (self.gain[ch] - floor) * fast_c
+                        let next = floor + (self.gain[ch] - floor) * fast_c;
+                        if (floor - next).abs() < 1e-12 {
+                            floor
+                        } else {
+                            next
+                        }
                     };
                 }
                 let pos = self.position;
                 // Each gain drops at once and recovers slowly. The ramp turns every drop into a
                 // slope that ends as the peak leaves the delay.
                 let mut y = [
-                    self.delay[0][pos] * self.ramps[0].next(self.gain[0]),
-                    self.delay[1][pos] * self.ramps[1].next(self.gain[1]),
+                    self.delay[0][pos] * self.ramps[0].next(self.gain[0] as f32),
+                    self.delay[1][pos] * self.ramps[1].next(self.gain[1] as f32),
                 ];
                 // Apply cubic density character post-limiting so |u| <= 1 stays C1 smooth
                 // without creating hard-clipped square edges that trigger decimation Gibbs ringing.

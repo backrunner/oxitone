@@ -23,7 +23,13 @@ Oxitone builds instruments, effects, and DAW visualizers on two aligned standard
 
 ## Built-ins and `loadBuiltins: false`
 
-By default (`loadBuiltins: true`), the engine registers the 52 compiled-in plugins so projects work with zero extra setup. Every built-in also compiles into a standalone `.oxp` package via `crates/oxp-builtin` (`pnpm build:oxp --all` produces all 54 packages).
+By default (`loadBuiltins: true`), the engine registers the 52 compiled-in plugins. Every built-in also compiles into a standalone `.oxp` package via `crates/oxp-builtin`. Running `pnpm build:oxp --all` produces 56 packages including Bitwave, Patina, and two examples.
+
+**Bitwave** (`oxitone.bitwave`) is a standalone 8-bit instrument with two pulse oscillators, a stepped triangle, long and short noise loops, and 16 presets. Once your project declares the dependency, use `instrumentPlugin("oxitone.bitwave", { dutyA: 1, arp: 3 })` for a minor arpeggio. On **Color**, raise Warmth for analog saturation or turn up Crush and choose a depth of 3 to 12 bits. Both stages default to bypass and can run together.
+
+Run `pnpm example:bitwave` in the repository to build the native package and render three loudness-matched files under `examples/bitwave/target/` — `star-hop.wav`, `star-hop-analog.wav` and `star-hop-bitcrush.wav`.
+
+**Patina** (`oxitone.patina`) is a standalone six-stage vintage coloration and surface texture effect combining wow/flutter and tape dropouts, 2× oversampled Tube/Tape/Transistor/Transformer saturation, sample-rate decimation and bitcrush/wavefold quantization, seven medium/speaker contours (`Flat`, `Vinyl`, `Cassette`, `Tube Radio`, `Telephone`, `Small Speaker`, `Dark Felt`), envelope-followed vinyl/tape/tube/radio noise, and sub-bass mono centering across a three-page GPUI panel and 14 factory presets. Run `pnpm example:patina` to build the package and render `velvet-attic.wav` under `examples/patina/target/`.
 
 To run a host purely from external `.oxp` packages, pass `loadBuiltins: false`:
 

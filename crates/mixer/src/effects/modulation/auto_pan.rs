@@ -32,6 +32,17 @@ impl Plugin for AutoPanPlugin {
     fn create(&self, h: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(Instance::new(h.sample_rate))
     }
+    fn try_create_configured(
+        &self,
+        h: &HostContext,
+        parameters: &std::collections::BTreeMap<String, f64>,
+        state: Option<&serde_json::Value>,
+    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+        crate::effects::reject_state(state)?;
+        let mut instance = Instance::new(h.sample_rate);
+        instance.controls.snap_map(parameters);
+        Ok(Box::new(instance))
+    }
 }
 
 struct Instance {
@@ -55,6 +66,9 @@ impl Instance {
 }
 
 impl PluginInstance for Instance {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
     fn prepare(&mut self, rate: f64, _: u32) {
         self.rate = rate;
         self.controls.set_rate(rate);
@@ -95,15 +109,19 @@ impl PluginInstance for Instance {
                 if (target_mod - self.mod_gain[ch]).abs() < 1e-12 {
                     self.mod_gain[ch] = target_mod;
                 }
-                let x = ctx.inputs[ch][n] as f64;
+                let raw = ctx.inputs[ch][n];
+                let x = if raw.is_finite() { raw as f64 } else { 0.0 };
                 self.low[ch] += lp_c * (x - self.low[ch]);
                 if self.low[ch].abs() < 1e-20 {
                     self.low[ch] = 0.;
                 }
-                let y = if v[5] <= 20.0001 {
-                    x * self.mod_gain[ch]
+                let bp_mix = (v[5] - 20.0).clamp(0.0, 1.0);
+                let y_full = x * self.mod_gain[ch];
+                let y = if bp_mix <= 0.0 {
+                    y_full
                 } else {
-                    self.low[ch] + (x - self.low[ch]) * self.mod_gain[ch]
+                    let y_bp = self.low[ch] + (x - self.low[ch]) * self.mod_gain[ch];
+                    y_full + (y_bp - y_full) * bp_mix
                 };
                 ctx.outputs[ch][n] = y as f32 * out_g;
             }

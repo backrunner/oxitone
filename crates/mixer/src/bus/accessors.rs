@@ -202,10 +202,18 @@ impl MixerEngine {
             for slot in &mut bus.inserts {
                 slot.instance.reset();
                 slot.dry_delay.reset();
+                let target = if slot.bypass { 0.0 } else { 1.0 };
+                slot.bypass_target = target;
+                slot.bypass_gain = oxitone_dsp::gain_pan::LinearSmoother::new(target);
+                slot.first_audio = true;
             }
             for slot in &mut bus.sends {
                 slot.delay.reset();
             }
+            let audible_target = if bus.mute { 0.0 } else { 1.0 };
+            bus.audible_target = audible_target;
+            bus.audible_gain = oxitone_dsp::gain_pan::LinearSmoother::new(audible_target);
+            bus.first_audio = true;
             bus.master_delay.reset();
             bus.meter.reset();
         }

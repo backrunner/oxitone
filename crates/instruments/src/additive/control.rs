@@ -84,6 +84,7 @@ impl AdditiveSynthInstance {
         let vel_gain = self.velocity_gain(vel);
         let v = &mut self.pool.slot_mut(slot).voice;
         if !from_glide {
+            v.begin_steal_declick();
             v.reset_playback_state();
             v.start_phases(self.values[p::PHASE_SPREAD]);
         }

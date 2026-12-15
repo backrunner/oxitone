@@ -1,5 +1,9 @@
 # 本地 VST3 SDK、工程实例与 DAW 工作台
 
+独立的 [Vial 离线基准](../../examples/offline/docs/VITAL-AB.md) 使用显式指定的本地 VST3 路径。
+脚本按类名选择乐器并固定实际 SHA-256，按参数名设置演奏值。仅执行离线渲染，
+不读取第三方预设或注册到工厂音色目录。
+
 ## 配置后的实例能力与恢复
 
 工程编译在控制线程按 instanceId 准备配置后的 VST3 工厂。参数表、总线布局和输出数量
@@ -234,7 +238,8 @@ Program Change 使用 loader 的 root-unit program 参数映射，保留 sample 
 
 当前只支持主事件总线的 NoteOn/Off、Poly Pressure、CC、Program Change、Channel Pressure、
 Pitch Bend 与下述 SysEx；非零 note tuning、Note Expression 和其他事件在开启捕获时明确拒绝。
-关闭捕获的普通音频实例丢弃未路由输出。Mixer/Master 反馈 MIDI、内置/C ABI 1 接收、
+关闭捕获的普通音频实例丢弃未路由输出。嵌入式 Wavetable 可接收路由的 MIDI 1.0 通道消息。
+Mixer/Master 反馈 MIDI、纯音频 C ABI 1 接收、
 硬件 MIDI 与插件运行时 SMF 录制仍不支持。音频 PDC 不改 MIDI 时间，音频 mute/solo/fader/
 mix/bypass 不阻断事件；Channel insert 不会自动收到乐谱输入。
 MIDI-only 插件保留空的 audioBuses.inputs/outputs 与 inputChannels/outputChannels=0，

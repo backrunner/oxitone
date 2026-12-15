@@ -1,5 +1,5 @@
-//! Shared control smoothing for polyphonic synthesizers.
-use oxitone_dsp::gain_pan::OnePoleSmoother;
+//! Shared control smoothing for polyphonic synthesizers and sample instruments.
+use oxitone_dsp::gain_pan::{stereo_balance_gains, OnePoleSmoother};
 
 /// A voice can tick at any frame in this segment. Store the actual curve once
 /// per instrument, without looking ahead to the end of a host-dependent chunk.
@@ -34,6 +34,31 @@ pub(crate) fn apply_output(
             let p = pan.next_sample();
             *a *= gain * (1. - p.max(0.));
             *b *= gain * (1. + p.min(0.));
+        }
+    }
+}
+
+/// Unity-center equal-power stereo balance output stage for sample instruments.
+pub(crate) fn apply_stereo_balance_output(
+    level: &mut OnePoleSmoother,
+    pan: &mut OnePoleSmoother,
+    left: &mut [f32],
+    right: &mut [f32],
+) {
+    if level.is_settled() && pan.is_settled() {
+        let gain = level.value();
+        let (gl, gr) = stereo_balance_gains(pan.value());
+        let (gain_l, gain_r) = (gain * gl, gain * gr);
+        for (l, r) in left.iter_mut().zip(right) {
+            *l *= gain_l;
+            *r *= gain_r;
+        }
+    } else {
+        for (l, r) in left.iter_mut().zip(right) {
+            let gain = level.next_sample();
+            let (gl, gr) = stereo_balance_gains(pan.next_sample());
+            *l *= gain * gl;
+            *r *= gain * gr;
         }
     }
 }

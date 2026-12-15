@@ -53,12 +53,13 @@ fn banks_warps_fm_ring_curves_and_matrix_change_pcm_and_reset() {
 }
 
 #[test]
-fn all_twelve_wavetable_banks_render_finite_distinct_morphs() {
+fn all_wavetable_banks_render_finite_distinct_morphs() {
     let baseline = run(
         &mut configured(&[("oscA.bank", 1.), ("oscA.position", 0.5)]),
         &notes(),
     )
     .0;
+    let mut rendered = Vec::<Vec<f32>>::new();
     for bank in 1..=super::banks::BANKS {
         let mut s0 = configured(&[("oscA.bank", bank as f64), ("oscA.position", 0.05)]);
         let mut s1 = configured(&[("oscA.bank", bank as f64), ("oscA.position", 0.95)]);
@@ -72,6 +73,8 @@ fn all_twelve_wavetable_banks_render_finite_distinct_morphs() {
             rms(&morph_delta) > 0.01,
             "bank {bank} does not morph across position"
         );
+        assert!(!rendered.contains(&l1), "duplicate bank {bank}");
+        rendered.push(l1.clone());
         if bank > 1 {
             let pair_delta: Vec<_> = l1.iter().zip(&baseline).map(|(a, b)| a - b).collect();
             assert!(rms(&pair_delta) > 0.01, "bank {bank} matches analog");

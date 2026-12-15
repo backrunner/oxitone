@@ -1,8 +1,10 @@
 //! Stereo multi-color noise generator core (white, pink, brown, blue, violet, crackle),
 //! sample-and-hold density decimation, and constant-power stereo width blending.
 
-use std::f64::consts::FRAC_1_SQRT_2;
+use std::f64::consts::{FRAC_1_SQRT_2, PI, TAU};
 
+use super::prng::soft_bound;
+pub(super) use super::prng::Prng32;
 use oxitone_dsp::ftz::flush_denormal_f64;
 
 pub const COLOR_WHITE: usize = 0;
@@ -11,45 +13,6 @@ pub const COLOR_BROWN: usize = 2;
 pub const COLOR_BLUE: usize = 3;
 pub const COLOR_VIOLET: usize = 4;
 pub const COLOR_CRACKLE: usize = 5;
-
-#[derive(Clone, Copy)]
-struct Prng32 {
-    state: u32,
-}
-
-impl Prng32 {
-    fn from_seed(raw: u32) -> Self {
-        let mut z = raw.wrapping_add(0x9E37_79B9);
-        z = (z ^ (z >> 16)).wrapping_mul(0x85EB_CA6B);
-        z = (z ^ (z >> 13)).wrapping_mul(0xC2B2_AE35);
-        let state = z ^ (z >> 16);
-        Self {
-            state: if state == 0 { 0x6D2B_79F5 } else { state },
-        }
-    }
-
-    #[inline]
-    fn next_u32(&mut self) -> u32 {
-        let mut x = self.state;
-        x ^= x << 13;
-        x ^= x >> 17;
-        x ^= x << 5;
-        self.state = x;
-        x
-    }
-
-    /// Uniform random value in `[0.0, 1.0)`.
-    #[inline]
-    fn next_unit01(&mut self) -> f64 {
-        f64::from(self.next_u32() >> 8) * (1.0 / 16_777_216.0)
-    }
-
-    /// Uniform bipolar value in `[-1.0, 1.0)`.
-    #[inline]
-    fn next_bipolar(&mut self) -> f64 {
-        self.next_unit01() * 2.0 - 1.0
-    }
-}
 
 #[derive(Clone, Copy)]
 struct ChannelColorState {
@@ -62,8 +25,9 @@ struct ChannelColorState {
     b5: f64,
     b6: f64,
     brown: f64,
-    prev_pink: f64,
-    prev_white: f64,
+    pink_hf_lp: f64,
+    diff_state: f64,
+    ultra_lp: f64,
     held: f64,
     hold_acc: f64,
 }
@@ -80,8 +44,9 @@ impl ChannelColorState {
             b5: 0.0,
             b6: 0.0,
             brown: 0.0,
-            prev_pink: 0.0,
-            prev_white: 0.0,
+            pink_hf_lp: 0.0,
+            diff_state: 0.0,
+            ultra_lp: 0.0,
             held: 0.0,
             hold_acc: 1.0,
         }
@@ -99,17 +64,32 @@ impl ChannelColorState {
         self.b3 = flush_denormal_f64(chunk.pink_poles[3] * self.b3 + w * chunk.pink_gains[3]);
         self.b4 = flush_denormal_f64(chunk.pink_poles[4] * self.b4 + w * chunk.pink_gains[4]);
         self.b5 = flush_denormal_f64(chunk.pink_b5_pole * self.b5 + w * chunk.pink_b5_gain);
-        let pink = (self.b0
-            + self.b1
-            + self.b2
-            + self.b3
-            + self.b4
-            + self.b5
-            + self.b6
-            + w * chunk.pink_direct)
-            * 0.11;
+        let hf_in = w * chunk.pink_direct + self.b6;
         self.b6 = flush_denormal_f64(w * chunk.pink_b6_gain);
-        pink
+        let hf = if chunk.ultra_a < 1.0 {
+            self.pink_hf_lp =
+                flush_denormal_f64(self.pink_hf_lp + chunk.ultra_a * (hf_in - self.pink_hf_lp));
+            self.pink_hf_lp
+        } else {
+            hf_in
+        };
+        (self.b0 + self.b1 + self.b2 + self.b3 + self.b4 + self.b5 + hf) * 0.11
+    }
+
+    #[inline]
+    fn step_hp(&mut self, x: f64, chunk: &NoiseChunkParams) -> f64 {
+        let hp = (x - self.diff_state) * chunk.hp_g1;
+        let v = hp * chunk.hp_g;
+        let lp = v + self.diff_state;
+        self.diff_state = flush_denormal_f64(lp + v);
+        let scaled = hp * chunk.hp_norm;
+        if chunk.ultra_a < 1.0 {
+            self.ultra_lp =
+                flush_denormal_f64(self.ultra_lp + chunk.ultra_a * (scaled - self.ultra_lp));
+            self.ultra_lp
+        } else {
+            scaled
+        }
     }
 
     #[inline]
@@ -124,23 +104,17 @@ impl ChannelColorState {
         let w = self.rng.next_bipolar();
         match color {
             COLOR_WHITE => w,
-            COLOR_PINK => (self.step_pink(w, chunk) * 1.15).clamp(-1.0, 1.0),
+            COLOR_PINK => soft_bound(self.step_pink(w, chunk) * 1.15),
             COLOR_BROWN => {
                 self.brown =
                     flush_denormal_f64(self.brown * chunk.brown_pole + w * chunk.brown_gain);
-                (self.brown * 0.95).clamp(-1.0, 1.0)
+                soft_bound(self.brown * 0.95)
             }
             COLOR_BLUE => {
                 let pink = self.step_pink(w, chunk);
-                let diff = (pink - self.prev_pink) * 2.6 * chunk.diff_scale;
-                self.prev_pink = pink;
-                diff.clamp(-1.0, 1.0)
+                soft_bound(self.step_hp(pink, chunk) * 1.70)
             }
-            COLOR_VIOLET => {
-                let diff = (w - self.prev_white) * 0.5 * chunk.diff_scale;
-                self.prev_white = w;
-                diff.clamp(-1.0, 1.0)
-            }
+            COLOR_VIOLET => soft_bound(self.step_hp(w, chunk) * (0.62 * chunk.diff_scale)),
             _ => w,
         }
     }
@@ -206,6 +180,10 @@ pub(crate) struct NoiseChunkParams {
     pub brown_pole: f64,
     pub brown_gain: f64,
     pub diff_scale: f64,
+    pub hp_g: f64,
+    pub hp_g1: f64,
+    pub hp_norm: f64,
+    pub ultra_a: f64,
     pub pink_poles: [f64; 5],
     pub pink_gains: [f64; 5],
     pub pink_b5_pole: f64,
@@ -226,28 +204,41 @@ impl NoiseChunkParams {
         let w = width.clamp(0.0, 1.0);
         let norm = 1.0 / (1.0 + w * w).sqrt();
         let ratio = 48_000.0 / sr;
+        let g = ratio.sqrt();
         let crackle_prob = ((0.0004 + d * d * 0.06) * ratio).clamp(0.0, 0.99);
         let brown_pole = 0.992_f64.powf(ratio);
-        let brown_gain = 0.08 * ratio.sqrt();
+        let brown_gain = 0.08 * g;
         let diff_scale = (sr / 48_000.0).sqrt();
+        let fc = 14_000.0_f64.min(sr * 0.42);
+        let wc = PI * fc / sr;
+        let hp_g = wc.tan();
+        let hp_g1 = 1.0 / (1.0 + hp_g);
+        let hp_norm = hp_g / wc;
+        let ultra_a = if sr > 52_000.0 {
+            1.0 - (-TAU * 22_000.0 / sr).exp()
+        } else {
+            1.0
+        };
         let base_poles: [f64; 5] = [0.99886, 0.99332, 0.96900, 0.86650, 0.55000];
         let base_gains: [f64; 5] = [0.0555179, 0.0750759, 0.1538520, 0.3104856, 0.5329522];
-        let (pink_poles, pink_gains, pink_b5_pole, pink_b5_gain, pink_direct, pink_b6_gain) =
-            if (sr - 48_000.0).abs() < 1.0 {
-                (
-                    base_poles, base_gains, -0.7616, -0.0168980, 0.5362, 0.115926,
-                )
-            } else {
-                let g = ratio.sqrt();
-                (
-                    base_poles.map(|p| p.powf(ratio)),
-                    base_gains.map(|k| k * g),
-                    0.0,
-                    0.0,
-                    0.5362 * g,
-                    0.115926 * g,
-                )
-            };
+        let pink_poles = if ratio == 1.0 {
+            base_poles
+        } else {
+            base_poles.map(|p| p.powf(ratio))
+        };
+        let pink_gains = if ratio == 1.0 {
+            base_gains
+        } else {
+            base_gains.map(|k| k * g)
+        };
+        let (pink_b5_pole, pink_b5_gain) = if sr <= 48_000.0 {
+            (-0.7616 * (sr / 48_000.0).clamp(0.5, 1.0), -0.0168980 * g)
+        } else {
+            let hi_blend = ((sr - 48_000.0) / 48_000.0).clamp(0.0, 1.0);
+            ((-TAU * 13_500.0 / sr).exp(), 0.22 * g * hi_blend)
+        };
+        let pink_direct = 0.5362 * diff_scale;
+        let pink_b6_gain = 0.115926 * diff_scale;
         Self {
             step_rate,
             width: w,
@@ -256,6 +247,10 @@ impl NoiseChunkParams {
             brown_pole,
             brown_gain,
             diff_scale,
+            hp_g,
+            hp_g1,
+            hp_norm,
+            ultra_a,
             pink_poles,
             pink_gains,
             pink_b5_pole,

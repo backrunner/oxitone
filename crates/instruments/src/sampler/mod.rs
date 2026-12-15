@@ -3,10 +3,15 @@
 
 mod instance;
 pub(crate) mod params;
+mod trigger;
 
 #[cfg(test)]
 #[path = "../../tests/unit/sampler/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../../tests/unit/sampler/edge_cases.rs"]
+mod edge_cases;
 
 use std::sync::OnceLock;
 

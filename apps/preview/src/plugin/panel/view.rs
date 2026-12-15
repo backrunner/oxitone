@@ -41,21 +41,23 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
     else {
         return content;
     };
+    let groups = crate::plugin::panel::groups::view(this, &page.groups, width, cx);
+    let mut diagrams = None;
     if !this.project.panels.layouts.contains_key(&key) {
         if crate::visualizer::is_visualizer(&details.info.descriptor.plugin_id) {
             content = content.child(crate::visualizer::panel_view(this, width, cx));
         } else if !this.plots.is_empty() {
-            content = content.child(crate::plugin::plot::view::view(this, width, cx));
+            diagrams = Some(crate::plugin::plot::view::view(this, width, cx));
         }
     }
-    content
-        .child(crate::plugin::panel::groups::view(
-            this,
-            &page.groups,
-            width,
-            cx,
-        ))
-        .when(details.parameters.is_empty(), |d| {
-            d.child(theme.label("No parameter controls"))
-        })
+    // Stacked diagrams otherwise push all Sweep & Drift controls below the fold.
+    let controls_first = width < 720. && key.0 == "oxitone.noise" && page.id == "motion";
+    let content = if controls_first {
+        content.child(groups).children(diagrams)
+    } else {
+        content.children(diagrams).child(groups)
+    };
+    content.when(details.parameters.is_empty(), |d| {
+        d.child(theme.label("No parameter controls"))
+    })
 }

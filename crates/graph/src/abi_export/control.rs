@@ -234,6 +234,11 @@ pub(super) unsafe extern "C" fn create(host_ptr: *const OxiHostContextV1) -> *mu
             callbacks: cb_adapter.as_ref().map(|c| c as &dyn HostCallbacks),
         };
         let inner = state.factory.try_create_v3(&create_ctx).ok()?;
+        // ABI 1 has no channel binding hook. Refuse an unrepresentable
+        // patch instead of silently dropping its insert modulation.
+        if !inner.insert_links().is_empty() {
+            return None;
+        }
         Some(ExportedInstance::new(state, inner))
     }));
     match result {

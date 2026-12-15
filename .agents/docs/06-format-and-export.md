@@ -72,7 +72,7 @@ CLI render/export-midi 同时接受这个工程目录或标准文件名 `oxitone
 - **MP3**：非 Wasm 原生宿主通过 `mp3lame-encoder` 支持 CBR（`bitrateKbps`，默认 192 kbps）和 MTRH VBR（`quality: 0..=9`）；结束使用 `FlushGap` 刷出全部编码尾并回写 Xing/LAME Info VBR tag，保证无缝解码不截断尾音。
 - **OGG Vorbis**：非 Wasm 原生宿主通过 `vorbis_rs` 支持 Quality VBR（`quality: -0.2..=1.0`，默认 0.5）。
 - **M4A / AAC（macOS）**：macOS 通过原生 `AudioToolbox` `ExtAudioFile` 编码 AAC-LC（MP4 `.m4a` 与 ADTS `.aac`）。
-- **超高采样率与编码上限适配**：当渲染 `sampleRate` 超过目标编码器支持的最高采样率（MP3 / M4A / AAC 上限 48 kHz / 44.1 kHz；FLAC Streamable Subset 上限 96 kHz / 88.2 kHz；OGG 上限 192 kHz / 176.4 kHz）时，导出管道自动在编码前插入 `Sinc512` `RateAdapter` 无混叠降采样，并在 `RenderFileReport.{format, sampleRate}` 返回实际格式与采样率，既保留工程高采样率 DSP 净空又保证多格式 `formats` 同 pass 成功导出。
+- **超高采样率与编码上限适配**：当渲染 `sampleRate` 超过目标编码器支持的最高采样率（MP3 / M4A / AAC 上限 48 kHz / 44.1 kHz；FLAC Streamable Subset 上限 96 kHz / 88.2 kHz；OGG 上限 192 kHz / 176.4 kHz）时，导出管道自动在编码前插入 `Sinc512` `RateAdapter`（`prime_zeros` 无瞬态预热，并对 `|x| > 0.985` 的高陡度滤波 Gibbs 过冲施加连续可微的 `< 1.0` 软天花板保护，`<= 0.985` 逐 bit 线性直通）无混叠降采样，并在 `RenderFileReport.{format, sampleRate}` 返回实际格式与采样率，既保留工程高采样率 DSP 净空又保证多格式 `formats` 同 pass 成功导出。
 
 编辑只写 `SampleEditSpec`，保持原始资源不可变。`trim → removeDc → declip → level → normalize → fadeIn/fadeOut → SRC` 在 prepare/offline cache 阶段顺序应用；实时播放引用已经准备好的 PCM segment。
 
@@ -80,7 +80,7 @@ CLI render/export-midi 同时接受这个工程目录或标准文件名 `oxitone
 按文件签名识别 WAV/AIFF/FLAC/MP3/MP4/M4A/ADTS AAC/Ogg（`OggS`），完整解码后报告源文件 SHA-256、解码维度、
 decoder 名称及声道转换。PCM 的采样率保持原值，SRC/trim 在 prepare 应用；大于 2 个
 声道按 ITU-R BS.775 矩阵下混为 stereo，帧数表示解码结果（压缩格式启用 gapless 裁剪：Ogg
-按 granule position、MP3 按 Xing/LAME Info tag、MP4/M4A 按 `elst` 与 Apple `iTunSMPB` 原子裁去编码器 priming delay 与尾填充）。
+按 granule position、MP3 按 Xing/LAME Info tag、MP4/M4A 按 `elst` 与 Apple `iTunSMPB` 原子裁去编码器 priming delay 与尾填充，并对比总解码帧数与 `iTunSMPB` 期望样本数以避免已被 `elst` 裁剪的流发生二次首部截断）。
 WAV/AIFF decoder 标识为 `oxitone-wav-v1`/`oxitone-aiff-v1`，压缩格式沿用
 `symphonia 0.6/<codec>`。文件系统路径支持 Unicode 和空格。
 
@@ -123,8 +123,8 @@ prepare 资源查找。缓存导入后可删除源文件，保存/移动/恢复�
 
 - **Dither**：bit depth 降低只在导出边界发生。16/24-bit 导出默认加 1 LSB TPDF dither（`dither: 'none'` 可关闭）；32-bit float 不加 dither。dither 使用项目 seed 驱动的 versioned PRNG，保证相同快照导出字节一致。
 - **Stem 导出**：`stems: 'mixer-channels'|'tracks'` 时 `path` 是输出目录，master 文件始终附带。Mixer stems 使用同一 RenderGraph、seed 和 transport 区间，在各 bus 送入 Master 前、完成 PDC 后 tap；包含该 bus 实例直接送往 Master 的辅助输出，其余输出计入最终送入 Master 的目标 bus。求和重建的是这些 bus 对 Master 入口的贡献，不包含 Master inserts/fader 和最终 limiter；不能与经过非线性 Master 处理的文件直接逐样本相加比较。Track stems 分别关闭其他 Track 后通过完整图导出，保留辅助输入输出、侧链和效果路由；非线性/跨 Track 处理不承诺分轨求和等于总混音。
-- **Render report**：每次导出返回每个文件的 `durationSeconds`、`peakDbfs`、4x oversampled `truePeakDbfs`、EBU R128 `integratedLufs`，以及图内部总延迟 `graphLatencyFrames`。loudness 计算与导出共用同一遍渲染，不允许二次渲染引入差异。
-- 导出和预览都调用 `oxitone_dsp::meter` 的 K 加权和综合响度计算。48 kHz 的两级滤波分别对照 [ITU-R BS.1770-5](https://www.itu.int/rec/R-REC-BS.1770/en) 附件 1 的表 1、表 2，其他采样率按工作频率预畸变。每 100 ms 统计一次左右声道加权能量，用完整的 400 ms 窗口做两轮筛选，先排除不高于 −70 LUFS 的窗口，再同时应用绝对门限和相对门限（第一轮均值减 10 LU）。预览按保留历史计算，导出按完整文件计算。计量不改变送给编码器的 PCM。
+- **Render report**：每次导出返回每个文件的 `durationSeconds`、`peakDbfs`、4x oversampled `truePeakDbfs`（结束时 `flushed_true_peak` 排空多相 FIR 尾帧）、EBU R128 `integratedLufs`，以及图内部总延迟 `graphLatencyFrames`。loudness 计算与导出共用同一遍渲染，不允许二次渲染引入差异。
+- 导出和预览都调用 `oxitone_dsp::meter` 的 K 加权和综合响度计算。48 kHz 的两级滤波分别对照 [ITU-R BS.1770-5](https://www.itu.int/rec/R-REC-BS.1770/en) 附件 1 的表 1、表 2，其他采样率按工作频率双线性预畸变并归一化 Stage-2 RLB 高频通带增益（44.1–192 kHz 下 1 kHz 偏差 `< 0.01 dB`）。每 100 ms 统计一次左右声道加权能量，用完整的 400 ms 窗口做两轮筛选，先排除不高于 −70 LUFS 的窗口，再同时应用绝对门限和相对门限（第一轮均值减 10 LU）。预览按保留历史计算，导出按完整文件计算。计量不改变送给编码器的 PCM。
 - Metronome 默认不进导出，`includeMetronome: true` 时混入 master 与所有 stem。
 
 ## Ogg Vorbis 导出
@@ -182,19 +182,33 @@ MIDI 只有 16 个 channel，分配规则如下：
 
 - 插件预设：`{ formatVersion, pluginId, pluginVersion, parameters, resources? }`；加载时校验 pluginId 与 ABI 版本，未知参数报错而非忽略。
 - Channel 预设：在插件预设外加 `effectChain`、`level`、`pan`、`swing`，用于整条 channel 的保存/复用。
-- 预设只描述参数，不包含音频资产本体；引用的资源用相对 URI + hash，与项目文件同一规则。
+- 引用的 Sample 资源用相对 URI + hash，不内嵌文件。Wavetable 的有界波形点见下文。
 - 预设应用先修改 authoring；连续参数更新走普通参数队列/平滑，结构或资源改变由
   显式 Session.update 通过 block 边界换图采用，不承诺保留已有 voice。
 
 具体 v1 编码新增 `kind: instrument|effect|channel`、`abiMajor: 1` 与可选 `name`。
 插件预设展开 InstrumentRef/EffectRef；Channel 预设含 instrument/effectChain、level、
 pan、swing。`samples` 保存引用 SampleRef 的描述（相对 URI/hash），资源参数仍使用
-Sample ID，文件不嵌入或复制音频。save 要求资源位于目标预设目录内，load 校验路径与
+Sample ID，文件不嵌入或复制所引用的 Sample。save 要求资源位于目标预设目录内，load 校验路径与
 hash；未知参数、插件版本/种类和范围由 Rust descriptor 校验，Slicer state 由 native
 compile 校验。提供 createPluginPreset/createChannelPreset、savePreset/loadPreset。
+这三个校验入口（`validatePreset`、`savePreset`、`loadPreset`）接受
+`PresetRuntimeOptions.loadBuiltins`，默认启用内置插件。纯 OXP 宿主传入
+`false` 及所需的插件注册项和策略。`applyPreset` 的预检和候选快照编译均沿用工程的
+`loadBuiltins` 设置，避免注册同名内置插件。
 
 `applyPreset(project, channel, preset, {assetBaseDir?})` 先在脱离原工程的候选快照上
 解析资源、重映射 Sample ID 并 native compile，成功后一次应用 Channel 设置；失败
 保留原 authoring revision。已有 Session 显式 update 后通过 block 边界换图采用新预设，
 结构/资源预设会重建声音状态；连续实时调参继续使用 Session.setParameter 的队列与平滑。
 预设应用本身不隐式启动设备或更新正在播放的图。
+
+Wavetable 的 `oxitone.wavetable.frames@1` 保存单周期、过采样、layers 与 performance。
+每个 OSC 可保存 256…65536 个归一化的单声道源点及原采样率。这些点会进入分享文件，
+使用者应选择有权分享的素材。文件不接受源文件路径、容器或其他厂商的预设数据。参数
+随 InstrumentRef.state 保存，独立于外部 SampleRef。缺省 state 使用内置表和 1×。
+原生校验拒绝未知字段、未知版本和越界数据，失败不得覆盖 preset 或当前工程。
+风格与宏标签属于工厂目录。交换格式仅为 Oxitone preset 1.0。排除专有预设的读取、转换或代写。
+工厂 ZIP 将每个包放在同名目录，内有 manifest.json（version 1、用途计数、sounds 列表、
+相对文件名与示例测量）及独立预设。解压后通过 loadPreset 读取各文件。包索引不参与工程恢复。
+主滤波器旁路保存为 filter.type 3，可选 wideUnison 随 performance 保存，缺省关闭。

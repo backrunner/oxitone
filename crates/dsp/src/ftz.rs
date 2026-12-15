@@ -81,21 +81,23 @@ impl Drop for FtzGuard {
     }
 }
 
-/// Flush an `f32` subnormal to zero, preserving sign-free normal values.
-/// RT-safe.
+/// Flush an `f32` subnormal or non-finite (`NaN`/`±Inf`) value to zero,
+/// preserving normal finite values. RT-safe.
 #[inline]
 pub fn flush_denormal(x: f32) -> f32 {
-    if x.to_bits() & 0x7f80_0000 == 0 {
+    let exp = x.to_bits() & 0x7f80_0000;
+    if exp == 0 || exp == 0x7f80_0000 {
         0.0
     } else {
         x
     }
 }
 
-/// Flush an `f64` subnormal to zero. RT-safe.
+/// Flush an `f64` subnormal or non-finite (`NaN`/`±Inf`) value to zero. RT-safe.
 #[inline]
 pub fn flush_denormal_f64(x: f64) -> f64 {
-    if x.to_bits() & 0x7ff0_0000_0000_0000 == 0 {
+    let exp = x.to_bits() & 0x7ff0_0000_0000_0000;
+    if exp == 0 || exp == 0x7ff0_0000_0000_0000 {
         0.0
     } else {
         x

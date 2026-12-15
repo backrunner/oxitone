@@ -11,7 +11,7 @@ fn configured(pairs: &[(&str, f64)]) -> Box<dyn PluginInstance> {
     create_v3(&NoiseSynthPlugin, &host(), &map, None, None, None).unwrap()
 }
 
-fn band_rms(buf: &[f32], kind: BiquadKind, cutoff_hz: f64, sr: f64) -> f64 {
+pub(super) fn band_rms(buf: &[f32], kind: BiquadKind, cutoff_hz: f64, sr: f64) -> f64 {
     let coeffs = design(kind, sr, cutoff_hz, std::f64::consts::FRAC_1_SQRT_2, 0.0);
     let mut filter = BiquadF64::new(coeffs);
     let warm = buf.len() / 8;
@@ -260,49 +260,4 @@ fn block_size_parity_during_smoothing() {
     }
     assert_eq!(&l128[..], &l32_all[..]);
     assert_eq!(&r128[..], &r32_all[..]);
-}
-
-#[test]
-fn non_32_block_size_keeps_finite_glide_and_tone() {
-    let map = BTreeMap::from([
-        ("voiceMode".into(), 2.0),
-        ("glide".into(), 0.02),
-        ("filter.keyTrack".into(), 1.0),
-        ("filter.cutoff".into(), 800.0),
-    ]);
-    let mut inst = create_v3(
-        &NoiseSynthPlugin,
-        &oxitone_graph::abi::HostContext {
-            sample_rate: 48_000.0,
-            max_block_size: 20,
-        },
-        &map,
-        None,
-        None,
-        None,
-    )
-    .unwrap();
-    let n1 = [note_on(0, 48, 0.9)];
-    let n2 = [note_on(0, 72, 0.9)];
-    let (mut l, mut r) = ([0.0f32; 20], [0.0f32; 20]);
-    for b in 0..16 {
-        inst.process(&mut oxitone_graph::abi::ProcessContext {
-            frames: 20,
-            sample_rate: 48_000.0,
-            inputs: &[],
-            outputs: &mut [&mut l, &mut r],
-            note_events: if b == 0 {
-                &n1
-            } else if b == 1 {
-                &n2
-            } else {
-                &[]
-            },
-            parameter_events: &[],
-            sidechain: None,
-            transport: None,
-        });
-        assert!(l.iter().chain(&r).all(|v| v.is_finite()));
-    }
-    assert!(rms(&l) > 0.01);
 }

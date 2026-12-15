@@ -5,9 +5,9 @@
 //! parameters (`timeBeats`-style) are converted to their DSP-facing seconds
 //! counterparts (02-domain-spec.md §Mixer: 引擎经 tempo map 换算).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
-use oxitone_core::error::{codes, OxitoneError};
+use oxitone_core::error::OxitoneError;
 use oxitone_core::wire::{MixerChannelSpec, ProjectSnapshot};
 use oxitone_graph::abi::HostContext;
 use oxitone_graph::compile::{compile_plan, CompileOptions};
@@ -17,18 +17,18 @@ use oxitone_mixer::{DelayLine, MixerEngine};
 use crate::assets::SampleStore;
 pub(crate) mod configured_registry;
 mod instrument;
+mod limiter;
 pub mod plugins;
+mod tracks;
 
 use crate::channel::ChannelNode;
 use crate::clip::ClipNode;
 use crate::graph::RenderGraph;
 use crate::metronome::Metronome;
 use instrument::create_instrument;
-use plugins::{create_insert, preprocess_mixer_channel};
-
-fn invalid(message: impl Into<String>, path: impl Into<String>) -> OxitoneError {
-    OxitoneError::with_path(codes::INVALID_PROJECT, message, path)
-}
+use limiter::build_master_limiter;
+use plugins::{create_insert, preprocess_mixer_channel, seed_insert_macro_initials};
+use tracks::collect_channel_tracks;
 
 /// Master protection limiter plugin (03-audio-runtime-spec.md §数值精度:
 /// 默认启用的最终 limiter/clip 保护节点).
@@ -97,7 +97,7 @@ impl RenderGraph {
         // Channels (plan order = sorted channel IDs).
         let mut channels = Vec::with_capacity(plan.channels.len());
         let mut latencies = Vec::with_capacity(plan.channels.len());
-        for channel_plan in &plan.channels {
+        for (channel_idx, channel_plan) in plan.channels.iter().enumerate() {
             let (instrument, instrument_param_ids, instrument_specs, instrument_initial) =
                 create_instrument(
                     channel_plan,
@@ -108,8 +108,10 @@ impl RenderGraph {
                     host.sample_rate,
                     max_block,
                 )?;
+            let raw_links = instrument.insert_links();
             let mut inserts = Vec::with_capacity(channel_plan.effect_chain.len());
             for (index, effect) in channel_plan.effect_chain.iter().enumerate() {
+                let seeded = seed_insert_macro_initials(effect, index, &raw_links, registry);
                 inserts.push(create_insert(
                     effect
                         .instance_id
@@ -117,15 +119,17 @@ impl RenderGraph {
                         .is_some_and(|id| channel_plan.midi_routes.contains_key(id)),
                     &channel_plan.id,
                     index,
-                    effect,
+                    &seeded,
                     &host,
                     registry,
                     samples,
                     host.sample_rate,
                     max_block,
+                    bpm0,
                 )?);
             }
-            let mut latency = instrument.latency_frames();
+            let inst_latency = instrument.latency_frames();
+            let mut latency = inst_latency;
             for insert in &inserts {
                 latency += insert.instance.latency_frames();
             }
@@ -134,7 +138,25 @@ impl RenderGraph {
             level.snap(channel_plan.level as f32);
             let mut pan = oxitone_dsp::gain_pan::OnePoleSmoother::new(host.sample_rate, 20.0);
             pan.snap(channel_plan.pan as f32);
+            let has_clips = plan
+                .sample_clips
+                .iter()
+                .any(|c| c.channels.contains(&channel_idx));
+            let clip_delay = (inst_latency > 0 && has_clips).then(|| {
+                let mut dl = DelayLine::new(inst_latency as usize, max_block as usize);
+                dl.set_delay(inst_latency as usize);
+                (
+                    dl,
+                    vec![0.0; max_block as usize],
+                    vec![0.0; max_block as usize],
+                )
+            });
             channels.push(ChannelNode {
+                links: crate::channel::links::compile(
+                    instrument.as_ref(),
+                    &instrument_specs,
+                    &inserts,
+                )?,
                 id: channel_plan.id.clone(),
                 bus_id: channel_plan.mixer_channel_id.clone(),
                 bus_index: 0,
@@ -160,6 +182,7 @@ impl RenderGraph {
                 mute: channel_plan.mute,
                 solo: channel_plan.solo,
                 swing: channel_plan.swing,
+                clip_delay,
                 comp: DelayLine::new(0, max_block as usize),
                 dry_l: vec![0.0; max_block as usize],
                 dry_r: vec![0.0; max_block as usize],
@@ -194,35 +217,7 @@ impl RenderGraph {
             }
         }
 
-        // Track membership per channel (for track stems).
-        let mut channel_tracks: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        let mut tracks: Vec<&_> = snapshot.tracks.iter().collect();
-        oxitone_core::sort::stable_sort_by(&mut tracks, |a, b| a.id.cmp(&b.id));
-        for track in tracks {
-            let mut channel_ids: Vec<&str> = track.channel_ids.iter().map(String::as_str).collect();
-            for clip in snapshot
-                .pattern_clips
-                .iter()
-                .filter(|clip| clip.track_id == track.id && clip.enabled != Some(false))
-            {
-                if let Some(parts) = snapshot
-                    .patterns
-                    .iter()
-                    .find(|pattern| pattern.id == clip.pattern_id)
-                    .and_then(|pattern| pattern.parts.as_ref())
-                {
-                    channel_ids.extend(parts.iter().map(|part| part.channel_id.as_str()));
-                }
-            }
-            oxitone_core::sort::stable_sort(&mut channel_ids);
-            channel_ids.dedup();
-            for id in channel_ids {
-                channel_tracks
-                    .entry(id.to_string())
-                    .or_default()
-                    .push(track.id.clone());
-            }
-        }
+        let channel_tracks = collect_channel_tracks(snapshot);
 
         // Mixer with beat-unit preprocessing.
         let mut mixer_beat_params = Vec::new();
@@ -257,62 +252,18 @@ impl RenderGraph {
             .collect();
 
         // Master protection limiter.
-        let mut limiter_latency = 0;
-        let limiter = if options.master_limiter {
-            let plugin = registry
-                .lookup(MASTER_LIMITER_PLUGIN_ID, MASTER_LIMITER_VERSION)
-                .ok_or_else(|| {
-                    invalid("master limiter plugin is not registered", "$.engineOptions")
-                })?;
-            let limiter_params = BTreeMap::from([("ceilingDb".to_string(), 0.0)]);
-            let empty_res = oxitone_graph::PluginResources::new();
-            let create_ctx = oxitone_graph::CreateContext {
-                host: &host,
-                resample_quality: options
-                    .compile
-                    .resample_quality
-                    .unwrap_or(oxitone_core::wire::ResampleQuality::Sinc256),
-                parameters: &limiter_params,
-                state: None,
-                resources: &empty_res,
-                callbacks: None,
-            };
-            let mut instance = plugin.try_create_v3(&create_ctx)?;
-            instance.try_prepare(host.sample_rate, max_block)?;
-            if !instance.initial_parameters_applied() {
-                let params = [oxitone_graph::abi::ParameterEvent {
-                    frame_offset: 0,
-                    parameter_id: "ceilingDb",
-                    value: 0.0,
-                }];
-                let in_l = [0.0f32; 1];
-                let in_r = [0.0f32; 1];
-                let mut out_l = [0.0f32; 1];
-                let mut out_r = [0.0f32; 1];
-                let inputs: [&[f32]; 2] = [&in_l, &in_r];
-                let mut outputs: [&mut [f32]; 2] = [&mut out_l, &mut out_r];
-                let mut ctx = oxitone_graph::ProcessContext {
-                    frames: 1,
-                    sample_rate: host.sample_rate,
-                    inputs: &inputs,
-                    outputs: &mut outputs,
-                    note_events: &[],
-                    parameter_events: &params,
-                    sidechain: None,
-                    transport: None,
-                };
-                instance.process(&mut ctx);
-                instance.reset();
-            }
-            limiter_latency = instance.latency_frames();
-            Some(instance)
-        } else {
-            None
-        };
+        let (limiter, limiter_latency) = build_master_limiter(
+            options.master_limiter,
+            registry,
+            &host,
+            max_block,
+            options.compile.resample_quality,
+        )?;
 
+        let pre_limiter_latency = channel_latency_max + mixer.graph_latency_frames();
         let metronome = options
             .metronome_level
-            .map(|level| Metronome::new(&plan, level));
+            .map(|level| Metronome::with_pdc_offset(&plan, level, pre_limiter_latency));
 
         let controls =
             crate::plugin_controls::ControlGraph::collect(snapshot, &channels, &mixer, registry)?;

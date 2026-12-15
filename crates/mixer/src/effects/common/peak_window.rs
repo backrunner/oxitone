@@ -19,6 +19,7 @@ impl PeakWindow {
         }
     }
     pub fn next(&mut self, peak: f32) -> f32 {
+        let peak = if peak.is_finite() { peak } else { 0.0 };
         let cap = self.values.len();
         while self.len > 0 && self.frame.saturating_sub(self.frames[self.head]) > self.delay {
             self.head = (self.head + 1) % cap;

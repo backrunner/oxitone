@@ -3,6 +3,51 @@ use crate::plugin::plot::dispatch::{build, Input};
 use crate::plugin::plot::tests::details;
 
 #[test]
+fn noise_sweep_preview_tracks_cutoff_fade_and_independent_low_cut() {
+    let mut noise = details(oxitone_instruments::noise::descriptor().clone());
+    let plots = |details: &crate::plugin::details::PluginDetails| {
+        super::instruments::noise::build(&Input {
+            details,
+            sample_rate: 48_000.,
+        })
+    };
+    for (id, value) in [
+        ("filter.cutoff", 200.),
+        ("sweep.enabled", 1.),
+        ("sweep.toHz", 14000.),
+        ("sweep.fade", -1.),
+    ] {
+        noise
+            .parameters
+            .iter_mut()
+            .find(|p| p.spec.id == id)
+            .unwrap()
+            .value = value;
+    }
+    let p = plots(&noise);
+    let cutoff = &p[1].traces[0].points;
+    assert!(cutoff[0].1 - cutoff[256].1 > 0.5);
+    assert_eq!(p[1].traces[1].points[0].1, 0.);
+    assert_eq!(p[1].traces[1].points[256].1, 1.);
+    noise
+        .parameters
+        .iter_mut()
+        .find(|p| p.spec.id == "filter.type")
+        .unwrap()
+        .value = 3.;
+    let p = plots(&noise);
+    assert_eq!(p[1].traces.len(), 1);
+    assert_eq!(p[0].traces[0].points, p[0].traces[1].points);
+    noise
+        .parameters
+        .iter_mut()
+        .find(|p| p.spec.id == "filter.lowCutHz")
+        .unwrap()
+        .value = 300.;
+    assert!(plots(&noise)[0].traces[1].points[0].1 > 0.95);
+}
+
+#[test]
 fn drumkit_pad_map_renders_bounded_role_regions() {
     let engine = crate::engine::tests::engine();
     let project = engine.current.unwrap();

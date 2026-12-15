@@ -95,10 +95,15 @@ project.registerPluginUi({
   缺身份/非法注册容器保留兼容旧布局并显示诊断；不同插件身份绝不复用旧布局。
 - 控件消费 source/default；自动化用小标记区分，effective/live 读数尚未提供。Inspect 随时访问全部参数，
   包括自定义页面未展示的参数；Assets/Info 保存资源、state、descriptor 和已验证 dylib path/hash。
-- Wavetable 默认具备 Oscillators / Tone / Modulation / Routing 页面，涵盖双振荡器波形渐变、
-  滤波响应、Voice/Output/Sub/Noise、三个 ADSR、两组 LFO source 曲线、固定路由深度和八槽矩阵；
+- Wavetable 默认具备 Oscillators / Tone / Modulation / Curves / Routing 页面，涵盖三振荡器、
+  双滤波器、Voice/Output/Sub/Noise、三个 ADSR、四组 LFO 曲线、固定路由深度和 16 槽矩阵。
+  曲线只显示当前点数，单周期导入图展示原始源周期，不含变形和带限。Choice 支持 2…32 项。
+  振荡器选择器与图标题共享 Pair 和 28 个库的标签。主滤波器 Off 显示平直的 0 dB 响应。
+  PCM 图按 position 显示至多 512 个源采样点的窗口，标注提取、粒子或频谱模式。第二相位变形
+  与频谱变形显示处理前的波形。矩阵展示 pressure、slide、bend 与三路第二变形深度。
+  结构化演奏设置和源点由 TypeScript 或预设提供，预览窗口不写入这些设置。
   example.drums、fixture.gain 在鼓机示例通过公开 TS API 注册自己的面板。全部内置处理器使用下述专用面板；其他插件按 descriptor 紧凑分组。
-  Amplitude/Filter envelope 位于 Modulation 页顶部；移除与深度旋钮重复的路由读数。
+  四个 Macro 位于 Modulation 页顶部，后接 Amplitude/Filter envelope。
   Glide 归入 Voice & output，A/B、FM、Ring 归入 Oscillator mix，避免跨功能混排。
 - 面板顶部只保留一层固定声音分页；Inspect 入口展开 Parameters / Assets / Info，返回后保留声音页。
   枚举项默认显示当前值，点击展开可选项，Escape 先收起选项；内置波形/LFO 选择含周期缩略图。
@@ -106,17 +111,17 @@ project.registerPluginUi({
   Shift 精调、双击默认值与 Escape 取消。图形仍只反映 source/default/拖动投影，不表示实际输出。
   波表 Bank 非 Pair 时隐藏 Wave / Morph to；Warp Off 隐藏 amount，单声部隐藏 detune/width/phase spread，
   Poly 隐藏 glide。调音/相位、包络曲率按需展开，隐藏项保留源码值并始终可从 Inspect 访问。
-  Routing 仅显示启用槽位及首个空槽，选定 source 后展开目标与深度，仍保留八槽容量和原有槽位身份。
+  Routing 仅显示启用槽位及首个空槽，选定 source 后展开目标与深度，保留原有槽位身份。
 
 新增 source visual controls 同样可由第三方 `registerPluginUi` 布局使用，uiVersion 仍为 1.0：
 
-| kind             | 绑定与图形语义                                                                                                                                                                                                                                                                      |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `oscillator`     | wave/morphTo 对应 0…5 的六种内置 cycle；position/phase/spread 是 0…1，unison 为 1…16 enum，detune 为 0…100 cents。可选 bank/warpMode（0…3 enum）、warp（0…1）、octave（−4…4 enum）绑定。UI 线程读取共享准备表生成周期图，显示 source/bank 插值及 warp、octave；2D/3D 仅切换堆叠曲线 |
-| `subOscillator`  | wave 为 sine/triangle/saw/square/pulse/rounded（0…5 enum），octave −4…4 enum，level 0…1；显示独立 Sub 周期、octave 和幅度                                                                                                                                                           |
-| `filterResponse` | mode 对应 LP/HP/BP enum 0…2，cutoff 为正 Hz，resonance 为 0…1。用项目 sampleRate 和 Q=0.5+9.5r 的 biquad 系数计算对数频率响应                                                                                                                                                       |
-| `lfoCurve`       | shape 对应 sine/triangle/ramp/square enum 0…3，rate 为正 Hz，phase 为 0…1，显示一个 source 周期及周期秒数                                                                                                                                                                           |
-| `modulation`     | routes 为 1…8 个 `{label, amount}`，amount 绑定现有参数，展示带物理单位的路由深度与双极条                                                                                                                                                                                           |
+| kind             | 绑定与图形语义                                                                                                                                                                                                                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `oscillator`     | wave/morphTo 对应 0…5 的六种内置 cycle；position/phase/spread 是 0…1，unison 为 1…16 enum，detune 为 0…100 cents。可选 bank（0…28）/warpMode（0…3 enum）、warp（0…1）、octave（−4…4 enum）绑定。UI 线程读取共享准备表生成周期图，显示 source/bank 插值及 warp、octave；2D/3D 仅切换堆叠曲线 |
+| `subOscillator`  | wave 为 sine/triangle/saw/square/pulse/rounded（0…5 enum），octave −4…4 enum，level 0…1；显示独立 Sub 周期、octave 和幅度                                                                                                                                                                   |
+| `filterResponse` | mode 对应 LP/HP/BP enum 0…2，主滤波器可扩展至 3（旁路）。cutoff 为正 Hz，resonance 为 0…1。使用项目采样率和 Q=1/√2+(10−1/√2)r 绘制响应。                                                                                                                                                    |
+| `lfoCurve`       | shape 对应 sine/triangle/ramp/square enum 0…3，rate 为正 Hz，phase 为 0…1，显示一个 source 周期及周期秒数                                                                                                                                                                                   |
+| `modulation`     | routes 为 1…8 个 `{label, amount}`，amount 绑定现有参数，展示带物理单位的路由深度与双极条                                                                                                                                                                                                   |
 
 以上组件不是任意第三方算法的自动分析器；插件使用它们即声明相同 cycle/filter/LFO
 含义。单位/范围/ID 不兼容时走 `PluginUiInvalid` fallback。旧宿主遇到新 kind
@@ -167,7 +172,7 @@ Parameters 列表按钮）创建通用自动化片段；二值/枚举参数默�
 | Utility、Spreader、Stereo Imager、Balance                       | M/S 参考圆、三段宽度分频节点与声像/声道矩阵；Balance 含级联一阶全通相位对齐曲线                                                                                                      |
 | Wavetable                                                       | 振荡器、Sub、滤波、LFO、包络及调制矩阵                                                                                                                                               |
 | Additive                                                        | 64 分音谐波包络/共振峰/梳状响应图、ADSR 与高频阻尼衰减                                                                                                                               |
-| Noise                                                           | 噪声颜色倾斜/带限与滤波器叠加响应、Amp 与 Filter ADSR 对比                                                                                                                           |
+| Noise                                                           | 色噪声与低切、主滤波器叠加响应，开启 Sweep 后显示对数截止频率与增益轨迹，关闭时显示 Amp 与 Filter ADSR 对比                                                                          |
 | Sampler、Multisampler、Slicer                                   | 根音/键位力度区域与包络、slice 触发序列；自动切片显示检测灵敏度                                                                                                                      |
 | Drumkit                                                         | 按角色分色且带力度区间的键位映射图、音色倾斜 EQ 与各组混音电平条                                                                                                                     |
 
@@ -202,6 +207,10 @@ DAW 的 bundled/third-party knob、fader、toggle、choice 共用文档编辑入
   释放后提交一个 Configuration parameters map，Undo/Redo 作为整体恢复。Shift 降低增量至 1/10，
   双击同时恢复节点所绑定的默认值，Escape/外部 revision 取消整个手势，无移动点击不提交。
   图形绑定保留 descriptor 的范围和 enum 取整；只读 Preview 不可编辑。
+
+Noise 的 Sweep & Drift 页复用 filter.cutoff 作为 Start。宽度低于 720 时优先显示
+旋钮，图表下移。曲线展示静态参数定义的基础扫频，不含 LFO、随机漂移或实时音频。
+主滤波器关闭时仅展示增益轨迹，低切仍可用。
 
 ### 内置实时可视化插件面板（DAW）
 

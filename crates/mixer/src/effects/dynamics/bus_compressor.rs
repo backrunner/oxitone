@@ -37,6 +37,17 @@ impl Plugin for BusCompressorPlugin {
     fn create(&self, h: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(Instance::new(h.sample_rate))
     }
+    fn try_create_configured(
+        &self,
+        h: &HostContext,
+        parameters: &std::collections::BTreeMap<String, f64>,
+        state: Option<&serde_json::Value>,
+    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+        crate::effects::reject_state(state)?;
+        let mut instance = Instance::new(h.sample_rate);
+        instance.controls.snap_map(parameters);
+        Ok(Box::new(instance))
+    }
 }
 
 struct Instance {
@@ -85,6 +96,9 @@ fn gain_computer(level_db: f64, threshold_db: f64, ratio: f64, knee_db: f64) -> 
 }
 
 impl PluginInstance for Instance {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
     fn prepare(&mut self, rate: f64, _: u32) {
         self.rate = rate;
         self.controls.set_rate(rate);
@@ -122,6 +136,7 @@ impl PluginInstance for Instance {
             let slow_rel_c = (-1. / (rel_ms * 2.5 * 0.001 * self.rate)).exp();
             let mut ch_lvl = [0.0f64; 2];
             for (ch, raw) in [det_l[n], det_r[n]].into_iter().enumerate() {
+                let raw = if raw.is_finite() { raw } else { 0. };
                 let hp = self.hp[ch].next(raw);
                 let x = if v[6] <= 20.0001 {
                     raw as f64
@@ -169,7 +184,11 @@ impl PluginInstance for Instance {
                 } else {
                     self.fast_gr[ch]
                 };
-                let dry = ctx.inputs[ch][n];
+                let dry = if ctx.inputs[ch][n].is_finite() {
+                    ctx.inputs[ch][n]
+                } else {
+                    0.
+                };
                 let wet = dry * crate::effects::db_to_linear(gr_db);
                 ctx.outputs[ch][n] = (dry * (1. - mix) + wet * mix) * makeup;
             }

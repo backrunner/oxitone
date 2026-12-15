@@ -45,6 +45,22 @@ impl Plugin for ReverbPlugin {
     fn create(&self, host: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(ReverbInstance::new(host.sample_rate, host.max_block_size))
     }
+
+    fn try_create_configured(
+        &self,
+        host: &HostContext,
+        parameters: &std::collections::BTreeMap<String, f64>,
+        state: Option<&serde_json::Value>,
+    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+        crate::effects::reject_state(state)?;
+        let mut instance = ReverbInstance::new(host.sample_rate, host.max_block_size);
+        instance.base.snap_map(parameters);
+        instance.shape.snap_map(parameters);
+        instance
+            .tank
+            .set_decay(instance.base.target[0], instance.base.target[1]);
+        Ok(Box::new(instance))
+    }
 }
 
 struct ReverbInstance {
@@ -82,6 +98,10 @@ impl ReverbInstance {
 }
 
 impl PluginInstance for ReverbInstance {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
+
     fn prepare(&mut self, sample_rate: f64, _max_block_size: u32) {
         self.sample_rate = sample_rate;
         self.base.set_rate(sample_rate);

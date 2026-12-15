@@ -8,7 +8,7 @@ OXP 1.0 与统一 Plugin ABI 1.0 契约见 [27-oxp-plugin-standard.md](27-oxp-pl
 Engine 1.7 新增 ChannelSpec.midiRoutes?: Record<instanceId, EntityId[]>。
 `channel.routeMidi(instance, [targetChannel, ...])` 连接该 owner 的乐器或 insert；空数组移除连接。
 `channel.midiRoutes` 返回防御性副本；目标必须属于同工程，循环/重复/失效引用在修改前拒绝。
-原生编译核对 MIDI 输入/输出能力（内置与纯音频 C ABI 1.0 插件不声明此能力）。低于 1.7 的快照携带该字段
+原生编译核对 MIDI 输入/输出能力。嵌入式 Wavetable 可接收路由输入，纯音频 C ABI 1.0 不提供该接口。低于 1.7 的快照携带该字段
 即拒绝并保留 recovery 数据。协议、执行边界和例子见 [24](24-vst3-sdk.md)。
 
 Engine 1.6 新增 MixerChannelSpec.insertRoutes，按 effect instanceId 描述辅助 inputs/outputs
@@ -665,16 +665,40 @@ Wavetable 新增参数追加在原 descriptor 索引之后，保留 `oxitone.wav
 | `lfo.positionA`、`.positionB`         | ±1，默认 0；调制后 position 夹紧到 0…1                                                                            |
 | `lfo.level`                           | 0…1 默认 0；单极 tremolo，满深度增益 0…1                                                                          |
 
-LFO 随音符触发，legato 保留 phase；是合成器内部固定路由，不新增工程 automation AST。
-可用 `rateHz: bpm / 60 / beatsPerCycle` 在代码声明节奏；当前不自动跟随 tempo map，
-扩展支持八槽调制矩阵、第二 LFO、FM/ring、十二种八帧 Serum 风格波表库（`analog`、`digital`、
-`vowel`、`pwm`、`fmMetallic`、`hardSync`、`acidReso`、`growl`、`supersawCluster`、`glassBell`、
-`organDrawbar`、`foldSine`）与 warp、ADSR curves、四个 macro，
+LFO 随音符触发，legato 保留 phase。LFO 1/2 使用 Hz，LFO 3/4 的 `beats` 跟随宿主 BPM。
+`lfo3`、`lfo4` 的 `points` 为 2…16 个 −1…1 的等距点，支持 `mode: "loop" | "oneShot"`
+和 `interpolation: "smooth" | "linear"`。默认每拍平滑循环，周期范围 1/16…32 拍。
+`oscC` 与 A/B 同构，默认 level 0；各自的 `frames` 在 Pair 下替代内置周期。
+主 `filter.type` 可选 lowpass/highpass/bandpass/off，索引 0…3，默认 lowpass。
+`filter2` 增加 routing（off/serial/parallel/split）和 mix，枚举与范围见合成规范。
+`oversampling` 支持 1、2、4，默认为 1。显式倍数或周期数据编码为
+`state: { version: 1, oversampling, oscA?, oscB?, oscC?, layers?, performance? }`，顶层 OSC 字段直接存二维数组。
+`oscA/B/C.source`、`warp2` 与 `spectralWarp` 进入 `layers.oscA/B/C`。
+`performance` 包含可选 arp、buses、keyRatio、stereo、bendRange、insertMacros 和布尔 wideUnison。
+矩阵新增 pressure/slide/bend 和 warp2A/B/C。越界、未知字段、无法检测音高、无效 insert 目标
+均以 InvalidProject 拒绝。完整范围见 [合成规范](13-electronic-production.md) 与
+[可运行示例](../../examples/offline/docs/PERFORMANCE.md)。
+扩展支持 16 槽调制矩阵、FM/ring、28 种八帧波表库（`wavetableBanks` 索引 1…28，0 为 pair）
+与 warp、ADSR curves、四个 macro，
 完整范围和默认值见 `13-electronic-production.md` 与 protocol schema；另提供 `additive(options?)`
-（`oxitone.additive@1.0.0`）、`wavetablePreset()` / `createWavetableChannelPreset()`（16 套波表音色预设）、
+（`oxitone.additive@1.0.0`）、`wavetablePreset(id, overrides?)` / `createWavetableChannelPreset(id, overrides?)`（170 套波表预设）、
 `additivePreset()` / `createAdditiveChannelPreset()`（12 套加法合成预设），以及 `noise(options?)` / `whiteNoise(options?)`
-（`oxitone.noise@1.0.0`）与 `noisePreset()` / `createNoiseChannelPreset()`（8 套白噪与多色噪声预设）。
-参数可由既有 Channel automation 绑定。
+（`oxitone.noise@1.0.0`）与 `noisePreset(id, overrides?)` / `createNoiseChannelPreset(id, overrides?)`（14 套预设）。
+NoiseOptions 的 filter、filterEnvelope、sweep、drift、lfo 和 amp 按字段合并。
+提供 sweep 对象默认开启，`sweep.enabled: false` 关闭。sweep 和 drift 对象的字段映射为同名点分参数，
+enabled 映射为 0/1，filter.type 的 off 为索引 3。范围见[电子合成规范](13-electronic-production.md)，
+越界、非有限值和未知字段抛出 InvalidProject。快照仍使用原 InstrumentRef 协议。
+`listWavetablePresetPackages()` 返回带 version、数量和用途计数的目录副本。包 ID 为
+paperRoom、criticalMass、ironArc、nightBus、highline、chromeBounce（各 18 个），以及
+tidalGrid（24 个）、openSky（22 个）和 essentials（16 个）。dubstep 风格查询合并
+tidalGrid 和 criticalMass 的 42 个音色，包内查询始终限定在所选包。
+`selectWavetablePresetPackage(id)` 返回独立选择器，支持 list(filter?)、instrument(id, overrides?)、
+channel(id, overrides?)。未知包、未知音色或跨包构建抛出 InvalidProject。
+`listWavetablePresets({packageId?, genre?, category?, role?})` 对指定条件取交集。
+所有条目有 packageId 和 role（key/bass/sub/pluck/lead/chord/synth）。154 个风格音色提供
+`genre`（lofi/dubstep/brostep/house/progressiveHouse/futureHouse/futureBass）和有序的四个 `macroNames`。
+两种工厂均按组件合并覆盖项，数组整组替换。Channel 工厂保留对应插入效果与通道电平。
+参数可由既有 Channel automation 绑定，结构化 state 改动须重新编译。
 非法字符串、非有限值、越界/非整数枚举由 helper 报 `InvalidProject`，Rust descriptor
 仍为权威验证来源。UI 显示的是这些 source/default 参数。
 

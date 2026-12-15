@@ -55,8 +55,8 @@ describe("additive synthesizer, expanded wavetable banks, and synth presets", ()
     }
   });
 
-  it("supports all 13 wavetable banks in wavetable() authoring builder", () => {
-    expect(wavetableBanks.length).toBe(13);
+  it("supports all 29 wavetable banks in wavetable() authoring builder", () => {
+    expect(wavetableBanks.length).toBe(29);
     wavetableBanks.forEach((bank, index) => {
       const inst = wavetable({ oscA: { bank, position: 0.5 } });
       expect(inst.parameters["oscA.bank"]).toBe(index);

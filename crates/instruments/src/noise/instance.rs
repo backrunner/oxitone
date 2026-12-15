@@ -2,11 +2,11 @@
 //! Preallocates 32 voices and control smoothers; `process` and `reset` are allocation-free.
 
 use oxitone_dsp::biquad::BiquadKind;
-use oxitone_dsp::envelope::Adsr;
 use oxitone_dsp::gain_pan::OnePoleSmoother;
 use oxitone_dsp::voice::VoicePool;
 use oxitone_graph::abi::{PluginInstance, ProcessContext};
 
+use super::motion::{beats_per_frame, MotionParams};
 use super::params as p;
 use super::voice::{NoiseVoice, VoiceContext};
 
@@ -24,10 +24,12 @@ pub struct NoiseSynthInstance {
     pub(super) density: OnePoleSmoother,
     pub(super) width: OnePoleSmoother,
     pub(super) filter_cutoff: OnePoleSmoother,
+    pub(super) low_cut: OnePoleSmoother,
     pub(super) filter_resonance: OnePoleSmoother,
     density_curve: Vec<f32>,
     width_curve: Vec<f32>,
     cutoff_curve: Vec<f32>,
+    low_cut_curve: Vec<f32>,
     resonance_curve: Vec<f32>,
     pub(super) held: [u8; MAX_HELD],
     pub(super) held_count: usize,
@@ -47,10 +49,12 @@ impl NoiseSynthInstance {
             density: OnePoleSmoother::new(sample_rate, SMOOTH_MS),
             width: OnePoleSmoother::new(sample_rate, SMOOTH_MS),
             filter_cutoff: OnePoleSmoother::new(sample_rate, SMOOTH_MS),
+            low_cut: OnePoleSmoother::new(sample_rate, SMOOTH_MS),
             filter_resonance: OnePoleSmoother::new(sample_rate, SMOOTH_MS),
             density_curve: vec![0.0; max_block],
             width_curve: vec![0.0; max_block],
             cutoff_curve: vec![0.0; max_block],
+            low_cut_curve: vec![0.0; max_block],
             resonance_curve: vec![0.0; max_block],
             held: [0; MAX_HELD],
             held_count: 0,
@@ -64,9 +68,10 @@ impl NoiseSynthInstance {
 
     fn fix_voice_sample_rates(&mut self) {
         for i in 0..self.pool.capacity() {
-            let v = &mut self.pool.slot_mut(i).voice;
-            v.amp = Adsr::new(self.sample_rate);
-            v.filter_env = Adsr::new(self.sample_rate);
+            self.pool
+                .slot_mut(i)
+                .voice
+                .set_sample_rate(self.sample_rate);
         }
     }
 
@@ -75,17 +80,19 @@ impl NoiseSynthInstance {
         self.pan.snap(self.values[p::PAN] as f32);
         self.density.snap(self.values[p::DENSITY] as f32);
         self.width.snap(self.values[p::WIDTH] as f32);
+        self.low_cut.snap(self.values[p::LOW_CUT] as f32);
         self.filter_cutoff
             .snap(self.values[p::FILTER_CUTOFF] as f32);
         self.filter_resonance
             .snap(self.values[p::FILTER_RESONANCE] as f32);
     }
 
-    fn render_segment(&mut self, out_l: &mut [f32], out_r: &mut [f32]) {
+    fn render_segment(&mut self, out_l: &mut [f32], out_r: &mut [f32], beats_per_frame: f64) {
         let frames = out_l.len();
         crate::synth_gain::fill_curve(&mut self.density, &mut self.density_curve[..frames]);
         crate::synth_gain::fill_curve(&mut self.width, &mut self.width_curve[..frames]);
         crate::synth_gain::fill_curve(&mut self.filter_cutoff, &mut self.cutoff_curve[..frames]);
+        crate::synth_gain::fill_curve(&mut self.low_cut, &mut self.low_cut_curve[..frames]);
         crate::synth_gain::fill_curve(
             &mut self.filter_resonance,
             &mut self.resonance_curve[..frames],
@@ -94,13 +101,17 @@ impl NoiseSynthInstance {
             BiquadKind::Lowpass,
             BiquadKind::Highpass,
             BiquadKind::Bandpass,
-        ][(self.values[p::FILTER_TYPE] as usize).min(2)];
+        ]
+        .get(self.values[p::FILTER_TYPE] as usize)
+        .copied();
         let ctx = VoiceContext {
             sample_rate: self.sample_rate,
             color: self.values[p::COLOR] as usize,
             density_curve: &self.density_curve[..frames],
             width_curve: &self.width_curve[..frames],
             filter_kind,
+            low_cut_curve: &self.low_cut_curve[..frames],
+            motion: MotionParams::new(&self.values, beats_per_frame, self.sample_rate),
             cutoff_curve: &self.cutoff_curve[..frames],
             resonance_curve: &self.resonance_curve[..frames],
             key_track: self.values[p::FILTER_KEY_TRACK],
@@ -118,7 +129,10 @@ impl NoiseSynthInstance {
             let v = &mut self.pool.slot_mut(i).voice;
             v.render(out_l, out_r, &ctx);
             let level = v.amp.level() * v.velocity_gain;
-            let active = v.amp.is_active();
+            let active = v.amp.is_active() || v.has_declick();
+            if !active {
+                v.clear_declick();
+            }
             self.pool.update_level(i, level);
             if !active {
                 self.pool.release(i);
@@ -142,6 +156,7 @@ impl PluginInstance for NoiseSynthInstance {
             self.density = OnePoleSmoother::new(sample_rate, SMOOTH_MS);
             self.width = OnePoleSmoother::new(sample_rate, SMOOTH_MS);
             self.filter_cutoff = OnePoleSmoother::new(sample_rate, SMOOTH_MS);
+            self.low_cut = OnePoleSmoother::new(sample_rate, SMOOTH_MS);
             self.filter_resonance = OnePoleSmoother::new(sample_rate, SMOOTH_MS);
             self.fix_voice_sample_rates();
             self.mono_slot = None;
@@ -153,6 +168,7 @@ impl PluginInstance for NoiseSynthInstance {
             self.density_curve = vec![0.0; max_block];
             self.width_curve = vec![0.0; max_block];
             self.cutoff_curve = vec![0.0; max_block];
+            self.low_cut_curve = vec![0.0; max_block];
             self.resonance_curve = vec![0.0; max_block];
         }
         self.snap_smoothers();
@@ -166,6 +182,7 @@ impl PluginInstance for NoiseSynthInstance {
         let out_l = &mut out_l[0][..frames];
         let out_r = &mut out_r[0][..frames];
         let specs = super::parameter_specs();
+        let beat_step = beats_per_frame(ctx.transport, frames, self.sample_rate);
         crate::block::walk_block(frames, ctx.note_events, ctx.parameter_events, |step| {
             use crate::block::Walk;
             match step {
@@ -186,12 +203,20 @@ impl PluginInstance for NoiseSynthInstance {
                 Walk::Render(offset, len) => self.render_segment(
                     &mut out_l[offset..offset + len],
                     &mut out_r[offset..offset + len],
+                    beat_step,
                 ),
             }
         });
     }
 
     fn reset(&mut self) {
+        // VoicePool::clear releases slots but retains their envelope levels.
+        for i in 0..self.pool.capacity() {
+            let voice = &mut self.pool.slot_mut(i).voice;
+            voice.amp.reset();
+            voice.filter_env.reset();
+            voice.clear_declick();
+        }
         self.pool.clear();
         self.mono_slot = None;
         self.held_count = 0;
@@ -203,9 +228,11 @@ impl PluginInstance for NoiseSynthInstance {
         if self.pool.active_count() == 0 {
             return 0;
         }
-        ((self.values[p::AMP_ATTACK] + self.values[p::AMP_DECAY] + self.values[p::AMP_RELEASE])
-            * self.sample_rate) as u64
-            + 2
+        let declick = (self.sample_rate * 0.0015).ceil() as u64;
+        let env =
+            ((self.values[p::AMP_ATTACK] + self.values[p::AMP_DECAY] + self.values[p::AMP_RELEASE])
+                * self.sample_rate) as u64;
+        env.max(declick) + 2
     }
 
     fn initial_parameters_applied(&self) -> bool {

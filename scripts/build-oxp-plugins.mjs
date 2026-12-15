@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Build & pack standalone `.oxp` plugins (all 52 first-party built-ins plus
- * `example.drums` and `fixture.gain`) into a single directory with an `index.json`.
+ * Build & pack standalone `.oxp` plugins (built-ins, Bitwave and fixtures)
+ * into a single directory with an `index.json`.
  */
 import { execFile as execFileCb } from "node:child_process";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
@@ -11,6 +11,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { currentTargetId, defaultBinaryFilename, inspectOxp, packOxp } from "../packages/oxp/dist/index.js";
 import { cargoDylibPath, packExampleDrums, packFixtureGain } from "./oxp-builtin-fixtures.mjs";
+import { BITWAVE_ID, packBitwave } from "./oxp/bitwave.mjs";
+import { PATINA_ID, packPatina } from "./oxp/patina.mjs";
 
 const execFile = promisify(execFileCb);
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -89,6 +91,14 @@ export async function buildOxpPlugins(opts = {}) {
     "crates/instruments/src",
     "crates/mixer/src",
     "crates/oxp-builtin/src",
+    "crates/bitwave/src",
+    "crates/bitwave/Cargo.toml",
+    "scripts/oxp/bitwave.mjs",
+    "scripts/oxp/bitwave-presets.mjs",
+    "crates/patina/src",
+    "crates/patina/Cargo.toml",
+    "scripts/oxp/patina.mjs",
+    "scripts/oxp/patina-presets.mjs",
     "crates/example-drums/src",
     "crates/example-drums/manifest.json",
     "crates/render/tests/fixtures/gain.c",
@@ -112,11 +122,11 @@ export async function buildOxpPlugins(opts = {}) {
 
   let requestedIds = opts.plugins ? [...new Set(opts.plugins)] : undefined;
   let builtinMeta;
-  if (!requestedIds || requestedIds.some((id) => id.startsWith("oxitone."))) {
+  if (!requestedIds || requestedIds.some((id) => id.startsWith("oxitone.") && id !== BITWAVE_ID && id !== PATINA_ID)) {
     builtinMeta = await loadBuiltinMeta(profile);
   }
   const builtinById = new Map((builtinMeta ?? []).map((entry) => [entry.pluginId, entry]));
-  if (!requestedIds) requestedIds = [...builtinById.keys(), "example.drums", "fixture.gain"];
+  if (!requestedIds) requestedIds = [...builtinById.keys(), BITWAVE_ID, PATINA_ID, "example.drums", "fixture.gain"];
 
   const results = {};
   const mergedPlugins = canReuseCache ? { ...prevIndex.plugins } : {};
@@ -133,7 +143,11 @@ export async function buildOxpPlugins(opts = {}) {
       continue;
     }
     log(`[oxp] building ${id} (${profile}, ${format})...`);
-    if (id === "example.drums") {
+    if (id === BITWAVE_ID) {
+      await packBitwave(REPO_ROOT, outPath, packCtx);
+    } else if (id === PATINA_ID) {
+      await packPatina(REPO_ROOT, outPath, packCtx);
+    } else if (id === "example.drums") {
       await packExampleDrums(REPO_ROOT, outPath, packCtx);
     } else if (id === "fixture.gain") {
       await packFixtureGain(REPO_ROOT, outPath, packCtx);

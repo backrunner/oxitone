@@ -17,7 +17,7 @@ pub fn advanced(id: &str) -> bool {
     matches!(
         id.split_once('.'),
         Some((
-            "oscA" | "oscB",
+            "oscA" | "oscB" | "oscC",
             "octave" | "pitch" | "phase" | "spread" | "phaseSpread"
         ))
     ) || id.ends_with("Curve")
@@ -25,9 +25,20 @@ pub fn advanced(id: &str) -> bool {
         || id.ends_with(".phase")
 }
 pub fn active(details: &PluginDetails, id: &str) -> bool {
-    if let Some((osc @ ("oscA" | "oscB"), field)) = id.split_once('.') {
+    if let Some((curve @ ("lfo3" | "lfo4"), point)) = id.split_once(".point") {
+        return point
+            .parse::<usize>()
+            .is_ok_and(|i| i <= value(details, &format!("{curve}.count")) as usize);
+    }
+    if id.starts_with("filter2.") && id != "filter2.routing" {
+        return value(details, "filter2.routing") != 0.;
+    }
+    if let Some((osc @ ("oscA" | "oscB" | "oscC"), field)) = id.split_once('.') {
         return match field {
-            "wavetable" | "morphTo" => value(details, &format!("{osc}.bank")) == 0.,
+            "wavetable" | "morphTo" => {
+                value(details, &format!("{osc}.bank")) == 0.
+                    && details.state.as_ref().and_then(|s| s.get(osc)).is_none()
+            }
             "warp" => value(details, &format!("{osc}.warpMode")) != 0.,
             "detune" | "spread" | "phaseSpread" => value(details, &format!("{osc}.unison")) > 1.,
             _ => true,

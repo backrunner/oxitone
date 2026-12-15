@@ -27,6 +27,7 @@ pub struct Metronome {
     enabled: bool,
     sample_rate: f64,
     level: f32,
+    pdc_offset: u64,
     accent_click: Vec<f32>,
     normal_click: Vec<f32>,
     /// Next integer beat to schedule.
@@ -37,6 +38,11 @@ pub struct Metronome {
 impl Metronome {
     /// `level` is the overall click gain (engine option; default 0.5).
     pub fn new(plan: &RenderPlan, level: f32) -> Self {
+        Self::with_pdc_offset(plan, level, 0)
+    }
+
+    /// Construct a metronome aligned by `pdc_offset` frames to pre-limiter PDC audio.
+    pub fn with_pdc_offset(plan: &RenderPlan, level: f32, pdc_offset: u64) -> Self {
         let sample_rate = f64::from(plan.sample_rate);
         let synth = |hz: f64, gain: f32| -> Vec<f32> {
             let len = (CLICK_SECONDS * sample_rate).round() as usize;
@@ -53,6 +59,7 @@ impl Metronome {
             enabled: true,
             sample_rate,
             level,
+            pdc_offset,
             accent_click: synth(ACCENT_HZ, ACCENT_GAIN),
             normal_click: synth(NORMAL_HZ, NORMAL_GAIN),
             next_beat: 0,
@@ -60,11 +67,16 @@ impl Metronome {
         }
     }
 
-    /// Seek: drop active clicks and resume scheduling at `frame`.
+    /// Seek: drop active clicks and resume scheduling at `frame` (pipeline PDC was flushed).
     pub fn seek(&mut self, plan: &RenderPlan, frame: u64) {
         self.active.clear();
-        let beat = plan.tempo.frame_to_beat(frame).to_f64();
-        self.next_beat = beat.ceil().max(0.0) as u64;
+        self.next_beat = first_beat_at_or_after(plan, frame);
+    }
+
+    /// Resume mid-playback without flushing PDC delay lines (`set_metronome_enabled(true)`).
+    fn resume_in_flight(&mut self, plan: &RenderPlan, frame: u64) {
+        self.active.clear();
+        self.next_beat = first_beat_at_or_after(plan, frame.saturating_sub(self.pdc_offset));
     }
 
     /// Mix the block's clicks into `out_l`/`out_r` (accumulate). RT-safe:
@@ -82,11 +94,12 @@ impl Metronome {
         }
         let frames = out_l.len() as u64;
         let block_end = frame_start + frames;
-        // Schedule clicks starting inside this block.
+        // Schedule clicks starting inside this block (shifted by pre-limiter PDC).
         loop {
-            let frame = plan
+            let beat_frame = plan
                 .tempo
                 .beat_to_frame(Beat::new(self.next_beat as i64, 1).unwrap_or(Beat::ZERO));
+            let frame = beat_frame.saturating_add(self.pdc_offset);
             if frame >= block_end {
                 break;
             }
@@ -133,6 +146,23 @@ impl Metronome {
     }
 }
 
+fn first_beat_at_or_after(plan: &RenderPlan, target_frame: u64) -> u64 {
+    let mut cand = plan
+        .tempo
+        .frame_to_beat(target_frame)
+        .to_f64()
+        .floor()
+        .max(0.0) as u64;
+    while plan
+        .tempo
+        .beat_to_frame(Beat::new(cand as i64, 1).unwrap_or(Beat::ZERO))
+        < target_frame
+    {
+        cand += 1;
+    }
+    cand
+}
+
 impl crate::RenderGraph {
     /// Toggle a click prepared with `RenderGraphOptions::metronome_level`.
     /// Allocation-free; apply on the graph's owning render thread at a block boundary.
@@ -140,7 +170,7 @@ impl crate::RenderGraph {
         if let Some(click) = &mut self.metronome {
             if click.enabled != enabled {
                 click.enabled = enabled;
-                click.seek(&self.plan, self.transport.cursor);
+                click.resume_in_flight(&self.plan, self.transport.cursor);
             }
         }
     }

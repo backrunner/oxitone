@@ -1,6 +1,6 @@
 //! `oxitone.saturator` — tanh/cubic waveshaper with selectable 2x/4x
 //! oversampling. The 4x cascade always runs (linear second stage in 2x
-//! mode), so the reported latency (36 frames) never changes outside
+//! mode), so the reported latency (72 frames) never changes outside
 //! `prepare`. Drive and output gain are smoothed per sample.
 
 use std::sync::OnceLock;
@@ -50,6 +50,19 @@ impl Plugin for SaturatorPlugin {
                 PluginCapabilities::default(),
             )
         })
+    }
+
+    fn try_create_v3(
+        &self,
+        ctx: &oxitone_graph::CreateContext<'_>,
+    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+        super::validate_gain_config(ctx)?;
+        let mut instance = SaturatorInstance::new(ctx.host.sample_rate, ctx.host.max_block_size);
+        for (key, value) in ctx.parameters {
+            instance.set_parameter(key, *value);
+        }
+        instance.reset();
+        Ok(Box::new(instance))
     }
 
     fn create(&self, host: &HostContext) -> Box<dyn PluginInstance> {
@@ -127,6 +140,10 @@ impl SaturatorInstance {
 }
 
 impl PluginInstance for SaturatorInstance {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
+
     fn prepare(&mut self, sample_rate: f64, max_block_size: u32) {
         let max_block = (max_block_size as usize).max(1);
         self.gain_smooth = OnePoleSmoother::new(sample_rate, 20.0);

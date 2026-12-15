@@ -142,3 +142,51 @@ fn unity_ratio_passes_20khz_bit_identically() {
         "unity step must pass 20 kHz bit-identically, max_err={max_err}"
     );
 }
+
+#[test]
+fn instant_pitch_up_near_start_never_underflows_and_prime_zeros_matches() {
+    use oxitone_core::wire::ResampleQuality;
+    let input = sine(880.0, 48_000.0, 4096, 0.8);
+    for quality in [ResampleQuality::Sinc256, ResampleQuality::Sinc512] {
+        let mut vr = VarispeedReader::with_quality(quality, 16.0, 512, 48_000.0, 0.01);
+        let base = vr.base_taps() as u64;
+        vr.prime_zeros(base, 1.0);
+        let mut out_a = [0.0f32; 4];
+        let p1 = vr.process(&input[..300], &mut out_a);
+        assert!(p1.produced > 0);
+        // Jump instantaneously to 4x (+2 octaves) while read_pos < taps_for(4.0)/2.
+        vr.snap_rate(4.0);
+        let mut out_b = [0.0f32; 128];
+        let p2 = vr.process(&input[p1.consumed..1500], &mut out_b);
+        assert!(p2.produced > 0);
+        assert!(out_b[..p2.produced].iter().all(|x| x.is_finite()));
+
+        // Verify prime_zeros(preroll, rate) is bit-identical to zero-fed preroll.
+        for rate in [0.5f64, 1.0, 2.5] {
+            let preroll = (base as f64 * rate.max(1.0)).ceil() as u64;
+            let discard = (preroll - (base / 2 - 1)) as usize;
+            let mut fast = VarispeedReader::with_quality(quality, 16.0, 512, 48_000.0, 0.05);
+            fast.prime_zeros(preroll, rate);
+            let mut out_fast = [0.0f32; 256];
+            let pf = fast.process(&input[..1024], &mut out_fast);
+
+            let mut slow = VarispeedReader::with_quality(quality, 16.0, 512, 48_000.0, 0.05);
+            let zeros = vec![0.0f32; preroll as usize];
+            let mut disc = vec![0.0f32; discard];
+            let ps0 = slow.process(&zeros, &mut disc);
+            let rem_disc = discard - ps0.produced;
+            let mut used_in = 0usize;
+            if rem_disc > 0 {
+                let ps1 = slow.process(&input[..512], &mut disc[ps0.produced..]);
+                assert_eq!(ps1.produced, rem_disc);
+                used_in = ps1.consumed;
+            }
+            slow.snap_rate(rate);
+            let mut out_slow = [0.0f32; 256];
+            let ps = slow.process(&input[used_in..1024], &mut out_slow);
+            let n = pf.produced.min(ps.produced);
+            assert!(n >= 100);
+            assert_eq!(&out_fast[..n], &out_slow[..n]);
+        }
+    }
+}

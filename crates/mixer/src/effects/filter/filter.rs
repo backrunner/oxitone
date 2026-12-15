@@ -59,6 +59,20 @@ impl Plugin for FilterPlugin {
     fn create(&self, host: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(FilterInstance::new(host.sample_rate))
     }
+
+    fn try_create_configured(
+        &self,
+        host: &HostContext,
+        parameters: &std::collections::BTreeMap<String, f64>,
+        state: Option<&serde_json::Value>,
+    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+        crate::effects::reject_state(state)?;
+        let mut instance = FilterInstance::new(host.sample_rate);
+        for (id, &val) in parameters {
+            instance.set_parameter(id, val);
+        }
+        Ok(Box::new(instance))
+    }
 }
 
 struct FilterInstance {
@@ -88,6 +102,32 @@ impl FilterInstance {
         }
     }
 
+    fn set_parameter(&mut self, id: &str, value: f64) {
+        if !value.is_finite() {
+            return;
+        }
+        match id {
+            "mode" => {
+                self.kind = match value.round().clamp(0., 4.) as u8 {
+                    1 => BiquadKind::Highpass,
+                    2 => BiquadKind::Bandpass,
+                    3 => BiquadKind::Notch,
+                    4 => BiquadKind::Allpass,
+                    _ => BiquadKind::Lowpass,
+                }
+            }
+            "slope" => {
+                self.cascade = value.round() >= 1.;
+                if !self.cascade {
+                    self.stages[1] = Default::default();
+                }
+            }
+            "cutoffHz" => self.cutoff.set(value.clamp(20., 20000.)),
+            "resonance" => self.q.set(value.clamp(0.1, 24.)),
+            _ => {}
+        }
+    }
+
     fn redesign(&mut self) {
         self.dirty = false;
         self.response = Response::new(
@@ -101,6 +141,10 @@ impl FilterInstance {
 }
 
 impl PluginInstance for FilterInstance {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
+
     fn prepare(&mut self, sample_rate: f64, _: u32) {
         self.sample_rate = sample_rate;
         self.cutoff = Glide::new(self.cutoff.target(), sample_rate, 15.);
@@ -111,30 +155,7 @@ impl PluginInstance for FilterInstance {
     fn process(&mut self, ctx: &mut ProcessContext<'_>) {
         let previous = self.kind;
         for event in ctx.parameter_events {
-            let value = event.value;
-            if !value.is_finite() {
-                continue;
-            }
-            match event.parameter_id {
-                "mode" => {
-                    self.kind = match value.round().clamp(0., 4.) as u8 {
-                        1 => BiquadKind::Highpass,
-                        2 => BiquadKind::Bandpass,
-                        3 => BiquadKind::Notch,
-                        4 => BiquadKind::Allpass,
-                        _ => BiquadKind::Lowpass,
-                    }
-                }
-                "slope" => {
-                    self.cascade = value.round() >= 1.;
-                    if !self.cascade {
-                        self.stages[1] = Default::default();
-                    }
-                }
-                "cutoffHz" => self.cutoff.set(value.clamp(20., 20000.)),
-                "resonance" => self.q.set(value.clamp(0.1, 24.)),
-                _ => {}
-            }
+            self.set_parameter(event.parameter_id, event.value);
         }
         self.dirty |= previous != self.kind;
         if self.first && ctx.frames > 0 {

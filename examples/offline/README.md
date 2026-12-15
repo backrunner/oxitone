@@ -1,13 +1,28 @@
-# Offline phrase and sample slices
+# Offline examples
 
-From the repository root:
+## Instruments and presets
+
+Run the examples from the repository root after `pnpm build`. Each writes its results under `target/examples/`.
+
+| Example                                    | Source                                                     | Output                            |
+| ------------------------------------------ | ---------------------------------------------------------- | --------------------------------- |
+| [Wavetable packages](docs/GENRE-BANK.md)   | [genre-bank.ts](src/instruments/genre-bank.ts)             | `genre-bank/` or `packages/<id>/` |
+| [Club arrangements](docs/CLUB-BANK.md)     | [club-demo.ts](src/instruments/club-demo.ts)               | `club/`                           |
+| [Performance patches](docs/PERFORMANCE.md) | [performance-bank.ts](src/instruments/performance-bank.ts) | `performance-bank/`               |
+| [Noise and transitions](docs/NOISE.md)     | [noise-bank.ts](src/instruments/noise-bank.ts)             | `noise-bank/`                     |
+
+See the [offline synth comparison](docs/VITAL-AB.md) for the reference renders. The [instrument checks](../../scripts/smoke/instruments/) cover native and Wasm rendering, loudness matching and spectral analysis.
+
+## Phrase and sample slices
+
+Run the following commands from the repository root.
 
 ```sh
 pnpm build
 pnpm example
 ```
 
-To choose an output directory:
+To choose an output directory, pass the path to the example.
 
 ```sh
 pnpm --filter @oxitone/example-offline start /absolute/path/to/output
@@ -22,4 +37,4 @@ pnpm --filter @oxitone/example-offline start /absolute/path/to/output
 
 Outputs default to the ignored `target/examples/offline` directory. The example
 runs entirely offline. Open `phrase.wav` and `chops.wav` in an audio player to hear
-the results; `phrase-project` and `chops-project` can be opened with `Project.load`.
+the results. Open `phrase-project` and `chops-project` with `Project.load`.

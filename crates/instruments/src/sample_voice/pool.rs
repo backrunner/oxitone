@@ -30,10 +30,7 @@ impl SampleVoicePool {
     pub fn reset(&mut self) {
         self.clock = 0;
         for voice in &mut self.voices {
-            voice.active = false;
-            voice.age = 0;
-            voice.level = 0.0;
-            voice.amp.reset();
+            voice.reset_state();
         }
     }
 
@@ -67,7 +64,7 @@ impl SampleVoicePool {
     }
 
     pub fn release(&mut self, index: usize) {
-        self.voices[index].active = false;
+        self.voices[index].reset_state();
     }
 
     pub fn voice(&self, index: usize) -> &SampleVoice {

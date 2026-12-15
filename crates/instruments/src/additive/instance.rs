@@ -1,7 +1,6 @@
 //! Realtime-safe `PluginInstance` for `oxitone.additive@1.0.0`.
 //! Preallocates 32 voices and control smoothers; `process` is allocation-free.
 
-use oxitone_dsp::envelope::Adsr;
 use oxitone_dsp::gain_pan::OnePoleSmoother;
 use oxitone_dsp::voice::VoicePool;
 use oxitone_graph::abi::{PluginInstance, ProcessContext};
@@ -64,8 +63,7 @@ impl AdditiveSynthInstance {
     fn fix_voice_sample_rates(&mut self) {
         for i in 0..self.pool.capacity() {
             let v = &mut self.pool.slot_mut(i).voice;
-            v.amp = Adsr::new(self.sample_rate);
-            v.mod_env = Adsr::new(self.sample_rate);
+            v.set_sample_rate(self.sample_rate);
         }
     }
 
@@ -114,7 +112,10 @@ impl AdditiveSynthInstance {
             let v = &mut self.pool.slot_mut(i).voice;
             v.render(out_l, out_r, &ctx);
             let level = v.amp.level() * v.velocity_gain;
-            let active = v.amp.is_active();
+            let active = v.amp.is_active() || v.has_declick();
+            if !active {
+                v.clear_declick();
+            }
             self.pool.update_level(i, level);
             if !active {
                 self.pool.release(i);
@@ -188,6 +189,13 @@ impl PluginInstance for AdditiveSynthInstance {
 
     fn reset(&mut self) {
         self.pool.clear();
+        for i in 0..self.pool.capacity() {
+            let v = &mut self.pool.slot_mut(i).voice;
+            v.amp.reset();
+            v.mod_env.reset();
+            v.reset_playback_state();
+            v.clear_declick();
+        }
         self.mono_slot = None;
         self.held_count = 0;
         self.snap_smoothers();
@@ -197,9 +205,11 @@ impl PluginInstance for AdditiveSynthInstance {
         if self.pool.active_count() == 0 {
             return 0;
         }
-        ((self.values[p::AMP_ATTACK] + self.values[p::AMP_DECAY] + self.values[p::AMP_RELEASE])
-            * self.sample_rate) as u64
-            + 2
+        let declick = (self.sample_rate * 0.0015).ceil() as u64;
+        let env =
+            ((self.values[p::AMP_ATTACK] + self.values[p::AMP_DECAY] + self.values[p::AMP_RELEASE])
+                * self.sample_rate) as u64;
+        env.max(declick) + 2
     }
 
     fn initial_parameters_applied(&self) -> bool {

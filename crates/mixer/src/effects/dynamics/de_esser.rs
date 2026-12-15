@@ -30,6 +30,17 @@ impl Plugin for DeEsserPlugin {
     fn create(&self, h: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(Instance::new(h.sample_rate))
     }
+    fn try_create_configured(
+        &self,
+        h: &HostContext,
+        parameters: &std::collections::BTreeMap<String, f64>,
+        state: Option<&serde_json::Value>,
+    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+        crate::effects::reject_state(state)?;
+        let mut instance = Instance::new(h.sample_rate);
+        instance.controls.snap_map(parameters);
+        Ok(Box::new(instance))
+    }
 }
 
 struct Instance {
@@ -56,6 +67,9 @@ impl Instance {
 }
 
 impl PluginInstance for Instance {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
     fn prepare(&mut self, rate: f64, _: u32) {
         self.rate = rate;
         self.controls.set_rate(rate);
@@ -74,10 +88,17 @@ impl PluginInstance for Instance {
                 }
             }
             self.tick = (self.tick + 1) & 31;
-            let bp = [
-                self.band[0].next(ctx.inputs[0][n]),
-                self.band[1].next(ctx.inputs[1][n]),
-            ];
+            let in_l = if ctx.inputs[0][n].is_finite() {
+                ctx.inputs[0][n]
+            } else {
+                0.
+            };
+            let in_r = if ctx.inputs[1][n].is_finite() {
+                ctx.inputs[1][n]
+            } else {
+                0.
+            };
+            let bp = [self.band[0].next(in_l), self.band[1].next(in_r)];
             let det = bp[0].abs().max(bp[1].abs()) as f64;
             let rel_c = (-1. / (v[4] * 0.001 * self.rate)).exp();
             self.envelope =
@@ -101,13 +122,13 @@ impl PluginInstance for Instance {
             let g = crate::effects::db_to_linear(-self.cut_db);
             let listen = v[6] >= 0.5;
             let wideband = v[5] >= 0.5;
-            for ch in 0..2 {
+            for (ch, inp) in [in_l, in_r].into_iter().enumerate() {
                 ctx.outputs[ch][n] = if listen {
                     bp[ch]
                 } else if wideband {
-                    ctx.inputs[ch][n] * g
+                    inp * g
                 } else {
-                    ctx.inputs[ch][n] - bp[ch] * (1. - g)
+                    inp - bp[ch] * (1. - g)
                 };
             }
         }

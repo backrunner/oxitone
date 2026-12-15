@@ -29,6 +29,7 @@ impl Coefficients {
 
 pub(crate) struct VoiceFilter {
     c: Coefficients,
+    bypass: bool,
     band: f64,
     low: f64,
 }
@@ -37,6 +38,7 @@ impl VoiceFilter {
     pub(crate) fn new() -> Self {
         // The first control tick supplies the actual coefficients.
         Self {
+            bypass: false,
             c: Coefficients {
                 a1: 0.,
                 a2: 0.,
@@ -55,11 +57,24 @@ impl VoiceFilter {
     }
 
     pub(crate) fn set_coeffs(&mut self, c: Coefficients) {
+        self.bypass = false;
         self.c = c;
+    }
+
+    pub(crate) fn set_optional(&mut self, c: Option<Coefficients>) {
+        if let Some(c) = c {
+            self.set_coeffs(c);
+        } else {
+            self.reset();
+            self.bypass = true;
+        }
     }
 
     #[inline(always)]
     pub(crate) fn next(&mut self, input: f32) -> f32 {
+        if self.bypass {
+            return input;
+        }
         let c = self.c;
         let residual = input as f64 - self.low;
         let band = c.a1 * self.band + c.a2 * residual;

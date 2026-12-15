@@ -11,21 +11,7 @@ pub fn group(id: &str, title: &str) -> Group {
             choice(
                 &format!("{id}.bank"),
                 "Bank",
-                &[
-                    "Pair",
-                    "Analog",
-                    "Digital",
-                    "Vowel",
-                    "PWM",
-                    "FM Metallic",
-                    "Hard Sync",
-                    "Acid Reso",
-                    "Growl",
-                    "Hypersaw",
-                    "Glass Bell",
-                    "Drawbar",
-                    "Wavefold",
-                ],
+                &oxitone_instruments::wavetable::BANK_LABELS,
             ),
             choice(
                 &format!("{id}.warpMode"),

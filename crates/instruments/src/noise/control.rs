@@ -26,6 +26,7 @@ impl NoiseSynthInstance {
             p::DENSITY => self.density.set_target(value as f32),
             p::WIDTH => self.width.set_target(value as f32),
             p::FILTER_CUTOFF => self.filter_cutoff.set_target(value as f32),
+            p::LOW_CUT => self.low_cut.set_target(value as f32),
             p::FILTER_RESONANCE => self.filter_resonance.set_target(value as f32),
             p::VELOCITY_SENSITIVITY => {
                 let sens = value as f32;
@@ -91,7 +92,9 @@ impl NoiseSynthInstance {
         let lfo_phase = self.values[p::LFO_PHASE];
 
         let v = &mut self.pool.slot_mut(slot).voice;
+        v.motion = super::motion::Motion::new(seed ^ salt);
         if !from_glide {
+            v.begin_steal_declick();
             v.reset_playback_state(seed, salt, lfo_phase);
         } else {
             v.lfo_phase = lfo_phase.rem_euclid(1.0);

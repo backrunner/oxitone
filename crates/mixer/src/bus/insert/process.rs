@@ -61,7 +61,20 @@ pub(in crate::bus) fn process<E: Execution>(
         for route in &mut slot.outputs {
             route.capture(slot.instance.as_ref(), frames)?;
         }
+        let target_bypass = if slot.bypass { 0.0 } else { 1.0 };
+        if slot.first_audio {
+            slot.bypass_gain.set_target(target_bypass, 0);
+            slot.bypass_target = target_bypass;
+            if frames > 0 {
+                slot.first_audio = false;
+            }
+        } else if (target_bypass - slot.bypass_target).abs() > 0.5 {
+            slot.bypass_gain
+                .set_target(target_bypass, slot.bypass_ramp_samples);
+            slot.bypass_target = target_bypass;
+        }
         if !slot.bypass
+            && slot.bypass_gain.is_settled()
             && slot.mix.is_settled()
             && slot.mix.value() >= 1.0
             && slot.dry_delay.delay_frames() == 0
@@ -81,8 +94,8 @@ pub(in crate::bus) fn process<E: Execution>(
             &mut slot.dry_l[..frames],
             &mut slot.dry_r[..frames],
         );
-        if slot.mix.is_settled() && slot.outputs.is_empty() {
-            let mix = if slot.bypass { 0. } else { slot.mix.value() };
+        if slot.mix.is_settled() && slot.bypass_gain.is_settled() && slot.outputs.is_empty() {
+            let mix = slot.mix.value() * slot.bypass_gain.value();
             if mix <= 0. {
                 output_l[..frames].copy_from_slice(&slot.dry_l[..frames]);
                 output_r[..frames].copy_from_slice(&slot.dry_r[..frames]);
@@ -95,8 +108,7 @@ pub(in crate::bus) fn process<E: Execution>(
             }
         } else {
             for n in 0..frames {
-                let smoothed = slot.mix.next_sample();
-                let mix = if slot.bypass { 0. } else { smoothed };
+                let mix = slot.mix.next_sample() * slot.bypass_gain.next_sample();
                 if mix <= 0. {
                     output_l[n] = slot.dry_l[n];
                     output_r[n] = slot.dry_r[n];

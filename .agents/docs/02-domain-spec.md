@@ -100,6 +100,9 @@ Engine 1.4 的 `outputRoutes` 可将隔离式乐器的辅助输出索引 1…15 
 增量音色能力保持 `oxitone.wavetable@1.0.0` 的旧参数及默认声音：新增 Organ/Glass 两种谐波波形；
 每 OSC 的 morphTo + position 把源波形与目标波形在同相位的 mip 表之间线性渐变，position 默认 0。
 phase / phaseSpread（0…1 cycles，默认 0）在新声部 note-on 时设置各 unison 相位，legato 保持相位。
+工厂波表包含 Pair 与 28 个八帧库。主滤波器模式 3 直通，第二滤波器仍按路由工作。
+可选 wideUnison 用可重现的相位分散与交错的左右声像，奇数声部保留中央基音。
+预设包按风格组织，同一风格可有多包，每个音色只属于一个包。用途 role 与音色细分类 category 独立。选择器仅属于调用方。
 OSC A/B 支持独立 octave −4…4（默认 0，与 pitch 半音相加）和 level 0…1（默认 1）。
 Sub 的 wave 为 sine/triangle/saw/square/pulse/rounded，默认 sine；level 默认 0，
 octave −4…4（默认 −1），在滤波后混入并共用 amp envelope；Sub 不跟随 A/B 的 octave。
@@ -109,12 +112,22 @@ OSC A/B position（±1）、amp level（0…1）五个固定目标。所有调�
 该 LFO 随音符触发，Hz 为物理速率；工程节拍同步可用 bpm/60/periodBeats 明确换算，tempo map 自动跟随
 仍使用既有工程 automation。它不是新的 automation source，不改变 07 的 golden vectors。
 
-追加的波表库、warp、FM/ring、第二 LFO、曲线包络和八槽调制矩阵，以及 distortion、
-multiband、delay 与电子鼓参数遵循 `13-electronic-production.md`；A/B unison 为 1…16。
+第三振荡器 C、独立单周期表、可选过采样、第二滤波器、四个 LFO 和 16 槽调制矩阵，
+以及 distortion、multiband、delay 与电子鼓参数遵循 `13-electronic-production.md`。
+A/B/C 各支持 1…16 声 unison。C 的 level 默认 0，独立叠加到 A/B 混合之后。
+LFO 3/4 是跟随宿主 BPM 的逐音符曲线，仍独立于工程 automation。
+每个 OSC 可在编译时选择单周期提取、粒子或频谱重合成。原生演奏层负责输入通道隔离、
+MPE 下区、触后、琶音器、LFO 2 键位跟踪及声部内双总线。合成宏还可控制所属 Channel
+的连续 insert 参数。输入为自有 PCM 或 Oxitone 原生状态，第三方专有预设不属于互操作目标。
 
 内置 `AdditiveSynth`（`oxitone.additive@1.0.0`）：64 个实时谐波正弦分音累加器，支持谐波数量（1…64）、泛音衰减斜率（rolloff）、奇偶泛音平衡（evenOdd）、基频增益（fundamental）、非谐波拉伸/金属感（stretch）、相位散布（phaseSpread）、高斯共振峰或凹口（formant center/width/depth）、频谱梳状滤波（comb）、高频衰减阻尼（harmonicDecay）、分音微调（shimmer）与立体声分音展宽（spread）；带 amp ADSR、mod envelope、note-triggered LFO 与 poly/mono/legato + glide，严格抑制 `>= 0.49 * sample_rate` 分音。`@oxitone/core` 同步提供 `additive(options?)`、`wavetablePreset()`、`additivePreset()`、`createWavetableChannelPreset()` 与 `createAdditiveChannelPreset()`。
 
-内置 `NoiseGenerator`（`oxitone.noise@1.0.0`）：零分配立体声多色噪声合成器，提供 White / Pink（Paul Kellet -3 dB/oct）/ Brown（-6 dB/oct）/ Blue（+3 dB/oct）/ Violet（+6 dB/oct）与 Crackle（密度可控稀疏瞬态脉冲），支持 Sample-and-Hold `density`、恒功率 M/S `width`（`0` 为精确单声道、`1` 为独立不相关立体声）、每音符确定性 `seed`、多模式双二阶滤波器（`lowpass` / `highpass` / `bandpass` + `keyTrack` + `filterEnv`）、note-triggered LFO（调制 `cutoff` / `level` / `pan`）、amp ADSR 与 `poly/mono/legato + glide`。`@oxitone/core` 提供 `noise(options?)`、`whiteNoise(options?)`、`noisePreset()`、`noisePresetEffects()` 与 `createNoiseChannelPreset()`（8 套白噪声/粉红噪声/黑胶底噪预设）。
+内置 `NoiseGenerator`（`oxitone.noise@1.0.0`）提供 White、Pink、Brown、Blue、Violet 和 Crackle，
+支持采样保持或脉冲密度、恒功率 M/S 宽度、确定性种子、独立低切和带键盘跟踪及 ADSR 的多模式
+状态变量滤波器。LFO 和平滑随机漂移可以同时调制截止频率、音量和声像。一次性扫频按照
+工程拍位推进，起音和释放由音符与音量 ADSR 控制。支持 poly、mono、legato 和 glide。
+`noisePreset` 提供 14 套纯音源设置，`createNoiseChannelPreset` 另带效果链及通道增益。
+参数和预设见[电子合成](13-electronic-production.md)。
 
 内置 `Sampler`：把 Sample 映射为可用 Note 演奏的音源。note pitch 相对 `rootKey`（默认 60）决定 playback rate（varispeed 变调），velocity 按可调灵敏度映射到 level，带 amp ADSR、loop 模式（off/forward）和切片起点；复用 sample 解码/编辑链与 varispeed 路径，其播放参数同样可自动化。v1 为单采样；velocity layer、round-robin、键盘分区等多采样能力留待 descriptor 版本演进。
 

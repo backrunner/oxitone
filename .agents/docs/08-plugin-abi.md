@@ -1,7 +1,7 @@
 # Oxitone Plugin ABI 与动态加载
 
 Engine 1.7 新增 Channel.midiRoutes：稳定实例 ID → 目标 Channel ID 数组，源可以是该
-Channel 的乐器或 insert，目标必须是支持 MIDI 输入的隔离原生乐器。控制线程验证能力、
+Channel 的乐器或 insert，目标为支持 MIDI 输入的原生乐器或嵌入式 Wavetable。控制线程验证能力、
 引用、重复目标和环；执行按 Channel 拓扑顺序传递同段 sample offset，不引入一块延迟。
 MIDI 使用插件发出的时间位置，音频 PDC 不改变 MIDI 时间；mute/solo/fader/mix/bypass
 仅影响音频，不截断 MIDI note-off。MIDI 源 insert 不会自动收到 Channel 乐谱音符。
@@ -9,8 +9,12 @@ Stream 11 双向承载 MIDI 1.0 通道消息，主事件 bus 0，256 条/段（�
 主总线 SysEx 使用预分配 payload：单条最多 4096 bytes，每段合计 16384 bytes，保留 sample offset。
 捕获由 midiOutput 显式启用；未路由输出不捕获。Note Expression、非主事件总线、
 无效位置/值和溢出报错，禁止丢弃最早事件继续播放。seek/reset 清空暂存事件。
-当前不支持 Mixer/Master 到 Channel 的反馈 MIDI、内置/C ABI 1 MIDI 接收、硬件输出或
+Wavetable 在 Rust 图通过 Plugin.midi_input 接收 MIDI 1.0 通道消息，每段暂存至多 256 条，
+稳定合并多个路由并忽略 SysEx。图含 MIDI 路由时保留隔离执行要求。
+当前不支持 Mixer/Master 到 Channel 的反馈 MIDI、C ABI 1 MIDI 接收、硬件输出或
 把插件运行时 MIDI 写入静态 SMF 导出；这些边界不改变 C ABI 1。
+Rust PluginInstance.insert_links 在图构建阶段声明归一化参数到 insert 连续参数的映射。
+编译时验证源、槽位及物理范围。C ABI 1 无此通道接口，独立导出插件拒绝创建含此类映射的实例。
 Stream 11 支持物理音频输入/输出均为空、具有主 MIDI 输出的纯 MIDI 插件。工程将其作为
 Channel 乐器节点，Rust adapter 仅提供静音给 stereo 混音图，实际 VST3 process 的
 numInputs/numOutputs 仍为零。无 noteInput 的生成器拒绝乐谱和 MIDI 路由输入。

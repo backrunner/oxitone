@@ -7,13 +7,24 @@ and Wasm DSP and silent-test requirements continue to apply.
 ## Synthesis contract
 
 `oxitone.wavetable@1.0.0` retains its original defaults and parameter indices.
-Additive controls provide 16 unison voices per oscillator, twelve eight-frame
+Additive controls provide 16 unison voices per oscillator, 28 eight-frame
 wavetable banks (`analog`, `digital`, `vowel`, `pwm`, `fmMetallic`, `hardSync`,
-`acidReso`, `growl`, `supersawCluster`, `glassBell`, `organDrawbar`, `foldSine`),
+`acidReso`, `growl`, `supersawCluster`, `glassBell`, `organDrawbar`, `foldSine`,
+`feltTine`, `reedStack`, `clavWire`, `woodPipe`, `velvetSub`, `hollowTube`, `ironComb`,
+`snarl`, `laserSync`, `pinBell`, `nylonPick`, `brassFan`, `silkString`, `airChoir`, `prism`, `bitStair`),
 phase warp (`bend`, `asymmetric`, `sync`), B-to-A phase modulation (`fm`) and
 ring modulation (`ring`). Bank `pair` retains the original wave/morphTo
 interpolation. Position scans adjacent bank frames continuously. Tables are
 generated and bandlimited before rendering.
+
+Use `filter.type: "off"` for an unfiltered primary path. This clears the primary integrators
+and leaves the second filter, amp envelope and oversampling chain intact. The lowpass default is unchanged.
+`performance.wideUnison` defaults to false. When enabled, opposed tuning pairs alternate sides
+at the oscillator's spread. Odd counts have a center voice. Phase offsets for stacks are dispersed
+deterministically within phaseSpread at note-on. Spread zero centers the voices. Legato retains phase.
+Factory package selection happens in the [authoring SDK](04-api-contracts.md). The graph receives
+the chosen channel's actual parameters, state and effects.
+
 `oxitone.additive@1.0.0` provides an independent 64-partial realtime additive
 synthesizer with Nyquist cutoff `< 0.49 * sampleRate`, rolloff, odd/even balance,
 harmonic stretch, formant peak/notch, spectral comb, high-harmonic decay,
@@ -23,6 +34,33 @@ shimmer, stereo partial spread, mod envelope, and LFO.
 density, constant-power stereo width (`0` mono to `1` uncorrelated stereo),
 deterministic per-note seed, state-variable filter with key tracking and
 filter ADSR, LFO (`cutoff`, `level`, `pan`), amp ADSR, and poly/mono/legato glide.
+
+Noise retains parameter slots 0–27 and advertises transport support. Main filter mode 3
+(`off`) clears its integrators and passes the signal through. An independent Butterworth
+high-pass precedes it (`filter.lowCutHz` 0…2000, default 0 bypass, 5 ms smoothing).
+Use full density, white and both filters bypassed for broadband reference noise.
+
+- `sweep.enabled` defaults to 0 in the descriptor. The TS builder enables it when
+  supplied with a sweep object unless explicitly disabled. `sweep.toHz` is 20…20000
+  (default 12000). `sweep.beats` is 1/16…64 **quarter notes** (default 4).
+  Each voice advances by the current project beat increment divided by this length
+  and holds at 1. Disabling pauses progress and removes the sweep. Non-legato triggers
+  restart it. Legato keeps progress. Note-off releases the amp normally.
+- `sweep.curve` and `sweep.fade` span −1…1, default 0. The shape is
+  `u = t / (t + (1 − t) × 2^(3 × curve))`. Interpolate from filter.cutoff to
+  toHz in log frequency by u, then add key, envelope, LFO and drift in semitones
+  and clamp to 20 Hz…0.45 × sample rate. Gain is `1 − max(fade, 0) + fade × u`
+  before output level and pan. The fade also works when the main filter is off.
+- `drift.rateHz` 0.01…4 (default 0.25) sets the random cutoff target rate.
+  Level and pan run at 1.61× and 0.73×. Three seeded bipolar sequences use cubic
+  smoothstep between targets. `drift.cutoff` is 0…48 semitones, `drift.level` and
+  `drift.pan` are 0…1. All depths default to zero. They add to the corresponding
+  LFO routes, with gain limited to 0…2 and pan to −1…1.
+
+The [noise bank](../../examples/offline/docs/NOISE.md) exercises all 14 presets and the
+combined atmosphere and transition demo. The reference presets bypass the filter,
+the riser and impact use 16 and 8 beats, and the tape bed rolls off below 45 Hz.
+Channel trims on the snare and hat leave headroom for the inserts.
 
 A/B `octave` is an integer −4…4 (default 0), added as 12×octave to the existing
 ±24-semitone `pitch`. Their independent `level` is 0…1 (default 1), applied to the
@@ -37,25 +75,137 @@ depends on pitch and the available integer harmonics. Filter `resonance` 0 is a 
 response (Q 0.707), flat below the cutoff. Bank/warp/FM mip headroom reduces high-frequency
 content but is not a guarantee of alias-free audio-rate FM at extreme settings.
 
-Two note-triggered LFOs, amp/filter/modulation envelopes, velocity, key tracking,
-deterministic note random and four macros feed eight fixed modulation slots.
+Four note-triggered LFOs, amp/filter/modulation envelopes, velocity, key tracking,
+deterministic note random and four macros feed sixteen fixed modulation slots.
 Each slot declares source/target/amount/curve. Source IDs and target IDs are
-ordered by `packages/protocol/src/authoring/synth-modulation.ts`; sources are bipolar for
+ordered by `packages/protocol/src/authoring/instruments/modulation.ts`; sources are bipolar for
 LFO/keytrack/random and unipolar for envelopes/velocity/macros. Amount ±1 spans
-±24 semitones for pitch, ±48 semitones for cutoff and ±1 for normalized targets.
+±24 semitones for global or individual pitch, ±48 semitones for either cutoff
+and ±1 for normalized targets.
 Targets sum before clamping. Feedback between modulation slots is not allowed.
 Curve is a bounded monotonic remap. All storage and indices are fixed before DSP.
-An LFO assigned only through the matrix still drives its destinations. Pitch and
-cutoff sample the routes every 32 voice frames. Other destinations update at audio
+An LFO assigned only through the matrix still drives its destinations. Pitch,
+cutoff and resonance sample the routes every 32 internal voice frames. Other destinations update at audio
 rate, including FM. Reserve bandwidth for enabled FM routes even at a zero crossing.
 Restore the normal mip when the last FM or warp control is disabled on a held note.
 See [runtime control timing](03-audio-runtime-spec.md) for filter and retrigger behavior.
 
 ADSR curve values −1..1 change segment curvature while preserving exact segment
 durations and continuity at retrigger/release. Zero retains the previous linear
-envelope. Note-triggered LFO rates use Hz; authoring can derive them from the song
-BPM. This version does not claim native MPE, sample resynthesis, arbitrary imported
-wavetable banks or full compatibility with commercial synthesizers.
+envelope. LFO 1 and 2 use Hz. LFO 3 and 4 interpolate 2–16 equally spaced
+bipolar points, with smoothstep or linear segments. Each loop has N segments
+including the return to point 1. One-shot mode has N−1 segments and holds the
+last point. Start on note-on and retrigger on mono, continue in legato. Integrate
+the current block BPM (fallback 120) over 1/16–32 beats per pass. The phase is
+note-relative. Tempo ramps have block resolution. Project automation is unchanged.
+
+### Oscillator C, filter routing and quality
+
+The first 111 indices stay fixed. C has the same tuning, unison, position,
+bank and warp controls as A. Its default level is zero. The A/B crossfade is
+independent of C. B still modulates A before audible levels are applied. The
+matrix adds C position/warp, individual oscillator pitches and levels, noise
+and sub levels, both resonances and cutoff 2. All oscillators follow global
+pitch. The main filter takes the mixed signal by default.
+
+Filter 2 is a second independent stereo SVF per voice. Modes are off (default),
+serial (first output vs cascade), parallel (filter both copies independently),
+and split (first receives A and noise, second receives B and C). Mix is a
+linear crossfade from first to second, default 0.5. Filter 2 defaults to low
+pass, 1800 Hz and zero resonance. Both filters precede the centered Sub.
+
+Optional `oxitone.wavetable.frames@1` state contains version 1, a mandatory
+oversampling factor (1, 2 or 4), and optional arrays of 1–16 cycles per
+oscillator. Each frame accepts 32–2048 finite samples in [−1, 1]. Pair mode
+scans these frames when present. Other banks override the custom data.
+Prepare removes DC, reconstructs each cycle from its Fourier coefficients on
+the 2048-point grid, and builds bandlimited mips. Supply a cycle without a
+duplicate endpoint. Structural changes recompile the graph. No file decoding,
+FFT or table allocation runs during process.
+
+At 2× or 4× the complete voice runs faster internally. The shared half-band
+FIR decimates each stereo output before the channel inserts. Host latency is
+0/24/36 frames at 1×/2×/4× and the tail includes FIR history. Oversampling
+reduces foldback at additional CPU cost. Use the [bank audit](../../examples/offline/docs/GENRE-BANK.md)
+for scope, listening examples, limitations and the competitor comparison.
+
+### Hybrid oscillators and performance
+
+The optional `layers` map in version 1 accepts oscA, oscB and oscC. Each entry
+can hold a source, spectralWarp or warp2. All structural settings recompile.
+The TS builder accepts them directly under the corresponding oscillator.
+Each normalized mono PCM buffer holds 256–65536 points in [−1, 1] with an
+integer sampleRate of 8000–192000 Hz. The PCM is part of the saved patch.
+Do not combine a PCM source with frames or a named bank.
+
+- `source.mode = "extract"` makes 1–16 phase-aligned cycle frames (count
+  defaults to 8). Supply rootHz in 20–4000 Hz or let the control thread
+  estimate a single stable pitch by normalized autocorrelation. The cycle
+  must span at least four points and fit inside the buffer. An ambiguous
+  estimate may require an explicit root. Failure returns InvalidProject.
+- `granular` uses two overlapping Hann-windowed grains. Pitch controls read
+  speed inside each grain. Each launch aligns to the pitch phase of the
+  other head. Playback selects a lowpass pyramid and cubic interpolation.
+  grainMs defaults to 65 in 5–250 ms.
+- `spectral` tracks up to 20 non-harmonic peaks in up to 64 Hann-windowed
+  2048-point spectra. Interpolate frequency and amplitude between adjacent
+  windows, integrate independent partial phases and fade below Nyquist.
+  This is a sinusoidal model. Diffuse noise and residuals are omitted.
+
+Granular and spectral require rootHz below Nyquist. speed −4…4 defaults to 1.
+The loop scans independently of pitch. Use 0 for freeze and negative values for
+reverse scan. Position offsets the loop, where 0 and 1 coincide. These two modes
+use their own readers and do not accept cycle warps. The DSP can combine any
+three source types. Phase modulation, equal-power unison placement and gain
+operate in the same voice graph.
+
+The pair bank can use `spectralWarp: {stretch, tilt?}` on supplied frames,
+extracted cycles or the initial wave/morph pair. Stretch 0.25–4 moves harmonic
+h to 1+(h−1)×stretch. Split the complex coefficient between adjacent bins,
+apply h^tilt (−1…1, default 0) and discard out-of-range bins. The compiled pair
+is fixed until the next graph build. All cycle sources also accept
+`warp2: {mode, amount}` with bend, asymmetric or sync and depth 0…1. Apply the
+first phase mapping then the second and advance the oscillator exactly once.
+Matrix IDs 24–26 are warp2A, warp2B and warp2C. The matrix has 27 targets.
+
+Optional `performance` settings are stored with the patch.
+
+- The embedded Rust instrument accepts routed MIDI 1.0 channel messages in
+  isolated/offline graphs. Channel 1 is the lower-zone manager (±2 semitones).
+  Members 2–16 have independent pitch bend (bendRange 0–96, default 48
+  semitones), channel pressure, per-key pressure and CC74 slide. Member notes
+  inherit manager pitch bend and channel pressure. The matrix adds pressure,
+  slide and bend at IDs 15–17. Authored score notes use a separate lane.
+  Full per-note independence requires poly mode. No RPN zone negotiation,
+  device discovery, SysEx interpretation or VST3 Note Expression.
+- `keyRatio` (1/128…16) replaces LFO 2 Hz with a multiple of the voice
+  frequency capped at 0.49× the internal rate. Audio-rate targets use the
+  instantaneous phase. Pitch and filter targets retain their control tick.
+  Optional `stereo.left/right` hold 2–32 linear gain knots per side in 0…1,
+  indexed by the bipolar LFO 2 value after voice filtering.
+- `buses` replaces default grouping with two parallel stereo buses. Each
+  sends array holds four gains 0…1 for A, B, C and noise after oscillator
+  balance. Each bus offers gain and width 0…2, pan ±1 and soft drive 0…1.
+  Split routes each bus to its own filter. Other modes combine the buses.
+  The centered Sub continues to bypass the filters.
+- `arp` takes up to 32 held keys. order is up, down, bounce, played or root
+  (lowest held key), octaves 1–4, stepBeats 1/64…16. Optional steps repeat
+  1–64 tuples of semitones ±48, velocity multiplier 0…1 and gate fraction
+  0.01…1. Zero velocity or an out-of-range pitch makes a rest. Default step
+  uses 0 semitones, 1 velocity and 0.8 gate. Releasing the last key stops
+  and resets the pattern. BPM follows the host segment, carrying fractional
+  frames across steps. The arpeggiator drives voices and does not rewrite
+  authored notes or static MIDI export.
+- `insertMacros` is a list of 1–16 mappings from macro 1–4 to a zero-based
+  slot (0–63) and continuous physical insert parameter. from and to must
+  both be in range. A target may appear once. The embedded graph compiles
+  links before processing and writes the mapped value at initialization
+  and on macro events. Save these mappings in a channel preset with its rack.
+  Slots follow rack order. The standalone C ABI cannot host links.
+
+The [performance example](../../examples/offline/docs/PERFORMANCE.md) exercises
+these features with original material. Third-party proprietary preset formats
+are outside the product scope.
 
 ## Effects and drums
 

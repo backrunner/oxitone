@@ -1,16 +1,17 @@
 //! Built-in WavetableSynth (`oxitone.wavetable`), a statically linked Plugin
 //! ABI v1 instrument (02-domain-spec.md §内置 WavetableSynth).
 
-mod advanced;
+mod audio;
 mod banks;
-mod control;
-mod cycles;
 mod instance;
-mod motion;
+mod modulation;
 mod params;
+mod performance;
+mod state;
 mod voice;
-pub use cycles::cycle_value;
-pub use motion::lfo_value;
+
+pub use banks::{cycle_value, BANK_LABELS};
+pub use modulation::{lfo_value, preview_drawn_lfo};
 /// Maximum wavetable bank enum index (`0 = pair`, `1..=BANKS`).
 pub const BANK_MAX: f64 = banks::BANKS as f64;
 
@@ -64,8 +65,14 @@ pub fn preview_sub_cycle(wave: usize) -> Vec<f32> {
 #[path = "../../tests/unit/wavetable/advanced.rs"]
 mod advanced_tests;
 #[cfg(test)]
+#[path = "../../tests/unit/wavetable/layers.rs"]
+mod layer_tests;
+#[cfg(test)]
 #[path = "../../tests/unit/wavetable/motion.rs"]
 mod motion_tests;
+#[cfg(test)]
+#[path = "../../tests/unit/wavetable/performance.rs"]
+mod performance_tests;
 #[cfg(test)]
 #[path = "../../tests/unit/wavetable/tests.rs"]
 mod tests;
@@ -100,6 +107,19 @@ pub fn parameter_specs() -> &'static [ParameterSpec] {
 pub struct WavetableSynthPlugin;
 
 impl Plugin for WavetableSynthPlugin {
+    // Rust graph routing has a channel-message staging hook. The exported
+    // ABI 1 descriptor must not advertise that hook to standalone C hosts.
+    fn midi_input(&self) -> bool {
+        true
+    }
+
+    fn validate_config(
+        &self,
+        ctx: &oxitone_graph::ConfigValidationContext<'_>,
+    ) -> Result<(), OxitoneError> {
+        state::Config::parse(ctx.state, ctx.path, ctx.parameters).map(|_| ())
+    }
+
     fn descriptor(&self) -> &'static PluginDescriptor {
         descriptor()
     }
@@ -123,17 +143,13 @@ impl Plugin for WavetableSynthPlugin {
                 "oxitone.wavetable does not declare resources",
             ));
         }
-        if ctx.state.is_some() {
-            return Err(OxitoneError::new(
-                codes::INVALID_PROJECT,
-                "oxitone.wavetable declares no state schema but received state",
-            ));
-        }
+        let config = state::Config::parse(ctx.state, "$.state", ctx.parameters)?;
         let values = crate::params::initial_values(parameter_specs(), ctx.parameters)?;
-        Ok(Box::new(WavetableSynthInstance::new(
+        Ok(Box::new(WavetableSynthInstance::configured(
             ctx.host.sample_rate,
             ctx.host.max_block_size as usize,
             values,
+            config,
         )))
     }
 }

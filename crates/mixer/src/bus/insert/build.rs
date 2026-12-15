@@ -4,7 +4,7 @@ use super::super::{
     InsertSlot,
 };
 use oxitone_core::{wire::MixerChannelSpec, OxitoneError};
-use oxitone_dsp::gain_pan::OnePoleSmoother;
+use oxitone_dsp::gain_pan::{LinearSmoother, OnePoleSmoother};
 use oxitone_graph::{topology::MixerRouting, HostContext, PluginRegistry};
 
 pub(in crate::bus) fn build(
@@ -87,6 +87,9 @@ pub(in crate::bus) fn build(
         }
         let mut mix = OnePoleSmoother::new(host.sample_rate, 20.);
         mix.snap(effect.mix.unwrap_or(1.) as f32);
+        let bypass = effect.bypass.unwrap_or(false);
+        let bypass_target = if bypass { 0.0 } else { 1.0 };
+        let bypass_ramp_samples = ((host.sample_rate * 0.002).round() as u32).max(1);
         let slot_latency = instance.latency_frames();
         let passthrough = descriptor.capabilities.audio_passthrough;
         let audio_tap = descriptor.capabilities.audio_tap;
@@ -109,7 +112,11 @@ pub(in crate::bus) fn build(
             dry_l: vec![0.; block],
             dry_r: vec![0.; block],
             mix,
-            bypass: effect.bypass.unwrap_or(false),
+            bypass,
+            bypass_gain: LinearSmoother::new(bypass_target),
+            bypass_target,
+            bypass_ramp_samples,
+            first_audio: true,
             instance,
             param_ids,
             specs: std::sync::Arc::new(descriptor.parameters.clone()),

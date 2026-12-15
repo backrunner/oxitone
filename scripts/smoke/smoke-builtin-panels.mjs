@@ -73,9 +73,9 @@ for (const name of cases)
 if (graphEditing && cases.some((name) => !["eq", "filter", "wavetable", "compressor"].includes(name)))
   throw new Error("Graph editing capture supports eq, filter, wavetable and compressor");
 const validPages = {
-  wavetable: ["sound", "shaping", "modulation", "matrix"],
+  wavetable: ["sound", "shaping", "modulation", "curves", "matrix"],
   additive: ["spectrum", "modulation"],
-  noise: ["generator", "modulation"],
+  noise: ["generator", "motion", "modulation"],
   drumkit: ["kit", "tops"],
 };
 if (page && (editing || synthEditing || cases.length !== 1 || !(validPages[cases[0]] ?? []).includes(page)))
@@ -131,7 +131,7 @@ try {
               : name === "additive"
                 ? "additive({ partials: 32, formant: { center: 1400, depth: 0.65 } })"
                 : name === "noise"
-                  ? "whiteNoise({ width: 0.9, filter: { type: 'bandpass', cutoff: 1200, resonance: 0.35 } })"
+                  ? "whiteNoise({ width: 0.9, filter: { type: 'bandpass', cutoff: 320, resonance: 0.35, lowCutHz: 120 }, sweep: { toHz: 11800, beats: 16, curve: 0.3, fade: 0.7 }, drift: { cutoff: 4, pan: 0.2 } })"
                   : "wavetable()";
     const parameters =
       name === "eq"

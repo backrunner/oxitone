@@ -54,6 +54,21 @@ impl Plugin for ClipperPlugin {
     fn create(&self, host: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(ClipperInstance::new(host.sample_rate, host.max_block_size))
     }
+
+    fn try_create_configured(
+        &self,
+        host: &HostContext,
+        parameters: &std::collections::BTreeMap<String, f64>,
+        state: Option<&serde_json::Value>,
+    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+        crate::effects::reject_state(state)?;
+        let mut instance = ClipperInstance::new(host.sample_rate, host.max_block_size);
+        for (id, &val) in parameters {
+            instance.set_parameter(id, val);
+        }
+        instance.reset();
+        Ok(Box::new(instance))
+    }
 }
 
 /// Waveshaper applied at 2x rate.
@@ -140,6 +155,10 @@ impl ClipperInstance {
 }
 
 impl PluginInstance for ClipperInstance {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
+
     fn prepare(&mut self, sample_rate: f64, max_block_size: u32) {
         let max_block = (max_block_size as usize).max(1);
         self.gain_smooth = OnePoleSmoother::new(sample_rate, 20.0);

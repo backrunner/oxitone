@@ -12,6 +12,10 @@ mod voice;
 #[path = "../../tests/unit/additive/tests.rs"]
 mod tests;
 
+#[cfg(test)]
+#[path = "../../tests/unit/additive/stereo.rs"]
+mod stereo_tests;
+
 use std::sync::OnceLock;
 
 use oxitone_core::error::{codes, OxitoneError};

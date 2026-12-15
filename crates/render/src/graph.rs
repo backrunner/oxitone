@@ -173,6 +173,16 @@ impl RenderGraph {
                     .instance
                     .reset_with_reason(oxitone_graph::ResetReason::Seek);
                 insert.dry_delay.reset();
+                insert.staged.clear();
+                let target = if insert.bypass { 0.0 } else { 1.0 };
+                insert.bypass_target = target;
+                insert.bypass_gain = oxitone_dsp::gain_pan::LinearSmoother::new(target);
+                insert.first_audio = true;
+            }
+            if let Some((dl, bl, br)) = &mut channel.clip_delay {
+                dl.reset();
+                bl.fill(0.0);
+                br.fill(0.0);
             }
             channel.comp.reset();
             for route in &mut channel.output_routes {

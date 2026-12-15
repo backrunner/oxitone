@@ -37,6 +37,7 @@ tmp/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.ruff_cache/
 .venv/
 
 # OS, environment, editor & local tool state

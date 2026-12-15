@@ -35,7 +35,17 @@ pub const GLIDE: usize = 24;
 pub const VELOCITY_SENSITIVITY: usize = 25;
 pub const LEVEL: usize = 26;
 pub const PAN: usize = 27;
-pub const COUNT: usize = 28;
+pub const LOW_CUT: usize = 28;
+pub const SWEEP_ENABLED: usize = 29;
+pub const SWEEP_TO: usize = 30;
+pub const SWEEP_BEATS: usize = 31;
+pub const SWEEP_CURVE: usize = 32;
+pub const SWEEP_FADE: usize = 33;
+pub const DRIFT_RATE: usize = 34;
+pub const DRIFT_CUTOFF: usize = 35;
+pub const DRIFT_LEVEL: usize = 36;
+pub const DRIFT_PAN: usize = 37;
+pub const COUNT: usize = 38;
 
 pub const MODE_POLY: usize = 0;
 pub const MODE_MONO: usize = 1;
@@ -59,7 +69,7 @@ pub fn parameters() -> Vec<ParameterSpec> {
         smoothed("density", "Density", 0.0, 1.0, 1.0),
         smoothed("width", "Stereo Width", 0.0, 1.0, 1.0),
         stepped_continuous("seed", "Seed", 0.0, 9999.0, 1.0),
-        enum_spec("filter.type", "Filter Mode", 0.0, 2.0, 0.0),
+        enum_spec("filter.type", "Filter Mode", 0.0, 3.0, 0.0),
         spec(
             "filter.cutoff",
             "Cutoff",
@@ -110,6 +120,79 @@ pub fn parameters() -> Vec<ParameterSpec> {
         stepped_continuous("velocitySensitivity", "Velocity", 0.0, 1.0, 0.75),
         smoothed("level", "Level", 0.0, 2.0, 0.8),
         bipolar("pan", "Pan", 0.0),
+        spec(
+            "filter.lowCutHz",
+            "Low Cut",
+            ParameterUnit::Hz,
+            0.,
+            2000.,
+            0.,
+            ParameterSmoothing::OnePole,
+            ParameterMapping::Linear,
+        ),
+        enum_spec("sweep.enabled", "Sweep", 0., 1., 0.),
+        spec(
+            "sweep.toHz",
+            "Sweep Target",
+            ParameterUnit::Hz,
+            20.,
+            20_000.,
+            12_000.,
+            ParameterSmoothing::None,
+            ParameterMapping::Log,
+        ),
+        spec(
+            "sweep.beats",
+            "Sweep Length",
+            ParameterUnit::Beats,
+            0.0625,
+            64.,
+            4.,
+            ParameterSmoothing::None,
+            ParameterMapping::Log,
+        ),
+        spec(
+            "sweep.curve",
+            "Sweep Curve",
+            ParameterUnit::Normalized,
+            -1.,
+            1.,
+            0.,
+            ParameterSmoothing::None,
+            ParameterMapping::Bipolar,
+        ),
+        spec(
+            "sweep.fade",
+            "Sweep Fade",
+            ParameterUnit::Normalized,
+            -1.,
+            1.,
+            0.,
+            ParameterSmoothing::None,
+            ParameterMapping::Bipolar,
+        ),
+        spec(
+            "drift.rateHz",
+            "Drift Rate",
+            ParameterUnit::Hz,
+            0.01,
+            4.,
+            0.25,
+            ParameterSmoothing::None,
+            ParameterMapping::Log,
+        ),
+        spec(
+            "drift.cutoff",
+            "Drift → Cutoff",
+            ParameterUnit::Semitones,
+            0.,
+            48.,
+            0.,
+            ParameterSmoothing::None,
+            ParameterMapping::Linear,
+        ),
+        stepped_continuous("drift.level", "Drift → Level", 0., 1., 0.),
+        stepped_continuous("drift.pan", "Drift → Pan", 0., 1., 0.),
     ];
     assert_eq!(params.len(), COUNT);
     params
@@ -127,6 +210,7 @@ pub fn descriptor() -> PluginDescriptor {
             sidechain_input: false,
             reports_tail: true,
             initial_params_in_create: true,
+            transport_aware: true,
             ..Default::default()
         },
         resources: Vec::new(),

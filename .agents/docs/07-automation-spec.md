@@ -1,5 +1,10 @@
 # Oxitone Automation 执行规格
 
+Wavetable 的 insertMacros 在初始化及宏事件所在的 render segment 将归一化值线性映射
+到 insert 的物理区间。宏写入经过预分配的 ParameterQueue，同段同目标最后一次写入生效，
+宏事件覆盖该段已暂存的直接参数值。仅有直接控制的后续段仍按原规则生效。该映射不增加
+Automation source，不改变 source evaluator、golden vectors 或静态 MIDI 导出。
+
 Engine 1.2 的 Playlist automation 使用独立 AutomationClip placements，lane.playback
 显式区分 global 与 playlist；最后一个 clip 删除后仍为 playlist。全曲 `tempo`（`target = { entityId: project.id, parameterId: "tempo" }`）除支持 global 自动化外，也支持 Playlist `AutomationClip`，遵循 FL Studio Hold 语义（首个有效 clip 前沿用 `tempoMap`、clip 内按本地曲线求值、空隙与末尾保持前一 clip 终值），并拒绝音频轨上的有效重叠区间（`TempoAutomationConflict`）。片段本地时间、半开边界、
 重叠优先级、无 active lane 时的静态参数恢复、预算与版本门禁见

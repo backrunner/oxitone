@@ -35,18 +35,17 @@ pub struct PassthroughVisualizer;
 
 #[cfg(feature = "visualizers")]
 impl PluginInstance for PassthroughVisualizer {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
     fn prepare(&mut self, _sample_rate: f64, _max_block_size: u32) {}
-
     fn process(&mut self, ctx: &mut ProcessContext<'_>) {
         pass_inputs(ctx);
     }
-
     fn reset(&mut self) {}
-
     fn tail_frames(&self) -> u64 {
         0
     }
-
     fn latency_frames(&self) -> u64 {
         0
     }

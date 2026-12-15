@@ -4,7 +4,7 @@
 
 use oxitone_core::wire::ResampleQuality;
 use oxitone_dsp::envelope::AdsrStage;
-use oxitone_dsp::gain_pan::{stereo_balance_gains, OnePoleSmoother};
+use oxitone_dsp::gain_pan::OnePoleSmoother;
 use oxitone_graph::abi::{NoteEventKind, PluginInstance, ProcessContext};
 
 use super::bank::{role_decay, role_level, role_tune, DrumBank, StereoTiltEq};
@@ -167,7 +167,6 @@ impl DrumkitInstance {
     }
 
     fn render_segment(&mut self, out_l: &mut [f32], out_r: &mut [f32]) {
-        let frames = out_l.len();
         for i in 0..self.pool.len() {
             if !self.pool.voice(i).active {
                 continue;
@@ -180,9 +179,10 @@ impl DrumkitInstance {
             let voice = self.pool.voice_mut(i);
             voice.render(&chans, &self.zeros, out_l, out_r);
             voice.level = voice.amp.level() * voice.gain();
-            if voice.is_drained()
-                || !voice.amp.is_active()
-                || (voice.amp.stage() == AdsrStage::Sustain && voice.amp.level() == 0.0)
+            if !voice.has_declick()
+                && (voice.is_drained()
+                    || !voice.amp.is_active()
+                    || (voice.amp.stage() == AdsrStage::Sustain && voice.amp.level() == 0.0))
             {
                 self.pool.release(i);
                 self.voice_choke_groups[i] = 0;
@@ -191,22 +191,12 @@ impl DrumkitInstance {
         }
         let tone = self.values[p::TONE] as f32;
         self.tilt.process(self.sample_rate, tone, out_l, out_r);
-        if self.level.is_settled() && self.pan.is_settled() {
-            let gain = self.level.value();
-            let (gl, gr) = stereo_balance_gains(self.pan.value());
-            let (gain_l, gain_r) = (gain * gl, gain * gr);
-            for j in 0..frames {
-                out_l[j] *= gain_l;
-                out_r[j] *= gain_r;
-            }
-        } else {
-            for j in 0..frames {
-                let gain = self.level.next_sample();
-                let (gl, gr) = stereo_balance_gains(self.pan.next_sample());
-                out_l[j] *= gain * gl;
-                out_r[j] *= gain * gr;
-            }
-        }
+        crate::synth_gain::apply_stereo_balance_output(
+            &mut self.level,
+            &mut self.pan,
+            out_l,
+            out_r,
+        );
     }
 }
 
@@ -287,10 +277,11 @@ impl PluginInstance for DrumkitInstance {
             if !voice.active {
                 continue;
             }
-            let stream = (voice.remaining_input_frames() as f64 / voice.rate()) as u64;
+            let stream = (voice.remaining_input_frames() as f64 / voice.rate()) as u64
+                + voice.filter_tail_frames();
             longest = longest.max(stream);
         }
-        longest + 64
+        longest
     }
 
     fn initial_parameters_applied(&self) -> bool {

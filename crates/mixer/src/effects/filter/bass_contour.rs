@@ -34,6 +34,21 @@ impl Plugin for BassContourPlugin {
     fn create(&self, h: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(Instance::new(h.sample_rate))
     }
+    fn try_create_configured(
+        &self,
+        h: &HostContext,
+        parameters: &std::collections::BTreeMap<String, f64>,
+        state: Option<&serde_json::Value>,
+    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+        crate::effects::reject_state(state)?;
+        let mut instance = Instance::new(h.sample_rate);
+        instance.controls.snap_map(parameters);
+        instance.split = [
+            Split::new(h.sample_rate, instance.controls.target[0]),
+            Split::new(h.sample_rate, instance.controls.target[0]),
+        ];
+        Ok(Box::new(instance))
+    }
 }
 
 struct Instance {
@@ -74,6 +89,9 @@ fn step_env(env: f64, target: f64, attack_ms: f64, release_ms: f64, rate: f64) -
 }
 
 impl PluginInstance for Instance {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
     fn prepare(&mut self, rate: f64, _: u32) {
         self.rate = rate;
         self.controls.set_rate(rate);
@@ -105,8 +123,18 @@ impl PluginInstance for Instance {
                 }
             }
             self.tick = (self.tick + 1) & 15;
-            let [low_l, high_l] = self.split[0].next(ctx.inputs[0][n]);
-            let [low_r, high_r] = self.split[1].next(ctx.inputs[1][n]);
+            let in_l = if ctx.inputs[0][n].is_finite() {
+                ctx.inputs[0][n]
+            } else {
+                0.
+            };
+            let in_r = if ctx.inputs[1][n].is_finite() {
+                ctx.inputs[1][n]
+            } else {
+                0.
+            };
+            let [low_l, high_l] = self.split[0].next(in_l);
+            let [low_r, high_r] = self.split[1].next(in_r);
             let peak = (low_l.abs().max(low_r.abs()) as f64).max(1e-12);
             let lvl_db = 20. * peak.log10();
             let gate = ((lvl_db + 90.) / 24.).clamp(0., 1.);

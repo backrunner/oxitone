@@ -13,7 +13,7 @@ import {
   type RegisterPluginOptions,
 } from "@oxitone/protocol";
 import { compile, createEngine, dispose, getPluginInfo, registerOxp, registerPlugin } from "@oxitone/native";
-import { Channel, DEFAULT_INSTRUMENT } from "../channels/channel.js";
+import { Channel } from "../channels/channel.js";
 import { Project } from "../project/project.js";
 import { Sample } from "../arrangement/sample.js";
 import { parseAuthoring } from "../authoring-validation.js";
@@ -23,6 +23,7 @@ export interface PresetRuntimeOptions {
   plugins?: readonly RegisterPluginOptions[];
   oxpPlugins?: readonly RegisterOxpOptions[];
   allowPlugins?: EngineOptions["allowPlugins"];
+  loadBuiltins?: EngineOptions["loadBuiltins"];
   assetBaseDir?: string | undefined;
 }
 export interface PresetMetadata {
@@ -92,7 +93,7 @@ function capture(value: unknown, samples: readonly Sample[] = []): Preset {
 /** Validate against Rust-owned plugin metadata without constructing an audio callback. */
 export function validatePreset(value: Preset, options: PresetRuntimeOptions = {}): Preset {
   const preset = parsePreset(value);
-  const engine = createEngine({ allowPlugins: options.allowPlugins });
+  const engine = createEngine({ allowPlugins: options.allowPlugins, loadBuiltins: options.loadBuiltins });
   try {
     for (const plugin of options.plugins ?? []) registerPlugin(engine, plugin);
     for (const oxp of options.oxpPlugins ?? []) registerOxp(engine, oxp);
@@ -110,17 +111,20 @@ export function validatePreset(value: Preset, options: PresetRuntimeOptions = {}
     }
     const probe = new Project({ seed: 0 }).snapshot();
     probe.samples = preset.samples;
-    probe.channels = [
-      {
-        id: "chn_preset",
-        instrument: preset.kind === "effect" ? DEFAULT_INSTRUMENT : presetInstrument(preset),
-        effectChain:
-          preset.kind === "channel" ? preset.effectChain : preset.kind === "effect" ? [presetEffect(preset)] : [],
-        level: 1,
-        pan: 0,
-        mixerChannelId: "mix_master",
-      },
-    ];
+    if (preset.kind === "effect") {
+      probe.mixerChannels[0]!.inserts = [presetEffect(preset)];
+    } else {
+      probe.channels = [
+        {
+          id: "chn_preset",
+          instrument: presetInstrument(preset),
+          effectChain: preset.kind === "channel" ? preset.effectChain : [],
+          level: 1,
+          pan: 0,
+          mixerChannelId: "mix_master",
+        },
+      ];
+    }
     compile(engine, probe, { assetBaseDir: options.assetBaseDir });
     return preset;
   } finally {
@@ -141,6 +145,7 @@ export async function applyPreset(
     plugins: project.registeredPlugins,
     oxpPlugins: project.registeredOxpPlugins,
     allowPlugins: project.pluginPolicy,
+    loadBuiltins: project.loadBuiltins,
     assetBaseDir: options.assetBaseDir ?? project.assetBaseDir,
   });
   if (preset.kind === "effect")

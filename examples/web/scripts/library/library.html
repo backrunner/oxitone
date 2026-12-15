@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Oxitone · Sound library</title>
+    <style>
+      /* styles */
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong><span aria-hidden="true">◍</span> OXITONE</strong><span>Factory sounds &nbsp; / &nbsp; Vol. 01</span>
+    </header>
+    <main>
+      <search>
+        <div>
+          <label for="pack">Package</label
+          ><select id="pack" name="pack"></select>
+        </div>
+        <div>
+          <label for="role">Role</label
+          ><select id="role" name="role"></select>
+        </div>
+        <div>
+          <label for="query">Find in package</label
+          ><input
+            type="search"
+            id="query"
+            name="query"
+            placeholder="Name, timbre or macro"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+          />
+        </div>
+      </search>
+      <div class="grid">
+        <section aria-label="Sound details">
+          <div id="edition"></div>
+          <h1 id="name"></h1>
+          <p id="description"></p>
+          <div id="wave" aria-hidden="true"></div>
+          <div id="transport"><button type="button" id="play">▶ Play</button><span id="meter"></span></div>
+          <audio controls preload="none" hidden></audio>
+          <p id="failure" role="alert"></p>
+          <div id="macros"></div>
+          <code id="snippet"></code>
+          <a id="save">Save preset ↓</a>
+        </section>
+        <div id="collection">
+          <div id="top"><span id="count" role="status"></span><a id="download">Package ZIP ↓</a></div>
+          <div id="results"></div>
+          <button type="button" id="reset" hidden>Clear filters</button>
+        </div>
+      </div>
+      <footer>
+        Original Oxitone presets &nbsp; · &nbsp; 48 kHz stereo &nbsp; · &nbsp; MP3 previews &nbsp; · &nbsp; Loudness
+        measured on WAV
+      </footer>
+    </main>
+    <script id="library" type="application/json">
+      <!-- library -->
+    </script>
+    <script type="module">
+      /* browser */
+    </script>
+  </body>
+</html>

@@ -33,6 +33,17 @@ impl Plugin for BalancePlugin {
     fn create(&self, h: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(Instance::new(h.sample_rate))
     }
+    fn try_create_configured(
+        &self,
+        h: &HostContext,
+        parameters: &std::collections::BTreeMap<String, f64>,
+        state: Option<&serde_json::Value>,
+    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+        crate::effects::reject_state(state)?;
+        let mut instance = Instance::new(h.sample_rate);
+        instance.controls.snap_map(parameters);
+        Ok(Box::new(instance))
+    }
 }
 
 struct Instance {
@@ -82,6 +93,9 @@ impl Instance {
 }
 
 impl PluginInstance for Instance {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
     fn prepare(&mut self, rate: f64, _: u32) {
         self.rate = rate;
         self.controls.set_rate(rate);
@@ -109,8 +123,16 @@ impl PluginInstance for Instance {
                 self.last_hz = v[8];
             }
             self.tick = (self.tick + 1) & 31;
-            let in_l = ctx.inputs[0][n];
-            let in_r = ctx.inputs[1][n];
+            let in_l = if ctx.inputs[0][n].is_finite() {
+                ctx.inputs[0][n]
+            } else {
+                0.0
+            };
+            let in_r = if ctx.inputs[1][n].is_finite() {
+                ctx.inputs[1][n]
+            } else {
+                0.0
+            };
             let (mut l, mut r) = match v[4].round() as u8 {
                 1 => (in_r, in_l),
                 2 => (in_l, in_l),

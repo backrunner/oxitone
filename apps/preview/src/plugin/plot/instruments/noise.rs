@@ -5,7 +5,39 @@ use crate::plugin::plot::dispatch::{Input, Plot, Trace};
 use crate::plugin::plot::response_view::response_db;
 
 pub fn build(p: &Input<'_>) -> Vec<Plot> {
-    vec![spectrum_plot(p), envelope_plot(p)]
+    let motion = if p.v("sweep.enabled") > 0. {
+        sweep_plot(p)
+    } else {
+        envelope_plot(p)
+    };
+    vec![spectrum_plot(p), motion]
+}
+
+fn sweep_plot(p: &Input<'_>) -> Plot {
+    let start = p.v("filter.cutoff");
+    let target = p.v("sweep.toHz");
+    let sweep =
+        oxitone_instruments::noise::Sweep::new(target, p.v("sweep.curve"), p.v("sweep.fade"));
+    let bypass = p.v("filter.type") == 3.;
+    let max = (p.sample_rate * 0.45).min(20_000.);
+    let detail = if bypass {
+        "Filter off".into()
+    } else {
+        format!("{:.0} → {:.0} Hz", start.min(max), target.min(max))
+    };
+    let mut plot = Plot::new("Beat sweep", detail);
+    plot.x = vec![
+        (0., "0".into()),
+        (1., format!("{} beats", p.v("sweep.beats"))),
+    ];
+    plot.y = vec![(0., "100%".into()), (0.5, "50%".into()), (1., "0%".into())];
+    if !bypass {
+        plot.curve("Cutoff (log)", 0, |x| {
+            1. - (sweep.cutoff(start, x).min(max) / 20.).ln() / (max / 20.).ln()
+        });
+    }
+    plot.curve("Gain", 1, |x| 1. - sweep.gain(x));
+    plot
 }
 
 fn db_to_y(db: f64) -> f64 {
@@ -17,19 +49,33 @@ fn spectrum_plot(p: &Input<'_>) -> Plot {
     let color_names = ["White", "Pink", "Brown", "Blue", "Violet", "Crackle"];
     let cutoff = p
         .v("filter.cutoff")
-        .clamp(10.0, (p.sample_rate * 0.49).max(20.0));
-    let mode = (p.v("filter.type").round() as usize).min(2);
+        .clamp(20.0, (p.sample_rate * 0.45).max(20.0));
+    let mode = p.v("filter.type").round() as usize;
     let kind = [
         BiquadKind::Lowpass,
         BiquadKind::Highpass,
         BiquadKind::Bandpass,
-    ][mode];
+    ]
+    .get(mode)
+    .copied();
     let q = resonance_q(p.v("filter.resonance"));
-    let coeffs = design(kind, p.sample_rate.max(8000.0), cutoff, q, 0.0);
+    let rate = p.sample_rate.max(8000.);
+    let coeffs = kind.map(|k| design(k, rate, cutoff, q, 0.));
+    let low_cut = p.v("filter.lowCutHz");
+    let highpass = (low_cut > 0.).then(|| {
+        design(
+            BiquadKind::Highpass,
+            rate,
+            low_cut,
+            std::f64::consts::FRAC_1_SQRT_2,
+            0.,
+        )
+    });
+    let main = kind.map_or_else(|| "Filter off".into(), |_| format!("{cutoff:.0} Hz"));
 
     let mut plot = Plot::new(
         "Noise spectrum & filter",
-        format!("{} · {cutoff:.0} Hz", color_names[color]),
+        format!("{} · {main}", color_names[color]),
     );
     p.frequency_axis(&mut plot);
     plot.y = vec![
@@ -44,7 +90,8 @@ fn spectrum_plot(p: &Input<'_>) -> Plot {
     plot.curve("Filtered output", 0, |x| {
         let hz = p.hz(x);
         let total = oxitone_instruments::noise::color_tilt_db(color, hz)
-            + response_db(coeffs, hz, p.sample_rate.max(8000.0));
+            + coeffs.map_or(0., |c| response_db(c, hz, rate))
+            + highpass.map_or(0., |c| response_db(c, hz, rate));
         db_to_y(total)
     });
     plot

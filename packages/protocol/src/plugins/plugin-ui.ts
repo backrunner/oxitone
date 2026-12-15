@@ -24,7 +24,7 @@ export const pluginUiControlSchema = z.discriminatedUnion("kind", [
       options: z
         .array(z.object({ value: z.number().finite(), label }).strict())
         .min(2)
-        .max(16),
+        .max(32),
     })
     .strict(),
   z

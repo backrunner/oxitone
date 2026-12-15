@@ -32,6 +32,7 @@ pub fn view(
         .overflow_hidden();
     match control {
         Control::Oscillator {
+            position,
             bank,
             warp_mode,
             warp,
@@ -43,6 +44,12 @@ pub fn view(
             crate::plugin::plot::wave_view::oscillator(
                 &values[..7],
                 [get(bank), get(warp_mode), get(warp), get(octave)],
+                position
+                    .split_once('.')
+                    .and_then(|(osc, _)| details.state.as_ref()?.get(osc)),
+                position
+                    .split_once('.')
+                    .and_then(|(osc, _)| details.state.as_ref()?.get("layers")?.get(osc)),
                 theme,
                 stacked,
             )

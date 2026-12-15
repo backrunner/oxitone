@@ -79,8 +79,14 @@ impl FileMeter {
     }
 
     /// `(peak_dbfs, true_peak_dbfs, integrated_lufs)`. Empty/silent renders
-    /// report `-inf` loudness and peaks.
+    /// report `-inf` loudness and peaks. Includes the flushed polyphase FIR
+    /// true-peak tail so end-of-file transients are never missed.
     pub fn finish(&self) -> (f64, f64, f64) {
+        let tp = if self.frames > 0 {
+            self.true_peak.flushed_true_peak()
+        } else {
+            0.0
+        };
         let to_db = |v: f32| {
             if v > 0.0 {
                 20.0 * (v as f64).log10()
@@ -90,7 +96,7 @@ impl FileMeter {
         };
         (
             to_db(self.peak),
-            to_db(self.true_peak.true_peak()),
+            to_db(tp),
             integrated_lufs(&self.hops, self.hop),
         )
     }

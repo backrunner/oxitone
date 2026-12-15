@@ -175,10 +175,10 @@ let result = OxpBuilder::new(plugin_spec)
 
 ### Exporting all built-in plugins as standalone `.oxp` packages
 
-All 52 first-party built-in plugins conform to Plugin ABI and can be compiled individually via `crates/oxp-builtin`, or built and packaged in one command (along with `example.drums` and `fixture.gain`, 54 standalone `.oxp` packages total) using the workspace builder:
+All 52 built-ins conform to Plugin ABI and can be compiled individually via `crates/oxp-builtin`. The workspace builder also packages the standalone Bitwave instrument, the standalone Patina vintage character effect, `example.drums` and `fixture.gain`.
 
 ```sh
-# Build & package all 54 standalone .oxp plugins into target/oxp-plugins/ (incremental cache)
+# Build & package all 56 standalone .oxp plugins into target/oxp-plugins/ (incremental cache)
 pnpm build:oxp --all
 
 # Build a specific subset or choose bundle format
@@ -189,6 +189,56 @@ OXITONE_OXP_PLUGIN_ID=oxitone.wavetable cargo build --release -p oxitone-oxp-bui
 ```
 
 Both `examples/drum-machine` (`pnpm example:drums`) and `examples/after-the-horizon` (`pnpm example:horizon:prepare && pnpm example:horizon && pnpm example:horizon:stems`) execute purely through standalone `.oxp` packages with `loadBuiltins: false`.
+
+### Bitwave chip synthesizer
+
+Bitwave is an OXP-only instrument with 16 presets. From a built checkout, run `pnpm example:bitwave` to package it and render clean, analog and bitcrushed versions of [Star Hop](../examples/bitwave/README.md) at −17 LUFS. The example uses nine instances of the same instrument with built-ins disabled. For just the plugin, run `pnpm build:oxp --plugins oxitone.bitwave`.
+
+On **Color**, turn up `warmth` for soft saturation and adjust `driveDb` and `toneHz`. Raising `crush` blends in a stereo sample-and-hold with a `crushHz` clock and 3–12 `bits` of quantization. With both mixes at zero, the signal bypasses both stages. The 4× synthesis path reports a fixed 36 frames of latency to the host.
+
+```sh
+oxitone oxp install target/oxp-plugins/oxitone.bitwave.oxp --project ./my-song
+oxitone oxp typegen --project ./my-song
+```
+
+The local build requires `plugins.policy` set to `"any"` in a trusted development project. Install records the package hash in an existing `oxitone.json`. With that dependency in place, the CLI and DAW resolve the native library and panel automatically.
+
+```ts
+import { Project, instrumentPlugin } from "oxitone";
+
+const project = new Project();
+const lead = project.addChannel({
+  name: "Bitwave",
+  instrument: instrumentPlugin("oxitone.bitwave", { dutyA: 1, arp: 3, arpRate: 24, clock: 1 }),
+});
+```
+
+### Patina vintage character & texture processor
+
+Patina (`oxitone.patina`) is an OXP-only six-stage stereo coloration and lo-fi multi-effect with 14 factory presets (`warm-tube`, `dusty-vinyl`, `worn-cassette`, `sp-crunch`, `arcade-crush`, `folded-glitch`, `tube-radio`, `late-night-phone`, `boombox-speaker`, `velvet-felt`, `iron-console`, `reel-master`, `broken-deck`, `shortwave-ghost`). Run `pnpm example:patina` to package it and render [Velvet Attic](../examples/patina/README.md) with built-ins disabled, or run `pnpm build:oxp --plugins oxitone.patina` for the standalone `.oxp`.
+
+It combines passive 3rd-order Lagrange wow/flutter and magnetic oxide dropouts, 2× oversampled Tube/Tape/Transistor/Transformer saturation, companded R-2R sampler / hard bitcrush / wavefold decimation with clock jitter, seven acoustic medium contours (`Flat`, `Vinyl`, `Cassette`, `Tube Radio`, `Telephone`, `Small Speaker`, `Dark Felt`) with resonant HP/LP cuts, envelope-followed vinyl/tape/tube/radio surface textures, and Mid/Side stereo width with sub-bass mono centering (`288` frames PDC at `48 kHz`).
+
+```ts
+import { Project, additivePreset, effectPlugin } from "oxitone";
+
+const project = new Project();
+const keys = project.addChannel({
+  name: "Felt Keys",
+  instrument: additivePreset("tineElectricPiano"),
+  effectChain: [
+    effectPlugin("oxitone.patina", {
+      driveMode: 0,
+      driveDb: 8.5,
+      timbreProfile: 1,
+      timbreAmount: 0.75,
+      wow: 0.25,
+      noiseType: 0,
+      noiseLevel: 0.22,
+    }),
+  ],
+});
+```
 
 ## Project-local and global plugin resolution (`oxitone.json`)
 

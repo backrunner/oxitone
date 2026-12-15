@@ -5,12 +5,18 @@
 mod color;
 mod control;
 mod instance;
+mod motion;
 mod params;
+mod prng;
 mod voice;
 
 #[cfg(test)]
 #[path = "../../tests/unit/noise/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../../tests/unit/noise/motion.rs"]
+mod motion_tests;
 
 use std::sync::OnceLock;
 
@@ -21,6 +27,7 @@ use oxitone_graph::descriptor::PluginDescriptor;
 
 pub use color::color_tilt_db;
 pub use instance::NoiseSynthInstance;
+pub use motion::Sweep;
 
 static DESCRIPTOR: OnceLock<PluginDescriptor> = OnceLock::new();
 

@@ -129,7 +129,7 @@ bundle), cross-architecture targets, and Node.js-style project-local + global pl
 [the OXP specification](.agents/docs/27-oxp-plugin-standard.md), and
 [the API guide](docs/api.md#pure-rust-engine-host-and-plugin-sdk).
 
-## Multi-sampled instruments, Serum-style wavetables, and additive synthesis
+## Multi-sampled instruments, hybrid wavetables and additive synthesis
 
 - **81 soundpack presets (`oxitone/soundpacks` / `@oxitone/soundpacks`)**: `CC0-1.0`, `Unlicense`, `CC-BY-3.0` and
   `CC-BY-4.0` multi-sampled pianos (`steinway-grand`, `salamander-grand`, `pop-grand`, `concert-hall-grand`,
@@ -144,15 +144,22 @@ bundle), cross-architecture targets, and Node.js-style project-local + global pl
   powered by the native `oxitone.drumkit@1.0.0` instrument (`studio-jazz-kit`, `lofi-acoustic-kit`,
   `vintage-rock-kit`, `modern-rock-kit`, `brush-indie-kit`, `analog-808-kit`, `synth-electro-kit`,
   `world-percussion-kit`, `modern-edm-kit` via `drumKit()` / `addDrumChannel()`).
-- **12 Serum-style morphing wavetable banks + 16 curated presets**: `wavetable()` plus `wavetablePreset()` /
-  `createWavetableChannelPreset()` (`hypersawAnthem`, `serumPluck`, `neuroGrowlBass`, `reeseSubBass`,
-  `acidSquelch303`, `vocalFormantPad`, `crystalGlassBell`, etc.).
+- **170 wavetable presets** across [nine packages](examples/offline/docs/GENRE-BANK.md). Choose a package with
+  `const house = selectWavetablePresetPackage("nightBus")`, browse `house.list({ role: "sub" })` and
+  load `house.channel("clubWeight")` for the full rack. Eight genre packages have four macros per sound.
+  Try the [club collection](examples/offline/docs/CLUB-BANK.md) for two Dubstep banks, Progressive House,
+  Future House and brighter Future Bass chords.
+  The engine supports three oscillators, 28 morphing banks, custom cycles, two voice filters, primary bypass,
+  wide unison, beat-synced curves and up to 4× oversampling. See the [offline comparison](examples/offline/docs/VITAL-AB.md).
+- [Five performance patches](examples/offline/docs/PERFORMANCE.md) use audio-to-table extraction, granular and
+  spectral layers, two phase warps, independent stereo buses, pressure and slide, macro-linked inserts and an
+  arpeggiator. Exchange patches as Oxitone presets and use your own source PCM.
 - **Native 64-partial Additive Synthesizer (`oxitone.additive@1.0.0`)**: `additive(options?)` and 12 curated
   `additivePreset()` instruments (drawbar & pipe organs, choir formant pads, tubular bells, marimba, electric piano).
 - **Native White & Multi-color Noise Generator (`oxitone.noise@1.0.0`)**: `whiteNoise(options?)` / `noise(options?)`
-  supporting `white`, `pink`, `brown`, `blue`, `violet`, and `crackle` with `density`, stereo `width`, filter/amp
-  ADSR, LFO, and 8 curated `noisePreset()` patches (`edmWhiteRiser`, `whiteImpactFall`, `snareWireSnap`,
-  `airyHatSizzle`, `warmPinkTapeBed`, `vinylDustCrackle`, etc.):
+  support white, pink, brown, blue, violet and crackle. The [14 noise presets](examples/offline/docs/NOISE.md)
+  include slowly drifting atmospheres and beat-synced EDM rises, downlifters and reverse swells.
+  Use `noisePreset("edmWhiteRiser", { sweep: { beats: 8 } })` for a two-bar rise in 4/4.
 
 ```sh
 node packages/cli/dist/index.js soundpacks install felt-piano classical-guitar vibraphone studio-jazz-kit

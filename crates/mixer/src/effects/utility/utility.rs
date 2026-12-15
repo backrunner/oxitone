@@ -53,6 +53,21 @@ impl Plugin for UtilityPlugin {
     fn create(&self, host: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(UtilityInstance::new(host.sample_rate))
     }
+
+    fn try_create_configured(
+        &self,
+        host: &HostContext,
+        parameters: &std::collections::BTreeMap<String, f64>,
+        state: Option<&serde_json::Value>,
+    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+        crate::effects::reject_state(state)?;
+        let mut instance = UtilityInstance::new(host.sample_rate);
+        for (id, &val) in parameters {
+            instance.set_parameter(id, val);
+        }
+        instance.reset();
+        Ok(Box::new(instance))
+    }
 }
 
 struct UtilityInstance {
@@ -101,6 +116,10 @@ impl UtilityInstance {
 }
 
 impl PluginInstance for UtilityInstance {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
+
     fn prepare(&mut self, sample_rate: f64, _max_block_size: u32) {
         self.gain_smooth = OnePoleSmoother::new(sample_rate, 20.0);
         self.width_smooth = OnePoleSmoother::new(sample_rate, 20.0);

@@ -121,7 +121,11 @@ impl Wavetable {
         assert!(n >= 4 && level_count > 0);
         let mut tables: Vec<Vec<f32>> = Vec::new();
         let mut levels: Vec<(usize, usize)> = Vec::with_capacity(level_count);
-        for k in 0..level_count {
+        // Accumulate each harmonic just once. A snapshot after each cutoff
+        // preserves the exact summation order of independently built tables.
+        let mut partial_sum = vec![0f32; n + 1];
+        let mut first = 0;
+        for k in (0..level_count).rev() {
             let harmonics = level_harmonics(n, k);
             let kept = harmonics.min(partials.len());
             if levels
@@ -131,12 +135,11 @@ impl Wavetable {
                 levels.push((tables.len() - 1, harmonics));
                 continue;
             }
-            let mut table = vec![0f32; n + 1];
-            for (index, &(s, c)) in partials.iter().take(kept).enumerate() {
+            for (index, &(s, c)) in partials.iter().enumerate().take(kept).skip(first) {
                 let angle = TAU * (index + 1) as f64 / n as f64;
                 let (step_sin, step_cos) = angle.sin_cos();
                 let (mut sin, mut cos) = (0., 1.);
-                for value in &mut table[..n] {
+                for value in &mut partial_sum[..n] {
                     *value += (s * sin + c * cos) as f32;
                     (sin, cos) = (
                         sin * step_cos + cos * step_sin,
@@ -144,11 +147,13 @@ impl Wavetable {
                     );
                 }
             }
-            table[n] = table[0];
+            first = kept;
+            partial_sum[n] = partial_sum[0];
             levels.push((tables.len(), harmonics));
-            tables.push(table);
+            tables.push(partial_sum.clone());
         }
-        let peak = tables[0].iter().fold(0f32, |p, x| p.max(x.abs())).max(1.);
+        levels.reverse();
+        let peak = partial_sum.iter().fold(0f32, |p, x| p.max(x.abs())).max(1.);
         for table in &mut tables {
             for value in table {
                 *value /= peak;

@@ -64,14 +64,14 @@ impl Ring {
     }
     /// Third-order Lagrange read. It never amplifies any frequency, so it is safe in a loop.
     #[inline]
-    fn read(&self, delay: f32) -> f32 {
+    fn read(&self, delay: f64) -> f32 {
         let whole = delay as usize;
-        let d = delay - whole as f32;
+        let d = delay - whole as f64;
         let (a, b, c, e) = (d + 1.0, d, d - 1.0, d - 2.0);
-        self.tap(whole - 1) * (-b * c * e / 6.0)
-            + self.tap(whole) * (a * c * e / 2.0)
-            + self.tap(whole + 1) * (-a * b * e / 2.0)
-            + self.tap(whole + 2) * (a * b * c / 6.0)
+        (f64::from(self.tap(whole - 1)) * (-b * c * e / 6.0)
+            + f64::from(self.tap(whole)) * (a * c * e / 2.0)
+            + f64::from(self.tap(whole + 1)) * (-a * b * e / 2.0)
+            + f64::from(self.tap(whole + 2)) * (a * b * c / 6.0)) as f32
     }
     fn clear(&mut self) {
         self.data.fill(0.0);
@@ -125,14 +125,14 @@ pub(super) struct Tank {
     rate: f64,
     diffusers: [[Allpass; 4]; 2],
     lines: [Ring; LINES],
-    lengths: [f32; LINES],
+    lengths: [f64; LINES],
     taps: [usize; LINES],
     gains: [f32; LINES],
     damping: [f32; LINES],
     damped: [f32; LINES],
-    drift: [[f32; 2]; LINES],
-    drift_step: [f32; LINES],
-    drift_depth: f32,
+    drift: [[f64; 2]; LINES],
+    drift_step: [f64; LINES],
+    drift_depth: f64,
 }
 
 impl Tank {
@@ -149,7 +149,7 @@ impl Tank {
                 })
             }),
             lines: lengths.map(|length| Ring::new(length + depth.ceil() as usize + 2)),
-            lengths: lengths.map(|length| length as f32),
+            lengths: lengths.map(|length| length as f64),
             taps: std::array::from_fn(|line| {
                 ((lengths[line] as f64 * TAP_AT[line]) as usize).max(1)
             }),
@@ -157,8 +157,8 @@ impl Tank {
             damping: [0.0; LINES],
             damped: [0.0; LINES],
             drift: [[0.0; 2]; LINES],
-            drift_step: DRIFT_HZ.map(|hz| (2.0 * (PI * hz / rate).sin()) as f32),
-            drift_depth: depth as f32,
+            drift_step: DRIFT_HZ.map(|hz| 2.0 * (PI * hz / rate).sin()),
+            drift_depth: depth,
         };
         tank.reset();
         tank
@@ -216,7 +216,7 @@ impl Tank {
         // Start every drift at a different phase so the lines never move together.
         self.drift = std::array::from_fn(|line| {
             let phase = TAU * line as f64 / LINES as f64;
-            [phase.sin() as f32, phase.cos() as f32]
+            [phase.sin(), phase.cos()]
         });
     }
 }

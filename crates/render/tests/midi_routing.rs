@@ -105,6 +105,9 @@ impl PluginInstance for Instance {
     }
 }
 fn setup(fail: bool) -> (RenderGraph, Arc<AtomicBool>, Arc<AtomicUsize>) {
+    setup_target(fail, false)
+}
+fn setup_target(fail: bool, wavetable: bool) -> (RenderGraph, Arc<AtomicBool>, Arc<AtomicUsize>) {
     let mut registry = oxitone_render::builtin_registry().unwrap();
     let mut snapshot = common::base_snapshot();
     let enabled = Arc::new(AtomicBool::new(true));
@@ -133,7 +136,9 @@ fn setup(fail: bool) -> (RenderGraph, Arc<AtomicBool>, Arc<AtomicUsize>) {
             }))
             .unwrap();
         let mut reference = common::wavetable_ref(&[]);
-        reference.plugin_id = plugin_id;
+        if role != 2 || !wavetable {
+            reference.plugin_id = plugin_id;
+        }
         reference.instance_id = Some(format!("ins_{role}"));
         snapshot
             .channels
@@ -151,6 +156,23 @@ fn setup(fail: bool) -> (RenderGraph, Arc<AtomicBool>, Arc<AtomicUsize>) {
     )
     .unwrap();
     (graph, enabled, received)
+}
+
+#[test]
+fn routed_midi_reaches_the_builtin_synth_and_seek_discards_it() {
+    let (mut graph, enabled, _) = setup_target(false, true);
+    graph.transport_mut().begin_render(0);
+    let (mut left, mut right) = ([0.; 128], [0.; 128]);
+    let alloc = allocations::count(|| graph.process_offline_block(&mut left, &mut right).unwrap());
+    assert_eq!(alloc, (0, 0));
+    assert!(left[..127].iter().all(|x| *x == 0.));
+    enabled.store(false, Ordering::Relaxed);
+    graph.process_offline_block(&mut left, &mut right).unwrap();
+    assert!(left.iter().any(|x| x.abs() > 0.01));
+    graph.seek(0);
+    graph.transport_mut().begin_render(0);
+    graph.process_offline_block(&mut left, &mut right).unwrap();
+    assert!(left.iter().all(|x| *x == 0.));
 }
 #[test]
 fn same_segment_delivery_preserves_offset_for_short_segments_and_seek() {

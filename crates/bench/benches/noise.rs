@@ -9,11 +9,30 @@ use std::collections::BTreeMap;
 use std::hint::black_box;
 
 fn benchmark(c: &mut Criterion) {
+    run(c, "instruments/noise_8_voices_filtered", &[]);
+    run(
+        c,
+        "instruments/noise_8_voices_motion",
+        &[
+            ("filter.lowCutHz", 150.),
+            ("sweep.enabled", 1.),
+            ("sweep.toHz", 380.),
+            ("sweep.beats", 1.),
+            ("sweep.curve", -0.4),
+            ("sweep.fade", -0.7),
+            ("drift.cutoff", 12.),
+            ("drift.level", 0.3),
+            ("drift.pan", 0.25),
+        ],
+    );
+}
+
+fn run(c: &mut Criterion, name: &str, extra: &[(&str, f64)]) {
     let host = HostContext {
         sample_rate: 48_000.0,
         max_block_size: 128,
     };
-    let values = BTreeMap::from([
+    let mut values = BTreeMap::from([
         ("color".into(), 1.0),
         ("density".into(), 0.9),
         ("width".into(), 1.0),
@@ -24,6 +43,7 @@ fn benchmark(c: &mut Criterion) {
         ("amp.sustain".into(), 0.9),
         ("lfo.cutoff".into(), 12.0),
     ]);
+    values.extend(extra.iter().map(|&(k, v)| (k.to_owned(), v)));
     let resources = PluginResources::new();
     let mut synth = NoiseSynthPlugin
         .try_create_v3(&CreateContext {
@@ -45,7 +65,7 @@ fn benchmark(c: &mut Criterion) {
         })
         .collect();
     let (mut left, mut right) = ([0.0f32; 128], [0.0f32; 128]);
-    let mut group = c.benchmark_group("instruments/noise_8_voices_filtered");
+    let mut group = c.benchmark_group(name);
     for reset_each_block in [true, false] {
         let mut block = 0usize;
         group.bench_function(

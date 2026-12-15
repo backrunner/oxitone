@@ -163,8 +163,9 @@ pub(crate) fn enum_param(id: &str, label: &str, min: f64, max: f64, default: f64
 pub(crate) fn descriptor(
     plugin_id: &'static str,
     parameters: Vec<ParameterSpec>,
-    capabilities: PluginCapabilities,
+    mut capabilities: PluginCapabilities,
 ) -> PluginDescriptor {
+    capabilities.initial_params_in_create = true;
     PluginDescriptor {
         plugin_id: plugin_id.into(),
         plugin_version: "1.0.0".into(),
@@ -177,6 +178,18 @@ pub(crate) fn descriptor(
         state_schema: None,
         max_polyphony: None,
     }
+}
+
+pub(crate) fn reject_state(
+    state: Option<&serde_json::Value>,
+) -> Result<(), oxitone_core::OxitoneError> {
+    if state.is_some() {
+        return Err(oxitone_core::OxitoneError::new(
+            "PluginConfigInvalid",
+            "plugin does not accept structured configuration",
+        ));
+    }
+    Ok(())
 }
 
 /// Shared non-generic descriptor cache for table-driven built-in effects.
@@ -196,11 +209,19 @@ pub(crate) fn cached_table_descriptor(
     })
 }
 
-/// Copy the stereo input buses onto the output buses for `ctx.frames`.
-/// Effects that process in place call this first, then mutate the outputs.
+/// Copy the stereo input buses onto the output buses for `ctx.frames`,
+/// sanitizing any non-finite samples to `0.0`.
 pub(crate) fn pass_inputs(ctx: &mut oxitone_graph::ProcessContext<'_>) {
     for (input, output) in ctx.inputs.iter().zip(ctx.outputs.iter_mut()) {
-        output[..ctx.frames].copy_from_slice(&input[..ctx.frames]);
+        let src = &input[..ctx.frames];
+        let dst = &mut output[..ctx.frames];
+        if src.iter().all(|x| x.is_finite()) {
+            dst.copy_from_slice(src);
+        } else {
+            for (d, &s) in dst.iter_mut().zip(src) {
+                *d = if s.is_finite() { s } else { 0.0 };
+            }
+        }
     }
 }
 

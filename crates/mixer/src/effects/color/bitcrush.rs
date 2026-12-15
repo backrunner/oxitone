@@ -37,6 +37,20 @@ impl Plugin for BitcrushPlugin {
     fn create(&self, h: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(Instance::new(h.sample_rate))
     }
+
+    fn try_create_configured(
+        &self,
+        h: &HostContext,
+        parameters: &std::collections::BTreeMap<String, f64>,
+        state: Option<&serde_json::Value>,
+    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+        crate::effects::reject_state(state)?;
+        let mut instance = Instance::new(h.sample_rate);
+        instance.controls.snap_map(parameters);
+        instance.last_lp = -1.;
+        instance.update_lp(instance.controls.target[6]);
+        Ok(Box::new(instance))
+    }
 }
 
 #[inline]
@@ -102,6 +116,10 @@ impl Instance {
 }
 
 impl PluginInstance for Instance {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
+
     fn prepare(&mut self, rate: f64, _: u32) {
         self.rate = rate;
         self.controls.set_rate(rate);
@@ -129,7 +147,8 @@ impl PluginInstance for Instance {
                 let drive_db = v[4];
                 let fold = v[5] >= 0.5;
                 for ch in 0..2 {
-                    let mut x = ctx.inputs[ch][n] as f64;
+                    let raw = ctx.inputs[ch][n];
+                    let mut x = if raw.is_finite() { raw as f64 } else { 0.0 };
                     if drive_db > 0. {
                         let g = 10f64.powf(drive_db / 20.);
                         let driven = x * g;
@@ -147,14 +166,16 @@ impl PluginInstance for Instance {
                 }
             }
             self.remaining -= 1.;
-            let use_lp = v[6] < 19999.0;
+            let lp_mix = ((20_000.0 - v[6]) / 500.0).clamp(0.0, 1.0) as f32;
             let gain = crate::effects::db_to_linear(v[3]);
             for ch in 0..2 {
-                let s = if use_lp {
-                    self.lp[ch].next(self.hold[ch])
-                } else {
-                    self.lp[ch].reset();
+                let lp_y = self.lp[ch].next(self.hold[ch]);
+                let s = if lp_mix <= 0.0 {
                     self.hold[ch]
+                } else if lp_mix >= 1.0 {
+                    lp_y
+                } else {
+                    self.hold[ch] + (lp_y - self.hold[ch]) * lp_mix
                 };
                 ctx.outputs[ch][n] = s * gain;
             }

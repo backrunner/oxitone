@@ -1,12 +1,13 @@
-//! Driven TPT state-variable filter with bounded nonlinear integrator memory, at 2x.
+//! Driven ZDF-OTA state-variable filter with charge-conserving integrators, at 2x.
 use crate::effects::{
     controls::{Control as C, Controls},
     oversample::Oversampler2x,
 };
+use oxitone_dsp::ftz::flush_denormal_f64;
 use oxitone_graph::{
     HostContext, Plugin, PluginCapabilities, PluginDescriptor, PluginInstance, ProcessContext,
 };
-use std::sync::OnceLock;
+use std::{collections::BTreeMap, sync::OnceLock};
 
 const TABLE: [C; 5] = [
     C::choice("mode", "Mode (LP/HP/BP/Notch)", 3., 0.),
@@ -29,6 +30,19 @@ impl Plugin for NonlinearFilterPlugin {
     fn create(&self, host: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(Instance::new(host.sample_rate, host.max_block_size))
     }
+    fn try_create_configured(
+        &self,
+        host: &HostContext,
+        parameters: &BTreeMap<String, f64>,
+        state: Option<&serde_json::Value>,
+    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+        crate::effects::reject_state(state)?;
+        let mut instance = Instance::new(host.sample_rate, host.max_block_size);
+        for c in &mut instance.controls {
+            c.snap_map(parameters);
+        }
+        Ok(Box::new(instance))
+    }
 }
 struct Instance {
     rate: f64,
@@ -50,6 +64,9 @@ impl Instance {
     }
 }
 impl PluginInstance for Instance {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
     fn prepare(&mut self, rate: f64, block: u32) {
         let max_block = (block as usize).max(1);
         self.rate = rate;
@@ -98,17 +115,26 @@ impl PluginInstance for Instance {
                                 drive = 10f64.powf(v[3] / 20.);
                                 out_gain = 10f64.powf(v[4] / 20.);
                             }
-                            let input = (*x as f64 * drive).tanh();
-                            let b = (state[0] + g * (input - state[1])) * inv_denom;
+                            let raw = if x.is_finite() { *x as f64 } else { 0.0 };
+                            let input = (raw * drive).tanh();
+                            let rhs = state[0] + g * (input - state[1]);
+                            let a_lin = 1.0 + g * g;
+                            let gk = g * k;
+                            let mut b = rhs * inv_denom;
+                            for _ in 0..2 {
+                                let tb = b.tanh();
+                                let f = a_lin * b + gk * tb - rhs;
+                                let df = a_lin + gk * (1.0 - tb * tb);
+                                b -= f / df;
+                            }
+                            let tb = b.tanh();
                             let l = state[1] + g * b;
-                            let s0 = (2. * b - state[0]).tanh();
-                            let s1 = (2. * l - state[1]).tanh();
-                            state[0] = if s0.abs() < 1e-20 { 0. } else { s0 };
-                            state[1] = if s1.abs() < 1e-20 { 0. } else { s1 };
-                            let h = input - k * b - l;
+                            state[0] = flush_denormal_f64(2.0 * b - state[0]);
+                            state[1] = flush_denormal_f64(2.0 * l - state[1]);
+                            let h = input - k * tb - l;
                             let y = match mode {
                                 1 => h,
-                                2 => b,
+                                2 => k.max(0.25) * tb,
                                 3 => h + l,
                                 _ => l,
                             };

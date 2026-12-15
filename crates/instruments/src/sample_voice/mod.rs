@@ -1,36 +1,7 @@
-//! Preallocated varispeed sample-playback voice shared by Sampler and Slicer
-//! (03-audio-runtime-spec.md §Sample player / §Slicer). Each voice owns two
-//! [`VarispeedReader`]s (one per output channel, driven with identical rate
-//! sequences so they stay in lockstep) and renders from an immutable prepared
-//! sample with zero allocation.
-//!
-//! ## Startup alignment and rate safety
-//!
-//! The sinc reader is causal: its first output frame is centered
-//! `taps/2 - 1` input frames into the pushed stream, and its internal rate
-//! smoother always restarts at 1.0. `start` therefore runs the whole startup
-//! at rate 1.0: feed [`STARTUP_ZEROS`] zero frames, discard the
-//! [`STARTUP_DISCARD`] output frames they produce — the first kept output
-//! frame is centered exactly on stream frame 0, so the plugin reports zero
-//! latency and note-onsets are sample-accurate at any rate.
-//!
-//! The target rate is only applied after startup, via [`SampleVoice::set_rate`].
-//! For `rate > 1` the reader's anti-alias kernel stretches to
-//! `~64 * rate` taps, which requires the read position to stay ahead of
-//! `32 * rate - 1` input frames. A rate increase that would violate this is
-//! applied as a bounded ramp (≤ 1/32 per produced frame, derived from that
-//! invariant); small increases and all decreases apply directly. The ramp is
-//! a sub-10 ms pitch glide in the worst case (rate 16) and zero for
-//! rates ≤ ~2.
-//!
-//! ## Stream coordinates
-//!
-//! A voice plays stream coordinates `[0, stream_len)`; sample frame =
-//! `base + s` forward or `base + stream_len - 1 - s` reversed (reverse is a
-//! playback-time reversed feed, no new asset). Optional forward loop points
-//! are stream coordinates. When the stream ends without a loop the voice
-//! keeps feeding zeros until the reader window has passed the last frame
-//! (`drained`), so the tail is not truncated by the group delay.
+//! Preallocated varispeed sample-playback voice shared by Sampler, Multisampler,
+//! Drumkit, and Slicer (03-audio-runtime-spec.md §Sample player / §Slicer).
+//! `start` primes both lockstep [`VarispeedReader`]s via `prime_zeros` for zero
+//! startup latency; subsequent upward rate steps ramp by `2 / base_taps`.
 
 use oxitone_core::wire::ResampleQuality;
 use oxitone_dsp::envelope::Adsr;
@@ -80,6 +51,12 @@ pub struct SampleVoice {
     readers: [VarispeedReader; 2],
     sample_rate: f64,
     base_taps: u64,
+    declick_total: u32,
+    declick_left: u32,
+    carry_l: f32,
+    carry_r: f32,
+    last_l: f32,
+    last_r: f32,
     feed_buf: Vec<f32>,
     buf_l: Vec<f32>,
     buf_r: Vec<f32>,
@@ -91,19 +68,17 @@ pub struct SampleVoice {
     pub level: f32,
     rate: f64,
     target_rate: f64,
-    rate_initialized: bool,
     ramp: Option<RateRamp>,
     gain: f32,
     pan: f32,
     base: u64,
     preroll: u64,
-    zeros_fed: u64,
-    discard_remaining: u64,
     stream_pos: u64,
     stream_len: u64,
     end_fade_frames: u64,
     loop_region: Option<(u64, u64)>,
     loop_xfade: u64,
+    pre_loop_xfade: bool,
     xfade_left: u64,
     reverse: bool,
     drained: bool,
@@ -112,25 +87,27 @@ pub struct SampleVoice {
 impl SampleVoice {
     /// Preallocate readers and scratch for `max_block` frames at `quality`. Control thread.
     pub fn with_quality(quality: ResampleQuality, sample_rate: f64, max_block: usize) -> Self {
-        let l = VarispeedReader::with_quality(
-            quality,
-            MAX_RATE,
-            max_block,
-            sample_rate,
-            RATE_SMOOTHING_MS,
-        );
-        let r = VarispeedReader::with_quality(
-            quality,
-            MAX_RATE,
-            max_block,
-            sample_rate,
-            RATE_SMOOTHING_MS,
-        );
-        let base_taps = l.base_taps() as u64;
+        let readers = std::array::from_fn(|_| {
+            VarispeedReader::with_quality(
+                quality,
+                MAX_RATE,
+                max_block,
+                sample_rate,
+                RATE_SMOOTHING_MS,
+            )
+        });
+        let base_taps = readers[0].base_taps() as u64;
+        let declick_total = (sample_rate * 0.0015).round().max(8.0) as u32;
         Self {
-            readers: [l, r],
+            readers,
             sample_rate,
             base_taps,
+            declick_total,
+            declick_left: 0,
+            carry_l: 0.0,
+            carry_r: 0.0,
+            last_l: 0.0,
+            last_r: 0.0,
             feed_buf: vec![0.0; max_block.max(1)],
             buf_l: vec![0.0; max_block.max(1)],
             buf_r: vec![0.0; max_block.max(1)],
@@ -141,39 +118,55 @@ impl SampleVoice {
             level: 0.0,
             rate: 1.0,
             target_rate: 1.0,
-            rate_initialized: false,
             ramp: None,
             gain: 0.0,
             pan: 0.0,
             base: 0,
             preroll: 0,
-            zeros_fed: 0,
-            discard_remaining: 0,
             stream_pos: 0,
             stream_len: 0,
             end_fade_frames: 0,
             loop_region: None,
             loop_xfade: 0,
+            pre_loop_xfade: false,
             xfade_left: 0,
             reverse: false,
             drained: true,
         }
     }
 
-    /// (Re)trigger. Runs inside `process` on note-on: `VarispeedReader::reset`
-    /// is a bounded fill of preallocated buffers (no allocation/locks), which
-    /// is required for voice reuse on the audio thread.
+    pub(crate) fn reset_state(&mut self) {
+        self.active = false;
+        self.age = 0;
+        self.level = 0.0;
+        self.declick_left = 0;
+        self.carry_l = 0.0;
+        self.carry_r = 0.0;
+        self.last_l = 0.0;
+        self.last_r = 0.0;
+        self.amp.reset();
+    }
+
+    /// (Re)trigger. Runs inside `process` on note-on: `prime_zeros` primes the
+    /// preallocated ring buffer in O(ring) without discarded convolutions.
     pub fn start(&mut self, start: VoiceStart) {
-        for reader in &mut self.readers {
-            reader.reset();
-        }
         let target = start.rate.clamp(MIN_RATE, MAX_RATE);
         let preroll = ((self.base_taps as f64) * target.max(1.0)).ceil() as u64;
+        for reader in &mut self.readers {
+            reader.prime_zeros(preroll, target);
+        }
+        if self.last_l != 0.0 || self.last_r != 0.0 {
+            self.carry_l = self.last_l;
+            self.carry_r = self.last_r;
+            self.declick_left = self.declick_total;
+            self.amp.reset();
+        } else {
+            self.declick_left = 0;
+            self.carry_l = 0.0;
+            self.carry_r = 0.0;
+        }
         self.preroll = preroll;
-        self.zeros_fed = 0;
-        self.discard_remaining = preroll - (self.base_taps / 2 - 1);
-        self.rate = 1.0;
-        self.rate_initialized = false;
+        self.rate = target;
         self.ramp = None;
         self.target_rate = target;
         self.gain = start.gain;
@@ -181,6 +174,7 @@ impl SampleVoice {
         self.base = start.base;
         self.stream_pos = 0;
         self.stream_len = start.stream_len;
+        let max_fade = ((256.0 * self.sample_rate / 48_000.0).round() as u64).max(64);
         let loop_region = start
             .loop_region
             .filter(|&(s, e)| s < e && e <= start.stream_len);
@@ -188,15 +182,23 @@ impl SampleVoice {
         self.loop_xfade = match loop_region {
             Some((s, e)) if e - s >= 64 => {
                 let want = (self.sample_rate * LOOP_XFADE_SECONDS).round() as u64;
-                want.clamp(16, 256).min((e - s) / 4)
+                want.clamp(16, max_fade).min((e - s) / 4)
             }
             _ => 0,
+        };
+        self.pre_loop_xfade = match loop_region {
+            Some((s, e)) => {
+                self.loop_xfade > 0
+                    && e + self.loop_xfade > start.stream_len
+                    && s >= self.loop_xfade
+            }
+            None => false,
         };
         self.xfade_left = 0;
         self.end_fade_frames =
             if loop_region.is_none() && start.stream_len >= MIN_END_FADE_STREAM_LEN {
                 let want = (self.sample_rate * END_FADE_SECONDS * target.max(0.25)).round() as u64;
-                want.clamp(16, 256).min(start.stream_len / 4)
+                want.clamp(16, max_fade).min(start.stream_len / 4)
             } else {
                 0
             };
@@ -210,15 +212,11 @@ impl SampleVoice {
         self.active = true;
     }
 
-    /// Control-rate rate update (tempo factor / repitch). Before startup
-    /// completes this only records the target; afterwards it applies the
-    /// rate directly or through a bounded ramp (see module docs).
+    /// Control-rate rate update (tempo factor / repitch), applied directly or
+    /// through a bounded ramp when expanding the anti-alias kernel.
     #[cfg_attr(not(feature = "instruments-full"), allow(dead_code))]
     pub fn set_rate(&mut self, rate: f64) {
         self.target_rate = rate.clamp(MIN_RATE, MAX_RATE);
-        if !self.rate_initialized {
-            return;
-        }
         let read_pos = self.readers[0].position();
         let half = (self.base_taps / 2) as f64;
         if self.target_rate > self.rate && half * self.target_rate - 1.0 > read_pos + 1.0 {
@@ -276,6 +274,17 @@ impl SampleVoice {
     /// Frames of stream content not yet traversed (for tail estimates).
     pub fn remaining_input_frames(&self) -> u64 {
         self.stream_len.saturating_sub(self.stream_pos)
+    }
+
+    pub fn has_declick(&self) -> bool {
+        self.declick_left > 0
+    }
+
+    /// Output frames required to drain the sinc window after stream exhaustion.
+    pub fn filter_tail_frames(&self) -> u64 {
+        let sinc =
+            ((self.base_taps as f64 * 0.5) / self.rate.clamp(MIN_RATE, 1.0)).ceil() as u64 + 4;
+        sinc.max(u64::from(self.declick_left))
     }
 }
 

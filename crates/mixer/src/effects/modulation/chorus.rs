@@ -47,6 +47,20 @@ impl Plugin for ChorusPlugin {
     fn create(&self, host: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(ChorusInstance::new(host.sample_rate, host.max_block_size))
     }
+
+    fn try_create_configured(
+        &self,
+        host: &HostContext,
+        parameters: &std::collections::BTreeMap<String, f64>,
+        state: Option<&serde_json::Value>,
+    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+        crate::effects::reject_state(state)?;
+        let mut instance = ChorusInstance::new(host.sample_rate, host.max_block_size);
+        instance.controls.snap_map(parameters);
+        instance.last_tone = [-1.0; 2];
+        instance.update_tone(instance.controls.target[6], instance.controls.target[7]);
+        Ok(Box::new(instance))
+    }
 }
 
 struct ChorusInstance {
@@ -129,6 +143,10 @@ fn read_tap(line: &[f32], pos: usize, delay: f64) -> f32 {
 }
 
 impl PluginInstance for ChorusInstance {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
+
     fn prepare(&mut self, sample_rate: f64, max_block_size: u32) {
         let len = (MAX_DELAY_SECONDS * sample_rate) as usize + max_block_size as usize + 2;
         self.sample_rate = sample_rate;
@@ -165,8 +183,8 @@ impl PluginInstance for ChorusInstance {
             let fb = v[3] as f32;
             let width = v[4] as f32;
             let ensemble = v[5] >= 0.5;
-            let use_hp = v[6] > 20.01;
-            let use_lp = v[7] < 19999.0;
+            let hp_mix = ((v[6] - 20.0) / 2.0).clamp(0.0, 1.0) as f32;
+            let lp_mix = ((20_000.0 - v[7]) / 500.0).clamp(0.0, 1.0) as f32;
 
             let p0 = phase * core::f64::consts::TAU;
             let lfo_l = p0.sin();
@@ -187,19 +205,17 @@ impl PluginInstance for ChorusInstance {
                 wet_r = 0.5 * (wet_r + read_tap(&self.lines[1], pos, d_r2));
             }
 
-            if use_hp {
-                wet_l = self.hp[0].next(wet_l);
-                wet_r = self.hp[1].next(wet_r);
-            } else {
-                self.hp[0].reset();
-                self.hp[1].reset();
+            let hp_l = self.hp[0].next(wet_l);
+            let hp_r = self.hp[1].next(wet_r);
+            if hp_mix > 0.0 {
+                wet_l += (hp_l - wet_l) * hp_mix;
+                wet_r += (hp_r - wet_r) * hp_mix;
             }
-            if use_lp {
-                wet_l = self.lp[0].next(wet_l);
-                wet_r = self.lp[1].next(wet_r);
-            } else {
-                self.lp[0].reset();
-                self.lp[1].reset();
+            let lp_l = self.lp[0].next(wet_l);
+            let lp_r = self.lp[1].next(wet_r);
+            if lp_mix > 0.0 {
+                wet_l += (lp_l - wet_l) * lp_mix;
+                wet_r += (lp_r - wet_r) * lp_mix;
             }
 
             let dry_l = out_l[n];

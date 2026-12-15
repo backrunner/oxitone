@@ -222,7 +222,7 @@ pub(crate) fn apply_bindings(graph: &mut RenderGraph, beat: f64, first: bool) {
                 graph.mixer.set_send_ratio_at(*bus, *send, physical);
             }
             RtTarget::ClipLevel(c) => graph.clips[*c].level.set_target(physical as f32),
-            RtTarget::ClipTone(c) => graph.clips[*c].tone = physical as f32,
+            RtTarget::ClipTone(c) => graph.clips[*c].tone.set_target(physical as f32),
             RtTarget::ClipGain(c) => graph.clips[*c].gain.set_target(physical as f32),
             RtTarget::ClipPan(c) => graph.clips[*c].pan.set_target(physical as f32),
             RtTarget::ClipRate(c) => graph.clips[*c].automation_rate = physical,
@@ -266,7 +266,7 @@ pub(crate) fn apply_rt_target(graph: &mut RenderGraph, target: &RtTarget, physic
             graph.mixer.set_send_ratio_at(*bus, *send, physical);
         }
         RtTarget::ClipLevel(c) => graph.clips[*c].level.set_target(physical as f32),
-        RtTarget::ClipTone(c) => graph.clips[*c].tone = physical as f32,
+        RtTarget::ClipTone(c) => graph.clips[*c].tone.set_target(physical as f32),
         RtTarget::ClipGain(c) => graph.clips[*c].gain.set_target(physical as f32),
         RtTarget::ClipPan(c) => graph.clips[*c].pan.set_target(physical as f32),
         RtTarget::ClipRate(c) => graph.clips[*c].automation_rate = physical,

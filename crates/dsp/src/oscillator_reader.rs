@@ -91,8 +91,41 @@ impl WavetableReader {
         if (mode == 0 || amount == 0.) && phase_mod == 0. {
             return self.next_blend_with_inc(table, target, position, phase_inc);
         }
-        let phase = self.phase;
-        let u = advance_phase(phase, phase_mod);
+        self.next_chain(
+            table,
+            target,
+            position,
+            phase_inc,
+            [(mode, amount), (0, 0.)],
+            phase_mod,
+        )
+    }
+
+    /// Compose two phase maps. Fractional sync crossfades adjacent integer
+    /// ratios independently at either stage, advancing the reader only once.
+    #[inline]
+    pub fn next_chain(
+        &mut self,
+        table: &Wavetable,
+        target: &Wavetable,
+        position: f32,
+        phase_inc: f64,
+        stages: [(usize, f32); 2],
+        phase_mod: f64,
+    ) -> f32 {
+        let u = advance_phase(self.phase, phase_mod);
+        let read = |p| self.read_blend_at(table, target, position, p);
+        let second = |p| Self::warp(p, stages[1], read);
+        let out = Self::warp(u, stages[0], second);
+        self.phase = advance_phase(self.phase, phase_inc);
+        out
+    }
+
+    #[inline(always)]
+    fn warp(u: f64, (mode, amount): (usize, f32), read: impl Fn(f64) -> f32) -> f32 {
+        if mode == 0 || amount == 0. {
+            return read(u);
+        }
         let a = amount.clamp(0., 1.) as f64;
         let warped = match mode {
             1 => advance_phase(u, a * (TAU * u).sin() * 0.15),
@@ -109,16 +142,14 @@ impl WavetableReader {
             3 => (u * (1. + (a * 7.).floor())).rem_euclid(1.),
             _ => u,
         };
-        let first = self.read_blend_at(table, target, position, warped);
-        let out = if mode == 3 {
+        let first = read(warped);
+        if mode == 3 {
             let p2 = (u * (2. + (a * 7.).floor())).rem_euclid(1.);
-            let next = self.read_blend_at(table, target, position, p2);
+            let next = read(p2);
             first + (next - first) * (a * 7.).fract() as f32
         } else {
             first
-        };
-        self.phase = advance_phase(phase, phase_inc);
-        out
+        }
     }
 
     pub fn new() -> Self {

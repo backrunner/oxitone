@@ -114,6 +114,7 @@ impl OnePoleSmoother {
 /// Linear ramp smoother with a fixed sample count per segment.
 pub struct LinearSmoother {
     value: f32,
+    target: f32,
     step: f32,
     remaining: u32,
 }
@@ -122,6 +123,7 @@ impl LinearSmoother {
     pub fn new(initial: f32) -> Self {
         Self {
             value: initial,
+            target: initial,
             step: 0.0,
             remaining: 0,
         }
@@ -129,7 +131,8 @@ impl LinearSmoother {
 
     /// Block-boundary update: ramp to `target` over `ramp_samples` samples.
     pub fn set_target(&mut self, target: f32, ramp_samples: u32) {
-        if ramp_samples == 0 {
+        self.target = target;
+        if ramp_samples == 0 || self.value == target {
             self.value = target;
             self.step = 0.0;
             self.remaining = 0;
@@ -149,12 +152,15 @@ impl LinearSmoother {
         self.remaining == 0
     }
 
-    /// RT-safe.
+    /// RT-safe. Lands bit-exactly on `target` on the final ramp sample.
     #[inline]
     pub fn next_sample(&mut self) -> f32 {
-        if self.remaining > 0 {
+        if self.remaining > 1 {
             self.value += self.step;
             self.remaining -= 1;
+        } else if self.remaining == 1 {
+            self.value = self.target;
+            self.remaining = 0;
         }
         self.value
     }

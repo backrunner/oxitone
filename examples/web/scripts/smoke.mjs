@@ -1,8 +1,40 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { launchSilentBrowser, silentPage } from "./silent-browser.mjs";
+const root = fileURLToPath(new URL("../../../", import.meta.url));
 const output = new URL("../../../target/examples/wasm/", import.meta.url);
 await mkdir(output, { recursive: true });
+let server;
+async function resolveTargetUrl() {
+  if (process.env.OXITONE_WEB_URL) return process.env.OXITONE_WEB_URL;
+  if (process.env.OXITONE_WEB_PORT) return `http://127.0.0.1:${process.env.OXITONE_WEB_PORT}`;
+  server = spawn(process.execPath, [fileURLToPath(new URL("./dev.mjs", import.meta.url))], {
+    cwd: root,
+    env: { ...process.env, OXITONE_WEB_PORT: "0" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  return new Promise((resolve, reject) => {
+    let log = "";
+    const timeout = setTimeout(() => reject(new Error("web server timed out: " + log)), 30000);
+    server.stdout.on("data", (chunk) => {
+      log += chunk;
+      const match = log.match(/http:\/\/127\.0\.0\.1:\d+/);
+      if (match) {
+        clearTimeout(timeout);
+        resolve(match[0]);
+      }
+    });
+    server.stderr.on("data", (chunk) => {
+      log += chunk;
+    });
+    server.on("exit", (code) => {
+      clearTimeout(timeout);
+      reject(new Error("web server exited " + code + ": " + log));
+    });
+  });
+}
 const browser = await launchSilentBrowser();
 const page = await silentPage(browser, { viewport: { width: 1280, height: 900 }, colorScheme: "dark" });
 const errors = [];
@@ -32,7 +64,7 @@ async function measure() {
   });
 }
 try {
-  const url = process.env.OXITONE_WEB_URL ?? `http://127.0.0.1:${process.env.OXITONE_WEB_PORT ?? 4173}`;
+  const url = await resolveTargetUrl();
   console.log("[smoke] Web Audio at", url, "· no-device sink required; invalid-update rejection is intentional.");
   await page.goto(url);
   assert(await page.evaluate(() => crossOriginIsolated));
@@ -104,4 +136,5 @@ try {
   console.log(JSON.stringify(report, null, 2));
 } finally {
   await browser.close();
+  server?.kill("SIGTERM");
 }

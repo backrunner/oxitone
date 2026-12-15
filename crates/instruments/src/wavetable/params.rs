@@ -1,6 +1,7 @@
 //! WavetableSynth parameter table (02-domain-spec.md §内置 WavetableSynth).
 //! Indices match the descriptor order; instances keep a dense value table.
 
+use super::modulation::{self, matrix};
 use oxitone_core::wire::ParameterSpec;
 use oxitone_graph::descriptor::PluginDescriptor;
 
@@ -60,6 +61,7 @@ pub const WAVETABLE_COUNT: usize = 6;
 pub const FILTER_LOWPASS: usize = 0;
 pub const FILTER_HIGHPASS: usize = 1;
 pub const FILTER_BANDPASS: usize = 2;
+pub const FILTER_OFF: usize = 3;
 
 pub const MODE_POLY: usize = 0;
 pub const MODE_MONO: usize = 1;
@@ -96,7 +98,7 @@ pub fn parameters() -> Vec<ParameterSpec> {
         stepped_continuous("oscB.detune", "Osc B Detune (cents)", 0.0, 100.0, 8.0),
         stepped_continuous("oscB.spread", "Osc B Spread", 0.0, 1.0, 0.6),
         smoothed("osc.mix", "Osc Mix", 0.0, 1.0, 0.0),
-        enum_spec("filter.type", "Filter Type", 0.0, 2.0, 0.0),
+        enum_spec("filter.type", "Filter Type", 0.0, 3.0, 0.0),
         spec(
             "filter.cutoff",
             "Filter Cutoff",
@@ -140,10 +142,59 @@ pub fn parameters() -> Vec<ParameterSpec> {
         smoothed("level", "Level", 0.0, 2.0, 1.0),
         bipolar("pan", "Pan", 0.0),
     ];
-    parameters.extend(super::motion::parameters());
-    parameters.extend(super::advanced::parameters());
-    assert_eq!(parameters.len(), super::advanced::COUNT);
+    parameters.extend(modulation::parameters());
+    parameters.extend(matrix::parameters());
+    append_layers(&mut parameters);
+    assert_eq!(parameters.len(), matrix::COUNT);
     parameters
+}
+
+fn append_layers(parameters: &mut Vec<ParameterSpec>) {
+    use matrix as a;
+    // Mirror the parameter ranges of A, keeping all existing indices stable.
+    assert_eq!(parameters.len(), a::OSC_C);
+    for index in [
+        OSC_A_WAVETABLE,
+        OSC_A_PITCH,
+        OSC_A_UNISON,
+        OSC_A_DETUNE,
+        OSC_A_SPREAD,
+        OSC_A_MORPH_TO,
+        OSC_A_POSITION,
+        OSC_A_PHASE,
+        OSC_A_PHASE_SPREAD,
+        a::BANK_A,
+        a::WARP_MODE_A,
+        a::WARP_A,
+        a::OCTAVE_A,
+        a::LEVEL_A,
+    ] {
+        let mut spec = parameters[index].clone();
+        spec.id = spec.id.replace("oscA.", "oscC.");
+        spec.label = spec.label.replace("Osc A", "Osc C");
+        if index == a::LEVEL_A {
+            spec.default = 0.;
+        }
+        parameters.push(spec);
+    }
+    parameters.extend([
+        enum_spec("filter2.routing", "Filter routing", 0., 3., 0.),
+        enum_spec("filter2.type", "Filter 2 Type", 0., 2., 0.),
+        spec(
+            "filter2.cutoff",
+            "Filter 2 Cutoff",
+            ParameterUnit::Hz,
+            20.,
+            20_000.,
+            1800.,
+            ParameterSmoothing::None,
+            ParameterMapping::Log,
+        ),
+        stepped_continuous("filter2.resonance", "Filter 2 Resonance", 0., 1., 0.),
+        stepped_continuous("filter2.mix", "Filter 2 Mix", 0., 1., 0.5),
+    ]);
+    parameters.extend(modulation::curves::parameters("lfo3"));
+    parameters.extend(modulation::curves::parameters("lfo4"));
 }
 
 pub fn descriptor() -> PluginDescriptor {
@@ -157,11 +208,15 @@ pub fn descriptor() -> PluginDescriptor {
         capabilities: oxitone_graph::PluginCapabilities {
             sidechain_input: false,
             reports_tail: true,
+            supports_state: true,
+            transport_aware: true,
             initial_params_in_create: true,
             ..Default::default()
         },
         resources: Vec::new(),
-        state_schema: None,
+        state_schema: Some(oxitone_graph::descriptor::StateSchemaId::new(
+            "oxitone.wavetable.frames@1",
+        )),
         max_polyphony: Some(64),
     }
 }

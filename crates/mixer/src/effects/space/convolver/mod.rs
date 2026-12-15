@@ -35,6 +35,44 @@ pub trait ImpulseProvider {
 }
 
 #[cfg(feature = "effects-full")]
+pub(super) fn synthetic_room(rate: f64) -> Impulse {
+    let length = (rate * 0.35) as usize;
+    let room_lp = 1.0 - (1.0 - 0.35_f64).powf(48_000.0 / rate);
+    let channels = std::array::from_fn(|ch| {
+        let mut seed = 0x739abc2fu32.wrapping_add(ch as u32 * 89131);
+        let mut low = 0.;
+        (0..length)
+            .map(|i| {
+                seed ^= seed << 13;
+                seed ^= seed >> 17;
+                seed ^= seed << 5;
+                let noise = seed as f64 / u32::MAX as f64 * 2. - 1.;
+                low += room_lp * (noise - low);
+                let time = i as f64 / rate;
+                let diffuse = low
+                    * (-24. * time).exp()
+                    * (time / 0.02).min(1.)
+                    * 0.018
+                    * (48000. / rate).sqrt();
+                let early = if [0.007, 0.013, 0.023, 0.037]
+                    .iter()
+                    .any(|t| i == ((t + ch as f64 * 0.0007) * rate) as usize)
+                {
+                    0.2 * (-24. * time).exp()
+                } else {
+                    0.
+                };
+                (diffuse + early) as f32
+            })
+            .collect()
+    });
+    Impulse {
+        channels,
+        sample_rate: rate,
+    }
+}
+
+#[cfg(feature = "effects-full")]
 mod dsp;
 
 #[cfg(feature = "effects-full")]

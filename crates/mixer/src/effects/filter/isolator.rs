@@ -43,6 +43,22 @@ impl Plugin for IsolatorPlugin {
     fn create(&self, h: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(Instance::new(h.sample_rate))
     }
+
+    fn try_create_configured(
+        &self,
+        h: &HostContext,
+        parameters: &std::collections::BTreeMap<String, f64>,
+        state: Option<&serde_json::Value>,
+    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+        crate::effects::reject_state(state)?;
+        let mut instance = Instance::new(h.sample_rate);
+        instance.controls.snap_map(parameters);
+        instance.last_hz = [-1.; 4];
+        let t = instance.controls.target;
+        instance.update_filters(t[0], t[1], t[8], t[9]);
+        instance.reset();
+        Ok(Box::new(instance))
+    }
 }
 
 struct Instance {
@@ -137,6 +153,10 @@ impl Instance {
 }
 
 impl PluginInstance for Instance {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
+
     fn prepare(&mut self, rate: f64, _: u32) {
         self.rate = rate;
         self.controls.set_rate(rate);
@@ -171,25 +191,30 @@ impl PluginInstance for Instance {
                 db_to_linear(v[3]) * self.kill_mul[1],
                 db_to_linear(v[4]) * self.kill_mul[2],
             ];
-            let use_hp = v[8] > 20.01;
-            let use_lp = v[9] < 19999.0;
+            let hp_mix = ((v[8] - 20.0) / 2.0).clamp(0.0, 1.0) as f32;
+            let lp_mix = ((20_000.0 - v[9]) / 500.0).clamp(0.0, 1.0) as f32;
             let out_gain = db_to_linear(v[10]);
 
             for ch in 0..2 {
-                let mut x = ctx.inputs[ch][n];
-                if use_hp {
-                    x = self.hp[ch][0].next(x);
-                    x = self.hp[ch][1].next(x);
-                } else {
-                    self.hp[ch][0].reset();
-                    self.hp[ch][1].reset();
+                let raw = ctx.inputs[ch][n];
+                let mut x = if raw.is_finite() { raw } else { 0.0 };
+                let hp0 = self.hp[ch][0].next(x);
+                let hp_y = self.hp[ch][1].next(hp0);
+                if hp_mix > 0.0 {
+                    x = if hp_mix >= 1.0 {
+                        hp_y
+                    } else {
+                        x + (hp_y - x) * hp_mix
+                    };
                 }
-                if use_lp {
-                    x = self.lp[ch][0].next(x);
-                    x = self.lp[ch][1].next(x);
-                } else {
-                    self.lp[ch][0].reset();
-                    self.lp[ch][1].reset();
+                let lp0 = self.lp[ch][0].next(x);
+                let lp_y = self.lp[ch][1].next(lp0);
+                if lp_mix > 0.0 {
+                    x = if lp_mix >= 1.0 {
+                        lp_y
+                    } else {
+                        x + (lp_y - x) * lp_mix
+                    };
                 }
                 let [lo, mid, hi] = self.split[ch].next(x);
                 ctx.outputs[ch][n] = (lo * gains[0] + mid * gains[1] + hi * gains[2]) * out_gain;

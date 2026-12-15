@@ -5,7 +5,7 @@ pub mod fractional;
 pub(crate) mod gain_ramp;
 pub(crate) mod glide;
 pub mod lfo_duck;
-pub mod oversample;
+pub use oxitone_dsp::oversample;
 pub(crate) mod peak_window;
 pub(crate) mod wet_shape;
 pub(crate) mod wet_tone;

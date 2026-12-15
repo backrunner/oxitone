@@ -72,8 +72,8 @@ pub fn validate(layout: &Layout, descriptor: &PluginDescriptor) -> Result<(), St
                     }
                     Control::Choice { options, .. } => {
                         let spec = specs[0];
-                        if spec.unit != ParameterUnit::Enum || !(2..=16).contains(&options.len()) {
-                            return invalid("Choice requires an enum and 2–16 options");
+                        if spec.unit != ParameterUnit::Enum || !(2..=32).contains(&options.len()) {
+                            return invalid("Choice requires an enum and 2–32 options");
                         }
                         for (i, option) in options.iter().enumerate() {
                             if !text(&option.label, 64)
@@ -160,7 +160,7 @@ pub fn validate(layout: &Layout, descriptor: &PluginDescriptor) -> Result<(), St
                     Control::FilterResponse { .. } => {
                         if specs[0].unit != ParameterUnit::Enum
                             || specs[0].min < 0.
-                            || specs[0].max > 2.
+                            || specs[0].max > 3.
                             || specs[1].unit != ParameterUnit::Hz
                             || specs[1].min <= 0.
                             || specs[2].unit != ParameterUnit::Normalized
@@ -168,7 +168,7 @@ pub fn validate(layout: &Layout, descriptor: &PluginDescriptor) -> Result<(), St
                             || specs[2].max > 1.
                         {
                             return invalid(
-                                "Filter response requires LP/HP/BP, Hz and normalized resonance",
+                                "Filter response requires LP/HP/BP or bypass, Hz and normalized resonance",
                             );
                         }
                     }

@@ -24,6 +24,21 @@ impl Plugin for DelayPlugin {
     fn create(&self, host: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(DelayInstance::new(host.sample_rate, host.max_block_size))
     }
+
+    fn try_create_configured(
+        &self,
+        host: &HostContext,
+        parameters: &std::collections::BTreeMap<String, f64>,
+        state: Option<&serde_json::Value>,
+    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+        crate::effects::reject_state(state)?;
+        let mut instance = DelayInstance::new(host.sample_rate, host.max_block_size);
+        instance.base.snap_map(parameters);
+        instance.extra.snap_map(parameters);
+        instance.time.set(instance.base.target[1]);
+        instance.time.reset();
+        Ok(Box::new(instance))
+    }
 }
 
 struct DelayChannel {
@@ -89,6 +104,10 @@ impl DelayInstance {
 }
 
 impl PluginInstance for DelayInstance {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
+
     fn prepare(&mut self, sample_rate: f64, max_block_size: u32) {
         let len = (MAX_DELAY_SECONDS * sample_rate) as usize + max_block_size as usize + 4;
         self.sample_rate = sample_rate;

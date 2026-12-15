@@ -12,6 +12,8 @@ use oxitone_dsp::gain_pan::{stereo_balance_gains, OnePoleSmoother};
 use oxitone_graph::abi::{NoteEvent, PluginInstance, ProcessContext, TransportInfo};
 use oxitone_graph::execution::{Execution, ProcessPosition};
 use oxitone_mixer::DelayLine;
+#[path = "insert_links.rs"]
+pub(crate) mod links;
 
 pub use crate::insert::{BeatParam, InsertNode};
 
@@ -30,12 +32,15 @@ pub struct ChannelNode {
     pub instrument_initial: Vec<(usize, f64)>,
     pub transport: Option<TransportInfo>,
     pub inserts: Vec<InsertNode>,
+    pub(crate) links: Vec<links::Binding>,
     pub level: OnePoleSmoother,
     pub pan: OnePoleSmoother,
     pub mute: bool,
     pub solo: bool,
     /// Effective swing for dispatch (static or automated control value).
     pub swing: f64,
+    /// Optional intra-channel clip alignment delay when `instrument.latency_frames() > 0`.
+    pub clip_delay: Option<(DelayLine, Vec<f32>, Vec<f32>)>,
     /// PDC compensation: delays this channel so every channel path has the
     /// same total latency (uniform alignment to the longest channel chain).
     pub comp: DelayLine,
@@ -82,6 +87,9 @@ impl ChannelNode {
         position: &ProcessPosition,
     ) -> Result<(), OxitoneError> {
         self.instrument_staged.with_events(|events| {
+            for binding in &mut self.links {
+                binding.stage(&mut self.inserts, events);
+            }
             let mut outputs: [&mut [f32]; 2] =
                 [&mut self.dry_l[..frames], &mut self.dry_r[..frames]];
             let mut ctx = ProcessContext {
@@ -152,7 +160,19 @@ impl ChannelNode {
                 };
                 E::process(insert.instance.as_mut(), &mut ctx, position)
             })?;
+            let target_bypass = if insert.bypass { 0.0 } else { 1.0 };
+            if insert.first_audio {
+                insert.bypass_gain.set_target(target_bypass, 0);
+                insert.bypass_target = target_bypass;
+                insert.first_audio = false;
+            } else if (target_bypass - insert.bypass_target).abs() > 0.5 {
+                insert
+                    .bypass_gain
+                    .set_target(target_bypass, insert.bypass_ramp_samples);
+                insert.bypass_target = target_bypass;
+            }
             if !insert.bypass
+                && insert.bypass_gain.is_settled()
                 && insert.mix.is_settled()
                 && insert.mix.value() >= 1.0
                 && insert.dry_delay.delay_frames() == 0
@@ -171,12 +191,8 @@ impl ChannelNode {
                 &mut insert.delayed_r[..frames],
             );
             // Preserve the plugin latency in both dry and bypass paths.
-            if insert.mix.is_settled() {
-                let mix = if insert.bypass {
-                    0.0
-                } else {
-                    insert.mix.value()
-                };
+            if insert.mix.is_settled() && insert.bypass_gain.is_settled() {
+                let mix = insert.mix.value() * insert.bypass_gain.value();
                 if mix <= 0.0 {
                     self.dry_l[..frames].copy_from_slice(&insert.delayed_l[..frames]);
                     self.dry_r[..frames].copy_from_slice(&insert.delayed_r[..frames]);
@@ -192,8 +208,7 @@ impl ChannelNode {
                 }
             } else {
                 for n in 0..frames {
-                    let smoothed = insert.mix.next_sample();
-                    let mix = if insert.bypass { 0.0 } else { smoothed };
+                    let mix = insert.mix.next_sample() * insert.bypass_gain.next_sample();
                     if mix <= 0.0 {
                         self.dry_l[n] = insert.delayed_l[n];
                         self.dry_r[n] = insert.delayed_r[n];
@@ -205,7 +220,7 @@ impl ChannelNode {
             }
         }
 
-        // Fader: smoothed level, smoothed unity-center stereo balance, mute/solo gate.
+        // Fader: smoothed level, smoothed unity-center stereo balance, sample-accurate mute/solo gate.
         if self.level.is_settled() && self.pan.is_settled() {
             let (gl, gr) = stereo_balance_gains(self.pan.value());
             let gain = if audible { self.level.value() } else { 0.0 };

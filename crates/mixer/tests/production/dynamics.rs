@@ -60,6 +60,31 @@ fn mastering_limiter_holds_lookahead_peaks_and_bounds_reconstructed_output() {
             .all(|(a, b)| (*a * 0.3 - *b).abs() < 2e-6));
         assert!(rms(&out[0][4000..8000]) > 0.1);
     }
+
+    // Zero-dB protection ceiling must hold ITU-R BS.1770 4x true peak strictly <= 0.0 dBTP
+    // even under dense broadband drum + sub transients with 2-stage half-band Gibbs ripple.
+    let mut broadband = vec![0.0f32; 24000];
+    let mut rng = 0x9E37_79B9u32;
+    for (i, s) in broadband.iter_mut().enumerate() {
+        rng ^= rng << 13;
+        rng ^= rng >> 17;
+        rng ^= rng << 5;
+        let noise = (rng as f32 / u32::MAX as f32) * 2.0 - 1.0;
+        let sub = (i as f64 * 55.0 * core::f64::consts::TAU / RATE).sin() as f32;
+        let env = if i % 2400 < 400 { 2.4 } else { 0.8 };
+        *s = (sub * 1.4 + noise * 1.6) * env;
+    }
+    let mut zero_ceil = configured("oxitone.limiter", &[("ceilingDb", 0.), ("releaseMs", 30.)]);
+    let out = render(zero_ceil.as_mut(), &broadband, &broadband, 128);
+    let mut meter = oxitone_mixer::TruePeakMeter::new(256);
+    for (left, right) in out[0].chunks(256).zip(out[1].chunks(256)) {
+        meter.add_block(left, right);
+    }
+    assert!(
+        meter.flushed_true_peak() <= 1.0,
+        "0 dB ceiling exceeded 0 dBTP: {}",
+        meter.flushed_true_peak()
+    );
 }
 
 #[test]

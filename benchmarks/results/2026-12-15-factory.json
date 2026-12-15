@@ -1,0 +1,293 @@
+{
+  "date": "2026-12-15",
+  "machine": {
+    "cpu": "Apple M5 Max",
+    "os": "macOS 27.2.1",
+    "arch": "aarch64",
+    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)"
+  },
+  "sampleRate": 48000,
+  "blockSize": 128,
+  "device": null,
+  "bank": "examples/offline/src/instruments/genre-bank.ts, default and essentials. One bar per patch, 1.6 s tail, role-specific MIDI, full insert chain and channel fader. Each preset saved, reloaded and applied to a fresh project.",
+  "nativeWasm": "Full stereo float WAV per patch and unchanged allocation counters and memory size over 512 process blocks per patch. Refuse peaks above -4 dBTP, integrated outside -25 to -19 LUFS, peak sample difference >=1e-5, |DC| >=0.005 or mono loss at or below -4 dB.",
+  "count": 106,
+  "packages": {
+    "paperRoom": 18,
+    "tidalGrid": 18,
+    "ironArc": 18,
+    "nightBus": 18,
+    "openSky": 18,
+    "essentials": 16
+  },
+  "roles": {
+    "key": 15,
+    "synth": 16,
+    "pluck": 13,
+    "bass": 21,
+    "lead": 16,
+    "chord": 14,
+    "sub": 11
+  },
+  "integratedLufs": [
+    -23.29552064964752,
+    -21.101867482265078
+  ],
+  "truePeakDbfs": [
+    -17.302146149446752,
+    -5.284383033777036
+  ],
+  "maxSampleDifference": 1.4901161193847656e-7,
+  "monoLossDb": [
+    -2.6181804582364427,
+    0
+  ],
+  "dc": [
+    -0.00046441421874774406,
+    0.0010980317427773708
+  ],
+  "totalFrames": 18149818,
+  "subChannelsIdentical": true,
+  "revision": "Initial Rivet Stab mono loss was -5.18 dB. The final centered three-voice stack measured -0.84 dB with the same MIDI and gates.",
+  "comparison": {
+    "source": "https://github.com/mtytel/vital/tree/636ca0ef517a4db087a6a08a6a8a5e704e21f836",
+    "host": "Oxitone VST3 offline on arm64, no vendor presets or state. See examples/offline/docs/VITAL-AB.md for MIDI, matching and limitations.",
+    "plugin": {
+      "classId": "abcdef019182faeb4f70656e5669616c",
+      "name": "Vial",
+      "category": "Audio Module Class",
+      "version": "1.0.6"
+    },
+    "sha256": "9b94c0851f35965665686a2e5edac5ba55c02701e6e1a522b1881cd351ade87e",
+    "tests": {
+      "saw": {
+        "reference": {
+          "rawLufs": -24.215833177272376,
+          "gainDb": 2.2158331772723763,
+          "oversampledPeakDb": -16.679451630617738,
+          "notes": {
+            "55": {
+              "centroidHz": 223.66166688762468,
+              "relative16to20kDb": -33.495168240423396
+            },
+            "220": {
+              "centroidHz": 705.1882346339595,
+              "relative16to20kDb": -27.731214720267346
+            },
+            "440": {
+              "centroidHz": 1230.0387987579686,
+              "relative16to20kDb": -24.766673798072052
+            },
+            "1760": {
+              "centroidHz": 3541.9522758297453,
+              "relative16to20kDb": -19.342422183970168
+            }
+          },
+          "matchedLufs": -22.00000000219366
+        },
+        "oxitone": {
+          "rawLufs": -22.356675200053107,
+          "gainDb": 0.3566752000531075,
+          "oversampledPeakDb": -18.42581403719953,
+          "notes": {
+            "55": {
+              "centroidHz": 219.54797647368213,
+              "relative16to20kDb": -34.08268684815086
+            },
+            "220": {
+              "centroidHz": 703.0401167394386,
+              "relative16to20kDb": -27.774303432896236
+            },
+            "440": {
+              "centroidHz": 1227.3863787204054,
+              "relative16to20kDb": -24.777403475413617
+            },
+            "1760": {
+              "centroidHz": 3534.7468824264342,
+              "relative16to20kDb": -19.34242388830515
+            }
+          },
+          "matchedLufs": -22.000000103305084
+        },
+        "before": {
+          "rawLufs": -22.402564842451447,
+          "gainDb": 0.4025648424514472,
+          "oversampledPeakDb": -18.329902061939492,
+          "notes": {
+            "55": {
+              "centroidHz": 212.59479632436754,
+              "relative16to20kDb": -35.99130502783937
+            },
+            "220": {
+              "centroidHz": 673.8368893880017,
+              "relative16to20kDb": -29.658676546216096
+            },
+            "440": {
+              "centroidHz": 1170.2216551942925,
+              "relative16to20kDb": -26.702242464034395
+            },
+            "1760": {
+              "centroidHz": 3329.3403858370807,
+              "relative16to20kDb": -21.438367025592655
+            }
+          }
+        }
+      },
+      "stack": {
+        "reference": {
+          "rawLufs": -18.314842249264377,
+          "gainDb": -3.6851577507356232,
+          "oversampledPeakDb": -12.091263608212516,
+          "sideToMidDb": -1.8152419056228433,
+          "matchedLufs": -21.999999996337976
+        },
+        "oxitone": {
+          "rawLufs": -16.520745170724933,
+          "gainDb": -5.479254829275067,
+          "oversampledPeakDb": -12.03162963630858,
+          "sideToMidDb": -1.1719373546658023,
+          "matchedLufs": -21.99999999936902
+        },
+        "before": {
+          "rawLufs": -16.697533381253248,
+          "gainDb": -5.302466618746752,
+          "oversampledPeakDb": -11.473154792036324,
+          "sideToMidDb": -5.024942848716871
+        }
+      },
+      "pluck": {
+        "reference": {
+          "rawLufs": -32.91453540791633,
+          "gainDb": 10.914535407916333,
+          "oversampledPeakDb": -8.225903315546079,
+          "decayRms": [
+            1,
+            1.1483165112061908,
+            0.9859633281228344,
+            0.8471249051316254,
+            0.730038687320016,
+            0.6096797982432576,
+            0.4972035857579109,
+            0.4056478797941173,
+            0.32110683314623356,
+            0.2453511019052329,
+            0.17828596356822207,
+            0.12226242097563102,
+            0.07796704106731805,
+            0.044476337022381074,
+            0.019465753195639944,
+            0.0050013615900888625
+          ],
+          "matchedLufs": -22.000000018237724,
+          "decayRmse": 0
+        },
+        "oxitone": {
+          "rawLufs": -31.274715879006393,
+          "gainDb": 9.274715879006393,
+          "oversampledPeakDb": -9.936771783211828,
+          "decayRms": [
+            1,
+            1.1278988671921761,
+            0.9711748009142694,
+            0.8476779318093012,
+            0.7202992277376348,
+            0.6099745940978918,
+            0.5237257348048622,
+            0.44583364550724935,
+            0.37148101094057395,
+            0.30804390114494357,
+            0.25142874093291046,
+            0.19904531222763247,
+            0.1520545313615552,
+            0.1072492253920927,
+            0.06743659719213019,
+            0.032674004616598085
+          ],
+          "matchedLufs": -22.000000041030706,
+          "decayRmse": 0.045592586163313464
+        },
+        "before": {
+          "rawLufs": -29.79638197363442,
+          "gainDb": 7.796381973634421,
+          "oversampledPeakDb": -11.196147590622642,
+          "decayRms": [
+            1,
+            1.211934662981194,
+            1.1343760854902059,
+            1.071017419346579,
+            0.9800065026805442,
+            0.8876265746643448,
+            0.811268749166144,
+            0.7334114048764206,
+            0.6464899435851047,
+            0.5650856605009319,
+            0.48506536972475045,
+            0.402817266282546,
+            0.3221523573025138,
+            0.23739419222389405,
+            0.15550840355276918,
+            0.07811085526902009
+          ],
+          "decayRmse": 0.24026430736209162
+        }
+      }
+    }
+  },
+  "criterion": {
+    "command": "cargo bench -p oxitone-bench --bench synth_motion -- --warm-up-time 1 --measurement-time 3 --sample-size 30",
+    "timeIntervals": {
+      "default_8_voices_128": "13.550 µs 14.650 µs 15.675 µs",
+      "full_8_voices_128": "78.962 µs 83.201 µs 88.333 µs",
+      "electronic_8_voices_128": "140.78 µs 149.19 µs 161.08 µs",
+      "layers_8_voices_128": "187.44 µs 206.85 µs 232.79 µs",
+      "layers_2x_8_voices_128": "394.24 µs 436.08 µs 483.40 µs",
+      "layers_4x_8_voices_128": "724.33 µs 826.79 µs 959.41 µs",
+      "hybrid_8_voices_128": "246.46 µs 282.80 µs 323.78 µs",
+      "default_32_voices_128": "64.157 µs 73.099 µs 84.529 µs",
+      "full_32_voices_128": "454.63 µs 518.59 µs 577.01 µs",
+      "electronic_32_voices_128": "854.18 µs 941.94 µs 1.0655 ms",
+      "layers_32_voices_128": "926.24 µs 1.0452 ms 1.2279 ms",
+      "layers_2x_32_voices_128": "1.9878 ms 2.2450 ms 2.5671 ms",
+      "layers_4x_32_voices_128": "3.6377 ms 4.6270 ms 5.7953 ms",
+      "hybrid_32_voices_128": "1.0480 ms 1.1589 ms 1.2693 ms"
+    },
+    "recheck": "layers_4x_32_voices_128, 2 s warmup, 8 s measurement, 50 samples, [4.2647 ms 4.6311 ms 5.0105 ms]",
+    "limits": "Shared machine under concurrent load. 32-note 4x layers exceeds a 2.667 ms block on both runs. These are offline instrument timings, not callback measurements or guarantees of device performance."
+  },
+  "simulation": {
+    "description": "Separate 8-track buffered simulated sink, not the 32-note synth stress case. No hardware output or listening test.",
+    "config": {
+      "sampleRate": 48000,
+      "blockSize": 128,
+      "renderAheadBlocks": 4,
+      "latencyMode": "buffered",
+      "tracks": 8,
+      "automationLanes": 8,
+      "seed": 7,
+      "seconds": 8,
+      "metronome": false,
+      "metronomeToggles": 0,
+      "loopEndFrame": 768000,
+      "workerJitter": null
+    },
+    "results": {
+      "blocks": 3622,
+      "xruns": 0,
+      "deadlineMisses": 0,
+      "nanBlocks": 0,
+      "queueDrops": 0,
+      "performanceWarnings": 0,
+      "engineLoadEma": 0.039973700599811354,
+      "engineLoadMax": 0.04359729747914533,
+      "ringOccupancyMaxFrames": 512,
+      "blockTimeNs": {
+        "p50": 131072,
+        "p95": 262144,
+        "p99": 262144,
+        "max": 524288,
+        "deadline": 2666666
+      },
+      "events": []
+    }
+  }
+}

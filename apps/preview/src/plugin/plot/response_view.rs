@@ -24,7 +24,12 @@ pub fn filter(values: &[f64], theme: Theme, sample_rate: f64) -> Div {
     let cutoff = values[1].clamp(10., sample_rate / 2. - 1.);
     let coeffs = design(kind, sample_rate, cutoff, resonance_q(values[2]), 0.);
     let maximum = 20_000f64.min(sample_rate * 0.49);
-    let names = ["LOW PASS · 12 dB", "HIGH PASS · 12 dB", "BAND PASS"];
+    let names = [
+        "LOW PASS · 12 dB",
+        "HIGH PASS · 12 dB",
+        "BAND PASS",
+        "BYPASS",
+    ];
     div()
         .w_full()
         .rounded_md()
@@ -32,8 +37,12 @@ pub fn filter(values: &[f64], theme: Theme, sample_rate: f64) -> Div {
         .mb_2()
         .overflow_hidden()
         .child(caption(
-            names[mode.min(2)].into(),
-            format!("{cutoff:.0} Hz"),
+            names[mode.min(3)].into(),
+            if mode == 3 {
+                "0 dB".into()
+            } else {
+                format!("{cutoff:.0} Hz")
+            },
             theme,
         ))
         .child(
@@ -48,6 +57,9 @@ pub fn filter(values: &[f64], theme: Theme, sample_rate: f64) -> Div {
                     let points: Vec<_> = (0..=192)
                         .map(|i| {
                             let x = i as f64 / 192.;
+                            if mode == 3 {
+                                return (x as f32, 1. / 3.);
+                            }
                             let hz = 20. * (maximum / 20.).powf(x);
                             (
                                 x as f32,
@@ -77,32 +89,55 @@ pub fn filter(values: &[f64], theme: Theme, sample_rate: f64) -> Div {
 }
 pub fn lfo(values: &[f64], theme: Theme) -> Div {
     let (shape, rate, phase) = (values[0] as usize, values[1], values[2]);
+    let samples = (0..=192)
+        .map(|i| oxitone_instruments::wavetable::lfo_value(shape, i as f64 / 192. + phase) as f32)
+        .collect();
+    shape_view(
+        samples,
+        format!("{rate:.2} Hz"),
+        format!("Cycle {:.3} s", 1. / rate.max(0.01)),
+        theme,
+    )
+}
+
+pub fn drawn_lfo(id: &str, details: &crate::plugin::details::PluginDetails, theme: Theme) -> Div {
+    let value = |key: &str| {
+        crate::plugin::layout::synth::visibility::value(details, &format!("{id}.{key}"))
+    };
+    let points: Vec<_> = (1..=value("count") as usize)
+        .map(|i| value(&format!("point{i}")) as f32)
+        .collect();
+    let once = value("mode") == 1.;
+    let samples = oxitone_instruments::wavetable::preview_drawn_lfo(
+        &points,
+        once,
+        value("interpolation") == 1.,
+    );
+    shape_view(
+        samples,
+        format!("{} beats", value("beats")),
+        if once { "One shot" } else { "Loop" }.into(),
+        theme,
+    )
+}
+
+fn shape_view(samples: Vec<f32>, rate: String, duration: String, theme: Theme) -> Div {
     div()
         .w_full()
         .rounded_md()
         .bg(rgb(theme.scope))
         .mb_2()
         .overflow_hidden()
-        .child(caption(
-            "NOTE TRIGGER".into(),
-            format!("{rate:.2} Hz"),
-            theme,
-        ))
+        .child(caption("NOTE TRIGGER".into(), rate, theme))
         .child(
             canvas(
                 |_, _, _| {},
                 move |at, _, window, _| {
                     grid(at, theme, window);
-                    let points: Vec<_> = (0..=192)
-                        .map(|i| {
-                            let x = i as f64 / 192.;
-                            (
-                                x as f32,
-                                0.5 - oxitone_instruments::wavetable::lfo_value(shape, x + phase)
-                                    as f32
-                                    * 0.42,
-                            )
-                        })
+                    let points: Vec<_> = samples
+                        .iter()
+                        .enumerate()
+                        .map(|(i, &sample)| (i as f32 / 192., 0.5 - sample * 0.42))
                         .collect();
                     crate::plugin::plot::graph::paint::area(
                         at,
@@ -123,11 +158,7 @@ pub fn lfo(values: &[f64], theme: Theme) -> Div {
             .w_full()
             .h(px(124.)),
         )
-        .child(caption(
-            "−1    /    0    /    +1".into(),
-            format!("Cycle {:.3} s", 1. / rate.max(0.01)),
-            theme,
-        ))
+        .child(caption("−1    /    0    /    +1".into(), duration, theme))
 }
 
 pub fn interactive_filter(
@@ -150,6 +181,9 @@ pub fn interactive_filter(
             .find(|p| !p.host && p.spec.id == id)
             .unwrap()
     };
+    if (p(mode).value.round() as usize) == 3 {
+        return element;
+    }
     let range = Range::frequency(20_000f64.min(this.project.snapshot.sample_rate as f64 * 0.49));
     let sample_rate = this.project.snapshot.sample_rate as f64;
     let hz = p(cutoff).value.clamp(10., sample_rate / 2. - 1.);

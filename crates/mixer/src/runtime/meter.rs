@@ -110,7 +110,9 @@ fn fold_channel(
 ) {
     let frames = input.len();
     ext[..TP_HIST].copy_from_slice(hist);
-    ext[TP_HIST..TP_HIST + frames].copy_from_slice(input);
+    for (dst, &src) in ext[TP_HIST..TP_HIST + frames].iter_mut().zip(input) {
+        *dst = if src.is_finite() { src } else { 0.0 };
+    }
     let mut acc_peak = *peak;
     for n in 0..frames {
         let base = TP_HIST + n;
@@ -151,7 +153,30 @@ impl TruePeakMeter {
     }
 
     pub fn reset(&mut self) {
+        self.hist_l.fill(0.0);
+        self.hist_r.fill(0.0);
         self.peak = 0.0;
+    }
+
+    /// Flush the polyphase FIR tail with zeros at end-of-stream so inter-sample
+    /// peaks in the final `TP_HIST` frames are captured. RT-safe (no allocation).
+    pub fn flush(&mut self) {
+        let zeros = [0.0f32; TP_HIST];
+        let mut ext = [0.0f32; 2 * TP_HIST];
+        fold_channel(
+            &self.phases,
+            &mut ext,
+            &mut self.hist_l,
+            &zeros,
+            &mut self.peak,
+        );
+        fold_channel(
+            &self.phases,
+            &mut ext,
+            &mut self.hist_r,
+            &zeros,
+            &mut self.peak,
+        );
     }
 
     /// Upsample one block 4x and track the inter-sample peak. RT-safe.
@@ -170,6 +195,19 @@ impl TruePeakMeter {
             right,
             &mut self.peak,
         );
+    }
+
+    /// Compute the true-peak including the flushed polyphase FIR tail without
+    /// mutating `&self` (allocation-free stack scratch).
+    pub fn flushed_true_peak(&self) -> f32 {
+        let zeros = [0.0f32; TP_HIST];
+        let mut ext = [0.0f32; 2 * TP_HIST];
+        let mut hl = self.hist_l;
+        let mut hr = self.hist_r;
+        let mut peak = self.peak;
+        fold_channel(&self.phases, &mut ext, &mut hl, &zeros, &mut peak);
+        fold_channel(&self.phases, &mut ext, &mut hr, &zeros, &mut peak);
+        peak
     }
 
     pub fn true_peak(&self) -> f32 {

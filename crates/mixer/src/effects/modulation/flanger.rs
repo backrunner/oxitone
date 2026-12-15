@@ -2,6 +2,7 @@ use crate::effects::{
     controls::{Control as C, Controls},
     fractional::FractionalDelay,
 };
+use oxitone_dsp::ftz::flush_denormal;
 use oxitone_graph::{
     HostContext, Plugin, PluginCapabilities, PluginDescriptor, PluginInstance, ProcessContext,
 };
@@ -31,6 +32,17 @@ impl Plugin for FlangerPlugin {
     fn create(&self, h: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(Instance::new(h.sample_rate))
     }
+    fn try_create_configured(
+        &self,
+        h: &HostContext,
+        parameters: &std::collections::BTreeMap<String, f64>,
+        state: Option<&serde_json::Value>,
+    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+        crate::effects::reject_state(state)?;
+        let mut instance = Instance::new(h.sample_rate);
+        instance.controls.snap_map(parameters);
+        Ok(Box::new(instance))
+    }
 }
 struct Instance {
     rate: f64,
@@ -51,6 +63,9 @@ impl Instance {
     }
 }
 impl PluginInstance for Instance {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
     fn prepare(&mut self, rate: f64, _: u32) {
         self.rate = rate;
         self.controls.set_rate(rate);
@@ -67,8 +82,9 @@ impl PluginInstance for Instance {
                 let lfo = (std::f64::consts::TAU * (self.phase + ch as f64 * v[4] * 0.5)).sin();
                 let delay = (v[1] + v[2] * (lfo + 1.) * 0.5) * 0.001 * self.rate;
                 let y = self.lines[ch].read(delay);
-                let x = ctx.inputs[ch][n];
-                self.lines[ch].push(x + y * v[3] as f32);
+                let raw = ctx.inputs[ch][n];
+                let x = if raw.is_finite() { raw } else { 0.0 };
+                self.lines[ch].push(flush_denormal(x + y * v[3] as f32));
                 // Standard feed-forward comb at full insert mix, host can blend further.
                 ctx.outputs[ch][n] = 0.5 * (x + y);
                 active |= x.abs() > 1e-9;

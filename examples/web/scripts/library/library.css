@@ -1,0 +1,247 @@
+:root {
+  color-scheme: dark;
+  --bg: #121418;
+  --card: #1c1f25;
+  --ink: #f6f5ed;
+  --muted: #b0b3ba;
+  --border: #373b41;
+  --chosen: #303338;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #f1f2f4;
+    --card: white;
+    --ink: #161a24;
+    --muted: #515666;
+    --border: #d5d8df;
+    --chosen: #e1e5eb;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    1rem/1.45 system-ui,
+    sans-serif;
+}
+header,
+main {
+  width: min(68rem, 94%);
+  margin-inline: auto;
+}
+header,
+#transport,
+#top,
+#results button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+header {
+  border-bottom: 1px solid var(--border);
+  padding-block: 1.35rem;
+}
+strong {
+  letter-spacing: 0.16em;
+  color: var(--ink);
+  font-size: 1rem;
+}
+strong span {
+  background: var(--accent);
+  border-radius: 50%;
+  color: #202027;
+  letter-spacing: 0;
+  padding: 0.02rem 0.25rem;
+}
+header,
+footer,
+label,
+#count,
+#results span,
+#meter,
+#edition {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+search,
+.grid {
+  display: grid;
+  gap: 1.2rem;
+}
+search {
+  grid-template-columns: 1.3fr 0.75fr 1.1fr;
+  margin-block: 1.6rem;
+}
+label {
+  display: block;
+  margin-block-end: 0.35rem;
+}
+select,
+input,
+button,
+a {
+  min-height: 3rem;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+select,
+input {
+  width: 100%;
+  padding-inline: 0.78rem;
+  border: 1px solid #7e8187;
+  border-radius: 0.55rem;
+  background: var(--card);
+}
+input {
+  cursor: text;
+}
+:focus-visible {
+  outline: 3px solid #5688e7;
+  outline-offset: 3px;
+}
+.grid {
+  grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr);
+  align-items: start;
+}
+section,
+#collection {
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--card);
+  padding: 1.35rem;
+}
+section {
+  position: sticky;
+  top: 1rem;
+}
+section[hidden] + #collection {
+  grid-column: 1/-1;
+}
+h1 {
+  font-size: clamp(1.7rem, 4vw, 2.7rem);
+  letter-spacing: -0.045em;
+  margin: 0.1rem 0;
+}
+p {
+  color: var(--muted);
+  margin-block: 0.2rem 1.15rem;
+}
+p:empty {
+  display: none;
+}
+#wave {
+  height: 8rem;
+  padding: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  border-radius: 0.6rem;
+  background: #11141b;
+}
+i {
+  flex: 1;
+  background: var(--accent);
+}
+#transport {
+  margin-block: 1rem;
+}
+button,
+a {
+  border-radius: 0.45rem;
+  border: 0;
+  background: transparent;
+  font-weight: 550;
+}
+button {
+  padding-inline: 1rem;
+}
+a {
+  display: inline-flex;
+  align-items: center;
+  text-underline-offset: 0.28em;
+}
+#play,
+#reset {
+  background: var(--accent);
+  color: #191b20;
+}
+audio {
+  width: 100%;
+}
+#macros {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  font-size: 0.88rem;
+}
+code {
+  display: block;
+  border-block-start: 1px solid var(--border);
+  margin-block-start: 1rem;
+  padding-block-start: 1rem;
+  font-size: 0.83rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#collection {
+  padding-block: 0.75rem;
+}
+#top {
+  padding-inline: 0.75rem;
+}
+#results button {
+  width: 100%;
+  padding-inline: 0.75rem;
+  text-align: start;
+}
+#results button:hover {
+  background: var(--bg);
+}
+#results button[aria-pressed="true"] {
+  background: var(--chosen);
+  box-shadow: inset 4px 0 var(--accent);
+}
+#results button[aria-pressed="true"] span:before {
+  content: "✓  ";
+}
+footer {
+  padding-block: 1.8rem;
+}
+@media (max-width: 46rem) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  search {
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    gap: 0.7rem;
+  }
+  search div:last-child {
+    grid-column: 1/-1;
+  }
+  section {
+    position: static;
+  }
+  #wave {
+    height: 4rem;
+  }
+  header {
+    font-size: 0.75rem;
+  }
+  select {
+    padding-inline: 0.32rem;
+  }
+  #collection,
+  section {
+    padding: 0.9rem;
+  }
+}

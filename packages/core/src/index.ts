@@ -42,52 +42,62 @@ export { Sample } from "./arrangement/sample.js";
 export type { SampleOptions } from "./arrangement/sample.js";
 export { SampleClip } from "./arrangement/sample-clip.js";
 export type { SampleClipOptions } from "./arrangement/sample-clip.js";
-export { wavetable, sampler, slicer } from "./instruments/builders.js";
-export { additive } from "./instruments/additive.js";
-export type { AdditiveOptions } from "./instruments/additive.js";
-export { noise, whiteNoise } from "./instruments/noise.js";
-export type { NoiseColor, NoiseOptions } from "./instruments/noise.js";
+export { wavetable } from "./instruments/wavetable/instrument.js";
+export { sampler, slicer } from "./instruments/sampling/sampler.js";
+export { additive } from "./instruments/additive/instrument.js";
+export type { AdditiveOptions } from "./instruments/additive/instrument.js";
+export { noise, whiteNoise } from "./instruments/noise/instrument.js";
+export type { NoiseColor, NoiseOptions } from "./instruments/noise/instrument.js";
 export {
   WAVETABLE_PRESET_IDS,
   listWavetablePresets,
+  listWavetablePresetPackages,
+  selectWavetablePresetPackage,
   wavetablePreset,
   createWavetableChannelPreset,
-} from "./instruments/wavetable-presets.js";
-export { wavetablePresetEffects } from "./instruments/wavetable-preset-fx.js";
-export type { WavetablePresetId, SynthPresetSummary } from "./instruments/wavetable-presets.js";
+} from "./instruments/wavetable/presets.js";
+export {
+  WAVETABLE_ROLES,
+  type WavetableSound,
+  type WavetableRole,
+  type WavetablePackageId,
+  type WavetablePresetPackage,
+  type WavetablePresetFilter,
+} from "./instruments/wavetable/packages.js";
+export { wavetablePresetEffects } from "./instruments/wavetable/effects.js";
+export type { WavetableGenre, SynthPresetSummary } from "./instruments/preset-summary.js";
+export type { WavetablePresetId } from "./instruments/wavetable/preset-types.js";
 export {
   ADDITIVE_PRESET_IDS,
   listAdditivePresets,
   additivePreset,
   additivePresetEffects,
   createAdditiveChannelPreset,
-} from "./instruments/additive-presets.js";
-export type { AdditivePresetId } from "./instruments/additive-presets.js";
+} from "./instruments/additive/presets.js";
+export type { AdditivePresetId } from "./instruments/additive/presets.js";
 export {
   NOISE_PRESET_IDS,
   listNoisePresets,
   noisePreset,
   noisePresetEffects,
   createNoiseChannelPreset,
-} from "./instruments/noise-presets.js";
-export type { NoisePresetId } from "./instruments/noise-presets.js";
+} from "./instruments/noise/presets.js";
+export type { NoisePresetId } from "./instruments/noise/presets.js";
 export { wavetableBanks, noiseColors, drumPadRoles } from "@oxitone/protocol";
-export { multisampler } from "./instruments/multisampler.js";
-export type { SampleRegion, MultisamplerOptions } from "./instruments/multisampler.js";
-export { drumkit } from "./instruments/drumkit.js";
-export type { DrumPadRegion, DrumPadRole, DrumkitOptions } from "./instruments/drumkit.js";
-export { softPiano, grandPiano } from "./instruments/piano.js";
-export type { PianoBank, PianoSample } from "./instruments/piano.js";
+export { multisampler } from "./instruments/sampling/multisampler.js";
+export type { SampleRegion, MultisamplerOptions } from "./instruments/sampling/multisampler.js";
+export { drumkit } from "./instruments/sampling/drumkit.js";
+export type { DrumPadRegion, DrumPadRole, DrumkitOptions } from "./instruments/sampling/drumkit.js";
+export { softPiano, grandPiano } from "./instruments/sampling/piano.js";
+export type { PianoBank, PianoSample } from "./instruments/sampling/piano.js";
 export type {
   EnvelopeOptions,
   OscillatorOptions,
   WavetableBank,
   WavetableOptions,
   SamplerOptions,
-  SlicePosition,
-  SliceOptions,
-  SlicerOptions,
-} from "./instruments/builders.js";
+} from "@oxitone/protocol";
+export type { SlicePosition, SliceOptions, SlicerOptions } from "./instruments/sampling/sampler.js";
 export { chord } from "./notes/chord.js";
 export type { ChordOptions, ChordQuality, ChordVoicing } from "./notes/chord.js";
 export { arp } from "./notes/arp.js";

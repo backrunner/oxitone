@@ -9,7 +9,6 @@ pub mod additive;
 mod block;
 pub mod drumkit;
 pub mod multisampler;
-pub mod multisampler_state;
 #[cfg(feature = "instruments-full")]
 pub mod noise;
 mod params;
@@ -29,6 +28,7 @@ use oxitone_graph::StateSchemaId;
 #[cfg(feature = "instruments-full")]
 pub use additive::AdditiveSynthPlugin;
 pub use drumkit::DrumkitPlugin;
+pub use multisampler::state as multisampler_state;
 #[cfg(feature = "instruments-full")]
 pub use noise::NoiseSynthPlugin;
 pub use sampler::SamplerPlugin;
@@ -51,6 +51,10 @@ pub fn fast_sin_unit(phase: f64) -> f32 {
     let q = (phase * 4.0) as f32;
     let u = q.min(2.0 - q).max(q - 4.0);
     let u2 = u * u;
+    #[expect(
+        clippy::approx_constant,
+        reason = "The polynomial's linear coefficient is one f32 ULP below FRAC_PI_2"
+    )]
     let poly = 1.570_796_3
         + u2 * (-0.645_963_6 + u2 * (0.079_689_68 + u2 * (-0.004_673_76 + u2 * 0.000_151_48)));
     u * poly

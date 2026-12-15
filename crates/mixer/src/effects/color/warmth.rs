@@ -4,7 +4,7 @@ use crate::effects::{
     oversample::Oversampler2x,
 };
 use oxitone_dsp::biquad::{design, BiquadF64, BiquadKind};
-use oxitone_dsp::ftz::flush_denormal;
+use oxitone_dsp::ftz::flush_denormal_f64;
 use oxitone_graph::{
     HostContext, Plugin, PluginCapabilities, PluginDescriptor, PluginInstance, ProcessContext,
 };
@@ -36,6 +36,17 @@ impl Plugin for WarmthPlugin {
     fn create(&self, h: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(Instance::new(h.sample_rate, h.max_block_size))
     }
+    fn try_create_configured(
+        &self,
+        h: &HostContext,
+        parameters: &std::collections::BTreeMap<String, f64>,
+        state: Option<&serde_json::Value>,
+    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+        crate::effects::reject_state(state)?;
+        let mut instance = Instance::new(h.sample_rate, h.max_block_size);
+        instance.controls.snap_map(parameters);
+        Ok(Box::new(instance))
+    }
 }
 
 struct Instance {
@@ -54,7 +65,7 @@ struct Instance {
     amount_buf: Vec<f32>,
     out_buf: Vec<f32>,
     flux_low: [f64; 2],
-    dc_state: [f32; 2],
+    dc_state: [f64; 2],
     tick: u8,
     silk_tick: [u8; 2],
 }
@@ -109,6 +120,10 @@ fn shape(xd: f64, mode: u8, flux: f64) -> f64 {
 }
 
 impl PluginInstance for Instance {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
+
     fn prepare(&mut self, rate: f64, block: u32) {
         let len = (block as usize).max(1);
         self.rate = rate;
@@ -132,7 +147,7 @@ impl PluginInstance for Instance {
         let max_chunk = self.drive_buf.len().max(1);
         let rate2x = self.rate * 2.;
         let flux_c = 1. - (-std::f64::consts::TAU * 180. / rate2x).exp();
-        let dc_c = (1. - (-std::f64::consts::TAU * 15. / self.rate).exp()) as f32;
+        let dc_c = 1. - (-std::f64::consts::TAU * 15. / self.rate).exp();
         let mut offset = 0usize;
         while offset < ctx.frames {
             let frames = max_chunk.min(ctx.frames - offset);
@@ -157,7 +172,8 @@ impl PluginInstance for Instance {
                 self.amount_buf[n] = v[5] as f32;
                 self.out_buf[n] = crate::effects::db_to_linear(v[6]);
                 for ch in 0..2 {
-                    let x = ctx.inputs[ch][offset + n];
+                    let raw = ctx.inputs[ch][offset + n];
+                    let x = if raw.is_finite() { raw } else { 0.0 };
                     self.delayed_dry[ch][n] = self.dry_delay[ch][self.delay_pos];
                     self.dry_delay[ch][self.delay_pos] = x;
                     self.body_buf[ch][n] = self.body[ch].next(x);
@@ -192,9 +208,10 @@ impl PluginInstance for Instance {
                         self.silk[ch].set_coeffs(sc);
                     }
                     self.silk_tick[ch] = (self.silk_tick[ch] + 1) & 31;
+                    let v64 = f64::from(value);
                     self.dc_state[ch] =
-                        flush_denormal(self.dc_state[ch] + (value - self.dc_state[ch]) * dc_c);
-                    let shaped = self.silk[ch].next(value - self.dc_state[ch]);
+                        flush_denormal_f64(self.dc_state[ch] + (v64 - self.dc_state[ch]) * dc_c);
+                    let shaped = self.silk[ch].next((v64 - self.dc_state[ch]) as f32);
                     let amt = self.amount_buf[n];
                     ctx.outputs[ch][offset + n] =
                         (self.delayed_dry[ch][n] * (1. - amt) + shaped * amt) * self.out_buf[n];

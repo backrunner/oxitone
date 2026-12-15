@@ -25,7 +25,13 @@ Plugin ABI 将音源、效果器和可视化器所需的宿主能力统一在一
 
 ## 内置插件与 `loadBuiltins`
 
-默认情况下，引擎会自动注册编译在内部的 52 款插件（`loadBuiltins: true`），开箱即可使用。同时，每一款内置插件也都可以通过 `crates/oxp-builtin` 单独编译成 `.oxp` 包（运行 `pnpm build:oxp --all` 可生成全部 54 个独立 `.oxp`）。
+默认情况下，引擎会自动注册编译在内部的 52 款插件（`loadBuiltins: true`）。每款内置插件也都可以通过 `crates/oxp-builtin` 单独编译成 `.oxp`。运行 `pnpm build:oxp --all` 可生成 56 个独立包，包括 Bitwave、Patina 和两个示例插件。
+
+**Bitwave**（`oxitone.bitwave`）是独立分发的 8-bit 乐器，提供双脉冲、阶梯三角波、长短循环噪声和 16 个预设。工程声明依赖后，用 `instrumentPlugin("oxitone.bitwave", { dutyA: 1, arp: 3 })` 创建小三和弦琶音。打开 **Color**，调高 Warmth 加入模拟饱和，或调高 Crush 并选择 3 到 12 位的量化精度。两种效果默认关闭，可以叠加。
+
+在仓库中运行 `pnpm example:bitwave`，即可在 `examples/bitwave/target/` 生成本机插件和三版等响度试听曲 `star-hop.wav`、`star-hop-analog.wav`、`star-hop-bitcrush.wav`。
+
+**Patina**（`oxitone.patina`）是独立分发的六级复古染色与介质质感效果器，集成了晃动与磁带掉磁、2× 过采样多电路饱和（Tube / Tape / Transistor / Transformer）、采样率降频与三模式位深量化、七种介质箱体频响（Flat / Vinyl / Cassette / Tube Radio / Telephone / Small Speaker / Dark Felt）、输入跟随表面底噪及低频单声道聚拢，内置三页 GPUI 面板和 14 套预设。运行 `pnpm example:patina` 可在 `examples/patina/target/` 构建插件并导出试听曲 `velvet-attic.wav`。
 
 如果需要完全通过外部 `.oxp` 插件运行工程，传入 `loadBuiltins: false` 即可关闭编译期内置注册：
 

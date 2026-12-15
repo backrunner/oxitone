@@ -1,0 +1,365 @@
+{
+  "date": "2026-12-15",
+  "machine": {
+    "cpu": "Apple M5 Max",
+    "os": "macOS 27.2.1",
+    "arch": "aarch64",
+    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)"
+  },
+  "sourceArchiveRevisions": {
+    "MiserlouVitalPresets": "5f2e36fb0dc6c8287a8bc78f3734f9d0b43a3207",
+    "MiserlouSynthRecipies": "195cf7a2ca5e2f287700b928ebd314bb13fa8d2d"
+  },
+  "scope": "Oxitone only. No third party render, human listening test or device playback.",
+  "sampleRate": 48000,
+  "blockSize": 128,
+  "fixture": "examples/offline/src/instruments/genre-bank.ts",
+  "parity": "scripts/smoke/instruments/genre-parity.mjs",
+  "format": "Stereo float32, no dither, one bar plus 1.6 s, seed 71, insert chain and channel fader included",
+  "wasmMemory": "Across 512 process blocks per sound no change in allocation count, deallocation count or memory size.",
+  "monoLossDb": "10 log10 (mid energy / (mid + side energy)), complete render",
+  "presets": [
+    {
+      "id": "porcelainTines",
+      "genre": "lofi",
+      "bpm": 82,
+      "truePeakDbfs": -15.153999314426589,
+      "integratedLufs": -21.380278941558764,
+      "frames": 217288,
+      "maxPcmDelta": 0,
+      "monoLossDb": -0.02837465312487284,
+      "meanStereoDc": 0.0000956249883113271
+    },
+    {
+      "id": "motelVibrato",
+      "genre": "lofi",
+      "bpm": 82,
+      "truePeakDbfs": -14.36162021036763,
+      "integratedLufs": -21.496432382608017,
+      "frames": 217288,
+      "maxPcmDelta": 0,
+      "monoLossDb": -0.72474367103658,
+      "meanStereoDc": -0.00046441421874774406
+    },
+    {
+      "id": "feltCassette",
+      "genre": "lofi",
+      "bpm": 82,
+      "truePeakDbfs": -10.643085159777726,
+      "integratedLufs": -21.883131116229986,
+      "frames": 217288,
+      "maxPcmDelta": 0,
+      "monoLossDb": -0.02125441749916942,
+      "meanStereoDc": -0.000048207042743422796
+    },
+    {
+      "id": "dustPocket",
+      "genre": "lofi",
+      "bpm": 82,
+      "truePeakDbfs": -14.89621432382354,
+      "integratedLufs": -21.593601269734158,
+      "frames": 217288,
+      "maxPcmDelta": 0,
+      "monoLossDb": 0,
+      "meanStereoDc": 0.00008630144280394863
+    },
+    {
+      "id": "tidalWub",
+      "genre": "dubstep",
+      "bpm": 140,
+      "truePeakDbfs": -9.665773146942735,
+      "integratedLufs": -21.672128606293224,
+      "frames": 159086,
+      "maxPcmDelta": 1.1920928955078125e-7,
+      "monoLossDb": -0.056323534900594545,
+      "meanStereoDc": 0.000060605660215092604
+    },
+    {
+      "id": "hollowStep",
+      "genre": "dubstep",
+      "bpm": 140,
+      "truePeakDbfs": -9.611256347692128,
+      "integratedLufs": -21.839266320135135,
+      "frames": 159086,
+      "maxPcmDelta": 8.940696716308594e-8,
+      "monoLossDb": -0.03225997569488613,
+      "meanStereoDc": 0.00009665250776813218
+    },
+    {
+      "id": "sinkholeReese",
+      "genre": "dubstep",
+      "bpm": 140,
+      "truePeakDbfs": -7.96581149897419,
+      "integratedLufs": -22.290719194196125,
+      "frames": 159086,
+      "maxPcmDelta": 9.685754776000977e-8,
+      "monoLossDb": -0.22776355236686513,
+      "meanStereoDc": -0.000019491712975966728
+    },
+    {
+      "id": "sonarDrop",
+      "genre": "dubstep",
+      "bpm": 140,
+      "truePeakDbfs": -11.480068694643563,
+      "integratedLufs": -21.584922082815204,
+      "frames": 159086,
+      "maxPcmDelta": 0,
+      "monoLossDb": -0.10339747703516712,
+      "meanStereoDc": -3.7611143517265275e-7
+    },
+    {
+      "id": "ratchetJaw",
+      "genre": "brostep",
+      "bpm": 150,
+      "truePeakDbfs": -6.731515412941592,
+      "integratedLufs": -21.84113876791189,
+      "frames": 153600,
+      "maxPcmDelta": 8.940696716308594e-8,
+      "monoLossDb": -0.09893913810824484,
+      "meanStereoDc": 0.00040070319322595556
+    },
+    {
+      "id": "alloyYell",
+      "genre": "brostep",
+      "bpm": 150,
+      "truePeakDbfs": -13.168189982808274,
+      "integratedLufs": -21.533472431789285,
+      "frames": 153600,
+      "maxPcmDelta": 0,
+      "monoLossDb": -0.7269425118921276,
+      "meanStereoDc": -0.000013323629781457911
+    },
+    {
+      "id": "switchbackLaser",
+      "genre": "brostep",
+      "bpm": 150,
+      "truePeakDbfs": -8.318440856390874,
+      "integratedLufs": -21.898725593835493,
+      "frames": 153600,
+      "maxPcmDelta": 1.1920928955078125e-7,
+      "monoLossDb": -0.027224654958030968,
+      "meanStereoDc": -0.00005686681477325479
+    },
+    {
+      "id": "breakerCall",
+      "genre": "brostep",
+      "bpm": 150,
+      "truePeakDbfs": -6.9296798030682405,
+      "integratedLufs": -23.282376068806073,
+      "frames": 153600,
+      "maxPcmDelta": 0,
+      "monoLossDb": -0.06716302049228187,
+      "meanStereoDc": 0.0005463453194920103
+    },
+    {
+      "id": "terraceStab",
+      "genre": "house",
+      "bpm": 124,
+      "truePeakDbfs": -10.270952448437045,
+      "integratedLufs": -23.270990720201464,
+      "frames": 169703,
+      "maxPcmDelta": 7.450580596923828e-8,
+      "monoLossDb": -0.10537697920494372,
+      "meanStereoDc": -0.0000058077484076911436
+    },
+    {
+      "id": "garageOrgan",
+      "genre": "house",
+      "bpm": 124,
+      "truePeakDbfs": -11.334733154911936,
+      "integratedLufs": -21.452280570350048,
+      "frames": 169703,
+      "maxPcmDelta": 5.960464477539063e-8,
+      "monoLossDb": -0.017525949937112408,
+      "meanStereoDc": 0.000021406672383420024
+    },
+    {
+      "id": "rubberBounce",
+      "genre": "house",
+      "bpm": 124,
+      "truePeakDbfs": -8.536813742237113,
+      "integratedLufs": -21.656206312725736,
+      "frames": 169703,
+      "maxPcmDelta": 1.1920928955078125e-7,
+      "monoLossDb": 0,
+      "meanStereoDc": 0.00045344897601427766
+    },
+    {
+      "id": "balconyPluck",
+      "genre": "house",
+      "bpm": 124,
+      "truePeakDbfs": -9.922289979173428,
+      "integratedLufs": -23.05963283824939,
+      "frames": 169703,
+      "maxPcmDelta": 0,
+      "monoLossDb": -0.7908377922296876,
+      "meanStereoDc": -4.30257399262951e-7
+    },
+    {
+      "id": "cloudLifts",
+      "genre": "futureBass",
+      "bpm": 150,
+      "truePeakDbfs": -10.572407173224521,
+      "integratedLufs": -21.855134121329456,
+      "frames": 153600,
+      "maxPcmDelta": 0,
+      "monoLossDb": -0.595280379805976,
+      "meanStereoDc": -0.000012666704647893066
+    },
+    {
+      "id": "ribbonChop",
+      "genre": "futureBass",
+      "bpm": 150,
+      "truePeakDbfs": -7.330777632988279,
+      "integratedLufs": -21.762112896668494,
+      "frames": 153600,
+      "maxPcmDelta": 0,
+      "monoLossDb": -0.9868168749634921,
+      "meanStereoDc": -0.00008832274034526621
+    },
+    {
+      "id": "prismBells",
+      "genre": "futureBass",
+      "bpm": 150,
+      "truePeakDbfs": -12.838660363905008,
+      "integratedLufs": -21.509471262605818,
+      "frames": 153600,
+      "maxPcmDelta": 0,
+      "monoLossDb": -0.16683557068880583,
+      "meanStereoDc": 0.0010980317427773708
+    },
+    {
+      "id": "afterglowLead",
+      "genre": "futureBass",
+      "bpm": 150,
+      "truePeakDbfs": -11.231011528194106,
+      "integratedLufs": -22.20582505499007,
+      "frames": 153600,
+      "maxPcmDelta": 0,
+      "monoLossDb": -0.5785956443935011,
+      "meanStereoDc": -6.749855026098292e-7
+    }
+  ],
+  "fmProbe": {
+    "fixture": "crates/instruments/tests/unit/wavetable/layers.rs",
+    "carrierHz": 1760,
+    "modulatorHz": 7040,
+    "observedFoldHz": 18080,
+    "observedSidebandHz": 8800,
+    "windowFrames": [
+      24000,
+      48000
+    ],
+    "note": "Coherent single-bin amplitude in dBFS. Does not measure the broadband noise floor.",
+    "factor": [
+      1,
+      2,
+      4
+    ],
+    "foldDbfs": [
+      -31.83,
+      -154.6,
+      -154.45
+    ],
+    "sidebandDbfs": [
+      -10.1,
+      -10.19,
+      -10.24
+    ]
+  },
+  "simulatedSession": {
+    "benchmark": "render/realtime soak",
+    "plugin": null,
+    "pluginFaults": null,
+    "date": "2026-12-15",
+    "machine": {
+      "cpu": "Apple M5 Max",
+      "os": "macOS 27.2.1",
+      "arch": "aarch64",
+      "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)"
+    },
+    "sink": "simulated",
+    "device": null,
+    "config": {
+      "sampleRate": 48000,
+      "blockSize": 128,
+      "renderAheadBlocks": 4,
+      "latencyMode": "buffered",
+      "tracks": 8,
+      "automationLanes": 8,
+      "seed": 7,
+      "seconds": 8,
+      "metronome": false,
+      "metronomeToggles": 0,
+      "loopEndFrame": 768000,
+      "workerJitter": null
+    },
+    "latency": {
+      "frames": 674,
+      "seconds": 0.014041666666666666,
+      "breakdown": {
+        "ring": 512,
+        "resampler": 0,
+        "deviceBuffer": 128,
+        "safetyOffset": 10,
+        "deviceLatency": 24
+      }
+    },
+    "results": {
+      "blocks": 3595,
+      "xruns": 0,
+      "deadlineMisses": 0,
+      "nanBlocks": 0,
+      "queueDrops": 0,
+      "performanceWarnings": 0,
+      "engineLoadEma": 0.046706040721081477,
+      "engineLoadMax": 0.046749816347575406,
+      "ringOccupancyMaxFrames": 512,
+      "blockTimeNs": {
+        "p50": 131072,
+        "p95": 262144,
+        "p99": 262144,
+        "max": 524288,
+        "deadline": 2666666
+      },
+      "events": []
+    }
+  },
+  "synthProcess": {
+    "command": "cargo bench -p oxitone-bench --bench synth_motion -- --warm-up-time 1 --measurement-time 3 --sample-size 30",
+    "metric": "Criterion central time estimate in microseconds per 128 frames. Concurrent builds on shared host. Separate from the eight-track simulated session.",
+    "voices": [
+      8,
+      32
+    ],
+    "deadlineUs": 2666.6666666666665,
+    "default": [
+      17.502,
+      147.37
+    ],
+    "full": [
+      100.72,
+      331.25
+    ],
+    "electronic": [
+      121.64,
+      1544.5
+    ],
+    "layers": [
+      190.63,
+      1910.1
+    ],
+    "layers2x": [
+      539.37,
+      3441.9
+    ],
+    "layers4x": [
+      1799.9,
+      6038.2
+    ],
+    "device": null,
+    "callbackP95Ms": null,
+    "callbackP99Ms": null,
+    "xruns": null
+  }
+}

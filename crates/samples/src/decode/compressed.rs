@@ -124,19 +124,38 @@ pub(crate) fn decode_compressed(
         // An Ogg stream's last granule position is its exact length; the
         // demuxer misses the end trim when the stream is a single page.
         if let Some(total) = ogg_final_granule(bytes) {
-            interleaved.truncate(
-                (total as usize)
-                    .saturating_mul(channels)
-                    .min(interleaved.len()),
-            );
+            let max_samples = usize::try_from(total)
+                .unwrap_or(usize::MAX)
+                .saturating_mul(channels);
+            interleaved.truncate(max_samples.min(interleaved.len()));
         }
     } else if matches!(format_kind, SampleFormat::M4a | SampleFormat::Mp4) {
-        if let Some((delay, total)) = mp4_itunsmpb_trim(bytes) {
-            let start = (delay as usize).saturating_mul(channels);
-            let len = (total as usize).saturating_mul(channels);
-            if start < interleaved.len() && len > 0 && start + len <= interleaved.len() {
-                interleaved.drain(..start);
-                interleaved.truncate(len);
+        if let Some((delay, padding, total)) = mp4_itunsmpb_trim(bytes) {
+            let start = usize::try_from(delay)
+                .unwrap_or(usize::MAX)
+                .saturating_mul(channels);
+            let pad = usize::try_from(padding)
+                .unwrap_or(usize::MAX)
+                .saturating_mul(channels);
+            let len = usize::try_from(total)
+                .unwrap_or(usize::MAX)
+                .saturating_mul(channels);
+            let actual = interleaved.len();
+            if len > 0 && len < usize::MAX {
+                // Only strip leading priming `delay` if the demuxer has not already
+                // applied the MP4 `elst` media_time offset (`actual >= start + len`
+                // and `actual > len + pad`).
+                if start > 0
+                    && actual >= start.saturating_add(len)
+                    && actual > len.saturating_add(pad)
+                {
+                    interleaved.drain(..start);
+                    interleaved.truncate(len);
+                } else if actual > len
+                    && actual <= len.saturating_add(pad).saturating_add(channels * 2)
+                {
+                    interleaved.truncate(len);
+                }
             }
         }
     }
@@ -169,26 +188,28 @@ fn ogg_final_granule(bytes: &[u8]) -> Option<u64> {
     }
 }
 
-/// Extract `(encoder_delay_frames, original_total_frames)` from an MP4/M4A
+/// Extract `(encoder_delay_frames, padding_frames, original_total_frames)` from an MP4/M4A
 /// `iTunSMPB` freeform atom (`data` payload contains space-separated hex values:
 /// `00000000 <delay> <padding> <total_frames> ...`).
-fn mp4_itunsmpb_trim(bytes: &[u8]) -> Option<(u64, u64)> {
+fn mp4_itunsmpb_trim(bytes: &[u8]) -> Option<(u64, u64, u64)> {
     const TAG: &[u8] = b"iTunSMPB";
     let pos = bytes.windows(TAG.len()).position(|w| w == TAG)?;
     let rest = &bytes[pos + TAG.len()..];
-    let data_off = rest.windows(4).position(|w| w == b"data")?;
+    let search_window = &rest[..rest.len().min(32)];
+    let data_off = search_window.windows(4).position(|w| w == b"data")?;
     if data_off < 4 || rest.len() < data_off + 12 {
         return None;
     }
     let box_len = u32::from_be_bytes(rest[data_off - 4..data_off].try_into().ok()?) as usize;
-    if box_len <= 16 || data_off - 4 + box_len > rest.len() {
+    let box_end = (data_off - 4).checked_add(box_len)?;
+    if box_len <= 16 || box_end > rest.len() {
         return None;
     }
-    let payload = std::str::from_utf8(&rest[data_off + 12..data_off - 4 + box_len]).ok()?;
+    let payload = std::str::from_utf8(&rest[data_off + 12..box_end]).ok()?;
     let mut fields = payload.split_whitespace();
     let _reserved = fields.next()?;
     let delay = u64::from_str_radix(fields.next()?, 16).ok()?;
-    let _padding = u64::from_str_radix(fields.next()?, 16).ok()?;
+    let padding = u64::from_str_radix(fields.next()?, 16).ok()?;
     let total = u64::from_str_radix(fields.next()?, 16).ok()?;
-    (total > 0).then_some((delay, total))
+    (total > 0).then_some((delay, padding, total))
 }

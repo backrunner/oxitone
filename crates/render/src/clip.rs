@@ -4,18 +4,16 @@
 //! runtime-spec.md §Sample player). Loop `until` gating and seek
 //! fast-forward live here.
 
+#[path = "clip_tilt.rs"]
+mod tilt;
+
 use oxitone_core::wire::TempoSync;
-use oxitone_dsp::biquad::{design, Biquad, BiquadKind};
 use oxitone_dsp::gain_pan::OnePoleSmoother;
 use oxitone_graph::compile::SampleClipPlan;
 use oxitone_transport::tempo::CompiledTempoMap;
 
 use crate::player::SampleClipPlayer;
-
-/// Tilt center frequency and range (±6 dB shelves at `tone` ±1).
-const TILT_HZ: f64 = 1000.0;
-const TILT_Q: f64 = std::f64::consts::FRAC_1_SQRT_2;
-const TILT_MAX_DB: f64 = 6.0;
+use tilt::ClipTilt;
 
 pub struct ClipNode {
     pub player: SampleClipPlayer,
@@ -34,33 +32,17 @@ pub struct ClipNode {
     pub level: OnePoleSmoother,
     pub gain: OnePoleSmoother,
     pub pan: OnePoleSmoother,
-    pub tone: f32,
+    pub tone: OnePoleSmoother,
     initial_tone: f32,
     initial_gain: f32,
     initial_pan: f32,
-    tilt: [[Biquad; 2]; 2],
-    tilt_tone: f32,
+    tilt: ClipTilt,
     pub content_frames: u64,
     pub unit_beats: f64,
     sample_rate: u32,
     track_tempo: Option<f64>,
     fade_out_samples: usize,
     activated: bool,
-}
-
-fn tilt_coeffs(sample_rate: f64, tone: f32) -> [[Biquad; 2]; 2] {
-    let gain = f64::from(tone) * TILT_MAX_DB;
-    let make = |kind, g| Biquad::new(design(kind, sample_rate, TILT_HZ, TILT_Q, g));
-    [
-        [
-            make(BiquadKind::LowShelf, -gain),
-            make(BiquadKind::HighShelf, gain),
-        ],
-        [
-            make(BiquadKind::LowShelf, -gain),
-            make(BiquadKind::HighShelf, gain),
-        ],
-    ]
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -96,6 +78,8 @@ impl ClipNode {
         let mut pan = OnePoleSmoother::new(sr, 20.0);
         pan.snap(plan.pan);
         let initial_tone = plan.initial_tone;
+        let mut tone = OnePoleSmoother::new(sr, 5.0);
+        tone.snap(initial_tone);
         Self {
             player: SampleClipPlayer::new(plan, sr, max_block),
             channels: plan.channels.clone(),
@@ -111,12 +95,11 @@ impl ClipNode {
             level,
             gain,
             pan,
-            tone: initial_tone,
+            tone,
             initial_tone,
             initial_gain: plan.gain,
             initial_pan: plan.pan,
-            tilt: tilt_coeffs(sr, initial_tone),
-            tilt_tone: initial_tone,
+            tilt: ClipTilt::new(sr, initial_tone),
             content_frames: plan.sample.frames(),
             unit_beats: plan.unit_beats,
             sample_rate,
@@ -134,9 +117,9 @@ impl ClipNode {
         self.level.snap(1.0);
         self.gain.snap(self.initial_gain);
         self.pan.snap(self.initial_pan);
-        self.tone = self.initial_tone;
-        self.tilt = tilt_coeffs(f64::from(self.sample_rate.max(1)), self.initial_tone);
-        self.tilt_tone = self.initial_tone;
+        self.tone.snap(self.initial_tone);
+        self.tilt
+            .reset(f64::from(self.sample_rate.max(1)), self.initial_tone);
     }
 
     fn control_rate(&self, win_start: u64, win_end: u64, tempo: &CompiledTempoMap) -> f64 {
@@ -299,26 +282,10 @@ impl ClipNode {
         true
     }
 
-    /// Apply the per-clip tone tilt filter in place (coefficients update at
-    /// block boundaries via `set_coeffs` to preserve filter state cleanly). RT-safe.
+    /// Apply the per-clip tone tilt filter in place with 5 ms smoothed shelf gain
+    /// so live `tone` automation never zipper-clicks or drops filter state. RT-safe.
     pub fn apply_tone(&mut self, out_l: &mut [f32], out_r: &mut [f32]) {
-        if (self.tone - self.tilt_tone).abs() > 1e-6 {
-            let sr = f64::from(self.sample_rate);
-            let gain = f64::from(self.tone) * TILT_MAX_DB;
-            let lo = design(BiquadKind::LowShelf, sr, TILT_HZ, TILT_Q, -gain);
-            let hi = design(BiquadKind::HighShelf, sr, TILT_HZ, TILT_Q, gain);
-            for ch in &mut self.tilt {
-                ch[0].set_coeffs(lo);
-                ch[1].set_coeffs(hi);
-            }
-            self.tilt_tone = self.tone;
-        }
-        if self.tilt_tone.abs() < 1e-6 {
-            return;
-        }
-        self.tilt[0][0].process(out_l);
-        self.tilt[0][1].process(out_l);
-        self.tilt[1][0].process(out_r);
-        self.tilt[1][1].process(out_r);
+        self.tilt
+            .process(&mut self.tone, f64::from(self.sample_rate), out_l, out_r);
     }
 }

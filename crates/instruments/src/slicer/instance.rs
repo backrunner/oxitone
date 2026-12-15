@@ -170,7 +170,6 @@ impl SlicerInstance {
     }
 
     fn render_segment(&mut self, out_l: &mut [f32], out_r: &mut [f32]) {
-        let frames = out_l.len();
         let Some(sample) = self.sample.as_deref() else {
             return;
         };
@@ -185,28 +184,19 @@ impl SlicerInstance {
             let voice = self.pool.voice_mut(i);
             voice.render(&chans, &self.zeros, out_l, out_r);
             voice.level = voice.amp.level() * voice.gain();
-            if voice.is_drained() || !voice.amp.is_active() {
+            if !voice.has_declick() && (voice.is_drained() || !voice.amp.is_active()) {
                 self.pool.release(i);
                 if let Some(slice) = self.slot_slice(i) {
                     self.slot_for_slice[slice] = -1;
                 }
             }
         }
-        // Global level/pan after the voice sum; `pan` is a stereo balance
-        // (unity at center), slice pans already panned mono→stereo.
-        let mut k = 0usize;
-        while k < frames {
-            let end = (k + 32).min(frames);
-            let pan = self.pan.value();
-            let (gl, gr) = (1.0 - pan.max(0.0), 1.0 + pan.min(0.0));
-            for j in k..end {
-                let gain = self.level.next_sample();
-                self.pan.next_sample();
-                out_l[j] *= gain * gl;
-                out_r[j] *= gain * gr;
-            }
-            k = end;
-        }
+        crate::synth_gain::apply_stereo_balance_output(
+            &mut self.level,
+            &mut self.pan,
+            out_l,
+            out_r,
+        );
     }
 }
 
@@ -290,7 +280,8 @@ impl PluginInstance for SlicerInstance {
             if !voice.active {
                 continue;
             }
-            let stream = (voice.remaining_input_frames() as f64 / voice.rate()) as u64;
+            let stream = (voice.remaining_input_frames() as f64 / voice.rate()) as u64
+                + voice.filter_tail_frames();
             longest = longest.max(stream);
         }
         longest + release + 2

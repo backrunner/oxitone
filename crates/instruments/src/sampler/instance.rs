@@ -7,25 +7,25 @@
 use std::sync::Arc;
 
 use oxitone_core::wire::ResampleQuality;
-use oxitone_dsp::gain_pan::{stereo_balance_gains, OnePoleSmoother};
+use oxitone_dsp::gain_pan::OnePoleSmoother;
 use oxitone_graph::abi::{NoteEventKind, PluginInstance, ProcessContext};
 use oxitone_samples::PreparedSample;
 
 use super::params as p;
-use crate::sample_voice::{SampleVoicePool, VoiceStart, MAX_RATE, MIN_RATE};
+use crate::sample_voice::SampleVoicePool;
 
-const MAX_VOICES: usize = 32;
+pub(super) const MAX_VOICES: usize = 32;
 const SMOOTH_MS: f64 = 5.0;
 
 pub struct SamplerInstance {
-    sample_rate: f64,
+    pub(super) sample_rate: f64,
     max_block: usize,
     resample_quality: ResampleQuality,
-    values: Vec<f64>,
-    sample: Option<Arc<PreparedSample>>,
-    bank: Option<crate::multisampler::Bank>,
-    voice_regions: [usize; MAX_VOICES],
-    pool: SampleVoicePool,
+    pub(super) values: Vec<f64>,
+    pub(super) sample: Option<Arc<PreparedSample>>,
+    pub(super) bank: Option<crate::multisampler::Bank>,
+    pub(super) voice_regions: [usize; MAX_VOICES],
+    pub(super) pool: SampleVoicePool,
     level: OnePoleSmoother,
     pan: OnePoleSmoother,
     zeros: Vec<f32>,
@@ -112,79 +112,7 @@ impl SamplerInstance {
         }
     }
 
-    fn adsr_params(&self) -> (f64, f64, f32, f64) {
-        (
-            self.values[p::AMP_ATTACK],
-            self.values[p::AMP_DECAY],
-            self.values[p::AMP_SUSTAIN] as f32,
-            self.values[p::AMP_RELEASE],
-        )
-    }
-
-    fn start_frame(&self, sample: &PreparedSample) -> u64 {
-        let frame = (self.values[p::START_SECONDS] * self.sample_rate).round() as u64;
-        frame.min(sample.frames().saturating_sub(1))
-    }
-
-    fn note_on(&mut self, pitch: u8, velocity: f32) {
-        let (sample, root, region_gain, region_index) = if let Some(bank) = &self.bank {
-            let Some(index) = bank.select(pitch, velocity) else {
-                return;
-            };
-            let region = &bank.regions[index];
-            (
-                region.sample.as_ref(),
-                region.root - self.values[crate::multisampler::TRANSPOSE],
-                region.gain,
-                index,
-            )
-        } else {
-            let Some(sample) = self.sample.as_deref() else {
-                return;
-            };
-            (sample, self.values[p::ROOT_KEY], 1., 0)
-        };
-        let semitones = f64::from(pitch) - root;
-        let rate = 2f64.powf(semitones / 12.0).clamp(MIN_RATE, MAX_RATE);
-        let sensitivity = self.values[p::VELOCITY_SENSITIVITY];
-        let gain = (region_gain * ((1.0 - sensitivity) + sensitivity * f64::from(velocity))) as f32;
-        let base = self.start_frame(sample);
-        let stream_len = sample.frames() - base;
-        let loop_region = if self.values[p::LOOP_MODE] as usize == p::LOOP_FORWARD {
-            sample.loop_points.and_then(|lp| {
-                let (s, e) = (lp.start_frame, lp.end_frame.min(sample.frames()));
-                (s >= base && s < e).then_some((s - base, e - base))
-            })
-        } else {
-            debug_assert_eq!(self.values[p::LOOP_MODE] as usize, p::LOOP_OFF);
-            None
-        };
-        let slot = self.pool.allocate(gain);
-        self.voice_regions[slot] = region_index;
-        let adsr = self.adsr_params();
-        self.pool.voice_mut(slot).start(VoiceStart {
-            note: pitch,
-            rate,
-            base,
-            stream_len,
-            loop_region,
-            reverse: false,
-            gain,
-            pan: 0.0,
-            adsr,
-        });
-    }
-
-    fn note_off(&mut self, pitch: u8) {
-        for i in 0..self.pool.len() {
-            if self.pool.voice(i).active && self.pool.voice(i).note == pitch {
-                self.pool.voice_mut(i).amp.note_off();
-            }
-        }
-    }
-
     fn render_segment(&mut self, out_l: &mut [f32], out_r: &mut [f32]) {
-        let frames = out_l.len();
         for i in 0..self.pool.len() {
             if !self.pool.voice(i).active {
                 continue;
@@ -203,28 +131,16 @@ impl SamplerInstance {
             let voice = self.pool.voice_mut(i);
             voice.render(&chans, &self.zeros, out_l, out_r);
             voice.level = voice.amp.level() * voice.gain();
-            if voice.is_drained() || !voice.amp.is_active() {
+            if !voice.has_declick() && (voice.is_drained() || !voice.amp.is_active()) {
                 self.pool.release(i);
             }
         }
-        // Global level/pan after the voice sum; `pan` is a unity-center stereo
-        // balance smoothed per sample (hoisted when settled).
-        if self.level.is_settled() && self.pan.is_settled() {
-            let gain = self.level.value();
-            let (gl, gr) = stereo_balance_gains(self.pan.value());
-            let (gain_l, gain_r) = (gain * gl, gain * gr);
-            for j in 0..frames {
-                out_l[j] *= gain_l;
-                out_r[j] *= gain_r;
-            }
-        } else {
-            for j in 0..frames {
-                let gain = self.level.next_sample();
-                let (gl, gr) = stereo_balance_gains(self.pan.next_sample());
-                out_l[j] *= gain * gl;
-                out_r[j] *= gain * gr;
-            }
-        }
+        crate::synth_gain::apply_stereo_balance_output(
+            &mut self.level,
+            &mut self.pan,
+            out_l,
+            out_r,
+        );
     }
 }
 
@@ -306,7 +222,8 @@ impl PluginInstance for SamplerInstance {
             if !voice.active {
                 continue;
             }
-            let stream = (voice.remaining_input_frames() as f64 / voice.rate()) as u64;
+            let stream = (voice.remaining_input_frames() as f64 / voice.rate()) as u64
+                + voice.filter_tail_frames();
             longest = longest.max(stream);
         }
         longest + release + 2

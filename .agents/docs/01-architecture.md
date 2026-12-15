@@ -73,13 +73,14 @@ oxitone/
     vst3-host/            # oxitone-vst3-host: isolated macOS helper + optional bounded native stream
     bench/                # oxitone-bench: criterion + callback harness
     example-drums/        # oxitone-example-drums: safe oxitone-plugin drum-machine cdylib example
+    bitwave/              # oxitone-bitwave: standalone oxitone.bitwave chip instrument, Plugin ABI 1.0
     acemusic-mlx/         # oxitone-acemusic-mlx: offline generation and Metal stem separation daemon
   vendor/acemusic-mlx/    # pinned Git submodule providing acemusic-mlx and acemusic-daemon
   plugins/ace-music-v1/   # DAW generator manifest, installer and MCP stdio bridge
   apps/
     preview/              # oxitone-preview: GPUI read-only viewer; links engine crates directly
   schemas/                # JSON schema / protocol fixtures
-  examples/               # executable projects: after-the-horizon (flagship), drum-machine, offline, web
+  examples/               # executable projects: after-the-horizon (flagship), bitwave, drum-machine, offline, web
   benches/                # scenario manifests and golden assets
   .agents/
 ```
@@ -113,6 +114,7 @@ The first npm package may bundle `@oxitone/core`, `@oxitone/protocol`, and the n
 | `oxitone-plugin`      | safe Rust Plugin ABI 1.0 traits, POD C ABI definitions, panic-guarded trampolines, manifest builder      | heap allocations on audio path, engine/graph state  |
 | `oxitone-oxp`         | Rust OXP 1.0 `OXP1` binary/bundle parser & `OxpBuilder`, cache extraction, global/project resolver       | realtime audio callback, DAW UI, AST writeback      |
 | `oxitone-oxp-builtin` | single-plugin ABI 1.0 cdylib exporter (`OXITONE_OXP_PLUGIN_ID`) for all 52 first-party plugins           | host lifecycle, multi-plugin aggregation            |
+| `oxitone-bitwave`     | standalone eight-voice chiptune instrument and manifest from `oxitone-plugin`                            | built-in registration, host and device access       |
 | `oxitone`             | pure-Rust Engine Host SDK (`Engine`, `LoadedProject`), plugin registration, transport, export            | declarative music authoring builders, AST writeback |
 | `oxitone-importers`   | multi-format DAW project importers (`ProjectImporter` registry, FLP/ZIP parser, IR, TS/Snapshot emitter) | realtime audio callback, DAW UI, GPL parser code    |
 | `oxitone-cli`         | native Rust `oxitone` binary (`import`, `render`, `export-midi`, `doctor`, `oxp` + TS CLI delegate)      | AST writeback, JS/TS runtime execution              |

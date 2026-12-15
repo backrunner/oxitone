@@ -113,6 +113,7 @@ impl MixerEngine {
                 audible_gain: LinearSmoother::new(audible_target),
                 audible_target,
                 mute_ramp_samples,
+                first_audio: true,
                 mute,
                 solo: spec.and_then(|s| s.solo).unwrap_or(false),
                 master_send_ratio: spec.and_then(|s| s.master_send_ratio).unwrap_or(1.0) as f32,

@@ -146,6 +146,23 @@ impl<const N: usize> Controls<N> {
             settled: true,
         }
     }
+    pub fn snap_map(&mut self, params: &std::collections::BTreeMap<String, f64>) {
+        for (id, &raw) in params {
+            if raw.is_finite() {
+                if let Some(i) = self.table.iter().position(|p| p.id == id) {
+                    let clamped = raw.clamp(self.table[i].min, self.table[i].max);
+                    let val = if self.table[i].unit == Unit::Enum {
+                        clamped.round()
+                    } else {
+                        clamped
+                    };
+                    self.current[i] = val;
+                    self.target[i] = val;
+                }
+            }
+        }
+        self.settled = true;
+    }
     pub fn events(&mut self, events: &[ParameterEvent<'_>]) {
         for event in events {
             if let Some(i) = self.table.iter().position(|p| p.id == event.parameter_id) {

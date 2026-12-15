@@ -1,0 +1,246 @@
+{
+  "date": "2026-12-15",
+  "machine": {
+    "cpu": "Apple M5 Max",
+    "os": "macOS 27.2.1",
+    "arch": "aarch64",
+    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)"
+  },
+  "scope": "Embedded Rust instrument. Offline and simulated sink only. No physical MIDI controller, device playback, human listening or external plug-in audio comparison.",
+  "sampleRate": 48000,
+  "blockSize": 128,
+  "fixture": "examples/offline/src/instruments/performance-bank.ts",
+  "parity": "node scripts/smoke/instruments/genre-parity.mjs --performance",
+  "format": "Two bars plus a 1.5 s tail, seed 79, float32 stereo WAV. Complete channel including inserts and channel fader. One 9600-point source from a separate original offline render of A4.",
+  "checks": "For each sound compare every native and Wasm sample. Verify allocation, deallocation and memory size counters unchanged over 512 process blocks. Mono loss = 10 log10(mid energy / (mid + side energy)).",
+  "patches": [
+    {
+      "genre": "lofi",
+      "id": "rainOnGlass",
+      "name": "Rain on Glass",
+      "base": "porcelainTines",
+      "bpm": 82,
+      "truePeakDbfs": -13.895626666576721,
+      "integratedLufs": -20.43450479467921,
+      "durationSeconds": 7.353666666666666,
+      "frames": 352976,
+      "maxPcmDelta": 0,
+      "monoLossDb": -0.05296161440617418,
+      "meanStereoDc": 0.0009035779421837874
+    },
+    {
+      "genre": "dubstep",
+      "id": "splitCurrent",
+      "name": "Split Current",
+      "base": "tidalWub",
+      "bpm": 140,
+      "truePeakDbfs": -10.435934984096454,
+      "integratedLufs": -21.86603959077542,
+      "durationSeconds": 4.9285625,
+      "frames": 236571,
+      "maxPcmDelta": 1.1920928955078125e-7,
+      "monoLossDb": -0.07062061698616556,
+      "meanStereoDc": 0.000018166763838856402
+    },
+    {
+      "genre": "brostep",
+      "id": "chromeSyntax",
+      "name": "Chrome Syntax",
+      "base": "ratchetJaw",
+      "bpm": 150,
+      "truePeakDbfs": -10.519852863742589,
+      "integratedLufs": -21.81320408775621,
+      "durationSeconds": 4.7,
+      "frames": 225600,
+      "maxPcmDelta": 1.1920928955078125e-7,
+      "monoLossDb": -0.014349253610628849,
+      "meanStereoDc": -0.000491365292552696
+    },
+    {
+      "genre": "house",
+      "id": "sideStreet",
+      "name": "Side Street",
+      "base": "terraceStab",
+      "bpm": 124,
+      "truePeakDbfs": -9.126365590163571,
+      "integratedLufs": -21.927142147844922,
+      "durationSeconds": 5.370958333333333,
+      "frames": 257806,
+      "maxPcmDelta": 8.940696716308594e-8,
+      "monoLossDb": -0.09795165755743596,
+      "meanStereoDc": -0.000010147363716280778
+    },
+    {
+      "genre": "futureBass",
+      "id": "iridescent",
+      "name": "Iridescent",
+      "base": "cloudLifts",
+      "bpm": 150,
+      "truePeakDbfs": -8.655215098450773,
+      "integratedLufs": -21.651695603384443,
+      "durationSeconds": 4.7,
+      "frames": 225600,
+      "maxPcmDelta": 0,
+      "monoLossDb": -0.7827398739093182,
+      "meanStereoDc": -1.967913451455669e-7
+    }
+  ],
+  "coherentProbe": "cargo test -p oxitone-instruments performance_tests -- --nocapture",
+  "pitchTest": {
+    "inputHz": 375,
+    "outputHz": 440,
+    "secondHarmonicHz": 880,
+    "amplitudeOrder": [
+      "fundamental",
+      "second harmonic"
+    ],
+    "firstGranular": [
+      0.045337,
+      0.012876
+    ],
+    "phaseAlignedGranular": [
+      0.339437,
+      0.158396
+    ],
+    "extracted": [
+      0.339372,
+      0.158266
+    ],
+    "spectral": [
+      0.339411,
+      0.158392
+    ]
+  },
+  "synthProcess": {
+    "command": "cargo bench -p oxitone-bench --bench synth_motion -- --warm-up-time 1 --measurement-time 3 --sample-size 30",
+    "metric": "Criterion central estimate in microseconds per 128 frames. Shared host, no device. First run overlapped concurrent builds. Second run separate from this workspace's other checks. Not callback measurements.",
+    "hybrid": "1x, one granular oscillator, one spectral oscillator, one bend-warped wavetable, two buses, key-tracked LFO 2. 4096 points of a 375 Hz sine for the PCM inputs.",
+    "voices": [
+      8,
+      32
+    ],
+    "deadlineUs": 2666.66667,
+    "first": {
+      "default": [
+        13.966,
+        50.485
+      ],
+      "full": [
+        93.675,
+        380.2
+      ],
+      "electronic": [
+        147.83,
+        650.44
+      ],
+      "layers": [
+        173.36,
+        3275.8
+      ],
+      "layers_2x": [
+        373.79,
+        3327.1
+      ],
+      "layers_4x": [
+        591.72,
+        21687
+      ],
+      "hybrid": [
+        145.39,
+        2719.4
+      ]
+    },
+    "second": {
+      "default": [
+        11.38,
+        40.228
+      ],
+      "full": [
+        73.967,
+        221.62
+      ],
+      "electronic": [
+        130.39,
+        386.15
+      ],
+      "layers": [
+        165.23,
+        401.34
+      ],
+      "layers_2x": [
+        250.32,
+        777.06
+      ],
+      "layers_4x": [
+        557.1,
+        1632
+      ],
+      "hybrid": [
+        117.6,
+        295.18
+      ]
+    },
+    "device": null,
+    "callbackP95Ms": null,
+    "callbackP99Ms": null,
+    "xruns": null
+  },
+  "simulatedSession": {
+    "benchmark": "render/realtime soak",
+    "plugin": null,
+    "pluginFaults": null,
+    "date": "2026-12-15",
+    "machine": {
+      "cpu": "Apple M5 Max",
+      "os": "macOS 27.2.1",
+      "arch": "aarch64",
+      "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)"
+    },
+    "sink": "simulated",
+    "device": null,
+    "config": {
+      "sampleRate": 48000,
+      "blockSize": 128,
+      "renderAheadBlocks": 4,
+      "latencyMode": "buffered",
+      "tracks": 8,
+      "automationLanes": 8,
+      "seed": 7,
+      "seconds": 8,
+      "metronome": false,
+      "metronomeToggles": 0,
+      "loopEndFrame": 768000,
+      "workerJitter": null
+    },
+    "latency": {
+      "frames": 674,
+      "seconds": 0.014041666666666666,
+      "breakdown": {
+        "ring": 512,
+        "resampler": 0,
+        "deviceBuffer": 128,
+        "safetyOffset": 10,
+        "deviceLatency": 24
+      }
+    },
+    "results": {
+      "blocks": 3732,
+      "xruns": 0,
+      "deadlineMisses": 0,
+      "nanBlocks": 0,
+      "queueDrops": 0,
+      "performanceWarnings": 0,
+      "engineLoadEma": 0.024810564505985913,
+      "engineLoadMax": 0.024810564505985913,
+      "ringOccupancyMaxFrames": 512,
+      "blockTimeNs": {
+        "p50": 65536,
+        "p95": 131072,
+        "p99": 131072,
+        "max": 262144,
+        "deadline": 2666666
+      },
+      "events": []
+    }
+  }
+}

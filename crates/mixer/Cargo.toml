@@ -8,6 +8,7 @@ license.workspace = true
 oxitone-core = { path = "../core" }
 oxitone-dsp = { path = "../dsp" }
 oxitone-graph = { path = "../graph" }
+serde_json.workspace = true
 
 [features]
 default = ["effects-full", "visualizers"]

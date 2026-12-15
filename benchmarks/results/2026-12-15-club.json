@@ -1,0 +1,464 @@
+{
+  "date": "2026-12-15",
+  "machine": {
+    "cpu": "Apple M5 Max",
+    "os": "macOS 27.2.1",
+    "arch": "aarch64",
+    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)"
+  },
+  "sampleRate": 48000,
+  "blockSize": 128,
+  "device": null,
+  "factory": {
+    "count": 170,
+    "packages": {
+      "paperRoom": 18,
+      "tidalGrid": 24,
+      "ironArc": 18,
+      "nightBus": 18,
+      "openSky": 22,
+      "highline": 18,
+      "chromeBounce": 18,
+      "criticalMass": 18,
+      "essentials": 16
+    },
+    "roles": {
+      "key": 21,
+      "synth": 25,
+      "pluck": 21,
+      "bass": 38,
+      "lead": 26,
+      "chord": 22,
+      "sub": 17
+    },
+    "integratedLufs": [
+      -24.837515666673017,
+      -21.101867482265078
+    ],
+    "truePeakDbfs": [
+      -17.302146149446752,
+      -5.094981500804465
+    ],
+    "minMonoDb": -2.6181804582364427,
+    "maxAbsDc": 0.0016564965242746607,
+    "maxSampleDifference": 1.862645149230957e-7,
+    "checks": "One bar per role with 1.6 seconds of tail. Compare 48 kHz float stereo native and WASM plus 512 processed blocks per patch with unchanged WASM allocation counters. No device output."
+  },
+  "analysis": {
+    "description": "Public previews have different scores, processing, and MP3 encoding. Descriptive medians only. Critical Mass includes one Reese. Open Sky compares four retained chords. See examples/offline/docs/CLUB-BANK.md.",
+    "fields": [
+      "count",
+      "lowDb",
+      "presenceDb",
+      "airDb",
+      "centroidHz",
+      "crestDb",
+      "monoDb"
+    ],
+    "groups": [
+      {
+        "pack": "tidalGrid",
+        "role": "bass",
+        "ids": [
+          "floorquake",
+          "crowdSurge",
+          "riotVowel",
+          "flashCrush"
+        ],
+        "preview": [
+          6,
+          -3.37,
+          -12.94,
+          -14.69,
+          830,
+          10.98,
+          -0.23
+        ],
+        "factory": [
+          4,
+          -2.7,
+          -12.43,
+          -15.81,
+          860,
+          8.86,
+          -0.41
+        ]
+      },
+      {
+        "pack": "criticalMass",
+        "role": "bass",
+        "ids": [
+          "coreBreach",
+          "blackRotor",
+          "slagHammer",
+          "deepReactor",
+          "splitAtom",
+          "deadCurrent"
+        ],
+        "preview": [
+          6,
+          -3.91,
+          -12.12,
+          -12.3,
+          1223,
+          11.13,
+          -0.68
+        ],
+        "factory": [
+          6,
+          -2.58,
+          -9.77,
+          -13.24,
+          1114.5,
+          9.02,
+          -0.4
+        ]
+      },
+      {
+        "pack": "highline",
+        "role": "lead",
+        "ids": [
+          "beaconLine",
+          "pacificGold",
+          "firstLight"
+        ],
+        "preview": [
+          3,
+          -5.94,
+          -9.54,
+          -13.7,
+          1229,
+          15.35,
+          -0.96
+        ],
+        "factory": [
+          3,
+          -53.28,
+          -9.49,
+          -16.18,
+          1359,
+          14.72,
+          -0.91
+        ]
+      },
+      {
+        "pack": "highline",
+        "role": "pluck",
+        "ids": [
+          "liftBell",
+          "amberRain",
+          "daybreak"
+        ],
+        "preview": [
+          2,
+          -7.1,
+          -21.47,
+          -27.48,
+          624,
+          15.17,
+          -0.79
+        ],
+        "factory": [
+          3,
+          -37.56,
+          -14.82,
+          -20.42,
+          752,
+          19.51,
+          -0.54
+        ]
+      },
+      {
+        "pack": "chromeBounce",
+        "role": "bass",
+        "ids": [
+          "springHeel",
+          "elasticClub",
+          "vendingMachine",
+          "backspin"
+        ],
+        "preview": [
+          5,
+          -3.97,
+          -12.75,
+          -17.58,
+          785,
+          12.5,
+          -0.15
+        ],
+        "factory": [
+          4,
+          -2.7,
+          -11.64,
+          -20.45,
+          662.5,
+          12.42,
+          -0.44
+        ]
+      },
+      {
+        "pack": "openSky",
+        "role": "chord",
+        "ids": [
+          "cloudLifts",
+          "ribbonChop",
+          "skylineLift",
+          "velourWave"
+        ],
+        "preview": [
+          8,
+          -4.33,
+          -9.81,
+          -12.27,
+          1431,
+          13.74,
+          -0.74
+        ],
+        "factory": [
+          4,
+          -14.25,
+          -11.8,
+          -14.68,
+          1113.5,
+          15.19,
+          -0.96
+        ]
+      }
+    ],
+    "beforeOpenSky": [
+      4,
+      -15.29,
+      -12.92,
+      -24.35,
+      801.5,
+      15.27,
+      -1.04
+    ],
+    "changedChords": [
+      {
+        "id": "cloudLifts",
+        "before": {
+          "id": "cloudLifts",
+          "lowDb": -20.35,
+          "presenceDb": -9.45,
+          "airDb": -21.27,
+          "centroidHz": 1134,
+          "crestDb": 15.79,
+          "monoDb": -0.6
+        },
+        "after": {
+          "id": "cloudLifts",
+          "lowDb": -20.03,
+          "presenceDb": -9.66,
+          "airDb": -11.72,
+          "centroidHz": 1637,
+          "crestDb": 15.62,
+          "monoDb": -0.6
+        }
+      },
+      {
+        "id": "ribbonChop",
+        "before": {
+          "id": "ribbonChop",
+          "lowDb": -17.06,
+          "presenceDb": -12.02,
+          "airDb": -28.11,
+          "centroidHz": 876,
+          "crestDb": 17.67,
+          "monoDb": -0.99
+        },
+        "after": {
+          "id": "ribbonChop",
+          "lowDb": -14.81,
+          "presenceDb": -9.75,
+          "airDb": -13.93,
+          "centroidHz": 1316,
+          "crestDb": 18.23,
+          "monoDb": -0.93
+        }
+      },
+      {
+        "id": "skylineLift",
+        "before": {
+          "id": "skylineLift",
+          "lowDb": -13.52,
+          "presenceDb": -13.82,
+          "airDb": -20.22,
+          "centroidHz": 727,
+          "crestDb": 14.74,
+          "monoDb": -1.08
+        },
+        "after": {
+          "id": "skylineLift",
+          "lowDb": -13.68,
+          "presenceDb": -13.86,
+          "airDb": -15.43,
+          "centroidHz": 911,
+          "crestDb": 14.76,
+          "monoDb": -0.98
+        }
+      },
+      {
+        "id": "velourWave",
+        "before": {
+          "id": "velourWave",
+          "lowDb": -9.21,
+          "presenceDb": -16.03,
+          "airDb": -27.43,
+          "centroidHz": 504,
+          "crestDb": 13.72,
+          "monoDb": -1.27
+        },
+        "after": {
+          "id": "velourWave",
+          "lowDb": -8.66,
+          "presenceDb": -14.03,
+          "airDb": -18.55,
+          "centroidHz": 676,
+          "crestDb": 14.67,
+          "monoDb": -1.28
+        }
+      }
+    ],
+    "gainInitialization": [
+      {
+        "pack": "tidalGrid",
+        "initialRampCrestDb": 15.06,
+        "configuredCrestDb": 8.86
+      },
+      {
+        "pack": "criticalMass",
+        "initialRampCrestDb": 14.38,
+        "configuredCrestDb": 9.02
+      },
+      {
+        "pack": "chromeBounce",
+        "initialRampCrestDb": 18.22,
+        "configuredCrestDb": 12.42
+      }
+    ]
+  },
+  "demo": [
+    {
+      "title": "tidalGrid",
+      "start": 0,
+      "frames": 401143,
+      "gainDb": 2.032,
+      "peak4xDb": -5.214,
+      "lufs": -22
+    },
+    {
+      "title": "criticalMass",
+      "start": 8.6571,
+      "frames": 379200,
+      "gainDb": 1.949,
+      "peak4xDb": -5.124,
+      "lufs": -22
+    },
+    {
+      "title": "highline",
+      "start": 16.8571,
+      "frames": 432000,
+      "gainDb": 0.6,
+      "peak4xDb": -3.322,
+      "lufs": -22
+    },
+    {
+      "title": "chromeBounce",
+      "start": 26.1571,
+      "frames": 437714,
+      "gainDb": 0.326,
+      "peak4xDb": -3.18,
+      "lufs": -22
+    },
+    {
+      "title": "openSky",
+      "start": 35.5762,
+      "frames": 379200,
+      "gainDb": 1.202,
+      "peak4xDb": -5.867,
+      "lufs": -22
+    }
+  ],
+  "synthMotion": {
+    "command": "cargo bench -p oxitone-bench --bench synth_motion -- --warm-up-time 1 --measurement-time 3 --sample-size 30",
+    "description": "Criterion point estimates for the synth alone. The separate simulated test uses a standard eight-track project. Neither measures device callback times.",
+    "microseconds": {
+      "default_8_voices_128": 7.9929,
+      "full_8_voices_128": 44.47,
+      "electronic_8_voices_128": 86.312,
+      "layers_8_voices_128": 96.184,
+      "layers_2x_8_voices_128": 189.97,
+      "layers_4x_8_voices_128": 376.26,
+      "hybrid_8_voices_128": 73.159,
+      "default_32_voices_128": 31.799,
+      "full_32_voices_128": 177.54,
+      "electronic_32_voices_128": 376.89,
+      "layers_32_voices_128": 444.44,
+      "layers_2x_32_voices_128": 934.06,
+      "layers_4x_32_voices_128": 1547.4,
+      "hybrid_32_voices_128": 290.66
+    },
+    "callbackP95": null,
+    "callbackP99": null,
+    "xruns": null
+  },
+  "simulated": {
+    "benchmark": "render/realtime soak",
+    "plugin": null,
+    "pluginFaults": null,
+    "date": "2026-12-15",
+    "machine": {
+      "cpu": "Apple M5 Max",
+      "os": "macOS 27.2.1",
+      "arch": "aarch64",
+      "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)"
+    },
+    "sink": "simulated",
+    "device": null,
+    "config": {
+      "sampleRate": 48000,
+      "blockSize": 128,
+      "renderAheadBlocks": 4,
+      "latencyMode": "buffered",
+      "tracks": 8,
+      "automationLanes": 8,
+      "seed": 7,
+      "seconds": 8,
+      "metronome": false,
+      "metronomeToggles": 0,
+      "loopEndFrame": 768000,
+      "workerJitter": null
+    },
+    "latency": {
+      "frames": 674,
+      "seconds": 0.014041666666666666,
+      "breakdown": {
+        "ring": 512,
+        "resampler": 0,
+        "deviceBuffer": 128,
+        "safetyOffset": 10,
+        "deviceLatency": 24
+      }
+    },
+    "results": {
+      "blocks": 3757,
+      "xruns": 0,
+      "deadlineMisses": 0,
+      "nanBlocks": 0,
+      "queueDrops": 0,
+      "performanceWarnings": 0,
+      "engineLoadEma": 0.037669376655288286,
+      "engineLoadMax": 0.037669376655288286,
+      "ringOccupancyMaxFrames": 512,
+      "blockTimeNs": {
+        "p50": 65536,
+        "p95": 262144,
+        "p99": 262144,
+        "max": 262144,
+        "deadline": 2666666
+      },
+      "events": []
+    }
+  }
+}

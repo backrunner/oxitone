@@ -15,7 +15,15 @@ fn benchmark(c: &mut Criterion) {
     };
     let mut group = c.benchmark_group("instruments/synth_motion");
     for voices in [8, 32] {
-        for mode in ["default", "full", "electronic"] {
+        for mode in [
+            "default",
+            "full",
+            "electronic",
+            "layers",
+            "layers_2x",
+            "layers_4x",
+            "hybrid",
+        ] {
             let mut values = BTreeMap::from([("amp.sustain".into(), 0.7)]);
             if mode != "default" {
                 values.extend(
@@ -40,7 +48,7 @@ fn benchmark(c: &mut Criterion) {
                     .map(|(k, v)| (k.into(), v)),
                 );
             }
-            if mode == "electronic" {
+            if mode == "electronic" || mode.starts_with("layers") {
                 values.extend(
                     [
                         ("oscA.octave", 1.),
@@ -62,13 +70,52 @@ fn benchmark(c: &mut Criterion) {
                     .map(|(k, v)| (k.into(), v)),
                 );
             }
+            if mode.starts_with("layers") {
+                values.extend(
+                    [
+                        ("oscC.level", 0.3),
+                        ("oscC.unison", 3.),
+                        ("oscC.pitch", 7.),
+                        ("filter2.routing", 2.),
+                        ("filter2.type", 2.),
+                        ("lfo3.beats", 0.5),
+                        ("mod.8.source", 13.),
+                        ("mod.8.target", 15.),
+                        ("mod.8.amount", 0.2),
+                        ("mod.15.source", 14.),
+                        ("mod.15.target", 19.),
+                        ("mod.15.amount", 0.4),
+                    ]
+                    .map(|(k, v)| (k.into(), v)),
+                );
+            }
+            let state = match mode {
+                "hybrid" => {
+                    values.extend([
+                        ("oscA.unison".into(), 1.),
+                        ("oscB.unison".into(), 1.),
+                        ("oscC.level".into(), 0.15),
+                    ]);
+                    let pcm = (0..4096)
+                        .map(|i| (i as f64 * std::f64::consts::TAU / 128.).sin())
+                        .collect::<Vec<_>>();
+                    Some(serde_json::json!({"version":1,"oversampling":1,"layers":{
+                        "oscA":{"source":{"mode":"granular","pcm":pcm,"sampleRate":48000,"rootHz":375}},
+                        "oscB":{"source":{"mode":"spectral","pcm":pcm,"sampleRate":48000,"rootHz":375}},
+                        "oscC":{"warp2":{"mode":"bend","amount":0.4}}
+                    },"performance":{"keyRatio":0.5,"buses":[{"sends":[1,0,0,0],"drive":0.3},{"sends":[0,1,1,1]}]}}))
+                }
+                "layers_2x" => Some(serde_json::json!({"version":1,"oversampling":2})),
+                "layers_4x" => Some(serde_json::json!({"version":1,"oversampling":4})),
+                _ => None,
+            };
             let resources = PluginResources::new();
             let mut synth = WavetableSynthPlugin
                 .try_create_v3(&CreateContext {
                     host: &host,
                     resample_quality: ResampleQuality::Sinc256,
                     parameters: &values,
-                    state: None,
+                    state: state.as_ref(),
                     resources: &resources,
                     callbacks: None,
                 })

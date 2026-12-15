@@ -36,10 +36,11 @@ pub fn pages() -> Vec<Page> {
                         choice(
                             "filter.type",
                             "Mode",
-                            &["Low pass", "High pass", "Band pass"],
+                            &["Low pass", "High pass", "Band pass", "Off"],
                         ),
                         knob("filter.cutoff", "Cutoff"),
                         knob("filter.resonance", "Resonance"),
+                        knob("filter.lowCutHz", "Low Cut"),
                         knob("filter.keyTrack", "Key Track"),
                         knob("filterEnv.amount", "Env → Cutoff"),
                     ],
@@ -54,6 +55,39 @@ pub fn pages() -> Vec<Page> {
                         knob("velocitySensitivity", "Velocity"),
                         knob("level", "Volume"),
                         knob("pan", "Pan"),
+                    ],
+                ),
+            ],
+        },
+        Page {
+            id: "motion".into(),
+            title: "Sweep & Drift".into(),
+            groups: vec![
+                group(
+                    "sweep",
+                    "Beat Sweep",
+                    3,
+                    vec![
+                        Control::Toggle {
+                            parameter: "sweep.enabled".into(),
+                            label: Some("Sweep".into()),
+                        },
+                        knob("sweep.beats", "Beats"),
+                        knob("sweep.curve", "Curve"),
+                        knob("filter.cutoff", "Start"),
+                        knob("sweep.toHz", "Target"),
+                        knob("sweep.fade", "Fade"),
+                    ],
+                ),
+                group(
+                    "drift",
+                    "Random Drift",
+                    2,
+                    vec![
+                        knob("drift.rateHz", "Rate"),
+                        knob("drift.cutoff", "Cutoff"),
+                        knob("drift.level", "Level"),
+                        knob("drift.pan", "Pan"),
                     ],
                 ),
             ],

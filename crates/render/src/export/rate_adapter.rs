@@ -62,6 +62,25 @@ struct ResamplingState {
     zeros: Vec<f32>,
 }
 
+/// Transparent post-resampling Gibbs overshoot guard (`<= 0.985` linear bit-identical
+/// passthrough; `> 0.985` C1 soft saturation bounded strictly below `1.0` so downsampling
+/// a `0.0 dBFS`-limited mix never clips fixed-point FLAC or lossy encoders).
+#[inline(always)]
+fn guard_gibbs_overshoot(buf: &mut [f32]) {
+    const KNEE: f32 = 0.985;
+    const HEADROOM: f32 = 0.014;
+    for x in buf {
+        if !x.is_finite() {
+            *x = 0.0;
+        } else {
+            let a = x.abs();
+            if a > KNEE {
+                *x = x.signum() * (KNEE + HEADROOM * ((a - KNEE) / HEADROOM).tanh());
+            }
+        }
+    }
+}
+
 /// Pass-through or `Sinc512` streaming sample-rate adapter for one export file.
 pub struct RateAdapter {
     inner: Option<ResamplingState>,
@@ -76,20 +95,10 @@ impl RateAdapter {
         let step = f64::from(in_rate) / f64::from(out_rate);
         let mut left = SincResampler::with_quality(ResampleQuality::Sinc512, step, block);
         let mut right = SincResampler::with_quality(ResampleQuality::Sinc512, step, block);
-        let prefix = left.latency_input_frames(step).round() as usize;
+        let prefix = left.latency_input_frames(step).round().max(0.0) as u64;
+        left.prime_zeros(prefix);
+        right.prime_zeros(prefix);
         let zeros = vec![0.0f32; block];
-        let mut dummy = vec![0.0f32; block];
-        let mut fed = 0usize;
-        while fed < prefix {
-            let chunk = (prefix - fed).min(block);
-            let pl = left.process(&zeros[..chunk], &mut dummy, step);
-            let pr = right.process(&zeros[..chunk], &mut dummy, step);
-            debug_assert_eq!(pl, pr);
-            fed += pl.consumed;
-            if pl.consumed == 0 {
-                break;
-            }
-        }
         let out_cap = ((block as f64 / step).ceil() as usize + 64).max(block);
         Self {
             inner: Some(ResamplingState {
@@ -130,6 +139,8 @@ impl RateAdapter {
             pos += rl.consumed;
             if rl.produced > 0 {
                 state.total_out += rl.produced as u64;
+                guard_gibbs_overshoot(&mut state.out_l[..rl.produced]);
+                guard_gibbs_overshoot(&mut state.out_r[..rl.produced]);
                 emit(&state.out_l[..rl.produced], &state.out_r[..rl.produced])?;
             } else if rl.consumed == 0 {
                 break;
@@ -159,6 +170,8 @@ impl RateAdapter {
             let take = rl.produced.min((expected_out - state.total_out) as usize);
             if take > 0 {
                 state.total_out += take as u64;
+                guard_gibbs_overshoot(&mut state.out_l[..take]);
+                guard_gibbs_overshoot(&mut state.out_r[..take]);
                 emit(&state.out_l[..take], &state.out_r[..take])?;
             } else if rl.consumed == 0 {
                 break;

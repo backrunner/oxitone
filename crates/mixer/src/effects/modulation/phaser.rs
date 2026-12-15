@@ -8,7 +8,7 @@
 
 use std::sync::OnceLock;
 
-use oxitone_dsp::ftz::flush_denormal;
+use oxitone_dsp::ftz::flush_denormal_f64;
 use oxitone_graph::{
     HostContext, Plugin, PluginCapabilities, PluginDescriptor, PluginInstance, ProcessContext,
 };
@@ -36,33 +36,50 @@ impl Plugin for PhaserPlugin {
             &DESCRIPTOR,
             "oxitone.phaser",
             &TABLE,
-            PluginCapabilities::default(),
+            PluginCapabilities {
+                reports_tail: true,
+                ..Default::default()
+            },
         )
     }
 
     fn create(&self, host: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(PhaserInstance::new(host.sample_rate, host.max_block_size))
     }
+
+    fn try_create_configured(
+        &self,
+        host: &HostContext,
+        parameters: &std::collections::BTreeMap<String, f64>,
+        state: Option<&serde_json::Value>,
+    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+        crate::effects::reject_state(state)?;
+        let mut instance = PhaserInstance::new(host.sample_rate, host.max_block_size);
+        for channel in &mut instance.channels {
+            channel.controls.snap_map(parameters);
+        }
+        Ok(Box::new(instance))
+    }
 }
 
 /// First-order allpass: y = a*x + z; z = x - a*y.
 #[derive(Clone, Copy)]
 struct Allpass {
-    z: f32,
+    z: f64,
 }
 
 impl Allpass {
     #[inline]
-    fn next(&mut self, x: f32, a: f32) -> f32 {
+    fn next(&mut self, x: f64, a: f64) -> f64 {
         let y = a * x + self.z;
-        self.z = flush_denormal(x - a * y);
+        self.z = flush_denormal_f64(x - a * y);
         y
     }
 }
 
 struct ChannelState {
     stages: [Allpass; MAX_STAGES],
-    feedback: f32,
+    feedback: f64,
     os: Oversampler2x,
     controls: Controls<5>,
     phase: f64,
@@ -84,6 +101,7 @@ struct PhaserInstance {
     sample_rate: f64,
     max_block: usize,
     channels: [ChannelState; 2],
+    tail: u64,
 }
 
 impl PhaserInstance {
@@ -96,6 +114,7 @@ impl PhaserInstance {
                 ChannelState::new(sample_rate, max_block, 0.0),
                 ChannelState::new(sample_rate, max_block, 0.25),
             ],
+            tail: 0,
         }
     }
 
@@ -120,20 +139,21 @@ impl PhaserInstance {
                 // ±2 octaves around the center frequency, strictly below Nyquist.
                 let freq = (v[2] * 2f64.powf(v[1] * 2.0 * lfo)).clamp(20.0, max_freq);
                 let t = (core::f64::consts::PI * freq / fs2).tan();
-                let a = ((t - 1.0) / (t + 1.0)) as f32;
+                let a = (t - 1.0) / (t + 1.0);
                 let stage_count = if v[4] >= 0.5 { 8 } else { 4 };
                 if stage_count == 4 {
                     for stage in &mut channel.stages[4..] {
                         stage.z = 0.0;
                     }
                 }
-                let dry = *x;
-                let mut y = dry + channel.feedback * v[3] as f32;
+                let dry = f64::from(*x);
+                let fb_sig = (channel.feedback * v[3] * 0.5).tanh() * 2.0;
+                let mut y = dry + fb_sig;
                 for stage in channel.stages.iter_mut().take(stage_count) {
                     y = stage.next(y, a);
                 }
-                channel.feedback = flush_denormal(y);
-                *x = 0.5 * (dry + y);
+                channel.feedback = flush_denormal_f64(y);
+                *x = (0.5 * (dry + y)) as f32;
             }
             let down = channel.os.downsample(chunk);
             slice.copy_from_slice(down);
@@ -143,6 +163,10 @@ impl PhaserInstance {
 }
 
 impl PluginInstance for PhaserInstance {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
+
     fn prepare(&mut self, sample_rate: f64, max_block_size: u32) {
         let max_block = (max_block_size as usize).max(1);
         self.sample_rate = sample_rate;
@@ -160,6 +184,10 @@ impl PluginInstance for PhaserInstance {
         }
         crate::effects::pass_inputs(ctx);
         let frames = ctx.frames;
+        let active = ctx.outputs[0][..frames]
+            .iter()
+            .chain(&ctx.outputs[1][..frames])
+            .any(|v| v.abs() > 1e-9);
         let sample_rate = self.sample_rate;
         let max_block = self.max_block;
         let (left, right) = ctx.outputs.split_at_mut(1);
@@ -175,6 +203,17 @@ impl PluginInstance for PhaserInstance {
             sample_rate,
             max_block,
         );
+        let fb = self.channels[0].controls.target[3];
+        self.tail = if active {
+            let ring = if fb > 1e-3 {
+                (sample_rate * 0.25 * fb) as u64
+            } else {
+                16
+            };
+            self.latency_frames() + ring
+        } else {
+            self.tail.saturating_sub(frames as u64)
+        };
     }
 
     fn reset(&mut self) {
@@ -187,10 +226,11 @@ impl PluginInstance for PhaserInstance {
             channel.controls.reset();
             channel.phase = if ch == 0 { 0.0 } else { 0.25 };
         }
+        self.tail = 0;
     }
 
     fn tail_frames(&self) -> u64 {
-        0
+        self.tail
     }
 
     fn latency_frames(&self) -> u64 {

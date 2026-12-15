@@ -104,3 +104,25 @@ fn curved_segments_keep_duration_endpoints_and_retrigger_continuity() {
         assert_eq!(e.level(), 0.);
     }
 }
+
+#[test]
+fn sustain_param_update_during_sustain_updates_level_and_releases_smoothly() {
+    let mut e = env();
+    e.note_on();
+    for _ in 0..20 {
+        e.next_sample();
+    }
+    assert_eq!(e.stage(), AdsrStage::Sustain);
+    assert_eq!(e.level(), 0.5);
+
+    e.set_params(0.010, 0.010, 0.2, 0.010);
+    assert!((e.level() - 0.2).abs() < 1e-6);
+    assert!((e.next_sample() - 0.2).abs() < 1e-6);
+
+    e.note_off();
+    let first_release = e.next_sample();
+    assert!(
+        (first_release - 0.18).abs() < 1e-5,
+        "expected smooth release from updated sustain 0.2, got {first_release}"
+    );
+}

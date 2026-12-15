@@ -3,7 +3,10 @@ use crate::effects::{db_to_linear, descriptor, enum_param, oversample::Oversampl
 use oxitone_core::wire::{
     ParameterMapping as Map, ParameterSmoothing as Smooth, ParameterUnit as Unit,
 };
-use oxitone_dsp::{ftz::flush_denormal, gain_pan::OnePoleSmoother};
+use oxitone_dsp::{
+    ftz::{flush_denormal, flush_denormal_f64},
+    gain_pan::OnePoleSmoother,
+};
 use oxitone_graph::{
     HostContext, Plugin, PluginCapabilities, PluginDescriptor, PluginInstance, ProcessContext,
 };
@@ -63,6 +66,19 @@ impl Plugin for DistortionPlugin {
             )
         })
     }
+    fn try_create_v3(
+        &self,
+        ctx: &oxitone_graph::CreateContext<'_>,
+    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+        super::validate_gain_config(ctx)?;
+        let mut instance = Instance::new(ctx.host.sample_rate, ctx.host.max_block_size);
+        for (key, value) in ctx.parameters {
+            instance.parameter(key, *value);
+        }
+        instance.reset();
+        Ok(Box::new(instance))
+    }
+
     fn create(&self, host: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(Instance::new(host.sample_rate, host.max_block_size))
     }
@@ -80,7 +96,7 @@ struct Instance {
     gains: Vec<f32>,
     out_gains: Vec<f32>,
     max_block: usize,
-    dc: [f32; 2],
+    dc: [f64; 2],
     low: [f32; 2],
 }
 impl Instance {
@@ -128,6 +144,10 @@ impl Instance {
     }
 }
 impl PluginInstance for Instance {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
+
     fn prepare(&mut self, rate: f64, block: u32) {
         let max_block = (block as usize).max(1);
         self.rate = rate;
@@ -147,7 +167,8 @@ impl PluginInstance for Instance {
         let bias = self.bias;
         let bias_tanh = bias.tanh();
         let tone = (1. - (-std::f64::consts::TAU * self.tone / self.rate).exp()) as f32;
-        let dc = (1. - (-std::f64::consts::TAU * 8. / self.rate).exp()) as f32;
+        let dc = 1. - (-std::f64::consts::TAU * 8. / self.rate).exp();
+        crate::effects::pass_inputs(ctx);
         let mut offset = 0;
         while offset < ctx.frames {
             let chunk = (ctx.frames - offset).min(self.max_block);
@@ -168,7 +189,7 @@ impl PluginInstance for Instance {
             let gains = &self.gains[..chunk];
             for ch in 0..2 {
                 let wet = self.os[ch].process(
-                    &ctx.inputs[ch][offset..offset + chunk],
+                    &ctx.outputs[ch][offset..offset + chunk],
                     true,
                     &mut |band| {
                         for (i, value) in band.iter_mut().enumerate() {
@@ -188,9 +209,10 @@ impl PluginInstance for Instance {
                     },
                 );
                 for (n, &value) in wet.iter().enumerate() {
-                    self.dc[ch] = flush_denormal(self.dc[ch] + (value - self.dc[ch]) * dc);
-                    self.low[ch] =
-                        flush_denormal(self.low[ch] + (value - self.dc[ch] - self.low[ch]) * tone);
+                    let v64 = f64::from(value);
+                    self.dc[ch] = flush_denormal_f64(self.dc[ch] + (v64 - self.dc[ch]) * dc);
+                    let clean = (v64 - self.dc[ch]) as f32;
+                    self.low[ch] = flush_denormal(self.low[ch] + (clean - self.low[ch]) * tone);
                     let og = if out_settled {
                         out_const
                     } else {

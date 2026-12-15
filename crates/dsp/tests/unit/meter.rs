@@ -59,3 +59,32 @@ fn integrated_gate_keeps_the_absolute_floor_after_relative_gating() {
     assert_eq!(integrated_lufs(&[0.; 4], 1), f64::NEG_INFINITY);
     assert_eq!(integrated_lufs(&[1.; 3], 1), f64::NEG_INFINITY);
 }
+
+#[test]
+fn k_weighting_1khz_gain_is_invariant_across_sample_rates() {
+    let measure_1khz_db = |sr: u32| -> f64 {
+        let mut stages = k_weighting(sr);
+        let frames = sr as usize;
+        let mut energy = 0.0f64;
+        let settle = frames / 2;
+        for n in 0..frames {
+            let x = (std::f64::consts::TAU * 1000.0 * n as f64 / sr as f64).sin() as f32;
+            let s0 = stages[0].next(x);
+            let y = stages[1].next(s0);
+            if n >= settle {
+                energy += f64::from(y) * f64::from(y);
+            }
+        }
+        let rms_out = (energy / (frames - settle) as f64).sqrt();
+        20.0 * (rms_out * std::f64::consts::SQRT_2).log10()
+    };
+    let ref_48k = measure_1khz_db(48_000);
+    for sr in [16_000, 44_100, 96_000, 192_000] {
+        let db = measure_1khz_db(sr);
+        let tol = if sr < 44_100 { 0.06 } else { 0.01 };
+        assert!(
+            (db - ref_48k).abs() < tol,
+            "1 kHz K-weighting at {sr} Hz = {db:.4} dB vs 48 kHz {ref_48k:.4} dB"
+        );
+    }
+}

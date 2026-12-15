@@ -7,7 +7,10 @@ import {
   Project,
   Pattern,
   wavetable,
+  wavetablePreset,
+  additivePreset,
   sampler,
+  createNoiseChannelPreset,
   createChannelPreset,
   createPluginPreset,
   applyPreset,
@@ -97,6 +100,17 @@ it("moves sample presets and remaps resource IDs without embedding audio or losi
   }
 });
 
+it("validates only against registered plugins when embedded instruments are disabled", async () => {
+  const preset = createNoiseChannelPreset("pureWhiteNoise");
+  expect(validatePreset(preset)).toEqual(preset);
+  expect(() => validatePreset(preset, { loadBuiltins: false })).toThrow();
+  const { project, channel } = song();
+  project.withLoadBuiltins(false);
+  const before = project.snapshot();
+  await expect(applyPreset(project, channel, preset)).rejects.toThrow();
+  expect(project.snapshot()).toEqual(before);
+});
+
 it("validates effect, format/ABI, version, range and structured-state contracts", () => {
   const effect = createPluginPreset(
     { pluginId: "oxitone.delay", pluginVersion: "1.0.0", parameters: { feedback: 0.3 }, mix: 0.2 },
@@ -110,4 +124,19 @@ it("validates effect, format/ABI, version, range and structured-state contracts"
   expect(() =>
     validatePreset(createPluginPreset({ ...wavetable(), state: { invalid: true } }, "instrument")),
   ).toThrow();
+  expect(() => validatePreset(effect, { loadBuiltins: false })).toThrowError(
+    expect.objectContaining({ code: "PluginManifestMismatch" }),
+  );
+  expect(() => wavetablePreset("serumPluck", { oscA: null as never })).toThrow();
+  expect(() => additivePreset("jazzDrawbarOrgan", { formant: null as never })).toThrow();
+  expect(() =>
+    wavetable({
+      performance: {
+        insertMacros: [
+          { macro: 1, slot: 0, parameter: "mix", from: 0, to: 1 },
+          { macro: 2, slot: 0, parameter: "mix", from: 1, to: 0 },
+        ],
+      },
+    }),
+  ).toThrow(/duplicate insertMacros target/);
 });

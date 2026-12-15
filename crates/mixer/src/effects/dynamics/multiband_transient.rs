@@ -37,6 +37,28 @@ impl Plugin for MultibandTransientPlugin {
     fn create(&self, h: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(Instance::new(h.sample_rate))
     }
+    fn try_create_configured(
+        &self,
+        h: &HostContext,
+        parameters: &std::collections::BTreeMap<String, f64>,
+        state: Option<&serde_json::Value>,
+    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+        crate::effects::reject_state(state)?;
+        let mut instance = Instance::new(h.sample_rate);
+        instance.controls.snap_map(parameters);
+        instance.split = std::array::from_fn(|_| {
+            Crossover::new(
+                h.sample_rate,
+                instance.controls.target[0],
+                instance.controls.target[1],
+            )
+        });
+        instance.split_hz = [
+            instance.controls.target[0].min(instance.controls.target[1] * 0.8),
+            instance.controls.target[1],
+        ];
+        Ok(Box::new(instance))
+    }
 }
 
 struct Instance {
@@ -48,6 +70,8 @@ struct Instance {
     long_rel: [f64; 3],
     gain_db: [f64; 3],
     split_hz: [f64; 2],
+    adaa: [(f64, f64); 2],
+    clip_active: bool,
     tick: u8,
 }
 
@@ -62,6 +86,8 @@ impl Instance {
             long_rel: [-120.; 3],
             gain_db: [0.; 3],
             split_hz: [150., 3000.],
+            adaa: [(0., 0.); 2],
+            clip_active: false,
             tick: 0,
         }
     }
@@ -79,6 +105,10 @@ fn step_env_coeff(env: f64, target: f64, atk_c: f64, rel_c: f64) -> f64 {
 }
 
 impl PluginInstance for Instance {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
+
     fn prepare(&mut self, rate: f64, _: u32) {
         self.rate = rate;
         self.controls.set_rate(rate);
@@ -129,8 +159,18 @@ impl PluginInstance for Instance {
                 c_long_rel = env_coeff(v[9] * 3.5, self.rate);
                 out_lin = crate::effects::db_to_linear(v[11]);
             }
-            let bands_l = self.split[0].next(ctx.inputs[0][n]);
-            let bands_r = self.split[1].next(ctx.inputs[1][n]);
+            let in_l = if ctx.inputs[0][n].is_finite() {
+                ctx.inputs[0][n]
+            } else {
+                0.
+            };
+            let in_r = if ctx.inputs[1][n].is_finite() {
+                ctx.inputs[1][n]
+            } else {
+                0.
+            };
+            let bands_l = self.split[0].next(in_l);
+            let bands_r = self.split[1].next(in_r);
             let out_db = v[11];
             let mut sum_l = 0.0f32;
             let mut sum_r = 0.0f32;
@@ -157,12 +197,22 @@ impl PluginInstance for Instance {
                 sum_r += bands_r[b] * gain;
             }
             let clip = v[10] >= 0.5;
-            for (ch, mut y) in [sum_l, sum_r].into_iter().enumerate() {
-                if clip && y.abs() > 0.8 {
-                    y = y.signum() * (0.8 + 0.2 * ((y.abs() - 0.8) / 0.2).tanh());
-                }
-                ctx.outputs[ch][n] = y;
+            for (ch, y) in [sum_l, sum_r].into_iter().enumerate() {
+                ctx.outputs[ch][n] = if clip {
+                    if !self.clip_active {
+                        let xf = f64::from(y);
+                        self.adaa[ch] = (
+                            xf,
+                            super::transient_shaper::knee_soft_clip_antideriv(xf, 0.80),
+                        );
+                    }
+                    super::transient_shaper::adaa1_soft_clip(y, 0.80, &mut self.adaa[ch])
+                } else {
+                    self.adaa[ch] = (0., 0.);
+                    y
+                };
             }
+            self.clip_active = clip;
         }
     }
 
@@ -176,6 +226,8 @@ impl PluginInstance for Instance {
         self.long_rel = [-120.; 3];
         self.gain_db = [0.; 3];
         self.split_hz = [f64::NAN, f64::NAN];
+        self.adaa = [(0., 0.); 2];
+        self.clip_active = false;
         self.tick = 0;
     }
 

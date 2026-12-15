@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
+import { createPluginPreset, validatePreset } from "@oxitone/core";
 import { currentTargetId, inspectOxp, packOxp } from "@oxitone/oxp";
 import { oxpPluginSpecSchema } from "@oxitone/protocol";
 import { runOxpCommand } from "../../src/oxp.js";
@@ -102,6 +103,13 @@ describe("OXP standalone .ts DAW assignment, target lock preservation & CLI inst
     expect(doc.frame!.snapshot.channels[0]!.effectChain.map((e) => e.pluginId)).toEqual(["fixture.gain"]);
     expect(doc.frame!.oxpPlugins).toHaveLength(1);
     expect(doc.frame!.oxpPlugins[0]!.expectedBinaryHash).toMatch(/^[a-f0-9]{64}$/);
+    const fxPreset = createPluginPreset(
+      { pluginId: "fixture.gain", pluginVersion: "1.0.0", parameters: { gain: 0.75 } },
+      "effect",
+    );
+    expect(
+      validatePreset(fxPreset, { allowPlugins: "any", loadBuiltins: false, oxpPlugins: doc.frame!.oxpPlugins }),
+    ).toEqual(fxPreset);
     const songText = doc.view.files.find((f) => f.path === entryPath)!.text;
     expect(songText).toContain("withOxpRegistration");
     expect(songText).toContain("plugins/fixture.gain.oxp");

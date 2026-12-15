@@ -7,7 +7,7 @@ use oxitone_graph::{
     PreparedResource, ProcessContext, ResourceKind, ResourceSlotDescriptor,
 };
 
-use super::{max_impulse_frames_for_rate, Impulse};
+use super::{max_impulse_frames_for_rate, synthetic_room, Impulse};
 use crate::effects::{
     controls::{Control as C, Controls},
     fractional::FractionalDelay,
@@ -59,7 +59,9 @@ impl Plugin for ConvolverPlugin {
             ));
         }
         if ctx.resources.is_empty() {
-            return Ok(Box::new(Instance::new(ctx.host.sample_rate, None)));
+            let mut instance = Instance::new(ctx.host.sample_rate, None);
+            instance.controls.snap_map(ctx.parameters);
+            return Ok(Box::new(instance));
         }
         if ctx.resources.len() != 1 || !ctx.resources.contains_key("impulse") {
             return Err(OxitoneError::new(
@@ -81,18 +83,33 @@ impl Plugin for ConvolverPlugin {
             .channels
             .first()
             .ok_or_else(|| OxitoneError::new(codes::INVALID_PROJECT, "impulse has no channels"))?;
+        let right = sample.channels.get(1).unwrap_or(first);
+        let src_sr = sample.metadata.source_sample_rate;
+        let dst_sr = sample.sample_rate;
+        let channels = if src_sr > 0 && dst_sr > 0 && src_sr != dst_sr {
+            let scale = (f64::from(src_sr) / f64::from(dst_sr)) as f32;
+            [
+                first.iter().map(|&v| v * scale).collect(),
+                right.iter().map(|&v| v * scale).collect(),
+            ]
+        } else {
+            [first.clone(), right.clone()]
+        };
         let impulse = Impulse {
-            channels: [
-                first.clone(),
-                sample.channels.get(1).unwrap_or(first).clone(),
-            ],
+            channels,
             sample_rate: f64::from(sample.sample_rate),
         };
-        from_impulse(impulse, ctx.host.sample_rate)
+        let mut instance = validate_impulse(impulse, ctx.host.sample_rate)?;
+        instance.controls.snap_map(ctx.parameters);
+        Ok(Box::new(instance))
     }
 }
 
 pub fn from_impulse(impulse: Impulse, rate: f64) -> Result<Box<dyn PluginInstance>, OxitoneError> {
+    Ok(Box::new(validate_impulse(impulse, rate)?))
+}
+
+fn validate_impulse(impulse: Impulse, rate: f64) -> Result<Instance, OxitoneError> {
     let count = impulse.channels[0].len();
     let max_frames = max_impulse_frames_for_rate(rate);
     if count == 0
@@ -113,43 +130,7 @@ pub fn from_impulse(impulse: Impulse, rate: f64) -> Result<Box<dyn PluginInstanc
             "effect.resources.impulse",
         ));
     }
-    Ok(Box::new(Instance::new(rate, Some(Arc::new(impulse)))))
-}
-
-fn room(rate: f64) -> Impulse {
-    let length = (rate * 0.35) as usize;
-    let channels = std::array::from_fn(|ch| {
-        let mut seed = 0x739abc2fu32.wrapping_add(ch as u32 * 89131);
-        let mut low = 0.;
-        (0..length)
-            .map(|i| {
-                seed ^= seed << 13;
-                seed ^= seed >> 17;
-                seed ^= seed << 5;
-                let noise = seed as f64 / u32::MAX as f64 * 2. - 1.;
-                low += 0.35 * (noise - low);
-                let time = i as f64 / rate;
-                let diffuse = low
-                    * (-24. * time).exp()
-                    * (time / 0.02).min(1.)
-                    * 0.018
-                    * (48000. / rate).sqrt();
-                let early = if [0.007, 0.013, 0.023, 0.037]
-                    .iter()
-                    .any(|t| i == ((t + ch as f64 * 0.0007) * rate) as usize)
-                {
-                    0.2 * (-24. * time).exp()
-                } else {
-                    0.
-                };
-                (diffuse + early) as f32
-            })
-            .collect()
-    });
-    Impulse {
-        channels,
-        sample_rate: rate,
-    }
+    Ok(Instance::new(rate, Some(Arc::new(impulse))))
 }
 
 struct Instance {
@@ -165,7 +146,9 @@ struct Instance {
 
 impl Instance {
     fn new(rate: f64, resource: Option<Arc<Impulse>>) -> Self {
-        let impulse = resource.clone().unwrap_or_else(|| Arc::new(room(rate)));
+        let impulse = resource
+            .clone()
+            .unwrap_or_else(|| Arc::new(synthetic_room(rate)));
         Self {
             rate,
             resource,
@@ -180,11 +163,15 @@ impl Instance {
 }
 
 impl PluginInstance for Instance {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
+
     fn prepare(&mut self, rate: f64, _: u32) {
         let impulse = self
             .resource
             .clone()
-            .unwrap_or_else(|| Arc::new(room(rate)));
+            .unwrap_or_else(|| Arc::new(synthetic_room(rate)));
         self.rate = rate;
         self.controls.set_rate(rate);
         self.engines = std::array::from_fn(|ch| PartitionedConvolver::new(&impulse.channels[ch]));
@@ -215,9 +202,13 @@ impl PluginInstance for Instance {
             let delay = v[0] * 0.001 * self.rate;
             let hp = 1. - (-std::f64::consts::TAU * v[1] / self.rate).exp();
             let lp = 1. - (-std::f64::consts::TAU * v[2].min(self.rate * 0.45) / self.rate).exp();
+            let hp_mix = (v[1] - 20.0).clamp(0.0, 1.0);
+            let lp_mix = ((20_000.0 - v[2]) / 200.0).clamp(0.0, 1.0);
+            let out_gain = 10f64.powf(v[3] / 20.);
             let mut active = false;
             for ch in 0..2 {
-                let x = ctx.inputs[ch][n];
+                let raw = ctx.inputs[ch][n];
+                let x = if raw.is_finite() { raw } else { 0.0 };
                 active |= x.abs() > 1e-9;
                 let wet = self.engines[ch].next(x);
                 let delayed = if delay <= 0. {
@@ -229,19 +220,22 @@ impl PluginInstance for Instance {
                     self.predelay[ch].read(delay)
                 };
                 self.predelay[ch].push(wet);
-                self.low[ch][0] += hp * (delayed as f64 - self.low[ch][0]);
-                let high = if v[1] <= 20.0001 {
-                    delayed as f64
+                let d64 = delayed as f64;
+                self.low[ch][0] += hp * (d64 - self.low[ch][0]);
+                let high = if hp_mix <= 0.0 {
+                    d64
                 } else {
-                    delayed as f64 - self.low[ch][0]
+                    d64 - self.low[ch][0] * hp_mix
                 };
                 self.low[ch][1] += lp * (high - self.low[ch][1]);
-                let y = if v[2] >= 19999.99 {
+                let y = if lp_mix <= 0.0 {
                     high
-                } else {
+                } else if lp_mix >= 1.0 {
                     self.low[ch][1]
+                } else {
+                    high + (self.low[ch][1] - high) * lp_mix
                 };
-                ctx.outputs[ch][n] = (y * 10f64.powf(v[3] / 20.)) as f32;
+                ctx.outputs[ch][n] = (y * out_gain) as f32;
                 for s in &mut self.low[ch] {
                     if s.abs() < 1e-20 {
                         *s = 0.;

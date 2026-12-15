@@ -28,6 +28,9 @@ impl WetShape {
             envelope: 0.,
         }
     }
+    pub fn snap_map(&mut self, params: &std::collections::BTreeMap<String, f64>) {
+        self.controls.snap_map(params);
+    }
     pub fn set_rate(&mut self, rate: f64) {
         self.rate = rate;
         self.controls.set_rate(rate);

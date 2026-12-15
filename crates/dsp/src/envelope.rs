@@ -48,13 +48,32 @@ impl Adsr {
         }
     }
 
-    /// Parameter update at a block boundary (control rate). Segment steps
-    /// are (re)computed at the next segment start, not mid-segment.
+    /// Parameter update at a block boundary (control rate). Active release
+    /// segments adapt smoothly when `release_s` shortens so live automation
+    /// never leaves voices ringing beyond `tail_frames()`.
     pub fn set_params(&mut self, attack_s: f64, decay_s: f64, sustain: f32, release_s: f64) {
         self.attack_s = attack_s.max(0.0);
         self.decay_s = decay_s.max(0.0);
         self.sustain = sustain.clamp(0.0, 1.0);
-        self.release_s = release_s.max(0.0);
+        if self.stage == AdsrStage::Sustain {
+            self.level = f64::from(self.sustain);
+        }
+        let next_release = release_s.max(0.0);
+        if self.stage == AdsrStage::Release && (next_release - self.release_s).abs() > 1e-9 {
+            self.release_s = next_release;
+            let full = self.segment_samples(self.release_s);
+            if full == 0 {
+                self.level = 0.0;
+                self.remaining = 0;
+                self.stage = AdsrStage::Idle;
+            } else if full < self.remaining {
+                self.step = -self.level / f64::from(full);
+                self.start_segment(full, 0., 2);
+                self.remaining = full;
+            }
+        } else {
+            self.release_s = next_release;
+        }
     }
 
     fn segment_samples(&self, seconds: f64) -> u32 {

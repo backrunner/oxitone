@@ -22,41 +22,59 @@ and listed in the DAW `ProjectPluginCatalog`; cross-boundary tests must keep the
 agreement. Continuous controls are smoothed within DSP, with bounded storage
 allocated before processing.
 
-- Nonlinear filter: driven 2x state-variable filter, low/high/band/notch modes;
-  feedback saturation and resonance are bounded. Constant 48-frame latency.
-- Compactor: bounded upward compression with a silence floor and transient
-  emphasis/suppression; it is a density processor, not a named commercial clone.
-- Multiband Dynamics: stereo-linked three-band upward/downward dynamics with steep LR4 splits,
-  per-band trims and a global timing scale. Depth zero uses the phase-matched
-  crossover sum. This is an original algorithm, not preset or code compatibility.
-  Public names, IDs, UI and presets use descriptive Oxitone names; third-party
+All 40 built-in effects advertise `OXI_INITIAL_PARAMS_IN_CREATE` (`initial_params_in_create: true`)
+and accept initial physical parameters through the control-thread creation context (`try_create_v3`,
+with compile-time `<name>Beats -> <name>Seconds` conversion at initial BPM on both channel and
+mixer-bus inserts). Prepare and reset align internal smoothers to the configured targets on frame 0
+without first-block parameter replay, while subsequent runtime automation retains per-control smoothing.
+Non-finite input samples are sanitized before oversamplers, feedback loops, and lookahead delay lines.
+Shared three-band LR4 crossovers (`Crossover3`) use a single `BiquadKind::Allpass` section for mid/high
+phase alignment, and harmonic/tape saturation stages (`Distortion`, `Warmth`, `Exciter`, `Bass Enhancer`,
+`Tape`) use `f64` DC blockers for sub-Hz precision across 44.1–192 kHz.
+
+- Nonlinear filter: driven 2x zero-delay-feedback OTA state-variable filter solved via
+  two-step Newton-Raphson iteration, with normalized bandpass gain across Q
+  and low/high/band/notch modes; feedback saturation and resonance are bounded. Constant 48-frame latency.
+- Compactor: bounded upward compression with separate upward density and fast 1 ms transient
+  ballistics, a silence floor and transient emphasis/suppression; it is a density processor,
+  not a named commercial clone.
+- Multiband Dynamics: stereo-linked three-band upward/downward dynamics with steep LR4 splits
+  (`f64` crossover sections and detector ballistics), per-band trims and a global timing scale.
+  Depth zero uses the phase-matched crossover sum. This is an original algorithm, not preset or
+  code compatibility. Public names, IDs, UI and presets use descriptive Oxitone names; third-party
   product names are not used as aliases or compatibility labels.
-- Resonator: four tuned damped modes with harmonic/inharmonic spacing and stereo spread.
+- Resonator: four tuned damped modes with harmonic/inharmonic spacing, sample-rate-normalized
+  `(48000 / fs).sqrt()` excitation and stereo spread.
 - Frequency shifter: analytic-signal quadrature modulation, signed Hz shift;
-  frequencies shift additively, with a 257-tap windowed Hilbert FIR and 128-frame
-  latency. Quadrature accuracy degrades near DC/Nyquist; extreme shifts can fold
+  frequencies shift additively, with a sample-rate-scaled (`scale = round(fs / 48000).max(1)`)
+  `256 * scale + 1`-tap Blackman-windowed Hilbert FIR and `128 * scale`-frame latency
+  (257 taps / 128 frames at 48 kHz) preserving low-frequency opposite-sideband rejection at 96/192 kHz.
+  Quadrature accuracy degrades near DC/Nyquist; extreme shifts can fold
   content at the band edges. Pitch shifter supports three constant-latency modes
   (`mode`: 0=Pitch semitones/cents, 1=Tune Hz harmonic ratio `sourceHz` → `targetHz`,
-  2=Shift Hz latency-aligned additive Hilbert SSB `shiftHz`); Pitch/Tune Hz use
-  overlapping delay grains to preserve duration (with modulation coloration, without
-  claiming formant-preserving vocal or phase-vocoder quality).
+  2=Shift Hz latency-aligned additive Hilbert SSB `shiftHz` with rate-scaled Hilbert delay absorbed
+  inside the constant window latency); Pitch/Tune Hz use overlapping delay grains to preserve duration
+  (with modulation coloration, without claiming formant-preserving vocal or phase-vocoder quality).
   Its 50ms window reports half-window + 8 frames as nominal latency (1208 at
   48kHz) across all modes so automating `mode` never changes PDC. Tape reports 5ms + 48 frames
   (288 at 48kHz); speed modulation also moves the instantaneous read position.
 - Flanger: fractional delay sweep, signed feedback and stereo phase offset.
 - Convolver: partitioned FFT convolution, stereo or mono IR, 256-frame latency;
-  at most 262144 resampled IR frames, rejecting invalid/empty/oversized impulses
-  before DSP. No resource selects a deterministic built-in short room. IR changes
-  rebuild the graph; arbitrary impulse arrays/files are never loaded in process.
+  at most 262144 resampled IR frames (cross-rate resampled impulses are gain-normalized by
+  `source_sample_rate / sample_rate` to preserve unity convolution gain across sample rates),
+  rejecting invalid/empty/oversized impulses before DSP. No resource selects a deterministic
+  rate-invariant built-in short room. IR changes rebuild the graph; arbitrary impulse arrays/files
+  are never loaded in process.
 - Bitcrush: sample-and-hold rate reduction, quantization (`mode`: Round/Fold), pre-crush
-  `driveDb`, deterministic `jitter`, and post-crush reconstruction `lowpassHz`.
+  `driveDb`, deterministic `jitter`, and continuous warm-state post-crush reconstruction `lowpassHz`.
   Aliasing/quantization are intentional creative processing, distinct from export dither.
 - Tape: 2x oversampled mastering/creative tape coloration (`speed` 15/30 ips, `driveDb`,
-  `bias`, pre-saturation `headBumpDb`/`headBumpHz`, dynamic `hfComp`, `toneHz` bandwidth,
-  deterministic `wow`/`flutter`, stereo `crosstalk`, `outputDb`); no generated hiss, and
-  no claim to measured hardware calibration. Latency is 5ms + 48 frames (288 at 48kHz).
-- Spreader: high-band allpass decorrelation, M/S width and protected centered bass.
-- Limiter: stereo-linked 4x peak processing, fixed 5ms lookahead, bounded peak-hold
+  `bias` with post-saturation 10 Hz `f64` DC blocker, pre-saturation `headBumpDb`/`headBumpHz`,
+  dynamic `hfComp`, `toneHz` bandwidth, deterministic `wow`/`flutter`, stereo `crosstalk`,
+  `outputDb`); no generated hiss, and no claim to measured hardware calibration.
+  Latency is 5ms + 48 frames (288 at 48kHz).
+- Spreader: high-band bilinear rate-adapted allpass decorrelation, M/S width and protected centered bass.
+- Limiter: stereo-linked 4x peak processing (`f64` release ballistics), fixed 5ms lookahead, bounded peak-hold
   gain recovery and reconstruction margin, a gain ramp across the lookahead (the gain never
   steps: two moving averages spanning the lookahead bring every reduction in exactly as its
   peak leaves the delay), external sidechain detector (`sidechainGainDb`,
@@ -65,7 +83,7 @@ allocated before processing.
   detector reads the 4x-aligned external sidechain only (a silent routed sidechain causes
   zero gain reduction). Verify reconstructed true peaks with the offline meter; oversampling
   is an estimate, not an absolute analog guarantee. Latency is 5ms + 72 frames (312 at 48kHz).
-  A 0.99 linear reconstruction reserve (-0.087 dB) sits below the selected ceiling. `oxitone.limiter`
+  A 0.985 linear reconstruction reserve (-0.131 dB) sits below the selected ceiling. `oxitone.limiter`
   also serves as the graph's default master protection limiter (`ceilingDb: 0`).
 
 Compressor/Limiter/Gate/Transient Shaper/Dynamic EQ/Bus Compressor must use their own input when no sidechain route exists. A routed
@@ -124,11 +142,11 @@ only when preview telemetry attaches per-insert `AudioTap`s.
 ### Dynamics, imaging and tone
 
 - Transient Shaper: zero-latency differential multi-envelope attack/sustain shaper (`attackDb`,
-  `sustainDb`, `attackMs`, `releaseMs`, `detectorHz`, optional soft `clip`, `outputDb`) with
+  `sustainDb`, `attackMs`, `releaseMs`, `detectorHz`, optional ADAA1 antiderivative soft `clip`, `outputDb`) with
   optional sidechain detector input.
 - Maximizer: stereo-linked 4x peak lookahead mastering maximizer (`thresholdDb` pull-down
-  push, `ceilingDb`, cubic density `character`, dual-stage adaptive `releaseMs`, `stereoLink`)
-  with fixed 5ms + 72 frames latency (312 at 48kHz) and adaptive `0.99 - 0.11 * character`
+  push, `ceilingDb`, cubic density `character`, `f64` dual-stage adaptive `releaseMs`, `stereoLink`)
+  with fixed 5ms + 72 frames latency (312 at 48kHz) and adaptive `0.985 - 0.11 * character`
   linear reconstruction reserve. It shares the limiter's gain ramp; `character` applies smooth
   post-ramp cubic density shaping (`character: 0` is a plain lookahead limiter).
 - Balance: zero-latency insert-stage stereo `balance`, true stereo `pan`, M/S `width`, `gainDb`,
@@ -143,13 +161,13 @@ only when preview telemetry attaches per-insert `AudioTap`s.
   `color`, `lowpassHz`, `outputDb`) with phase-aligned 72-frame dry path.
 - Stereo Imager: zero-latency 3-band LR4 phase-compensated M/S width processor (`lowHz`,
   `highHz`, `lowWidth`, `midWidth`, `highWidth`) with mono-compatible mid/high `stereoize`
-  decorrelation (`stereoizeMs`) and `outputDb`.
+  decorrelation (`stereoizeMs`, bilinear rate-adapted allpasses, `reports_tail: true`) and `outputDb`.
 - Dynamic EQ: zero-latency 4-band shelving/parametric dynamic EQ (`band1..4` `freqHz`/`q`/
   `gainDb`/`dynDb`/`thresholdDb`, shared `attackMs`/`releaseMs`, `outputDb`) with optional
   external sidechain detector (`sidechain_input: true`).
 - Multiband Transient: zero-latency 3-band LR4 phase-compensated differential multi-envelope
   attack/sustain shaper (`lowHz`, `highHz`, per-band `AttackDb`/`SustainDb`, `attackMs`,
-  `releaseMs`, optional soft `clip`, `outputDb`).
+  `releaseMs`, optional ADAA1 antiderivative soft `clip`, `outputDb`).
 - Spectral Balancer: zero-latency 8-band adaptive spectral envelope balancer & resonance
   suppressor (`amount`, `profile` Neutral/Warm/Bright, `mode` Tame peaks/Balance, `crestDb`,
   `speed`, `focusLowHz`, `focusHighHz`, `delta` listen, `outputDb`).
@@ -160,8 +178,8 @@ only when preview telemetry attaches per-insert `AudioTap`s.
   Triode/Transformer/Velvet, `driveDb`, `bodyHz`/`bodyDb`, `silk` high shelf, delayed-dry
   `amount`, `outputDb`).
 - Bass Enhancer: 2x-oversampled (48-frame latency) psychoacoustic bass harmonic generator
-  (`frequencyHz`, `harmonics`, `driveDb`, `character` even/odd) with sub-octave reinforcement
-  (`subAmount`), 24 dB/oct `rumbleHz` protection, `dryLow`, and `outputDb`.
+  (`frequencyHz`, `harmonics`, `driveDb`, `character` even/odd) with mono-coherent Schmitt-hysteresis
+  sub-octave reinforcement (`subAmount`), 24 dB/oct `rumbleHz` protection, `dryLow`, and `outputDb`.
 - Bass Contour: zero-latency low-end focus & push-pull resonant contour (`crossoverHz`,
   bipolar `punch` Smooth/Punch envelope contrast, `contourHz`, `boostDb`, `cutDb`,
   `monoStrength`, `listenLow`, `outputDb`).

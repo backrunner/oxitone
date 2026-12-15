@@ -70,26 +70,37 @@ impl Split {
 pub(crate) struct Crossover {
     first: Split,
     upper: Split,
-    compensation: Split,
+    compensation: BiquadF64,
 }
 impl Crossover {
     pub fn new(rate: f64, low: f64, high: f64) -> Self {
         Self {
             first: Split::new(rate, low),
             upper: Split::new(rate, high),
-            compensation: Split::new(rate, high),
+            compensation: BiquadF64::new(design(
+                BiquadKind::Allpass,
+                rate,
+                high.min(rate * 0.45),
+                std::f64::consts::FRAC_1_SQRT_2,
+                0.,
+            )),
         }
     }
     pub fn update(&mut self, rate: f64, low: f64, high: f64) {
         self.first.update(rate, low);
         self.upper.update(rate, high);
-        self.compensation.update(rate, high);
+        self.compensation.set_coeffs(design(
+            BiquadKind::Allpass,
+            rate,
+            high.min(rate * 0.45),
+            std::f64::consts::FRAC_1_SQRT_2,
+            0.,
+        ));
     }
     pub fn next(&mut self, x: f32) -> [f32; 3] {
         let [low, upper] = self.first.next(x);
         let [mid, high] = self.upper.next(upper);
-        let [a, b] = self.compensation.next(low);
-        [a + b, mid, high]
+        [self.compensation.next(low), mid, high]
     }
     pub fn reset(&mut self) {
         self.first.reset();

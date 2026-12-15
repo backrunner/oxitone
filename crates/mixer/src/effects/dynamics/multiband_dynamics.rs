@@ -33,6 +33,24 @@ impl Plugin for MultibandDynamicsPlugin {
     fn create(&self, h: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(Instance::new(h.sample_rate))
     }
+    fn try_create_configured(
+        &self,
+        h: &HostContext,
+        parameters: &std::collections::BTreeMap<String, f64>,
+        state: Option<&serde_json::Value>,
+    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+        crate::effects::reject_state(state)?;
+        let mut instance = Instance::new(h.sample_rate);
+        instance.controls.snap_map(parameters);
+        instance.split = std::array::from_fn(|_| {
+            Crossover::new(
+                h.sample_rate,
+                instance.controls.target[4],
+                instance.controls.target[5],
+            )
+        });
+        Ok(Box::new(instance))
+    }
 }
 struct Instance {
     rate: f64,
@@ -55,6 +73,9 @@ impl Instance {
     }
 }
 impl PluginInstance for Instance {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
     fn prepare(&mut self, rate: f64, _: u32) {
         self.rate = rate;
         self.controls.set_rate(rate);
@@ -73,10 +94,17 @@ impl PluginInstance for Instance {
                 }
             }
             self.tick = (self.tick + 1) % 32;
-            let bands = [
-                self.split[0].next(ctx.inputs[0][n]),
-                self.split[1].next(ctx.inputs[1][n]),
-            ];
+            let in_l = if ctx.inputs[0][n].is_finite() {
+                ctx.inputs[0][n]
+            } else {
+                0.
+            };
+            let in_r = if ctx.inputs[1][n].is_finite() {
+                ctx.inputs[1][n]
+            } else {
+                0.
+            };
+            let bands = [self.split[0].next(in_l), self.split[1].next(in_r)];
             let mut gain = [0f32; 3];
             for b in 0..3 {
                 let peak = bands[0][b].abs().max(bands[1][b].abs()) as f64;

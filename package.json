@@ -31,6 +31,8 @@
     "schemas": "pnpm --filter @oxitone/protocol run generate",
     "example": "pnpm --filter @oxitone/example-offline start",
     "example:drums": "pnpm --filter @oxitone/example-drums start",
+    "example:bitwave": "pnpm build:oxp --plugins oxitone.bitwave --out examples/bitwave/target && node examples/bitwave/audition.ts",
+    "example:patina": "pnpm build:oxp --plugins oxitone.patina,oxitone.additive,example.drums --out examples/patina/target && node packages/cli/dist/index.js render examples/patina/src/song.ts examples/patina/target/velvet-attic.wav",
     "build:preview": "node scripts/build-preview.mjs",
     "build:cli": "cargo build -p oxitone-cli --release",
     "install:cli": "cargo build -p oxitone-cli --release && pnpm --filter @oxitone/cli... --filter oxitone... build && node scripts/install-cli.mjs",

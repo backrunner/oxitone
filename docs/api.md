@@ -108,6 +108,21 @@ routes. LFO rates use Hz. See the [synthesis contract](../.agents/docs/13-electr
 for ranges, modulation scaling and bandwidth limits. GPUI shows these source values
 and waveforms in Oscillators, Modulation and Matrix pages; code/watch controls them.
 
+### Noise atmospheres and sweeps
+
+```ts
+const bed = noisePreset("distantWind", { seed: 92, drift: { rateHz: 0.23, pan: 0.32 } });
+const riser = noisePreset("edmWhiteRiser", { sweep: { beats: 8 } });
+const raw = whiteNoise({ filter: { type: "off" }, level: 0.1 });
+```
+
+The note triggers the instrument. Set the note length to eight quarter notes for
+the rise above. `sweep.toHz` sets the destination from `filter.cutoff`. Positive
+`curve` accelerates the sweep and negative values slow it down. `fade` spans −1
+(fade out) to +1 (fade in). `filter.lowCutHz` works independently of the main
+filter. Use `createNoiseChannelPreset(id, overrides?)` with `applyPreset` for the
+factory effects. See the [noise bank and complete example](../examples/offline/docs/NOISE.md).
+
 Sampler resources must refer to a Sample in the target project. `drumkit(regions, options?)`
 builds the native sampled drum machine (`oxitone.drumkit@1.0.0`, state schema
 `oxitone.drumkit.pads@1`), supporting 1–256 non-overlapping `(key, velocity)` pad
@@ -371,7 +386,9 @@ candidate first. Invalid state/parameters/resources leave the original project i
 Files contain versioned canonical metadata and relative resource URIs/hashes.
 Sample bytes remain external and must be inside the preset directory. Loading
 validates plugin versions, ABI major, kind, parameters, state and sample hashes.
-Pass `{plugins, allowPlugins}` to file/validation helpers for dynamic plugins.
+Pass `{plugins, oxpPlugins, allowPlugins, loadBuiltins}` to file and validation helpers
+for dynamic plugins. Set `loadBuiltins: false` when standalone OXP packages supply
+the built-in plugin IDs. `applyPreset` inherits the project’s registration settings.
 Applying a preset changes authoring only; `Session.update` adopts structural changes
 at a block boundary, resetting voices. Use `setParameter` for continuous live changes.
 

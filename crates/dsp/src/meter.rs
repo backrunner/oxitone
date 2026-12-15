@@ -7,7 +7,11 @@ use crate::biquad::{BiquadCoeffs, BiquadF64};
 /// Derive both poles at the working rate. The first stage specifies
 /// separate high and band gains, the RLB numerator remains [1, -2, 1].
 pub fn k_weighting(sample_rate: u32) -> [BiquadF64; 2] {
+    const RLB_HZ: f64 = 38.13547087602444;
+    const RLB_Q: f64 = 0.5003270373238773;
     let rate = f64::from(sample_rate.max(8000));
+    let g48 = (std::f64::consts::PI * RLB_HZ / 48_000.0).tan();
+    let rlb_ref_gain = 1. + g48 / RLB_Q + g48 * g48;
     let section = |hz: f64, q: f64, gains: Option<(f64, f64)>| {
         let g = (std::f64::consts::PI * hz / rate).tan();
         let k = g / q;
@@ -19,7 +23,14 @@ pub fn k_weighting(sample_rate: u32) -> [BiquadF64; 2] {
                 2. * (g2 - high) * scale,
                 (high + g2 - band * k) * scale,
             ],
-            None => [1., -2., 1.],
+            None => {
+                let g_rlb = if sample_rate == 48_000 {
+                    1.0
+                } else {
+                    rlb_ref_gain * scale
+                };
+                [g_rlb, -2. * g_rlb, g_rlb]
+            }
         };
         BiquadF64::new(BiquadCoeffs {
             b0,
@@ -33,7 +44,7 @@ pub fn k_weighting(sample_rate: u32) -> [BiquadF64; 2] {
     let band = high.powf(0.4996667741545416);
     [
         section(1681.974450955533, 0.7071752369554196, Some((high, band))),
-        section(38.13547087602444, 0.5003270373238773, None),
+        section(RLB_HZ, RLB_Q, None),
     ]
 }
 
@@ -62,9 +73,11 @@ pub fn integrated_lufs(hops: &[f64], hop_frames: usize) -> f64 {
     -0.691 + 10. * mean_above(absolute.max(relative)).log10()
 }
 
-/// Absolute peak of a block. RT-safe.
+/// Absolute peak of a block (non-finite samples ignored as 0.0). RT-safe.
 pub fn peak(buf: &[f32]) -> f32 {
-    buf.iter().fold(0.0f32, |acc, &x| acc.max(x.abs()))
+    buf.iter().fold(0.0f32, |acc, &x| {
+        acc.max(if x.is_finite() { x.abs() } else { 0.0 })
+    })
 }
 
 /// RMS of a block, computed with an `f64` accumulator. RT-safe.
@@ -72,7 +85,13 @@ pub fn rms(buf: &[f32]) -> f32 {
     if buf.is_empty() {
         return 0.0;
     }
-    let sum: f64 = buf.iter().map(|&x| (x as f64) * (x as f64)).sum();
+    let sum: f64 = buf
+        .iter()
+        .map(|&x| {
+            let d = if x.is_finite() { x as f64 } else { 0.0 };
+            d * d
+        })
+        .sum();
     (sum / buf.len() as f64).sqrt() as f32
 }
 
@@ -107,7 +126,10 @@ impl Meter {
         let chunks = buf.chunks_exact(4);
         let rem = chunks.remainder();
         for c in chunks {
-            let (a0, a1, a2, a3) = (c[0], c[1], c[2], c[3]);
+            let a0 = if c[0].is_finite() { c[0] } else { 0.0 };
+            let a1 = if c[1].is_finite() { c[1] } else { 0.0 };
+            let a2 = if c[2].is_finite() { c[2] } else { 0.0 };
+            let a3 = if c[3].is_finite() { c[3] } else { 0.0 };
             p0 = p0.max(a0.abs());
             p1 = p1.max(a1.abs());
             p2 = p2.max(a2.abs());
@@ -120,7 +142,8 @@ impl Meter {
         }
         let mut peak = p0.max(p1).max(p2.max(p3));
         let mut sum_sq = (s0 + s1) + (s2 + s3);
-        for &x in rem {
+        for &raw in rem {
+            let x = if raw.is_finite() { raw } else { 0.0 };
             peak = peak.max(x.abs());
             let d = x as f64;
             sum_sq += d * d;

@@ -24,7 +24,7 @@
   - `OXI_AUDIO_PASSTHROUGH`、`OXI_AUDIO_TAP`、`OXI_UI_ONLY_PARAMS`（零延迟音频透传、分析 tap 与 UI-only 参数，替代引擎硬编码 `is_visualizer_plugin`）
   - `OXI_TRANSPORT_AWARE`（每块传递 `OxiTransportInfoV1`：拍位、BPM、拍号、播放/循环状态与 beat-lock 窗）
   - `OXI_MIDI_IN`、`OXI_MIDI_OUT`、`OXI_PREFER_ISOLATION`（MIDI 路由与隔离偏好声明）
-  - `OXI_INITIAL_PARAMS_IN_CREATE`（控制线程 `create` 时直接通过 `OxiHostContextV1::initial_params` 读取初始参数，消除首块补发）
+  - `OXI_INITIAL_PARAMS_IN_CREATE`（控制线程 `create` 时直接通过 `OxiHostContextV1::initial_params` 读取初始参数，消除首块补发；全部 40 个内置效果器、`oxitone.patina` 与 `example.drums` 均启用此能力）
   - 可选函数指针 `validate_config`（接收 `OxiValidateContextV1`，支持跨参数/资源/状态校验）与 `sync_lookahead_frames`（报告节拍同步前瞻帧数，参与图 PDC 对齐；须 `<= latency_frames`）
 - **参数与预算上限**：单插件最多 4096 个参数，单块实时处理最多 4096 个参数事件与 1024 个音符事件；`process` / `reset` / `tail_frames` / `latency_frames` / `sync_lookahead_frames` 严格零堆分配、无锁、非阻塞且经 `catch_unwind` 隔离。
 
@@ -168,10 +168,38 @@
   - TypeScript：`createEngine({ loadBuiltins: false, allowPlugins: "any" })` + `registerOxp(engine, { path, expectedOxpHash })`；工程层 `project.withLoadBuiltins(false).withPluginPolicy("any").withOxpRegistration(...)` 与 `plugin(...)` / `instrumentPlugin(...)` / `effectPlugin(...)`（借助 `.oxitone/plugins.d.ts` 模块增强获得静态参数类型）。
 - **独立批量构建与历史示例迁移**：
   ```sh
-  # 一键增量编译并打包全部 52 个第一方插件 + example.drums + fixture.gain（共 54 个独立 .oxp）
+  # 52 个内置插件 + oxitone.bitwave + oxitone.patina + example.drums + fixture.gain（共 56 个独立 .oxp）
   pnpm build:oxp --all
 
   # 或单独编译某一个内置插件 cdylib
   OXITONE_OXP_PLUGIN_ID=oxitone.wavetable cargo build --release -p oxitone-oxp-builtin
   ```
   `examples/drum-machine`（Midnight Circuit，5 个 `.oxp`）与 `examples/after-the-horizon`（After the Horizon，26 个 `.oxp`）均已全面迁移到 `loadBuiltins: false` 纯 `.oxp` 路径执行，并与内嵌内置插件保持 WAV 位级 SHA-256 一致。
+
+## 7. 独立乐器 Bitwave
+
+`oxitone.bitwave@1.0.0` 由 `crates/bitwave` 实现，仅通过 OXP 分发，内置注册表仍为 52 项。
+`pnpm build:oxp --plugins oxitone.bitwave` 同次编译动态库与 manifest 生成器。
+`scripts/oxp/bitwave.mjs` 用生成的 descriptor 打包本机目标、Chip / Motion / Color 三页声明式 UI、
+类型声明和 `bitwave-presets.mjs` 中的 16 份完整 `{ parameters }` 预设。宿主沿用既有 ABI 校验与信任策略。
+
+- 无音频输入，立体声输出，无外部采样。八声部按触发顺序混合，优先复用空位、其次抢占最早释放中的音符，再抢占最早触发的音符。抢占时保留上一帧并与新声部做 1 ms 交叉淡化。非零 token 精确配对，未指定 token 时按同音高先入先出。reset 清空声部、滤波器、增益和采样保持状态，保留参数目标值。
+- 振荡器、包络、噪声、音色处理以 4 倍采样率合成，经 `oxitone-dsp` 两级 97-tap half-band FIR 降采样。只走返回半程，所有设置固定上报 36 帧 PDC。立体声峰值检测复用这个延迟，取 4 倍速域的左右最大绝对值，用无漂移 `u64` Q32 定点滑动和的 24 帧平滑增益（`CEILING = 0.59`）控制两路输出，避免单独削平窄脉冲的正负半周或长时运行浮点累积漂移。释放上报包含染色尾段和最多 72 帧 FIR 残留。
+- `pulseA` / `pulseB` 使用去直流的 PolyBLEP 脉冲，`dutyA` / `dutyB` 的 0…3 对应 12.5%、25%、50%、75%。`interval` 以半音偏移 B，`width` 将 A/B 分向左右。`triangle` 为 32 步、16 电平的积分阶梯波，`octave` 的 0…2 对应 −1、0、+1 八度。基频在 0.4…0.5 倍采样率间淡出。
+- `noise` 为 15 位 LFSR，`noiseMode` 0/1 周期为 32767/93 次移位，`noiseHz` 指定每秒移位数。`noiseDecay` 为独立衰减秒数，0 表示跟随主包络。四路电平、`width`、`volume` 和 Color 连续控制的内部系数使用 2 ms 线性平滑。
+- Color 位于单实例声部混合之后、输出音量之前。先按 `warmth` 混合模拟通路（13.44 kHz 物理采样率不变输入低通、`driveDb` 0…18 dB 软饱和、`toneHz` 600…20000 Hz 低通），再按 `crush` 混合降质通路。后者使用立体声同步采样保持，`crushHz` 1000…48000 Hz，最高为宿主采样率，`bits` 为实际 3…12 位整数。两个混合量均为 0…1，默认 0 完全旁通。湿声做 16 Hz 隔直处理，发声结束后最多保留 40 ms。
+- `color-patches.wav` 依次使用包内的 Velvet Lead、Ember Bass、Pixel Keys、Grit Arp 四个预设，120 BPM，每个音色单独演奏两小节。
+- 每个 note-on 采样 `attack` / `decay` / `sustain` / `release`，线性起音、二次衰减和释放，尾音按声部剩余释放帧的最大值上报。`sweep` 在 `sweepTime` 秒内回到零，`vibrato` 在 55 ms 后逐渐进入，`vibratoRate` 以 Hz 表示。`arp` 的 0…5 对应关闭、八度、大三、小三、挂四、五度叠加，`arpRate` 为每秒步数。`clock` 的 0/1 选择逐样本或 60 Hz 更新扫音、颤音和琶音，均从音符起点计时。
+- `pnpm example:bitwave` 在 `examples/bitwave/target` 构建本机包并离线导出 Star Hop 的干净、模拟、Bitcrush 三版。固定同一编曲，按各自的离线测量值调整 Master 至 −17 LUFS，检查真峰值低于 −1 dBTP。示例禁用全局发现与内置插件，开发包使用项目内 `policy: "any"`。通过 `pnpm --filter @oxitone/example-bitwave test` 检查面板绑定、类型、原生注册、预设、音准、非谐波能量、满载真峰值和静音尾段。用 `cargo bench -p oxitone-bitwave --bench bitwave` 测量 48 kHz、64/128/256 帧、八声部的干净及双效果 Rust process 耗时，设备 callback 和 xrun 均不适用。
+
+## 8. 独立复古染色效果器 Patina
+
+`oxitone.patina@1.0.0` 由 `crates/patina` 实现（`#![forbid(unsafe_code)]`，仅依赖 `oxitone-plugin`），仅通过 OXP 分发，内置注册表仍为 52 项。`pnpm build:oxp --plugins oxitone.patina` 同次编译动态库与 manifest 生成器；`scripts/oxp/patina.mjs` 打包本机目标、`Color & Digital` / `Timbre & Master` / `Drift & Texture` 三页声明式 UI（完整绑定全部 27 项参数）、类型声明以及 `patina-presets.mjs` 中的 14 份完整 `{ parameters }` 出厂预设。
+
+- 立体声输入与立体声输出，拒绝音符事件、外部采样资源与 structured state；`create` 支持 `OXI_INITIAL_PARAMS_IN_CREATE`，`reset` 后首帧参数直接对齐目标值，运行期连续参数采用 8 ms 逐样本线性平滑，跨任意块分片位级确定性一致。固定上报 `48 + round(0.005 × sampleRate)` 帧准备期 PDC 延迟（48 kHz 下为 288 帧）。
+- **Drift & Wear**：无源 4 点三阶 Lagrange 分数延迟线（`f64` 环形缓冲，全频带增益 `<= 1`）驱动立体声 `wow`、`flutter` 与 `driftRate` 速率倍率；`dropout` 以确定性伪随机余弦包络模拟磁带掉磁，同时联动一阶高频闷化滤波。
+- **Analog Saturation**：零堆分配 97-tap Kaiser（`β = 6.8`）半带 2× 多相过采样，提供 `0 = Tube`（非对称双三极管与阴极动态压降）、`1 = Tape`（磁滞软饱和与高频动态自消磁）、`2 = Transistor`（双极晶体管硬膝咬合）与 `3 = Transformer`（低频磁通铁芯饱和）四种电路（电路切换带 2 ms 无缝交叉淡化），含 `driveColor` 前后互补倾斜、与 48 帧延迟干声严格相位对齐的 `driveMix` 及基采样率 12 Hz `f64` 隔直器。
+- **Digital & Sampler**：`rateHz`（400…48000 Hz）采样保持降频、确定性 `jitter` 时钟抖动及 `bits`（2…24 连续过渡）三模式量化（`0 = Vintage DAC` 压扩 R-2R 采样器、`1 = Hard Crush` 均匀量化、`2 = Wavefold` ADAA1 一阶反导数抗混叠折叠溢出），`digitalMix = 0` 完全旁通。
+- **Medium & Cabinet**：双精度 RBJ 二阶节实现 `0 = Flat`、`1 = Vinyl`、`2 = Cassette`、`3 = Tube Radio`、`4 = Telephone`、`5 = Small Speaker`、`6 = Dark Felt` 七种介质频响曲线（由 `timbreAmount` 在滤波器增益域平滑缩放，避免并联梳状抵消，档案切换带 5 ms 交叉淡化）及热状态连续过渡的带 `timbreResonance` `lowCutHz` / `highCutHz` 切频。
+- **Surface Texture & Stereo**：生成采样率自适应归一化（44.1–192 kHz 频谱一致）的 `0 = Vinyl`（转盘低频隆隆声、粉噪摩擦与随机尘埃爆豆）、`1 = Tape Hiss`、`2 = Tube Hum`、`3 = Radio Static` 四种立体声质感底噪；`noiseFollow = 1` 时严格跟随输入包络并在静音尾段平滑归零，`reports_tail = true` 仅在真实音频输入激活后上报剩余尾音帧数。末级经 `monoLowHz`（20…600 Hz）低频单声道聚拢、Mid/Side `width`（0…2，0 为纯单声道）与 `outputDb` 软天井输出。
+- `pnpm example:patina` 在 `examples/patina/target` 构建纯 OXP 依赖（`loadBuiltins: false`）并离线导出八小节试听曲 `velvet-attic.wav`。通过 `pnpm --filter @oxitone/example-patina test` 验证面板 27 项参数绑定、类型声明、14 套预设独立渲染与静音尾段、三极管偶/奇次谐波生成、降采样混叠及单声道收拢。用 `cargo bench -p oxitone-patina --bench patina` 测量 48 kHz、64/128/256 帧六模块全开的离线 Rust process 耗时。

@@ -62,7 +62,40 @@ pub(super) fn split_effect_params(
     Ok((initial, beat_params))
 }
 
+/// Pre-seed valid `insertMacros` initial values onto an `EffectRef` before `create_insert`
+/// so `OXI_INITIAL_PARAMS_IN_CREATE` effects snap smoothers on block 0 without a 5 ms ramp.
+pub(super) fn seed_insert_macro_initials(
+    effect: &oxitone_core::wire::EffectRef,
+    slot: usize,
+    raw_links: &[oxitone_graph::abi::InsertLink],
+    registry: &PluginRegistry,
+) -> oxitone_core::wire::EffectRef {
+    let mut seeded = effect.clone();
+    if let Some(desc) = registry.instance_descriptor(
+        &effect.plugin_id,
+        &effect.plugin_version,
+        effect.instance_id.as_deref(),
+    ) {
+        for link in raw_links.iter().filter(|l| l.slot == slot) {
+            if (0.0..=1.0).contains(&link.initial) {
+                let val = link.from * (1.0 - link.initial) + link.to * link.initial;
+                if desc.parameters.iter().any(|p| {
+                    p.id == link.parameter
+                        && p.automation != Some(false)
+                        && !matches!(p.unit, ParameterUnit::Enum | ParameterUnit::Beats)
+                        && (p.min..=p.max).contains(&link.from)
+                        && (p.min..=p.max).contains(&link.to)
+                }) {
+                    seeded.parameters.insert(link.parameter.clone(), val);
+                }
+            }
+        }
+    }
+    seeded
+}
+
 /// Create one channel insert from an `EffectRef`.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn create_insert(
     midi_output: bool,
     channel_id: &str,
@@ -73,6 +106,7 @@ pub(super) fn create_insert(
     samples: &SampleStore,
     sample_rate: f64,
     max_block: u32,
+    bpm0: f64,
 ) -> Result<InsertNode, OxitoneError> {
     let path = format!("$.channels[{channel_id}].effectChain[{index}]");
     let plugin = registry
@@ -98,18 +132,39 @@ pub(super) fn create_insert(
         .iter()
         .map(|p| (p.id.clone(), p.unit))
         .collect();
-    let (mut initial, beats) = split_effect_params(&param_ids, &units, &effect.parameters, &path)?;
+    let (mut initial, mut beats) =
+        split_effect_params(&param_ids, &units, &effect.parameters, &path)?;
+    let mut create_ref = effect.clone();
+    for state in &beats {
+        if let Some(beat_id) = param_ids.get(state.parameter_index) {
+            create_ref.parameters.remove(beat_id);
+        }
+        if state.active {
+            let seconds = state.beats * 60.0 / bpm0.max(1e-9);
+            if let Some(sec_id) = param_ids.get(state.seconds_index) {
+                create_ref.parameters.insert(sec_id.clone(), seconds);
+            }
+        }
+    }
     let mut instance =
-        oxitone_mixer::effects::create_effect(plugin.as_ref(), effect, host, Some(samples))?;
+        oxitone_mixer::effects::create_effect(plugin.as_ref(), &create_ref, host, Some(samples))?;
     instance.configure_input_buses(&[])?;
     instance.configure_output_buses(&[])?;
     instance.configure_midi_output(midi_output)?;
     instance.try_prepare(sample_rate, max_block)?;
     if instance.initial_parameters_applied() {
         initial.clear();
+        for state in &mut beats {
+            if state.active {
+                state.last_sent = state.beats * 60.0 / bpm0.max(1e-9);
+            }
+        }
     }
     let mut mix = oxitone_dsp::gain_pan::OnePoleSmoother::new(sample_rate, 20.0);
     mix.snap(effect.mix.unwrap_or(1.0) as f32);
+    let bypass = effect.bypass.unwrap_or(false);
+    let bypass_target = if bypass { 0.0 } else { 1.0 };
+    let bypass_ramp_samples = ((sample_rate * 0.002).round() as u32).max(1);
     let latency = instance.latency_frames() as usize;
     let mut dry_delay = oxitone_mixer::DelayLine::new(latency, max_block as usize);
     dry_delay.set_delay(latency);
@@ -129,7 +184,11 @@ pub(super) fn create_insert(
         specs: Arc::new(descriptor.parameters.clone()),
         initial,
         mix,
-        bypass: effect.bypass.unwrap_or(false),
+        bypass,
+        bypass_gain: oxitone_dsp::gain_pan::LinearSmoother::new(bypass_target),
+        bypass_target,
+        bypass_ramp_samples,
+        first_audio: true,
         beat_params: beats,
         staged: oxitone_mixer::parameter_queue::ParameterQueue::new(&descriptor.parameters),
         transport: None,

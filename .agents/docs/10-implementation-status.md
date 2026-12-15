@@ -1,4 +1,16 @@
-# 计划与实现核对（更新至 2026-12-10）
+# 计划与实现核对（更新至 2026-12-15）
+
+2026-12-15 Wavetable 新增 PCM 周期提取、粒子与短时频谱重合成、双相位变形及谐波拉伸。
+嵌入式引擎支持 MIDI 1.0 下区演奏控制、双总线、音频速率 LFO 2、立体声映射、琶音器与
+宏驱动 insert。另有五个[完整演奏预设](../../examples/offline/docs/PERFORMANCE.md)。交换格式限 Oxitone。
+
+2026-12-15 Wavetable 扩展至 202 个参数，保留前 111 个索引。新增 C、双滤波、
+独立单周期帧、2×/4× 过采样、节拍曲线、16 槽矩阵、28 个八帧库、主滤波旁路与交错 unison。
+SDK 支持 9 包 170 个预设，独立试听页提供筛选和下载。[Club 系列](../../examples/offline/docs/CLUB-BANK.md)
+覆盖主舞台和重型 Dubstep、Progressive House、Future House 与提亮的 Future Bass。
+Saturator 和 Distortion 在 prepare 对齐预设增益。宿主对照使用本地编译的
+[Vial 1.0.6](../../examples/offline/docs/VITAL-AB.md)，商业版主观听感仍未验证。
+详见 [合成规范](13-electronic-production.md) 与 [音色审计](../../examples/offline/docs/GENRE-BANK.md)。
 
 2026-12-10 CLI / SDK 发布基础设施与个人 Homebrew Tap 落地：
 

@@ -109,6 +109,12 @@ impl RenderGraph {
     }
 
     fn mix_sample_clips(&mut self, frames: usize, cur: u64, observer: &mut impl Observer) {
+        for channel in &mut self.channels {
+            if let Some((_, bl, br)) = &mut channel.clip_delay {
+                bl[..frames].fill(0.0);
+                br[..frames].fill(0.0);
+            }
+        }
         // Sample clips: render dry, tone tilt, then mix into each owning
         // channel's pre-insert buffer with smoothed level/gain/pan.
         let tempo = &self.plan.tempo;
@@ -134,9 +140,13 @@ impl RenderGraph {
                 let gain_r = g * gr;
                 for &ch in &clip.channels {
                     let node = &mut channels[ch];
+                    let (dst_l, dst_r) = match &mut node.clip_delay {
+                        Some((_, bl, br)) => (&mut bl[..frames], &mut br[..frames]),
+                        None => (&mut node.dry_l[..frames], &mut node.dry_r[..frames]),
+                    };
                     for i in 0..frames {
-                        node.dry_l[i] += clip_l[i] * gain_l;
-                        node.dry_r[i] += clip_r[i] * gain_r;
+                        dst_l[i] += clip_l[i] * gain_l;
+                        dst_r[i] += clip_r[i] * gain_r;
                     }
                 }
             } else {
@@ -146,12 +156,27 @@ impl RenderGraph {
                 }
                 for &ch in &clip.channels {
                     let node = &mut channels[ch];
+                    let (dst_l, dst_r) = match &mut node.clip_delay {
+                        Some((_, bl, br)) => (&mut bl[..frames], &mut br[..frames]),
+                        None => (&mut node.dry_l[..frames], &mut node.dry_r[..frames]),
+                    };
                     for i in 0..frames {
                         let (gain_l, gain_r) = stereo_balance_gains(clip_pan[i]);
-                        node.dry_l[i] += clip_l[i] * clip_gain[i] * gain_l;
-                        node.dry_r[i] += clip_r[i] * clip_gain[i] * gain_r;
+                        dst_l[i] += clip_l[i] * clip_gain[i] * gain_l;
+                        dst_r[i] += clip_r[i] * clip_gain[i] * gain_r;
                     }
                 }
+            }
+        }
+        for channel in &mut self.channels {
+            if let Some((dl, bl, br)) = &mut channel.clip_delay {
+                dl.process_add(
+                    &bl[..frames],
+                    &br[..frames],
+                    1.0,
+                    &mut channel.dry_l[..frames],
+                    &mut channel.dry_r[..frames],
+                );
             }
         }
     }

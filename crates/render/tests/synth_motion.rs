@@ -145,6 +145,111 @@ fn motion_voice_stealing_seek_and_parameter_events_never_allocate_or_free() {
 }
 
 #[test]
+fn layered_oversampling_seek_and_automation_are_allocation_free() {
+    let registry = oxitone_render::builtin_registry().unwrap();
+    let mut snapshot = project(128, 3);
+    let instrument = &mut snapshot.channels[0].instrument;
+    instrument.state = Some(serde_json::json!({
+        "version":1,"oversampling":4,"oscC":[(0..64).map(|i| (i as f64/32.) - 1.).collect::<Vec<_>>()]
+    }));
+    instrument.parameters.extend([
+        ("oscC.level".into(), 0.28),
+        ("filter2.routing".into(), 3.),
+        ("mod.15.source".into(), 14.),
+        ("mod.15.target".into(), 19.),
+        ("mod.15.amount".into(), 0.41),
+    ]);
+    let mut graph = RenderGraph::compile(
+        &snapshot,
+        &registry,
+        &SampleStore::new(None),
+        &Default::default(),
+    )
+    .unwrap();
+    graph
+        .enqueue_parameter(&oxitone_render::ParameterEventInput {
+            entity_id: "chn_s".into(),
+            parameter_id: "oscC.pitch".into(),
+            value: 7.,
+            at_frame: Some(95),
+        })
+        .unwrap();
+    graph.transport_mut().begin_render(0);
+    let (mut l, mut r) = ([0.; 128], [0.; 128]);
+    let counts = allocations::count(|| {
+        for i in 0..64 {
+            if i == 32 {
+                graph.seek(0);
+            }
+            graph.process_block(&mut l, &mut r);
+        }
+    });
+    assert_eq!(counts, (0, 0));
+    assert!(!graph.faulted());
+    assert!(l.iter().any(|x| x.abs() > 0.001));
+}
+
+#[test]
+fn hybrid_patch_preserves_cursors_on_seek_and_drives_real_insert_controls() {
+    let mut s = project(128, 3);
+    let inst = &mut s.channels[0].instrument;
+    let pcm: Vec<_> = (0..4096)
+        .map(|x| (std::f64::consts::TAU * x as f64 / 128.).sin())
+        .collect();
+    inst.parameters.insert("oscC.level".into(), 0.2);
+    inst.parameters.insert("macro1".into(), 0.5);
+    inst.state = Some(serde_json::json!({"version":1,"oversampling":2,
+        "layers":{"oscB":{"source":{"mode":"granular","pcm":pcm,"sampleRate":48000,"rootHz":375}},
+        "oscC":{"source":{"mode":"spectral","pcm":pcm,"sampleRate":48000,"rootHz":375}}},
+        "performance":{"arp":{"order":"bounce","stepBeats":0.125},
+          "insertMacros":[{"macro":1,"slot":0,"parameter":"driveDb","from":0,"to":16}]}}));
+    let compile = |snapshot: &ProjectSnapshot| {
+        RenderGraph::compile(
+            snapshot,
+            &oxitone_render::builtin_registry().unwrap(),
+            &SampleStore::new(None),
+            &Default::default(),
+        )
+    };
+    let mut graph = compile(&s).unwrap();
+    let mut reference = s.clone();
+    reference.channels[0].instrument.state.as_mut().unwrap()["performance"]
+        .as_object_mut()
+        .unwrap()
+        .remove("insertMacros");
+    let mut fixed = compile(&reference).unwrap();
+    graph
+        .enqueue_parameter(&oxitone_render::ParameterEventInput {
+            entity_id: "chn_s".into(),
+            parameter_id: "macro1".into(),
+            value: 1.,
+            at_frame: Some(256),
+        })
+        .unwrap();
+    graph.transport_mut().begin_render(0);
+    fixed.transport_mut().begin_render(0);
+    let (mut l, mut r, mut a, mut b) = ([0.; 128], [0.; 128], [0.; 128], [0.; 128]);
+    let mut diff = 0.;
+    let counts = allocations::count(|| {
+        for i in 0..64 {
+            graph.process_block(&mut l, &mut r);
+            fixed.process_block(&mut a, &mut b);
+            if i < 2 {
+                assert_eq!(l, a);
+            }
+            diff += l.iter().zip(a).map(|(x, y)| (x - y).abs()).sum::<f32>();
+        }
+        graph.seek(0);
+        graph.process_block(&mut l, &mut r);
+    });
+    assert_eq!(counts, (0, 0));
+    assert!(!graph.faulted() && diff > 0.1);
+    s.channels[0].instrument.state.as_mut().unwrap()["performance"]["insertMacros"][0]["slot"] =
+        serde_json::json!(12);
+    assert!(compile(&s).is_err());
+}
+
+#[test]
 fn additive_and_noise_never_allocate_or_free_on_rt_path() {
     let registry = oxitone_render::builtin_registry().unwrap();
     for (plugin_id, param_id, value) in [

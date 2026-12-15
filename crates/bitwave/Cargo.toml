@@ -1,0 +1,18 @@
+[package]
+name = "oxitone-bitwave"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+bench = false
+
+[dependencies]
+oxitone-dsp = { path = "../dsp" }
+oxitone-plugin = { version = "0.1.2", path = "../plugin" }
+
+[[bench]]
+name = "bitwave"
+harness = false

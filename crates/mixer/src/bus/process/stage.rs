@@ -25,7 +25,13 @@ pub(super) fn process_bus_local<E: Execution>(
     } else {
         0.0
     };
-    if (target_audible - bus.audible_target).abs() > 0.5 {
+    if bus.first_audio {
+        bus.audible_gain.set_target(target_audible, 0);
+        bus.audible_target = target_audible;
+        if frames > 0 {
+            bus.first_audio = false;
+        }
+    } else if (target_audible - bus.audible_target).abs() > 0.5 {
         bus.audible_gain
             .set_target(target_audible, bus.mute_ramp_samples);
         bus.audible_target = target_audible;

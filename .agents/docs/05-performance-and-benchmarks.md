@@ -159,6 +159,18 @@ target/examples/after-the-horizon/drums.json 24 80`。每个零基 bar seek 后�
 - `instruments/synth_motion`: 48 kHz/stereo/128 frames、8/32 个持续声部；default patch
   对比 full patch（A 7/B 3 unison、morph、sub/noise、五条 LFO 路由）。波表/声部起音
   在计时外准备，测试持续有声 process。`cargo bench -p oxitone-bench --bench synth_motion`。
+  `layers` 为 7/3/3 unison、FM/warp、双滤波器和两条节拍曲线，分别测 1×、2×、4×。
+  `hybrid` 在 1× 叠加单声粒子、频谱重合成与波表三路，使用双总线和键位相关 LFO。
+  `node examples/offline/src/instruments/performance-bank.ts` 与 `node scripts/smoke/instruments/genre-parity.mjs --performance`
+  逐帧比较五个演奏预设。另记录 [两轮耗时和模拟播放](../../benchmarks/results/2026-12-15-performance-bank.json)。
+  另以 `node examples/offline/src/instruments/genre-bank.ts` 与 `node scripts/smoke/instruments/genre-parity.mjs`
+  检查 154 个风格音色的文件往返、真峰值、响度、单声道折叠与完整浮点 PCM 跨端差异。
+  原始 16 个音色用参数 `essentials` 渲染，`--essentials` 验证。独立的 VST3 对照与
+  [复测方法](../../examples/offline/docs/VITAL-AB.md) 记录同谱、固定增益响度匹配、频谱与包络差异。
+  [九包测量](../../benchmarks/results/2026-12-15-club.json) 覆盖 170 个预设。
+  [Club 试听](../../examples/offline/docs/CLUB-BANK.md) 对比 34 段外部预览及同谱的四组改版和弦。
+  早期的[工厂包审计](../../benchmarks/results/2026-12-15-factory.json) 记录全库结果及有并发负载时
+  32 音符 4× layers 超出 128 帧预算的两轮数据。8 轨模拟结果单列。
   Criterion 记录平均处理时间；不是设备 callback，callback p95/p99、CPU 占用与 xrun 记 null。
 
 - `compile/validate`: snapshot 大小、节点数、compile latency、峰值内存。
@@ -206,6 +218,13 @@ benchmark_layout_validation -- --ignored --nocapture`；包括 JSON 克隆/预�
   命令 `cargo bench -p oxitone-bench --bench noise`（2026-12-02 于 Apple M5 Max / macOS 27.2.1 / `rustc 1.100.0` release bench，
   warmup 1 s、30 Criterion samples：`reset_first_128` `[12.014 µs, 12.038 µs, 12.083 µs]`，`sounding_128` `[12.180 µs, 12.192 µs, 12.207 µs]`）；
   callback p95/p99、CPU 利用率与 xrun 记 null。
+- `instruments/noise_8_voices_motion` 在上述粉红噪声场景叠加 150 Hz 低切、1 拍降到 380 Hz 的扫频
+  和三路随机漂移。2026-12-15 在 Apple M5 Max、macOS 27.2.1、rustc 1.100.0、LLVM 23.1.6
+  运行 `cargo bench -p oxitone-bench --bench noise -- --warm-up-time 1 --measurement-time 3 --sample-size 30`。
+  同轮 filtered 起音/持续估计 16.489/14.713 µs，motion 为 23.146/20.393 µs。
+  另运行 `node scripts/smoke/instruments/noise-bank.mjs --simulated`，模拟立体声输出 48 kHz、128 帧、4 块预渲染，
+  8 声部白噪声扫频及漂移，128→100 BPM 循环。10 秒共 3738 块，渲染线程 p95/p99 均为
+  65.536 µs（直方图），engineLoad EMA 1.92%，0 xrun、0 deadline miss。硬件回调时间和系统 CPU 占用未测。
 - `instruments/drumkit_16_pads_16_voices`: 48 kHz/stereo/128 frames，16 个 pad 区域（含 choke group 与单 pad 声像）、
   16 个同时发声声部使用 mono 180 Hz 一秒素材，力度 0.85、`tone=0.2`、`decay=0.7`。测 `reset_first_128`（reset + 16 note-on + 首块）与
   `sounding_128`（每 120 blocks 重触发的持续有声处理）；资产/查表在计时前准备，不含 mixer、N-API、I/O 或设备。

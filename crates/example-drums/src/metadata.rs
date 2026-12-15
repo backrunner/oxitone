@@ -1,6 +1,8 @@
 use std::ffi::CStr;
 
-use oxitone_plugin::{ChannelLayout, ParamMapping, ParamRate, ParamSpec, ParamUnit, PluginMeta};
+use oxitone_plugin::{
+    ChannelLayout, ParamMapping, ParamRate, ParamSpec, ParamUnit, PluginMeta, Smoothing,
+};
 
 const fn tone(
     id: &'static CStr,
@@ -18,6 +20,7 @@ const fn tone(
 const PARAMETERS: [ParamSpec; 12] = [
     ParamSpec::new(c"volume", c"Volume", 0.0, 1.0, 0.8)
         .rate(ParamRate::Audio)
+        .smoothing(Smoothing::OnePole)
         .automatable(true)
         .mapping(ParamMapping::Linear),
     ParamSpec::new(c"decay", c"Decay", 0.5, 2.0, 1.0)
@@ -40,5 +43,6 @@ pub(crate) const META: PluginMeta =
     PluginMeta::instrument(c"example.drums", c"1.0.0", ChannelLayout::Stereo)
         .min_host_version(c"0.1.0")
         .max_polyphony(4)
+        .initial_params_in_create(true)
         .reports_tail(true)
         .params(&PARAMETERS);

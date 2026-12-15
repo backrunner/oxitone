@@ -33,6 +33,55 @@ impl Plugin for TransientShaperPlugin {
     fn create(&self, h: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(Instance::new(h.sample_rate))
     }
+    fn try_create_configured(
+        &self,
+        h: &HostContext,
+        parameters: &std::collections::BTreeMap<String, f64>,
+        state: Option<&serde_json::Value>,
+    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+        crate::effects::reject_state(state)?;
+        let mut instance = Instance::new(h.sample_rate);
+        instance.controls.snap_map(parameters);
+        Ok(Box::new(instance))
+    }
+}
+
+#[inline]
+fn knee_soft_clip(x: f64, k: f64) -> f64 {
+    let ax = x.abs();
+    if ax <= k {
+        x
+    } else {
+        let w = 1.0 - k;
+        x.signum() * (k + w * ((ax - k) / w).tanh())
+    }
+}
+
+#[inline]
+pub(crate) fn knee_soft_clip_antideriv(x: f64, k: f64) -> f64 {
+    let ax = x.abs();
+    if ax <= k {
+        0.5 * x * x
+    } else {
+        let w = 1.0 - k;
+        let u = (ax - k) / w;
+        let ln_cosh = u + (-2.0 * u).exp().ln_1p() - std::f64::consts::LN_2;
+        k * ax - 0.5 * k * k + w * w * ln_cosh
+    }
+}
+
+#[inline]
+pub(crate) fn adaa1_soft_clip(x: f32, k: f64, prev: &mut (f64, f64)) -> f32 {
+    let xf = f64::from(x);
+    let f1 = knee_soft_clip_antideriv(xf, k);
+    let dx = xf - prev.0;
+    let y = if dx.abs() > 1e-5 {
+        (f1 - prev.1) / dx
+    } else {
+        knee_soft_clip(0.5 * (xf + prev.0), k)
+    };
+    *prev = (xf, f1);
+    y as f32
 }
 
 struct Instance {
@@ -43,6 +92,8 @@ struct Instance {
     slow_atk: f64,
     long_rel: f64,
     gain_db: f64,
+    adaa: [(f64, f64); 2],
+    clip_active: bool,
 }
 
 impl Instance {
@@ -55,6 +106,8 @@ impl Instance {
             slow_atk: -120.,
             long_rel: -120.,
             gain_db: 0.,
+            adaa: [(0., 0.); 2],
+            clip_active: false,
         }
     }
 }
@@ -67,6 +120,9 @@ fn step_env(env: f64, target: f64, attack_ms: f64, release_ms: f64, rate: f64) -
 }
 
 impl PluginInstance for Instance {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
     fn prepare(&mut self, rate: f64, _: u32) {
         self.rate = rate;
         self.controls.set_rate(rate);
@@ -85,7 +141,7 @@ impl PluginInstance for Instance {
             let hp_c = 1. - (-std::f64::consts::TAU * v[4] / self.rate).exp();
             let mut peak = 0.0f64;
             for (ch, &inp) in [det_l[n], det_r[n]].iter().enumerate() {
-                let x = inp as f64;
+                let x = if inp.is_finite() { inp as f64 } else { 0. };
                 self.det_low[ch] += hp_c * (x - self.det_low[ch]);
                 if self.det_low[ch].abs() < 1e-20 {
                     self.det_low[ch] = 0.;
@@ -112,12 +168,24 @@ impl PluginInstance for Instance {
             let gain = crate::effects::db_to_linear(self.gain_db + v[6]);
             let clip = v[5] >= 0.5;
             for ch in 0..2 {
-                let mut y = ctx.inputs[ch][n] * gain;
-                if clip && y.abs() > 0.75 {
-                    y = y.signum() * (0.75 + 0.25 * ((y.abs() - 0.75) / 0.25).tanh());
-                }
-                ctx.outputs[ch][n] = y;
+                let inp = if ctx.inputs[ch][n].is_finite() {
+                    ctx.inputs[ch][n]
+                } else {
+                    0.
+                };
+                let y = inp * gain;
+                ctx.outputs[ch][n] = if clip {
+                    if !self.clip_active {
+                        let xf = f64::from(y);
+                        self.adaa[ch] = (xf, knee_soft_clip_antideriv(xf, 0.75));
+                    }
+                    adaa1_soft_clip(y, 0.75, &mut self.adaa[ch])
+                } else {
+                    self.adaa[ch] = (0., 0.);
+                    y
+                };
             }
+            self.clip_active = clip;
         }
     }
     fn reset(&mut self) {
@@ -127,6 +195,8 @@ impl PluginInstance for Instance {
         self.slow_atk = -120.;
         self.long_rel = -120.;
         self.gain_db = 0.;
+        self.adaa = [(0., 0.); 2];
+        self.clip_active = false;
     }
     fn tail_frames(&self) -> u64 {
         0

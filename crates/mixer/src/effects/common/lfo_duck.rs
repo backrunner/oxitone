@@ -70,6 +70,10 @@ impl LfoDucker {
         }
     }
 
+    pub(crate) fn snap_map(&mut self, params: &std::collections::BTreeMap<String, f64>) {
+        self.controls.snap_map(params);
+    }
+
     pub(crate) fn events(&mut self, events: &[ParameterEvent<'_>]) {
         self.controls.events(events);
     }

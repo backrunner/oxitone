@@ -20,6 +20,7 @@ import {
   additive,
   drumkit,
   noise,
+  noisePreset,
   sampler,
   slicer,
   wavetable,
@@ -35,7 +36,13 @@ const lead = wavetable({
 });
 
 const organ = additive({ harmonics: [1, 0.7, 0.5, 0.3] });
-const riser = noise({ color: "white", width: 0.7 });
+const wind = noisePreset("distantWind", { drift: { rateHz: 0.3, pan: 0.25 } });
+const riser = noise({
+  color: "white",
+  width: 0.9,
+  filter: { type: "bandpass", cutoff: 320, lowCutHz: 120, resonance: 0.35 },
+  sweep: { toHz: 11800, beats: 16, curve: 0.2, fade: 0.8 },
+});
 const keys = sampler(sample, { rootKey: 60, loop: "forward" });
 const chops = slicer(sample, { slices: { grid: 8 }, tempoSync: "repitch" });
 const kit = drumkit(
@@ -47,6 +54,12 @@ const kit = drumkit(
   { playMode: "oneshot", kick: { level: 1.15 } },
 );
 ```
+
+噪声音源以音符触发。上例的 `riser` 从 320 Hz 扫到 11.8 kHz，音符持续 16 拍即可在 4/4 拍中覆盖四小节。
+`sweep.curve` 为正时后段加速，为负时前段更快。`fade` 从 −1（淡出）到 +1（淡入），0 保留原音量包络。
+`drift` 给截止频率、音量和声像加入独立的平滑随机变化，适合长音。固定 `seed` 即可重现同一段演奏。
+内置 14 个预设，`noisePreset("pureWhiteNoise")` 提供全频白噪声，`noisePreset("whiteImpactFall")`
+可接在上升音效之后。需要配套效果链时，用 `applyPreset` 加载 `createNoiseChannelPreset(id, overrides?)`。
 
 此外，`oxitone/soundpacks` 内置了 81 款开源多采样乐器预设（涵盖多款三角/立式钢琴、吉他、贝斯、管弦乐、打击乐和 9 套真实鼓组），按需下载并通过 SHA-256 校验后缓存在 `~/.cache/oxitone/soundpacks`：
 

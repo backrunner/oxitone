@@ -20,6 +20,8 @@ members = [
     "crates/wasm",
     "crates/bench",
     "crates/example-drums",
+    "crates/bitwave",
+    "crates/patina",
     "crates/oxp-builtin",
     "crates/vst3-host",
     "crates/acemusic-mlx",

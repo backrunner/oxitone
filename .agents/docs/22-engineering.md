@@ -33,3 +33,17 @@ Preview 源码按功能组织为多级模块：`app/`（应用壳层、标题栏
 - Rust：`crates/mixer/src/` 按 `runtime/`、`bus/`（含 `insert/`、`route/`、`process/`）与 `effects/`（按 `common/`、`dynamics/`、`filter/`、`color/`、`modulation/`、`space/`、`utility/` 组织）分层；`crates/vst3-host/src/` 按 `wire/`、`host/`、`stream/`、`control/`、`edit/`、`editor/` 组织；`crates/render/src/build/` 集中图构建模块；各 crate 与 `apps/preview` 的单元测试统一隔离至 `tests/unit/`。
 - TypeScript 与测试：`packages/cli/src/inspection/` 集中音频检视命令与 worker；`packages/cli/test/`、`packages/core/test/`、`packages/protocol/test/`、`packages/native/test/`、`packages/vst3/test/`、`packages/mcp/test/`、`packages/soundpacks/test/` 与 `examples/after-the-horizon/test/` 按领域子目录和职责拆分。
 - 示例与脚本：主推示例 `examples/after-the-horizon/` 独立于 `examples/drum-machine/`，通过根目录 `oxitone.json` 声明入口 `src/song.ts`、`sourceRoots: ["src"]` 与 `exclude: ["src/export"]`，源码按 `score/`、`instruments/`、`mix/`、`automation/`、`export/` 分层；`examples/drum-machine/src/` 按 `score/`、`plugins/`、`preview/`、`export/` 分层；`scripts/` 根目录仅保留构建/安装入口，其余按 `soundpacks/`、`smoke/`、`vst3/` 分组。
+
+## 乐器与预设目录
+
+| 职责                         | 路径                                                                                        |
+| ---------------------------- | ------------------------------------------------------------------------------------------- |
+| 乐器参数、包络和状态校验     | `packages/protocol/src/authoring/instruments/`                                              |
+| 乐器构建与出厂预设           | `packages/core/src/instruments/{wavetable,additive,noise,sampling}/`                        |
+| 通用预设读写和应用           | `packages/core/src/presets/`                                                                |
+| 实时合成与采样播放           | `crates/instruments/src/`                                                                   |
+| 离线试听、使用文档与验证脚本 | `examples/offline/src/instruments/`、`examples/offline/docs/`、`scripts/smoke/instruments/` |
+
+Core 的每个合成器用 `instrument.ts` 构建参数，`catalog.ts` 汇集音色，`effects.ts` 定义插入效果，`presets.ts` 负责查询和创建预设。波表音色按基础音色、流派、声部和俱乐部扩展分在 `essentials/`、`genres/`、`roles/`、`club/`。`packages.ts` 负责音色包归属和筛选，目录移动应保持预设 ID、顺序和公开导出稳定。
+
+Rust 波表引擎在 `wavetable/` 下分为 `banks/`（波形与工厂表）、`audio/`（音频分析和重合成）、`modulation/`（曲线与矩阵）、`instance/`（事件、演奏控制和块处理）与 `voice/`（单声部振荡、滤波与渲染）。普通子模块用 Rust 的目录解析，跨目录挂接单元测试时才使用 `#[path]`。

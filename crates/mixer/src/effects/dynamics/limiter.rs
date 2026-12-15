@@ -8,9 +8,9 @@ use crate::effects::{
     peak_window::PeakWindow,
 };
 
-/// Narrow reconstruction reserve below the user ceiling for 4x downsample
-/// ripple (~-0.09 dB instead of a hidden -0.92 dB attenuation).
-const RECONSTRUCTION_MARGIN: f32 = 0.99;
+/// Narrow reconstruction reserve below the user ceiling for two-stage 4x->1x
+/// half-band downsample Gibbs ripple (~-0.13 dB instead of a hidden -0.92 dB attenuation).
+const RECONSTRUCTION_MARGIN: f32 = 0.985;
 /// Upsampler portion of `Oversampler4x` round-trip latency in base-rate frames.
 const UP_LATENCY_BASE: usize = LATENCY_4X / 2;
 use oxitone_graph::{
@@ -50,6 +50,19 @@ impl Plugin for LimiterPlugin {
     fn create(&self, h: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(Instance::new(h.sample_rate, h.max_block_size))
     }
+
+    fn try_create_configured(
+        &self,
+        h: &HostContext,
+        parameters: &std::collections::BTreeMap<String, f64>,
+        state: Option<&serde_json::Value>,
+    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+        crate::effects::reject_state(state)?;
+        let mut instance = Instance::new(h.sample_rate, h.max_block_size);
+        instance.controls.snap_map(parameters);
+        instance.lfo.snap_map(parameters);
+        Ok(Box::new(instance))
+    }
 }
 
 struct Instance {
@@ -64,7 +77,7 @@ struct Instance {
     peaks: PeakWindow,
     ramp: GainRamp,
     det_low: [f64; 2],
-    gain: f32,
+    gain: f64,
 }
 
 impl Instance {
@@ -89,6 +102,10 @@ impl Instance {
 }
 
 impl PluginInstance for Instance {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
+
     fn prepare(&mut self, rate: f64, block: u32) {
         let max_block = (block as usize).max(1);
         let delay = ((rate * 0.005).round() as usize).max(1) * 4;
@@ -119,12 +136,13 @@ impl PluginInstance for Instance {
         if ctx.frames == 0 {
             return;
         }
+        crate::effects::pass_inputs(ctx);
         let mut offset = 0usize;
         while offset < ctx.frames {
             let frames = self.max_block.min(ctx.frames - offset);
             let (os_l, os_r) = self.os.split_at_mut(1);
-            let left = os_l[0].upsample(&ctx.inputs[0][offset..offset + frames]);
-            let right = os_r[0].upsample(&ctx.inputs[1][offset..offset + frames]);
+            let left = os_l[0].upsample(&ctx.outputs[0][offset..offset + frames]);
+            let right = os_r[0].upsample(&ctx.outputs[1][offset..offset + frames]);
             let sc_slices = match ctx.sidechain {
                 Some(sc) if sc.len() >= 2 => {
                     let (sc_l_os, sc_r_os) = self.sc_os.split_at_mut(1);
@@ -142,8 +160,8 @@ impl PluginInstance for Instance {
             let mut sc_gain = 1.0f32;
             let mut hp_hz = 20.0f64;
             let mut hp_c = 0.0f64;
-            let mut ceiling = 0.9f32;
-            let mut release_coeff = 0.0f32;
+            let mut ceiling = 0.9f64;
+            let mut release_coeff = 0.0f64;
             if settled {
                 let v = *self.controls.current();
                 input_gain = crate::effects::db_to_linear(v[2]);
@@ -158,8 +176,8 @@ impl PluginInstance for Instance {
                 } else {
                     self.det_low = [0.; 2];
                 }
-                ceiling = crate::effects::db_to_linear(v[0]) * RECONSTRUCTION_MARGIN;
-                release_coeff = (-1. / (v[1] * 0.001 * self.rate * 4.)).exp() as f32;
+                ceiling = f64::from(crate::effects::db_to_linear(v[0]) * RECONSTRUCTION_MARGIN);
+                release_coeff = (-1. / (v[1] * 0.001 * self.rate * 4.)).exp();
             }
             for n in 0..steps {
                 if !settled {
@@ -172,11 +190,16 @@ impl PluginInstance for Instance {
                     if hp_hz > 20.0001 {
                         hp_c = 1. - (-TAU * hp_hz / (self.rate * 4.)).exp();
                     }
-                    ceiling = crate::effects::db_to_linear(v[0]) * RECONSTRUCTION_MARGIN;
-                    release_coeff = (-1. / (v[1] * 0.001 * self.rate * 4.)).exp() as f32;
+                    ceiling = f64::from(crate::effects::db_to_linear(v[0]) * RECONSTRUCTION_MARGIN);
+                    release_coeff = (-1. / (v[1] * 0.001 * self.rate * 4.)).exp();
                 }
                 let lfo_gain = if lfo_idle { 1.0 } else { self.lfo.next() };
-                let x = [left[n] * input_gain, right[n] * input_gain];
+                let xl = left[n] * input_gain;
+                let xr = right[n] * input_gain;
+                let x = [
+                    if xl.is_finite() { xl } else { 0.0 },
+                    if xr.is_finite() { xr } else { 0.0 },
+                ];
                 let (det_l, det_r) = match &sc_slices {
                     Some((sc_l, sc_r)) => (sc_l[n] * sc_gain, sc_r[n] * sc_gain),
                     None => (x[0], x[1]),
@@ -204,16 +227,21 @@ impl PluginInstance for Instance {
                     }
                     peak
                 };
-                let peak = self.peaks.next(det_peak);
-                let target = (ceiling / peak.max(1e-12)).min(1.);
+                let peak = f64::from(self.peaks.next(det_peak));
+                let target = (ceiling / peak.max(1e-12)).min(1.0);
                 self.gain = if target < self.gain {
                     target
                 } else {
-                    target + (self.gain - target) * release_coeff
+                    let next = target + (self.gain - target) * release_coeff;
+                    if (target - next).abs() < 1e-12 {
+                        target
+                    } else {
+                        next
+                    }
                 };
                 // `self.gain` drops at once and recovers slowly. The ramp turns each drop into a
                 // slope that ends as the peak leaves the delay.
-                let total_gain = self.ramp.next(self.gain) * lfo_gain;
+                let total_gain = self.ramp.next(self.gain as f32) * lfo_gain;
                 let pos = self.position;
                 left[n] = self.delay[0][pos] * total_gain;
                 right[n] = self.delay[1][pos] * total_gain;

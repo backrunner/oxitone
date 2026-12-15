@@ -164,6 +164,16 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.13))
 
+  examples/bitwave:
+    dependencies:
+      oxitone:
+        specifier: workspace:*
+        version: link:../../packages/sdk
+    devDependencies:
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.15))
+
   examples/drum-machine:
     dependencies:
       '@oxitone/core':
@@ -191,6 +201,16 @@ importers:
       '@oxitone/samples':
         specifier: workspace:*
         version: link:../../packages/samples
+
+  examples/patina:
+    dependencies:
+      oxitone:
+        specifier: workspace:*
+        version: link:../../packages/sdk
+    devDependencies:
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.15))
 
   examples/web:
     dependencies:

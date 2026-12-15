@@ -17,75 +17,81 @@ impl SampleVoice {
     ) {
         let mono = chans.len() == 1 || std::ptr::eq(chans[0].as_ptr(), chans[1].as_ptr());
         let frames = out_l.len();
-        while self.discard_remaining > 0 && !self.drained {
-            let n = (self.discard_remaining as usize).min(frames);
-            let produced = self.pump(chans, zeros, n, mono);
-            if produced == 0 {
-                break;
-            }
-            self.discard_remaining -= produced as u64;
-        }
-        let mut produced = 0;
-        if self.discard_remaining == 0 && !self.drained {
-            if !self.rate_initialized {
-                self.rate_initialized = true;
-                self.rate = self.target_rate;
-                self.ramp = None;
-                for reader in &mut self.readers {
-                    reader.snap_rate(self.target_rate);
-                }
-            }
-            produced = self.pump(chans, zeros, frames, mono);
-        }
+        let produced = if self.drained {
+            0
+        } else {
+            self.pump(chans, zeros, frames, mono)
+        };
         let (gl, gr) = stereo_balance_gains(self.pan);
         let gain_l = self.gain * gl;
         let gain_r = self.gain * gr;
+        let inv_declick = 1.0 / (self.declick_total + 1) as f32;
         if mono {
             for i in 0..produced {
                 let s = self.buf_l[i] * self.amp.next_sample();
-                out_l[i] += s * gain_l;
-                out_r[i] += s * gain_r;
+                let (mut vl, mut vr) = (s * gain_l, s * gain_r);
+                if self.declick_left > 0 {
+                    let fade = self.declick_left as f32 * inv_declick;
+                    vl = self.carry_l * fade + vl * (1.0 - fade);
+                    vr = self.carry_r * fade + vr * (1.0 - fade);
+                    self.declick_left -= 1;
+                }
+                self.last_l = vl;
+                self.last_r = vr;
+                out_l[i] += vl;
+                out_r[i] += vr;
             }
         } else {
             for i in 0..produced {
                 let e = self.amp.next_sample();
-                out_l[i] += self.buf_l[i] * e * gain_l;
-                out_r[i] += self.buf_r[i] * e * gain_r;
+                let (mut vl, mut vr) = (self.buf_l[i] * e * gain_l, self.buf_r[i] * e * gain_r);
+                if self.declick_left > 0 {
+                    let fade = self.declick_left as f32 * inv_declick;
+                    vl = self.carry_l * fade + vl * (1.0 - fade);
+                    vr = self.carry_r * fade + vr * (1.0 - fade);
+                    self.declick_left -= 1;
+                }
+                self.last_l = vl;
+                self.last_r = vr;
+                out_l[i] += vl;
+                out_r[i] += vr;
             }
         }
-        // Keep the envelope advancing through silent frames (startup discard,
-        // post-drain gate release) so note-off timing stays sample-accurate.
-        for _ in produced..frames {
+        // Keep the envelope and steal-declick tail advancing through post-drain frames.
+        for i in produced..frames {
             self.amp.next_sample();
+            if self.declick_left > 0 {
+                let fade = self.declick_left as f32 * inv_declick;
+                let (vl, vr) = (self.carry_l * fade, self.carry_r * fade);
+                self.declick_left -= 1;
+                self.last_l = vl;
+                self.last_r = vr;
+                out_l[i] += vl;
+                out_r[i] += vr;
+            } else {
+                self.last_l = 0.0;
+                self.last_r = 0.0;
+            }
         }
     }
 
     /// Produce up to `n` frames into the scratch buffers (`buf_l`/`buf_r`),
-    /// feeding preroll zeros, stream frames, or post-stream zeros as needed.
-    /// When `mono` is true, only `readers[0]` runs into `buf_l` (eliminating
-    /// redundant dual-channel resampling for mono drum/sampler regions).
-    /// Returns the produced count.
+    /// feeding stream frames or post-stream zeros as needed.
+    /// When `mono` is true, only `readers[0]` runs into `buf_l`.
     fn pump(&mut self, chans: &[&[f32]], zeros: &[f32], n: usize, mono: bool) -> usize {
         let ch_r = chans.get(1).copied().unwrap_or(chans[0]);
         let len = n.min(self.buf_l.len());
         let feed_cap = self.feed_buf.len().min(zeros.len()).max(1);
         let mut produced = 0usize;
         while produced < len && !self.drained {
-            if self.zeros_fed < self.preroll {
-                let k = ((self.preroll - self.zeros_fed) as usize).min(zeros.len());
-                let rl = self.readers[0].process(&zeros[..k], &mut self.buf_l[produced..len]);
-                if !mono {
-                    let rr = self.readers[1].process(&zeros[..k], &mut self.buf_r[produced..len]);
-                    debug_assert_eq!(rl, rr);
-                }
-                self.zeros_fed += rl.consumed as u64;
-                produced += rl.produced;
-                if rl.consumed == 0 && rl.produced == 0 {
-                    break;
-                }
-            } else if let Some(k) = self.stream_chunk(feed_cap) {
+            if let Some(k) = self.stream_chunk(feed_cap) {
+                let pre_xfade_active = self.pre_loop_xfade
+                    && self.loop_region.is_some_and(|(_, end)| {
+                        self.stream_pos + k as u64 > end.saturating_sub(self.loop_xfade)
+                    });
                 let needs_shape = self.reverse
                     || self.xfade_left > 0
+                    || pre_xfade_active
                     || (self.end_fade_frames > 0
                         && self.stream_pos + k as u64
                             > self.stream_len.saturating_sub(self.end_fade_frames));
@@ -145,7 +151,9 @@ impl SampleVoice {
         if let Some((loop_start, loop_end)) = self.loop_region {
             if self.stream_pos >= loop_end {
                 self.stream_pos = loop_start;
-                self.xfade_left = self.loop_xfade;
+                if !self.pre_loop_xfade {
+                    self.xfade_left = self.loop_xfade;
+                }
             }
             let mut n = (loop_end - self.stream_pos).min(max_chunk as u64) as usize;
             if self.xfade_left > 0 {
@@ -178,21 +186,43 @@ impl SampleVoice {
         } else {
             0.0
         };
-        let loop_end = self.loop_region.map(|(_, e)| e);
+        let loop_region = self.loop_region;
         let xfade_total = self.loop_xfade;
+        let pre_loop = self.pre_loop_xfade;
         let xfade_left = self.xfade_left;
         let stream_pos = self.stream_pos;
         for i in 0..n {
             let s = stream_pos + i as u64;
             let mut v = self.sample_at(chan, s);
-            if xfade_left > i as u64 && xfade_total > 0 {
+            if pre_loop {
+                if let Some((start, end)) = loop_region {
+                    let pre_start = end - xfade_total;
+                    if s >= pre_start && s < end {
+                        let xi = s - pre_start;
+                        let lead_in = self.sample_at(chan, start - xfade_total + xi);
+                        let p = 0.5
+                            - 0.5
+                                * (std::f32::consts::PI * (xi + 1) as f32
+                                    / (xfade_total + 1) as f32)
+                                    .cos();
+                        v = v * (1.0 - p) + lead_in * p;
+                    }
+                }
+            } else if xfade_left > i as u64 && xfade_total > 0 {
                 let xi = xfade_total - (xfade_left - i as u64);
-                let tail = match loop_end {
-                    Some(end) if end + xi < self.stream_len => self.sample_at(chan, end + xi),
-                    Some(end) if end > 0 => self.sample_at(chan, end - 1),
-                    _ => 0.0,
+                let (tail, p) = match loop_region {
+                    Some((_, end)) if end + xfade_total <= self.stream_len => (
+                        self.sample_at(chan, end + xi),
+                        xi as f32 / xfade_total as f32,
+                    ),
+                    Some((_, end)) if end > 0 => (
+                        self.sample_at(chan, end - 1),
+                        0.5 - 0.5
+                            * (std::f32::consts::PI * (xi + 1) as f32 / (xfade_total + 1) as f32)
+                                .cos(),
+                    ),
+                    _ => (0.0, 1.0),
                 };
-                let p = xi as f32 / xfade_total as f32;
                 v = v * p + tail * (1.0 - p);
             }
             if self.end_fade_frames > 0 && s >= fade_start {

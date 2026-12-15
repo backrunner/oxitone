@@ -6,7 +6,7 @@ use oxitone_dsp::biquad::{design, BiquadF64, BiquadKind};
 use oxitone_graph::{HostContext, Plugin, PluginDescriptor, PluginInstance, ProcessContext};
 
 use crate::effects::{controls::Controls, fractional::FractionalDelay, oversample::Oversampler2x};
-use step::{step_tape_2x, tape_descriptor, TapeStepParams, TABLE};
+use step::{process_tape_channel_2x, tape_descriptor, TapeStepParams, UnsettledTapeSlices, TABLE};
 
 pub struct TapePlugin;
 impl Plugin for TapePlugin {
@@ -15,6 +15,19 @@ impl Plugin for TapePlugin {
     }
     fn create(&self, h: &HostContext) -> Box<dyn PluginInstance> {
         Box::new(Instance::new(h.sample_rate, h.max_block_size))
+    }
+    fn try_create_configured(
+        &self,
+        h: &HostContext,
+        parameters: &std::collections::BTreeMap<String, f64>,
+        state: Option<&serde_json::Value>,
+    ) -> Result<Box<dyn PluginInstance>, oxitone_core::OxitoneError> {
+        crate::effects::reject_state(state)?;
+        let mut instance = Instance::new(h.sample_rate, h.max_block_size);
+        instance.controls.snap_map(parameters);
+        let v = *instance.controls.current();
+        instance.update_head_bump(v[0] < 0.5, v[3], v[4]);
+        Ok(Box::new(instance))
     }
 }
 
@@ -25,6 +38,7 @@ struct Instance {
     os: [Oversampler2x; 2],
     lines: [FractionalDelay; 2],
     phase: [[f64; 2]; 2],
+    dc_low: [f64; 2],
     low: [f64; 2],
     hf_det_low: [f64; 2],
     hf_env: [f64; 2],
@@ -53,6 +67,7 @@ impl Instance {
             os: std::array::from_fn(|_| Oversampler2x::new(len)),
             lines: std::array::from_fn(|_| FractionalDelay::new((rate * 0.02) as usize + 8)),
             phase: [[0.; 2]; 2],
+            dc_low: [0.; 2],
             low: [0.; 2],
             hf_det_low: [0.; 2],
             hf_env: [0.; 2],
@@ -82,6 +97,10 @@ impl Instance {
 }
 
 impl PluginInstance for Instance {
+    fn initial_parameters_applied(&self) -> bool {
+        true
+    }
+
     fn prepare(&mut self, rate: f64, block: u32) {
         let len = (block as usize).max(1);
         self.rate = rate;
@@ -112,6 +131,7 @@ impl PluginInstance for Instance {
         let hf_att = 1. - (-1. / (0.002 * rate2x)).exp();
         let hf_rel = 1. - (-1. / (0.050 * rate2x)).exp();
         let hf_det_c = 1. - (-std::f64::consts::TAU * 3500. / rate2x).exp();
+        let dc_c = 1. - (-std::f64::consts::TAU * 10. / rate2x).exp();
         let latency = self.latency as f64 * 2.;
         let mut offset = 0usize;
         while offset < ctx.frames {
@@ -131,6 +151,7 @@ impl PluginInstance for Instance {
                 hf_det_c,
                 hf_att,
                 hf_rel,
+                dc_c,
             };
             let (mut bleed_c, mut gain_c) = (0.0f32, 1.0f32);
             if settled {
@@ -143,13 +164,15 @@ impl PluginInstance for Instance {
                 let bypass =
                     v[3] == 0.0 && self.head_bump[0].is_silent() && self.head_bump[1].is_silent();
                 for ch in 0..2 {
+                    let src = &ctx.inputs[ch][offset..offset + frames];
                     if bypass {
-                        self.ch_buf[ch][..frames]
-                            .copy_from_slice(&ctx.inputs[ch][offset..offset + frames]);
+                        for (dst, &s) in self.ch_buf[ch][..frames].iter_mut().zip(src) {
+                            *dst = if s.is_finite() { s } else { 0.0 };
+                        }
                     } else {
-                        for n in 0..frames {
-                            self.ch_buf[ch][n] =
-                                self.head_bump[ch].next(ctx.inputs[ch][offset + n]);
+                        for (dst, &s) in self.ch_buf[ch][..frames].iter_mut().zip(src) {
+                            let clean = if s.is_finite() { s } else { 0.0 };
+                            *dst = self.head_bump[ch].next(clean);
                         }
                     }
                 }
@@ -185,65 +208,35 @@ impl PluginInstance for Instance {
                     self.crosstalk_buf[n] = v[9] as f32;
                     self.out_buf[n] = crate::effects::db_to_linear(v[10]);
                     for ch in 0..2 {
-                        self.ch_buf[ch][n] = self.head_bump[ch].next(ctx.inputs[ch][offset + n]);
+                        let raw = ctx.inputs[ch][offset + n];
+                        let clean = if raw.is_finite() { raw } else { 0.0 };
+                        self.ch_buf[ch][n] = self.head_bump[ch].next(clean);
                     }
                 }
             }
-            let (drive, bias, hf_comp) = (
-                &self.drive_buf[..frames],
-                &self.bias_buf[..frames],
-                &self.hf_comp_buf[..frames],
-            );
-            let (tone, wow, flutter, speed15) = (
-                &self.tone_buf[..frames],
-                &self.wow_buf[..frames],
-                &self.flutter_buf[..frames],
-                &self.speed15_buf[..frames],
-            );
+            let slices = UnsettledTapeSlices {
+                drive: &self.drive_buf[..frames],
+                bias: &self.bias_buf[..frames],
+                hf_comp: &self.hf_comp_buf[..frames],
+                tone: &self.tone_buf[..frames],
+                wow: &self.wow_buf[..frames],
+                flutter: &self.flutter_buf[..frames],
+                speed15: &self.speed15_buf[..frames],
+            };
             for ch in 0..2 {
-                let (phase, line, low, hf_det, hf_env) = (
+                process_tape_channel_2x(
+                    &mut self.os[ch],
+                    &mut self.ch_buf[ch][..frames],
                     &mut self.phase[ch],
                     &mut self.lines[ch],
+                    &mut self.dc_low[ch],
                     &mut self.low[ch],
                     &mut self.hf_det_low[ch],
                     &mut self.hf_env[ch],
+                    settled,
+                    &settled_params,
+                    &slices,
                 );
-                let output =
-                    self.os[ch].process_roundtrip(&self.ch_buf[ch][..frames], &mut |band| {
-                        for (i, x) in band.iter_mut().enumerate() {
-                            if settled {
-                                step_tape_2x(x, phase, line, low, hf_det, hf_env, &settled_params);
-                            } else {
-                                let idx = i / 2;
-                                let b = bias[idx];
-                                let bt = tone[idx] * if speed15[idx] { 0.82 } else { 1. };
-                                let cc = if hf_comp[idx] == 0.0 {
-                                    1. - (-std::f64::consts::TAU * bt.clamp(600., rate2x * 0.225)
-                                        / rate2x)
-                                        .exp()
-                                } else {
-                                    0.0
-                                };
-                                let p = TapeStepParams {
-                                    latency,
-                                    rate2x,
-                                    drv: drive[idx],
-                                    bias: b,
-                                    bias_tanh: b.tanh(),
-                                    hf_c: hf_comp[idx],
-                                    base_tone: bt,
-                                    const_coeff: cc,
-                                    w_amt: 0.001 * wow[idx],
-                                    fl_amt: 0.00012 * flutter[idx],
-                                    hf_det_c,
-                                    hf_att,
-                                    hf_rel,
-                                };
-                                step_tape_2x(x, phase, line, low, hf_det, hf_env, &p);
-                            }
-                        }
-                    });
-                self.ch_buf[ch][..frames].copy_from_slice(output);
             }
             for n in 0..frames {
                 let (l, r) = (self.ch_buf[0][n], self.ch_buf[1][n]);
@@ -272,6 +265,7 @@ impl PluginInstance for Instance {
             l.reset();
         }
         self.phase = [[0.; 2]; 2];
+        self.dc_low = [0.; 2];
         self.low = [0.; 2];
         self.hf_det_low = [0.; 2];
         self.hf_env = [0.; 2];
