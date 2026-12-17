@@ -86,6 +86,9 @@ describe("Rust FLP importer -> Oxitone TypeScript project", () => {
       expect(snapshot?.mixerChannels.some((b) => b.sends.some((s) => s.sidechain === true && s.ratio === 1))).toBe(
         true,
       );
+      expect(snapshot?.mixerChannels.some((b) => b.inserts.some((e) => e.pluginId === "oxitone.compressor"))).toBe(
+        true,
+      );
       expect(snapshot?.automation.length).toBe(1);
       expect(snapshot?.automationClips?.length).toBe(1);
     } finally {

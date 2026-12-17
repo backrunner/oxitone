@@ -120,41 +120,53 @@ export function makeRichFlp(sampleFile: string): Uint8Array {
 
   dt.push(64, 1, 0, 21, 5);
   pushDataEvent(dt, 203, encodeUtf16Z("Kick Level"));
-  const autoBuf = new ArrayBuffer(16 + 48);
+  // Real FL `ev 234` 21-byte header + 2 x 24-byte points + 112-byte footer
+  const autoBuf = new ArrayBuffer(21 + 48 + 112);
   const av = new DataView(autoBuf);
   av.setUint32(0, 1, true);
-  av.setUint32(4, 2, true);
-  av.setFloat32(8, 0, true);
-  av.setFloat32(12, 1, true);
-  av.setFloat64(16, 0, true);
-  av.setFloat64(24, 0.5, true);
-  av.setFloat32(32, 0.3, true);
-  av.setUint32(36, 0, true);
-  av.setFloat64(40, 4, true);
-  av.setFloat64(48, 0.9, true);
-  av.setFloat32(56, 0, true);
-  av.setUint32(60, 0, true);
-  pushDataEvent(dt, 223, new Uint8Array(autoBuf));
+  av.setUint32(4, 64, true);
+  av.setUint8(8, 0);
+  av.setUint32(9, 4, true);
+  av.setUint32(13, 3, true);
+  av.setUint32(17, 2, true);
+  av.setFloat64(21, 0, true);
+  av.setFloat64(29, 0.5, true);
+  av.setFloat32(37, 0.3, true);
+  av.setUint32(41, 0, true);
+  av.setFloat64(45, 4, true);
+  av.setFloat64(53, 0.9, true);
+  av.setFloat32(61, 0, true);
+  av.setUint32(65, 2 << 24, true);
+  pushDataEvent(dt, 234, new Uint8Array(autoBuf));
 
-  const linkBuf = new ArrayBuffer(12);
+  // Real 20-byte `ev 227` link: channel 1 automation -> channel 0 volume (0x0000_0000)
+  const linkBuf = new ArrayBuffer(20);
   const lv = new DataView(linkBuf);
-  lv.setUint16(0, 1, true);
-  lv.setUint16(2, 0, true);
-  lv.setUint32(4, 0x00010000, true);
-  pushDataEvent(dt, 225, new Uint8Array(linkBuf));
+  lv.setUint16(2, 1, true);
+  lv.setUint32(8, 0x00000000, true);
+  pushDataEvent(dt, 227, new Uint8Array(linkBuf));
 
+  // Real 12-byte `ev 225` init event: Insert 1 -> Insert 2 send level = 0 (sidechain)
+  const initBuf = new ArrayBuffer(12);
+  const iv = new DataView(initBuf);
+  iv.setUint32(0, 0, true);
+  iv.setUint32(4, ((0x2000 + (1 << 6)) << 16) | (0x1f40 + 2), true);
+  iv.setInt32(8, 0, true);
+  pushDataEvent(dt, 225, new Uint8Array(initBuf));
+
+  const flagsBuf = new Uint8Array(12);
+  new DataView(flagsBuf.buffer).setUint32(4, 0x004c, true);
   pushDataEvent(dt, 204, encodeUtf16Z("Master"));
-  pushDataEvent(dt, 236, new Uint8Array([0, 0, 0]));
+  pushDataEvent(dt, 236, flagsBuf);
+  pushDataEvent(dt, 235, new Uint8Array([0, 0, 0]));
   pushDataEvent(dt, 204, encodeUtf16Z("Kick Bus"));
-  pushDataEvent(dt, 236, new Uint8Array([1, 0, 1]));
+  pushDataEvent(dt, 236, flagsBuf);
+  pushDataEvent(dt, 235, new Uint8Array([1, 0, 1]));
   pushDataEvent(dt, 204, encodeUtf16Z("Duck Bus"));
-  pushDataEvent(dt, 236, new Uint8Array([1, 0, 0]));
-  const mpBuf = new ArrayBuffer(12);
-  const mv = new DataView(mpBuf);
-  mv.setUint32(0, 1, true);
-  mv.setUint32(4, 0x4002, true);
-  mv.setInt32(8, 0, true);
-  pushDataEvent(dt, 235, new Uint8Array(mpBuf));
+  pushDataEvent(dt, 236, flagsBuf);
+  pushDataEvent(dt, 201, encodeUtf16Z("Fruity Compressor"));
+  dt.push(98, 0, 0);
+  pushDataEvent(dt, 235, new Uint8Array([1, 0, 0]));
 
   dt.push(65, 1, 0);
   const noteBuf = new ArrayBuffer(24);

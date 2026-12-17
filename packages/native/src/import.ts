@@ -9,6 +9,8 @@ export interface ImportFormatDescriptor {
 
 export type ImportOutputFormat = "ts" | "snapshot" | "both";
 
+export type ImportPluginMode = "auto" | "portableOxp";
+
 export type ImportArrangementSelector = { index: number } | { name: string };
 
 /** Options accepted by the native Rust `oxitone-importers` bridge. */
@@ -17,7 +19,9 @@ export interface ImportProjectOptions {
   inputPath: string;
   outputDir: string;
   outputFormat?: ImportOutputFormat;
+  pluginMode?: ImportPluginMode;
   sampleSearchDirs?: readonly string[];
+  vst3SearchDirs?: readonly string[];
   arrangement?: ImportArrangementSelector;
   keepEmptyMixer?: boolean;
   verify?: boolean;

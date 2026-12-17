@@ -60,6 +60,7 @@ export {
   type ImportDiagnostic,
   type ImportFormatDescriptor,
   type ImportOutputFormat,
+  type ImportPluginMode,
   type ImportProjectOptions,
   type ImportProjectResult,
   type ImportReport,

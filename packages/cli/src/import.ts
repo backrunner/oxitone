@@ -5,13 +5,14 @@ import {
   listImportFormats,
   type ImportArrangementSelector,
   type ImportOutputFormat,
+  type ImportPluginMode,
   type ImportProjectOptions,
 } from "@oxitone/native";
 
 const help = [
   "Usage:",
   "  oxitone import --list-formats",
-  "  oxitone import [flp|auto] <input> -o <output-dir> [--format ts|snapshot|both] [--samples-dir <dir>] [--arrangement <index|name>] [--keep-empty-mixer] [--no-verify] [--report <path>] [--force]",
+  "  oxitone import [flp|auto] <input> -o <output-dir> [--format ts|snapshot|both] [--plugins auto|portable-oxp] [--samples-dir <dir>] [--vst3-dir <dir>] [--arrangement <index|name>] [--keep-empty-mixer] [--no-verify] [--report <path>] [--force]",
 ].join("\n");
 
 function usage(): never {
@@ -59,7 +60,9 @@ export async function runImportCommand(args: readonly string[]): Promise<void> {
 
   let outputDir: string | undefined;
   let outputFormat: ImportOutputFormat = "ts";
+  let pluginMode: ImportPluginMode = "auto";
   const sampleSearchDirs: string[] = [];
+  const vst3SearchDirs: string[] = [];
   let arrangement: ImportArrangementSelector | undefined;
   let keepEmptyMixer = false;
   let verify = true;
@@ -74,8 +77,15 @@ export async function runImportCommand(args: readonly string[]): Promise<void> {
       const value = nextValue(args, ++pos, flag).toLowerCase();
       if (value !== "ts" && value !== "snapshot" && value !== "both") usage();
       outputFormat = value;
+    } else if (flag === "--plugins") {
+      const value = nextValue(args, ++pos, flag).toLowerCase();
+      if (value === "auto") pluginMode = "auto";
+      else if (value === "portable-oxp" || value === "portableoxp" || value === "oxp") pluginMode = "portableOxp";
+      else usage();
     } else if (flag === "--samples-dir") {
       sampleSearchDirs.push(resolve(nextValue(args, ++pos, flag)));
+    } else if (flag === "--vst3-dir") {
+      vst3SearchDirs.push(resolve(nextValue(args, ++pos, flag)));
     } else if (flag === "--arrangement") {
       const raw = nextValue(args, ++pos, flag);
       const parsed = Number(raw);
@@ -102,7 +112,9 @@ export async function runImportCommand(args: readonly string[]): Promise<void> {
     inputPath,
     outputDir,
     outputFormat,
+    pluginMode,
     sampleSearchDirs,
+    vst3SearchDirs,
     keepEmptyMixer,
     verify,
     force,
