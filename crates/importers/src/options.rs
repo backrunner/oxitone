@@ -20,6 +20,19 @@ pub enum OutputFormat {
     Both,
 }
 
+/// Strategy for translating source DAW plugins during import.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PluginImportMode {
+    /// Map DAW stock plugins to Oxitone OXP plugins; resolve third-party VST3 bundles locally
+    /// for TypeScript passthrough when installed, falling back to mapped OXP plugins otherwise.
+    #[default]
+    Auto,
+    /// Always map both stock and third-party plugins strictly to portable Oxitone OXP plugins
+    /// without probing local OS VST3 folders.
+    PortableOxp,
+}
+
 /// Arrangement selector for formats supporting multiple arrangements (e.g. FL Studio 20+).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -42,9 +55,15 @@ pub struct ImportOptions {
     /// Output format (`ts`, `snapshot`, or `both`).
     #[serde(default)]
     pub output_format: OutputFormat,
+    /// Plugin translation mode (`auto` or `portableOxp`).
+    #[serde(default)]
+    pub plugin_mode: PluginImportMode,
     /// Additional local directories searched when resolving referenced audio samples.
     #[serde(default)]
     pub sample_search_dirs: Vec<PathBuf>,
+    /// Additional local directories searched when resolving third-party `.vst3` bundles.
+    #[serde(default)]
+    pub vst3_search_dirs: Vec<PathBuf>,
     /// Optional arrangement selection when source contains multiple arrangements.
     #[serde(default)]
     pub arrangement: Option<ArrangementSelector>,
@@ -73,7 +92,9 @@ impl ImportOptions {
             input_path: input_path.into(),
             output_dir: output_dir.into(),
             output_format: OutputFormat::Ts,
+            plugin_mode: PluginImportMode::Auto,
             sample_search_dirs: Vec::new(),
+            vst3_search_dirs: Vec::new(),
             arrangement: None,
             keep_empty_mixer: false,
             verify: true,

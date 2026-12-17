@@ -13,6 +13,7 @@ use super::mixer::{
 };
 use super::raw::RawFlpProject;
 use super::to_ir_arrangement::{build_arrangement, build_patterns, select_arrangement};
+use super::wrapper::parse_fruity_wrapper;
 use crate::diagnostics::DiagnosticCollector;
 use crate::ir::*;
 use crate::options::ArrangementSelector;
@@ -136,11 +137,15 @@ fn build_channels(raw: &RawFlpProject) -> Vec<ImportedChannel> {
                     }
                 }
             };
+            let external_plugin =
+                extract_external_plugin(ch.plugin_name.as_deref(), ch.plugin_state.as_deref());
             ImportedChannel {
                 source_index: ch.index,
                 name: ch.resolved_name(),
                 kind,
                 plugin_name: ch.plugin_name.clone(),
+                raw_plugin_state: ch.plugin_state.clone(),
+                external_plugin,
                 sample_path: ch.sample_path.clone(),
                 root_key: ch.root_key.min(127),
                 level: fl_channel_volume_to_linear(ch.raw_volume),
@@ -173,12 +178,20 @@ fn build_mixer_buses(raw: &RawFlpProject) -> Vec<ImportedMixerBus> {
             let fx_slots = ins
                 .fx_slots
                 .iter()
-                .map(|fx| ImportedEffectSlot {
-                    slot_index: fx.slot_index,
-                    plugin_name: fx.plugin_name.clone(),
-                    display_name: fx.display_name.clone(),
-                    mix: fx.mix.clamp(0.0, 1.0),
-                    bypass: fx.bypass,
+                .map(|fx| {
+                    let external_plugin = extract_external_plugin(
+                        Some(fx.plugin_name.as_str()),
+                        fx.plugin_state.as_deref(),
+                    );
+                    ImportedEffectSlot {
+                        slot_index: fx.slot_index,
+                        plugin_name: fx.plugin_name.clone(),
+                        display_name: fx.display_name.clone(),
+                        raw_state: fx.plugin_state.clone(),
+                        external_plugin,
+                        mix: fx.mix.clamp(0.0, 1.0),
+                        bypass: fx.bypass,
+                    }
                 })
                 .collect();
             ImportedMixerBus {
@@ -188,11 +201,23 @@ fn build_mixer_buses(raw: &RawFlpProject) -> Vec<ImportedMixerBus> {
                 balance: fl_mixer_pan_to_bipolar(ins.raw_pan),
                 mute: ins.mute,
                 solo: ins.solo,
+                has_explicit_routing: ins.has_explicit_routing,
                 sends,
                 fx_slots,
             }
         })
         .collect()
+}
+
+fn extract_external_plugin(
+    plugin_name: Option<&str>,
+    state: Option<&[u8]>,
+) -> Option<ImportedExternalPlugin> {
+    let is_wrapper = plugin_name.is_some_and(|n| n.eq_ignore_ascii_case("Fruity Wrapper"));
+    if !is_wrapper {
+        return None;
+    }
+    parse_fruity_wrapper(state?)
 }
 
 fn build_automation_lanes(
@@ -216,8 +241,16 @@ fn build_automation_lanes(
             });
         let mut points = Vec::with_capacity(data.points.len());
         let mut approx_count = 0usize;
-        for pt in &data.points {
-            let (mode, approx) = map_curve_mode(pt.mode, pt.tension);
+        let last_idx = data.points.len().saturating_sub(1);
+        for (idx, pt) in data.points.iter().enumerate() {
+            // FL Studio marks the final envelope node with `mode == 2` as a terminal marker;
+            // keep non-terminal segments faithfully mapped and treat the terminal node as linear.
+            let mode_byte = if idx == last_idx && pt.mode == 2 {
+                0
+            } else {
+                pt.mode
+            };
+            let (mode, approx) = map_curve_mode(mode_byte, pt.tension);
             if approx {
                 approx_count += 1;
             }

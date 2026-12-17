@@ -11,6 +11,7 @@ pub mod raw;
 pub mod reader;
 pub mod to_ir;
 mod to_ir_arrangement;
+pub mod wrapper;
 
 use std::collections::BTreeMap;
 use std::fs;

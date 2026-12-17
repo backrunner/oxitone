@@ -3,7 +3,7 @@
 use encoding_rs::WINDOWS_1252;
 use oxitone_core::{codes, OxitoneError};
 
-use super::event_ids::{FLDT_MAGIC, FLHD_MAGIC};
+use super::event_ids::{EV_FL25_META, EV_VERSION, FLDT_MAGIC, FLHD_MAGIC};
 
 pub const MAX_FLP_BYTES: usize = 64 * 1024 * 1024;
 pub const MAX_FLP_EVENTS: usize = 2_000_000;
@@ -110,6 +110,7 @@ pub fn parse_container(bytes: &[u8]) -> Result<(FlpHeader, &[u8]), OxitoneError>
 pub fn decode_events<'a>(data: &'a [u8]) -> Result<Vec<FlpEvent<'a>>, OxitoneError> {
     let mut events = Vec::new();
     let mut pos = 0usize;
+    let mut version_major: Option<u32> = None;
     while pos < data.len() {
         if events.len() >= MAX_FLP_EVENTS {
             return Err(OxitoneError::new(
@@ -119,6 +120,18 @@ pub fn decode_events<'a>(data: &'a [u8]) -> Result<Vec<FlpEvent<'a>>, OxitoneErr
         }
         let id = data[pos];
         pos += 1;
+
+        // FL Studio 25+ changed event 172 (`0xAC`) from a 4-byte DWord to a 1-byte payload.
+        if id == EV_FL25_META && version_major.is_some_and(|m| m >= 25) {
+            let b = *data.get(pos).ok_or_else(truncated)?;
+            pos += 1;
+            events.push(FlpEvent {
+                id,
+                value: EventValue::Byte(b),
+            });
+            continue;
+        }
+
         let value = match id {
             0..=63 => {
                 let b = *data.get(pos).ok_or_else(truncated)?;
@@ -142,6 +155,10 @@ pub fn decode_events<'a>(data: &'a [u8]) -> Result<Vec<FlpEvent<'a>>, OxitoneErr
                 })?;
                 let slice = data.get(pos..end).ok_or_else(truncated)?;
                 pos = end;
+                if id == EV_VERSION && version_major.is_none() {
+                    let ver = decode_ascii_string(slice);
+                    version_major = parse_fl_version(&ver).map(|(maj, _)| maj);
+                }
                 EventValue::Data(slice)
             }
         };
@@ -194,7 +211,7 @@ pub fn decode_ascii_string(bytes: &[u8]) -> String {
     decoded.trim().to_string()
 }
 
-/// Decode FLP text payload using UTF-16LE for FL Studio >= 11.5 (Unicode) or Windows-1252/UTF-8
+/// Decode FLP text payload using UTF-16LE for FL Studio >= 11.5 (Unicode) or UTF-8 / Windows-1252
 /// for legacy files. Also auto-detects UTF-16LE when an even-length payload ends with `\0\0`.
 pub fn decode_flp_text(bytes: &[u8], prefer_utf16: bool) -> String {
     if bytes.is_empty() {
@@ -223,7 +240,7 @@ pub fn decode_flp_text(bytes: &[u8], prefer_utf16: bool) -> String {
     decoded.trim().to_string()
 }
 
-/// Parse FL Studio version string (`"20.8.4.2576"`, `"24.1.0"`) into `(major, minor)`.
+/// Parse FL Studio version string (`"20.8.4.2576"`, `"25.2.4.4960"`) into `(major, minor)`.
 pub fn parse_fl_version(version: &str) -> Option<(u32, u32)> {
     let mut parts = version.split('.');
     let major = parts.next()?.parse::<u32>().ok()?;

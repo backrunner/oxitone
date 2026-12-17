@@ -2,9 +2,11 @@
 
 use oxitone_core::OxitoneError;
 
+use super::automation::decode_automation_links;
 use super::event_ids::*;
+use super::mixer::{apply_init_events, reconcile_fx_slot_states};
 use super::parser_state::{FlpParserState, NameContext};
-use super::raw::{RawFlpMixerInsert, RawFlpProject};
+use super::raw::RawFlpProject;
 use super::reader::{
     decode_ascii_string, decode_events, decode_flp_text, parse_container, parse_fl_version,
     EventValue,
@@ -45,18 +47,24 @@ pub fn parse_flp_bytes(bytes: &[u8]) -> Result<RawFlpProject, OxitoneError> {
 
             (EV_NEW_CHAN, EventValue::Word(idx)) => state.start_channel(usize::from(idx)),
             (EV_ENABLED, EventValue::Byte(v)) => {
-                if let Some(ch) = state.cur_channel_mut() {
-                    ch.enabled = v != 0;
+                if !state.in_mixer_section {
+                    if let Some(ch) = state.cur_channel_mut() {
+                        ch.enabled = v != 0;
+                    }
                 }
             }
             (EV_VOL, EventValue::Byte(v)) => {
-                if let Some(ch) = state.cur_channel_mut() {
-                    ch.raw_volume = u32::from(v) * 100;
+                if !state.in_mixer_section {
+                    if let Some(ch) = state.cur_channel_mut() {
+                        ch.raw_volume = u32::from(v) * 100;
+                    }
                 }
             }
             (EV_PAN, EventValue::Byte(v)) => {
-                if let Some(ch) = state.cur_channel_mut() {
-                    ch.raw_pan = u32::from(v) * 100;
+                if !state.in_mixer_section {
+                    if let Some(ch) = state.cur_channel_mut() {
+                        ch.raw_pan = u32::from(v) * 100;
+                    }
                 }
             }
             (EV_CHAN_TYPE, EventValue::Byte(kind)) => {
@@ -69,11 +77,30 @@ pub fn parse_flp_bytes(bytes: &[u8]) -> Result<RawFlpProject, OxitoneError> {
                     ch.mixer_insert = usize::from(slice);
                 }
             }
+            (EV_MIX_SLICE_EXT, EventValue::Word(slice)) => {
+                if !state.in_mixer_section {
+                    if let Some(ch) = state.cur_channel_mut() {
+                        ch.mixer_insert = usize::from(slice);
+                    }
+                }
+            }
+            (EV_LAYER_CHILD, EventValue::Word(child)) => {
+                if !state.in_mixer_section {
+                    if let Some(ch) = state.cur_channel_mut() {
+                        let idx = usize::from(child);
+                        if !ch.layer_children.contains(&idx) {
+                            ch.layer_children.push(idx);
+                        }
+                    }
+                }
+            }
             (EV_CHAN_NAME, EventValue::Data(data)) => {
-                let name = decode_flp_text(data, utf16);
-                if let Some(ch) = state.cur_channel_mut() {
-                    if !name.is_empty() {
-                        ch.name = Some(name);
+                if !state.in_mixer_section {
+                    let name = decode_flp_text(data, utf16);
+                    if let Some(ch) = state.cur_channel_mut() {
+                        if !name.is_empty() {
+                            ch.name = Some(name);
+                        }
                     }
                 }
             }
@@ -99,29 +126,22 @@ pub fn parse_flp_bytes(bytes: &[u8]) -> Result<RawFlpProject, OxitoneError> {
                 }
             }
 
-            (EV_CURRENT_SLOT_NUM, EventValue::Word(slot)) => {
-                state.current_fx_slot = Some(usize::from(slot));
-            }
+            (EV_FX_SLOT_NUM, EventValue::Word(slot)) => state.finish_fx_slot(usize::from(slot)),
             (EV_DEF_PLUGIN_NAME, EventValue::Data(data)) => {
                 state.set_plugin_name(decode_flp_text(data, utf16));
             }
             (EV_DISPLAY_NAME, EventValue::Data(data)) => {
                 state.set_display_name(decode_flp_text(data, utf16));
             }
+            (EV_PLUGIN_PARAMS, EventValue::Data(data)) => state.apply_plugin_params(data),
             (EV_INSERT_NAME, EventValue::Data(data)) => {
-                let name = decode_flp_text(data, utf16);
-                if !name.is_empty() {
-                    let idx = state.current_insert;
-                    let bus = state
-                        .project
-                        .mixer_inserts
-                        .entry(idx)
-                        .or_insert_with(|| RawFlpMixerInsert::new(idx));
-                    bus.name = Some(name);
-                }
+                state.apply_insert_name(decode_flp_text(data, utf16));
             }
+            (EV_INSERT_FLAGS, EventValue::Data(data)) => state.apply_insert_flags(data),
             (EV_INSERT_ROUTING, EventValue::Data(data)) => state.apply_insert_routing(data),
-            (EV_INSERT_PARAMS, EventValue::Data(data)) => state.apply_insert_params(data),
+            (EV_INIT_EVENTS, EventValue::Data(data)) => {
+                apply_init_events(data, &mut state.project.mixer_inserts);
+            }
 
             (EV_NEW_PAT, EventValue::Word(pat)) => state.start_pattern(usize::from(pat)),
             (EV_PAT_NAME, EventValue::Data(data)) => {
@@ -149,6 +169,7 @@ pub fn parse_flp_bytes(bytes: &[u8]) -> Result<RawFlpProject, OxitoneError> {
                 let arr_idx = usize::from(idx);
                 state.current_arrangement = arr_idx;
                 state.ensure_arrangement(arr_idx);
+                state.in_mixer_section = false;
                 state.name_ctx = NameContext::Arrangement(arr_idx);
             }
             (EV_ARRANGEMENT_NAME, EventValue::Data(data)) => {
@@ -180,11 +201,17 @@ pub fn parse_flp_bytes(bytes: &[u8]) -> Result<RawFlpProject, OxitoneError> {
             (EV_AUTOMATION_DATA | EV_AUTOMATION_CHANNELS, EventValue::Data(data)) => {
                 state.apply_automation_data(data);
             }
-            (EV_AUTOMATION_LINK, EventValue::Data(data)) => state.apply_automation_links(data),
+            (EV_AUTOMATION_LINK, EventValue::Data(data)) => {
+                state
+                    .project
+                    .automation_links
+                    .extend(decode_automation_links(data));
+            }
             _ => {}
         }
     }
 
+    reconcile_fx_slot_states(&mut state.project.mixer_inserts);
     Ok(state.project)
 }
 

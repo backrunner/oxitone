@@ -1,15 +1,18 @@
-//! Mixer bus pruning, send/sidechain mapping, and DAG cycle detection.
+//! Mixer bus pruning, send/sidechain mapping, OXP/VST3 FX chain mapping, and DAG cycle breaking.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use oxitone_core::wire::{MixerChannelSpec, SendSpec};
+use oxitone_core::wire::{EffectRef, MixerChannelSpec, SendSpec};
 
+use super::plugins::map_mixer_effect_slot;
+pub use super::plugins::TsMixerInsert;
 use crate::diagnostics::DiagnosticCollector;
 use crate::ir::{ImportedEffectSlot, ImportedMixerBus, ImportedProject};
+use crate::options::ImportOptions;
 
 pub const MASTER_ID: &str = "mix_master";
 
-/// Mapped mixer buses plus lookup tables for channels, automation, and TS codegen comments.
+/// Mapped mixer buses plus lookup tables for channels, automation, TS inserts, and comments.
 #[derive(Debug)]
 pub struct MappedMixer {
     pub buses: Vec<MixerChannelSpec>,
@@ -17,12 +20,14 @@ pub struct MappedMixer {
     pub bus_ids: BTreeMap<usize, String>,
     /// Unmapped FX slots preserved per bus ID for TS emitter comments.
     pub fx_notes: BTreeMap<String, Vec<ImportedEffectSlot>>,
+    /// Exact FL slot-ordered inserts per bus for `src/mix.ts` (substitutes local VST3 in-place).
+    pub ts_inserts: BTreeMap<String, Vec<TsMixerInsert>>,
 }
 
-/// Build Oxitone mixer buses from the IR, breaking any send/sidechain cycles cleanly.
+/// Build Oxitone mixer buses from the IR, pruning unused empty inserts and breaking send cycles.
 pub fn map_mixer(
     project: &ImportedProject,
-    keep_empty: bool,
+    options: &ImportOptions,
     diagnostics: &mut DiagnosticCollector,
 ) -> MappedMixer {
     let mut raw_by_idx: BTreeMap<usize, &ImportedMixerBus> = BTreeMap::new();
@@ -30,26 +35,7 @@ pub fn map_mixer(
         raw_by_idx.insert(bus.source_index, bus);
     }
 
-    let mut active_indices: BTreeSet<usize> = BTreeSet::new();
-    active_indices.insert(0);
-    for ch in &project.channels {
-        active_indices.insert(ch.mixer_bus_index);
-    }
-    for bus in &project.mixer_buses {
-        let non_default = bus.name.is_some()
-            || (bus.level - 1.0).abs() > 1e-4
-            || bus.balance.abs() > 1e-4
-            || bus.mute
-            || bus.solo
-            || !bus.fx_slots.is_empty()
-            || bus.sends.iter().any(|s| s.target_bus_index != 0);
-        if keep_empty || non_default {
-            active_indices.insert(bus.source_index);
-            for send in &bus.sends {
-                active_indices.insert(send.target_bus_index);
-            }
-        }
-    }
+    let active_indices = compute_active_buses(project, &raw_by_idx, options.keep_empty_mixer);
 
     let mut bus_ids = BTreeMap::new();
     for &idx in &active_indices {
@@ -62,7 +48,9 @@ pub fn map_mixer(
     }
 
     let mut fx_notes: BTreeMap<String, Vec<ImportedEffectSlot>> = BTreeMap::new();
+    let mut ts_inserts: BTreeMap<String, Vec<TsMixerInsert>> = BTreeMap::new();
     let mut buses = Vec::with_capacity(active_indices.len());
+
     for &idx in &active_indices {
         let bus_id = bus_ids[&idx].clone();
         let raw = raw_by_idx.get(&idx).copied();
@@ -71,9 +59,10 @@ pub fn map_mixer(
         let mut master_send_ratio = if is_master { None } else { Some(1.0) };
         let mut sends: Vec<SendSpec> = Vec::new();
         let mut seen_dest: BTreeSet<String> = BTreeSet::new();
+        let mut inserts: Vec<EffectRef> = Vec::new();
 
         if let Some(src) = raw {
-            if !is_master && !src.sends.is_empty() {
+            if !is_master && (src.has_explicit_routing || !src.sends.is_empty()) {
                 master_send_ratio = Some(0.0);
                 for send in &src.sends {
                     if send.target_bus_index == 0 {
@@ -83,14 +72,14 @@ pub fn map_mixer(
                     if send.target_bus_index == idx {
                         continue;
                     }
+                    // Only emit sends (especially zero-gain FL sidechains) to active destinations,
+                    // filtering out FL Studio's default unreferenced legacy send tracks 100..103.
                     let Some(dest_id) = bus_ids.get(&send.target_bus_index) else {
                         continue;
                     };
                     if !seen_dest.insert(dest_id.clone()) {
                         continue;
                     }
-                    // In Oxitone, `sidechain: true` isolates detector routing; `ratio` is the
-                    // detector gain (never 0, otherwise the detector receives silence!).
                     let ratio = if send.sidechain {
                         1.0
                     } else {
@@ -104,18 +93,40 @@ pub fn map_mixer(
                     });
                 }
             }
+
+            let mut unmapped_for_bus = Vec::new();
+            let mut bus_ts_inserts = Vec::new();
             for fx in &src.fx_slots {
-                diagnostics.warn(
-                    "IMPORT_EFFECT_UNMAPPED",
-                    format!(
-                        "mixer bus {} slot {} plugin {:?} is not mapped in MVP (left as comment placeholder)",
-                        bus_id, fx.slot_index, fx.plugin_name
-                    ),
-                    Some(format!("mixer[{idx}].inserts[{}]", fx.slot_index)),
-                );
+                let mapped_slot = map_mixer_effect_slot(idx, &bus_id, fx, options, diagnostics);
+                if let Some(binding) = mapped_slot.vst3_binding {
+                    let mix = if (fx.mix - 1.0).abs() > 1e-4 {
+                        Some(fx.mix.clamp(0.0, 1.0))
+                    } else {
+                        None
+                    };
+                    let bypass = if fx.bypass { Some(true) } else { None };
+                    // Keep portable OXP fallback on the snapshot, but substitute VST3 in-place for TS.
+                    inserts.extend(mapped_slot.portable_effects);
+                    bus_ts_inserts.push(TsMixerInsert::Vst3 {
+                        binding,
+                        mix,
+                        bypass,
+                    });
+                } else {
+                    for portable in mapped_slot.portable_effects {
+                        bus_ts_inserts.push(TsMixerInsert::Portable(portable.clone()));
+                        inserts.push(portable);
+                    }
+                }
+                if let Some(note) = mapped_slot.unmapped_note {
+                    unmapped_for_bus.push(note);
+                }
             }
-            if !src.fx_slots.is_empty() {
-                fx_notes.insert(bus_id.clone(), src.fx_slots.clone());
+            if !bus_ts_inserts.is_empty() {
+                ts_inserts.insert(bus_id.clone(), bus_ts_inserts);
+            }
+            if !unmapped_for_bus.is_empty() {
+                fx_notes.insert(bus_id.clone(), unmapped_for_bus);
             }
         }
 
@@ -131,7 +142,7 @@ pub fn map_mixer(
             level: raw.map_or(1.0, |r| r.level.clamp(0.0, 2.0)),
             balance: raw.map_or(0.0, |r| r.balance.clamp(-1.0, 1.0)),
             master_send_ratio,
-            inserts: Vec::new(),
+            inserts,
             insert_routes: None,
             sends,
             mute: raw.filter(|r| r.mute).map(|_| true),
@@ -144,7 +155,86 @@ pub fn map_mixer(
         buses,
         bus_ids,
         fx_notes,
+        ts_inserts,
     }
+}
+
+/// Determine which mixer buses are genuinely active.
+///
+/// Unlike audio sends (`ratio > 0`), FL Studio's default templates wire every insert to legacy
+/// Send tracks 100..103 at zero gain (`sidechain = true`). Therefore zero-gain sidechain edges
+/// never force an otherwise empty destination bus to stay alive.
+fn compute_active_buses(
+    project: &ImportedProject,
+    raw_by_idx: &BTreeMap<usize, &ImportedMixerBus>,
+    keep_empty: bool,
+) -> BTreeSet<usize> {
+    let mut active = BTreeSet::new();
+    active.insert(0);
+
+    for ch in &project.channels {
+        active.insert(ch.mixer_bus_index);
+    }
+
+    for lane in &project.automation_lanes {
+        match lane.target {
+            crate::ir::ImportedAutomationTarget::MixerLevel(idx)
+            | crate::ir::ImportedAutomationTarget::MixerBalance(idx)
+            | crate::ir::ImportedAutomationTarget::MixerMute(idx) => {
+                active.insert(idx);
+            }
+            crate::ir::ImportedAutomationTarget::MixerSend {
+                source_bus,
+                target_bus,
+            } => {
+                active.insert(source_bus);
+                active.insert(target_bus);
+            }
+            _ => {}
+        }
+    }
+
+    for bus in &project.mixer_buses {
+        let has_nonzero_nonmaster_send = bus
+            .sends
+            .iter()
+            .any(|s| s.target_bus_index != 0 && !s.sidechain && s.ratio > 0.0);
+        let non_default = bus.name.is_some()
+            || (bus.level - 1.0).abs() > 1e-4
+            || bus.balance.abs() > 1e-4
+            || bus.mute
+            || bus.solo
+            || !bus.fx_slots.is_empty()
+            || has_nonzero_nonmaster_send;
+        if keep_empty || non_default {
+            active.insert(bus.source_index);
+        }
+    }
+
+    // Transitively keep destinations of active non-zero audio sends.
+    loop {
+        let mut added = Vec::new();
+        for &idx in &active {
+            if let Some(bus) = raw_by_idx.get(&idx) {
+                for send in &bus.sends {
+                    if !send.sidechain
+                        && send.ratio > 0.0
+                        && !active.contains(&send.target_bus_index)
+                    {
+                        added.push(send.target_bus_index);
+                    }
+                }
+            }
+        }
+        if added.is_empty() {
+            break;
+        }
+        for idx in added {
+            active.insert(idx);
+        }
+    }
+
+    active
 }
 
 /// Deterministically break any send/sidechain cycles so the resulting mixer graph is a valid DAG.

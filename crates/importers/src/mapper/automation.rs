@@ -1,10 +1,10 @@
 //! Automation lane & Playlist AutomationClip mapping (curves, Bezier tension, Tempo overlap guard).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use oxitone_core::wire::{
     AutomationClipSpec, AutomationCombine, AutomationLaneSpec, AutomationPlayback, AutomationPoint,
-    AutomationSourceSpec, AutomationTarget, Curve, CurveKind,
+    AutomationSourceSpec, AutomationTarget, Curve, CurveKind, MixerChannelSpec,
 };
 use oxitone_core::{Beat, OxitoneError};
 
@@ -26,6 +26,7 @@ pub fn map_automation(
     project_id: &str,
     channel_ids: &BTreeMap<usize, String>,
     bus_ids: &BTreeMap<usize, String>,
+    mixer_buses: &[MixerChannelSpec],
     track_ids: &BTreeMap<usize, String>,
     diagnostics: &mut DiagnosticCollector,
 ) -> Result<MappedAutomation, OxitoneError> {
@@ -33,9 +34,24 @@ pub fn map_automation(
     let mut lane_by_src_ch: BTreeMap<usize, (String, bool)> = BTreeMap::new();
     let mut target_counts: BTreeMap<(String, String), usize> = BTreeMap::new();
     let mut next_lane = 1usize;
+    let active_sends: BTreeSet<(String, String)> = mixer_buses
+        .iter()
+        .flat_map(|bus| {
+            bus.sends
+                .iter()
+                .filter(|s| s.sidechain != Some(true))
+                .map(|s| (bus.id.clone(), s.destination_id.clone()))
+        })
+        .collect();
 
     for ir_lane in &project.automation_lanes {
-        let Some(target) = resolve_target(&ir_lane.target, project_id, channel_ids, bus_ids) else {
+        let Some(target) = resolve_target(
+            &ir_lane.target,
+            project_id,
+            channel_ids,
+            bus_ids,
+            &active_sends,
+        ) else {
             diagnostics.warn(
                 "IMPORT_AUTOMATION_TARGET_UNMAPPED",
                 format!(
@@ -176,6 +192,7 @@ fn resolve_target(
     project_id: &str,
     channel_ids: &BTreeMap<usize, String>,
     bus_ids: &BTreeMap<usize, String>,
+    active_sends: &BTreeSet<(String, String)>,
 ) -> Option<AutomationTarget> {
     let (entity_id, parameter_id) = match target {
         ImportedAutomationTarget::ProjectTempo => (project_id.to_string(), "tempo".to_string()),
@@ -199,11 +216,17 @@ fn resolve_target(
             source_bus,
             target_bus,
         } => {
+            if *source_bus == 0 {
+                return None;
+            }
             let src = bus_ids.get(source_bus)?.clone();
             if *target_bus == 0 {
                 (src, "masterSendRatio".to_string())
             } else {
                 let dst = bus_ids.get(target_bus)?;
+                if !active_sends.contains(&(src.clone(), dst.clone())) {
+                    return None;
+                }
                 (src, format!("send.{dst}.ratio"))
             }
         }

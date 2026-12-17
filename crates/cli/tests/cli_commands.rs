@@ -167,6 +167,8 @@ fn native_cli_imports_zip_renders_wav_and_exports_midi_offline() {
             out_proj.to_str().unwrap(),
             "--format",
             "both",
+            "--plugins",
+            "portable-oxp",
         ])
         .output()
         .unwrap();

@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use oxitone_core::{codes, OxitoneError};
 use oxitone_importers::{
     import_project, supported_formats, ArrangementSelector, ImportOptions, OutputFormat,
+    PluginImportMode,
 };
 
 #[derive(Debug)]
@@ -17,7 +18,7 @@ pub(crate) fn import_usage() -> String {
     [
         "Usage:",
         "  oxitone import --list-formats",
-        "  oxitone import [flp|auto] <input> -o <output-dir> [--format ts|snapshot|both] [--samples-dir <dir>] [--arrangement <index|name>] [--keep-empty-mixer] [--no-verify] [--report <path>] [--force]",
+        "  oxitone import [flp|auto] <input> -o <output-dir> [--format ts|snapshot|both] [--plugins auto|portable-oxp] [--samples-dir <dir>] [--vst3-dir <dir>] [--arrangement <index|name>] [--keep-empty-mixer] [--no-verify] [--report <path>] [--force]",
     ]
     .join("\n")
 }
@@ -55,7 +56,9 @@ pub fn parse_args(args: &[String]) -> Result<ImportCommandArgs, String> {
 
     let mut output_dir: Option<PathBuf> = None;
     let mut output_format = OutputFormat::Ts;
+    let mut plugin_mode = PluginImportMode::Auto;
     let mut sample_search_dirs = Vec::new();
+    let mut vst3_search_dirs = Vec::new();
     let mut arrangement: Option<ArrangementSelector> = None;
     let mut keep_empty_mixer = false;
     let mut verify = true;
@@ -85,10 +88,29 @@ pub fn parse_args(args: &[String]) -> Result<ImportCommandArgs, String> {
                     }
                 };
             }
+            "--plugins" => {
+                pos += 1;
+                let val = take_value(args, pos, flag)?;
+                plugin_mode = match val.to_ascii_lowercase().as_str() {
+                    "auto" => PluginImportMode::Auto,
+                    "portable-oxp" | "portableoxp" | "oxp" => PluginImportMode::PortableOxp,
+                    _ => {
+                        return Err(format!(
+                            "Unsupported --plugins {val:?}; expected auto|portable-oxp\n{}",
+                            import_usage()
+                        ))
+                    }
+                };
+            }
             "--samples-dir" => {
                 pos += 1;
                 let val = take_value(args, pos, flag)?;
                 sample_search_dirs.push(PathBuf::from(val));
+            }
+            "--vst3-dir" => {
+                pos += 1;
+                let val = take_value(args, pos, flag)?;
+                vst3_search_dirs.push(PathBuf::from(val));
             }
             "--arrangement" => {
                 pos += 1;
@@ -119,7 +141,9 @@ pub fn parse_args(args: &[String]) -> Result<ImportCommandArgs, String> {
         input_path,
         output_dir,
         output_format,
+        plugin_mode,
         sample_search_dirs,
+        vst3_search_dirs,
         arrangement,
         keep_empty_mixer,
         verify,

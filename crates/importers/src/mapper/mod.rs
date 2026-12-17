@@ -4,6 +4,7 @@ pub mod automation;
 pub mod mixer_graph;
 pub mod patterns;
 pub mod playlist;
+pub mod plugins;
 pub mod samples;
 
 use std::collections::BTreeMap;
@@ -15,6 +16,10 @@ use oxitone_core::wire::{
 };
 use oxitone_core::{Beat, OxitoneError, PROTOCOL_VERSION};
 
+use self::mixer_graph::TsMixerInsert;
+use self::plugins::fl_instruments::{audio_carrier_instrument, placeholder_wavetable};
+use self::plugins::map_synth_channel;
+use self::plugins::vst3_resolve::MappedVst3Binding;
 use crate::diagnostics::{DiagnosticCollector, ImportSummary};
 use crate::ir::{ImportedChannelKind, ImportedEffectSlot, ImportedProject};
 use crate::options::ImportOptions;
@@ -25,9 +30,22 @@ pub struct MappedProject {
     pub snapshot: ProjectSnapshot,
     pub sample_labels: BTreeMap<String, String>,
     pub channel_comments: BTreeMap<String, String>,
+    pub channel_vst3_bindings: BTreeMap<String, MappedVst3Binding>,
     pub mixer_fx_notes: BTreeMap<String, Vec<ImportedEffectSlot>>,
+    pub mixer_ts_inserts: BTreeMap<String, Vec<TsMixerInsert>>,
     pub automation_names: BTreeMap<String, String>,
     pub summary: ImportSummary,
+}
+
+impl MappedProject {
+    pub fn has_vst3_passthrough(&self) -> bool {
+        !self.channel_vst3_bindings.is_empty()
+            || self
+                .mixer_ts_inserts
+                .values()
+                .flatten()
+                .any(|ins| matches!(ins, TsMixerInsert::Vst3 { .. }))
+    }
 }
 
 /// Map an [`ImportedProject`] into an Oxitone [`MappedProject`] and publish referenced samples.
@@ -43,25 +61,62 @@ pub fn map_project(
         &options.sample_search_dirs,
         diagnostics,
     )?;
-    let mixer = mixer_graph::map_mixer(ir, options.keep_empty_mixer, diagnostics);
+    let mixer = mixer_graph::map_mixer(ir, options, diagnostics);
 
     let mut channels = Vec::new();
     let mut channel_ids: BTreeMap<usize, String> = BTreeMap::new();
+    let mut audio_clip_channel_ids: BTreeMap<usize, String> = BTreeMap::new();
     let mut channel_comments: BTreeMap<String, String> = BTreeMap::new();
+    let mut channel_vst3_bindings: BTreeMap<String, MappedVst3Binding> = BTreeMap::new();
     let mut next_ch = 1usize;
 
     for ch in &ir.channels {
         match ch.kind {
             ImportedChannelKind::Automation => continue,
             ImportedChannelKind::AudioClip => {
-                // Audio Clips play via SampleClip on the Playlist; no synth Channel needed.
+                // AudioClips play via SampleClip on the Playlist, but Oxitone's render graph only
+                // routes SampleClip audio through Channels bound on `Track.channel_ids`. Create a
+                // lightweight carrier Channel when the audio sample resolved so clips render through
+                // their assigned Mixer bus and effects instead of being silenced.
+                if !sample_table
+                    .channel_sample_ids
+                    .contains_key(&ch.source_index)
+                {
+                    continue;
+                }
+                let ch_id = format!("chn_{next_ch:04}");
+                next_ch += 1;
+                audio_clip_channel_ids.insert(ch.source_index, ch_id.clone());
+                let mixer_channel_id = mixer
+                    .bus_ids
+                    .get(&ch.mixer_bus_index)
+                    .cloned()
+                    .unwrap_or_else(|| mixer_graph::MASTER_ID.to_string());
+                channel_comments.insert(
+                    ch_id.clone(),
+                    format!("Audio clip carrier channel for {:?}", ch.name),
+                );
+                channels.push(ChannelSpec {
+                    midi_routes: None,
+                    id: ch_id,
+                    name: Some(ch.name.clone()),
+                    instrument: audio_carrier_instrument(),
+                    effect_chain: Vec::new(),
+                    level: 1.0,
+                    pan: 0.0,
+                    swing: None,
+                    mixer_channel_id,
+                    output_routes: None,
+                    mute: if ch.mute { Some(true) } else { None },
+                    solo: None,
+                });
                 continue;
             }
             ImportedChannelKind::Layer => {
-                diagnostics.warn(
-                    "IMPORT_CHANNEL_LAYER_SKIPPED",
+                diagnostics.info(
+                    "IMPORT_CHANNEL_LAYER_EXPANDED",
                     format!(
-                        "channel {:?} is a Layer controller and was skipped",
+                        "channel {:?} is a Layer controller (notes expanded to child channels)",
                         ch.name
                     ),
                     Some(format!("channels[{}]", ch.source_index)),
@@ -108,20 +163,14 @@ pub fn map_project(
                 placeholder_wavetable()
             }
         } else {
-            let plugin_label = ch.plugin_name.as_deref().unwrap_or("Generator");
-            diagnostics.warn(
-                "IMPORT_INSTRUMENT_PLACEHOLDER",
-                format!(
-                    "channel {:?} instrument {:?} mapped to placeholder wavetable synth",
-                    ch.name, plugin_label
-                ),
-                Some(format!("channels[{}]", ch.source_index)),
-            );
-            channel_comments.insert(
-                ch_id.clone(),
-                format!("Placeholder wavetable for source instrument {plugin_label:?}"),
-            );
-            placeholder_wavetable()
+            let mapped_inst = map_synth_channel(ch, options, diagnostics);
+            if let Some(comment) = mapped_inst.comment {
+                channel_comments.insert(ch_id.clone(), comment);
+            }
+            if let Some(vst3) = mapped_inst.vst3_binding {
+                channel_vst3_bindings.insert(ch_id.clone(), vst3);
+            }
+            mapped_inst.portable_instrument
         };
 
         channels.push(ChannelSpec {
@@ -140,14 +189,26 @@ pub fn map_project(
         });
     }
 
+    // Combine playable + audio-clip channel IDs so SampleClips and automation targeting either
+    // resolve cleanly through the owning channel's mixer bus.
+    let mut all_channel_ids = channel_ids.clone();
+    all_channel_ids.extend(audio_clip_channel_ids);
+
     let mut mapped_patterns = patterns::map_patterns(ir, &channel_ids, diagnostics)?;
-    let mapped_playlist =
-        playlist::map_playlist(ir, &mut mapped_patterns, &sample_table, diagnostics);
+    let mapped_playlist = playlist::map_playlist(
+        ir,
+        &mut mapped_patterns,
+        &sample_table,
+        &all_channel_ids,
+        diagnostics,
+    );
+
     let mapped_auto = automation::map_automation(
         ir,
         &project_id,
-        &channel_ids,
+        &all_channel_ids,
         &mixer.bus_ids,
+        &mixer.buses,
         &mapped_playlist.track_ids,
         diagnostics,
     )?;
@@ -220,25 +281,12 @@ pub fn map_project(
         snapshot,
         sample_labels: sample_table.sample_labels,
         channel_comments,
+        channel_vst3_bindings,
         mixer_fx_notes: mixer.fx_notes,
+        mixer_ts_inserts: mixer.ts_inserts,
         automation_names: mapped_auto.lane_names,
         summary,
     })
-}
-
-fn placeholder_wavetable() -> InstrumentRef {
-    let mut parameters = BTreeMap::new();
-    // Clean default triangle-like pluck/keys tone so placeholder channels sound pleasant.
-    parameters.insert("oscA.wavetable".to_string(), 3.0);
-    parameters.insert("amp.release".to_string(), 0.12);
-    InstrumentRef {
-        instance_id: None,
-        plugin_id: "oxitone.wavetable".to_string(),
-        plugin_version: "1.0.0".to_string(),
-        parameters,
-        resources: None,
-        state: None,
-    }
 }
 
 fn cleanup_staging_dir(output_dir: &Path) {

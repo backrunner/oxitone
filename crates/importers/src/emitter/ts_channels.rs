@@ -1,4 +1,4 @@
-//! Emits `src/channels.ts` (portable Sample references and Channel/Instrument definitions).
+//! Emits `src/channels.ts` (portable Sample references and OXP / VST3 Channel definitions).
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -6,6 +6,8 @@ use std::fmt::Write as _;
 use oxitone_core::wire::SampleFormat;
 
 use super::identifiers::{ts_string, IdentifierScope};
+use super::ts_effects::{format_vst3_config_expr, format_vst3_register_stmt};
+use super::ts_instruments::format_instrument_expr;
 use crate::ir::timing::format_f64_ts;
 use crate::mapper::MappedProject;
 
@@ -14,6 +16,7 @@ pub struct ChannelsEmitPlan {
     pub source: String,
     pub sample_vars: BTreeMap<String, String>,
     pub channel_vars: BTreeMap<String, String>,
+    pub is_async: bool,
 }
 
 pub fn render_channels_ts(
@@ -38,18 +41,40 @@ pub fn render_channels_ts(
         channel_vars.insert(ch.id.clone(), channel_scope.alloc(label, "channel"));
     }
 
-    let uses_sampler = mapped
-        .snapshot
-        .channels
-        .iter()
-        .any(|c| c.instrument.plugin_id == "oxitone.sampler");
-    let uses_wavetable = mapped
-        .snapshot
-        .channels
-        .iter()
-        .any(|c| c.instrument.plugin_id == "oxitone.wavetable");
+    let is_async = !mapped.channel_vst3_bindings.is_empty();
+    let uses_read_file = mapped
+        .channel_vst3_bindings
+        .values()
+        .any(|b| b.state_asset_rel.is_some());
+    let mut uses_sampler = false;
+    let mut uses_wavetable = false;
+    let mut uses_additive = false;
+    let mut uses_noise = false;
+    let mut uses_inst_plugin = false;
+
+    for ch in &mapped.snapshot.channels {
+        if mapped.channel_vst3_bindings.contains_key(&ch.id) {
+            continue;
+        }
+        match ch.instrument.plugin_id.as_str() {
+            "oxitone.sampler" => uses_sampler = true,
+            "oxitone.wavetable" => uses_wavetable = true,
+            "oxitone.additive" => uses_additive = true,
+            "oxitone.noise" => uses_noise = true,
+            _ => uses_inst_plugin = true,
+        }
+    }
 
     let mut value_imports = Vec::new();
+    if uses_additive {
+        value_imports.push("additive");
+    }
+    if uses_inst_plugin {
+        value_imports.push("instrumentPlugin");
+    }
+    if uses_noise {
+        value_imports.push("noise");
+    }
     if uses_sampler {
         value_imports.push("sampler");
     }
@@ -58,6 +83,9 @@ pub fn render_channels_ts(
     }
 
     let mut out = String::new();
+    if uses_read_file {
+        out.push_str("import { readFileSync } from \"node:fs\";\n");
+    }
     if value_imports.is_empty() {
         out.push_str("import type { Channel, Project, Sample } from \"oxitone\";\n");
     } else {
@@ -66,6 +94,9 @@ pub fn render_channels_ts(
             "import {{ {}, type Channel, type Project, type Sample }} from \"oxitone\";",
             value_imports.join(", ")
         );
+    }
+    if is_async {
+        out.push_str("import { registerVst3Plugin, vst3Config } from \"oxitone/vst3\";\n");
     }
     out.push_str("import type { ProjectMix } from \"./mix.js\";\n\n");
 
@@ -78,9 +109,15 @@ pub fn render_channels_ts(
         let _ = writeln!(out, "  {}: Channel;", channel_vars[&ch.id]);
     }
     out.push_str("}\n\n");
-    out.push_str(
-        "export function createChannels(\n  project: Project,\n  mix: ProjectMix,\n): { samples: ProjectSamples; channels: ProjectChannels } {\n",
-    );
+    if is_async {
+        out.push_str(
+            "export async function createChannels(\n  project: Project,\n  mix: ProjectMix,\n): Promise<{ samples: ProjectSamples; channels: ProjectChannels }> {\n",
+        );
+    } else {
+        out.push_str(
+            "export function createChannels(\n  project: Project,\n  mix: ProjectMix,\n): { samples: ProjectSamples; channels: ProjectChannels } {\n",
+        );
+    }
     if mapped.snapshot.channels.is_empty() {
         out.push_str("  void mix;\n");
     }
@@ -103,26 +140,27 @@ pub fn render_channels_ts(
         );
     }
 
+    let mut vst3_regs: BTreeMap<(String, String), String> = BTreeMap::new();
+    let mut vst3_seq = 1usize;
     for ch in &mapped.snapshot.channels {
         let var = &channel_vars[&ch.id];
         if let Some(comment) = mapped.channel_comments.get(&ch.id) {
             let _ = writeln!(out, "  // {comment}");
         }
-        let instrument_expr = if ch.instrument.plugin_id == "oxitone.sampler" {
-            let sample_id = ch
-                .instrument
-                .resources
-                .as_ref()
-                .and_then(|r| r.get("sample"))
-                .expect("sampler requires sample resource");
-            let s_var = &sample_vars[sample_id];
-            if let Some(&root) = ch.instrument.parameters.get("rootKey") {
-                format!("sampler({s_var}, {{ rootKey: {} }})", root.round() as u8)
+        let instrument_expr = if let Some(binding) = mapped.channel_vst3_bindings.get(&ch.id) {
+            let reg_key = (binding.bundle_path.clone(), binding.class_id.clone());
+            let reg_var = if let Some(existing) = vst3_regs.get(&reg_key) {
+                existing.clone()
             } else {
-                format!("sampler({s_var})")
-            }
+                let name = format!("vst3Inst{vst3_seq}");
+                vst3_seq += 1;
+                let _ = writeln!(out, "  {}", format_vst3_register_stmt(&name, binding));
+                vst3_regs.insert(reg_key, name.clone());
+                name
+            };
+            format_vst3_config_expr(&reg_var, binding, None, None)
         } else {
-            "wavetable({ oscA: { wave: \"triangle\" }, amp: { release: 0.12 } })".to_string()
+            format_instrument_expr(&ch.instrument, &sample_vars)
         };
         let bus_var = bus_vars
             .get(&ch.mixer_channel_id)
@@ -164,6 +202,7 @@ pub fn render_channels_ts(
         source: out,
         sample_vars,
         channel_vars,
+        is_async,
     }
 }
 

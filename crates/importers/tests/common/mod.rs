@@ -1,11 +1,12 @@
-//! Clean-room synthetic FLP, WAV, and ZIP loop package builders for tests (zero copyrighted files).
+//! Clean-room synthetic FLP, WAV, and ZIP loop package builders matching real FL Studio 20–26
+//! binary layouts (zero copyrighted files).
 
 use std::io::Write;
 
 use crc32fast::Hasher as Crc32;
 use flate2::write::DeflateEncoder;
 use flate2::Compression;
-use oxitone_importers::flp::automation::{LINK_TARGET_CHANNEL_VOL, LINK_TARGET_TEMPO};
+use oxitone_importers::flp::automation::{pack_channel_param, pack_mixer_param, LINK_TARGET_TEMPO};
 use oxitone_importers::flp::event_ids::*;
 
 pub fn push_varint(buf: &mut Vec<u8>, mut n: usize) {
@@ -58,8 +59,8 @@ pub fn make_sine_wav(freq_hz: f64, frames: usize) -> Vec<u8> {
     out.extend_from_slice(b"WAVE");
     out.extend_from_slice(b"fmt ");
     out.extend_from_slice(&16u32.to_le_bytes());
-    out.extend_from_slice(&1u16.to_le_bytes()); // PCM
-    out.extend_from_slice(&1u16.to_le_bytes()); // mono
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
     out.extend_from_slice(&sample_rate.to_le_bytes());
     out.extend_from_slice(&(sample_rate * 2).to_le_bytes());
     out.extend_from_slice(&2u16.to_le_bytes());
@@ -76,8 +77,9 @@ pub fn make_sine_wav(freq_hz: f64, frames: usize) -> Vec<u8> {
     out
 }
 
-/// Build a full synthetic FL 21 project with Sampler, Synth, Composite multi-channel Pattern,
-/// AudioClip, Mixer sends + Sidechain + FX placeholder, Tempo + Channel Level Automation, and Marker.
+/// Build a full synthetic FL 21 project using real FL binary layouts (`ev 235` routing,
+/// `ev 236` flags, `ev 225` init events, `ev 227` links, `ev 234` 21B automation, `ev 98` FX slots,
+/// `ev 213` 3x Osc + Fruity Parametric EQ 2 + Fruity Reeverb 2 params).
 pub fn make_full_synthetic_flp(sample_ref_path: &str, with_playlist: bool) -> Vec<u8> {
     let mut dt = Vec::new();
     push_data(&mut dt, EV_VERSION, b"21.2.3.4004\0");
@@ -93,14 +95,15 @@ pub fn make_full_synthetic_flp(sample_ref_path: &str, with_playlist: bool) -> Ve
     push_data(&mut dt, EV_DISPLAY_NAME, &utf16z("Kick 01"));
     push_data(&mut dt, EV_SAMPLE_FILENAME, &utf16z(sample_ref_path));
 
-    // Channel 1: Synth (Lead) -> Insert 2
+    // Channel 1: 3x Osc Synth (Lead) -> Insert 2 with real 92-byte 3x Osc params
     dt.push(EV_NEW_CHAN);
     dt.extend_from_slice(&1u16.to_le_bytes());
     dt.extend_from_slice(&[EV_CHAN_TYPE, CHAN_TYPE_GENERATOR, EV_MIX_SLICE_NUM, 2]);
     push_data(&mut dt, EV_DEF_PLUGIN_NAME, &utf16z("3x Osc"));
     push_data(&mut dt, EV_DISPLAY_NAME, &utf16z("Lead Pluck"));
+    push_data(&mut dt, EV_PLUGIN_PARAMS, &make_3x_osc_params());
 
-    // Channel 2: AudioClip -> uses same sample
+    // Channel 2: AudioClip -> Insert 1
     dt.push(EV_NEW_CHAN);
     dt.extend_from_slice(&2u16.to_le_bytes());
     dt.extend_from_slice(&[EV_CHAN_TYPE, CHAN_TYPE_AUDIO_CLIP, EV_MIX_SLICE_NUM, 1]);
@@ -112,61 +115,74 @@ pub fn make_full_synthetic_flp(sample_ref_path: &str, with_playlist: bool) -> Ve
     dt.extend_from_slice(&3u16.to_le_bytes());
     dt.extend_from_slice(&[EV_CHAN_TYPE, CHAN_TYPE_AUTOMATION]);
     push_data(&mut dt, EV_DISPLAY_NAME, &utf16z("Tempo Curve"));
-    push_data(&mut dt, EV_AUTOMATION_DATA, &make_auto_curve(0.45, 0.55));
+    push_data(
+        &mut dt,
+        EV_AUTOMATION_CHANNELS,
+        &make_auto_curve(0.45, 0.55),
+    );
 
     // Channel 4: Automation Clip -> Lead channel level
     dt.push(EV_NEW_CHAN);
     dt.extend_from_slice(&4u16.to_le_bytes());
     dt.extend_from_slice(&[EV_CHAN_TYPE, CHAN_TYPE_AUTOMATION]);
     push_data(&mut dt, EV_DISPLAY_NAME, &utf16z("Lead Swell"));
-    push_data(&mut dt, EV_AUTOMATION_DATA, &make_auto_curve(0.3, 0.9));
+    push_data(&mut dt, EV_AUTOMATION_CHANNELS, &make_auto_curve(0.3, 0.9));
 
-    let mut links = Vec::new();
-    // Ch 3 -> Tempo
-    links.extend_from_slice(&3u16.to_le_bytes());
-    links.extend_from_slice(&0u16.to_le_bytes());
-    links.extend_from_slice(&LINK_TARGET_TEMPO.to_le_bytes());
-    links.extend_from_slice(&0u32.to_le_bytes());
-    // Ch 4 -> Channel 1 level
-    links.extend_from_slice(&4u16.to_le_bytes());
-    links.extend_from_slice(&1u16.to_le_bytes());
-    links.extend_from_slice(&LINK_TARGET_CHANNEL_VOL.to_le_bytes());
-    links.extend_from_slice(&0u32.to_le_bytes());
-    push_data(&mut dt, EV_AUTOMATION_LINK, &links);
+    // Real 20-byte `ev 227` automation links
+    push_data(
+        &mut dt,
+        EV_AUTOMATION_LINK,
+        &make_ev227(3, LINK_TARGET_TEMPO),
+    );
+    push_data(
+        &mut dt,
+        EV_AUTOMATION_LINK,
+        &make_ev227(4, pack_channel_param(1, 0)),
+    );
 
-    // Mixer inserts: 0 (Master), 1 (Kick -> Master + sidechain to 2), 2 (Lead -> Master, FX slot)
-    let mut r0 = vec![0u8; 4];
+    // Real `ev 225` init events: Insert 1 -> Insert 2 send level = 0 (FL sidechain!)
+    let mut init_events = Vec::new();
+    init_events.extend_from_slice(&0u32.to_le_bytes());
+    init_events.extend_from_slice(
+        &pack_mixer_param(MIXER_HI_BASE_FL20, 1, 0, MIXER_LO_SEND_BASE + 2).to_le_bytes(),
+    );
+    init_events.extend_from_slice(&0i32.to_le_bytes());
+    push_data(&mut dt, EV_INIT_EVENTS, &init_events);
+
+    // Mixer inserts: 0 (Master), 1 (Kick -> Master + sidechain to 2), 2 (Lead -> Master, PEQ2 + Reeverb 2)
+    let flags_enabled = make_insert_flags(0x004C);
     push_data(&mut dt, EV_INSERT_NAME, &utf16z("Master"));
-    push_data(&mut dt, EV_INSERT_ROUTING, &r0);
+    push_data(&mut dt, EV_INSERT_FLAGS, &flags_enabled);
+    push_data(&mut dt, EV_INSERT_ROUTING, &[0u8, 0, 0, 0]);
 
-    r0[0] = 1;
-    r0[2] = 1; // Kick routes to Master and Insert 2 (sidechain)
     push_data(&mut dt, EV_INSERT_NAME, &utf16z("Kick Bus"));
-    push_data(&mut dt, EV_INSERT_ROUTING, &r0);
+    push_data(&mut dt, EV_INSERT_FLAGS, &flags_enabled);
+    push_data(&mut dt, EV_INSERT_ROUTING, &[1u8, 0, 1, 0]);
 
-    let r2 = vec![1u8, 0, 0, 0];
     push_data(&mut dt, EV_INSERT_NAME, &utf16z("Lead Bus"));
-    dt.push(EV_CURRENT_SLOT_NUM);
+    push_data(&mut dt, EV_INSERT_FLAGS, &flags_enabled);
+    push_data(
+        &mut dt,
+        EV_DEF_PLUGIN_NAME,
+        &utf16z("Fruity Parametric EQ 2"),
+    );
+    push_data(&mut dt, EV_PLUGIN_PARAMS, &make_peq2_params());
+    dt.push(EV_FX_SLOT_NUM);
     dt.extend_from_slice(&0u16.to_le_bytes());
     push_data(&mut dt, EV_DEF_PLUGIN_NAME, &utf16z("Fruity Reeverb 2"));
-    push_data(&mut dt, EV_INSERT_ROUTING, &r2);
-
-    // Mixer params: Insert 1 -> Insert 2 send level = 0 (FL sidechain!)
-    let mut mix_params = Vec::new();
-    mix_params.extend_from_slice(&1u32.to_le_bytes());
-    mix_params.extend_from_slice(&(MIXER_PARAM_SEND_BASE + 2).to_le_bytes());
-    mix_params.extend_from_slice(&0i32.to_le_bytes());
-    push_data(&mut dt, EV_INSERT_PARAMS, &mix_params);
+    dt.push(EV_FX_SLOT_NUM);
+    dt.extend_from_slice(&1u16.to_le_bytes());
+    push_data(&mut dt, EV_INSERT_ROUTING, &[1u8, 0, 0, 0]);
 
     // Pattern 1: multi-channel composite (Kick on ch 0 + Lead chord on ch 1, including triplet)
     dt.push(EV_NEW_PAT);
     dt.extend_from_slice(&1u16.to_le_bytes());
     push_data(&mut dt, EV_PAT_NAME, &utf16z("Drop Groove"));
     let mut notes = Vec::new();
-    push_note(&mut notes, 0, 0, 48, 60, 115); // Kick beat 0
-    push_note(&mut notes, 96, 0, 48, 60, 110); // Kick beat 1
-    push_note(&mut notes, 0, 1, 96, 64, 100); // Lead beat 0
-    push_note(&mut notes, 32, 1, 64, 67, 96); // Lead triplet beat 1/3 (32/96)
+    push_note(&mut notes, 0, 0, 48, 60, 115);
+    push_note(&mut notes, 96, 0, 48, 60, 110);
+    push_note(&mut notes, 0, 1, 96, 64, 100);
+    push_note(&mut notes, 32, 1, 64, 67, 96);
     push_data(&mut dt, EV_PATTERN_NOTES, &notes);
 
     if with_playlist {
@@ -174,32 +190,56 @@ pub fn make_full_synthetic_flp(sample_ref_path: &str, with_playlist: bool) -> Ve
         dt.extend_from_slice(&0u16.to_le_bytes());
         push_data(&mut dt, EV_ARRANGEMENT_NAME, &utf16z("Main"));
 
-        // Marker at beat 0
         dt.push(EV_TIME_MARKER_TIME);
         dt.extend_from_slice(&0u32.to_le_bytes());
         push_data(&mut dt, EV_TIME_MARKER_NAME, &utf16z("Intro"));
 
-        // Playlist track 1 info + name
         let mut tr1 = Vec::new();
         tr1.extend_from_slice(&1u32.to_le_bytes());
         tr1.extend_from_slice(&[0u8; 8]);
-        tr1.push(1); // enabled
+        tr1.push(1);
         push_data(&mut dt, EV_PLAYLIST_TRACK_INFO, &tr1);
         push_data(&mut dt, EV_PLAYLIST_TRACK_NAME, &utf16z("Groove Track"));
 
         let mut items = Vec::new();
-        // Pattern 1 at beat 0, length 4 beats (384 ticks), track 500 -> idx 0
         push_pl_item(&mut items, 0, 20480, 20481, 384, 500, 0, -1);
-        // AudioClip (ch 2) at beat 0, length 2 beats (192 ticks), track 499 -> idx 1
         push_pl_item(&mut items, 0, 20480, 2, 192, 499, 0, -1);
-        // Tempo AutomationClip (ch 3) at beat 0, length 4 beats, track 498 -> idx 2
         push_pl_item(&mut items, 0, 20480, 3, 384, 498, 0, -1);
-        // Lead Level AutomationClip (ch 4) at beat 0, length 4 beats, track 497 -> idx 3
         push_pl_item(&mut items, 0, 20480, 4, 384, 497, 0, -1);
         push_data(&mut dt, EV_PLAYLIST_ITEMS, &items);
     }
 
     wrap_flp(96, &dt)
+}
+
+fn make_insert_flags(flags: u32) -> [u8; 12] {
+    let mut b = [0u8; 12];
+    b[4..8].copy_from_slice(&flags.to_le_bytes());
+    b
+}
+
+fn make_ev227(ch_idx: u16, param_id: u32) -> [u8; 20] {
+    let mut b = [0u8; 20];
+    b[2..4].copy_from_slice(&ch_idx.to_le_bytes());
+    b[8..12].copy_from_slice(&param_id.to_le_bytes());
+    b
+}
+
+fn make_3x_osc_params() -> Vec<u8> {
+    // Saw on osc1 (0), Square on osc2 (-12st, vol=64), Sine on osc3 (-24st, vol=32)
+    let vals: [i32; 23] = [
+        12, 3, 0, 0, 0, 0, 8, 64, 2, 0, -12, 0, 0, 0, 32, 0, 0, -24, 0, 0, 0, 0, 0,
+    ];
+    vals.iter().flat_map(|v| v.to_le_bytes()).collect()
+}
+
+fn make_peq2_params() -> Vec<u8> {
+    // 7-band EQ2 with +2.5 dB low shelf @ band 1 and -3.0 dB peak @ band 4
+    let vals: [i32; 29] = [
+        8, 250, 0, 0, -300, 0, 0, 150, 10923, 18204, 25486, 32768, 40050, 47332, 54613, 40124,
+        25412, 25412, 25412, 25412, 25412, 40124, 5, 6, 6, 6, 6, 6, 7,
+    ];
+    vals.iter().flat_map(|v| v.to_le_bytes()).collect()
 }
 
 fn push_note(buf: &mut Vec<u8>, pos: u32, rack: u16, dur: u32, key: u16, vel: u8) {
@@ -238,19 +278,22 @@ fn push_pl_item(
 fn make_auto_curve(v0: f64, v1: f64) -> Vec<u8> {
     let mut b = Vec::new();
     b.extend_from_slice(&1u32.to_le_bytes());
+    b.extend_from_slice(&64u32.to_le_bytes());
+    b.push(0);
+    b.extend_from_slice(&4u32.to_le_bytes());
+    b.extend_from_slice(&3u32.to_le_bytes());
     b.extend_from_slice(&2u32.to_le_bytes());
-    b.extend_from_slice(&0.0f32.to_le_bytes());
-    b.extend_from_slice(&1.0f32.to_le_bytes());
     // Point 0 at beat 0 with gentle positive tension
     b.extend_from_slice(&0.0f64.to_le_bytes());
     b.extend_from_slice(&v0.to_le_bytes());
     b.extend_from_slice(&0.25f32.to_le_bytes());
     b.extend_from_slice(&0u32.to_le_bytes());
-    // Point 1 at +4 beats
+    // Point 1 at +4 beats (with real FL terminal flag 0x0200_0000)
     b.extend_from_slice(&4.0f64.to_le_bytes());
     b.extend_from_slice(&v1.to_le_bytes());
     b.extend_from_slice(&0.0f32.to_le_bytes());
-    b.extend_from_slice(&0u32.to_le_bytes());
+    b.extend_from_slice(&(2u32 << 24).to_le_bytes());
+    b.extend_from_slice(&[0u8; 112]);
     b
 }
 

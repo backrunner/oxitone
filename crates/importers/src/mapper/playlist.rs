@@ -1,4 +1,4 @@
-//! Playlist mapping: Tracks, PatternClips, SampleClips, and Pattern-mode fallback.
+//! Playlist mapping: Tracks, PatternClips, SampleClips, AudioClip carrier binding, and fallback.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -24,6 +24,7 @@ pub fn map_playlist(
     project: &ImportedProject,
     patterns: &mut MappedPatterns,
     samples: &ImportedSampleTable,
+    audio_clip_channel_ids: &BTreeMap<usize, String>,
     diagnostics: &mut DiagnosticCollector,
 ) -> MappedPlaylist {
     let mut tracks = Vec::new();
@@ -37,7 +38,6 @@ pub fn map_playlist(
         let track_id = format!("trk_{:03}", ir_track.source_index + 1);
         track_ids.insert(ir_track.source_index, track_id.clone());
 
-        // Determine distinct channels referenced by leaf pattern clips on this track.
         let mut leaf_channels: BTreeSet<String> = BTreeSet::new();
         for clip in &ir_track.pattern_clips {
             if let Some(pat_id) = patterns.root_ids.get(&clip.pattern_source_index) {
@@ -46,12 +46,26 @@ pub fn map_playlist(
                 }
             }
         }
-        // If multiple single-channel leaf patterns for *different* channels share one FL track,
-        // promote those leaf patterns to 1-part composite patterns so each clip routes strictly
-        // to its own Channel rather than broadcasting to every Channel on the Track.
-        let needs_promotion = leaf_channels.len() > 1;
         let mut bound_channels: Vec<String> = Vec::new();
         let mut bound_set: BTreeSet<String> = BTreeSet::new();
+        let sample_carrier_channels: BTreeSet<&String> = ir_track
+            .sample_clips
+            .iter()
+            .filter_map(|c| {
+                samples
+                    .channel_sample_ids
+                    .contains_key(&c.channel_source_index)
+                    .then(|| audio_clip_channel_ids.get(&c.channel_source_index))
+                    .flatten()
+            })
+            .collect();
+        // Promote leaf patterns to 1-part composite patterns whenever multiple leaf channels share a
+        // track OR when the track also binds SampleClip carrier channels distinct from the leaf.
+        let needs_promotion = leaf_channels.len() > 1
+            || (!leaf_channels.is_empty()
+                && sample_carrier_channels
+                    .iter()
+                    .any(|ch| !leaf_channels.contains(*ch)));
 
         let mut pat_clip_ids = Vec::new();
         for clip in &ir_track.pattern_clips {
@@ -99,6 +113,11 @@ pub fn map_playlist(
                 );
                 continue;
             };
+            if let Some(carrier_ch_id) = audio_clip_channel_ids.get(&clip.channel_source_index) {
+                if bound_set.insert(carrier_ch_id.clone()) {
+                    bound_channels.push(carrier_ch_id.clone());
+                }
+            }
             let clip_id = format!("scl_{next_smp_clip:04}");
             next_smp_clip += 1;
             smp_clip_ids.push(clip_id.clone());

@@ -25,7 +25,9 @@ use oxitone_core::{codes, OxitoneError};
 pub use diagnostics::{
     DiagnosticCollector, DiagnosticSeverity, ImportDiagnostic, ImportReport, ImportSummary,
 };
-pub use options::{ArrangementSelector, ImportOptions, ImportResult, OutputFormat};
+pub use options::{
+    ArrangementSelector, ImportOptions, ImportResult, OutputFormat, PluginImportMode,
+};
 pub use registry::{ImporterDescriptor, ImporterRegistry, ProjectImporter};
 
 /// List all built-in supported import formats.

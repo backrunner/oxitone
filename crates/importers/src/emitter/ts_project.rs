@@ -38,7 +38,7 @@ pub fn emit_ts_project(mapped: &MappedProject, output_dir: &Path) -> Result<Path
     );
 
     let has_composite = mapped.snapshot.patterns.iter().any(|p| p.parts.is_some());
-    let song_src = render_song_ts(mapped, has_composite);
+    let song_src = render_song_ts(mapped, has_composite, mix_plan.is_async, ch_plan.is_async);
 
     let src_dir = output_dir.join("src");
     let patterns_dir = src_dir.join("patterns");
@@ -56,13 +56,19 @@ pub fn emit_ts_project(mapped: &MappedProject, output_dir: &Path) -> Result<Path
     Ok(entry)
 }
 
-fn render_song_ts(mapped: &MappedProject, has_composite_patterns: bool) -> String {
+fn render_song_ts(
+    mapped: &MappedProject,
+    has_composite_patterns: bool,
+    mix_async: bool,
+    channels_async: bool,
+) -> String {
     let snap = &mapped.snapshot;
     let bpm = snap.tempo_map.first().map_or(130.0, |t| t.bpm);
     let (ts_num, ts_den) = snap
         .time_signature_map
         .first()
         .map_or((4, 4), |s| (s.numerator, s.denominator));
+    let is_async = mix_async || channels_async;
 
     let mut out = String::new();
     out.push_str("import { Project } from \"oxitone\";\n");
@@ -72,7 +78,11 @@ fn render_song_ts(mapped: &MappedProject, has_composite_patterns: bool) -> Strin
     out.push_str("import { arrangeProject } from \"./arrangement.js\";\n");
     out.push_str("import { createAutomation } from \"./automation.js\";\n\n");
 
-    out.push_str("export function createProject(): Project {\n");
+    if is_async {
+        out.push_str("export async function createProject(): Promise<Project> {\n");
+    } else {
+        out.push_str("export function createProject(): Project {\n");
+    }
     let mut proj_opts = Vec::new();
     if let Some(name) = &snap.name {
         proj_opts.push(format!("name: {}", ts_string(name)));
@@ -100,8 +110,16 @@ fn render_song_ts(mapped: &MappedProject, has_composite_patterns: bool) -> Strin
         );
     }
 
-    out.push_str("\n  const mix = createMix(project);\n");
-    out.push_str("  const { samples, channels } = createChannels(project, mix);\n");
+    if mix_async {
+        out.push_str("\n  const mix = await createMix(project);\n");
+    } else {
+        out.push_str("\n  const mix = createMix(project);\n");
+    }
+    if channels_async {
+        out.push_str("  const { samples, channels } = await createChannels(project, mix);\n");
+    } else {
+        out.push_str("  const { samples, channels } = createChannels(project, mix);\n");
+    }
     if has_composite_patterns {
         out.push_str("  const patterns = createPatterns(channels);\n");
     } else {

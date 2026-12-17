@@ -1,10 +1,10 @@
-//! Stateful parser context helpers for FLP channel, mixer, pattern, and arrangement events.
+//! Stateful parser context helpers for FLP channel, mixer, FX slot, pattern, and arrangement events.
 
 use oxitone_core::OxitoneError;
 
 use super::arrangement::{decode_marker_ticks, decode_playlist_items, decode_playlist_track_info};
-use super::automation::{decode_automation_data, decode_automation_links};
-use super::mixer::{apply_insert_params, decode_insert_routing};
+use super::automation::decode_automation_data;
+use super::mixer::{apply_insert_flags, decode_insert_routing};
 use super::notes::decode_pattern_notes;
 use super::raw::{
     RawFlpArrangement, RawFlpChannel, RawFlpFxSlot, RawFlpMarker, RawFlpMixerInsert, RawFlpPattern,
@@ -15,7 +15,7 @@ use super::raw::{
 pub(super) enum NameContext {
     None,
     Channel(usize),
-    FxSlot { insert: usize, slot: usize },
+    FxSlot { insert: usize, slot_pos: usize },
     MixerInsert(usize),
     PlaylistTrack(usize),
     Arrangement(usize),
@@ -25,8 +25,11 @@ pub(super) struct FlpParserState {
     pub project: RawFlpProject,
     pub current_channel: Option<usize>,
     pub current_pattern: Option<usize>,
+    pub in_mixer_section: bool,
     pub current_insert: usize,
-    pub current_fx_slot: Option<usize>,
+    pub next_fx_slot: usize,
+    /// Position inside `mixer_inserts[current_insert].fx_slots` for the active FX slot being parsed.
+    pub active_fx_pos: Option<usize>,
     pub current_arrangement: usize,
     pub pending_marker_ticks: Option<u32>,
     pub name_ctx: NameContext,
@@ -38,12 +41,21 @@ impl FlpParserState {
             project: RawFlpProject::new(ppq),
             current_channel: None,
             current_pattern: None,
+            in_mixer_section: false,
             current_insert: 0,
-            current_fx_slot: None,
+            next_fx_slot: 0,
+            active_fx_pos: None,
             current_arrangement: 0,
             pending_marker_ticks: None,
             name_ctx: NameContext::None,
         }
+    }
+
+    fn ensure_insert(&mut self, idx: usize) -> &mut RawFlpMixerInsert {
+        self.project
+            .mixer_inserts
+            .entry(idx)
+            .or_insert_with(|| RawFlpMixerInsert::new(idx))
     }
 
     pub fn cur_channel_mut(&mut self) -> Option<&mut RawFlpChannel> {
@@ -57,7 +69,9 @@ impl FlpParserState {
             .entry(id)
             .or_insert_with(|| RawFlpChannel::new(id));
         self.current_channel = Some(id);
-        self.current_fx_slot = None;
+        self.current_pattern = None;
+        self.in_mixer_section = false;
+        self.active_fx_pos = None;
         self.name_ctx = NameContext::Channel(id);
     }
 
@@ -69,33 +83,106 @@ impl FlpParserState {
         self.current_pattern = Some(id);
     }
 
+    pub fn apply_insert_name(&mut self, name: String) {
+        self.in_mixer_section = true;
+        if name.is_empty() {
+            return;
+        }
+        let idx = self.current_insert;
+        self.ensure_insert(idx).name = Some(name);
+        self.name_ctx = NameContext::MixerInsert(idx);
+    }
+
+    /// `EV_INSERT_FLAGS` (236) opens a mixer insert's slot section and sets mute/FX-bypass flags.
+    pub fn apply_insert_flags(&mut self, data: &[u8]) {
+        self.in_mixer_section = true;
+        self.next_fx_slot = 0;
+        self.active_fx_pos = None;
+        let idx = self.current_insert;
+        apply_insert_flags(data, self.ensure_insert(idx));
+        self.name_ctx = NameContext::MixerInsert(idx);
+    }
+
+    /// `EV_FX_SLOT_NUM` (98) terminates an FX slot in FL 12+/20+/25+ and reports its exact 0..=9 index.
+    pub fn finish_fx_slot(&mut self, slot: usize) {
+        self.in_mixer_section = true;
+        if let Some(pos) = self.active_fx_pos.take() {
+            let idx = self.current_insert;
+            if let Some(fx) = self
+                .project
+                .mixer_inserts
+                .get_mut(&idx)
+                .and_then(|bus| bus.fx_slots.get_mut(pos))
+            {
+                fx.slot_index = slot;
+            }
+        }
+        self.next_fx_slot = slot.saturating_add(1);
+    }
+
+    /// `EV_INSERT_ROUTING` (235) records outgoing mixer routes and closes the current insert.
+    pub fn apply_insert_routing(&mut self, data: &[u8]) {
+        self.in_mixer_section = true;
+        let idx = self.current_insert;
+        let bus = self.ensure_insert(idx);
+        bus.routed_to = decode_insert_routing(data);
+        bus.has_explicit_routing = true;
+        self.current_insert += 1;
+        self.next_fx_slot = 0;
+        self.active_fx_pos = None;
+        self.name_ctx = NameContext::MixerInsert(self.current_insert);
+    }
+
     pub fn set_plugin_name(&mut self, plugin_name: String) {
         if plugin_name.is_empty() {
             return;
         }
-        if let Some(slot) = self.current_fx_slot {
+        if self.in_mixer_section {
             let insert_idx = self.current_insert;
-            let insert = self
-                .project
-                .mixer_inserts
-                .entry(insert_idx)
-                .or_insert_with(|| RawFlpMixerInsert::new(insert_idx));
+            let slot_index = self.next_fx_slot;
+            let insert = self.ensure_insert(insert_idx);
+            let slot_pos = insert.fx_slots.len();
             insert.fx_slots.push(RawFlpFxSlot {
-                slot_index: slot,
+                slot_index,
                 plugin_name,
                 display_name: None,
+                plugin_state: None,
                 mix: 1.0,
                 bypass: false,
             });
+            // In FL 9 (no `ev 98`), consecutive `ev 201` events advance slot_index automatically.
+            self.next_fx_slot = slot_index.saturating_add(1);
+            self.active_fx_pos = Some(slot_pos);
             self.name_ctx = NameContext::FxSlot {
                 insert: insert_idx,
-                slot,
+                slot_pos,
             };
         } else if let Some(ch_id) = self.current_channel {
             if let Some(ch) = self.project.channels.get_mut(&ch_id) {
                 ch.plugin_name = Some(plugin_name);
                 self.name_ctx = NameContext::Channel(ch_id);
             }
+        }
+    }
+
+    pub fn apply_plugin_params(&mut self, data: &[u8]) {
+        if data.is_empty() {
+            return;
+        }
+        if self.in_mixer_section {
+            if let Some(slot_pos) = self.active_fx_pos {
+                let idx = self.current_insert;
+                if let Some(fx) = self
+                    .project
+                    .mixer_inserts
+                    .get_mut(&idx)
+                    .and_then(|bus| bus.fx_slots.get_mut(slot_pos))
+                {
+                    fx.plugin_state = Some(data.to_vec());
+                }
+            }
+        } else if let Some(ch) = self.cur_channel_mut() {
+            ch.plugin_state = Some(data.to_vec());
         }
     }
 
@@ -109,51 +196,30 @@ impl FlpParserState {
                     ch.display_name = Some(label);
                 }
             }
-            NameContext::FxSlot { insert, slot } => {
-                if let Some(bus) = self.project.mixer_inserts.get_mut(&insert) {
-                    if let Some(fx) = bus.fx_slots.iter_mut().rev().find(|s| s.slot_index == slot) {
-                        fx.display_name = Some(label);
-                    }
+            NameContext::FxSlot { insert, slot_pos } => {
+                if let Some(fx) = self
+                    .project
+                    .mixer_inserts
+                    .get_mut(&insert)
+                    .and_then(|bus| bus.fx_slots.get_mut(slot_pos))
+                {
+                    fx.display_name = Some(label);
                 }
             }
             NameContext::MixerInsert(idx) => {
-                let bus = self
-                    .project
-                    .mixer_inserts
-                    .entry(idx)
-                    .or_insert_with(|| RawFlpMixerInsert::new(idx));
-                bus.name = Some(label);
+                self.ensure_insert(idx).name = Some(label);
             }
             NameContext::PlaylistTrack(idx) => {
                 let arr_idx = self.current_arrangement;
-                let arr = self.ensure_arrangement(arr_idx);
-                if let Some(track) = arr.tracks.get_mut(&idx) {
+                if let Some(track) = self.ensure_arrangement(arr_idx).tracks.get_mut(&idx) {
                     track.name = Some(label);
                 }
             }
             NameContext::Arrangement(idx) => {
-                let arr = self.ensure_arrangement(idx);
-                arr.name = Some(label);
+                self.ensure_arrangement(idx).name = Some(label);
             }
             NameContext::None => {}
         }
-    }
-
-    pub fn apply_insert_routing(&mut self, data: &[u8]) {
-        let idx = self.current_insert;
-        let bus = self
-            .project
-            .mixer_inserts
-            .entry(idx)
-            .or_insert_with(|| RawFlpMixerInsert::new(idx));
-        bus.routed_to = decode_insert_routing(data);
-        self.name_ctx = NameContext::MixerInsert(idx);
-        self.current_insert += 1;
-        self.current_fx_slot = None;
-    }
-
-    pub fn apply_insert_params(&mut self, data: &[u8]) {
-        apply_insert_params(data, &mut self.project.mixer_inserts);
     }
 
     pub fn apply_pattern_notes(&mut self, data: &[u8]) -> Result<(), OxitoneError> {
@@ -182,7 +248,8 @@ impl FlpParserState {
 
     pub fn apply_playlist_items(&mut self, data: &[u8]) -> Result<(), OxitoneError> {
         let fl20 = self.project.is_fl20_plus();
-        let items = decode_playlist_items(data, fl20)?;
+        let fl25 = self.project.is_fl25_plus();
+        let items = decode_playlist_items(data, fl20, fl25)?;
         let arr_idx = self.current_arrangement;
         let arr = self.ensure_arrangement(arr_idx);
         arr.items.extend(items);
@@ -214,12 +281,6 @@ impl FlpParserState {
                 self.project.automation_clips.insert(ch_id, auto_data);
             }
         }
-    }
-
-    pub fn apply_automation_links(&mut self, data: &[u8]) {
-        self.project
-            .automation_links
-            .extend(decode_automation_links(data));
     }
 
     pub fn ensure_arrangement(&mut self, index: usize) -> &mut RawFlpArrangement {

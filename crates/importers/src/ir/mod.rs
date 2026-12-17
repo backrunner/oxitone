@@ -36,6 +36,30 @@ pub struct ImportedMarker {
     pub start_beat: Beat,
 }
 
+/// Third-party plugin format extracted from a DAW wrapper (e.g., FL `Fruity Wrapper`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImportedExternalPluginFormat {
+    Vst3,
+    Vst2,
+    Clap,
+    Unknown,
+}
+
+/// Metadata and extracted state for a third-party plugin wrapped inside a source DAW project.
+#[derive(Debug, Clone)]
+pub struct ImportedExternalPlugin {
+    pub format: ImportedExternalPluginFormat,
+    pub name: Option<String>,
+    pub vendor: Option<String>,
+    pub source_path: Option<String>,
+    /// Canonical 32-hex Steinberg VST3 Class ID (FUID) when `format == Vst3`.
+    pub vst3_class_id: Option<String>,
+    /// Raw VST3 `IComponent` state stream extracted from the wrapper chunk.
+    pub vst3_component_state: Option<Vec<u8>>,
+    /// Optional raw VST3 `IEditController` state stream extracted from the wrapper chunk.
+    pub vst3_controller_state: Option<Vec<u8>>,
+}
+
 #[derive(Debug, Clone)]
 pub struct ImportedMixerBus {
     /// Original mixer index (`0` = Master, `1..` = inserts).
@@ -45,6 +69,8 @@ pub struct ImportedMixerBus {
     pub balance: f64,
     pub mute: bool,
     pub solo: bool,
+    /// True when the source project explicitly defined this bus's outgoing routing table.
+    pub has_explicit_routing: bool,
     pub sends: Vec<ImportedSend>,
     pub fx_slots: Vec<ImportedEffectSlot>,
 }
@@ -63,6 +89,8 @@ pub struct ImportedEffectSlot {
     pub slot_index: usize,
     pub plugin_name: String,
     pub display_name: Option<String>,
+    pub raw_state: Option<Vec<u8>>,
+    pub external_plugin: Option<ImportedExternalPlugin>,
     pub mix: f64,
     pub bypass: bool,
 }
@@ -82,6 +110,8 @@ pub struct ImportedChannel {
     pub name: String,
     pub kind: ImportedChannelKind,
     pub plugin_name: Option<String>,
+    pub raw_plugin_state: Option<Vec<u8>>,
+    pub external_plugin: Option<ImportedExternalPlugin>,
     pub sample_path: Option<String>,
     pub root_key: u8,
     pub level: f64,

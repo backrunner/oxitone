@@ -6,6 +6,8 @@ pub mod snapshot;
 pub mod ts_arrangement;
 pub mod ts_automation;
 pub mod ts_channels;
+pub mod ts_effects;
+pub mod ts_instruments;
 pub mod ts_mix;
 pub mod ts_patterns;
 pub mod ts_project;

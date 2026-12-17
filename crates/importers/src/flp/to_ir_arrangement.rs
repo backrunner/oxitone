@@ -1,11 +1,11 @@
-//! Pattern, arrangement, playlist clip, and marker normalization from [`RawFlpProject`].
+//! Pattern, arrangement, playlist clip, Layer expansion, and marker normalization from [`RawFlpProject`].
 
 use std::collections::BTreeMap;
 
 use oxitone_core::wire::TempoSync;
 use oxitone_core::{Beat, OxitoneError};
 
-use super::event_ids::CHAN_TYPE_AUTOMATION;
+use super::event_ids::{CHAN_TYPE_AUDIO_CLIP, CHAN_TYPE_AUTOMATION, CHAN_TYPE_LAYER};
 use super::mixer::{fl_channel_pan_to_bipolar, fl_channel_volume_to_linear};
 use super::notes::decode_step_dots;
 use super::raw::{RawFlpArrangement, RawFlpProject};
@@ -22,6 +22,8 @@ pub(crate) fn build_patterns(
 ) -> Result<Vec<ImportedPattern>, OxitoneError> {
     let step_ticks = (u32::from(raw.ppq) / u32::from(steps_per_beat)).max(1);
     let mut out = Vec::with_capacity(raw.patterns.len());
+    let mut layer_expanded_notes = 0usize;
+
     for pat in raw.patterns.values() {
         let mut all_raw = pat.notes.clone();
         if !pat.step_dots.is_empty() {
@@ -49,6 +51,28 @@ pub(crate) fn build_patterns(
             } else {
                 None
             };
+
+            // Expand notes written on FL Layer channels onto their playable child channels.
+            if let Some(ch) = raw.channels.get(&note.channel_index) {
+                if ch.chan_type == CHAN_TYPE_LAYER && !ch.layer_children.is_empty() {
+                    let targets = resolve_layer_targets(raw, note.channel_index);
+                    if !targets.is_empty() {
+                        layer_expanded_notes += 1;
+                        for target_ch in targets {
+                            notes.push(ImportedNote {
+                                channel_index: target_ch,
+                                pitch: note.key,
+                                start,
+                                duration,
+                                velocity,
+                                off_velocity,
+                            });
+                        }
+                        continue;
+                    }
+                }
+            }
+
             notes.push(ImportedNote {
                 channel_index: note.channel_index,
                 pitch: note.key,
@@ -77,7 +101,42 @@ pub(crate) fn build_patterns(
             notes,
         });
     }
+
+    if layer_expanded_notes > 0 {
+        diagnostics.info(
+            "FLP_LAYER_NOTES_EXPANDED",
+            format!(
+                "expanded {layer_expanded_notes} note(s) from FL Layer controller channels onto their child channels"
+            ),
+            None,
+        );
+    }
+
     Ok(out)
+}
+
+fn resolve_layer_targets(raw: &RawFlpProject, layer_idx: usize) -> Vec<usize> {
+    let mut visited = std::collections::BTreeSet::new();
+    let mut out = Vec::new();
+    let mut stack = vec![layer_idx];
+    while let Some(idx) = stack.pop() {
+        if !visited.insert(idx) {
+            continue;
+        }
+        let Some(ch) = raw.channels.get(&idx) else {
+            continue;
+        };
+        if ch.chan_type == CHAN_TYPE_LAYER {
+            for &child in &ch.layer_children {
+                stack.push(child);
+            }
+        } else if !matches!(ch.chan_type, CHAN_TYPE_AUTOMATION | CHAN_TYPE_AUDIO_CLIP) {
+            out.push(idx);
+        }
+    }
+    out.sort_unstable();
+    out.dedup();
+    out
 }
 
 pub(crate) fn select_arrangement<'a>(
@@ -166,9 +225,15 @@ pub(crate) fn build_arrangement(
             _ => None,
         };
 
-        let is_pattern = item.pattern_base > 0 && item.item_index >= item.pattern_base;
-        if is_pattern {
-            let pat_idx = usize::from(item.item_index - item.pattern_base);
+        let pattern_idx = if let Some(legacy_pat) = item.legacy_pattern_index {
+            Some(legacy_pat)
+        } else if item.pattern_base > 0 && item.item_index >= item.pattern_base {
+            Some(usize::from(item.item_index - item.pattern_base))
+        } else {
+            None
+        };
+
+        if let Some(pat_idx) = pattern_idx {
             if raw.patterns.contains_key(&pat_idx) {
                 track.pattern_clips.push(ImportedPatternClip {
                     pattern_source_index: pat_idx,
