@@ -1,8 +1,11 @@
 import { existsSync } from "node:fs";
-import { lstat, mkdir, open, readdir, realpath, rmdir, unlink } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, open, readdir, realpath, rm, rmdir, unlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { ErrorCode, OxitoneError, SOURCE_PROJECT_FORMAT_VERSION } from "@oxitone/protocol";
 import { cliPackageVersion } from "../source/files/project-compatibility.js";
+import { isOxi } from "../source/archive/format.js";
+import { packProject } from "../source/archive/pack.js";
 
 const entry = "src/song.ts";
 const song = `import { Pattern, Project, wavetable } from "oxitone";
@@ -44,9 +47,9 @@ function hasParentWorkspace(root: string): boolean {
   }
 }
 
-async function starterFiles(root: string): Promise<Record<string, string>> {
+async function starterFiles(root: string, title?: string): Promise<Record<string, string>> {
   const versionRange = "^" + cliPackageVersion();
-  const name = basename(root)
+  const name = (title ?? basename(root))
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
@@ -70,7 +73,7 @@ async function starterFiles(root: string): Promise<Record<string, string>> {
       include: ["src"],
     }),
     ".gitignore": "node_modules/\n/song.wav\n/song.mid\n/song.mjs\n",
-    [entry]: song,
+    [entry]: title ? song.replace('"First light"', () => JSON.stringify(title)) : song,
     "oxitone.json": json({
       formatVersion: SOURCE_PROJECT_FORMAT_VERSION,
       oxitone: versionRange,
@@ -83,7 +86,7 @@ async function starterFiles(root: string): Promise<Record<string, string>> {
   return files;
 }
 
-async function createStarter(root: string): Promise<void> {
+async function createStarter(root: string, title?: string): Promise<void> {
   const created = await mkdir(root, { recursive: true });
   if (!(await lstat(root)).isDirectory() || (await readdir(root)).some((item) => item !== ".git")) {
     throw new OxitoneError(ErrorCode.InvalidProject, `Choose a new or empty directory. No files changed in ${root}`);
@@ -92,7 +95,7 @@ async function createStarter(root: string): Promise<void> {
   await mkdir(src);
   const written: string[] = [];
   try {
-    for (const [relative, text] of Object.entries(await starterFiles(root))) {
+    for (const [relative, text] of Object.entries(await starterFiles(root, title))) {
       const path = join(root, relative);
       const handle = await open(path, "wx");
       written.push(path);
@@ -110,9 +113,24 @@ async function createStarter(root: string): Promise<void> {
   }
 }
 
+async function createPackedStarter(path: string): Promise<void> {
+  const directory = await mkdtemp(join(tmpdir(), "oxitone-new-"));
+  try {
+    await createStarter(directory, basename(path).slice(0, -4));
+    await packProject(directory, path);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+export async function createProject(root: string, folderTitle?: string): Promise<void> {
+  if (isOxi(root)) await createPackedStarter(root);
+  else await createStarter(root, folderTitle);
+}
+
 export async function runInit(args: readonly string[]): Promise<void> {
   const help =
-    "Usage: oxitone init [directory]\nCreate a TypeScript song in a new or empty directory (default .).\nNo packages are downloaded. Try oxitone init my-song";
+    "Usage: oxitone init [directory|song.oxi]\nCreate a TypeScript song in a new .oxi file or empty directory (default .).\nNo packages are downloaded. Try oxitone init my-song";
   if (args.length === 1 && (args[0] === "-h" || args[0] === "--help")) {
     console.log(help);
     return;
@@ -125,7 +143,12 @@ export async function runInit(args: readonly string[]): Promise<void> {
   }
   const root = resolve(directory);
   try {
-    await createStarter(root);
+    await createProject(root);
+    if (isOxi(root)) {
+      const quoted = "'" + root.replaceAll("'", "'\\''") + "'";
+      console.log(`Created ${root}\n  oxitone daw ${quoted}\n  oxitone unpack ${quoted}`);
+      return;
+    }
   } catch (error) {
     if (OxitoneError.isOxitoneError(error)) throw error;
     throw new OxitoneError(

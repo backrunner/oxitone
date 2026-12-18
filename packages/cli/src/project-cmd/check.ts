@@ -20,6 +20,8 @@ import {
 } from "../source/files/project-compatibility.js";
 import { resolveSourceProject, SOURCE_PROJECT_MANIFEST } from "../source/files/project-config.js";
 import { readJournal } from "../source/save/save-journal.js";
+import { isOxi } from "../source/archive/format.js";
+import { withSourceDirectory } from "../source/archive/session.js";
 
 export interface ProjectIssue {
   readonly severity: "error" | "warning";
@@ -30,7 +32,7 @@ export interface ProjectIssue {
 
 export interface ProjectCheckReport {
   readonly ok: boolean;
-  readonly kind: "source" | "portable" | "snapshot";
+  readonly kind: "source" | "portable" | "snapshot" | "archive";
   readonly path: string;
   readonly cliVersion: string;
   readonly supportedProtocolVersion: string;
@@ -120,6 +122,27 @@ export async function checkProjectAtPath(
   hostVersion = cliPackageVersion(),
 ): Promise<ProjectCheckReport> {
   const resolved = resolve(targetInput);
+  if (isOxi(resolved)) {
+    try {
+      const report = await withSourceDirectory(resolved, (root) => checkProjectAtPath(root, hostVersion));
+      return { ...report, kind: "archive", path: resolved };
+    } catch (error) {
+      return {
+        ok: false,
+        kind: "archive",
+        path: resolved,
+        cliVersion: cliPackageVersion(),
+        supportedProtocolVersion: PROTOCOL_VERSION,
+        issues: [
+          {
+            severity: "error",
+            code: OxitoneError.isOxitoneError(error) ? error.code : ErrorCode.InvalidProject,
+            message: error instanceof Error ? error.message : String(error),
+          },
+        ],
+      };
+    }
+  }
   const info = await lstat(resolved).catch((cause) => {
     throw new OxitoneError(ErrorCode.AssetUnavailable, `project path not found: ${resolved}`, { cause });
   });

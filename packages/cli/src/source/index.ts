@@ -7,6 +7,9 @@ export type { MaterializeCandidate, MaterializeSummary } from "./editing/materia
 export { captureSourceReads } from "./files/read-set.js";
 export type { SourceRead } from "./files/read-set.js";
 export { SourceSaveStore } from "./save/source-save.js";
+export { packProject } from "./archive/pack.js";
+export { unpackProject } from "./archive/extract.js";
+export { OXI_VERSION } from "./archive/format.js";
 export type { SourceSaveRequest } from "./save/source-save.js";
 export type { SourceSaveFile } from "./save/save-journal.js";
 export { ProjectDocument } from "./document/project-document.js";

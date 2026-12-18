@@ -13,6 +13,17 @@ fn bin() -> Command {
     Command::new(env!("CARGO_BIN_EXE_oxitone"))
 }
 
+#[test]
+fn audio_and_midi_destinations_cannot_replace_project_archives() {
+    for command in ["render", "export-midi"] {
+        for input in ["song.ts", "project.json", "song.oxi"] {
+            let result = bin().args([command, input, "take.OXI"]).output().unwrap();
+            assert!(!result.status.success());
+            assert!(String::from_utf8_lossy(&result.stderr).contains(".oxi extension"));
+        }
+    }
+}
+
 fn push_varint(buf: &mut Vec<u8>, mut n: usize) {
     loop {
         let mut b = (n & 0x7F) as u8;

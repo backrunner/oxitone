@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { help, usageFor } from "./help.js";
-import { exportSource, isSourceEntry } from "./source-export.js";
+import { requireUnpacked } from "./source/archive/session.js";
+import { checkExportDestination, exportSource, isSourceEntry } from "./source-export.js";
 import process from "node:process";
 import { createEngine, dispose, exportMidi, registerOxp, renderAudio } from "@oxitone/native";
 import { engineOptionsSchema, OxitoneError } from "@oxitone/protocol";
@@ -31,6 +32,19 @@ async function main(argv: string[]): Promise<void> {
     await runInit(argv.slice(1));
     return;
   }
+  if (command === "pack" || command === "unpack") {
+    if (!input || input.startsWith("-")) usage();
+    const destination = output === "-o" || output === "--out" ? argv[3] : output;
+    if (
+      (output !== undefined && (!destination || destination.startsWith("-"))) ||
+      argv.length > (output === "-o" || output === "--out" ? 4 : 3)
+    )
+      usage();
+    const { packProject, unpackProject } = await import("./source/index.js");
+    const path = await (command === "pack" ? packProject : unpackProject)(input, destination);
+    console.log(path);
+    return;
+  }
   maybeNotifyUpdateAvailable(command);
   if (command === "--version" || command === "-v") {
     console.log(`oxitone ${cliPackageVersion()}`);
@@ -42,7 +56,7 @@ async function main(argv: string[]): Promise<void> {
     return;
   }
   if (command === "project") {
-    const { runProjectCommand } = await import("./project-cmd/upgrade.js");
+    const { runProjectCommand } = await import("./project-cmd/command.js");
     await runProjectCommand(argv.slice(1));
     return;
   }
@@ -68,6 +82,7 @@ async function main(argv: string[]): Promise<void> {
   }
   if (command === "build") {
     if (!input || input.startsWith("-")) usage();
+    requireUnpacked(input, "build");
     const { resolveSourceProject } = await import("./source/files/project-config.js");
     const resolved = await resolveSourceProject(input);
     assertSourceProjectCompatibility(resolved.projectRoot, resolved.config);
@@ -99,6 +114,7 @@ async function main(argv: string[]): Promise<void> {
   }
   if (command === "render" && input && output) {
     const options = parseRenderArgs(argv, usage);
+    await checkExportDestination(input, options.path);
     if (isSourceEntry(input)) return exportSource(input, options);
     const project = await loadInput(input);
     const manifestOxp = await resolveManifestOxpPlugins(project.assetBaseDir);
@@ -119,6 +135,7 @@ async function main(argv: string[]): Promise<void> {
   }
   if (command === "export-midi" && input && output && argv.length === 3) {
     if (input.startsWith("-") || output.startsWith("-")) usage();
+    await checkExportDestination(input, output);
     if (isSourceEntry(input)) return exportSource(input, { midi: output });
     const project = await loadInput(input);
     const engine = createEngine();

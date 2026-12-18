@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { ErrorCode } from "@oxitone/protocol";
-import { verifyPreviewStateCompatibility } from "../../src/preview/launch.js";
+import { verifyPreviewStateCompatibility } from "../../src/preview/connection.js";
 import { ProjectDocument } from "../../src/source/index.js";
 
 const cliEntry = fileURLToPath(new URL("../../dist/index.js", import.meta.url));

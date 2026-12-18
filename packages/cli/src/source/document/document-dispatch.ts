@@ -187,6 +187,9 @@ export class DocumentDispatcher {
       case "save":
         await this.document.save(revision);
         break;
+      case "saveCopy":
+        await this.document.save(revision, operation.path);
+        break;
       case "query":
         break;
       case "refreshPlugins":

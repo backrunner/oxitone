@@ -5994,6 +5994,25 @@
           "properties": {
             "kind": {
               "type": "string",
+              "const": "saveCopy"
+            },
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          },
+          "required": [
+            "kind",
+            "path"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
               "const": "query"
             }
           },

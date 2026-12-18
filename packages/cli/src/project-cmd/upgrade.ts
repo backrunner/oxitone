@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, open, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { generateProjectPluginsDts, resolveProjectOxpDependencies } from "@oxitone/oxp";
 import { ErrorCode, OxitoneError, parseSemver } from "@oxitone/protocol";
@@ -10,47 +10,17 @@ import { ProjectDocument } from "../source/document/project-document.js";
 import { cliPackageVersion } from "../source/files/project-compatibility.js";
 import { resolveSourceProject, SOURCE_PROJECT_MANIFEST } from "../source/files/project-config.js";
 import { checkProjectAtPath } from "./check.js";
+import { requireUnpacked } from "../source/archive/session.js";
 
 const execFileAsync = promisify(execFile);
 
-interface ProjectUpgradeOptions {
+export interface ProjectUpgradeOptions {
   targetPath: string;
   sdkVersion?: string;
   dryRun: boolean;
   noInstall: boolean;
   noVerify: boolean;
   json: boolean;
-}
-
-function parseProjectUpgradeArgs(argv: readonly string[]): ProjectUpgradeOptions {
-  const options: ProjectUpgradeOptions = {
-    targetPath: process.cwd(),
-    dryRun: false,
-    noInstall: false,
-    noVerify: false,
-    json: false,
-  };
-  let sawPath = false;
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i]!;
-    if (arg === "--dry-run") options.dryRun = true;
-    else if (arg === "--no-install") options.noInstall = true;
-    else if (arg === "--no-verify") options.noVerify = true;
-    else if (arg === "--json") options.json = true;
-    else if (arg === "--sdk-version") {
-      const ver = argv[++i];
-      if (!ver || ver.startsWith("-")) {
-        throw new OxitoneError(ErrorCode.InvalidProject, "--sdk-version requires a SemVer version");
-      }
-      options.sdkVersion = ver.replace(/^v/, "");
-    } else if (!arg.startsWith("-") && !sawPath) {
-      options.targetPath = resolve(arg);
-      sawPath = true;
-    } else {
-      throw new OxitoneError(ErrorCode.InvalidProject, `unknown project upgrade option: ${arg}`);
-    }
-  }
-  return options;
 }
 
 async function atomicWriteText(filePath: string, text: string): Promise<void> {
@@ -92,6 +62,7 @@ function isProtocolSpec(spec: string): boolean {
 }
 
 export async function upgradeProjectAtPath(options: ProjectUpgradeOptions): Promise<Record<string, unknown>> {
+  requireUnpacked(options.targetPath, "project upgrade");
   const targetVersion = options.sdkVersion ?? cliPackageVersion();
   if (!parseSemver(targetVersion)) {
     throw new OxitoneError(ErrorCode.InvalidProject, `invalid target SDK SemVer version: ${targetVersion}`);
@@ -251,53 +222,4 @@ export async function upgradeProjectAtPath(options: ProjectUpgradeOptions): Prom
     updatedFiles,
     verified: !options.noVerify,
   };
-}
-
-export async function runProjectCommand(argv: readonly string[]): Promise<void> {
-  const [sub, ...rest] = argv;
-  if (!sub || sub === "--help" || sub === "-h") {
-    console.log(
-      "Usage: oxitone project check [path] [--json] | oxitone project upgrade [path] [--sdk-version <semver>] [--dry-run] [--no-install] [--no-verify] [--json]",
-    );
-    if (!sub) process.exit(2);
-    return;
-  }
-  if (sub === "check") {
-    let target = process.cwd();
-    let jsonMode = false;
-    for (const arg of rest) {
-      if (arg === "--json") jsonMode = true;
-      else if (!arg.startsWith("-")) target = resolve(arg);
-      else throw new OxitoneError(ErrorCode.InvalidProject, `unknown project check option: ${arg}`);
-    }
-    const report = await checkProjectAtPath(target);
-    if (jsonMode) {
-      console.log(JSON.stringify(report, null, 2));
-    } else if (report.ok) {
-      console.log(`Project OK (${report.kind}): ${report.path} [CLI ${report.cliVersion}]`);
-      for (const warning of report.issues) {
-        console.log(`  warning [${warning.code}]: ${warning.message}`);
-      }
-    } else {
-      console.error(`Project check failed (${report.kind}): ${report.path}`);
-      for (const issue of report.issues) {
-        console.error(
-          `  ${issue.severity} [${issue.code}]: ${issue.message}${issue.remediation ? ` -> ${issue.remediation}` : ""}`,
-        );
-      }
-    }
-    if (!report.ok) process.exitCode = 1;
-    return;
-  }
-  if (sub === "upgrade") {
-    const options = parseProjectUpgradeArgs(rest);
-    const result = await upgradeProjectAtPath(options);
-    if (options.json) console.log(JSON.stringify(result, null, 2));
-    else
-      console.log(
-        `${String(result.action).toUpperCase()}: ${String(result.path)} -> oxitone ${String(result.targetRange ?? "")}`.trim(),
-      );
-    return;
-  }
-  throw new OxitoneError(ErrorCode.InvalidProject, `unknown project subcommand: ${sub}`);
 }

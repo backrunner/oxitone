@@ -6,6 +6,10 @@
       "type": "string",
       "minLength": 1
     },
+    "archivePath": {
+      "type": "string",
+      "minLength": 1
+    },
     "entry": {
       "type": "string",
       "minLength": 1

@@ -1,7 +1,7 @@
 import { createConnection, createServer, type Socket } from "node:net";
 import { once } from "node:events";
 import { expect, it } from "vitest";
-import { PreviewConnection } from "../../src/preview/launch.js";
+import { PreviewConnection } from "../../src/preview/connection.js";
 
 it("stops queued queries when the viewer half-closes its socket", async () => {
   const server = createServer();

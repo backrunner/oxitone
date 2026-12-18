@@ -20,9 +20,8 @@ import {
   type AutomationRangeEdit,
   type SourceProjectConfig,
 } from "@oxitone/protocol";
-import { projectSourceFiles } from "../files/project-files.js";
-import { checkManifestLayout, resolveSourceProject, SOURCE_PROJECT_MANIFEST } from "../files/project-config.js";
-import { assertSourceProjectCompatibility } from "../files/project-compatibility.js";
+import { checkManifestLayout, SOURCE_PROJECT_MANIFEST } from "../files/project-config.js";
+import { DocumentStorage } from "./storage.js";
 import { evaluateSourceProject, type ProjectEvaluation } from "../eval/project-evaluation.js";
 import { assertProjectNoteEdit, assertProjectAutomationEdit, assertFrameConfiguration } from "./project-equivalence.js";
 import { validateProjectFrame } from "./project-validate.js";
@@ -31,16 +30,8 @@ import { noteEditExtent } from "../editing/pattern-extent.js";
 import { materializePatternReference, writeLiteralPatternEdit } from "../editing/materialize.js";
 import { checkSourceReads } from "../files/read-set.js";
 import { sourceHash } from "../syntax/program.js";
-import { SourceSaveStore } from "../save/source-save.js";
 import { SourceOwnership } from "../files/ownership.js";
-import {
-  checkConflict,
-  checkProjectText,
-  projectModified,
-  projectSaveFiles,
-  readProjectDisk,
-} from "../files/project-disk.js";
-import { imageHash } from "../save/save-journal.js";
+import { checkConflict, checkProjectText, projectModified, readProjectDisk } from "../files/project-disk.js";
 import { ProjectPluginCatalog } from "../plugins/project-plugins.js";
 import { writeAutomationRange } from "../editing/automation-writer.js";
 import { automationTarget } from "../editing/automation-target.js";
@@ -113,7 +104,7 @@ export class ProjectDocument {
   private constructor(
     private readonly options: ProjectDocumentOptions,
     private readonly ownership: SourceOwnership,
-    private readonly store: SourceSaveStore,
+    private readonly storage: DocumentStorage,
     files: Map<string, string>,
     private readonly manifest?: SourceProjectConfig,
   ) {
@@ -145,50 +136,35 @@ export class ProjectDocument {
   }
 
   static async open(options: ProjectDocumentOptions): Promise<ProjectDocument> {
-    const resolved = await resolveSourceProject(options.entry);
-    const entry = resolved.entry;
-    const root = resolve(options.projectRoot ?? resolved.projectRoot);
-    const roots = options.sourceRoots
-      ? options.sourceRoots.map((item) => resolve(item))
-      : options.projectRoot
-        ? [root]
-        : [...resolved.sourceRoots];
-    const exclude = options.projectRoot || options.sourceRoots ? [] : [...resolved.exclude];
-    const manifestPath =
-      resolved.manifestPath && dirname(resolved.manifestPath) === root ? resolved.manifestPath : undefined;
-    assertSourceProjectCompatibility(root, manifestPath ? resolved.config : undefined);
-    const ownershipOptions = { saveRoot: root, exclude, ...(manifestPath ? { manifestPath } : {}) };
-    // Recover before discovery: a prepared journal can remove or restore whole source files.
-    await SourceSaveStore.open(root, await SourceOwnership.open(roots, [], ownershipOptions));
-    const { ownership, files } = await projectSourceFiles(roots, ownershipOptions);
-    await ownership.assertWritable(entry);
-    const store = await SourceSaveStore.open(root, ownership);
-    const readPaths = [
-      ...(options.readPaths ?? []),
-      ...(resolved.manifestPath && !files.has(resolved.manifestPath) ? [resolved.manifestPath] : []),
-    ];
-    const document = new ProjectDocument(
-      { ...options, entry, projectRoot: root, sourceRoots: roots, readPaths },
-      ownership,
-      store,
-      files,
-      manifestPath ? resolved.config : undefined,
-    );
-    await document.rebuild();
-    if (document.status !== "ready") await document.refreshPlugins(document.revision);
-    return document;
+    const storage = await DocumentStorage.open(options);
+    try {
+      const document = new ProjectDocument(
+        storage.options,
+        storage.ownership,
+        storage,
+        storage.initial,
+        storage.manifest,
+      );
+      await document.rebuild();
+      if (document.status !== "ready") await document.refreshPlugins(document.revision);
+      return document;
+    } catch (error) {
+      storage.archive?.close();
+      throw error;
+    }
   }
   get view(): DocumentView {
     return structuredClone({
       sessionId: this.sessionId,
       projectRoot: this.options.projectRoot!,
+      ...(this.storage.archive ? { archivePath: this.storage.archive.path } : {}),
       entry: this.options.entry,
       revision: this.revision,
       acceptedRevision: this.acceptedRevision,
       savedRevision: this.savedRevision,
       status: this.status,
       saving: this.saving,
-      modified: projectModified(this.files, this.disk),
+      modified: this.modified,
       ...projectSites(this.accepted, (site) => this.handle(site)),
       files: [...this.files].map(([path, text]) => ({ path, text })),
       conflicts: this.conflicts,
@@ -423,6 +399,7 @@ export class ProjectDocument {
     const generation = this.generation;
     const resolvedPath = resolve(this.options.projectRoot!, directoryPath);
     await this.ownership.createDirectory(resolvedPath);
+    if (this.storage.archive) this.storage.archive.dirty = true;
     this.check(generation);
     this.current(revision);
     this.emit();
@@ -834,38 +811,41 @@ export class ProjectDocument {
     this.revision++;
     return this.rebuild();
   }
-  async save(revision: number): Promise<DocumentView> {
+  private get modified(): boolean {
+    return !!this.storage.archive?.dirty || projectModified(this.files, this.disk);
+  }
+  async save(revision: number, copyPath?: string): Promise<DocumentView> {
     const accepted = this.ready(revision);
-    const files = projectSaveFiles(this.files, this.disk);
     const generation = this.beginControl();
-    if (!files.length) {
+    if (copyPath === undefined && !this.modified) {
+      this.savedRevision = revision;
       this.emit();
       return this.view;
     }
-    this.materialization = undefined;
     this.saving = true;
     this.emit();
     try {
-      await this.store.save({ files, reads: accepted.reads, assertCurrent: () => this.check(generation) });
-      this.disk = new Map(this.files);
-      for (const path of this.disk.keys()) this.externallyRemoved.delete(path);
-      this.savedRevision = revision;
-      for (const file of files) {
-        if (file.text === null) {
-          accepted.reads = accepted.reads.filter((read) => read.path !== file.path);
-          this.ownership.markAbsent(file.path);
-        } else {
-          const owned = await this.ownership.assertWritable(file.path);
-          accepted.reads = accepted.reads.map((read) =>
-            read.realPath === owned.realPath ? { ...read, sha256: imageHash(file.text) } : read,
-          );
-        }
+      const publication = {
+        accepted,
+        files: this.files,
+        disk: this.disk,
+        removed: this.externallyRemoved,
+        check: () => this.check(generation),
+      };
+      if (copyPath !== undefined) await this.storage.copy(copyPath, publication);
+      else {
+        await this.storage.save(publication);
+        this.savedRevision = revision;
       }
     } finally {
       this.saving = false;
       this.emit();
+      if (this.isClosed()) this.storage.archive?.close();
     }
     return this.view;
+  }
+  private isClosed(): boolean {
+    return this.status === "closed";
   }
   async synchronizeDisk(): Promise<DocumentView> {
     this.current(this.revision);
@@ -888,6 +868,7 @@ export class ProjectDocument {
       for (const path of external.disk.keys()) this.externallyRemoved.delete(path);
       this.files = external.files;
       this.disk = external.disk;
+      if (this.storage.archive) this.storage.archive.dirty = true;
       this.history.length = 0;
       this.future.length = 0;
     }
@@ -923,7 +904,7 @@ export class ProjectDocument {
     this.history.length = 0;
     this.future.length = 0;
     this.revision++;
-    if (!projectModified(this.files, this.disk)) this.savedRevision = this.revision;
+    if (!this.modified) this.savedRevision = this.revision;
     return this.rebuild();
   }
   async resolveDiskConflict(
@@ -968,7 +949,7 @@ export class ProjectDocument {
     this.history.length = 0;
     this.future.length = 0;
     this.revision++;
-    if (!projectModified(this.files, this.disk)) this.savedRevision = this.revision;
+    if (!this.modified) this.savedRevision = this.revision;
     return this.rebuild();
   }
   async refreshPlugins(revision: number): Promise<DocumentView> {
@@ -1131,6 +1112,7 @@ export class ProjectDocument {
     this.emit();
     try {
       await this.pluginLifecycle.run(task, this.controller.signal);
+      if (this.storage.archive) this.storage.archive.dirty = true;
       this.check(generation);
       return await this.rebuild();
     } catch (error) {
@@ -1160,5 +1142,6 @@ export class ProjectDocument {
     this.status = "closed";
     this.emit();
     this.listeners.clear();
+    if (!this.saving) this.storage.archive?.close();
   }
 }

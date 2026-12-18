@@ -35,12 +35,14 @@ fn help_text() -> &'static str {
 Usage: oxitone <command> [options]
 
 Start a song
-  init [directory]             Create an editable song in an empty directory
+  init [directory|song.oxi]    Create an editable folder or a single-file song
   daw <project>                Open the editor
   preview <project>            Watch a song without editing
   build <project> [-o file]    Bundle a song as an ES module
 
 Import and export
+  pack <dir> [-o song.oxi]     Compress a TypeScript project and its assets
+  unpack <song.oxi> [-o dir]   Restore a project in a new directory
   import <input> -o <dir>      Import an FL Studio project or ZIP
   render <input> <audio>       Render WAV, FLAC, MP3, OGG, M4A or AAC
   export-midi <input> <mid>    Export a MIDI file
@@ -63,13 +65,21 @@ pub fn parse(argv: &[String]) -> Result<CliAction, String> {
         return Ok(CliAction::PrintHelp(help_text().into()));
     };
     if matches!(command, "render" | "export-midi") {
+        if let Some(output) = argv.get(2) {
+            if output.to_ascii_lowercase().ends_with(".oxi") {
+                return Err("Choose an audio or MIDI destination. The .oxi extension is reserved for projects.".into());
+            }
+            if std::fs::symlink_metadata(output).is_ok_and(|info| info.is_symlink()) {
+                return Err("Choose a destination without a symbolic link.".into());
+            }
+        }
         if let Some(input) = argv.get(1) {
-            if matches!(
-                std::path::Path::new(input)
-                    .extension()
-                    .and_then(|s| s.to_str()),
-                Some("ts" | "mts" | "js" | "mjs" | "tsx")
-            ) && !input.starts_with('-')
+            let extension = std::path::Path::new(input)
+                .extension()
+                .and_then(|s| s.to_str());
+            if (matches!(extension, Some("ts" | "mts" | "js" | "mjs" | "tsx"))
+                || extension.is_some_and(|ext| ext.eq_ignore_ascii_case("oxi")))
+                && !input.starts_with('-')
             {
                 return Ok(CliAction::Run(Command::Delegate(argv.to_vec())));
             }
@@ -80,7 +90,7 @@ pub fn parse(argv: &[String]) -> Result<CliAction, String> {
             "import" => Some(crate::commands::import_cmd::import_usage()),
             "render" => Some(crate::commands::render::render_usage().into()),
             "export-midi" => Some(
-                "Usage: oxitone export-midi <entry.ts|snapshot.json|portable-dir> <output.mid>"
+                "Usage: oxitone export-midi <entry.ts|song.oxi|snapshot.json|portable-dir> <output.mid>"
                     .into(),
             ),
             "doctor" => Some("Usage: oxitone doctor [--project path]".into()),
@@ -126,9 +136,8 @@ pub fn parse(argv: &[String]) -> Result<CliAction, String> {
             let sub = crate::commands::oxp_cmd::parse_args(&argv[1..])?;
             Ok(CliAction::Run(Command::Oxp(sub)))
         }
-        "init" | "daw" | "preview" | "build" | "inspect" | "soundpacks" | "upgrade" | "project" => {
-            Ok(CliAction::Run(Command::Delegate(argv.to_vec())))
-        }
+        "init" | "pack" | "unpack" | "daw" | "preview" | "build" | "inspect" | "soundpacks"
+        | "upgrade" | "project" => Ok(CliAction::Run(Command::Delegate(argv.to_vec()))),
         _ => Err(format!(
             "Unknown command {command:?}. Run 'oxitone --help'."
         )),

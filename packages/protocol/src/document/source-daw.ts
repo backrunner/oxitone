@@ -87,6 +87,8 @@ export const materializationReviewSchema = z.object({
 export type MaterializationReview = z.infer<typeof materializationReviewSchema>;
 export const documentViewSchema = z.object({
   projectRoot: z.string().min(1),
+  /** Persistent single-file destination. Editor buffers still live under projectRoot. */
+  archivePath: z.string().min(1).optional(),
   /** Entry source file, opened first by embedded editors. */
   entry: z.string().min(1).optional(),
   arrangementOrder: arrangementOrderSchema.optional(),
@@ -190,6 +192,7 @@ export const documentRequestSchema = z.object({
     z.object({ kind: z.literal("undo") }),
     z.object({ kind: z.literal("redo") }),
     z.object({ kind: z.literal("save") }),
+    z.object({ kind: z.literal("saveCopy"), path: z.string().min(1).max(4096) }),
     z.object({ kind: z.literal("query") }),
     z.object({ kind: z.literal("refreshPlugins") }),
     z.object({ kind: z.literal("verifyPlugin"), plugin: handle }),

@@ -16,7 +16,7 @@ pub struct RenderCommandArgs {
 }
 
 pub(crate) fn render_usage() -> &'static str {
-    "Usage: oxitone render <entry.ts|snapshot.json|portable-dir> <audio>
+    "Usage: oxitone render <entry.ts|song.oxi|snapshot.json|portable-dir> <audio>
   --format wav|flac|mp3|ogg|m4a|aac   --sample-rate Hz   --bit-depth 16|24|float32
   --dither tpdf|none   --bitrate-kbps N   --quality N   --compression-level N
   --resample-quality 64-sinc|256-sinc|512-sinc   --tail-seconds N

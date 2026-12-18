@@ -19,6 +19,14 @@ it("validates the bundle executable inside .app viewers", async () => {
     await chmod(executable, 0o755);
     expect(await resolveViewerPath(bundle)).toBe(bundle);
 
+    const standalone = join(dir, "Relocated DAW.app");
+    const daw = join(standalone, "Contents", "MacOS", "Oxitone");
+    await mkdir(join(standalone, "Contents", "MacOS"), { recursive: true });
+    await writeFile(daw, "#!/bin/sh\n", { mode: 0o644 });
+    await expect(resolveViewerPath(standalone)).rejects.toThrow();
+    await chmod(daw, 0o755);
+    expect(await resolveViewerPath(standalone)).toBe(standalone);
+
     const previous = process.env.OXITONE_PREVIEW_PATH;
     try {
       process.env.OXITONE_PREVIEW_PATH = bundle;

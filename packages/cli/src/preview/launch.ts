@@ -1,27 +1,21 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn } from "node:child_process";
 import { access, chmod, mkdtemp, rm } from "node:fs/promises";
-import { constants } from "node:fs";
+import { constants, existsSync } from "node:fs";
 import { createRequire } from "node:module";
-import { connect, type Socket } from "node:net";
+import type { Socket } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
-import {
-  ErrorCode,
-  OxitoneError,
-  PROTOCOL_MAJOR,
-  PROTOCOL_MINOR,
-  PROTOCOL_VERSION,
-  type PreviewFrame,
-  type PreviewResponse,
-} from "@oxitone/protocol";
-import { FrameDecoder, encodeFrame } from "./framing.js";
-import { parsePreviewResponse } from "./response.js";
+import type { PreviewFrame } from "@oxitone/protocol";
+import { encodeFrame } from "./framing.js";
+import { openSocket, PreviewConnection } from "./connection.js";
 import { PreviewRunner, type RunnerOptions } from "./runner.js";
 import { DawRunner } from "./daw-runner.js";
 import { PreviewVst3Client } from "./vst3-client.js";
 import { resolveSourceProject } from "../source/files/project-config.js";
 import { assertSourceProjectCompatibility } from "../source/files/project-compatibility.js";
+import { isOxi } from "../source/archive/format.js";
+import { withSourceDirectory } from "../source/archive/session.js";
 
 export interface PreviewOptions extends RunnerOptions {
   viewer?: string;
@@ -33,7 +27,9 @@ export interface PreviewOptions extends RunnerOptions {
 export function parsePreviewArgs(args: string[]): { entry: string; options: PreviewOptions } {
   const entry = args.shift();
   if (!entry || entry.startsWith("--"))
-    throw new Error("Usage: oxitone preview <entry.ts> [--no-watch] [--watch-path path] [--viewer path] [--headless]");
+    throw new Error(
+      "Usage: oxitone preview <entry.ts|directory|song.oxi> [--no-watch] [--watch-path path] [--viewer path] [--headless]",
+    );
   const options: PreviewOptions = { watch: true, watchPaths: [] };
   for (let index = 0; index < args.length; index++) {
     const arg = args[index];
@@ -52,7 +48,10 @@ export function parsePreviewArgs(args: string[]): { entry: string; options: Prev
 }
 
 function viewerExecutable(path: string): string {
-  return path.endsWith(".app") ? join(path, "Contents", "MacOS", "oxitone-preview") : path;
+  if (!path.endsWith(".app")) return path;
+  const bin = join(path, "Contents", "MacOS");
+  const standalone = join(bin, "Oxitone");
+  return existsSync(standalone) ? standalone : join(bin, "oxitone-preview");
 }
 
 export async function resolveViewerPath(explicit?: string, headless = false): Promise<string> {
@@ -76,7 +75,7 @@ export async function resolveViewerPath(explicit?: string, headless = false): Pr
     candidates.push(fileURLToPath(new URL(`../../../../target/${profile}/oxitone-preview`, import.meta.url)));
   }
   if (process.platform === "darwin" && !headless) {
-    candidates.push("/Applications/Oxitone Preview.app");
+    candidates.push("/Applications/Oxitone Preview.app", "/Applications/Oxitone.app");
   }
   for (const path of candidates) {
     try {
@@ -91,133 +90,13 @@ export async function resolveViewerPath(explicit?: string, headless = false): Pr
   );
 }
 
-async function openSocket(path: string, child: ChildProcess): Promise<Socket> {
-  for (let attempt = 0; attempt < 200; attempt++) {
-    if (child.exitCode !== null || child.signalCode !== null)
-      throw new Error("Preview viewer exited before connecting");
-    try {
-      return await new Promise<Socket>((accept, reject) => {
-        const socket = connect(path);
-        socket.once("error", (error) => {
-          socket.destroy();
-          reject(error);
-        });
-        socket.once("connect", () => {
-          socket.removeAllListeners("error");
-          accept(socket);
-        });
-      });
-    } catch (error) {
-      if (!["ENOENT", "ECONNREFUSED"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
-      await delay(50);
-    }
-  }
-  throw new Error("Preview viewer connection timed out");
-}
-
-export function verifyPreviewStateCompatibility(
-  response: Extract<PreviewResponse, { type: "state" }>,
-  requireDocumentProtocol = false,
-): void {
-  if (requireDocumentProtocol && response.documentProtocolVersion !== "2.0") {
-    throw new Error("DAW requires a viewer supporting document protocol 2.0; rebuild oxitone-preview");
-  }
-  if (response.engineProtocolVersion !== undefined) {
-    const match = /^(\d+)\.(\d+)$/.exec(response.engineProtocolVersion);
-    const major = match ? Number(match[1]) : Number.NaN;
-    const minor = match ? Number(match[2]) : Number.NaN;
-    if (!match || major !== PROTOCOL_MAJOR || minor < PROTOCOL_MINOR) {
-      throw new OxitoneError(
-        ErrorCode.ProtocolVersionUnsupported,
-        `Preview viewer speaks engine protocol ${response.engineProtocolVersion} (viewer ${response.engineVersion ?? "unknown"}), but CLI requires ${PROTOCOL_VERSION}; upgrade Oxitone or rebuild Oxitone Preview.app`,
-        {
-          details: {
-            viewerEngineProtocol: response.engineProtocolVersion,
-            ...(response.engineVersion ? { viewerVersion: response.engineVersion } : {}),
-            requiredProtocol: PROTOCOL_VERSION,
-            action: "upgrade-oxitone",
-          },
-        },
-      );
-    }
-  }
-}
-
-/** One frame in flight; latest queued snapshots replace superseded work. */
-export class PreviewConnection {
-  private queue: PreviewFrame[] = [];
-  private busy = false;
-  private closed = false;
-  private decoder = new FrameDecoder();
-  private inFlight: PreviewFrame | undefined;
-  constructor(
-    private readonly socket: Socket,
-    private readonly rejected: (revision: string) => void = () => {},
-    private readonly documentRequests: (requests: readonly unknown[]) => void = () => {},
-    private readonly requireDocumentProtocol = false,
-  ) {
-    socket.on("end", () => this.close());
-    socket.on("close", () => this.close());
-    socket.on("data", (chunk: Buffer) => {
-      try {
-        for (const value of this.decoder.push(chunk)) {
-          const { response, documentRequests } = parsePreviewResponse(value);
-          if (response.type === "state") {
-            verifyPreviewStateCompatibility(response, this.requireDocumentProtocol);
-          }
-          if (documentRequests.length) this.documentRequests(documentRequests);
-          if (response.type === "rejected") {
-            console.error(`[${response.code}] ${response.message}`);
-            if (this.inFlight?.type === "snapshot") this.rejected(this.inFlight.snapshot.revision);
-          }
-          this.inFlight = undefined;
-          this.busy = false;
-          this.flush();
-        }
-      } catch (error) {
-        socket.destroy(error as Error);
-      }
-    });
-  }
-  send(frame: PreviewFrame): void {
-    if (this.closed) return;
-    // Status, diagnostics and snapshots are replaceable presentation messages.
-    if (["snapshot", "status", "diagnostic", "query"].includes(frame.type))
-      this.queue = this.queue.filter((queued) => queued.type !== frame.type);
-    if (frame.type === "document" && frame.message.type === "event") {
-      this.queue = this.queue.filter((queued) => queued.type !== "document" || queued.message.type !== "event");
-    }
-    if (this.queue.length >= 64) {
-      this.socket.destroy(new Error("preview command queue exceeded 64 frames"));
-      return;
-    }
-    this.queue.push(frame);
-    this.flush();
-  }
-  private flush(): void {
-    if (
-      this.closed ||
-      this.busy ||
-      this.socket.destroyed ||
-      !this.socket.writable ||
-      this.socket.writableEnded ||
-      this.socket.readableEnded
-    )
-      return;
-    const frame = this.queue.shift();
-    if (frame) {
-      this.busy = true;
-      this.inFlight = frame;
-      this.socket.write(encodeFrame(frame));
-    }
-  }
-  close(): void {
-    this.closed = true;
-    this.queue = [];
-  }
-}
-
 export async function launchPreview(entry: string, options: PreviewOptions = {}): Promise<void> {
+  if (!options.edit && isOxi(entry))
+    return withSourceDirectory(entry, (root) => launchSourceViewer(root, { ...options, watch: false }, resolve(entry)));
+  return launchSourceViewer(entry, options);
+}
+
+async function launchSourceViewer(entry: string, options: PreviewOptions, readOnlyArchive?: string): Promise<void> {
   const binary = await resolveViewerPath(options.viewer, options.headless);
   // Darwin's sockaddr_un is limited to 104 bytes; TMPDIR may already exceed it.
   const directory = await mkdtemp("/tmp/oxitone-preview-");
@@ -228,6 +107,12 @@ export async function launchPreview(entry: string, options: PreviewOptions = {})
   // `open -W` owns a separate process and cannot guarantee paired shutdown.
   const viewer = spawn(viewerExecutable(binary), args, {
     stdio: "inherit",
+    // The read-only viewer has no DocumentView. Keep export destinations outside the expiring asset tree.
+    env: {
+      ...process.env,
+      OXITONE_PREVIEW_ARCHIVE: readOnlyArchive,
+      OXITONE_PREVIEW_ARCHIVE_ROOT: readOnlyArchive ? entry : undefined,
+    },
   });
   let spawnError: Error | undefined;
   viewer.on("error", (error) => {

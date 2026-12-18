@@ -13,8 +13,10 @@ import { inspectEntry } from "./entry.js";
 import { loadInput } from "../input.js";
 import { resolveSourceProject, tryResolveSourceManifest } from "../source/files/project-config.js";
 import { resolveManifestOxpPlugins } from "../source/plugins/oxp-discovery.js";
+import { isOxi } from "../source/archive/format.js";
+import { withSourceDirectory } from "../source/archive/session.js";
 
-const help = `oxitone inspect <entry.ts|project.mjs|snapshot.json|project-directory> <output-directory>
+const help = `oxitone inspect <entry.ts|song.oxi|project.mjs|snapshot.json|project-directory> <output-directory>
   --bars 25..33 | --frames 100..1200    Start inclusive, end exclusive
   --tap master | instrument:CHANNEL[:PORT] | clip:CLIP | postInserts:CHANNEL |
         postFader:CHANNEL | bus:BUS | masterSend:BUS    Repeat to observe several positions
@@ -115,7 +117,12 @@ export async function runInspection(args: string[]): Promise<void> {
   const { input, options, json } = parseInspectionArgs(args);
   const manifest = await tryResolveSourceManifest(input);
   let report;
-  if (manifest) {
+  if (isOxi(input)) {
+    report = await withSourceDirectory(input, async (root) => {
+      const resolved = await resolveSourceProject(root);
+      return inspectEntry(resolved.entry, options, json, root);
+    });
+  } else if (manifest) {
     report = await inspectEntry(manifest.entry, options, json, manifest.projectRoot);
   } else if (/\.(?:[cm]?[jt]s|tsx)$/i.test(input)) {
     const resolved = await resolveSourceProject(input);
