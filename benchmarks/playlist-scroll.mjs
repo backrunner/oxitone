@@ -1,5 +1,5 @@
 // Playlist scroll frame-time benchmark (UI thread; audio stays on the simulated sink), `--long` for long
-// patterns. Run from the repository root after `node scripts/build-preview.mjs [--debug]` and `pnpm --filter @oxitone/cli... build`.
+// patterns and `--full` to close the dock. Build the viewer and the CLI first.
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { cpus, release, tmpdir } from "node:os";
@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 
 const profile = process.argv.includes("--debug") ? "debug" : "release";
+const full = process.argv.includes("--full");
 const root = await mkdtemp(join(tmpdir(), "oxitone-scroll-bench-"));
 const scenario = process.argv.includes("--long") ? "long" : "dense";
 const header = `import { Pattern, Project, wavetable } from '@oxitone/core';
@@ -61,6 +62,7 @@ try {
         ...env,
         OXITONE_PREVIEW_CAPTURE: join(root, "unused.png"),
         OXITONE_PREVIEW_CAPTURE_SCROLL: "1",
+        OXITONE_PREVIEW_CAPTURE_SCROLL_FULL: full ? "1" : "0",
         OXITONE_PREVIEW_CAPTURE_SIZE: "1440x920",
       },
       timeout: 600_000,
@@ -81,7 +83,18 @@ try {
   if (results.length !== 3) throw new Error(stderr);
   const machine = { cpu: cpus()[0]?.model, osRelease: release(), arch: process.arch, node: process.version };
   console.log(
-    JSON.stringify({ schema: "oxitone.playlist-scroll-benchmark.v1", scenario, profile, machine, results }, null, 2),
+    JSON.stringify(
+      {
+        schema: "oxitone.playlist-scroll-benchmark.v1",
+        scenario,
+        profile,
+        dock: full ? "closed" : "default",
+        machine,
+        results,
+      },
+      null,
+      2,
+    ),
   );
 } finally {
   await rm(root, { recursive: true, force: true });

@@ -1,0 +1,1825 @@
+{
+  "schema": "oxitone.daw-review.v1",
+  "date": "2026-12-18",
+  "machine": {
+    "cpu": "Apple M5 Max",
+    "osRelease": "27.3.0",
+    "arch": "arm64",
+    "node": "v26.13.1",
+    "os": "macOS 27.3",
+    "build": "26C62",
+    "rust": "1.100.0 (0ef1bc386)",
+    "llvm": "23.1.6",
+    "cargo": "1.102.0 (6ac1245fa)",
+    "host": "aarch64-apple-darwin"
+  },
+  "scope": "Local release builds. Native UI redraw, offline render and source project I/O are separate measurements. No system audio output or physical device.",
+  "playlist": {
+    "command": "node benchmarks/playlist-scroll.mjs [--long] [--full]",
+    "profile": "release",
+    "simulated": true,
+    "sampleRate": 48000,
+    "blockSize": 128,
+    "device": null,
+    "callbackP95Ms": null,
+    "callbackP99Ms": null,
+    "xruns": null,
+    "window": "1440x920",
+    "warmupFrames": 4,
+    "frames": 120,
+    "fixture": [
+      "dense: 32 tracks, 1348 clips, 16 notes per pattern",
+      "long: 16 tracks, 76 clips, 4096 notes in the widest pattern"
+    ],
+    "capture": "Synchronous NSView redraw time. Each arrangement phase has 40 horizontal, 40 vertical and 40 diagonal steps. Piano runs three horizontal sweeps. 12 ms between samples. Some calls return early after a display tick. No callback timing.",
+    "before": "Unmodified 35f9d571c478 release viewer with its default closed dock. Same current fixture, CLI, SDK and toolchain as the other builds.",
+    "after": "Current release viewer with split piano and mixer.",
+    "full": "Current release viewer with dock closed for both arrangement phases. Piano phase always uses the piano-only dock.",
+    "order": ["before after full", "after full before", "full before after"],
+    "oneMinuteLoadAverage": [66.82, 92.21],
+    "loadNote": "Busy shared host. Figures describe these runs only.",
+    "rows": [
+      "arrangement fitted (dense 3.20 / long 1.20 px per beat)",
+      "arrangement at 16 px per beat",
+      "piano at 48 px per beat"
+    ],
+    "columnsMs": ["mean", "p50", "p95", "p99", "max"],
+    "previousMediansBeforeCullingChanges": {
+      "dense": {
+        "before": [
+          [11.17, 14.38, 21.28, 22.52, 24.13],
+          [3.34, 0.05, 8.81, 10.46, 12.02],
+          [3.35, 0.07, 8.84, 10.43, 10.76]
+        ],
+        "after": [
+          [13.55, 17.58, 23.71, 25.31, 26.18],
+          [4.1, 2.1, 10.02, 11.59, 13.51],
+          [3.82, 5.84, 9.18, 11.3, 12.63]
+        ]
+      },
+      "long": {
+        "before": [
+          [41.51, 41.54, 48.95, 51.15, 53.43],
+          [1.42, 0.04, 5.04, 6.48, 6.67],
+          [1.57, 0.04, 5.23, 7.22, 7.23]
+        ],
+        "after": [
+          [22.01, 20.28, 39.21, 42.9, 46.07],
+          [1.67, 0.04, 5.36, 6.71, 8.31],
+          [1.68, 0.04, 5.4, 7.22, 8.23]
+        ]
+      }
+    },
+    "results": {
+      "dense": {
+        "before": {
+          "median": [
+            [25.87, 25.42, 32.93, 35.39, 35.88],
+            [5.59, 7.37, 13.09, 15.52, 17.1],
+            [5.18, 7.68, 11.99, 13.55, 13.59]
+          ],
+          "runs": [
+            [
+              [27.45, 27.46, 32.97, 35.99, 38.16],
+              [5.71, 7.93, 12.99, 14.46, 16.23],
+              [5.67, 8.44, 13.18, 15.39, 15.4]
+            ],
+            [
+              [25.87, 25.42, 32.93, 35.39, 35.88],
+              [5.59, 7.37, 13.56, 17.32, 17.49],
+              [5.12, 7.68, 11.99, 13.55, 13.59]
+            ],
+            [
+              [24.44, 25.11, 31.8, 33.75, 34.73],
+              [5.34, 6.82, 13.09, 15.52, 17.1],
+              [5.18, 6.8, 11.74, 12.91, 12.96]
+            ]
+          ]
+        },
+        "after": {
+          "median": [
+            [8.12, 10.57, 18.41, 20.53, 21.7],
+            [4.65, 6.41, 11.9, 13.39, 13.46],
+            [3.93, 0.56, 9.97, 11.6, 12.64]
+          ],
+          "runs": [
+            [
+              [8.12, 10.39, 18.41, 20.53, 21.7],
+              [4.65, 6.41, 11.91, 13.39, 13.46],
+              [4.13, 0.56, 9.97, 12.58, 13.46]
+            ],
+            [
+              [9.7, 12.95, 19.39, 23.82, 24.37],
+              [4.93, 6.61, 11.9, 13.88, 14.55],
+              [3.93, 1.45, 10.45, 11.6, 12]
+            ],
+            [
+              [7.75, 10.57, 17.37, 18.31, 18.38],
+              [3.9, 0.28, 10.59, 12.55, 12.93],
+              [3.28, 0.11, 8.81, 11.43, 12.64]
+            ]
+          ]
+        },
+        "full": {
+          "median": [
+            [14.26, 17.91, 24.13, 25.53, 26.05],
+            [5.29, 6.35, 12.43, 14.49, 15.36],
+            [3.79, 4.92, 10.02, 11.23, 12.29]
+          ],
+          "runs": [
+            [
+              [16.28, 18.94, 24.13, 25.32, 26.05],
+              [5.3, 7.12, 12.43, 14.76, 15.12],
+              [3.96, 4.92, 10.18, 12.74, 12.88]
+            ],
+            [
+              [14.26, 17.91, 24.5, 25.53, 25.89],
+              [5.29, 6.35, 13.11, 14.49, 15.36],
+              [3.79, 5.23, 10.02, 10.55, 12.29]
+            ],
+            [
+              [12.93, 17.07, 22.71, 25.75, 26.08],
+              [4.93, 6.33, 11.94, 13.58, 18.24],
+              [3.5, 0.13, 8.84, 11.23, 11.5]
+            ]
+          ]
+        }
+      },
+      "long": {
+        "before": {
+          "median": [
+            [59.53, 60.23, 76.64, 79.65, 80.43],
+            [3.13, 0.12, 8.79, 10.25, 11.76],
+            [2.98, 0.12, 7.96, 10.03, 12.32]
+          ],
+          "runs": [
+            [
+              [61.19, 62.01, 76.64, 81.43, 87.33],
+              [3.13, 0.11, 8.79, 10.25, 11.76],
+              [2.97, 0.11, 7.49, 10.44, 12.32]
+            ],
+            [
+              [59.53, 59.3, 77.17, 79.65, 80.43],
+              [3.05, 0.12, 8.12, 8.98, 10.85],
+              [2.98, 0.12, 8.09, 9.94, 12.08]
+            ],
+            [
+              [59.34, 60.23, 73.48, 77.3, 79.53],
+              [3.18, 0.12, 9.81, 11.74, 12.05],
+              [3.11, 0.12, 7.96, 10.03, 12.93]
+            ]
+          ]
+        },
+        "after": {
+          "median": [
+            [5.66, 7.47, 13.11, 14.77, 17.13],
+            [2.49, 0.1, 7.61, 9.93, 12.05],
+            [2.15, 0.1, 7.1, 9.74, 12.38]
+          ],
+          "runs": [
+            [
+              [5.08, 6.9, 11.8, 13.04, 15.01],
+              [2.63, 0.09, 7.61, 9.04, 13.42],
+              [2.25, 0.09, 7.4, 9.98, 12.38]
+            ],
+            [
+              [5.66, 8.62, 13.11, 14.77, 17.13],
+              [2.4, 0.1, 8.28, 10.08, 12.05],
+              [2.15, 0.1, 7.1, 9.74, 10.08]
+            ],
+            [
+              [5.68, 7.47, 13.42, 15.4, 19.58],
+              [2.49, 0.11, 7.34, 9.93, 10.22],
+              [2.06, 0.1, 6.55, 8.07, 12.65]
+            ]
+          ]
+        },
+        "full": {
+          "median": [
+            [12.69, 14.78, 25.52, 27.29, 29.93],
+            [1.87, 0.09, 6.14, 7.41, 9.2],
+            [1.99, 0.1, 6.49, 7.95, 9.23]
+          ],
+          "runs": [
+            [
+              [13.3, 14.72, 26.9, 28.79, 29.93],
+              [1.87, 0.09, 6.14, 6.48, 8.68],
+              [1.99, 0.1, 6.49, 8.4, 9.23]
+            ],
+            [
+              [12.69, 14.94, 25.52, 26.9, 27.15],
+              [1.66, 0.08, 5.26, 7.41, 9.2],
+              [1.9, 0.09, 6.2, 7.95, 9.47]
+            ],
+            [
+              [12.61, 14.78, 25.47, 27.29, 30.28],
+              [2.25, 0.11, 7.43, 9.58, 11.78],
+              [2.03, 0.1, 6.64, 7.52, 7.93]
+            ]
+          ]
+        }
+      }
+    },
+    "measurementNote": "Each row is measured in 3 independent processes with 4 warmup and 120 timed redraws per process. Median calculated per statistic. Closed and split docks expose different numbers of tracks. The zoom field in the raw native log describes arrangement zoom even during the separate 48 px/beat piano measurement.",
+    "mediansAfterCullingBeforeShortClipPolish": {
+      "dense": {
+        "before": [
+          [11.03, 15.54, 21.33, 23.25, 24.56],
+          [3.28, 0.07, 8.21, 10.78, 11.46],
+          [3.13, 0.05, 8.21, 9.07, 9.48]
+        ],
+        "after": [
+          [4.98, 7.2, 11.64, 13.33, 14.66],
+          [2.3, 0.04, 7.08, 7.93, 8.27],
+          [1.8, 0.04, 6.39, 6.86, 7.86]
+        ],
+        "full": [
+          [7.76, 11.21, 16.79, 18.78, 19.52],
+          [3.02, 0.04, 8.01, 9.33, 10.19],
+          [1.87, 0.04, 5.82, 8.04, 9.57]
+        ]
+      },
+      "long": {
+        "before": [
+          [40.2, 40.81, 49.08, 51.3, 51.77],
+          [1.41, 0.04, 4.89, 6.41, 7.15],
+          [1.44, 0.04, 5.13, 5.87, 8.04]
+        ],
+        "after": [
+          [3.31, 0.05, 8.41, 9.52, 11.12],
+          [1.39, 0.04, 4.88, 6.33, 7.06],
+          [1.12, 0.04, 4.22, 5.26, 5.54]
+        ],
+        "full": [
+          [5.72, 6.4, 14.01, 16.02, 16.71],
+          [1.02, 0.04, 3.29, 4.57, 5.25],
+          [1.15, 0.04, 3.56, 4.54, 6.86]
+        ]
+      }
+    },
+    "historical": {
+      "source": "2026-11-29-playlist-scroll.json",
+      "machine": {
+        "cpu": "Apple M5 Max",
+        "osRelease": "27.2.0",
+        "arch": "arm64",
+        "node": "v26.12.1"
+      },
+      "scope": "Different system, runtime and application build. Not a matched control.",
+      "columns": ["p95Ms", "p99Ms"],
+      "dense": [
+        [18.77, 19],
+        [7.26, 7.55]
+      ],
+      "long": [
+        [8.9, 9.11],
+        [4.47, 4.79],
+        [4.23, 4.41]
+      ]
+    },
+    "mediansBeforeFinalLayout": {
+      "dense": {
+        "before": [
+          [11.58, 15.57, 21.28, 23.34, 25.67],
+          [3.44, 0.06, 9.11, 11.33, 12.32],
+          [3.18, 0.04, 8.5, 9.98, 10.47]
+        ],
+        "after": [
+          [4.28, 6.43, 10.54, 11.7, 12.05],
+          [2.28, 0.04, 6.89, 8.71, 9.55],
+          [1.83, 0.04, 5.77, 7.87, 8.62]
+        ],
+        "full": [
+          [6.73, 9.69, 15.07, 15.91, 16.93],
+          [3.07, 0.05, 7.9, 10.49, 11.24],
+          [1.78, 0.04, 5.75, 7.21, 7.86]
+        ]
+      },
+      "long": {
+        "before": [
+          [40.5, 41.42, 47.81, 50.25, 54.12],
+          [1.44, 0.04, 4.74, 6.41, 8.12],
+          [1.49, 0.04, 4.81, 5.73, 6.23]
+        ],
+        "after": [
+          [3.51, 0.06, 8.78, 10.14, 10.52],
+          [1.25, 0.04, 4.11, 5.74, 6.41],
+          [1.17, 0.04, 3.94, 5.62, 6.92]
+        ],
+        "full": [
+          [5.82, 6.47, 14.39, 15.56, 16.82],
+          [1.07, 0.04, 3.67, 4.58, 5.13],
+          [1.08, 0.04, 3.52, 5.03, 5.4]
+        ]
+      }
+    }
+  },
+  "archive": {
+    "benchmark": "source-archive",
+    "format": 1,
+    "iterations": 20,
+    "warmup": 1,
+    "cpu": "Apple M5 Max",
+    "os": "darwin 27.3.0",
+    "node": "v26.13.1",
+    "audioDevice": null,
+    "callbackP95Ms": null,
+    "callbackP99Ms": null,
+    "xruns": null,
+    "measurements": [
+      {
+        "name": "Glass Harbor sources",
+        "files": 3,
+        "sourceBytes": 8676,
+        "storedBytes": 2884,
+        "pack": {
+          "p50Ms": 11.65,
+          "p95Ms": 21.48,
+          "p99Ms": 24.9
+        },
+        "unpack": {
+          "p50Ms": 6.03,
+          "p95Ms": 8.68,
+          "p99Ms": 11.97
+        }
+      },
+      {
+        "name": "Sources with 8 MiB of deterministic noise",
+        "files": 4,
+        "sourceBytes": 8397284,
+        "storedBytes": 8394262,
+        "pack": {
+          "p50Ms": 179.16,
+          "p95Ms": 186.75,
+          "p99Ms": 188.68
+        },
+        "unpack": {
+          "p50Ms": 31.08,
+          "p95Ms": 41.02,
+          "p99Ms": 45.64
+        }
+      }
+    ],
+    "priorToOxpOutputSelection": [
+      {
+        "name": "Glass Harbor sources",
+        "files": 3,
+        "sourceBytes": 8676,
+        "storedBytes": 2884,
+        "pack": {
+          "p50Ms": 13.28,
+          "p95Ms": 43.57,
+          "p99Ms": 95.2
+        },
+        "unpack": {
+          "p50Ms": 7.09,
+          "p95Ms": 9.65,
+          "p99Ms": 10.24
+        }
+      },
+      {
+        "name": "Sources with 8 MiB of deterministic noise",
+        "files": 4,
+        "sourceBytes": 8397284,
+        "storedBytes": 8394262,
+        "pack": {
+          "p50Ms": 302.8,
+          "p95Ms": 363.67,
+          "p99Ms": 409.98
+        },
+        "unpack": {
+          "p50Ms": 53.01,
+          "p95Ms": 121.55,
+          "p99Ms": 155.69
+        }
+      }
+    ]
+  },
+  "document": {
+    "benchmark": "source-daw",
+    "cpu": "Apple M5 Max",
+    "os": "darwin 27.3.0",
+    "runtime": "node",
+    "runtimeVersion": "26.13.1",
+    "node": "v26.13.1",
+    "notes": 100,
+    "placements": 2,
+    "plugins": 52,
+    "iterations": 10,
+    "warmup": 1,
+    "sampleRate": 48000,
+    "blockSize": 128,
+    "device": null,
+    "callbackP95": null,
+    "callbackP99": null,
+    "xruns": null,
+    "measurements": [
+      {
+        "name": "whole-project-edit-validate-accept",
+        "p50Ms": 1035.3935839999995,
+        "p95Ms": 1144.574541,
+        "p99Ms": 1144.574541
+      },
+      {
+        "name": "configuration-edit-validate-accept",
+        "p50Ms": 1048.898000000001,
+        "p95Ms": 1126.5769169999985,
+        "p99Ms": 1126.5769169999985
+      },
+      {
+        "name": "rack-review-validate",
+        "p50Ms": 1030.510291999999,
+        "p95Ms": 1125.6107080000002,
+        "p99Ms": 1125.6107080000002
+      },
+      {
+        "name": "dirty-journal-save",
+        "p50Ms": 160.0367499999993,
+        "p95Ms": 258.7248749999999,
+        "p99Ms": 258.7248749999999
+      },
+      {
+        "name": "effect-order-validate-accept",
+        "p50Ms": 1112.1876669999983,
+        "p95Ms": 1232.8161670000045,
+        "p99Ms": 1232.8161670000045
+      },
+      {
+        "name": "source-and-plugin-projection",
+        "p50Ms": 4.4846249999973224,
+        "p95Ms": 8.054958000000624,
+        "p99Ms": 8.054958000000624
+      },
+      {
+        "name": "mixer-configure-validate-accept",
+        "p50Ms": 1254.0850839999912,
+        "p95Ms": 1378.4027090000018,
+        "p99Ms": 1378.4027090000018
+      },
+      {
+        "name": "playlist-resize-validate-accept",
+        "p50Ms": 1159.7704589999921,
+        "p95Ms": 1287.6963329999999,
+        "p99Ms": 1287.6963329999999
+      },
+      {
+        "name": "fresh-project-reopen",
+        "p50Ms": 1113.3971670000028,
+        "p95Ms": 1345.2322080000013,
+        "p99Ms": 1345.2322080000013
+      }
+    ]
+  },
+  "scale": {
+    "scope": "Single runs, eight stereo WAV files and 256 JSON files, including CLI startup. Payloads verified byte for byte.",
+    "columns": [
+      "secondsPerTrack",
+      "sourceBytes",
+      "archiveBytes",
+      "packSeconds",
+      "unpackSeconds",
+      "packPeakRssBytes",
+      "unpackPeakRssBytes"
+    ],
+    "measurements": [
+      [90, 138251441, 124134236, 5, 2.44, 266240000, 319422464],
+      [360, 552971441, 495517588, 11.87, 5.17, 297811968, 312033280]
+    ]
+  },
+  "offline": {
+    "format": "wav",
+    "sampleRate": 48000,
+    "durationSeconds": 53.333333333333336,
+    "peakDbfs": -1.8360277170590564,
+    "truePeakDbfs": -1.6140488018983978,
+    "integratedLufs": -17.129080443367613,
+    "sha256": "951019a8d61be6ac490235df12fd65ffa03a35efbded76f403b0082c61302747",
+    "project": "Glass Harbor",
+    "device": null,
+    "midiSha256": "a555e0a270d87cffe89b0b7c919ddb5a4f5ebf1f08e22c8f892bd8734b6bdb36",
+    "channels": 2,
+    "embeddedAssetCases": {
+      "scope": "Prepared 1 s mono 48 kHz tone in assets/audio/tone.wav, built-in CLI and SDK. Source removed after pack. Output WAV and restored source plus sample bytes matched.",
+      "cases": [
+        {
+          "device": "sampler",
+          "archiveBytes": 82294,
+          "peakDbfs": -3.85,
+          "wavSha256": "7af17aa37344de44358c81a39863f093d53664698d746c6f27909b1610575bd4"
+        },
+        {
+          "device": "multisampler",
+          "archiveBytes": 82302,
+          "peakDbfs": -3.63,
+          "wavSha256": "65ddd18bb20fa85d96fdd0c3b0548432a6045ed3a2e36ca8cf4724603c7280bd"
+        },
+        {
+          "device": "convolver",
+          "archiveBytes": 82239,
+          "peakDbfs": -0.13,
+          "wavSha256": "bf75a40bd4f80a35ba50e646eeaf31541994199e1f734330bf3b901aefa1e409"
+        },
+        {
+          "device": "slicer",
+          "archiveBytes": 82317,
+          "peakDbfs": -12.27,
+          "wavSha256": "219ae5788fcdc8a877fe5b0199863c45f44297503ec28d76a59868596a6916ac"
+        },
+        {
+          "device": "drumkit",
+          "archiveBytes": 82344,
+          "peakDbfs": -14.64,
+          "wavSha256": "6af97c5cc05de89f8e55ffddb886b6ead6e8da02e15058a7399f998ab689df20"
+        }
+      ]
+    },
+    "inspection": {
+      "fromBar": 9,
+      "toBarExclusive": 11,
+      "tap": "master",
+      "signalBytes": 1706716,
+      "signalSha256": "402cb2f57bf52df7c65bf26f0b6dd8f08e684bb096a1cd3db0032a8ba0ba8759",
+      "jsonMatches": true
+    },
+    "portablePlugins": {
+      "scope": "Release app CLI under isolated HOME, TMPDIR and PATH in a path containing Unicode and a space. Sources, project files and prebuilt target/ tree from each example. Verified OXP declarations and embedded binary hashes. No global resolution. Directory packages tested separately with inert fixtures.",
+      "target": "darwin-arm64",
+      "checks": [
+        "Byte-identical source and OXP after unpack",
+        "No adjacent rendered files, ZIPs or index.json in the restored target folder",
+        "Byte-identical project after repack",
+        "Removed both temporary source directories before project check and render",
+        "Direct and renamed archive renders matched the reference song.ts WAV"
+      ],
+      "projects": [
+        {
+          "name": "bitwave",
+          "title": "Star Hop",
+          "oxiBytes": 206210,
+          "oxiSha256": "ceead1c52de5d7c695c9ca0c90fb7dd4d2d880490a6987c431e542ae0cf28e5a",
+          "wavBytes": 7089276,
+          "wavSha256": "72cdd39e9a4d22dcb7b63ce03c7be199dd4be42dea22b652c34ca4853c37429b",
+          "oxp": [
+            {
+              "pluginId": "oxitone.bitwave",
+              "bytes": 212911,
+              "oxpSha256": "97977e7c8ba30c09454482969c59e60365304a6acfcaf219a07bae2a5994604a"
+            }
+          ],
+          "edits": {
+            "originalBpm": 158,
+            "copyBpm": 157,
+            "noteTracks": 9
+          },
+          "nativeSimulated": {
+            "dark": {
+              "owner": "Beacon",
+              "frame": 132562,
+              "engineLoadPercent": 3.4,
+              "xruns": 0,
+              "faults": 0,
+              "diagnostic": "none"
+            },
+            "light": {
+              "owner": "Beacon",
+              "frame": 131538,
+              "engineLoadPercent": 3.3,
+              "xruns": 0,
+              "faults": 0,
+              "diagnostic": "none"
+            }
+          }
+        },
+        {
+          "name": "patina",
+          "title": "Velvet Attic",
+          "oxiBytes": 1142763,
+          "oxiSha256": "f06577e6589a3401c4442c71fbc21d3bf77236f3acf5c284c20eecb2b1884f59",
+          "wavBytes": 8378228,
+          "wavSha256": "2a6feae218e7dfa234c50cee34c48e3713ea15f88edc73a4a18391958e00b0e5",
+          "oxp": [
+            {
+              "pluginId": "example.drums",
+              "bytes": 188725,
+              "oxpSha256": "f51127cf8187edf5a629ba9b76047c3a1924b83026785ef80c22f89142487ce4"
+            },
+            {
+              "pluginId": "oxitone.additive",
+              "bytes": 756193,
+              "oxpSha256": "4e2890e53b5da3a61bbd9d57805adc2add7334255dbf1d72cd585df94ee4b2c6"
+            },
+            {
+              "pluginId": "oxitone.patina",
+              "bytes": 216757,
+              "oxpSha256": "e4b2230db838c3b686cd8cd90e44b7045d09b376ee6c08294fdc6e9aadd0643c"
+            }
+          ],
+          "edits": {
+            "originalBpm": 90,
+            "copyBpm": 89,
+            "noteTracks": 5
+          },
+          "nativeSimulated": {
+            "dark": {
+              "owner": "Felt Keys",
+              "frame": 231709,
+              "engineLoadPercent": 7.9,
+              "xruns": 0,
+              "faults": 0,
+              "diagnostic": "none"
+            },
+            "light": {
+              "owner": "Felt Keys",
+              "frame": 230045,
+              "engineLoadPercent": 9,
+              "xruns": 0,
+              "faults": 0,
+              "diagnostic": "none"
+            }
+          }
+        }
+      ],
+      "editChecks": "In a disposable session, edit the song tempo, save a copy, edit again, undo, redo and save the original. Verify each by reopening, comparing native package bytes and reading the MIDI tempo event. Working roots must be gone after close."
+    },
+    "projects": {
+      "standard": "24ec853864a2ae6f2abf3ffdaf5db588c3c43aa80d66f19bcff43f6c9d090c27",
+      "meters": "3663e7bfacdb16ddb33178b3a10358273a92db9e039a1006d0a6dd94f3de0cb0",
+      "scope": "SHA-256 of original and metered OXI. Both were unpacked and typechecked against the workspace SDK. The WAV and MIDI rendered from the two archives matched byte for byte.",
+      "masterInserts": ["Spectrum", "Spectrogram", "Oscilloscope", "Vectorscope", "Loudness"]
+    }
+  },
+  "preview": {
+    "command": "cargo test --release --locked -p oxitone-preview benchmark_ -- --ignored --nocapture --test-threads=1",
+    "scope": "Control models and gesture math only. Each plot sample constructs all 40 device models. Nine development runs under varying system load. The first seven predate the last design pass. Runs eight and nine include the revised plots. Other results use the final build.",
+    "device": null,
+    "callbackP95Ms": null,
+    "callbackP99Ms": null,
+    "xruns": null,
+    "plots": {
+      "effects": 40,
+      "warmup": 100,
+      "samples": 1000,
+      "runs": [
+        {
+          "p95Us": 394.25,
+          "p99Us": 16034.042
+        },
+        {
+          "p95Us": 390.625,
+          "p99Us": 18810.625
+        },
+        {
+          "p95Us": 2465.708,
+          "p99Us": 17610.625
+        },
+        {
+          "p95Us": 372.709,
+          "p99Us": 17499.125
+        },
+        {
+          "p95Us": 1363.041,
+          "p99Us": 20319.25
+        },
+        {
+          "p95Us": 435.125,
+          "p99Us": 16079.917
+        },
+        {
+          "p95Us": 809.125,
+          "p99Us": 19037.792
+        },
+        {
+          "p95Us": 1008.042,
+          "p99Us": 30830.916
+        },
+        {
+          "p95Us": 454.292,
+          "p99Us": 16863.875
+        }
+      ]
+    },
+    "editingColumns": ["scenario", "p50Us", "p95Us", "p99Us"],
+    "chainWarmup": 100,
+    "chainSamples": 1000,
+    "editingWarmup": 100,
+    "editingSamples": 1000,
+    "layouts": [
+      {
+        "controls": 8,
+        "iterations": 1000,
+        "medianUs": 3.917,
+        "p95Us": 4,
+        "p99Us": 4.125,
+        "scope": "control-thread parse/validate; excludes GPUI paint and audio"
+      },
+      {
+        "controls": 256,
+        "iterations": 1000,
+        "medianUs": 88.20800000000001,
+        "p95Us": 97.375,
+        "p99Us": 333.25,
+        "scope": "control-thread parse/validate; excludes GPUI paint and audio"
+      }
+    ],
+    "chain": [
+      {
+        "slots": 32,
+        "p50Ns": 959,
+        "p95Ns": 1000,
+        "p99Ns": 1041
+      },
+      {
+        "slots": 1024,
+        "p50Ns": 27750,
+        "p95Ns": 29791,
+        "p99Ns": 36625
+      }
+    ],
+    "editing": [
+      ["note-brush-128", 3.041, 3.042, 3.084],
+      ["note-brush-4096", 152.875, 193.792, 557.459],
+      ["note-group-128", 0.5, 0.542, 0.625],
+      ["note-content-projection-128", 1.666, 1.709, 1.75],
+      ["velocity-stroke-128", 2.5, 2.666, 2.709],
+      ["note-selection-restore-128", 15.625, 17.25, 21.417],
+      ["note-group-10000", 50.959, 65.833, 136.292],
+      ["note-content-projection-10000", 122.25, 177.916, 5478.583],
+      ["velocity-stroke-10000", 126.208, 137, 2796.333],
+      ["note-selection-restore-10000", 1370.917, 20265.083, 37108.667],
+      ["playlist-content-projection-128", 6.917, 7.125, 7.334],
+      ["playlist-content-projection-4096", 199.458, 232.458, 8250.959],
+      ["curve-preview-128", 28.833, 29.333, 40.542],
+      ["curve-preview-4096", 540.083, 4172.375, 20881.25]
+    ]
+  },
+  "captures": {
+    "sink": "simulated",
+    "device": null,
+    "scope": "Final frame and reported engine load at the instant of capture. Short simulated runs. Independent of the longer engine-only soak.",
+    "demo": {
+      "studio": {
+        "frame": 937597,
+        "xruns": 0,
+        "faults": 0,
+        "loadPercent": 4.1,
+        "diagnostic": null
+      },
+      "studio-light": {
+        "frame": 933245,
+        "xruns": 0,
+        "faults": 0,
+        "loadPercent": 4,
+        "diagnostic": null
+      },
+      "wavetable": {
+        "frame": 937725,
+        "xruns": 0,
+        "faults": 0,
+        "loadPercent": 4.1,
+        "diagnostic": null
+      },
+      "eq": {
+        "frame": 934397,
+        "xruns": 0,
+        "faults": 0,
+        "loadPercent": 4.6,
+        "diagnostic": null
+      },
+      "tape": {
+        "frame": 937725,
+        "xruns": 0,
+        "faults": 0,
+        "loadPercent": 4.1,
+        "diagnostic": null
+      },
+      "reverb": {
+        "frame": 936189,
+        "xruns": 0,
+        "faults": 0,
+        "loadPercent": 4.1,
+        "diagnostic": null
+      },
+      "delay": {
+        "frame": 936957,
+        "xruns": 0,
+        "faults": 0,
+        "loadPercent": 3.8,
+        "diagnostic": null
+      },
+      "master-spectrum": {
+        "frame": 962429,
+        "xruns": 0,
+        "faults": 0,
+        "loadPercent": 4.7,
+        "diagnostic": null
+      },
+      "master-spectrogram": {
+        "frame": 1388797,
+        "xruns": 0,
+        "faults": 0,
+        "loadPercent": 4.7,
+        "diagnostic": null
+      },
+      "master-oscilloscope": {
+        "frame": 960509,
+        "xruns": 0,
+        "faults": 0,
+        "loadPercent": 4.7,
+        "diagnostic": null
+      },
+      "master-vectorscope": {
+        "frame": 963325,
+        "xruns": 0,
+        "faults": 0,
+        "loadPercent": 4.8,
+        "diagnostic": null
+      },
+      "master-loudness": {
+        "frame": 1388413,
+        "xruns": 0,
+        "faults": 0,
+        "loadPercent": 5.2,
+        "diagnostic": null
+      }
+    },
+    "panels": {
+      "dark": {
+        "oscilloscope": {
+          "frame": 848968,
+          "xruns": 0,
+          "faults": 0,
+          "loadPercent": 1.9,
+          "diagnostic": null
+        },
+        "spectrum": {
+          "frame": 848072,
+          "xruns": 0,
+          "faults": 0,
+          "loadPercent": 2,
+          "diagnostic": null
+        },
+        "spectrogram": {
+          "frame": 1089480,
+          "xruns": 0,
+          "faults": 0,
+          "loadPercent": 2.2,
+          "diagnostic": null
+        },
+        "vectorscope": {
+          "frame": 849480,
+          "xruns": 0,
+          "faults": 0,
+          "loadPercent": 2.2,
+          "diagnostic": null
+        },
+        "loudness": {
+          "frame": 1163464,
+          "xruns": 0,
+          "faults": 0,
+          "loadPercent": 2.3,
+          "diagnostic": null
+        }
+      },
+      "light-narrow": {
+        "oscilloscope": {
+          "frame": 849096,
+          "xruns": 0,
+          "faults": 0,
+          "loadPercent": 2.2,
+          "diagnostic": null
+        },
+        "spectrum": {
+          "frame": 848456,
+          "xruns": 0,
+          "faults": 0,
+          "loadPercent": 2.1,
+          "diagnostic": null
+        },
+        "spectrogram": {
+          "frame": 1113032,
+          "xruns": 0,
+          "faults": 0,
+          "loadPercent": 2.2,
+          "diagnostic": null
+        },
+        "vectorscope": {
+          "frame": 847560,
+          "xruns": 0,
+          "faults": 0,
+          "loadPercent": 2.4,
+          "diagnostic": null
+        },
+        "loudness": {
+          "frame": 1162184,
+          "xruns": 0,
+          "faults": 0,
+          "loadPercent": 2.4,
+          "diagnostic": null
+        }
+      }
+    },
+    "excludedDebugMaster": {
+      "scope": "Debug build only, all five displayed an Underrun alert and were excluded from the demo.",
+      "columns": ["device", "xruns", "faults", "loadPercent"],
+      "readings": [
+        ["master-spectrum", 1, 0, 46.4],
+        ["master-spectrogram", 2, 0, 47.4],
+        ["master-oscilloscope", 1, 0, 47.6],
+        ["master-vectorscope", 1, 0, 47.1],
+        ["master-loudness", 2, 0, 47]
+      ]
+    }
+  },
+  "soak": {
+    "benchmark": "render/realtime soak",
+    "plugin": null,
+    "pluginFaults": null,
+    "date": "2026-12-18",
+    "sink": "simulated",
+    "device": null,
+    "config": {
+      "sampleRate": 48000,
+      "blockSize": 128,
+      "renderAheadBlocks": 4,
+      "latencyMode": "buffered",
+      "tracks": 8,
+      "automationLanes": 8,
+      "seed": 7,
+      "seconds": 600,
+      "metronome": false,
+      "metronomeToggles": 0,
+      "loopEndFrame": 768000,
+      "workerJitter": null
+    },
+    "latency": {
+      "frames": 674,
+      "seconds": 0.014041666666666666,
+      "breakdown": {
+        "ring": 512,
+        "resampler": 0,
+        "deviceBuffer": 128,
+        "safetyOffset": 10,
+        "deviceLatency": 24
+      }
+    },
+    "results": {
+      "blocks": 225173,
+      "xruns": 0,
+      "deadlineMisses": 0,
+      "nanBlocks": 0,
+      "queueDrops": 0,
+      "performanceWarnings": 0,
+      "engineLoadEma": 0.02398984156695092,
+      "engineLoadMax": 0.025423015944874817,
+      "ringOccupancyMaxFrames": 512,
+      "blockTimeNs": {
+        "p50": 65536,
+        "p95": 131072,
+        "p99": 131072,
+        "max": 524288,
+        "deadline": 2666666
+      },
+      "events": []
+    },
+    "callbackP95Ms": null,
+    "callbackP99Ms": null,
+    "scope": "8-track engine fixture. No physical device. The histogram measures render worker blocks on a simulated sink, excluding hardware callback latency. Worker time values are log2 histogram bucket upper limits."
+  },
+  "devicePanels": {
+    "fixture": "First page of each built-in gallery project on a simulated 1440 x 920 pt desktop. Default width in dark mode. Resized to 440 x 540 pt in light mode. Remaining vertical scroll ranges in pt from GPUI ScrollHandle, measured before capture. Values refer to these projects only.",
+    "intermediatePanelsWithActiveScrollbar": [
+      "auto-pan",
+      "bass-enhancer",
+      "convolver",
+      "de-esser",
+      "dynamic-eq",
+      "exciter",
+      "flanger",
+      "isolator",
+      "limiter",
+      "maximizer",
+      "multiband-transient",
+      "noise",
+      "resonator",
+      "sampler",
+      "spectral-balancer"
+    ],
+    "intermediateMethod": "Visual comparison of active scroll thumb tint on the earlier dark captures. Not a test against the old baseline commit.",
+    "columns": ["device", "desktopMaxPt", "compactMaxPt"],
+    "measurements": [
+      ["additive", 0, 0],
+      ["auto-pan", 0, 0],
+      ["balance", 0, 0],
+      ["bass-contour", 0, 0],
+      ["bass-enhancer", 0, 0],
+      ["bitcrush", 0, 0],
+      ["bus-compressor", 0, 0],
+      ["chorus", 0, 0],
+      ["clipper", 0, 0],
+      ["compactor", 0, 0],
+      ["compressor", 0, 0],
+      ["convolver", 0, 0],
+      ["de-esser", 0, 0],
+      ["delay", 0, 0],
+      ["distortion", 0, 0],
+      ["drumkit", 0, 0],
+      ["dynamic-eq", 0, 0],
+      ["eq", 0, 0],
+      ["exciter", 0, 0],
+      ["filter", 0, 0],
+      ["flanger", 0, 0],
+      ["frequency-shifter", 0, 0],
+      ["gate", 0, 0],
+      ["isolator", 0, 0],
+      ["limiter", 0, 0],
+      ["loudness", 0, 0],
+      ["maximizer", 0, 0],
+      ["multiband", 0, 0],
+      ["multiband-dynamics", 0, 0],
+      ["multiband-transient", 0, 0],
+      ["multisampler", 0, 0],
+      ["noise", 0, 0],
+      ["nonlinear-filter", 0, 0],
+      ["oscilloscope", 0, 0],
+      ["phaser", 0, 0],
+      ["pitch-shifter", 0, 0],
+      ["resonator", 0, 0],
+      ["reverb", 0, 0],
+      ["sampler", 0, 0],
+      ["saturator", 0, 0],
+      ["slicer", 0, 0],
+      ["spectral-balancer", 0, 0],
+      ["spectrogram", 0, 0],
+      ["spectrum", 0, 0],
+      ["spreader", 0, 0],
+      ["stereo-imager", 0, 0],
+      ["tape", 0, 0],
+      ["transient-shaper", 0, 0],
+      ["utility", 0, 0],
+      ["vectorscope", 0, 0],
+      ["warmth", 0, 0],
+      ["wavetable", 0, 0]
+    ],
+    "textFit": {
+      "scope": "Control labels, readouts and menu options measured with the application font. Counts are per page and include repeated controls across pages and sizes. No overflow reported. Default page scroll and every checked group's vertical scroll range was zero.",
+      "checks": [
+        {
+          "size": "1440x920 dark, standard panel",
+          "deviceCount": 52,
+          "devicesWithSectionSwitching": 0,
+          "groupsChecked": 0,
+          "pagesChecked": 52,
+          "controlChecks": 428,
+          "choiceChecks": 49
+        },
+        {
+          "size": "1440x920 light, 440x540 panel",
+          "deviceCount": 52,
+          "devicesWithSectionSwitching": 44,
+          "groupsChecked": 118,
+          "pagesChecked": 126,
+          "controlChecks": 428,
+          "choiceChecks": 49
+        },
+        {
+          "size": "1060x720 dark, standard panel",
+          "deviceCount": 52,
+          "devicesWithSectionSwitching": 6,
+          "groupsChecked": 24,
+          "pagesChecked": 70,
+          "controlChecks": 428,
+          "choiceChecks": 49
+        }
+      ]
+    },
+    "compactNavigation": {
+      "fixture": "440 x 540 pt light panels before section navigation, after the first iteration for 8 devices and in the final layout. Group switches checked by pointer down and up, unchanged revision and visible controls, with a return to the first group. Zero groups means a single page.",
+      "columns": ["device", "beforePt", "intermediatePt", "groupsChecked", "firstGroupPt", "largestGroupPt"],
+      "measurements": [
+        ["additive", 628, 77, 3, 0, 0],
+        ["auto-pan", 156, 156, 2, 0, 0],
+        ["balance", 355, 355, 3, 0, 0],
+        ["bass-contour", 139, 139, 2, 0, 0],
+        ["bass-enhancer", 139, 139, 2, 0, 0],
+        ["bitcrush", 156, 156, 2, 0, 0],
+        ["bus-compressor", 291, 291, 3, 0, 0],
+        ["chorus", 308, 308, 3, 0, 0],
+        ["clipper", 4, 4, 0, 0, 0],
+        ["compactor", 139, 139, 2, 0, 0],
+        ["compressor", 379, 379, 3, 0, 0],
+        ["convolver", 190, 190, 2, 0, 0],
+        ["de-esser", 202.5, 202.5, 2, 0, 0],
+        ["delay", 288, 288, 3, 0, 0],
+        ["distortion", 156, 156, 2, 0, 0],
+        ["drumkit", 478, 183, 4, 0, 0],
+        ["dynamic-eq", 1041.5, 0, 5, 0, 0],
+        ["eq", 462.5, 0, 4, 0, 0],
+        ["exciter", 291, 291, 3, 0, 0],
+        ["filter", 72, 72, 0, 0, 0],
+        ["flanger", 112, 112, 2, 0, 0],
+        ["frequency-shifter", 0, 0, 0, 0, 0],
+        ["gate", 335, 335, 3, 0, 0],
+        ["isolator", 440, 0, 4, 0, 0],
+        ["limiter", 335, 335, 3, 0, 0],
+        ["loudness", 33, 33, 0, 0, 0],
+        ["maximizer", 139, 139, 2, 0, 0],
+        ["multiband", 419, 419, 4, 0, 0],
+        ["multiband-dynamics", 267, 267, 3, 0, 0],
+        ["multiband-transient", 595, 0, 5, 0, 0],
+        ["multisampler", 366, 366, 3, 0, 0],
+        ["noise", 740, 145, 3, 0, 0],
+        ["nonlinear-filter", 180, 180, 2, 0, 0],
+        ["oscilloscope", 276, 276, 2, 0, 0],
+        ["phaser", 156, 156, 2, 0, 0],
+        ["pitch-shifter", 156, 156, 2, 0, 0],
+        ["resonator", 112, 112, 2, 0, 0],
+        ["reverb", 137.5, 137.5, 2, 0, 0],
+        ["sampler", 372, 372, 3, 0, 0],
+        ["saturator", 94, 94, 2, 0, 0],
+        ["slicer", 21, 21, 0, 0, 0],
+        ["spectral-balancer", 224, 224, 2, 0, 0],
+        ["spectrogram", 258, 258, 2, 0, 0],
+        ["spectrum", 286, 286, 2, 0, 0],
+        ["spreader", 4, 4, 0, 0, 0],
+        ["stereo-imager", 291, 291, 3, 0, 0],
+        ["tape", 295, 295, 3, 0, 0],
+        ["transient-shaper", 115, 115, 2, 0, 0],
+        ["utility", 48, 48, 0, 0, 0],
+        ["vectorscope", 60, 60, 0, 0, 0],
+        ["warmth", 159, 159, 2, 0, 0],
+        ["wavetable", 1317, 45, 3, 0, 0]
+      ]
+    },
+    "laptop": {
+      "fixture": "1060 x 720 pt dark simulated workspace. The same 52 devices in the first release before compact sizing and in the final layout. Zero groups means a single page.",
+      "columns": ["device", "beforePt", "groupsChecked", "firstGroupPt", "largestGroupPt"],
+      "measurements": [
+        ["additive", 360, 3, 0, 0],
+        ["auto-pan", 41, 0, 0, 0],
+        ["balance", 149, 0, 0, 0],
+        ["bass-contour", 0, 0, 0, 0],
+        ["bass-enhancer", 0, 0, 0, 0],
+        ["bitcrush", 41, 0, 0, 0],
+        ["bus-compressor", 129, 0, 0, 0],
+        ["chorus", 193, 0, 0, 0],
+        ["clipper", 0, 0, 0, 0],
+        ["compactor", 0, 0, 0, 0],
+        ["compressor", 217, 0, 0, 0],
+        ["convolver", 75, 0, 0, 0],
+        ["de-esser", 65, 0, 0, 0],
+        ["delay", 173, 0, 0, 0],
+        ["distortion", 41, 0, 0, 0],
+        ["drumkit", 288, 4, 0, 0],
+        ["dynamic-eq", 493, 5, 0, 0],
+        ["eq", 173, 0, 0, 0],
+        ["exciter", 129, 0, 0, 0],
+        ["filter", 15, 0, 0, 0],
+        ["flanger", 0, 0, 0, 0],
+        ["frequency-shifter", 0, 0, 0, 0],
+        ["gate", 173, 0, 0, 0],
+        ["isolator", 173, 4, 0, 0],
+        ["limiter", 173, 0, 0, 0],
+        ["loudness", 0, 0, 0, 0],
+        ["maximizer", 0, 0, 0, 0],
+        ["multiband", 127.5, 0, 0, 0],
+        ["multiband-dynamics", 127.5, 0, 0, 0],
+        ["multiband-transient", 281, 5, 0, 0],
+        ["multisampler", 166, 0, 0, 0],
+        ["noise", 428, 3, 0, 0],
+        ["nonlinear-filter", 65, 0, 0, 0],
+        ["oscilloscope", 23, 0, 0, 0],
+        ["phaser", 41, 0, 0, 0],
+        ["pitch-shifter", 41, 0, 0, 0],
+        ["resonator", 0, 0, 0, 0],
+        ["reverb", 0, 0, 0, 0],
+        ["sampler", 210, 0, 0, 0],
+        ["saturator", 41, 0, 0, 0],
+        ["slicer", 0, 0, 0, 0],
+        ["spectral-balancer", 109, 0, 0, 0],
+        ["spectrogram", 23, 0, 0, 0],
+        ["spectrum", 77, 0, 0, 0],
+        ["spreader", 0, 0, 0, 0],
+        ["stereo-imager", 129, 0, 0, 0],
+        ["tape", 394, 0, 0, 0],
+        ["transient-shaper", 0, 0, 0, 0],
+        ["utility", 0, 0, 0, 0],
+        ["vectorscope", 3, 0, 0, 0],
+        ["warmth", 0, 0, 0, 0],
+        ["wavetable", 0, 0, 0, 0]
+      ]
+    },
+    "examples": {
+      "scope": "Per-device editable OXI examples. Each was typechecked with the workspace SDK and rendered offline using the standalone application CLI. Copies opened in the bundled document service with isolated HOME and PATH. Setting instrument level to 0.69 or bypassing the one insert, then undo, redo, save and reopen retained the changed value and sample hashes. Identity checked across capture themes, the laptop, gallery and showcase. No hardware output or listening test.",
+      "columns": ["device", "bytes", "archiveSha256", "durationSeconds", "peakDbfs", "configurationKind", "sampleFiles"],
+      "measurements": [
+        [
+          "additive",
+          965,
+          "3f6d285c4aac68b1744886dff4a0585079ce64762f5f324089cdd5c9f8a14088",
+          16,
+          -8.21,
+          "instrument",
+          0
+        ],
+        ["auto-pan", 1002, "09c1a5878d7bf068cb29182dfff96fbf4501be6d0b29e8325a421c22f4ac3726", 16, -8.72, "effect", 0],
+        ["balance", 1050, "e2cd0f07968b9106ce43c8a29ae4014551751e77b719e363bb901ad9959f1e20", 16, -3.07, "effect", 0],
+        [
+          "bass-contour",
+          1002,
+          "3a14ddc98321a23b7365d9365d2aa85ad0a1535abd11974448986b979bfba2b6",
+          16,
+          -4.04,
+          "effect",
+          0
+        ],
+        [
+          "bass-enhancer",
+          1000,
+          "90007c0f043a9e1497f7cffaeb1f45db578b9b47ec62f494447c19950e9f9be7",
+          16,
+          -3.97,
+          "effect",
+          0
+        ],
+        ["bitcrush", 996, "eb66407b374c0422ff6c9a1474a8e14bff66eb366220730f5d797e4336938441", 16, -7.46, "effect", 0],
+        [
+          "bus-compressor",
+          1003,
+          "992f35151c3d1016988acec2c8053da1e99c4d3911f73a9daf27a1069b3b10c5",
+          16,
+          -8.81,
+          "effect",
+          0
+        ],
+        ["chorus", 993, "892210984d109e6300b2e7bd7f31f7713e3fca53f4e01db2b6b4fa164e512233", 16, -9.19, "effect", 0],
+        ["clipper", 995, "31c1c211c969127cf2bf134056f00b841faa5476379c22f0af9970fc1e3c7096", 16, -8.62, "effect", 0],
+        ["compactor", 999, "cae56be0315ae2ad77b67f725a322011e41632d338d9bcbae78cd3297dc17d69", 16, -7.53, "effect", 0],
+        [
+          "compressor",
+          996,
+          "ca86d0c3d8b7ea7ef1c0a92652385a851642fdd00ad7fdda1dfacf61f29ce0e9",
+          16,
+          -10.53,
+          "effect",
+          0
+        ],
+        [
+          "convolver",
+          43722,
+          "15b920cf4e3ff3c0d8c8544242b903f47b3b282de9fa20c37508d7970ed1a20a",
+          16,
+          -6.8,
+          "effect",
+          1
+        ],
+        ["de-esser", 998, "df30c97ae67fb8756faae13946cfe2e96498f2c861498fcdabc3cce58c3a0737", 16, -7.53, "effect", 0],
+        ["delay", 993, "ea37ad0e88527511dc4872fe84078c2c11fc3f2013ad55684365246ef9acd0ff", 16, -5.57, "effect", 0],
+        [
+          "distortion",
+          996,
+          "15c51d6628a8aa694cd4cdf19ed4430c6edcaaedeeed3649daebb926ea3a7fe9",
+          16,
+          -11.86,
+          "effect",
+          0
+        ],
+        [
+          "drumkit",
+          267747,
+          "6c69a861112abb5356b0b21c95e96828915982a8e8f15e43a74f2d3f18948750",
+          16,
+          -5.27,
+          "instrument",
+          7
+        ],
+        [
+          "dynamic-eq",
+          1057,
+          "5720372484d32f54f4f511c7ff32df0d23cff7aea3e2aab1963b08f222a42a67",
+          16,
+          -5.76,
+          "effect",
+          0
+        ],
+        ["eq", 1026, "b45ad205bbe398c95638244116fe643f2f8cf1da0f7a1383a62be9564715d3fa", 16, -5.92, "effect", 0],
+        ["exciter", 997, "2bddf6864076ee67b517b149957ee547e635e4af1c96f30b943836aa30730630", 16, -1.98, "effect", 0],
+        ["filter", 1013, "1dd28ffa1937e0d532a2b6ad6d02c3f32e2558c1f57eb36c8a0f7cf8591b5041", 16, -8.27, "effect", 0],
+        ["flanger", 996, "1e2460e41ecee3a3a1cbdbbafb2c6d9f89fcc9d9629cfcbc7688aa65b86e94d2", 16, -7.41, "effect", 0],
+        [
+          "frequency-shifter",
+          1007,
+          "648cdcc37422e18743124d026dff4d9a283224b5939a4e2dcc5ee4d2c8a8848a",
+          16,
+          -2.17,
+          "effect",
+          0
+        ],
+        ["gate", 992, "da344dcd3179c4873bc6dc134189a3b4032e0d335e898458e7966452f17cbd98", 16, -7.53, "effect", 0],
+        ["isolator", 1048, "eef24e034ef33a7ffdbe88426dac670bb9f649ae4ec4d50b7a040d42ed92a109", 16, -2.4, "effect", 0],
+        ["limiter", 997, "16008131b126abc795251e832b0b307f3f45c2db107a942d5f3da8fb8e66ba7e", 16, -7.53, "effect", 0],
+        ["loudness", 1012, "8961e54d765a72a5ba92efdca4bc88e56d499659dfaee883ed242d2a59dd19bc", 48, -7.53, "effect", 0],
+        ["maximizer", 998, "cdcb1ab3272f69098390b985ad16d17f54963e37184ae0c7ec3f0808944f1f66", 16, -6.98, "effect", 0],
+        [
+          "multiband",
+          1000,
+          "97c53608b57afe847b65f169ccded334adc46716dde241e7c9a7b900d06d4edb",
+          16,
+          -8.29,
+          "effect",
+          0
+        ],
+        [
+          "multiband-dynamics",
+          1006,
+          "fdf7cf8cb1af8f40362849ba0d4e48429539ba9e2ef9adde0c3eea271e2fe30e",
+          16,
+          -7.4,
+          "effect",
+          0
+        ],
+        [
+          "multiband-transient",
+          1010,
+          "0468071bb096f956144d4cc13df37f0e355866081b3d6b09ff601b8b8666978a",
+          16,
+          -4.51,
+          "effect",
+          0
+        ],
+        [
+          "multisampler",
+          250260,
+          "3a42f44144483bb6404ef04aea7fced280ae07a7adf529c498a927cd5fd53ada",
+          16,
+          -7.43,
+          "instrument",
+          3
+        ],
+        ["noise", 916, "5103dd615865b6695b9bd890ab3b983a65ca76b7546fa145ad947cb7349ebe7a", 8, -21.58, "instrument", 0],
+        [
+          "nonlinear-filter",
+          1004,
+          "db4f03afc3868469dd25171e672f416919ff70e1c3b96d830e08c469f2372a7c",
+          16,
+          -5.97,
+          "effect",
+          0
+        ],
+        [
+          "oscilloscope",
+          1012,
+          "a9ce0fbdbe263a3501321121a4aa079a490c234e22d9f3f75f54b84244787a16",
+          48,
+          -7.53,
+          "effect",
+          0
+        ],
+        ["phaser", 994, "d5ea2fcafef7551cd741ad1df20997ff17a7984e601a789039e10cc2a05fd247", 16, -8.22, "effect", 0],
+        [
+          "pitch-shifter",
+          1005,
+          "1a3a50ce4ce59928143cc662c45dadf64bc3265f98cbd6ee73f8a333a46b37d8",
+          16,
+          -7.61,
+          "effect",
+          0
+        ],
+        ["resonator", 999, "d7760bc6dd84fc2211ed91ec0a8fc6eab0776ddf966abc2fcd5e67946535bf2d", 16, -2.5, "effect", 0],
+        ["reverb", 994, "ba549b69158984bf4791e1bcdfaf9f8f0cae1a31bba9e3316d7643eae3e8c282", 16, -4.84, "effect", 0],
+        [
+          "sampler",
+          84206,
+          "46233f55c54f80066881f127960bf6186b854343f33f0bfb1e7df68672e24ec5",
+          16,
+          -9.35,
+          "instrument",
+          1
+        ],
+        ["saturator", 998, "da3a09c22b91fe62f253196563e4e85487abd5a49e8e21bab39ab0823ee7243b", 16, -5.2, "effect", 0],
+        [
+          "slicer",
+          84353,
+          "1705b809aa2ba8ac21e66a97a690cbc2ddf2dfc9ab48c5f25b9ffbd84799e869",
+          16,
+          -6.26,
+          "instrument",
+          1
+        ],
+        [
+          "spectral-balancer",
+          1050,
+          "21ad956b255ba0c20f6342f1eb3572ded4cf8dae303d18ec28ca7406ec56c60f",
+          16,
+          -7.53,
+          "effect",
+          0
+        ],
+        [
+          "spectrogram",
+          999,
+          "493c55d94d8ef7b520be22ec1d6ab00d0d642142748fd05e0112a960b33d2a13",
+          48,
+          -7.53,
+          "effect",
+          0
+        ],
+        ["spectrum", 995, "cf193896ae24a8c340fd273df402573bf93ae8e6b1929ac4be2a178925e7a02c", 48, -7.53, "effect", 0],
+        ["spreader", 1034, "fd4af3776e781ce77bd6c47e1d458f12c670518a2aad3d00ee0b1d31606b165e", 16, -4.05, "effect", 0],
+        [
+          "stereo-imager",
+          1007,
+          "fec1635845f7d872f3d5e876efaf3c3c7c1905211739d0ae9de0636d40c4e20a",
+          16,
+          -3.86,
+          "effect",
+          0
+        ],
+        ["tape", 996, "7ce033dbe7cf3df61a0196b8d6002f7bfd55380e1644e2b298d1d3cb676f439e", 16, -5.76, "effect", 0],
+        [
+          "transient-shaper",
+          1038,
+          "8db526baaaaf1689ee94333b96c13d3c674dda84fd903ecba4f5b9fcd6cbbd21",
+          16,
+          -7.54,
+          "effect",
+          0
+        ],
+        ["utility", 1020, "edc04358a420fab0021c45de0a1da869a929f697e50acfb7ef71a4e261acc231", 16, -9.84, "effect", 0],
+        [
+          "vectorscope",
+          1012,
+          "ae9b273d01af21cadee41c1fa914eb95edd1e42795f4f97d84935a5b4c129bf0",
+          48,
+          -7.53,
+          "effect",
+          0
+        ],
+        ["warmth", 999, "88e1d28a177c72e79ca6c8a234cf08084b804b77f7d0192a81e41e79d22dccd3", 16, -4.09, "effect", 0],
+        [
+          "wavetable",
+          1041,
+          "532eb841f165817580a057b609fc60138772b47cd6238ec6144c9beb9198008f",
+          16,
+          -8.11,
+          "instrument",
+          0
+        ]
+      ]
+    },
+    "delivery": {
+      "browsers": ["Chromium", "WebKit"],
+      "scope": "After unzipping in a new directory with the browser offline. Local downloads compared by filename, OXI header and byte equality. Both browser runs inspected all projects at 390 or 1440 px.",
+      "downloadsPerBrowser": {
+        "galleryOxi": 52,
+        "showcaseOxi": 54,
+        "showcaseOther": ["MIDI", "zh-Hans.srt", "en.srt", "cover", "4 WebVTT tracks"]
+      },
+      "showcaseChecksums": 220
+    }
+  },
+  "reel": {
+    "file": "Glass Harbor.mp4",
+    "bytes": 8967545,
+    "sha256": "85cb684727d3959de19560543bdab5d8148b1b2590b474353d355d143a4be243",
+    "duration": 40,
+    "video": "1920x1080 H.264 30 fps 1200 frames",
+    "audio": "48 kHz stereo AAC",
+    "music": "Glass Harbor, 0-based sample range [640000,2560000), 45 ms in and 90 ms out fades",
+    "decodedMonoOffsetSamples": 0,
+    "decodedMonoCorrelation": 0.999655,
+    "chapters": [
+      "Glass Harbor",
+      "Studio",
+      "Wavetable",
+      "Tape",
+      "Reverb",
+      "Delay",
+      "Piano roll & mixer",
+      "Equalizer",
+      "Glass Harbor.oxi"
+    ],
+    "captions": ["zh-Hans", "en"],
+    "captionDefault": false,
+    "note": "Seven live window recordings edited against the offline master, with a dedicated title and end card. Simulated audio only. Clock differences compare the transport text in each chosen source frame with the exact source sample time. The contiguous compressed transport region was compared with every pre-encode frame using absolute green-channel differences.",
+    "statistics": ["median", "p95", "max"],
+    "nativeFrames": 933,
+    "clockErrorMs": [11.667, 25, 48],
+    "transportPixelError": [1.883, 1.945, 2.009],
+    "shots": [
+      {
+        "source": "studio",
+        "frames": 133,
+        "uniqueClocks": 99,
+        "clockErrorMs": [11.667, 24.667, 25.333],
+        "playback": {
+          "frame": 1121064,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 6.1,
+          "diagnostic": "none"
+        }
+      },
+      {
+        "source": "wavetable",
+        "frames": 133,
+        "uniqueClocks": 93,
+        "clockErrorMs": [13, 25.667, 39],
+        "playback": {
+          "frame": 1337469,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 5.8,
+          "diagnostic": "none"
+        }
+      },
+      {
+        "source": "tape",
+        "frames": 134,
+        "uniqueClocks": 98,
+        "clockErrorMs": [11.667, 26.333, 47.667],
+        "playback": {
+          "frame": 1549651,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 6,
+          "diagnostic": "none"
+        }
+      },
+      {
+        "source": "reverb",
+        "frames": 133,
+        "uniqueClocks": 97,
+        "clockErrorMs": [12, 24.667, 33.333],
+        "playback": {
+          "frame": 1764648,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 5.9,
+          "diagnostic": "none"
+        }
+      },
+      {
+        "source": "delay",
+        "frames": 133,
+        "uniqueClocks": 96,
+        "clockErrorMs": [12.667, 24.667, 42],
+        "playback": {
+          "frame": 1975805,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 5.6,
+          "diagnostic": "none"
+        }
+      },
+      {
+        "source": "studio-light",
+        "frames": 134,
+        "uniqueClocks": 100,
+        "clockErrorMs": [11.667, 25, 48],
+        "playback": {
+          "frame": 2190931,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 6.3,
+          "diagnostic": "none"
+        }
+      },
+      {
+        "source": "eq",
+        "frames": 133,
+        "uniqueClocks": 107,
+        "clockErrorMs": [11.333, 24.667, 45.667],
+        "playback": {
+          "frame": 2401832,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 5.8,
+          "diagnostic": "none"
+        }
+      }
+    ],
+    "excludedTrial": {
+      "build": "debug",
+      "scenario": "Fast repaint during screen capture. Debug run discarded. Retained in report to document underruns.",
+      "playback": {
+        "frame": 1128488,
+        "xruns": 2,
+        "faults": 0,
+        "engineLoadPercent": 43.2,
+        "diagnostic": "Underrun"
+      }
+    },
+    "captureScope": "Local standalone release on simulated output, per-window recording with no microphone, no system sound and no cursor. Music was rendered offline. The seven takes use the delivered application. EQ follows the return of the Felt keys track after four bars of rest.",
+    "tapeMotion": {
+      "sampleFrames": 181,
+      "transportSeconds": [25.921, 31.98],
+      "expectedRadPerSecond": -7.05882,
+      "wow": {
+        "estimatedRadPerSecond": -7.05884,
+        "phaseResidualP95Rad": 0.00969,
+        "fixedRingMeanLumaDeltaP95": 0.32917
+      },
+      "flutter": {
+        "estimatedRadPerSecond": -7.05887,
+        "phaseResidualP95Rad": 0.00807,
+        "fixedRingMeanLumaDeltaP95": 0.51424
+      },
+      "scope": "Two hubs, 30 ips at nominal 4.25 inch radius. On-screen radians increase clockwise. Estimate based on unwrapped third angular harmonic of spoke brightness in the original recording relative to its visible transport clock. Outer scale drift reported in 8-bit luma."
+    }
+  },
+  "loopSoak": {
+    "benchmark": "render/realtime soak",
+    "plugin": null,
+    "pluginFaults": null,
+    "date": "2026-12-18",
+    "machine": {
+      "cpu": "Apple M5 Max",
+      "os": "macOS 27.3",
+      "arch": "aarch64",
+      "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)"
+    },
+    "sink": "simulated",
+    "device": null,
+    "config": {
+      "sampleRate": 48000,
+      "blockSize": 128,
+      "renderAheadBlocks": 4,
+      "latencyMode": "buffered",
+      "tracks": 8,
+      "automationLanes": 8,
+      "seed": 7,
+      "seconds": 3600,
+      "metronome": true,
+      "metronomeToggles": 14120,
+      "loopEndFrame": 768000,
+      "workerJitter": null
+    },
+    "latency": {
+      "frames": 674,
+      "seconds": 0.014041666666666666,
+      "breakdown": {
+        "ring": 512,
+        "resampler": 0,
+        "deviceBuffer": 128,
+        "safetyOffset": 10,
+        "deviceLatency": 24
+      }
+    },
+    "results": {
+      "blocks": 1348073,
+      "xruns": 0,
+      "deadlineMisses": 2,
+      "nanBlocks": 0,
+      "queueDrops": 0,
+      "performanceWarnings": 0,
+      "engineLoadEma": 0.03135895439130693,
+      "engineLoadMax": 0.06045974727335401,
+      "ringOccupancyMaxFrames": 512,
+      "blockTimeNs": {
+        "p50": 131072,
+        "p95": 262144,
+        "p99": 262144,
+        "max": 8388608,
+        "deadline": 2666666
+      },
+      "events": []
+    },
+    "scope": "Separate engine-only run. Repeated 16-second loops while alternating the metronome state every 250 ms. Measured concurrently with other application tests on a busy host. No audio hardware was opened. Worker timings including p95, p99 and max are log2 histogram bucket upper limits. Two rendering blocks took longer than one block period without starving the simulated output. No per-block trace attribution.",
+    "callbackP95Ms": null,
+    "callbackP99Ms": null
+  },
+  "portrait": {
+    "file": "Glass Harbor - Meters.mp4",
+    "bytes": 6844257,
+    "sha256": "ac4739779ff0511a41351e3ee8ece5068f3a2d0a97c68218094a035f2c97a925",
+    "chapters": ["Spectrum", "Oscilloscope", "Vectorscope", "Loudness", "Glass Harbor - Meters.oxi"],
+    "captions": ["zh-Hans", "en"],
+    "captionDefault": false,
+    "duration": 20,
+    "video": "1080x1920 H.264 30 fps 600 frames",
+    "audio": "48 kHz stereo AAC",
+    "music": "Glass Harbor, 0-based sample range [853333,1813333), 25 ms in, 90 ms out fades",
+    "decodedMonoOffsetSamples": 0,
+    "decodedMonoCorrelation": 0.99952,
+    "note": "Five separate simulated Master recordings cropped to their real traces and readouts, with larger axis labels for mobile. Separate takes were edited in pairs above the same music. Bars 9-16 fill 534 frames, the final bar accompanies the end title. Synchronization compares the selected original transport clocks with the offline score and with each other. Mean absolute green-channel differences use a 120x56 grid within each selected viewport before and after compression.",
+    "statistics": ["median", "p95", "max"],
+    "nativeFrames": 534,
+    "nativeCharts": 1068,
+    "clockErrorMs": [11.111, 24.444, 45.222],
+    "betweenChartsMs": [8, 42, 56],
+    "chartPixelError": [1.995, 2.375, 2.394],
+    "shots": [
+      {
+        "source": "spectrum",
+        "frames": 134,
+        "uniqueClocks": 101,
+        "clockErrorMs": [11.778, 24.889, 26.889],
+        "playback": {
+          "xruns": 0,
+          "faults": 0,
+          "diagnostic": "none",
+          "engineLoadPercent": 4.7
+        }
+      },
+      {
+        "source": "spectrogram",
+        "frames": 534,
+        "uniqueClocks": 412,
+        "clockErrorMs": [11.111, 24.111, 35.111],
+        "playback": {
+          "xruns": 0,
+          "faults": 0,
+          "diagnostic": "none",
+          "engineLoadPercent": 4.9
+        }
+      },
+      {
+        "source": "oscilloscope",
+        "frames": 133,
+        "uniqueClocks": 111,
+        "clockErrorMs": [10.111, 24.222, 26.778],
+        "playback": {
+          "xruns": 0,
+          "faults": 0,
+          "diagnostic": "none",
+          "engineLoadPercent": 4.7
+        }
+      },
+      {
+        "source": "vectorscope",
+        "frames": 133,
+        "uniqueClocks": 108,
+        "clockErrorMs": [11.444, 24.111, 26.556],
+        "playback": {
+          "xruns": 0,
+          "faults": 0,
+          "diagnostic": "none",
+          "engineLoadPercent": 4.6
+        }
+      },
+      {
+        "source": "loudness",
+        "frames": 134,
+        "uniqueClocks": 104,
+        "clockErrorMs": [11.444, 25.222, 45.222],
+        "playback": {
+          "xruns": 0,
+          "faults": 0,
+          "diagnostic": "none",
+          "engineLoadPercent": 4.9
+        }
+      }
+    ]
+  },
+  "workspace": {
+    "input": "GPUI keyboard dispatch and targeted NSEvents; not physical-device acceptance",
+    "sink": "simulated",
+    "device": null,
+    "passed": [
+      "samples-dark",
+      "samples-light-small",
+      "studio-dark",
+      "studio-light-small",
+      "about-dark",
+      "views-dark",
+      "views-light-small",
+      "controls-dark",
+      "controls-light-small",
+      "inserts-dark",
+      "inserts-light-small",
+      "routing-dark",
+      "routing-light-small",
+      "chain-dark",
+      "chain-light-small",
+      "library-dark",
+      "library-light-small",
+      "library-details-small",
+      "windows-dark",
+      "windows-light-small",
+      "piano-dark",
+      "code-dark",
+      "code-light-small",
+      "automation-light-small",
+      "effects-light-small",
+      "effects-dark",
+      "close-dark-small",
+      "close-light"
+    ],
+    "channelEdges": {
+      "scope": "Glass Harbor · 1440 × 921 pt captured windows at 2x. Coordinates in physical pixels from the top of the PNG. Locate the strongest repeated RGB edge in each band over the central 75 points of each of the six visible strips. Dark and light runs sampled independently.",
+      "columns": ["Master", "Felt keys", "Air choir", "Velvet bass", "Prism", "Sine kick"],
+      "studio": {
+        "colorBandTop": [1130, 1130, 1130, 1130, 1130, 1130],
+        "firstInsertTop": [1274, 1274, 1274, 1274, 1274, 1274],
+        "firstInsertBottom": [1316, 1316, 1316, 1316, 1316, 1316],
+        "meterTop": [1476, 1476, 1476, 1476, 1476, 1476]
+      },
+      "studio-light": {
+        "colorBandTop": [1130, 1130, 1130, 1130, 1130, 1130],
+        "firstInsertTop": [1274, 1274, 1274, 1274, 1274, 1274],
+        "firstInsertBottom": [1316, 1316, 1316, 1316, 1316, 1316],
+        "meterTop": [1476, 1476, 1476, 1476, 1476, 1476]
+      }
+    }
+  }
+}

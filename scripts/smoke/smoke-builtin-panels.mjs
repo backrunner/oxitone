@@ -1,77 +1,80 @@
 import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import { ProjectDocument } from "../../packages/cli/dist/source/index.js";
 
-const effects = [
-  "eq",
-  "filter",
-  "nonlinear-filter",
-  "compressor",
-  "gate",
-  "limiter",
-  "clipper",
-  "saturator",
-  "distortion",
-  "multiband",
-  "multiband-dynamics",
-  "compactor",
-  "delay",
-  "reverb",
-  "convolver",
-  "resonator",
-  "chorus",
-  "flanger",
-  "phaser",
-  "tape",
-  "frequency-shifter",
-  "pitch-shifter",
-  "bitcrush",
-  "spreader",
-  "utility",
-  "transient-shaper",
-  "maximizer",
-  "balance",
-  "de-esser",
-  "auto-pan",
-  "exciter",
-  "stereo-imager",
-  "dynamic-eq",
-  "multiband-transient",
-  "spectral-balancer",
-  "bus-compressor",
-  "warmth",
-  "bass-enhancer",
-  "bass-contour",
-  "isolator",
-];
-const instruments = ["wavetable", "additive", "noise", "sampler", "multisampler", "drumkit", "slicer"];
-const visualizers = ["spectrum", "oscilloscope", "vectorscope", "spectrogram", "loudness"];
+import { checkedSections, cleanPlayback, effects, instruments, visualizers } from "./panels/catalog.mjs";
+import { createExample } from "./panels/example.mjs";
+import { panelProject, prepareSample } from "./panels/project.mjs";
+
 const args = process.argv.slice(2);
+const live = args.includes("--live");
+const release = live || args.includes("--release");
+const viewer = resolve(release ? "target/release/Oxitone.app" : "target/debug/Oxitone Preview.app");
+// Keep a gallery tied to one build, even when the workspace SDK is being rebuilt.
+const app = join(viewer, "Contents");
+const cli = release ? join(app, "Resources/cli") : resolve("packages/cli");
+const sdk = release ? join(cli, "node_modules/@oxitone/core") : resolve("packages/core");
+const node = release ? join(app, "Helpers/node") : process.execPath;
+if (release) {
+  process.env.OXITONE_NATIVE_PATH = join(app, "Resources/oxitone-native.node");
+  process.env.OXITONE_VST3_HOST_PATH = join(app, "Helpers/oxitone-vst3-host");
+}
+const { ProjectDocument } = await import(pathToFileURL(join(cli, "dist/source/index.js")).href);
+const bank = args.includes("--bank");
 const editing = args.includes("--edit");
 const graphEditing = args.includes("--edit-graph");
 const synthEditing = args.includes("--edit-synth");
 const theme = args.includes("--light") ? "light" : "dark";
 const narrow = args.includes("--narrow");
+const laptop = args.includes("--laptop");
 const only = args
   .find((a) => a.startsWith("--only="))
   ?.slice(7)
   .split(",");
 const page = args.find((a) => a.startsWith("--page="))?.slice(7);
-const cases = graphEditing
-  ? (only ?? ["eq", "filter", "wavetable", "compressor"])
-  : synthEditing
-    ? ["wavetable"]
-    : editing
-      ? ["filter"]
-      : (only ?? [...effects, ...instruments, ...visualizers]);
+const graphParameters = {
+  oscilloscope: ["triggerLevel"],
+  loudness: ["targetLufs"],
+  sampler: ["start", "rootKey", "amp.decay", "amp.sustain"],
+  drumkit: ["kick.level", "tone"],
+  eq: ["band2.freqHz", "band2.gainDb", "band2.q"],
+  "dynamic-eq": ["band2.freqHz", "band2.gainDb", "band2.q"],
+  noise: ["filter.cutoff", "filter.resonance"],
+  filter: ["cutoffHz", "resonance"],
+  wavetable: ["amp.decay", "amp.sustain", "amp.release"],
+  compressor: ["thresholdDb", "makeupDb", "kneeDb", "attackMs", "releaseMs"],
+  delay: ["stereoOffset", "feedback"],
+  tape: ["wow", "flutter", "speed"],
+  reverb: ["decaySeconds", "damping"],
+};
+const cases = bank
+  ? (only ?? ["drumkit", "multisampler"])
+  : graphEditing
+    ? (only ?? Object.keys(graphParameters))
+    : synthEditing
+      ? ["wavetable"]
+      : editing
+        ? ["filter"]
+        : (only ?? (live ? visualizers : [...effects, ...instruments, ...visualizers]));
+if (
+  bank &&
+  (page ||
+    editing ||
+    graphEditing ||
+    synthEditing ||
+    live ||
+    cases.some((id) => !["drumkit", "multisampler"].includes(id)))
+)
+  throw new Error("--bank runs the drumkit and multisampler fixtures on their main page.");
+if (live && (editing || graphEditing || synthEditing || cases.some((name) => !visualizers.includes(name))))
+  throw new Error("--live is for the five audio analyzers.");
 for (const name of cases)
   if (![...effects, ...instruments, ...visualizers].includes(name)) throw new Error("Unknown builtin " + name);
-if (graphEditing && cases.some((name) => !["eq", "filter", "wavetable", "compressor"].includes(name)))
-  throw new Error("Graph editing capture supports eq, filter, wavetable and compressor");
+if (graphEditing && cases.some((name) => !Object.hasOwn(graphParameters, name)))
+  throw new Error("Graph editing capture supports " + Object.keys(graphParameters).join(", "));
 const validPages = {
   wavetable: ["sound", "shaping", "modulation", "curves", "matrix"],
   additive: ["spectrum", "modulation"],
@@ -85,88 +88,45 @@ const output = resolve(
   graphEditing
     ? "graph-" + theme
     : synthEditing
-      ? "synth-editing"
+      ? laptop
+        ? "synth-editing-laptop"
+        : "synth-editing"
       : editing
         ? "editing"
-        : theme + (narrow ? "-narrow" : "") + (page ? "-" + page : ""),
+        : (live ? "live-" : release ? "release-" : "") +
+          theme +
+          (narrow ? "-narrow" : "") +
+          (laptop ? "-laptop" : "") +
+          (bank ? "-bank" : "") +
+          (page ? "-" + page : ""),
 );
 await mkdir(output, { recursive: true });
 const root = await mkdtemp(join(tmpdir(), "oxitone-builtin-panels-"));
 try {
   await mkdir(join(root, "node_modules/@oxitone"), { recursive: true });
-  await symlink(resolve("packages/core"), join(root, "node_modules/@oxitone/core"), "dir");
-  // A deterministic offline fixture. Capture mode always uses the native simulated sink.
-  const frames = 48000;
-  const wav = Buffer.alloc(44 + frames * 2);
-  wav.write("RIFF", 0);
-  wav.writeUInt32LE(wav.length - 8, 4);
-  wav.write("WAVEfmt ", 8);
-  wav.writeUInt32LE(16, 16);
-  wav.writeUInt16LE(1, 20);
-  wav.writeUInt16LE(1, 22);
-  wav.writeUInt32LE(48000, 24);
-  wav.writeUInt32LE(96000, 28);
-  wav.writeUInt16LE(2, 32);
-  wav.writeUInt16LE(16, 34);
-  wav.write("data", 36);
-  wav.writeUInt32LE(frames * 2, 40);
-  for (let i = 0; i < frames; i++)
-    wav.writeInt16LE(Math.round(8000 * Math.sin((i / 48000) * Math.PI * 440) * Math.exp(-i / 16000)), 44 + i * 2);
-  await writeFile(join(root, "tone.wav"), wav);
-  const hash = createHash("sha256").update(wav).digest("hex");
+  await symlink(sdk, join(root, "node_modules/@oxitone/core"), "dir");
+  const hash = await prepareSample(root);
+  const gallery = release && !editing && !synthEditing && !graphEditing && !bank;
   for (const name of cases) {
     const instrument = instruments.includes(name);
-    const entry = join(root, name + ".ts");
+    const entry = gallery ? await createExample(name, root, cli) : join(root, name + ".ts");
     const outputFile = join(output, name + ".png");
     await rm(outputFile, { force: true });
-    const selected =
-      name === "sampler"
-        ? "sampler(sample, { rootKey: 60, amp: { attack: 0.005, decay: 0.25, sustain: 0.6, release: 0.4 } })"
-        : name === "multisampler"
-          ? "multisampler([{ sample, rootKey: 48, keyRange: [36, 59], velocityRange: [1, 64] }, { sample, rootKey: 60, keyRange: [36, 59], velocityRange: [65, 127] }, { sample, rootKey: 72, keyRange: [60, 84] }])"
-          : name === "drumkit"
-            ? "drumkit([{ sample, rootKey: 36, role: 'kick' }, { sample, rootKey: 42, role: 'hat', chokeGroup: 1 }, { sample, rootKey: 46, role: 'hat', chokeGroup: 1 }])"
-            : name === "slicer"
-              ? "slicer(sample, { slices: { grid: 8 }, triggerNote: 36 })"
-              : name === "additive"
-                ? "additive({ partials: 32, formant: { center: 1400, depth: 0.65 } })"
-                : name === "noise"
-                  ? "whiteNoise({ width: 0.9, filter: { type: 'bandpass', cutoff: 320, resonance: 0.35, lowCutHz: 120 }, sweep: { toHz: 11800, beats: 16, curve: 0.3, fade: 0.7 }, drift: { cutoff: 4, pan: 0.2 } })"
-                  : "wavetable()";
-    const parameters =
-      name === "eq"
-        ? { "band1.gainDb": 3, "band2.gainDb": -5, "band3.gainDb": 4, "band4.gainDb": 2 }
-        : name === "filter"
-          ? { cutoffHz: 1000 }
-          : {};
-    const source = [
-      "import { Project, chord, wavetable, additive, whiteNoise, sampler, multisampler, drumkit, slicer } from '@oxitone/core';",
-      "const project = new Project({ name: " + JSON.stringify(name) + " });",
-      "const sample = project.addSample({ assetUri: './tone.wav', sha256: '" +
-        hash +
-        "', format: 'wav', sampleRate: 48000, channels: 1, frames: 48000n });",
-      "const keys = project.addChannel({ name: 'Keys', instrument: " + selected + " });",
-      "const other = project.addChannel({ name: 'Second instance', instrument: wavetable() });",
-      "const fx = { pluginId: 'oxitone." +
-        (instrument ? "filter" : name) +
-        "', pluginVersion: '1.0.0', parameters: " +
-        JSON.stringify(parameters) +
-        " };",
-      "keys.addEffect(fx); other.addEffect(fx);",
-      "project.addTrack('Phrase').use(keys).add(chord(60, 'major')).at({ bar: 1 });",
-      "export default project;",
-    ].join("\n");
-    await writeFile(entry, source);
-    const result = await promisify(execFile)(
-      process.execPath,
-      ["packages/cli/dist/index.js", "daw", entry, "--viewer", resolve("target/debug/Oxitone Preview.app")],
-      {
-        env: {
-          ...process.env,
-          OXITONE_PREVIEW_CAPTURE: outputFile,
-          OXITONE_PREVIEW_APPEARANCE: theme,
-          OXITONE_PREVIEW_CAPTURE_SIZE: "1440x920",
-          OXITONE_PREVIEW_CAPTURE_BUILTIN: graphEditing
+    if (!gallery) await writeFile(entry, panelProject(name, hash, { bank, graphEditing }));
+    const original = gallery ? await readFile(entry) : null;
+    const result = await promisify(execFile)(node, [join(cli, "dist/index.js"), "daw", entry, "--viewer", viewer], {
+      env: {
+        ...process.env,
+        OXITONE_NO_UPDATE_CHECK: "1",
+        OXITONE_PREVIEW_SIMULATED: "1",
+        ...(live ? { OXITONE_PREVIEW_CAPTURE_LAYOUT: "performance" } : {}),
+        ...(bank ? { OXITONE_PREVIEW_CAPTURE_BANK: "1" } : {}),
+        OXITONE_PREVIEW_CAPTURE: outputFile,
+        OXITONE_PREVIEW_APPEARANCE: theme,
+        OXITONE_PREVIEW_CAPTURE_SIZE: laptop ? "1060x720" : "1440x920",
+        OXITONE_PREVIEW_CAPTURE_BUILTIN: live
+          ? "analyzer"
+          : graphEditing
             ? instrument
               ? "graph-instrument"
               : "graph-effect"
@@ -177,34 +137,66 @@ try {
                 : instrument
                   ? "instrument"
                   : "effect",
-          ...(graphEditing && instrument
-            ? { OXITONE_PREVIEW_CAPTURE_PAGE: "modulation" }
-            : page
-              ? { OXITONE_PREVIEW_CAPTURE_PAGE: page }
-              : {}),
-          ...(narrow ? { OXITONE_PREVIEW_CAPTURE_PLUGIN_SIZE: "440x540" } : {}),
-        },
-        timeout: 120000,
-        maxBuffer: 1024 * 1024,
+        ...(graphEditing && name === "wavetable"
+          ? { OXITONE_PREVIEW_CAPTURE_PAGE: "modulation" }
+          : page
+            ? { OXITONE_PREVIEW_CAPTURE_PAGE: page }
+            : {}),
+        ...(narrow ? { OXITONE_PREVIEW_CAPTURE_PLUGIN_SIZE: "440x540" } : {}),
       },
-    ).catch(async (error) => {
+      signal: AbortSignal.timeout(120_000),
+      maxBuffer: 1024 * 1024,
+    }).catch(async (error) => {
       await writeFile(outputFile + ".log", error.stderr ?? String(error));
       throw error;
     });
     await writeFile(outputFile + ".log", result.stderr);
     if (!result.stderr.includes("Preview capture saved")) throw new Error(result.stderr);
+    if (live && !cleanPlayback(result.stderr)) throw new Error(result.stderr);
+    if (["sampler", "slicer", "convolver"].includes(name) && !result.stderr.includes("Prepared sample strip verified"))
+      throw new Error(result.stderr);
+    if (
+      narrow &&
+      !graphEditing &&
+      !synthEditing &&
+      (!page || page === validPages[name]?.[0]) &&
+      !checkedSections(name, result.stderr)
+    )
+      throw new Error(result.stderr);
+    if (bank) {
+      if (!result.stderr.includes("Sample bank verified · 24 slots")) throw new Error(result.stderr);
+      const reopened = await ProjectDocument.open({ entry });
+      try {
+        const { channels, samples } = reopened.frame.snapshot;
+        const { resources } = channels[0].instrument;
+        const key = name === "drumkit" ? "pad_0" : "region_23";
+        if (
+          Object.keys(resources).length !== 24 ||
+          resources[key] !== samples[0].id ||
+          Object.values(resources).filter((id) => id === samples[0].id).length !== 1
+        )
+          throw new Error("A mapped sample assignment did not survive reopening in isolation");
+      } finally {
+        reopened.close();
+      }
+    }
     if (graphEditing) {
+      if (
+        narrow &&
+        ["eq", "dynamic-eq", "noise"].includes(name) &&
+        !result.stderr.includes("Compact graph selection verified")
+      )
+        throw new Error(result.stderr);
       if (!result.stderr.includes("Graph editing passed:")) throw new Error(result.stderr);
+      if (["eq", "dynamic-eq", "filter"].includes(name) && !result.stderr.includes("Output spectrum toggle verified"))
+        throw new Error(result.stderr);
+      if (name === "tape" && !result.stderr.includes("Tape speed menu verified")) throw new Error(result.stderr);
+      if (narrow && name === "tape" && !result.stderr.includes("Compact tape navigation verified"))
+        throw new Error(result.stderr);
       const reopened = await ProjectDocument.open({ entry });
       try {
         const [first, second] = reopened.frame.snapshot.channels;
-        const ids = instrument
-          ? ["amp.decay", "amp.sustain", "amp.release"]
-          : name === "filter"
-            ? ["cutoffHz", "resonance"]
-            : name === "compressor"
-              ? ["thresholdDb", "makeupDb", "kneeDb"]
-              : ["band2.freqHz", "band2.gainDb", "band2.q"];
+        const ids = graphParameters[name];
         const edited = instrument ? first.instrument : first.effectChain[0];
         const untouched = instrument ? second.instrument : second.effectChain[0];
         if (
@@ -218,7 +210,10 @@ try {
       }
     }
     if (synthEditing) {
-      if (!result.stderr.includes("Synth editing passed:")) throw new Error(result.stderr);
+      if (laptop && !result.stderr.includes("Three visible oscillators and level controls verified"))
+        throw new Error(result.stderr);
+      if (!result.stderr.includes("Synth editing passed: waveform picker, slice selection"))
+        throw new Error(result.stderr);
       const reopened = await ProjectDocument.open({ entry });
       try {
         const [first, second] = reopened.frame.snapshot.channels;
@@ -252,6 +247,10 @@ try {
         reopened.close();
       }
       await writeFile(join(output, "saved.ts.txt"), await readFile(entry, "utf8"));
+    }
+    if (original) {
+      if (!original.equals(await readFile(entry))) throw new Error("Capture edited the example " + name);
+      await copyFile(entry, join(output, name + ".oxi"));
     }
     console.log("PASS " + name + " · " + outputFile);
   }

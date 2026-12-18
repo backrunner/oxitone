@@ -1,0 +1,112 @@
+article {
+  align-self: center;
+  max-width: 1610px;
+  width: 100%;
+  margin: 0 auto;
+}
+.heading {
+  justify-content: flex-start;
+  gap: 8px 14px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+h1 {
+  font-size: clamp(22px, 2.5vw, 36px);
+  letter-spacing: -0.025em;
+  margin: 0;
+  line-height: 1.15;
+}
+#source {
+  color: var(--accent);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.frames {
+  display: grid;
+  grid-template-columns: minmax(0, 1.919fr) minmax(0, 1fr);
+  gap: clamp(14px, 2vw, 32px);
+}
+figure {
+  margin: 0;
+  width: 100%;
+}
+figure a {
+  display: block;
+  overflow: hidden;
+  position: relative;
+  aspect-ratio: 1440 / 921;
+  background: #17181c;
+  border-radius: 10px;
+  cursor: zoom-in;
+  box-shadow:
+    0 0 0 1px #ffffff20,
+    0 12px 34px #0004;
+}
+img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.compact a {
+  aspect-ratio: 440 / 540;
+  border-radius: 8px;
+}
+/* Native capture origins are in window points. Keep the linked 2× PNG intact. */
+.compact img {
+  position: absolute;
+  width: calc(100% * 1440 / 440);
+  left: calc(-100% * 80 / 440);
+  top: calc(-100% * 66 / 540);
+}
+figcaption,
+footer {
+  color: var(--dim);
+  font-size: 12px;
+}
+figcaption {
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+figcaption span {
+  color: var(--accent);
+}
+[data-mode="wide"] .compact,
+[data-mode="compact"] .wide {
+  display: none;
+}
+.frames:not([data-mode="both"]) {
+  grid-template-columns: auto;
+  justify-items: center;
+}
+[data-mode="wide"] .wide {
+  max-width: clamp(520px, 155svh - 390px, 1440px);
+}
+[data-mode="compact"] .compact {
+  max-width: clamp(360px, 51svh, 610px);
+}
+
+.session {
+  margin-top: 1.4rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  flex-wrap: wrap;
+}
+.session a {
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.28em;
+  text-decoration-color: #468b81;
+  padding-block: 0.4rem;
+}
+.session a:hover {
+  color: #ffffff;
+}
+.session p {
+  margin: 0;
+  color: var(--dim);
+  font-size: 0.8125rem;
+}

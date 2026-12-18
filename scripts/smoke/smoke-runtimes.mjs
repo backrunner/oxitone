@@ -96,6 +96,7 @@ const selected = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(c
 const root = realpathSync(mkdtempSync(join(tmpdir(), "oxitone runtimes-")));
 let reference;
 let starterWav;
+let lastArchive;
 try {
   for (const runtime of selected) {
     const [binary, ...flags] = commands[runtime];
@@ -110,6 +111,15 @@ try {
     assert.equal(rendered.toString("ascii", 0, 4), "RIFF");
     if (starterWav) assert.deepEqual(rendered, starterWav);
     starterWav = rendered;
+    // Each runtime writes a fresh solid archive and reads the previous runtime's output.
+    const archive = join(cwd, "First light 夜.oxi");
+    run(cli, "pack", "starter", "-o", archive);
+    run(cli, "unpack", lastArchive ?? archive, "restored");
+    for (const file of ["oxitone.json", "src/song.ts"])
+      assert.deepEqual(readFileSync(join(cwd, "restored", file)), readFileSync(join(cwd, "starter", file)));
+    run(cli, "render", archive, "single.wav");
+    assert.deepEqual(readFileSync(join(cwd, "single.wav")), rendered);
+    lastArchive = archive;
     prepare(cwd, runtime);
     run(cli, "build", "song.ts", "-o", "project.mjs");
     run("consumer.mjs", runtime, runner);

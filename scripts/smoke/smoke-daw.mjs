@@ -12,6 +12,7 @@ const root = await mkdtemp(join(tmpdir(), "oxitone-daw-smoke-"));
 const automation = !!process.env.OXITONE_PREVIEW_CAPTURE_AUTOMATION;
 const configuration = !!process.env.OXITONE_PREVIEW_CAPTURE_CONFIGURATION;
 const patterns = !!process.env.OXITONE_PREVIEW_CAPTURE_PATTERNS;
+const routing = process.env.OXITONE_PREVIEW_CAPTURE_INSERTS === "routing";
 const longChain = process.env.OXITONE_PREVIEW_CAPTURE_INSERTS === "long";
 const output = resolve(
   process.env.OXITONE_PREVIEW_CAPTURE_OUTPUT ??
@@ -54,7 +55,16 @@ try {
           "const motion = createAutomationNamespace().sine({ periodBeats: 4 });\nkeys.automate('level', motion); keys.automate('pan', motion);\nexport default project;",
         ),
     );
-  if (longChain) {
+  if (routing) {
+    const buses = Array.from({ length: 8 }, (_, i) => "project.addMixerChannel({ name: 'Return " + (i + 1) + "' });");
+    await writeFile(
+      entry,
+      (await readFile(entry, "utf8")).replace(
+        "export default project;",
+        [...buses, "export default project;"].join("\n"),
+      ),
+    );
+  } else if (longChain) {
     const effects = ["eq", "delay", "reverb", "chorus", "compressor", "saturator", "clipper", "multiband-dynamics"];
     const chain = Array.from({ length: 24 }, (_, index) => ({
       pluginId: `oxitone.${effects[index % effects.length]}`,
@@ -87,18 +97,14 @@ try {
     );
   const checkPluginFiles = configuration ? await dawPluginFixture(root, entry) : undefined;
   if (process.env.OXITONE_PREVIEW_CAPTURE_SAMPLES) await dawSampleFixture(root, entry);
+  // An explicit abort remains a failure even if the CLI handles SIGTERM and exits with status 0.
+  const deadline = AbortSignal.timeout(150_000);
   const result = await promisify(execFile)(
     process.execPath,
     ["packages/cli/dist/index.js", "daw", entry, "--viewer", resolve("target/debug/Oxitone Preview.app")],
     {
       env: { ...process.env, OXITONE_PREVIEW_CAPTURE: output, OXITONE_PREVIEW_CAPTURE_DAW: "1" },
-      timeout:
-        process.env.OXITONE_PREVIEW_CAPTURE_EDITING ||
-        process.env.OXITONE_PREVIEW_CAPTURE_UI_REVIEW ||
-        process.env.OXITONE_PREVIEW_CAPTURE_SAMPLES ||
-        process.env.OXITONE_PREVIEW_CAPTURE_CODE
-          ? 150_000
-          : 45_000,
+      signal: deadline,
       maxBuffer: 1024 * 1024,
     },
   );
@@ -134,7 +140,13 @@ try {
   if (process.env.OXITONE_PREVIEW_CAPTURE_CONTROLS && !result.stderr.includes("Controls smoke passed:"))
     throw new Error(result.stderr);
   if (longChain && !result.stderr.includes("Long chain smoke passed:")) throw new Error(result.stderr);
-  if (!longChain && process.env.OXITONE_PREVIEW_CAPTURE_INSERTS && !result.stderr.includes("Insert rack smoke passed:"))
+  if (routing && !result.stderr.includes("Routing picker smoke passed:")) throw new Error(result.stderr);
+  if (
+    !longChain &&
+    !routing &&
+    process.env.OXITONE_PREVIEW_CAPTURE_INSERTS &&
+    !result.stderr.includes("Insert rack smoke passed:")
+  )
     throw new Error(result.stderr);
   if (process.env.OXITONE_PREVIEW_CAPTURE_VIEW_MENU && !result.stderr.includes("View menu smoke passed:"))
     throw new Error(result.stderr);
@@ -158,6 +170,26 @@ try {
   const reopened = await ProjectDocument.open({ entry });
   try {
     const snapshot = reopened.frame?.snapshot;
+    if (process.env.OXITONE_PREVIEW_CAPTURE_INSERTS === "1") {
+      const chain = snapshot?.channels.find((channel) => channel.name === "Keys")?.effectChain;
+      const automation = snapshot?.automation.find(
+        (lane) => lane.target.entityId === chain?.[0]?.instanceId && lane.target.parameterId === "mix",
+      );
+      if (chain?.length !== 4 || !chain[1]?.bypass || !chain[2]?.bypass || !automation)
+        throw new Error("Effect chain edits and mix automation did not survive source reopen");
+    }
+    if (routing) {
+      const bus = snapshot?.mixerChannels.find((b) => b.id === snapshot?.channels[0]?.mixerChannelId);
+      const destination = snapshot?.mixerChannels.filter((b) => b.id !== "mix_master" && b.id !== bus?.id).at(-1);
+      if (
+        !bus ||
+        !destination ||
+        bus.sends.length !== 1 ||
+        bus.sends[0].destinationId !== destination.id ||
+        bus.sends[0].ratio !== 0.5
+      )
+        throw new Error("Routing picker failed to persist the channel output and seventh available send");
+    }
     if (longChain) {
       const chain = snapshot?.channels.find((channel) => channel.name === "Keys")?.effectChain;
       if (

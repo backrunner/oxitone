@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { cpus, release } from "node:os";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
@@ -19,6 +19,8 @@ const scenarios = [
   ["controls-light-small", "1060x720", "light", { CONTROLS: "1" }, "Controls smoke passed:"],
   ["inserts-dark", "1440x920", "dark", { INSERTS: "1" }, "Insert rack smoke passed:"],
   ["inserts-light-small", "1060x720", "light", { INSERTS: "1" }, "Insert rack smoke passed:"],
+  ["routing-dark", "1440x920", "dark", { INSERTS: "routing" }, "Routing picker smoke passed:"],
+  ["routing-light-small", "1060x720", "light", { INSERTS: "routing" }, "Routing picker smoke passed:"],
   ["chain-dark", "1440x920", "dark", { INSERTS: "long" }, "Long chain smoke passed:"],
   ["chain-light-small", "1060x720", "light", { INSERTS: "long" }, "Long chain smoke passed:"],
   ["library-dark", "1440x920", "dark", { MANAGER: "1", LIBRARY: "1" }, "Plugin library smoke passed:"],
@@ -81,6 +83,7 @@ for (const [name, size, appearance, flags, expected] of scenarios) {
     if (!log.includes(expected)) throw new Error(`Missing completion marker: ${expected}`);
     const png = await readFile(env.OXITONE_PREVIEW_CAPTURE_OUTPUT);
     if (png.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") throw new Error("Missing PNG capture");
+    await rm(`${output}/${name}.failure.log`, { force: true });
     results.push({ name, size, appearance, flags, passed: true });
     await record("running");
     console.log(`PASS ${name}`);

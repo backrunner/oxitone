@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Oxitone · 内置设备图册</title>
+    <link rel="stylesheet" href="panel.css" />
+    <link rel="stylesheet" href="viewer.css" />
+    <!-- projects -->
+    <script src="viewer.js" defer></script>
+  </head>
+  <body>
+    <aside>
+      <header><!-- mark --><span>设备图册</span></header>
+      <label class="search"
+        ><input id="search" type="search" placeholder="搜索设备" aria-label="搜索设备" autocomplete="off"
+      /></label>
+      <nav aria-label="按类型浏览">
+        <!-- catalog -->
+        <p hidden id="empty">没有匹配的设备</p>
+      </nav>
+      <select id="device" aria-label="选择设备"></select>
+    </aside>
+    <main>
+      <div class="toolbar">
+        <div class="controls" role="group" aria-label="查看方式">
+          <button data-mode="both">对照</button>
+          <button data-mode="wide">深色</button>
+          <button data-mode="compact">浅色窄窗</button>
+        </div>
+        <div class="controls">
+          <button id="back" aria-label="上一台设备" title="上一台设备 (←)">‹</button>
+          <span id="counter"></span>
+          <button id="next" aria-label="下一台设备" title="下一台设备 (→)">›</button>
+        </div>
+      </div>
+      <article>
+        <div class="heading">
+          <h1 aria-live="polite"></h1>
+          <span id="source"></span>
+        </div>
+        <div class="frames" data-mode="both">
+          <figure class="wide">
+            <a target="_blank" rel="noopener" aria-label="打开深色工作区原图"
+              ><img width="1440" height="921" alt=""
+            /></a>
+            <figcaption>深色 · 完整工作区 <span>查看原图 ↗</span></figcaption>
+          </figure>
+          <figure class="compact">
+            <a target="_blank" rel="noopener" aria-label="打开浅色工作区原图"
+              ><img width="1440" height="921" alt=""
+            /></a>
+            <figcaption>浅色 · 440 × 540 <span>查看原图 ↗</span></figcaption>
+          </figure>
+        </div>
+        <div class="session">
+          <a id="example" download aria-describedby="trust"></a>
+          <p><span id="open"></span> <span id="trust">工程会运行 TypeScript，请只打开可信文件。</span></p>
+        </div>
+        <p id="error" role="alert" hidden>截图无法加载。请完整解压图册后再打开。</p>
+      </article>
+      <footer>
+        <span>Oxitone · @count@ 个内置设备 · macOS 原生截图</span>
+        <span>使用 ← → 切换设备</span>
+      </footer>
+    </main>
+  </body>
+</html>
