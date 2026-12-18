@@ -32,7 +32,7 @@ const DIFFUSION: f32 = 0.625;
 const DRIFT_HZ: [f64; LINES] = [0.31, 0.89, 0.53, 0.43, 0.71, 0.37, 0.97, 0.61];
 const DRIFT_MS: f64 = 0.2;
 /// `damping` is defined by the loss it adds at this frequency.
-const DAMPING_HZ: f64 = 4_000.0;
+pub(super) const DAMPING_HZ: f64 = 4_000.0;
 /// Sets the level of the wet signal against the dry input.
 const OUTPUT_GAIN: f32 = 0.566;
 
@@ -104,7 +104,7 @@ fn next_prime(mut n: usize) -> usize {
 
 /// Loss in dB per second that `damping` adds at `DAMPING_HZ`. The curve is the one-pole of
 /// coefficient `0.92 * damping` in a 35.3 ms loop at 48 kHz, which the first reverb used.
-fn damping_loss(damping: f64) -> f64 {
+pub(super) fn damping_loss(damping: f64) -> f64 {
     let a = (damping * 0.92).clamp(0.0, 0.92);
     let w = TAU * DAMPING_HZ / 48_000.0;
     let power = (1.0 - a).powi(2) / (1.0 - 2.0 * a * w.cos() + a * a);
@@ -119,6 +119,19 @@ fn one_pole_for(power: f64, w: f64) -> f64 {
     } else {
         ((b - (b * b - a * a).max(0.0).sqrt()) / a).clamp(0.0, 0.9995)
     }
+}
+
+/// Nominal loop durations and damping coefficients for a display-thread model.
+/// Use the same prime lengths and pole design as the tank, without allocating its delay lines.
+pub(super) fn damping_lines(rate: f64, damping: f64) -> [(f64, f64); LINES] {
+    let w = TAU * DAMPING_HZ.min(rate * 0.4) / rate;
+    let loss = damping_loss(damping);
+    LINE_MS.map(|ms| {
+        let length = next_prime((ms * 0.001 * rate).round().max(2.0) as usize);
+        let seconds = length as f64 / rate;
+        let pole = one_pole_for(10f64.powf(-loss * seconds / 10.0), w);
+        (seconds, pole)
+    })
 }
 
 pub(super) struct Tank {
@@ -242,3 +255,7 @@ fn hadamard(v: &mut [f32; LINES]) {
         *x *= scale;
     }
 }
+
+#[cfg(test)]
+#[path = "../../../tests/unit/effects/space/reverb_tank.rs"]
+mod tests;

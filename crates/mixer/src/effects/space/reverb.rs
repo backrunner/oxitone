@@ -20,6 +20,33 @@ const BASE: [C; 3] = [
     C::linear("predelayMs", "Predelay", 0.0, 100.0, 20.0),
 ];
 
+/// Frequency and nominal RT60 (seconds) targeted by the tank's damping stage.
+/// Used by the source editor without constructing a reverb or rendering audio.
+pub fn damping_target(decay_seconds: f64, damping: f64, sample_rate: f64) -> (f64, f64) {
+    let hz = super::reverb_tank::DAMPING_HZ.min(sample_rate * 0.4);
+    let loss = super::reverb_tank::damping_loss(damping);
+    (hz, 60. / (60. / decay_seconds + loss))
+}
+
+/// Nominal RT60 (seconds) versus frequency (Hz) before wet filtering. Average
+/// the eight feedback lines' dB loss per second. This omits loop modulation,
+/// interpolation and diffusion and does not sample a running plugin.
+pub fn decay_profile(decay_seconds: f64, damping: f64, sample_rate: f64) -> impl Fn(f64) -> f64 {
+    let lines = super::reverb_tank::damping_lines(sample_rate, damping);
+    move |hz| {
+        let cosine = (std::f64::consts::TAU * hz / sample_rate).cos();
+        let loss = lines
+            .iter()
+            .map(|&(seconds, pole)| {
+                let ratio = 2. * pole * (1. - cosine) / (1. - pole).powi(2);
+                10. * (1. + ratio).log10() / seconds
+            })
+            .sum::<f64>()
+            / lines.len() as f64;
+        60. / (60. / decay_seconds + loss)
+    }
+}
+
 pub struct ReverbPlugin;
 
 static DESCRIPTOR: OnceLock<PluginDescriptor> = OnceLock::new();
