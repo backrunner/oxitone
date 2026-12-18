@@ -115,7 +115,6 @@ impl Preview {
         cx: &mut Context<Self>,
     ) {
         let key = &event.keystroke;
-        // The code editor owns its keystrokes; only Save stays a project command there.
         let command = key.modifiers.platform || key.modifiers.control;
         if command && key.key == "e" && !key.modifiers.alt && !key.modifiers.shift {
             if !event.is_held {
@@ -214,7 +213,7 @@ impl Preview {
             && self.project.is_some()
         {
             if !event.is_held {
-                self.document.export.open_for(self.project.as_deref());
+                self.open_export();
                 self.workspace_focus.focus(window, cx);
             }
             cx.stop_propagation();

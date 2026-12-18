@@ -107,13 +107,13 @@ pub fn groups(id: &str) -> Option<&'static [(&'static str, &'static [&'static st
         "oxitone.exciter" => &[
             (
                 "Crossovers & color",
-                &["lowHz", "highHz", "color", "lowpassHz", "outputDb"],
+                &["lowHz", "highHz", "color", "lowpassHz"],
             ),
             (
                 "Low & mid",
                 &["lowDriveDb", "lowAmount", "midDriveDb", "midAmount"],
             ),
-            ("High band", &["highDriveDb", "highAmount"]),
+            ("High & output", &["highDriveDb", "highAmount", "outputDb"]),
         ],
         "oxitone.tape" => &[
             (

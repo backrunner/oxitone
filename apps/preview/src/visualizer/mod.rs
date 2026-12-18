@@ -1,9 +1,17 @@
 //! Real-time DAW visualizer panel routing, layouts, parameter lookup, and choice labels.
 pub mod fft;
+mod frequency_axis;
+mod goniometer;
 pub mod loudness;
 mod loudness_view;
 pub mod oscilloscope;
+mod oscilloscope_plot;
 mod oscilloscope_view;
+mod plot_area;
+mod reference;
+#[cfg(test)]
+#[path = "../../tests/unit/visualizer/signal_modes.rs"]
+mod signal_modes;
 pub mod spectrogram;
 mod spectrogram_view;
 pub mod spectrum;
@@ -51,11 +59,8 @@ pub fn pages(descriptor: &PluginDescriptor) -> Option<Vec<Page>> {
     }
     let groups: &[(&str, &[&str])] = match descriptor.plugin_id.as_str() {
         "oxitone.spectrum" => &[
-            ("Analysis", &["resolution", "channelMode", "smoothing"]),
-            (
-                "Scale & Display",
-                &["tiltDb", "floorDb", "peakHold", "freeze"],
-            ),
+            ("Analysis", &["resolution", "smoothing", "peakHold"]),
+            ("Display", &["channelMode", "tiltDb", "floorDb", "freeze"]),
         ],
         "oxitone.oscilloscope" => &[
             ("Timebase", &["syncMode", "windowMs", "windowBeats"]),
@@ -69,7 +74,7 @@ pub fn pages(descriptor: &PluginDescriptor) -> Option<Vec<Page>> {
             ("Analysis", &["resolution", "speed", "channelMode"]),
             (
                 "Scale & Palette",
-                &["floorDb", "tiltDb", "palette", "freeze"],
+                &["palette", "floorDb", "tiltDb", "freeze"],
             ),
         ],
         "oxitone.loudness" => &[(
@@ -137,51 +142,26 @@ impl<'a> Params<'a> {
     }
 }
 
-pub fn panel_view(this: &PluginWindow, _width: f32, cx: &mut Context<PluginWindow>) -> Div {
+pub fn panel_view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
     let t = this.theme;
     let Some(details) = &this.details else {
         return div();
     };
     let params = Params::Details(details);
-    let frozen = params.b("freeze", false);
-    let bypassed = details
-        .parameters
-        .iter()
-        .find(|p| p.host && p.spec.id == "bypass")
-        .is_some_and(|p| p.value >= 0.5);
-
-    let (playing, sample_rate, bpm) =
-        this.owner
-            .upgrade()
-            .map_or((false, 48_000.0, 120.0), |owner| {
-                let preview = owner.read(cx);
-                let sr = preview
-                    .project
-                    .as_ref()
-                    .map_or(48_000.0, |p| f64::from(p.snapshot.sample_rate));
-                let bpm = preview.project.as_ref().map_or(120.0, |p| {
-                    p.plan.tempo.bpm_at_frame(preview.playback.audible)
-                });
-                (preview.playback.playing, sr, bpm)
-            });
-
-    let status = if bypassed {
-        ("Bypassed", t.muted)
-    } else if frozen {
-        ("Frozen", t.gold)
-    } else if playing {
-        ("Live", t.accent)
-    } else {
-        ("Paused", t.muted)
-    };
+    let (sample_rate, bpm) = this.owner.upgrade().map_or((48_000.0, 120.0), |owner| {
+        let preview = owner.read(cx);
+        let sr = preview
+            .project
+            .as_ref()
+            .map_or(48_000.0, |p| f64::from(p.snapshot.sample_rate));
+        let bpm = preview.project.as_ref().map_or(120.0, |p| {
+            p.plan.tempo.bpm_at_frame(preview.playback.audible)
+        });
+        (sr, bpm)
+    });
 
     let owner_entity = this.owner.upgrade();
-    enum Ready {
-        Div(Div),
-        Spectrum(spectrum_view::Prepared),
-        Spectrogram(spectrogram_view::Prepared),
-    }
-    let ready = {
+    let body = {
         let preview_ref = owner_entity.as_ref().map(|o| o.read(cx));
         let state = preview_ref.and_then(|p| p.visualizers.states.get(&this.identity));
         match details.info.descriptor.plugin_id.as_str() {
@@ -190,105 +170,111 @@ pub fn panel_view(this: &PluginWindow, _width: f32, cx: &mut Context<PluginWindo
                     Some(AnalyzerState::Spectrum(s)) => Some(s),
                     _ => None,
                 };
-                Ready::Spectrum(spectrum_view::prepare(
-                    s,
-                    &params,
-                    sample_rate,
-                    this.visualizer_hover,
-                ))
+                spectrum_view::view(s, &params, sample_rate, this, cx)
             }
             "oxitone.oscilloscope" => {
                 let s = match state {
                     Some(AnalyzerState::Oscilloscope(s)) => Some(s),
                     _ => None,
                 };
-                Ready::Div(oscilloscope_view::view(s, &params, sample_rate, bpm, this))
+                oscilloscope_view::view(s, &params, sample_rate, bpm, this, cx)
             }
             "oxitone.vectorscope" => {
                 let s = match state {
                     Some(AnalyzerState::Vectorscope(s)) => Some(s),
                     _ => None,
                 };
-                Ready::Div(vectorscope_view::view(s, &params, this))
+                vectorscope_view::view(s, &params, this)
             }
             "oxitone.spectrogram" => {
                 let s = match state {
                     Some(AnalyzerState::Spectrogram(s)) => Some(s),
                     _ => None,
                 };
-                Ready::Spectrogram(spectrogram_view::prepare(
-                    s,
-                    &params,
-                    sample_rate,
-                    this.visualizer_hover,
-                ))
+                spectrogram_view::view(s, &params, sample_rate, this, cx)
             }
             "oxitone.loudness" => {
                 let s = match state {
                     Some(AnalyzerState::Loudness(s)) => Some(s.as_ref()),
                     _ => None,
                 };
-                Ready::Div(loudness_view::view(s, &params, this))
+                loudness_view::view(s, &params, this, cx)
             }
-            _ => Ready::Div(div()),
+            _ => div(),
         }
     };
-    let body = match ready {
-        Ready::Div(d) => d,
-        Ready::Spectrum(prepared) => spectrum_view::render(prepared, this, cx),
-        Ready::Spectrogram(prepared) => spectrogram_view::render(prepared, this, cx),
-    };
 
-    let is_loudness = details.info.descriptor.plugin_id == "oxitone.loudness";
     div()
         .w_full()
-        .p_2()
-        .rounded_md()
-        .bg(rgb(t.panel))
-        .border_1()
-        .border_color(rgb(t.border))
         .flex()
         .flex_col()
-        .gap_2()
+        .flex_grow(1.)
+        .bg(rgb(t.scope))
+        .border_b_1()
+        .border_color(rgb(t.border))
+        .child(body)
+}
+
+/// Show the actual analyzer state next to its power switch. The host bypass
+/// name already occupies this space while bypass is engaged.
+pub(crate) fn status(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
+    let Some(details) = &this.details else {
+        return div();
+    };
+    let t = this.panel_theme();
+    let bypassed = details
+        .parameters
+        .iter()
+        .any(|p| p.host && p.spec.id == "bypass" && p.value >= 0.5);
+    let frozen = Params::Details(details).b("freeze", false);
+    let live = this
+        .owner
+        .upgrade()
+        .is_some_and(|p| p.read(cx).playback.playing);
+    let (label, color) = if frozen {
+        ("Frozen", t.gold)
+    } else if live {
+        ("Live", t.accent)
+    } else {
+        ("Paused", t.muted)
+    };
+    let is_loudness = details.info.descriptor.plugin_id == "oxitone.loudness";
+    div()
+        .flex()
+        .items_center()
+        .gap_3()
+        .when(!bypassed, |d| {
+            d.child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_size(px(font::SMALL))
+                    .text_color(rgb(color))
+                    .child(label),
+            )
+        })
+        .child(t.separator())
         .child(
             div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .child(div().size(px(7.0)).rounded_full().bg(rgb(status.1)))
-                        .child(
-                            div()
-                                .text_size(px(font::CAPTION))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(rgb(status.1))
-                                .child(status.0),
-                        )
-                        .child(
-                            div()
-                                .text_size(px(font::CAPTION))
-                                .text_color(rgb(t.muted))
-                                .child("· Insert tap (passthrough)"),
-                        ),
-                )
-                .when(is_loudness, |d| {
-                    d.child(
-                        t.ghost("visualizer-loudness-reset", "Reset")
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                let identity = this.identity.clone();
-                                let _ = this.owner.update(cx, |owner, cx| {
-                                    owner.visualizers.reset_loudness(&identity);
-                                    cx.notify();
-                                });
-                                this.focus(window, cx);
-                                cx.notify();
-                            })),
-                    )
+                .text_size(px(font::CAPTION))
+                .text_color(rgb(t.muted))
+                .child(if this.width < 500. {
+                    "Insert tap"
+                } else {
+                    "Insert tap · 0 latency"
                 }),
         )
-        .child(body)
+        .when(is_loudness, |d| {
+            d.child(
+                t.ghost("visualizer-loudness-reset", "Reset")
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        let identity = this.identity.clone();
+                        let _ = this.owner.update(cx, |owner, cx| {
+                            owner.visualizers.reset_loudness(&identity);
+                            cx.notify();
+                        });
+                        this.focus(window, cx);
+                        cx.notify();
+                    })),
+            )
+        })
 }

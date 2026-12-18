@@ -36,7 +36,26 @@ pub fn paint(
         l.velocity_height,
         rgb(t.border_strong),
     );
-    p.label(12., top + 6., "VELOCITY", t.faint, font::MICRO, 12., false);
+    p.label(
+        6.,
+        baseline - travel * 0.5 - 6.,
+        "Velocity",
+        t.muted,
+        font::CAPTION,
+        12.,
+        false,
+    );
+    for (value, label) in [(1., "127"), (0.5, "64"), (0., "0")] {
+        p.label(
+            KEY_WIDTH - 6.,
+            baseline - travel * value - 5.,
+            label,
+            t.muted,
+            font::MICRO,
+            10.,
+            true,
+        );
+    }
     let mask = Bounds::new(
         bounds.origin + point(px(KEY_WIDTH), px(top + 1.)),
         size(px(l.grid_width), px(l.velocity_height - 1.)),

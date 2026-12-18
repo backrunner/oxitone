@@ -15,8 +15,15 @@ pub struct Smoke {
     settled: u8,
     synth: crate::capture::plugins::synth::Smoke,
     graph: crate::capture::plugins::graph::Smoke,
+    sections: super::sections::Smoke,
+    bank: super::bank::Smoke,
 }
 impl Smoke {
+    pub fn verify_toolbar(&self, cx: &App) {
+        let Some(panel) = &self.panel else { return };
+        super::panel::verify(panel.read(cx));
+    }
+
     pub fn complete(&self) -> bool {
         self.stage == 24
     }
@@ -62,20 +69,41 @@ impl Smoke {
                     bounds.width = w.parse().unwrap();
                     bounds.height = h.parse().unwrap();
                 }
-                bounds.x = 80.;
-                bounds.y = 22.;
+                if s.document.windows.desktop.get().size.width >= px(1200.) {
+                    bounds.x = 80.;
+                    bounds.y = 22.;
+                }
                 s.document.windows.set_bounds(id, bounds);
                 cx.notify();
                 Some(panel)
             });
-            self.stage = if mode == "edit" || mode == "synth" || mode.starts_with("graph-") {
-                1
-            } else {
-                24
-            };
+            self.stage = 1;
             return;
         }
         let panel = self.panel.as_ref().unwrap().clone();
+        if matches!(mode, "instrument" | "effect") {
+            if std::env::var_os("OXITONE_PREVIEW_CAPTURE_BANK").is_some()
+                && !self.bank.step(view, &panel, window, cx)
+            {
+                return;
+            }
+            if self.sections.step(view, &panel, window, cx) {
+                self.stage = 24;
+            }
+            return;
+        }
+        if mode == "analyzer" {
+            let states = &view.read(cx).visualizers.states;
+            if states
+                .get(&panel.read(cx).identity)
+                .is_some_and(|s| s.ready_for_capture())
+                && self.sections.step(view, &panel, window, cx)
+            {
+                eprintln!("Live analyzer signal verified");
+                self.stage = 24;
+            }
+            return;
+        }
         if mode.starts_with("graph-") {
             if self.graph.step(view, &panel, window, cx) {
                 self.stage = 24;

@@ -6,7 +6,7 @@ pub const SIDEBAR: f32 = 200.;
 pub fn view(
     this: &mut Preview,
     window_width: f32,
-    window: &Window,
+    height_limit: f32,
     cx: &mut Context<Preview>,
 ) -> impl IntoElement {
     let theme = this.theme;
@@ -30,14 +30,13 @@ pub fn view(
         left + viewport + zoom * 8.,
         timeline_end,
     ));
-    let ruler = crate::playlist::ruler::view(this, grid.clone(), width, cursor, cx);
-    // Culling must cover this frame's lane viewport, which the last measurement can lag
-    // during a resize or dock change; the panel width and window height bound it now.
+    // Subtract the fixed-height header and ruler from this frame's upper bound.
     let visible = crate::playlist::visible::Visible::new(
         offset,
         viewport.max(f32::from(drop_viewport.get().size.width)),
-        f32::from(window.viewport_size().height),
+        height_limit - crate::ui::tokens::size::PANEL_HEADER - super::ruler::HEIGHT,
     );
+    let ruler = super::ruler::view(this, grid.clone(), width, cursor, visible, cx);
     let (lanes, headers) = crate::playlist::lane::rows(this, width, cursor, grid, visible, cx);
     div()
         .flex_1()
@@ -48,14 +47,30 @@ pub fn view(
         .child(
             theme
                 .panel_bar()
-                .gap_3()
+                .gap(px(if window_width < 870. { 6. } else { 12. }))
+                .when(window_width >= 850., |bar| {
+                    bar.child(
+                        theme
+                            .panel_title(crate::ui::icons::Icon::Arrange, "Arrangement")
+                            .w(px(if window_width >= 960. {
+                                SIDEBAR - 24.
+                            } else {
+                                116.
+                            })),
+                    )
+                })
                 .child(
-                    theme
-                        .panel_title(crate::ui::icons::Icon::Arrange, "Arrangement")
-                        .w(px(SIDEBAR - 24.)),
+                    crate::playlist::tools::view(this, cx)
+                        .id("arrangement-tools")
+                        .min_w_0()
+                        .overflow_x_scroll(),
                 )
-                .child(crate::playlist::tools::view(this, cx))
-                .child(div().flex_1())
+                .when(window_width >= 670., |bar| {
+                    bar.child(crate::playlist::overview::view(
+                        this, width, viewport, cursor, cx,
+                    ))
+                })
+                .when(window_width < 670., |bar| bar.child(div().flex_1()))
                 .child(crate::workspace::panels::dock_tabs(this, cx))
                 .child(this.playlist_zoom(cx)),
         )
@@ -76,7 +91,7 @@ pub fn view(
                         .border_r_1()
                         .border_b_1()
                         .border_color(rgb(theme.border))
-                        .child(theme.overline("Tracks")),
+                        .child(super::channel_tools::shortcuts(this, cx)),
                 )
                 .child(
                     div()
@@ -154,13 +169,8 @@ pub fn view(
                                     let scroll = &this.workspace.arrangement;
                                     let delta = event.delta.pixel_delta(px(24.));
                                     if event.modifiers.platform || event.modifiers.control {
-                                        let old = this.zoom;
-                                        this.zoom = (old * (f32::from(delta.y) / 150.).exp())
-                                            .clamp(0.01, 120.);
-                                        scroll.set_offset(point(
-                                            scroll.offset().x * (this.zoom / old),
-                                            scroll.offset().y,
-                                        ));
+                                        let scale = (f32::from(delta.y) / 150.).exp();
+                                        super::zoom::apply(this, scale, Some(event.position.x));
                                     } else {
                                         let delta = if event.modifiers.shift {
                                             point(delta.x + delta.y, px(0.))

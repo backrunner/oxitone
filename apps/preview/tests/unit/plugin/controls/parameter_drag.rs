@@ -1,6 +1,36 @@
 use super::*;
 
 #[test]
+fn waveform_drag_stays_inside_the_sample_without_altering_the_initial_offset() {
+    let d = crate::plugin::plot::tests::details(oxitone_instruments::sampler::descriptor().clone());
+    let mut start = d
+        .parameters
+        .into_iter()
+        .find(|p| p.spec.id == "start")
+        .unwrap();
+    start.value = 40.;
+    let mut binding = Binding::new(start, Range::linear(0., 2.), true, 400.).within_display();
+    assert_eq!(binding.parameter.value, 40.);
+    assert_eq!(binding.advance(0., 20., false), 40.);
+    assert_eq!(binding.advance(-100., 0., false), 1.5);
+    assert_eq!(binding.advance(300., 0., false), 2.);
+    assert_eq!(binding.advance(-800., 0., false), 0.);
+}
+
+#[test]
+fn echo_gain_covers_silence_and_quiet_repeats_without_changing_the_drag_mapping() {
+    let range = Range::echo_gain();
+    for i in 0..=1000 {
+        let v = (i as f64 / 1000.).powi(5);
+        assert!((range.value(range.fraction(v)) - v).abs() < 1e-10);
+    }
+    assert_eq!(range.fraction(0.), 0.);
+    assert_eq!(range.value(0.), 0.);
+    assert!(range.fraction(0.001) > 0.25);
+    assert_eq!(range.fraction(1.), 1.);
+}
+
+#[test]
 fn logarithmic_graph_drag_tracks_octaves_and_preserves_untouched_values() {
     let descriptor = oxitone_instruments::wavetable::descriptor();
     let mut parameter = crate::plugin::plot::tests::details(descriptor.clone())

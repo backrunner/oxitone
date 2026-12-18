@@ -27,7 +27,7 @@ impl Preview {
         }
         details::resolve(&project, &target)?;
         let owner = cx.entity();
-        let status = crate::plugin::panel::window::sync_status(self);
+        let status = crate::plugin::panel::resolve::sync_status(self);
         let theme = self.theme;
         let entity = cx.new(|cx| PluginWindow::new(target, project, owner, status, theme, cx));
         entity.update(cx, |panel, _| {
@@ -40,12 +40,17 @@ impl Preview {
         let id = WindowId::Plugin(entity.entity_id().as_u64());
         if let Some(panel) = &entity.read(cx).panel {
             let mut bounds = self.document.windows.state(id).bounds;
-            bounds.width = panel.size.width as f32;
-            bounds.height = panel.size.height as f32 + 28.;
             let desktop = self.document.windows.desktop.get().size;
+            (bounds.width, bounds.height) = crate::plugin::panel::fit::initial_size(
+                (panel.size.width as f32, panel.size.height as f32),
+                (f32::from(desktop.width), f32::from(desktop.height)),
+                entity.read(cx).device,
+            );
             if desktop.width > px(300.) && desktop.height > px(200.) {
-                bounds.width = bounds.width.min(f32::from(desktop.width) * 0.9);
-                bounds.height = bounds.height.min(f32::from(desktop.height) * 0.85);
+                let offset = (self.plugin_windows.len() % 5) as f32 * 18.;
+                bounds.x = ((f32::from(desktop.width) - bounds.width) * 0.5 + offset).round();
+                bounds.y = ((f32::from(desktop.height) - bounds.height) * 0.42 + offset).round();
+                bounds = bounds.fit(desktop);
             }
             self.document.windows.set_bounds(id, bounds);
         }

@@ -5,6 +5,20 @@ use crate::{
 };
 use gpui::{prelude::*, *};
 
+impl PluginWindow {
+    pub fn title(&self) -> String {
+        self.details.as_ref().map_or_else(
+            || format!("{} — Not attached", self.target.label()),
+            |d| {
+                d.target.slot().map_or_else(
+                    || format!("{} — {}", d.name, d.owner_name),
+                    |slot| format!("{} — {}, insert {}", d.name, d.owner_name, slot + 1),
+                )
+            },
+        )
+    }
+}
+
 pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> impl IntoElement {
     let theme = this.theme;
     let Some(details) = &this.details else {
@@ -114,6 +128,10 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
         .min_h_0()
         .flex()
         .flex_col()
+        .when(
+            this.device != crate::plugin::appearance::Device::External,
+            |d| d.bg(rgb(theme.panel)),
+        )
         .when(this.sync_status != "Synced", |d| {
             d.child(
                 div()
@@ -124,13 +142,20 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
                     .child(this.sync_status.clone()),
             )
         })
-        .child(crate::plugin::controls::host::view(this, cx))
+        .when(!this.single_page(), |d| {
+            d.child(crate::plugin::controls::host::view(this, cx))
+        })
         .child(tabs)
+        .when(
+            this.device != crate::plugin::appearance::Device::Wave,
+            |d| d.children(this.section_bar(cx)),
+        )
         .child(crate::plugin::controls::sample_slots::view(this, cx))
         .child(
             div()
                 .flex_1()
                 .min_h_0()
+                .relative()
                 .flex()
                 .child(
                     div()

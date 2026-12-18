@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleIdentifier</key><string>@IDENTIFIER@</string>
+  <key>CFBundleName</key><string>Oxitone</string>
+  <key>CFBundleDisplayName</key><string>@DISPLAY_NAME@</string>
+  <key>CFBundleExecutable</key><string>Oxitone</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleIconFile</key><string>Oxitone.icns</string>
+  <key>CFBundleShortVersionString</key><string>@VERSION@</string>
+  <key>CFBundleVersion</key><string>@VERSION@</string>
+  <key>LSMinimumSystemVersion</key><string>@MINIMUM@</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSPrincipalClass</key><string>NSApplication</string>
+  <key>CFBundleDocumentTypes</key>
+  <array><dict>
+    <key>CFBundleTypeName</key><string>Oxitone Project</string>
+    <key>CFBundleTypeRole</key><string>Editor</string>
+    <key>LSHandlerRank</key><string>@HANDLER_RANK@</string>
+    <key>LSItemContentTypes</key><array><string>org.oxitone.project</string></array>
+  </dict></array>
+  <key>@DECLARATIONS@</key>
+  <array><dict>
+    <key>UTTypeIdentifier</key><string>org.oxitone.project</string>
+    <key>UTTypeDescription</key><string>Oxitone Project</string>
+    <key>UTTypeConformsTo</key><array><string>public.data</string></array>
+    <key>UTTypeTagSpecification</key><dict>
+      <key>public.filename-extension</key><array><string>oxi</string></array>
+      <key>public.mime-type</key><string>application/vnd.oxitone.project</string>
+    </dict>
+  </dict></array>
+</dict></plist>

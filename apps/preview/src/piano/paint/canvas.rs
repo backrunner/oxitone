@@ -104,8 +104,13 @@ impl Painter<'_> {
         self.paint_line(line, x, y, font_size + 6.);
     }
     fn paint_line(&mut self, line: ShapedLine, x: f32, y: f32, height: f32) {
+        let start = self.origin + point(px(x), px(y));
+        let label = Bounds::new(start, size(line.width, px(height)));
+        if !fits(self.window.content_mask().bounds, label) {
+            return;
+        }
         let _ = line.paint(
-            self.origin + point(px(x), px(y)),
+            start,
             px(height),
             TextAlign::Left,
             None,
@@ -114,6 +119,18 @@ impl Painter<'_> {
         );
     }
 }
+
+/// A clipped pitch name or beat number can read as a different value.
+fn fits(mask: Bounds<Pixels>, label: Bounds<Pixels>) -> bool {
+    mask.left() <= label.left()
+        && mask.top() <= label.top()
+        && mask.right() >= label.right()
+        && mask.bottom() >= label.bottom()
+}
+
+#[cfg(test)]
+#[path = "../../../tests/unit/piano/paint/canvas.rs"]
+mod tests;
 
 #[allow(clippy::too_many_arguments)]
 pub fn paint(

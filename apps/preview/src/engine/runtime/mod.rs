@@ -2,6 +2,7 @@
 pub(crate) mod plugins;
 mod transport;
 mod vst3_control;
+mod waveforms;
 use crate::{
     engine::model::{Diagnostic, PlaybackStatus, UiEvent, ViewProject},
     engine::wire::{self, Frame},
@@ -233,27 +234,7 @@ impl Engine {
                 ..Default::default()
             },
         )?);
-        let sample_waveforms = {
-            use oxitone_graph::compile::PlanSampleProvider;
-            let clip_samples: std::collections::HashSet<&str> = snapshot
-                .sample_clips
-                .iter()
-                .map(|clip| clip.sample_id.as_str())
-                .collect();
-            snapshot
-                .samples
-                .iter()
-                .filter(|s| clip_samples.contains(s.id.as_str()))
-                .filter_map(|s| {
-                    store.prepared_sample(s).ok().map(|p| {
-                        (
-                            s.id.clone(),
-                            crate::playlist::sample_waveform::SampleWaveform::from_prepared(&p),
-                        )
-                    })
-                })
-                .collect()
-        };
+        let sample_waveforms = waveforms::collect(&snapshot, &store, self.current.as_deref());
         graph.set_metronome_enabled(self.metronome);
         let mut catalog = crate::plugin::catalog::collect(&snapshot, &registry, libraries);
         crate::plugin::catalog::collect_instances(&mut catalog, &graph.plugin_controls());

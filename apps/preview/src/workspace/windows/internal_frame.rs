@@ -7,6 +7,11 @@ use crate::{
 };
 use gpui::{prelude::*, *};
 
+pub(crate) const TITLE_HEIGHT: f32 = 28.;
+const BOTTOM_INSET: f32 = 7.;
+// Include both one-point borders in the height reserved outside content.
+pub(crate) const FRAME_HEIGHT: f32 = TITLE_HEIGHT + BOTTOM_INSET + 2.;
+
 pub fn view(
     this: &Preview,
     id: WindowId,
@@ -18,7 +23,7 @@ pub fn view(
     let bounds = this.document.windows.bounds(id);
     let state = this.document.windows.state(id);
     let mut header = div()
-        .h(px(28.))
+        .h(px(TITLE_HEIGHT))
         .flex_shrink_0()
         .flex()
         .items_center()
@@ -139,7 +144,7 @@ pub fn view(
                 .flex_col()
                 .overflow_hidden()
                 // GPUI masks are rectangular. Keep child canvases above the curved bottom edge.
-                .mb(px(7.))
+                .mb(px(BOTTOM_INSET))
                 .child(content),
         );
     if !state.maximized {

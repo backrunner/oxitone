@@ -27,12 +27,6 @@ pub fn pages() -> Vec<Page> {
                     "Filter",
                     3,
                     vec![
-                        Control::FilterResponse {
-                            label: None,
-                            mode: "filter.type".into(),
-                            cutoff: "filter.cutoff".into(),
-                            resonance: "filter.resonance".into(),
-                        },
                         choice(
                             "filter.type",
                             "Mode",

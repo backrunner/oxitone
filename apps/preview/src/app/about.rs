@@ -7,18 +7,43 @@ use std::borrow::Cow;
 actions!(oxitone, [ShowAbout, ShowShortcuts, Quit]);
 
 pub struct BrandAssets;
+
+const BRAND_FILES: [(&str, &[u8]); 3] = [
+    (
+        "oxitone-mark.svg",
+        include_bytes!("../../../../assets/brand/oxitone-mark.svg"),
+    ),
+    (
+        "oxitone-logo-light.svg",
+        include_bytes!("../../../../assets/brand/oxitone-logo-light.svg"),
+    ),
+    (
+        "oxitone-logo-dark.svg",
+        include_bytes!("../../../../assets/brand/oxitone-logo-dark.svg"),
+    ),
+];
+
 impl AssetSource for BrandAssets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
-        Ok(
-            (path == "oxitone-mark.svg").then_some(Cow::Borrowed(include_bytes!(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/../../assets/brand/oxitone-mark.svg"
-            )))),
-        )
+        Ok(BRAND_FILES
+            .iter()
+            .find(|(name, _)| *name == path)
+            .map(|(_, data)| Cow::Borrowed(*data)))
     }
     fn list(&self, _: &str) -> Result<Vec<SharedString>> {
-        Ok(vec!["oxitone-mark.svg".into()])
+        Ok(BRAND_FILES.iter().map(|(name, _)| (*name).into()).collect())
     }
+}
+
+pub(crate) fn logo(t: crate::ui::theme::Theme) -> impl IntoElement {
+    img(SharedString::from(if t.dark {
+        "oxitone-logo-dark.svg"
+    } else {
+        "oxitone-logo-light.svg"
+    }))
+    .w(px(210.))
+    .h(px(56.))
+    .flex_shrink_0()
 }
 
 impl Preview {
@@ -67,12 +92,12 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
         .flex()
         .gap_2()
         .child(
-            t.button("about-project", "Project & documentation")
+            t.ghost("about-project", "Project on GitHub")
                 .on_click(|_, _, cx| {
                     cx.open_url("https://github.com/backrunner/oxitone");
                 }),
         )
-        .child(t.button("about-license", "MPL 2.0").on_click(|_, _, cx| {
+        .child(t.ghost("about-license", "MPL 2.0").on_click(|_, _, cx| {
             cx.open_url("https://github.com/backrunner/oxitone/blob/main/LICENSE");
         }));
     let content = div()
@@ -81,68 +106,19 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
         .flex()
         .flex_col()
         .items_center()
-        .child(
-            svg()
-                .path("oxitone-mark.svg")
-                .size(px(88.))
-                .text_color(rgb(t.accent)),
-        )
+        .child(logo(t))
         .child(
             div()
-                .mt_2()
-                .text_size(px(font::HERO))
-                .font_weight(FontWeight::SEMIBOLD)
-                .child("oxitone"),
-        )
-        .child(
-            div()
-                .mt_2()
-                .text_size(px(font::DISPLAY))
+                .mt_1()
                 .text_color(rgb(t.muted))
-                .child("Code your sound."),
-        )
-        .child(
-            div()
-                .mt_4()
-                .px_3()
-                .py_1()
-                .rounded_full()
-                .bg(rgb(t.raised))
-                .text_size(px(font::SMALL))
+                .text_size(px(font::BODY))
                 .child(format!(
                     "Version {} · {}",
                     env!("CARGO_PKG_VERSION"),
                     std::env::consts::ARCH
                 )),
         )
-        .child(
-            div()
-                .mt_5()
-                .text_size(px(font::BODY))
-                .text_color(rgb(t.muted))
-                .text_center()
-                .child("Compose in TypeScript. Shape every sound."),
-        )
-        .child(
-            div()
-                .mt_1()
-                .text_size(px(font::BODY))
-                .text_color(rgb(t.muted))
-                .text_center()
-                .child("A native workspace for patterns, instruments and audio."),
-        )
         .child(links);
-    let footer = div()
-        .border_t_1()
-        .border_color(rgb(t.border))
-        .px_5()
-        .py_3()
-        .flex()
-        .justify_between()
-        .text_size(px(font::CAPTION))
-        .text_color(rgb(t.muted))
-        .child("Built with Rust, TypeScript & GPUI")
-        .child("Open source");
     div()
         .id("about-overlay")
         .absolute()
@@ -154,12 +130,11 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
         .justify_center()
         .child(
             t.dialog()
-                .w(px(480.))
+                .w(px(356.))
                 .overflow_hidden()
                 .flex()
                 .flex_col()
                 .child(header)
-                .child(content)
-                .child(footer),
+                .child(content),
         )
 }

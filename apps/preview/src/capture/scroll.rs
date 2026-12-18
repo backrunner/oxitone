@@ -110,9 +110,14 @@ pub async fn run(
     this: &WeakEntity<Preview>,
     cx: &mut AsyncApp,
 ) {
+    // Also exercise the arrangement by itself, independently of the app's default dock.
+    let full = std::env::var("OXITONE_PREVIEW_CAPTURE_SCROLL_FULL").as_deref() == Ok("1");
     for zoom in ZOOMS {
         this.update(cx, |this, cx| {
             this.document.patterns_open = false;
+            if full {
+                this.workspace.dock_open = false;
+            }
             if let Some(zoom) = zoom {
                 this.zoom = zoom;
             }

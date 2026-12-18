@@ -21,6 +21,7 @@ fn hz_x(p: &Input<'_>, hz: f64) -> f32 {
 
 pub(crate) fn transfer_shell(title: &str, detail: String) -> Plot {
     let mut plot = Plot::new(title, detail);
+    plot.baseline = 0.5;
     plot.x = vec![(0., "−1".into()), (0.5, "0".into()), (1., "+1".into())];
     plot.y = vec![
         (0., "+2".into()),
@@ -153,7 +154,7 @@ fn exciter_shape(p: &Input<'_>) -> Plot {
 fn tape_transfer(p: &Input<'_>) -> Plot {
     let ips = if p.v("speed") < 0.5 { 15 } else { 30 };
     let mut plot = transfer_shell(
-        "Tape saturation",
+        "Saturation",
         format!("{ips} ips · bias {:+.0}%", p.v("bias") * 100.),
     );
     let drive = 10f64.powf(p.v("driveDb") / 20.);
@@ -178,7 +179,7 @@ fn tape_response(p: &Input<'_>) -> Plot {
         };
     let tone = p.v("toneHz") * if speed15 { 0.82 } else { 1. };
     let mut plot = Plot::new(
-        "Tape frequency response",
+        "Head response",
         format!(
             "Bump {bump_db:.1} dB @ {bump_hz:.0} Hz · HF comp {:.0}%",
             p.v("hfComp") * 100.

@@ -51,7 +51,6 @@ pub struct Theme {
     pub meter: u32,
     pub secondary: u32,
     pub tracks: [u32; 8],
-    pub clip_opacity: f32,
     pub shadow: f32,
 }
 
@@ -87,9 +86,8 @@ impl Theme {
                 meter: 0x08090b,
                 secondary: 0x7baad4,
                 tracks: [
-                    0x69c7b8, 0xf0b357, 0xb3a6ff, 0x6db3f2, 0xf08ba6, 0x9ccc65, 0xf59f5c, 0x5fc9e0,
+                    0x68c4b6, 0xdead65, 0xafa1de, 0x78aae0, 0xe4858e, 0x99bd82, 0xdc9365, 0x5cbbcf,
                 ],
-                clip_opacity: 0.24,
                 shadow: 0.5,
             },
             WindowAppearance::Light | WindowAppearance::VibrantLight => Self {
@@ -121,9 +119,8 @@ impl Theme {
                 meter: 0xdde3ea,
                 secondary: 0x276394,
                 tracks: [
-                    0x0e8a73, 0xb07012, 0x6b54d6, 0x2b72c4, 0xc4456a, 0x4f8f22, 0xc8601a, 0x13859e,
+                    0x0a826f, 0x99611b, 0x7254aa, 0x306cb7, 0xbd4358, 0x4a7d36, 0xb55c24, 0x087d98,
                 ],
-                clip_opacity: 0.16,
                 shadow: 0.14,
             },
         }
@@ -161,6 +158,24 @@ impl Theme {
         } else {
             0xffffff
         }
+    }
+
+    /// A single tinted surface keeps the title and notes together.
+    pub fn clip_body(self, tint: u32, selected: bool, enabled: bool) -> u32 {
+        if !enabled {
+            return self.button;
+        }
+        let amount = match (self.dark, selected) {
+            (true, false) => 0.22,
+            (true, true) => 0.34,
+            (false, false) => 0.16,
+            (false, true) => 0.23,
+        };
+        mix(self.lanes[0], tint, amount)
+    }
+
+    pub fn clip_title(self, tint: u32) -> u32 {
+        mix(tint, self.text, 0.52)
     }
 
     /// Clip header fill: a softened band in dark mode, a deepened band in light mode.

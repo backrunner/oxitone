@@ -18,6 +18,7 @@ fn spectrum_plot(p: &Input<'_>) -> Plot {
         "Harmonic spectrum",
         format!("{count} partials · C4 reference"),
     );
+    plot.diagram = crate::plugin::plot::dispatch::Diagram::Harmonics;
     plot.x = vec![
         (0.0, "H1".into()),
         (0.5, format!("H{}", (count / 2).max(1))),

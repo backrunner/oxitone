@@ -1,5 +1,6 @@
 pub(crate) mod controls;
 pub(crate) mod icons;
+pub(crate) mod motion;
 pub(crate) mod notice;
 pub(crate) mod paint_layer;
 pub(crate) mod panel;

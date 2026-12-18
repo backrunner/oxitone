@@ -6,7 +6,7 @@ use crate::{
     ui::icons::{icon, Icon},
 };
 use gpui::{prelude::*, *};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 const TREE_INSET: f32 = 8.;
 const TREE_INDENT: f32 = 16.;
@@ -87,7 +87,14 @@ pub fn view(this: &mut Preview, cx: &mut Context<Preview>) -> Div {
         let path = entry.path;
         let expanded = tree.expanded.contains(&path);
         let selected = tree.selected.as_ref() == Some(&path);
-        let name = path
+        let label = this.document.view.as_ref().and_then(|view| {
+            (depth == 0 && path == Path::new(&view.project_root))
+                .then_some(view.archive_path.as_deref())
+                .flatten()
+        });
+        let name = label
+            .map(Path::new)
+            .unwrap_or(&path)
             .file_name()
             .unwrap_or(path.as_os_str())
             .to_string_lossy()

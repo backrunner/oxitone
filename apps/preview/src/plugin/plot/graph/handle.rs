@@ -6,6 +6,8 @@ use crate::{
 };
 use gpui::{prelude::*, *};
 
+pub(super) const RADIUS: f32 = 11.;
+
 #[derive(Clone, Debug)]
 pub struct Axis {
     pub parameter: String,
@@ -65,6 +67,8 @@ pub fn overlay(handles: &[Handle], this: &PluginWindow, cx: &mut Context<PluginW
         let owner = o.read(cx);
         owner.document_ready() && owner.plugin_configuration_target(&this.target).is_some()
     });
+    let theme = this.panel_theme();
+    let hint = super::readout::hint(handles);
     for handle in handles {
         let parameters: Vec<_> = [&handle.x, &handle.y]
             .into_iter()
@@ -85,7 +89,7 @@ pub fn overlay(handles: &[Handle], this: &PluginWindow, cx: &mut Context<PluginW
         let area = area.clone();
         let recorded = this.parameter_bounds.clone();
         let key = handle.key();
-        let color = this.theme.track(handle.color);
+        let color = theme.track(handle.color);
         let selected = this.graph_selected.as_deref() == Some(key.as_str());
         let active = selected
             || this.owner.upgrade().is_some_and(|o| {
@@ -100,15 +104,14 @@ pub fn overlay(handles: &[Handle], this: &PluginWindow, cx: &mut Context<PluginW
                 .absolute()
                 .left(relative(handle.position.0.clamp(0., 1.)))
                 .top(relative(handle.position.1.clamp(0., 1.)))
-                .ml(px(-11.))
-                .mt(px(-11.))
-                .size(px(22.))
+                .ml(px(-RADIUS))
+                .mt(px(-RADIUS))
+                .size(px(2. * RADIUS))
                 .rounded_full()
                 .border_2()
-                .border_color(rgb(color))
-                .bg(rgb(this.theme.scope))
-                .when(active, |d| d.bg(crate::app::preview::alpha(color, 0.22)))
-                .text_color(rgb(color))
+                .border_color(rgb(if active { theme.text } else { color }))
+                .bg(rgb(if active { color } else { theme.scope }))
+                .text_color(rgb(if active { theme.on_color(color) } else { color }))
                 .text_size(px(font::CAPTION))
                 .font_weight(FontWeight::BOLD)
                 .flex()
@@ -116,7 +119,8 @@ pub fn overlay(handles: &[Handle], this: &PluginWindow, cx: &mut Context<PluginW
                 .justify_center()
                 .when(enabled, |d| {
                     d.cursor(CursorStyle::Crosshair)
-                        .hover(|d| d.bg(crate::app::preview::alpha(color, 0.22)))
+                        .hover(move |d| d.bg(rgb(color)).text_color(rgb(theme.on_color(color))))
+                        .tooltip(move |_, cx| crate::ui::controls::tip(theme, hint, cx))
                 })
                 .child(handle.label.clone())
                 .child(
@@ -184,6 +188,9 @@ pub fn begin(
     this.focus(window, cx);
     this.choice_open = None;
     this.graph_selected = Some(handle.key());
+    if let Some(axis) = handle.x.as_ref().or(handle.y.as_ref()) {
+        this.reveal_parameter(&axis.parameter);
+    }
     let Some(details) = &this.details else { return };
     let axes = if event.modifiers.alt && handle.auxiliary.is_some() {
         vec![(handle.auxiliary.as_ref(), false, 180.)]
@@ -205,12 +212,19 @@ pub fn begin(
                 .parameters
                 .iter()
                 .find(|p| !p.host && p.spec.id == axis.parameter)?;
-            Some(Binding::new(
-                parameter.clone(),
-                axis.range,
-                horizontal,
-                pixels,
-            ))
+            let binding = Binding::new(parameter.clone(), axis.range, horizontal, pixels);
+            Some(
+                if axis.parameter == "start"
+                    && this
+                        .panel
+                        .as_ref()
+                        .is_some_and(|l| l.plugin_id == "oxitone.sampler")
+                {
+                    binding.within_display()
+                } else {
+                    binding
+                },
+            )
         })
         .collect();
     let _ = this.owner.update(cx, |owner, cx| {

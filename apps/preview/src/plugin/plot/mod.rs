@@ -1,3 +1,4 @@
+mod deck;
 pub(crate) mod dispatch;
 pub(crate) mod effects;
 pub(crate) mod envelope;
@@ -6,10 +7,19 @@ pub(crate) mod graph;
 #[path = "../../../tests/unit/plugin/plot/instrument.rs"]
 pub(crate) mod instrument_tests;
 pub(crate) mod instruments;
+mod navigation;
+mod partials;
+pub(crate) mod reel_motion;
 pub(crate) mod response_view;
+#[cfg(test)]
+#[path = "../../../tests/unit/plugin/plot/space.rs"]
+mod space_tests;
+mod tape;
 #[cfg(test)]
 #[path = "../../../tests/unit/plugin/plot/tests.rs"]
 pub(crate) mod tests;
 pub(crate) mod view;
 pub(crate) mod visuals;
+mod wave_paint;
+pub(crate) mod wave_source;
 pub(crate) mod wave_view;

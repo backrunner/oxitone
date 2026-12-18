@@ -104,7 +104,7 @@ pub fn panel(details: &PluginDetails) -> Layout {
         {
             PanelSize {
                 width: 1120,
-                height: 720,
+                height: 650,
             }
         } else if bundled
             && crate::visualizer::is_visualizer(&descriptor.plugin_id)
@@ -117,16 +117,31 @@ pub fn panel(details: &PluginDetails) -> Layout {
         } else if bundled
             && matches!(
                 descriptor.plugin_id.as_str(),
-                "oxitone.eq" | "oxitone.dynamic-eq"
+                "oxitone.eq"
+                    | "oxitone.dynamic-eq"
+                    | "oxitone.multiband-transient"
+                    | "oxitone.drumkit"
             )
             && descriptor.plugin_version == "1.0.0"
         {
             PanelSize {
                 width: 1120,
-                height: if descriptor.plugin_id == "oxitone.dynamic-eq" {
-                    740
-                } else {
-                    640
+                height: match descriptor.plugin_id.as_str() {
+                    "oxitone.eq" => 592,
+                    "oxitone.dynamic-eq" => 752,
+                    _ => 740,
+                },
+            }
+        } else if bundled && descriptor.plugin_version == "1.0.0" && pages[0].groups.len() == 3 {
+            let simple = pages[0].groups.iter().all(|g| g.controls.len() <= 5);
+            PanelSize {
+                width: 1120,
+                height: match descriptor.plugin_id.as_str() {
+                    "oxitone.tape" => 582,
+                    "oxitone.sampler" => 664,
+                    "oxitone.multisampler" => 624,
+                    _ if simple => 612,
+                    _ => 740,
                 },
             }
         } else {
@@ -141,8 +156,19 @@ pub fn panel(details: &PluginDetails) -> Layout {
                     640
                 },
                 height: if bundled {
-                    if pages.iter().any(|page| page.groups.len() > 2) {
-                        740
+                    if descriptor.plugin_id == "oxitone.convolver" {
+                        660
+                    } else if descriptor.plugin_id == "oxitone.spectral-balancer" {
+                        692
+                    } else if pages.iter().any(|page| page.groups.len() > 2) {
+                        748
+                    } else if pages.len() == 1
+                        && pages[0]
+                            .groups
+                            .iter()
+                            .all(|g| g.controls.len() <= g.columns as usize)
+                    {
+                        576
                     } else {
                         640
                     }

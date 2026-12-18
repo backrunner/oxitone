@@ -16,7 +16,7 @@ pub fn view(
     enabled: bool,
     cx: &mut Context<PluginWindow>,
 ) -> Div {
-    let t = this.theme;
+    let t = this.oscillator_theme(&parameter.spec.id);
     let id = parameter.spec.id.clone();
     let open = this.choice_open.as_ref() == Some(&id);
     let selected = options
@@ -26,15 +26,20 @@ pub fn view(
             || crate::plugin::controls::render::value(parameter),
             |o| o.label.clone(),
         );
+    let selected_page = options
+        .iter()
+        .position(|o| o.value == parameter.value)
+        .unwrap_or_default()
+        / super::oscillator_picker::PAGE;
     let mut button = t
         .ghost(format!("select-{id}"), "")
         .w_full()
         .h(px(32.))
         .px_2()
-        .gap_2()
+        .gap_1()
         .justify_start()
-        .bg(rgb(t.bg))
-        .rounded(px(radius::MD))
+        .bg(rgb(t.inset))
+        .rounded(px(radius::XS))
         .child(
             div()
                 .text_color(rgb(t.muted))
@@ -43,7 +48,10 @@ pub fn view(
         );
     button = button.child(div().flex_1());
     if let Some(preview) = preview(this, &id, parameter.value) {
-        button = button.child(preview.w(px(40.)).h(px(20.)));
+        // Pair the shape and its complete name even in the three-oscillator layout.
+        if !id.starts_with("osc") || this.oscillators().inline_wave {
+            button = button.child(preview.w(px(26.)).h(px(18.)));
+        }
     }
     let p_auto = parameter.clone();
     let target_auto = this.target.clone();
@@ -73,6 +81,10 @@ pub fn view(
         ))
         .on_click(cx.listener(move |this, _, window, cx| {
             this.focus(window, cx);
+            this.choice_page = selected_page;
+            if let Some(area) = this.parameter_bounds.borrow().get(&format!("plugin:{id}")) {
+                this.choice_origin = area.bottom_left() + point(px(0.), px(3.));
+            }
             this.choice_open = if open { None } else { Some(id.clone()) };
             cx.notify();
         }))
@@ -91,15 +103,37 @@ pub fn view(
                 cx.stop_propagation();
             }),
         );
-    let mut root = div()
+    let root = div()
         .w_full()
         .py_1()
+        .when(this.small_panel(), |d| d.py(px(2.)))
         .child(crate::plugin::controls::input::record(
             button, parameter, this,
         ));
-    if !open {
+    if !open || super::oscillator_picker::owns(this, &parameter.spec.id) {
         return root;
     }
+    if matches!(
+        this.device,
+        crate::plugin::appearance::Device::External | crate::plugin::appearance::Device::Wave
+    ) {
+        root.child(tiles(options, parameter, this, enabled, cx))
+    } else {
+        root.child(super::menu::view(options, parameter, this, enabled, cx))
+    }
+}
+
+pub(super) fn tiles(
+    options: &[Choice],
+    parameter: &ParameterDetail,
+    this: &PluginWindow,
+    enabled: bool,
+    cx: &mut Context<PluginWindow>,
+) -> Div {
+    let t = this.oscillator_theme(&parameter.spec.id);
+    let in_display = super::oscillator_picker::owns(this, &parameter.spec.id);
+    let layout = this.oscillators();
+    let short = in_display && layout.tile < 48.;
     let mut choices = div()
         .mt_1()
         .p_1()
@@ -123,6 +157,7 @@ pub fn view(
             )
             .flex_1()
             .min_w(px(84.))
+            .when(in_display, |tile| tile.min_w_0().flex_basis(relative(0.31)))
             .h(px(30.))
             .gap_2()
             .px_2()
@@ -140,31 +175,39 @@ pub fn view(
             );
         if let Some(preview) = preview(this, &p.spec.id, value) {
             tile = tile
-                .h(px(58.))
+                .h(px(48.))
                 .flex_col()
                 .gap_1()
-                .py_1()
-                .child(preview.w_full().h(px(26.)));
+                .text_size(px(font::CAPTION))
+                .p_1()
+                .child(preview.w_full().h(px(if short { 11. } else { 20. })));
         }
         choices = choices.child(
-            tile.child(option.label.clone())
-                .when(!enabled, |d| d.cursor_default())
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    if !enabled {
-                        return;
-                    }
-                    this.focus(window, cx);
-                    this.choice_open = None;
-                    let _ = this.owner.update(cx, |owner, cx| {
-                        owner.set_plugin_parameter(&target, &identity, &p, value);
-                        cx.notify();
-                    });
+            tile.when(in_display, |tile| {
+                tile.h(px(layout.tile))
+                    .p_1()
+                    .text_size(px(font::SMALL))
+                    .when(short, |d| {
+                        d.gap(px(1.)).p(px(1.)).text_size(px(font::CAPTION))
+                    })
+            })
+            .child(div().truncate().child(option.label.clone()))
+            .when(!enabled, |d| d.cursor_default())
+            .on_click(cx.listener(move |this, _, window, cx| {
+                if !enabled {
+                    return;
+                }
+                this.focus(window, cx);
+                this.choice_open = None;
+                let _ = this.owner.update(cx, |owner, cx| {
+                    owner.set_plugin_parameter(&target, &identity, &p, value);
                     cx.notify();
-                })),
+                });
+                cx.notify();
+            })),
         );
     }
-    root = root.child(choices);
-    root
+    choices
 }
 
 fn preview(this: &PluginWindow, id: &str, value: f64) -> Option<Div> {
@@ -196,12 +239,10 @@ fn preview(this: &PluginWindow, id: &str, value: f64) -> Option<Div> {
     } else {
         return None;
     };
-    let color = if id.starts_with("oscB.") {
-        this.theme.secondary
-    } else if id.ends_with(".shape") {
+    let color = if id.ends_with(".shape") {
         this.theme.tracks[2]
     } else {
-        this.theme.accent
+        this.oscillator_theme(id).accent
     };
     Some(
         div().child(

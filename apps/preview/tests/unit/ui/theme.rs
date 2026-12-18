@@ -79,9 +79,12 @@ fn clip_headers_and_contents_stay_legible() {
         for tint in t.tracks {
             let header = t.clip_header(tint);
             readable(t.on_color(header), header, 4.5);
+            readable(t.clip_title(tint), t.clip_body(tint, false, true), 4.5);
+            readable(t.muted, t.clip_body(tint, false, false), 4.5);
+            for selected in [false, true] {
+                readable(t.clip_content(tint), t.clip_body(tint, selected, true), 3.);
+            }
             for lane in t.lanes {
-                let body = mix(lane, tint, t.clip_opacity);
-                readable(t.clip_content(tint), body, 3.);
                 readable(tint, lane, 3.);
             }
         }

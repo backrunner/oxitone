@@ -156,7 +156,13 @@ pub fn view(cx: &Context<Preview>) -> impl IntoElement {
                         || this.document.notes.marquee.is_some()
                         || this.document.automation.gesture.is_some()
                     {
-                        this.workspace.gesture = None;
+                        if let Some(crate::workspace::state::Gesture::Overview(pan)) =
+                            this.workspace.gesture.take()
+                        {
+                            if event.button == MouseButton::Left {
+                                pan.release(this, event.position.x);
+                            }
+                        }
                         if event.button == MouseButton::Left {
                             this.move_plugin_parameter(&MouseMoveEvent {
                                 position: event.position,

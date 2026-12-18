@@ -1,215 +1,161 @@
-//! GPUI heatmap rendering for the rolling 2D waterfall spectrogram.
-use super::fft::{format_hz, hz_max, hz_to_note};
-use super::spectrogram::{SpectrogramState, BANDS, COLUMNS};
-use super::Params;
-use crate::app::preview::alpha;
-use crate::plugin::panel::window::PluginWindow;
-use crate::ui::tokens::font;
+//! One GPU image per waterfall, with a calibrated color key and sample-clock ruler.
+use super::{
+    fft::{format_hz, hz_to_note},
+    frequency_axis::{crosshair, Frequency},
+    plot_area::{readings, PlotArea},
+    spectrogram::{Analysis, SpectrogramState, BANDS, COLUMNS},
+    Params,
+};
+use crate::{
+    plugin::{panel::window::PluginWindow, plot::graph::labels::text},
+    ui::theme::Theme,
+};
+use ::image::{Frame, Rgba, RgbaImage};
 use gpui::{prelude::*, *};
+use std::sync::Arc;
 
-pub struct Prepared {
-    floor_db: f32,
-    tilt_db: f64,
-    palette: i32,
-    f_max: f64,
-    span: f32,
-    columns: Vec<Vec<f32>>,
-    tilt_offsets: Vec<f32>,
-    hover_text: String,
+const PLOT: PlotArea = PlotArea {
+    left: 38.,
+    top: 14.,
+    right: 55.,
+    bottom: 28.,
+};
+
+#[derive(Clone, Copy)]
+struct Scale {
+    floor: f32,
+    colors: [u32; 256],
 }
 
-pub fn prepare(
-    state: Option<&SpectrogramState>,
-    p: &Params<'_>,
-    sample_rate: f64,
-    hover: Option<(f32, f32)>,
-) -> Prepared {
-    let floor_db = p.v("floorDb", -84.0) as f32;
-    let tilt_db = p.v("tiltDb", 3.0);
-    let palette = p.i("palette", 0);
-    let f_min = 20.0_f64;
-    let f_max = hz_max(sample_rate).max(40.0);
-    let span = (-floor_db).max(12.0);
-    let columns = state
-        .map(SpectrogramState::columns_cloned)
-        .unwrap_or_default();
-    let tilt_offsets: Vec<f32> = (0..BANDS)
-        .map(|b| {
-            let hz = f_min * (f_max / f_min).powf(b as f64 / (BANDS - 1) as f64);
-            (tilt_db * (hz / 1000.0).log2()) as f32
-        })
-        .collect();
-    let hover_text = hover.map_or_else(
-        || "Time → · Log Frequency ↑".into(),
-        |(_, ny)| {
-            let hz = f_min * (f_max / f_min).powf(f64::from((1.0 - ny).clamp(0.0, 1.0)));
-            format!("Cursor {} ({})", format_hz(hz), hz_to_note(hz))
-        },
-    );
-    Prepared {
-        floor_db,
-        tilt_db,
-        palette,
-        f_max,
-        span,
-        columns,
-        tilt_offsets,
-        hover_text,
+impl Scale {
+    fn new(p: &Params<'_>, t: Theme) -> Self {
+        let palette = p.i("palette", 0);
+        Self {
+            floor: p.v("floorDb", -84.) as f32,
+            colors: std::array::from_fn(|i| heat_color(i as f32 / 255., palette, t.dark)),
+        }
+    }
+
+    fn bitmap(&self, state: &SpectrogramState, freq: Frequency) -> Arc<RenderImage> {
+        // GPUI's Metal atlas expects BGRA bytes and discards unreferenced frames.
+        let mut pixels = RgbaImage::new(COLUMNS as u32, BANDS as u32);
+        let start = COLUMNS - state.columns.len();
+        for y in 0..BANDS {
+            let band = BANDS - 1 - y;
+            let offset = freq.offset(band_hz(freq, band));
+            for (i, data) in state.columns.iter().enumerate() {
+                let level = ((data[band] + offset - self.floor) / -self.floor).clamp(0., 1.);
+                let rgb = self.colors[(level * 255.).round() as usize];
+                let [b, g, r, _] = rgb.to_le_bytes();
+                pixels.put_pixel((start + i) as u32, y as u32, Rgba([b, g, r, 255]));
+            }
+        }
+        Arc::new(RenderImage::new([Frame::new(pixels)]))
+    }
+
+    fn legend(&self, at: Bounds<Pixels>, t: Theme, w: &mut Window, cx: &mut App) {
+        let origin = at.top_right() + point(px(10.), px(0.));
+        let step = at.size.height / 128.;
+        for i in 0..128 {
+            let pos = origin + point(px(0.), step * i as f32);
+            w.paint_quad(fill(
+                Bounds::new(pos, size(px(7.), step + px(0.5))),
+                rgb(self.colors[255 - i * 2]),
+            ));
+        }
+        let divisions = if at.size.height >= px(225.) { 6 } else { 4 };
+        for i in 0..=divisions {
+            let frac = i as f32 / divisions as f32;
+            let label = format!("{:.0}", if i == 0 { 0. } else { self.floor * frac });
+            let pos = origin + point(px(12.), at.size.height * frac - px(6.));
+            text(&label, pos, t.muted, None, w, cx);
+        }
     }
 }
 
-pub fn render(data: Prepared, this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
+pub fn view(
+    state: Option<&SpectrogramState>,
+    p: &Params<'_>,
+    sample_rate: f64,
+    this: &PluginWindow,
+    cx: &Context<PluginWindow>,
+) -> Div {
     let t = this.theme;
     let hover = this.visualizer_hover;
-    let bounds_cell = this.visualizer_bounds.clone();
-    let Prepared {
-        floor_db,
-        tilt_db,
-        palette,
-        f_max,
-        span,
-        columns,
-        tilt_offsets,
-        hover_text,
-    } = data;
-
+    let a = state
+        .and_then(SpectrogramState::settings)
+        .unwrap_or_else(|| Analysis::new(sample_rate, p));
+    let tilt = p.v("tiltDb", 3.);
+    let freq = Frequency::new(a.sample_rate, tilt);
+    let scale = Scale::new(p, t);
+    let bitmap = state
+        .filter(|s| !s.columns.is_empty())
+        .map(|s| scale.bitmap(s, freq));
+    let mode = match a.mode {
+        1 => "Mid",
+        2 => "Side",
+        _ => "Stereo",
+    };
+    let readout = if let Some((x, y)) = hover {
+        let probe = state.and_then(|s| s.probe(x, y));
+        probe.map_or_else(
+            || "—".to_owned(),
+            |(col, band, db)| {
+                let hz = band_hz(freq, band);
+                let time = (COLUMNS - 1 - col) as f32 * a.span() / COLUMNS as f32;
+                format!(
+                    "−{time:.2} s   {}   {}   {db:.1} dBFS",
+                    format_hz(hz),
+                    hz_to_note(hz)
+                )
+            },
+        )
+    } else {
+        format!("{mode}   {} pt   {:.1} s", a.size, a.span())
+    };
     div()
         .w_full()
         .flex()
         .flex_col()
-        .gap_1()
+        .flex_grow(1.)
         .child(
-            div()
-                .flex()
-                .justify_between()
-                .text_size(px(font::CAPTION))
-                .font(crate::ui::theme::numeric_font(FontWeight::MEDIUM))
-                .text_color(rgb(t.muted))
-                .child(hover_text)
-                .child(format!(
-                    "Floor {floor_db:.0} dB · Tilt {tilt_db:+.1} dB/oct"
-                )),
+            readings(t)
+                .child(readout)
+                .child(format!("Tilt {tilt:+.1} dB/oct")),
         )
-        .child(
-            div()
-                .id("visualizer-spectrogram-canvas")
-                .w_full()
-                .h(px(260.0))
-                .rounded_md()
-                .bg(rgb(t.scope))
-                .border_1()
-                .border_color(rgb(t.border))
-                .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
-                    let at = plot_bounds(this.visualizer_bounds.get());
-                    if at.contains(&event.position) {
-                        let nx = (f32::from(event.position.x - at.origin.x)
-                            / f32::from(at.size.width).max(1.0))
-                        .clamp(0.0, 1.0);
-                        let ny = (f32::from(event.position.y - at.origin.y)
-                            / f32::from(at.size.height).max(1.0))
-                        .clamp(0.0, 1.0);
-                        this.visualizer_hover = Some((nx, ny));
-                    } else {
-                        this.visualizer_hover = None;
-                    }
-                    cx.notify();
-                }))
-                .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                    if !*hovered && this.visualizer_hover.take().is_some() {
-                        cx.notify();
-                    }
-                }))
-                .child(
-                    canvas(
-                        move |bounds, _, _| {
-                            bounds_cell.set(bounds);
-                        },
-                        move |bounds, _, window, cx| {
-                            let at = plot_bounds(bounds);
-                            paint_axis(at, f_max, t, window, cx);
-                            window.with_content_mask(Some(ContentMask { bounds: at }), |window| {
-                                let col_w = at.size.width / COLUMNS as f32;
-                                let band_h = at.size.height / BANDS as f32;
-                                let start_col = COLUMNS.saturating_sub(columns.len());
-                                for (idx, col) in columns.iter().enumerate() {
-                                    let x = at.origin.x + col_w * (start_col + idx) as f32;
-                                    for (b, &raw) in col.iter().enumerate() {
-                                        let db = raw + tilt_offsets[b];
-                                        let norm = ((db - floor_db) / span).clamp(0.0, 1.0);
-                                        if norm <= 0.02 {
-                                            continue;
-                                        }
-                                        let y = at.origin.y + band_h * (BANDS - 1 - b) as f32;
-                                        window.paint_quad(fill(
-                                            Bounds::new(
-                                                point(x, y),
-                                                size(col_w + px(0.5), band_h + px(0.5)),
-                                            ),
-                                            rgb(heat_color(norm, palette, t.dark)),
-                                        ));
-                                    }
-                                }
-                                if let Some((_, hy)) = hover {
-                                    window.paint_quad(fill(
-                                        Bounds::new(
-                                            point(at.origin.x, at.origin.y + at.size.height * hy),
-                                            size(at.size.width, px(1.0)),
-                                        ),
-                                        alpha(t.text, 0.5),
-                                    ));
-                                }
-                            });
-                        },
-                    )
-                    .size_full(),
-                ),
-        )
-}
-
-fn plot_bounds(bounds: Bounds<Pixels>) -> Bounds<Pixels> {
-    Bounds::new(
-        bounds.origin + point(px(38.0), px(10.0)),
-        size(
-            (bounds.size.width - px(48.0)).max(px(1.0)),
-            (bounds.size.height - px(20.0)).max(px(1.0)),
-        ),
-    )
-}
-
-fn paint_axis(
-    at: Bounds<Pixels>,
-    f_max: f64,
-    t: crate::ui::theme::Theme,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    let ratio = (f_max / 20.0).ln().max(1e-6);
-    for (hz, label) in [
-        (50.0, "50"),
-        (100.0, "100"),
-        (500.0, "500"),
-        (1000.0, "1k"),
-        (5000.0, "5k"),
-        (10000.0, "10k"),
-    ] {
-        if hz > f_max {
-            continue;
-        }
-        let y = 1.0 - ((hz / 20.0).ln() / ratio) as f32;
-        let pos = at.origin + point(px(0.0), at.size.height * y);
-        window.paint_quad(fill(
-            Bounds::new(pos, size(at.size.width, px(1.0))),
-            alpha(t.border, 0.35),
-        ));
-        crate::plugin::plot::graph::paint::text(
-            label,
-            pos - point(px(32.0), px(6.0)),
-            t.muted,
-            None,
-            window,
+        .child(PLOT.interactive(
+            "visualizer-spectrogram-canvas",
+            this.plot_height(260., 196.),
+            this,
             cx,
-        );
-    }
+            move |at, w, cx| {
+                if let Some(texture) = bitmap {
+                    if let Err(e) = w.paint_image(at, at, Corners::default(), texture, 0, false) {
+                        eprintln!("Could not draw spectrogram: {e}");
+                    }
+                }
+                freq.axis(at, true, t, w, cx);
+                scale.legend(at, t, w, cx);
+                let steps = if at.size.width < px(480.) { 4 } else { 8 };
+                for i in 0..=steps {
+                    let u = i as f32 / steps as f32;
+                    let pos = at.bottom_left() + point(at.size.width * u, px(6.));
+                    let label = if i == steps {
+                        "Now".to_owned()
+                    } else {
+                        format!("−{:.1} s", (1. - u) * a.span())
+                    };
+                    text(&label, pos, t.muted, Some(at), w, cx);
+                }
+                if let Some(hover) = hover {
+                    crosshair(at, hover, 0xffffff, w);
+                }
+            },
+        ))
+}
+
+fn band_hz(freq: Frequency, band: usize) -> f64 {
+    freq.hz(band as f32 / (BANDS - 1) as f32)
 }
 
 fn heat_color(u: f32, palette: i32, dark: bool) -> u32 {

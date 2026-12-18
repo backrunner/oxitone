@@ -111,6 +111,12 @@ fn all_five_visualizer_layouts_validate_cleanly() {
         let layout = panel(&details);
         assert_eq!(layout.size.width, 920);
         assert_eq!(layout.size.height, 660);
+        if id == "oxitone.spectrogram" {
+            let display = &layout.pages[0].groups[1];
+            // Keep Freeze on the same row as the two knobs below the full-width picker.
+            assert_eq!(display.columns, 3);
+            assert_eq!(display.controls[0].bindings(), ["palette"]);
+        }
         validate(&layout, &descriptor).unwrap_or_else(|e| panic!("{id}: {e}"));
     }
 }

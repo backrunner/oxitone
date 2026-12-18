@@ -10,6 +10,7 @@ use std::{sync::Arc, time::Duration};
 
 pub struct Preview {
     pub(crate) backend: Backend,
+    pub(crate) desktop: Option<crate::desktop::Desktop>,
     pub document: crate::document::ui::DocumentUi,
     pub theme: Theme,
     pub project: Option<Arc<ViewProject>>,
@@ -51,7 +52,12 @@ pub struct Preview {
 }
 
 impl Preview {
-    pub fn new(backend: Backend, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        backend: Backend,
+        desktop: Option<crate::desktop::Desktop>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let owner = cx.weak_entity();
         window.on_window_should_close(cx, move |window, cx| {
             owner
@@ -85,6 +91,7 @@ impl Preview {
         .detach();
         Self {
             backend,
+            desktop,
             document: Default::default(),
             theme: Theme::from_appearance(window.appearance()),
             project: None,
@@ -108,7 +115,12 @@ impl Preview {
             selected_scope: "mix_master".into(),
             zoom: 17.0,
             piano: crate::piano::layout::PianoState::default(),
-            workspace: crate::workspace::state::Workspace::default(),
+            workspace: crate::workspace::state::Workspace {
+                piano_fraction: crate::workspace::layout::initial_split(f32::from(
+                    window.viewport_size().width,
+                )),
+                ..Default::default()
+            },
             loop_enabled: false,
             loop_start: 0.0,
             loop_end: 16.0,
@@ -137,10 +149,16 @@ impl Preview {
                 UiEvent::Accepted(project) => {
                     if self.project.is_none() {
                         self.loop_end = project.plan.content_end_beat.to_f64().max(4.0);
-                        self.document.patterns_open = true;
-                        self.document
-                            .windows
-                            .focus(crate::workspace::windows::manager::WindowId::Patterns);
+                        self.workspace.dock_open = true;
+                        self.workspace.dock = crate::workspace::layout::DockMode::Split;
+                        if let Some(order) = self
+                            .document
+                            .view
+                            .as_ref()
+                            .and_then(|v| v.arrangement_order.as_ref())
+                        {
+                            self.selected_clip = project.first_in_order(&order.tracks);
+                        }
                     }
                     if self.selected_scope != "mix_master"
                         && !project
@@ -192,6 +210,7 @@ impl Preview {
                 UiEvent::Shutdown => cx.quit(),
             }
         }
+        self.poll_desktop();
         if self
             .close
             .complete(self.document.view.as_ref(), self.document.pending.is_some())

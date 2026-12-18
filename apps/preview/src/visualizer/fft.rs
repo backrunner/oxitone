@@ -94,7 +94,7 @@ pub fn hz_max(sample_rate: f64) -> f64 {
 }
 
 /// Map `raw_db` onto `points` logarithmically spaced bands in `20 Hz .. hz_max(sample_rate)`.
-/// Uses linear interpolation at low frequencies and max-bin pooling at high frequencies.
+/// Pool every bin inside each band, interpolating only for bands without an FFT center.
 pub fn map_log_spectrum(
     raw_db: &[f32],
     sample_rate: f64,
@@ -123,7 +123,7 @@ pub fn map_log_spectrum(
         let f1 = f_min * ratio.powf(u1);
         let b0 = (f0 * fft_size as f64 / sample_rate).ceil().max(1.0) as usize;
         let b1 = (f1 * fft_size as f64 / sample_rate).floor() as usize;
-        let db = if b1 > b0 && b0 <= max_bin {
+        let db = if b1 >= b0 && b0 <= max_bin {
             let end = b1.min(max_bin);
             raw_db[b0..=end].iter().copied().fold(-180.0_f32, f32::max)
         } else {

@@ -2,12 +2,13 @@
 use std::collections::VecDeque;
 
 pub(super) const MAX_CHUNKS: usize = 8;
-const MAX_PER_CHUNK: usize = 256;
+const MAX_PER_CHUNK: usize = 512;
 
 #[derive(Default)]
 pub struct VectorscopeState {
     chunks: VecDeque<Vec<[f32; 2]>>,
     pub correlation: f32,
+    pub signal: bool,
     pub width_pct: f32,
     pub balance_db: f32,
 }
@@ -18,7 +19,7 @@ impl VectorscopeState {
             return;
         }
         let total = interleaved.len() / 2;
-        let stride = (total / MAX_PER_CHUNK).max(1);
+        let stride = total.div_ceil(MAX_PER_CHUNK);
         let mut chunk = Vec::with_capacity(total.min(MAX_PER_CHUNK));
         let (mut ll, mut rr, mut lr, mut mm, mut ss) =
             (0.0_f64, 0.0_f64, 0.0_f64, 0.0_f64, 0.0_f64);
@@ -61,6 +62,7 @@ impl VectorscopeState {
         } else {
             0.0
         };
+        self.signal = total_ms > 1e-12;
         self.correlation = self.correlation * 0.65 + corr * 0.35;
         self.width_pct = self.width_pct * 0.65 + width * 0.35;
         self.balance_db = self.balance_db * 0.65 + bal * 0.35;

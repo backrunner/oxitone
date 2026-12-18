@@ -30,7 +30,16 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                     })),
                 ),
         );
-    for (key, action) in [
+    let desktop = [
+        ("⌘ N / ⇧ ⌘ N", "New .oxi file / TypeScript folder"),
+        ("⌘ O", "Open a file or project folder"),
+    ];
+    let project = [
+        (
+            "Click overview / drag",
+            "Locate a beat / scroll the arrangement",
+        ),
+        ("Track device icon", "Open the instrument"),
         ("Click timeline / piano ruler", "Set cue position"),
         ("Double-click / ⌥ click", "Play from pointer position"),
         ("Space", "Play / pause"),
@@ -46,7 +55,12 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
             "Zoom time / zoom piano key height",
         ),
         ("Middle drag / ⌘ ⌥ drag", "Pan piano roll"),
-    ] {
+    ];
+    for (key, action) in desktop
+        .into_iter()
+        .filter(|_| this.desktop.is_some())
+        .chain(project)
+    {
         panel = panel.child(
             div()
                 .flex()
@@ -105,6 +119,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
             ),
             ("Escape · ⌘ Z / Shift Z", "Cancel gesture · undo / redo"),
             ("⌘ S · ⌘ E", "Save project · open / close the code editor"),
+            ("⇧ ⌘ S", "Save a copy of this draft as .oxi"),
             (
                 "Playlist: Shift drag / ⌘ D",
                 "Copy clips / repeat selection after its end",

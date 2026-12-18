@@ -38,6 +38,7 @@ pub fn build(p: &Input<'_>) -> Vec<Plot> {
     .map(|(v, s)| (v, s.into()))
     .to_vec();
     if p.id() == "oxitone.eq" {
+        plot.diagram = crate::plugin::plot::dispatch::Diagram::Equalizer;
         plot.baseline = 0.5;
         let y = |db: f64| (24. - db) / 48.;
         plot.y = [

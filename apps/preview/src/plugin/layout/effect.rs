@@ -31,9 +31,9 @@ pub fn pages(descriptor: &PluginDescriptor) -> Option<Vec<Page>> {
             (
                 "Periodic LFO",
                 &[
+                    "lfoShape",
                     "rateBeats",
                     "rateSeconds",
-                    "lfoShape",
                     "lfoDepth",
                     "lfoPhase",
                 ],
@@ -50,9 +50,9 @@ pub fn pages(descriptor: &PluginDescriptor) -> Option<Vec<Page>> {
             (
                 "Periodic LFO",
                 &[
+                    "lfoShape",
                     "rateBeats",
                     "rateSeconds",
-                    "lfoShape",
                     "lfoDepth",
                     "lfoPhase",
                 ],
@@ -169,13 +169,13 @@ pub fn pages(descriptor: &PluginDescriptor) -> Option<Vec<Page>> {
             ("Phase", &["phaseAmount", "phaseHz"]),
         ],
         "oxitone.de-esser" => &[
-            ("Detector", &["frequencyHz", "q", "mode", "listen"]),
+            ("Detector", &["mode", "frequencyHz", "q", "listen"]),
             ("Dynamics", &["thresholdDb", "maxReductionDb", "releaseMs"]),
         ],
         "oxitone.auto-pan" => &[
             (
                 "Modulation",
-                &["rateBeats", "rateSeconds", "shape", "depth"],
+                &["shape", "rateBeats", "rateSeconds", "depth"],
             ),
             (
                 "Stereo & bass",

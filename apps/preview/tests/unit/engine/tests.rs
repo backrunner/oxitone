@@ -108,6 +108,11 @@ fn presentation_uses_chronology_and_shared_pattern_identity_instead_of_canonical
     project.snapshot.pattern_clips.insert(0, repeat);
     project.snapshot.pattern_clips.push(early);
     assert_eq!(project.initial_clip().unwrap().id, "pcl_z_first");
+    let id = project.initial_clip().unwrap().track_id.clone();
+    assert_eq!(
+        project.first_in_order(&["empty".into(), id]).as_deref(),
+        Some("pcl_z_first")
+    );
     assert_eq!(project.pattern_label("pat_z_first"), "Pattern 01");
     assert_eq!(project.pattern_label("pat_keys"), "Pattern 02");
     assert_eq!(

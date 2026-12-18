@@ -9,16 +9,23 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> impl IntoEle
     let scroll = this.scroll.clone();
     div()
         .id("plugin-detail-scrollbar")
-        .w(px(12.))
+        .when(
+            this.device != crate::plugin::appearance::Device::External,
+            |d| d.absolute().top_0().right_0(),
+        )
+        .w(px(9.))
         .h_full()
         .flex_shrink_0()
-        .cursor_pointer()
+        .when(this.scroll.max_offset().y > px(0.), |d| d.cursor_pointer())
         .child(
             canvas(
                 |_, _, _| {},
                 move |at, _, window, _| {
                     measured.set(at);
                     let max = f32::from(scroll.max_offset().y);
+                    if max <= 0. {
+                        return;
+                    }
                     let (start, length) = thumb(
                         f32::from(at.size.height),
                         f32::from(scroll.bounds().size.height),
@@ -28,10 +35,10 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> impl IntoEle
                     window.paint_quad(
                         fill(
                             Bounds::new(
-                                at.origin + point(px(4.), px(start)),
+                                at.origin + point(px(2.5), px(start)),
                                 size(px(4.), px(length)),
                             ),
-                            rgb(if max > 0. { theme.muted } else { theme.border }),
+                            rgb(theme.muted),
                         )
                         .corner_radii(px(2.)),
                     );

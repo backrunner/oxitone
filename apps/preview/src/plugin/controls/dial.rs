@@ -1,60 +1,98 @@
-//! Dial paint only; shared gesture wrappers own input and source transactions.
-use crate::{app::preview::alpha, ui::theme::Theme};
+//! Calibrated dial. The white notch marks the declared reset value. The colored
+//! sweep starts at zero for signed parameters and at minimum otherwise.
+use super::parameter_drag::Range;
+use crate::{app::preview::alpha, plugin::details::ParameterDetail, ui::theme::Theme};
 use gpui::{prelude::*, *};
 
-pub fn dial(fraction: f32, bipolar: bool, theme: Theme) -> impl IntoElement {
+pub fn dial(parameter: &ParameterDetail, theme: Theme) -> impl IntoElement {
+    let range = Range::parameter(&parameter.spec);
+    let fraction = parameter.fraction();
+    let default = range.fraction(parameter.spec.default).clamp(0., 1.) as f32;
+    let neutral = if range.min < 0. && range.max > 0. {
+        range.fraction(0.) as f32
+    } else {
+        0.
+    };
     canvas(
         |_, _, _| {},
         move |at, _, window, _| {
-            let center = at.origin + point(at.size.width / 2., px(29.));
-            let position = |fraction: f32, radius: f32| {
-                let angle = (-225. + 270. * fraction).to_radians();
-                center + point(px(radius * angle.cos()), px(radius * angle.sin()))
+            let center = at.origin + point(at.size.width / 2., px(30.));
+            let position = |value: f32, radius: f32| {
+                let angle = (-225. + 270. * value).to_radians();
+                center + point(px(angle.cos() * radius), px(angle.sin() * radius))
             };
-            for i in 0..=10 {
-                let at = position(i as f32 / 10., 27.);
-                window.paint_quad(fill(
-                    Bounds::new(at - point(px(0.7), px(0.7)), size(px(1.4), px(1.4))),
-                    alpha(theme.muted, if i == 5 && bipolar { 0.8 } else { 0.35 }),
-                ));
-            }
-            let arc = |from: f32, to: f32, width: f32, color: Hsla, window: &mut Window| {
+            let circle = |r: f32, y: f32| {
+                Bounds::new(
+                    center - point(px(r), px(r - y)),
+                    size(px(2. * r), px(2. * r)),
+                )
+            };
+            let gradient = |a, b| {
+                linear_gradient(
+                    180.,
+                    linear_color_stop(rgb(a), 0.),
+                    linear_color_stop(rgb(b), 1.),
+                )
+            };
+            let arc = |start: f32, end: f32, radius, width, color: Hsla, window: &mut Window| {
+                if (start - end).abs() < 0.002 {
+                    return;
+                }
                 let mut path = PathBuilder::stroke(px(width));
-                for i in 0..=48 {
-                    let point = position(from + (to - from) * i as f32 / 48., 23.);
-                    if i == 0 {
-                        path.move_to(point);
-                    } else {
-                        path.line_to(point);
-                    }
+                let samples = ((end - start).abs() * 54.).ceil() as usize;
+                path.move_to(position(start, radius));
+                for i in 1..=samples {
+                    path.line_to(position(
+                        start + (end - start) * i as f32 / samples as f32,
+                        radius,
+                    ));
                 }
                 if let Ok(path) = path.build() {
                     window.paint_path(path, color);
                 }
             };
-            arc(0., 1., 2.5, rgb(theme.border).into(), window);
-            let start = if bipolar { 0.5 } else { 0. };
+            window.paint_quad(fill(circle(25., 0.), rgb(theme.inset)).corner_radii(px(25.)));
+            // Major marks at quarters, with the reset notch independent of the scale.
+            let mut ticks = PathBuilder::stroke(px(1.));
+            for tick in 0..=16 {
+                let value = tick as f32 / 16.;
+                ticks.move_to(position(value, 26.));
+                ticks.line_to(position(value, if tick % 4 == 0 { 29. } else { 27.25 }));
+            }
+            if let Ok(path) = ticks.build() {
+                window.paint_path(path, alpha(theme.muted, 0.53));
+            }
+            let mut mark = PathBuilder::stroke(px(1.7));
+            mark.move_to(position(default, 25.8));
+            mark.line_to(position(default, 29.6));
+            if let Ok(path) = mark.build() {
+                window.paint_path(path, rgb(theme.text));
+            }
+            arc(0., 1., 23., 3., rgb(theme.border_strong).into(), window);
             arc(
-                start,
+                neutral,
                 fraction,
-                6.,
-                alpha(theme.accent, 0.10).into(),
+                23.,
+                2.8,
+                rgb(theme.accent).into(),
                 window,
             );
-            arc(start, fraction, 2.5, rgb(theme.accent).into(), window);
-            window.paint_quad(quad(
-                Bounds::new(center - point(px(18.), px(18.)), size(px(36.), px(36.))),
-                px(18.),
-                rgb(theme.raised),
-                px(1.),
-                alpha(theme.muted, 0.15),
-                BorderStyle::default(),
-            ));
-            let mut line = PathBuilder::stroke(px(2.));
-            line.move_to(position(fraction, 9.));
-            line.line_to(position(fraction, 15.));
-            if let Ok(path) = line.build() {
-                window.paint_path(path, rgb(theme.accent));
+
+            let (rim, edge, face, shade) = if theme.dark {
+                (0x626a75, 0x101217, 0x393e48, 0x1e2229)
+            } else {
+                (0xffffff, 0xa4afbe, 0xffffff, 0xd6dde6)
+            };
+            window.paint_quad(
+                fill(circle(20., 1.6), alpha(0x000000, theme.shadow)).corner_radii(px(20.)),
+            );
+            window.paint_quad(fill(circle(19.6, 0.), gradient(rim, edge)).corner_radii(px(19.6)));
+            window.paint_quad(fill(circle(18.5, 0.), gradient(face, shade)).corner_radii(px(18.5)));
+            let mut index = PathBuilder::stroke(px(2.2));
+            index.move_to(position(fraction, 5.));
+            index.line_to(position(fraction, 18.7));
+            if let Ok(path) = index.build() {
+                window.paint_path(path, rgb(theme.text));
             }
         },
     )

@@ -11,12 +11,11 @@ pub struct ExportJob {
     pub snapshot: ProjectSnapshot,
     pub source: ExportSource,
     pub options: RenderOptions,
+    working: Option<PathBuf>,
 }
 
 pub fn run(job: ExportJob) -> Result<RenderReport, String> {
-    if job.options.path.as_os_str().is_empty() {
-        return Err("Output path cannot be empty".into());
-    }
+    super::destination::check_output(&job.options.path, job.working.as_deref())?;
     let load_builtins = job.source.load_builtins.unwrap_or(true);
     let (registry, _loaded, _libraries) = LoadedPlugins::load(
         job.source.plugins,
@@ -52,6 +51,7 @@ impl Preview {
             snapshot: project.snapshot.clone(),
             source: project.export_source.clone(),
             options: self.document.export.to_render_options(),
+            working: self.archive_location().map(|(_, root)| root),
         };
         let task = cx.background_executor().spawn(async move { run(job) });
         cx.spawn(async move |this, cx| {

@@ -1,3 +1,12 @@
+mod compressor;
+mod decay;
+mod diagram;
+mod echoes;
 pub(crate) mod handle;
+pub(crate) mod keyboard;
+pub(crate) mod kit;
+pub(crate) mod labels;
+pub(crate) mod monitor;
 pub(crate) mod paint;
 pub(crate) mod readout;
+pub(crate) mod sample;

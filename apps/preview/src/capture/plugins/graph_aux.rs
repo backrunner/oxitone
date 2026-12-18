@@ -5,6 +5,7 @@ use gpui::*;
 #[derive(Default)]
 pub struct Smoke {
     stage: u8,
+    time: super::compression::Smoke,
     before: f64,
     after: f64,
     revision: u64,
@@ -18,7 +19,7 @@ impl Smoke {
         window: &mut Window,
         cx: &mut App,
     ) -> bool {
-        let eq = panel
+        let plugin_id = panel
             .read(cx)
             .details
             .as_ref()
@@ -26,16 +27,9 @@ impl Smoke {
             .info
             .descriptor
             .plugin_id
-            == "oxitone.eq";
-        let compressor = panel
-            .read(cx)
-            .details
-            .as_ref()
-            .unwrap()
-            .info
-            .descriptor
-            .plugin_id
-            == "oxitone.compressor";
+            .as_str();
+        let eq = matches!(plugin_id, "oxitone.eq" | "oxitone.dynamic-eq");
+        let compressor = plugin_id == "oxitone.compressor";
         if !eq && !compressor {
             return true;
         }
@@ -127,7 +121,7 @@ impl Smoke {
             }
             5 => {
                 assert_eq!(value(cx), self.after);
-                return true;
+                return !compressor || self.time.run(view, panel, window, cx);
             }
             _ => unreachable!(),
         }

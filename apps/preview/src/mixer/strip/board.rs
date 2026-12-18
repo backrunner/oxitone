@@ -23,7 +23,8 @@ pub fn view(
     let chain = &this.workspace.chain;
     let layout = crate::mixer::chain::layout::Layout::for_mixer(height, chain.preferred);
     let chain_height = if chain.open { layout.height() } else { 0. };
-    let strip_height = (height - 54. - chain_height).max(356.);
+    let strip_height = (height - crate::ui::tokens::size::PANEL_HEADER - 10. - chain_height)
+        .max(super::channel::MINIMUM);
     let inspector_width = this
         .workspace
         .inspector_width
@@ -36,6 +37,13 @@ pub fn view(
         } else {
             0.
         };
+    // Share the measured height so a wrapped source never staggers the FX rows.
+    let single = crate::mixer::inserts::rack_plan::SOURCE;
+    let source_height = strips
+        .iter()
+        .filter(|s| s.instrument)
+        .map(|s| this.slot_height(&s.kind, single, cx))
+        .fold(single, f32::max);
     let mut bank = div()
         .flex()
         .h(px(strip_height))
@@ -46,6 +54,7 @@ pub fn view(
             strip,
             selected.relation(&strip.id),
             strip_height,
+            source_height,
             cx,
         ));
     }
@@ -79,6 +88,7 @@ pub fn view(
                             master,
                             selected.relation(&master.id),
                             strip_height,
+                            source_height,
                             cx,
                         )),
                 ),
@@ -160,6 +170,9 @@ pub fn view(
     }
     div()
         .id("mixer-panel")
+        .w(px(width))
+        .max_w(px(width))
+        .overflow_hidden()
         .track_focus(&this.mixer_focus)
         .on_mouse_down(
             MouseButton::Left,
@@ -191,13 +204,17 @@ pub fn view(
                 cx.notify();
             }
         }))
-        .flex_1()
+        .flex_shrink_0()
         .min_w_0()
         .h_full()
         .flex()
         .flex_col()
         .bg(rgb(theme.bg))
-        .child(crate::mixer::header::view(this, selected, width, cx))
+        .child(
+            crate::mixer::header::view(this, selected, width, cx)
+                .w_full()
+                .min_w_0(),
+        )
         .child(body)
         .when(chain.open, |d| {
             d.child(crate::mixer::chain::panel::view(

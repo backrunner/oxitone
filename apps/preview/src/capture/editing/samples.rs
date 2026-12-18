@@ -96,6 +96,12 @@ impl Smoke {
                     .unwrap();
                 self.instance = ch.instrument.instance_id.clone().unwrap();
                 self.resource = ch.instrument.resources.as_ref().unwrap()["sample"].clone();
+                assert!(s
+                    .project
+                    .as_ref()
+                    .unwrap()
+                    .sample_waveforms
+                    .contains_key(&self.resource));
                 s.open_plugin(DetailTarget::Instrument(ch.id.clone()), cx);
                 cx.notify();
             }),
@@ -120,6 +126,9 @@ impl Smoke {
                     self.resource
                 );
                 assert_eq!(p.snapshot.samples.len(), self.samples + 2);
+                assert!(p
+                    .sample_waveforms
+                    .contains_key(&ch.instrument.resources.as_ref().unwrap()["sample"]));
                 press("cmd-z", window, cx);
             }
             14 => {

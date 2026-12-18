@@ -15,7 +15,7 @@ impl Theme {
             .items_center()
             .justify_center()
             .flex_shrink_0()
-            .rounded(px(radius::MD))
+            .rounded(px(radius::SM))
             .bg(rgb(self.button))
             .text_color(rgb(self.text))
             .text_size(px(font::SMALL))
@@ -85,17 +85,13 @@ impl Theme {
             .tooltip(move |_, cx| tip_view(self, tip, cx))
     }
 
-    /// Recessed well grouping related tools, like a segmented control.
+    /// Keep related tools on the same baseline. Only active controls have a fill.
     pub fn tool_group(self) -> Div {
         div()
             .flex()
             .items_center()
             .gap(px(2.))
-            .p(px(2.))
-            .rounded(px(radius::LG))
-            .bg(rgb(self.inset))
-            .border_1()
-            .border_color(alpha(self.border, 0.8))
+            .p(px(3.))
             .flex_shrink_0()
     }
 
@@ -105,10 +101,10 @@ impl Theme {
             .flex()
             .items_center()
             .flex_shrink_0()
-            .rounded(px(radius::LG))
+            .rounded(px(radius::SM))
             .bg(rgb(self.inset))
             .border_1()
-            .border_color(alpha(self.border_strong, 0.7))
+            .border_color(alpha(self.border, 0.5))
     }
 
     /// Hairline separating toolbar groups.
@@ -140,6 +136,23 @@ impl Theme {
         })
     }
 
+    /// Top-level pages use one current-position marker, with no nested button well.
+    pub fn tab(
+        self,
+        id: impl Into<SharedString>,
+        label: impl Into<SharedString>,
+        selected: bool,
+    ) -> Stateful<Div> {
+        self.ghost(id, label)
+            .h(px(32.))
+            .px_2()
+            .rounded_none()
+            .border_b_2()
+            .border_color(alpha(self.accent, if selected { 1. } else { 0. }))
+            .text_color(rgb(if selected { self.text } else { self.muted }))
+            .when(selected, |d| d.font_weight(FontWeight::SEMIBOLD))
+    }
+
     /// Compact latching toggle (mute, solo) filled with its semantic color when active.
     pub fn toggle_chip(
         self,
@@ -156,7 +169,7 @@ impl Theme {
             .items_center()
             .justify_center()
             .flex_shrink_0()
-            .rounded(px(radius::SM))
+            .rounded(px(radius::XS))
             .text_size(px(font::CAPTION))
             .font_weight(FontWeight::BOLD)
             .cursor_pointer()

@@ -21,6 +21,7 @@ pub enum Icon {
     PitchOut,
     Maximize,
     Restore,
+    Power,
     Play,
     Pause,
     Stop,
@@ -47,6 +48,24 @@ pub fn icon(kind: Icon, color: u32) -> impl IntoElement {
         |_, _, _| {},
         move |at, _, window, _| {
             let lines: &[&[(f32, f32)]] = match kind {
+                Icon::Power => &[
+                    &[(8., 1.), (8., 8.5)],
+                    &[
+                        (5., 3.4),
+                        (3.2, 5.),
+                        (2.25, 7.4),
+                        (2.5, 10.),
+                        (3.8, 12.2),
+                        (5.7, 13.6),
+                        (8., 14.),
+                        (10.3, 13.6),
+                        (12.2, 12.2),
+                        (13.5, 10.),
+                        (13.75, 7.4),
+                        (12.8, 5.),
+                        (11., 3.4),
+                    ],
+                ],
                 Icon::Folder => &[
                     &[
                         (1., 13.),
@@ -251,7 +270,11 @@ pub fn icon(kind: Icon, color: u32) -> impl IntoElement {
                     &[(9., 4.), (5., 8.), (9., 12.)],
                 ],
             };
-            let mut path = PathBuilder::stroke(px(1.35));
+            let mut path = match kind {
+                Icon::Play | Icon::Stop => PathBuilder::fill(),
+                Icon::Pause => PathBuilder::stroke(px(3.)),
+                _ => PathBuilder::stroke(px(1.35)),
+            };
             for line in lines {
                 for (i, (x, y)) in line.iter().enumerate() {
                     let p = at.origin + point(px(*x), px(*y));

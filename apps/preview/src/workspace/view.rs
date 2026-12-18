@@ -19,7 +19,13 @@ impl Render for Preview {
             .on_action(cx.listener(Self::about_action))
             .on_action(cx.listener(Self::help_action))
             .on_action(cx.listener(Self::quit_action))
+            .on_action(cx.listener(Self::new_project_action))
+            .on_action(cx.listener(Self::new_folder_action))
+            .on_action(cx.listener(Self::new_demo_action))
+            .on_action(cx.listener(Self::open_project_action))
+            .on_action(cx.listener(Self::reveal_project_action))
             .on_action(cx.listener(Self::save_project_action))
+            .on_action(cx.listener(Self::save_copy_action))
             .on_action(cx.listener(Self::export_audio_action))
             .on_action(cx.listener(Self::undo_edit_action))
             .on_action(cx.listener(Self::redo_edit_action))
@@ -32,7 +38,22 @@ impl Render for Preview {
             .flex_col()
             .bg(rgb(theme.bg))
             .text_color(rgb(theme.text))
-            .font_family(crate::ui::theme::UI_FONT)
+            .font_family(crate::ui::theme::UI_FONT);
+        if let Some(desktop) = self
+            .desktop
+            .as_ref()
+            .filter(|_| self.document.view.is_none() && self.project.is_none())
+        {
+            return root
+                .child(crate::desktop::welcome::view(self.theme, desktop, cx))
+                .when(self.show_about, |d| {
+                    d.child(crate::app::about::view(self, cx))
+                })
+                .when(self.show_shortcuts, |d| {
+                    d.child(crate::app::shortcut_help::view(self, cx))
+                });
+        }
+        root = root
             .child(crate::app::pointer_capture::view(cx))
             .child(self.header(window, cx));
         if let Some(diagnostic) = self.active_diagnostic() {
@@ -85,6 +106,8 @@ impl Render for Preview {
                     .child(crate::document::code::panel::view(self, window, cx));
             }
             root = root.child(row);
+        } else if self.code_open() {
+            root = root.child(crate::document::code::panel::view(self, window, cx));
         } else {
             root = root.child(
                 div()
@@ -100,7 +123,12 @@ impl Render for Preview {
                             .text_sm()
                             .text_color(rgb(theme.muted))
                             .child("Waiting for a project build."),
-                    ),
+                    )
+                    .when(self.document.view.is_some(), |d| {
+                        d.child(theme.button("fix-project", "Open source editor").on_click(
+                            cx.listener(|this, _, window, cx| this.toggle_code(window, cx)),
+                        ))
+                    }),
             );
         }
         root.child(crate::playlist::brush::marquee(self))

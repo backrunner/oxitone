@@ -24,7 +24,7 @@ pub struct CodeEditor {
     pub rejected: bool,
     /// Editor text differs from the accepted Document draft.
     pub dirty: bool,
-    pub save_after_sync: bool,
+    pub save_after_sync: Option<DocumentOperation>,
     /// Focus the buffer once it exists (⌘E / toolbar open).
     pub focus_pending: bool,
     pub width: f32,
@@ -44,7 +44,7 @@ impl Default for CodeEditor {
             request: None,
             rejected: false,
             dirty: false,
-            save_after_sync: false,
+            save_after_sync: None,
             focus_pending: false,
             width: 520.,
             generation: 0,
@@ -77,9 +77,19 @@ impl Preview {
         if !self.code_open() {
             return;
         }
-        if self.code.save_after_sync && !self.code.dirty && self.document.pending.is_none() {
-            self.code.save_after_sync = false;
-            self.document_request(DocumentOperation::Save);
+        if self.code.rejected
+            || self.code.conflict.is_some()
+            || self
+                .document
+                .view
+                .as_ref()
+                .is_some_and(|v| matches!(v.status.as_str(), "invalid" | "conflict"))
+        {
+            self.code.save_after_sync = None;
+        } else if !self.code.dirty && self.document_ready() {
+            if let Some(operation) = self.code.save_after_sync.take() {
+                self.document_request(operation);
+            }
         }
         let revision = self.document.view.as_ref().map(|v| v.revision);
         if self.code.input.is_some() && self.code.seen == revision && !self.code.rejected {

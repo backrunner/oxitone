@@ -14,26 +14,61 @@ pub struct Region {
     pub rect: [f32; 4],
     pub color: usize,
 }
+/// Display intent for bounded, source-derived geometry. Live meter taps are separate.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Diagram {
+    #[default]
+    Response,
+    Equalizer,
+    Transfer {
+        knee: f32,
+    },
+    GainStep,
+    Stereo,
+    Room {
+        width: f32,
+    },
+    Echoes,
+    Decay {
+        start: f32,
+    },
+    Harmonics,
+    Pads,
+    KitTone,
+    Sample {
+        root: u8,
+    },
+    SliceGrid,
+}
+
 #[derive(Clone, Debug)]
 pub struct Plot {
+    pub diagram: Diagram,
+    pub frequency_limit: Option<f32>,
     pub title: String,
     pub detail: String,
     pub x: Vec<(f32, String)>,
     pub y: Vec<(f32, String)>,
     pub traces: Vec<Trace>,
     pub regions: Vec<Region>,
+    pub keyboard: Option<Box<crate::plugin::sample_map::Keyboard>>,
+    pub waveform: Option<std::sync::Arc<crate::playlist::sample_waveform::SampleWaveform>>,
     pub handles: Vec<crate::plugin::plot::graph::handle::Handle>,
     pub baseline: f32,
 }
 impl Plot {
     pub fn new(title: &str, detail: impl Into<String>) -> Self {
         Self {
+            diagram: Diagram::default(),
+            frequency_limit: None,
             title: title.into(),
             detail: detail.into(),
             x: vec![],
             y: vec![],
             traces: vec![],
             regions: vec![],
+            keyboard: None,
+            waveform: None,
             handles: vec![],
             baseline: 1.,
         }
@@ -73,6 +108,7 @@ impl Input<'_> {
         20. * (self.hz_max() / 20.).powf(x)
     }
     pub fn frequency_axis(&self, plot: &mut Plot) {
+        plot.frequency_limit = Some(self.hz_max() as f32);
         plot.x = [20., 100., 1000., 10_000., self.hz_max()]
             .into_iter()
             .filter(|hz| *hz <= self.hz_max())
@@ -91,6 +127,15 @@ impl Input<'_> {
 }
 
 pub fn build(details: &PluginDetails, project: &ViewProject) -> Vec<Plot> {
+    projected(details, project, None)
+}
+
+/// While dragging a sampler envelope use the accepted time scale, as for synth ADSRs.
+pub fn projected(
+    details: &PluginDetails,
+    project: &ViewProject,
+    axis: Option<super::envelope::geometry::TimeAxis>,
+) -> Vec<Plot> {
     if details.info.library.is_some() || details.info.descriptor.plugin_version != "1.0.0" {
         return vec![];
     }
@@ -139,7 +184,7 @@ pub fn build(details: &PluginDetails, project: &ViewProject) -> Vec<Plot> {
             super::effects::stereo::build(&input)
         }
         "oxitone.sampler" | "oxitone.multisampler" | "oxitone.slicer" => {
-            crate::plugin::plot::instruments::sample::build(&input, project)
+            crate::plugin::plot::instruments::sample::build(&input, project, axis)
         }
         "oxitone.drumkit" => super::instruments::drumkit::build(&input),
         "oxitone.additive" => super::instruments::additive::build(&input),

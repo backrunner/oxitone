@@ -126,6 +126,8 @@ pub fn view(this: &Preview, bpm: f64, cx: &Context<Preview>) -> impl IntoElement
     t.display()
         .id("project-tempo")
         .relative()
+        .bg(rgb(t.panel))
+        .border_color(rgb(t.panel))
         .h(px(32.))
         .px_2()
         .gap(px(6.))
@@ -134,7 +136,7 @@ pub fn view(this: &Preview, bpm: f64, cx: &Context<Preview>) -> impl IntoElement
                 .absolute()
                 .size_full(),
         )
-        .when(editing, |d| d.border_color(rgb(t.accent)))
+        .when(editing, |d| d.bg(rgb(t.inset)).border_color(rgb(t.accent)))
         .when(editable, |d| {
             d.cursor(CursorStyle::IBeam)
                 .hover(move |s| s.border_color(rgb(t.muted)))

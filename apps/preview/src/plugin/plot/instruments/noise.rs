@@ -1,7 +1,9 @@
 //! Spectral tilt + filter magnitude response and envelope plot for `oxitone.noise@1.0.0`.
 use oxitone_dsp::biquad::{design, resonance_q, BiquadKind};
 
+use crate::plugin::controls::parameter_drag::Range;
 use crate::plugin::plot::dispatch::{Input, Plot, Trace};
+use crate::plugin::plot::graph::handle::{Axis, Handle};
 use crate::plugin::plot::response_view::response_db;
 
 pub fn build(p: &Input<'_>) -> Vec<Plot> {
@@ -87,13 +89,36 @@ fn spectrum_plot(p: &Input<'_>) -> Plot {
     plot.curve("Color tilt", 1, |x| {
         db_to_y(oxitone_instruments::noise::color_tilt_db(color, p.hz(x)))
     });
-    plot.curve("Filtered output", 0, |x| {
+    let filtered = |x| {
         let hz = p.hz(x);
         let total = oxitone_instruments::noise::color_tilt_db(color, hz)
             + coeffs.map_or(0., |c| response_db(c, hz, rate))
             + highpass.map_or(0., |c| response_db(c, hz, rate));
         db_to_y(total)
-    });
+    };
+    plot.curve("Filtered output", 0, filtered);
+    // Put the edit point on the actual colored response, including the separate low cut.
+    if kind.is_some() {
+        let axis = Range::frequency(p.hz_max());
+        let x = axis.fraction(cutoff);
+        let resonance = p
+            .details
+            .parameters
+            .iter()
+            .find(|v| v.spec.id == "filter.resonance")
+            .unwrap();
+        plot.handles.push(Handle {
+            label: "F".into(),
+            position: (x as f32, filtered(x) as f32),
+            color: 0,
+            x: Some(Axis::new("filter.cutoff", axis)),
+            y: Some(Axis::new(
+                "filter.resonance",
+                Range::parameter(&resonance.spec),
+            )),
+            auxiliary: None,
+        });
+    }
     plot
 }
 

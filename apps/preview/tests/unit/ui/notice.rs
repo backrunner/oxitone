@@ -25,5 +25,8 @@ fn codes_map_to_plain_titles() {
     assert_eq!(diagnostic_title("PluginHostCrashed"), "Plugin problem");
     assert_eq!(diagnostic_title("Unexpected"), "Project error");
     assert_eq!(diagnostic_tone("PerformanceWarning"), Tone::Warning);
+    assert_eq!(diagnostic_title("Underrun"), "Audio buffer underrun");
+    assert_eq!(diagnostic_tone("Underrun"), Tone::Warning);
+    assert_eq!(diagnostic_tone("RealtimeFault"), Tone::Error);
     assert_eq!(diagnostic_tone("InvalidProject"), Tone::Error);
 }

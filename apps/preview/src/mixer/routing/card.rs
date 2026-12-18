@@ -1,5 +1,5 @@
 use crate::{
-    app::preview::{alpha, Preview},
+    app::preview::Preview,
     mixer::model,
     mixer::routing::routes::{Route, RouteKind},
     ui::icons::{icon, Icon},
@@ -25,6 +25,7 @@ pub fn card(
         Direction::Outgoing => (&route.destination, &route.destination_name, Icon::Output),
     };
     let target = id.clone();
+    let help = format!("Show {name}");
     let tint = if route.kind == RouteKind::Sidechain {
         theme.gold
     } else {
@@ -39,12 +40,10 @@ pub fn card(
             route.source, route.destination, route.kind
         )))
         .p_2()
-        .rounded_md()
-        .border_1()
-        .border_color(alpha(theme.border, 0.6))
         .bg(rgb(theme.panel))
+        .tooltip(move |_, cx| crate::ui::controls::tip(theme, help.clone(), cx))
         .cursor_pointer()
-        .hover(move |s| s.border_color(rgb(tint)).bg(rgb(theme.button)))
+        .hover(move |s| s.bg(rgb(theme.button)))
         .on_click(cx.listener(move |this, _, _, cx| {
             this.select_mixer(&target);
             cx.notify();
@@ -66,6 +65,7 @@ pub fn card(
                     div()
                         .flex_1()
                         .min_w_0()
+                        .truncate()
                         .text_size(px(11.))
                         .font_weight(FontWeight::MEDIUM)
                         .child(name.clone()),
@@ -74,7 +74,7 @@ pub fn card(
                     div()
                         .flex_shrink_0()
                         .text_size(px(10.))
-                        .font_family("Menlo")
+                        .font(crate::ui::theme::numeric_font(FontWeight::MEDIUM))
                         .text_color(rgb(tint))
                         .child(if direct {
                             "→".into()
@@ -89,7 +89,7 @@ pub fn card(
                 .flex()
                 .justify_between()
                 .gap_2()
-                .text_size(px(9.))
+                .text_size(px(10.))
                 .text_color(rgb(theme.muted))
                 .child(format!(
                     "{}{}",
@@ -122,7 +122,7 @@ pub fn card(
         let ratio = route.ratio;
         let pre = route.pre_fader;
         let sc = route.kind == RouteKind::Sidechain;
-        let mut bar = div().mt_2().flex().items_center().gap_1();
+        let mut bar = div().mt_2().flex().flex_wrap().items_center().gap_1();
         for (label, next_ratio) in [
             ("-10%", (ratio - 0.1).max(0.0)),
             ("+10%", (ratio + 0.1).min(2.0)),

@@ -25,6 +25,11 @@ pub fn view(
             }),
         )
         .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+            if event.keystroke.key == "escape" && this.workspace.route_picker.take().is_some() {
+                cx.notify();
+                cx.stop_propagation();
+                return;
+            }
             let m = event.keystroke.modifiers;
             if !m.alt
                 && !m.platform

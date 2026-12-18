@@ -161,6 +161,10 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                         cx.notify();
                     }
                 })),
+        )
+        .child(
+            t.button("export-choose", "Choose…")
+                .on_click(cx.listener(|this, _, _, cx| this.choose_export_path(cx))),
         );
 
     let mut body = div()

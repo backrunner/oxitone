@@ -1,18 +1,18 @@
-//! Pure height planning for the strip rack's three areas: instrument source, the FX well
+//! Pure height planning for the strip rack's three areas: source or input route, the FX well
 //! and sends. Inserts take priority; when they overflow, the well ends with "+N more".
 
 /// Single-line insert, add, overflow and send row.
 pub const ROW: f32 = 20.;
 /// Insert or source whose name wraps onto a second line.
-pub const TALL: f32 = 31.;
+pub const TALL: f32 = 28.;
 /// Source tile height for a single-line instrument name.
 pub const SOURCE: f32 = 22.;
 /// Section label above the sends. The FX count lives in the strip header.
 pub const LABEL: f32 = 15.;
 /// Space separating the source, FX and sends areas.
-pub const AREA_GAP: f32 = 7.;
+pub const AREA_GAP: f32 = 4.;
 /// Top inset so the first drop line is not clipped.
-pub const INSET: f32 = 4.;
+pub const INSET: f32 = 3.;
 /// Divider between well rows.
 pub const LINE: f32 = 1.;
 /// Gap between send rows.
@@ -39,17 +39,11 @@ pub fn measurement_limit(height: f32) -> usize {
     (height / ROW).floor() as usize + 1
 }
 
-/// Fit the areas into `height`. `source` is the source tile height (channels only) and
+/// Fit the areas into `height`. `source` is the bank-wide source or routing row height and
 /// `inserts` the measured prefix of insert rows.
-pub fn plan(
-    source: Option<f32>,
-    inserts: &[f32],
-    editable: bool,
-    sends: usize,
-    height: f32,
-) -> Plan {
-    let mut left = height - INSET - source.unwrap_or(0.);
-    let mut gap = if source.is_some() { AREA_GAP } else { 0. };
+pub fn plan(source: f32, inserts: &[f32], editable: bool, sends: usize, height: f32) -> Plan {
+    let mut left = height - INSET - source;
+    let mut gap = AREA_GAP;
     let mut well = Vec::new();
     if (!inserts.is_empty() || editable) && left >= gap + WELL_BORDER + ROW {
         left -= gap + WELL_BORDER;

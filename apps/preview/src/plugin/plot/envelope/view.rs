@@ -1,12 +1,8 @@
 //! Editable source ADSR schematic; the sustain duration is an illustrative hold.
 use crate::ui::tokens::font;
 use crate::{
-    app::preview::alpha,
-    plugin::controls::parameter_drag::Range,
-    plugin::panel::window::PluginWindow,
-    plugin::plot::envelope::geometry::TimeAxis,
-    plugin::plot::graph::handle::{Axis, Handle},
-    ui::theme::Theme,
+    app::preview::alpha, plugin::panel::window::PluginWindow,
+    plugin::plot::envelope::geometry::TimeAxis, ui::theme::Theme,
 };
 use gpui::{prelude::*, *};
 
@@ -50,40 +46,7 @@ pub fn view(
     let axis = TimeAxis::new(basis);
     let total = axis.end;
     let points = axis.points(values);
-    let handles = vec![
-        Handle {
-            auxiliary: None,
-            label: "A".into(),
-            position: points[1],
-            color: 0,
-            x: Some(Axis::new(ids[0], Range::linear(0., total))),
-            y: None,
-        },
-        Handle {
-            auxiliary: None,
-            label: "D".into(),
-            position: points[2],
-            color: 0,
-            x: Some(Axis::new(ids[1], Range::linear(0., total))),
-            y: Some(Axis::new(ids[2], Range::linear(0., 1.))),
-        },
-        Handle {
-            auxiliary: None,
-            label: "S".into(),
-            position: points[3],
-            color: 0,
-            x: None,
-            y: Some(Axis::new(ids[2], Range::linear(0., 1.))),
-        },
-        Handle {
-            auxiliary: None,
-            label: "R".into(),
-            position: points[4],
-            color: 0,
-            x: Some(Axis::new(ids[3], Range::linear(0., total))),
-            y: None,
-        },
-    ];
+    let handles = axis.handles(ids, &points);
     let mut values = div().px_3().py_2().flex().justify_between().gap_2();
     for (p, label) in parameters.iter().zip(["A", "D", "S", "R"]) {
         values = values.child(
@@ -141,7 +104,7 @@ pub fn view(
                                 2.,
                                 window,
                             );
-                            crate::plugin::plot::graph::paint::text(
+                            crate::plugin::plot::graph::labels::text(
                                 "0",
                                 at.origin + point(px(0.), at.size.height + px(7.)),
                                 theme.muted,

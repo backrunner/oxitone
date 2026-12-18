@@ -5,7 +5,7 @@ use oxitone_core::wire::{
     AllowPlugins, AudioExportFormat, RegisterOxpOptions, RegisterPluginOptions, ResampleQuality,
 };
 use oxitone_render::{BitDepth, DitherMode, RenderOptions, RenderReport, StemMode};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Clone, Default)]
 pub struct ExportSource {
@@ -84,35 +84,18 @@ pub fn format_label(format: AudioExportFormat) -> &'static str {
 }
 
 impl ExportUi {
-    pub fn open_for(&mut self, project: Option<&ViewProject>) {
+    pub fn open_for(&mut self, project: Option<&ViewProject>, archive: Option<&Path>) {
         self.open = true;
         self.error = None;
         self.editing_path = false;
         if let Some(p) = project {
             self.sample_rate = p.snapshot.sample_rate.max(8_000);
-            let stem = p
-                .snapshot
-                .name
-                .as_deref()
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .unwrap_or("mix");
-            let safe: String = stem
-                .chars()
-                .map(|c| {
-                    if c.is_ascii_alphanumeric() || matches!(c, '-' | '_') {
-                        c
-                    } else {
-                        '_'
-                    }
-                })
-                .collect();
-            let base = PathBuf::from(&p.export_source.asset_base_dir);
-            let path = if self.stems == StemMode::None {
-                base.join(format!("{safe}.{}", format_extension(self.format)))
-            } else {
-                base.join(format!("{safe}-stems"))
-            };
+            let path = super::destination::default_path(
+                archive,
+                &p.export_source.asset_base_dir,
+                p.snapshot.name.as_deref(),
+                (self.stems == StemMode::None).then(|| format_extension(self.format)),
+            );
             self.output_path = path.to_string_lossy().into_owned();
         }
     }

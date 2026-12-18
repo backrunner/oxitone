@@ -1,10 +1,12 @@
 pub(crate) mod color;
+mod compressor;
 pub(crate) mod dynamics;
 pub(crate) mod dynamics_handles;
 pub(crate) mod filter;
 pub(crate) mod lowend;
 pub(crate) mod mastering;
 pub(crate) mod mastering_dynamics;
+mod space;
 pub(crate) mod stereo;
 pub(crate) mod time;
 pub(crate) mod tone;

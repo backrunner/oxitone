@@ -60,10 +60,17 @@ pub fn control(descriptor: &PluginDescriptor, id: &str) -> Control {
         "upperThresholdDb" => "Upper",
         "lowerThresholdDb" => "Lower",
         "feedbackFilterHz" => "Low pass",
+        "saturation" => "Saturation",
+        "hfComp" => "HF comp",
+        "stereoOffset" => "R offset",
+        "ducking" => "Ducking",
+        "headBumpDb" => "Bump gain",
+        "headBumpHz" => "Bump freq",
         "highpassHz" => "High pass",
         "lowpassHz" => "Low pass",
         "lowHz" => "Low split",
         "highHz" => "High split",
+        "color" if descriptor.plugin_id == "oxitone.exciter" => "Color",
         "amp.attack" => "Attack",
         "amp.decay" => "Decay",
         "amp.sustain" => "Sustain",
@@ -149,3 +156,7 @@ pub fn sampler_pages(
             .collect(),
     }])
 }
+
+#[cfg(test)]
+#[path = "../../../tests/unit/plugin/controls/builtin.rs"]
+mod tests;

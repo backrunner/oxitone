@@ -1,3 +1,4 @@
+pub(crate) mod appearance;
 pub(crate) mod catalog;
 pub(crate) mod controls;
 pub(crate) mod details;
@@ -15,6 +16,7 @@ pub(crate) mod parameters;
 pub(crate) mod picker;
 pub(crate) mod plot;
 pub(crate) mod resources;
+pub(crate) mod sample_map;
 pub(crate) mod scroll;
 pub(crate) mod source_navigation;
 pub(crate) mod usage_list;

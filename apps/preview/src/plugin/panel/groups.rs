@@ -1,4 +1,5 @@
-//! Responsive panel cards and progressive disclosure, separate from panel navigation.
+//! Align built-in modules on one console. Authored layouts retain their own groups and order.
+use super::rows::{append, flush_row};
 use crate::ui::tokens::{font, radius};
 use crate::{
     plugin::layout::model::{Control, Group},
@@ -13,39 +14,108 @@ pub fn view(
     width: f32,
     cx: &mut Context<PluginWindow>,
 ) -> Div {
-    let t = this.theme;
+    let t = this.panel_theme();
     let details = this.details.as_ref().unwrap();
     let key = (
         details.info.descriptor.plugin_id.clone(),
         details.info.descriptor.plugin_version.clone(),
     );
-    let builtin = !this.project.panels.layouts.contains_key(&key);
+    let builtin = !this.project.panels.layouts.contains_key(&key)
+        && this.device != crate::plugin::appearance::Device::External;
     let synth = builtin && synth::bundled(details);
-    let eq_row = builtin && details.info.descriptor.plugin_id == "oxitone.eq" && width >= 1040.;
-    let group_width = if eq_row {
-        (width - 64.) * 0.25
+    let id = details.info.descriptor.plugin_id.as_str();
+    let scope = (builtin && id == "oxitone.oscilloscope")
+        .then(|| crate::visualizer::Params::Details(details).i("syncMode", 0));
+    let bands = builtin && matches!(id, "oxitone.eq" | "oxitone.dynamic-eq");
+    let selected = this.visible_section();
+    let four_across = builtin
+        && width >= super::fit::WIDE
+        && (bands
+            || id == "oxitone.multiband-transient"
+            || (id == "oxitone.drumkit" && groups[0].id == "master"));
+    let trio = builtin
+        && groups.len() == 3
+        && if synth {
+            groups[0].id == "oscA" && this.oscillators().three_across
+        } else {
+            width >= super::fit::WIDE
+        };
+    let columns = if selected.is_some() {
+        1
+    } else if four_across {
+        4
+    } else if trio {
+        3
     } else if builtin && width >= 720. && groups.len() > 1 {
-        (width - 48.) * 0.5
+        2
     } else {
-        width - 40.
+        1
     };
-    let mut cards = div().flex().flex_wrap().gap_2().items_start();
+    let span = |group: &Group| {
+        if four_across && selected.is_none() && id == "oxitone.drumkit" {
+            // Three sets of three knobs plus four in the output section.
+            if group.id == "mix" {
+                19. / 64.
+            } else {
+                15. / 64.
+            }
+        } else {
+            1. / columns as f32
+        }
+    };
+    let tight = builtin && this.tight_rows();
+    let omit_title = selected.is_some() || (tight && width < 720. && groups.len() == 1);
+    let can_tuck = builtin && !synth && !omit_title && width >= 720.;
+    let selectors: Vec<_> = groups
+        .iter()
+        .map(|group| can_tuck && super::selector::fits(group, details, width * span(group), cx))
+        .collect();
+    let title_height = if selectors.contains(&true) {
+        42.
+    } else if tight {
+        26.
+    } else {
+        32.
+    };
+    let mut modules = div()
+        .w_full()
+        .flex()
+        .flex_wrap()
+        .when(!builtin, |d| d.gap_2().items_start());
+    let mut column = 0;
     for (group_index, group) in groups.iter().enumerate() {
-        if synth && !synth::group_visible(details, &group.id) {
+        if selected.is_some_and(|i| i != group_index)
+            || (synth && !synth::group_visible(details, &group.id))
+        {
             continue;
         }
-        let cols = group.columns.min(
-            ((group_width - 18.) / if eq_row { 72. } else { 82. })
+        let remaining = !synth && group_index == groups.len() - 1 && column == 0;
+        let span = if remaining { 1. } else { span(group) };
+        let group_width = if builtin { width * span } else { width - 40. };
+        let cols = if selected.is_some() && !synth {
+            let dials = group
+                .controls
+                .iter()
+                .filter(|c| matches!(c, Control::Knob { .. } | Control::Toggle { .. }))
+                .count() as u32;
+            super::fit::columns(group_width - 18., dials, width < 720.)
+        } else {
+            group.columns.min(
+                ((group_width - 18.)
+                    / if four_across {
+                        72.
+                    } else if trio {
+                        76.
+                    } else {
+                        82.
+                    })
                 .floor()
                 .max(1.) as u32,
-        );
-        let expanded = this.expanded_groups.contains(&group.id);
-        let mut control_theme = t;
-        if synth && group.id == "oscB" {
-            control_theme.accent = t.secondary;
-        } else if builtin && details.info.descriptor.plugin_id == "oxitone.eq" {
-            control_theme.accent = t.track(group_index + 1);
-        }
+            )
+        };
+        let oscillator = synth && group.id.starts_with("osc");
+        let pair_choices = oscillator || (this.small_panel() && !synth);
+
         let mut rows = Vec::new();
         if synth && matches!(group.id.as_str(), "lfo3" | "lfo4") {
             rows.push(crate::plugin::plot::response_view::drawn_lfo(
@@ -55,9 +125,20 @@ pub fn view(
         let mut cells = Vec::new();
         let mut extras = Vec::new();
         let mut choices = Vec::new();
-        for original in &group.controls {
+        let mut selector = None;
+        // Keep selector rows below the encoders so each bank shares the same baseline.
+        let at_foot = |c: &&Control| builtin && !synth && matches!(c, Control::Choice { .. });
+        let controls = group.controls.iter();
+        for original in controls
+            .clone()
+            .filter(|c| !at_foot(c))
+            .chain(controls.filter(at_foot))
+        {
             if !original.visual() {
                 let id = original.bindings()[0];
+                if scope.is_some_and(|sync| !crate::visualizer::oscilloscope::active(sync, id)) {
+                    continue;
+                }
                 if builtin
                     && ((!this.plots.is_empty()
                         && !crate::plugin::plot::effects::time::active_parameter(details, id))
@@ -75,8 +156,25 @@ pub fn view(
             } else {
                 original.clone()
             };
-            if synth && group.id.starts_with("osc") && matches!(control, Control::Choice { .. }) {
-                flush_row(&mut rows, &mut cells, cols);
+            if selectors[group_index] && matches!(control, Control::Choice { .. }) {
+                if let Some(p) = details
+                    .parameters
+                    .iter()
+                    .find(|p| !p.host && p.spec.id == control.bindings()[0])
+                {
+                    selector = Some(
+                        div().flex_1().min_w_0().flex().justify_end().child(
+                            div()
+                                .w_full()
+                                .max_w(px(216.))
+                                .child(crate::plugin::controls::input::view(&control, p, this, cx)),
+                        ),
+                    );
+                    continue;
+                }
+            }
+            if pair_choices && matches!(control, Control::Choice { .. }) {
+                flush_row(&mut rows, &mut cells);
                 if let Some(p) = details
                     .parameters
                     .iter()
@@ -84,178 +182,95 @@ pub fn view(
                 {
                     choices.push(crate::plugin::controls::input::view(&control, p, this, cx));
                     if choices.len() == 2 {
-                        flush_row(&mut rows, &mut choices, 2);
+                        flush_row(&mut rows, &mut choices);
                     }
                 }
                 continue;
             }
-            flush_row(&mut rows, &mut choices, 2);
+            flush_row(&mut rows, &mut choices);
+            if matches!(control, Control::Oscillator { .. }) {
+                if let Some(picker) =
+                    crate::plugin::controls::oscillator_picker::view(this, group, cx)
+                {
+                    flush_row(&mut rows, &mut cells);
+                    rows.push(picker);
+                    continue;
+                }
+            }
             append(&control, this, cols, &mut rows, &mut cells, cx);
+            if synth {
+                rows.extend(crate::plugin::controls::position_strip::view(
+                    &control, group, this, cx,
+                ));
+            }
         }
-        flush_row(&mut rows, &mut choices, 2);
-        flush_row(&mut rows, &mut cells, cols);
+        flush_row(&mut rows, &mut choices);
+        let inline = this.small_panel() && oscillator && cells.len() == 2;
+        if inline && !extras.is_empty() {
+            cells.push(super::disclosure::control(this, &group.id, true, cx));
+        }
+        flush_row(&mut rows, &mut cells);
         if !extras.is_empty() {
-            let id = group.id.clone();
-            let label = if id.starts_with("osc") {
-                "Tuning & phase"
-            } else if id.starts_with("route") {
-                "Response curve"
-            } else {
-                "Curve & timing"
-            };
-            rows.push(
-                div()
-                    .mt_1()
-                    .border_t_1()
-                    .border_color(crate::app::preview::alpha(t.border, 0.5))
-                    .child(
-                        t.ghost(format!("details-{id}"), label)
-                            .w_full()
-                            .justify_between()
-                            .h(px(28.))
-                            .text_color(rgb(t.muted))
-                            .child(crate::ui::icons::icon(
-                                if expanded {
-                                    crate::ui::icons::Icon::ChevronUp
-                                } else {
-                                    crate::ui::icons::Icon::ChevronDown
-                                },
-                                t.muted,
-                            ))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if !this.expanded_groups.remove(&id) {
-                                    this.expanded_groups.insert(id.clone());
-                                }
-                                cx.notify();
-                            })),
-                    ),
-            );
-            if expanded {
+            if !inline {
+                rows.push(super::disclosure::control(this, &group.id, false, cx));
+            }
+            if this.expanded_groups.contains(&group.id) {
                 for control in extras {
                     append(control, this, cols, &mut rows, &mut cells, cx);
                 }
-                flush_row(&mut rows, &mut cells, cols);
+                flush_row(&mut rows, &mut cells);
             }
         }
-        cards = cards.child(
+        let show_band = bands && group_index < 4;
+        modules = modules.child(
             div()
                 .flex_1()
                 .flex_basis(px((cols as f32 * 82. + 18.).max((width - 48.) * 0.5)))
                 .min_w(px(cols as f32 * 82. + 18.))
+                .bg(rgb(t.panel))
+                .border_color(rgb(t.border))
                 .when(builtin, |d| {
                     d.flex_none()
-                        .flex_basis(px(group_width))
-                        .w(px(group_width))
+                        .flex_basis(relative(span))
                         .min_w_0()
+                        .border_t_1()
+                        .when(column > 0, |d| d.border_l_1())
                 })
-                .rounded(px(radius::LG))
-                .bg(rgb(t.panel))
-                .border_1()
-                .border_color(crate::app::preview::alpha(t.border, 0.65))
+                .when(!builtin, |d| d.rounded(px(radius::LG)).border_1())
+                .when(omit_title, |d| d.pt_2())
+                .when(!omit_title, |d| {
+                    d.child(
+                        div()
+                            .h(px(title_height))
+                            .px_3()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .text_size(px(font::SMALL))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .when(show_band, |d| {
+                                d.child(
+                                    div()
+                                        .text_color(rgb(t.track(group_index + 1)))
+                                        .font(crate::ui::theme::numeric_font(FontWeight::BOLD))
+                                        .child(format!("{:02}", group_index + 1)),
+                                )
+                            })
+                            .child(group.title.clone())
+                            .children(selector),
+                    )
+                })
                 .child(
                     div()
-                        .h(px(32.))
-                        .px_3()
+                        .px_2()
+                        .pb(px(if tight { 6. } else { 8. }))
                         .flex()
-                        .items_center()
-                        .gap_2()
-                        .text_size(px(font::SMALL))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(
-                            div()
-                                .w(px(3.))
-                                .h(px(12.))
-                                .rounded_full()
-                                .bg(rgb(control_theme.accent)),
-                        )
-                        .child(group.title.clone()),
-                )
-                .child(div().px_2().pb_2().flex().flex_col().gap_1().children(rows)),
+                        .flex_col()
+                        .gap_1()
+                        .children(rows),
+                ),
         );
+        column = (column + 1) % columns;
     }
-    cards
-}
-
-fn append(
-    control: &Control,
-    this: &PluginWindow,
-    cols: u32,
-    rows: &mut Vec<Div>,
-    cells: &mut Vec<Div>,
-    cx: &mut Context<PluginWindow>,
-) {
-    let details = this.details.as_ref().unwrap();
-    if control.visual() {
-        flush_row(rows, cells, cols);
-        let mut visual_theme = this.theme;
-        if matches!(control, Control::Oscillator { position, .. } if position.starts_with("oscB."))
-        {
-            visual_theme.accent = this.theme.secondary;
-            visual_theme.secondary = this.theme.accent;
-        }
-        if let Control::Envelope {
-            attack,
-            decay,
-            sustain,
-            release,
-            ..
-        } = control
-        {
-            rows.push(crate::plugin::plot::envelope::view::view(
-                [attack, decay, sustain, release],
-                this,
-                visual_theme,
-                cx,
-            ));
-            return;
-        }
-        let visual = crate::plugin::plot::visuals::view(
-            control,
-            details,
-            visual_theme,
-            this.project.snapshot.sample_rate as f64,
-            this.stacked_waveforms,
-        );
-        rows.push(if let Control::Oscillator { position, .. } = control {
-            crate::plugin::controls::input::waveform(visual, position, this, cx)
-        } else if let Control::FilterResponse {
-            mode,
-            cutoff,
-            resonance,
-            ..
-        } = control
-        {
-            crate::plugin::plot::response_view::interactive_filter(
-                visual, mode, cutoff, resonance, this, cx,
-            )
-        } else {
-            visual
-        });
-    } else if let Some(parameter) = details
-        .parameters
-        .iter()
-        .find(|p| !p.host && p.spec.id == control.bindings()[0])
-    {
-        let cell = crate::plugin::controls::input::view(control, parameter, this, cx);
-        if matches!(control, Control::Choice { .. } | Control::Fader { .. }) {
-            flush_row(rows, cells, cols);
-            rows.push(cell);
-        } else {
-            cells.push(cell);
-            if cells.len() == cols as usize {
-                flush_row(rows, cells, cols);
-            }
-        }
-    }
-}
-
-fn flush_row(rows: &mut Vec<Div>, cells: &mut Vec<Div>, _columns: u32) {
-    if cells.is_empty() {
-        return;
-    }
-    let mut row = div().w_full().flex().gap_2();
-    for cell in cells.drain(..) {
-        row = row.child(div().flex_1().min_w_0().child(cell));
-    }
-    rows.push(row);
+    modules
 }

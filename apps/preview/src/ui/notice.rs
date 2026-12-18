@@ -144,6 +144,7 @@ pub fn diagnostic_title(code: &str) -> &'static str {
         "ProtocolVersionUnsupported" => "Incompatible preview protocol",
         "AssetUnavailable" | "SampleFormatUnsupported" | "WavTooLarge" => "Audio file problem",
         "DeviceUnavailable" | "RealtimeFault" => "Audio engine problem",
+        "Underrun" => "Audio buffer underrun",
         "PerformanceWarning" => "Performance warning",
         code if code.starts_with("Tempo") => "Tempo setting rejected",
         code if code.starts_with("Automation") => "Automation rejected",
@@ -155,7 +156,7 @@ pub fn diagnostic_title(code: &str) -> &'static str {
 }
 
 pub fn diagnostic_tone(code: &str) -> Tone {
-    if code == "PerformanceWarning" {
+    if matches!(code, "PerformanceWarning" | "Underrun") {
         Tone::Warning
     } else {
         Tone::Error

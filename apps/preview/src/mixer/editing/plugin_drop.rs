@@ -66,7 +66,7 @@ impl Preview {
         if event.click_count != 1 || entry.availability != "available" || !self.document_ready() {
             return;
         }
-        let (name, instrument) = (entry.display_name.clone(), entry.kind == "instrument");
+        let (name, instrument) = (entry.title(), entry.kind == "instrument");
         // Only zones painted after the press may receive the drop.
         self.document.mixer.insert.bounds.borrow_mut().clear();
         self.document.mixer.insert.library = Some(PluginDrag {

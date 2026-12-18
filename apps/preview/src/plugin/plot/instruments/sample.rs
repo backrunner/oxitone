@@ -1,16 +1,94 @@
 //! Instrument maps come from source regions/slices. No synthetic sample waveform is displayed.
+use crate::plugin::{
+    controls::parameter_drag::Range,
+    details::PluginDetails,
+    plot::envelope::geometry::TimeAxis,
+    plot::graph::handle::{Axis, Handle},
+    sample_map::Keyboard,
+};
 use crate::{
     engine::model::ViewProject,
-    plugin::plot::dispatch::{Input, Plot, Region, Trace},
+    plugin::plot::dispatch::{Diagram, Input, Plot, Region, Trace},
 };
+const ADSR: [&str; 4] = ["amp.attack", "amp.decay", "amp.sustain", "amp.release"];
 
-pub fn build(p: &Input<'_>, _project: &ViewProject) -> Vec<Plot> {
+pub(crate) fn axis(d: &PluginDetails) -> Option<TimeAxis> {
+    matches!(
+        d.info.descriptor.plugin_id.as_str(),
+        "oxitone.sampler" | "oxitone.multisampler"
+    )
+    .then(|| TimeAxis::new(ADSR.map(|id| crate::plugin::layout::synth::visibility::value(d, id))))
+}
+
+pub fn build(p: &Input<'_>, project: &ViewProject, axis: Option<TimeAxis>) -> Vec<Plot> {
+    let usable = |id: &str| {
+        project
+            .sample_waveforms
+            .get(id)
+            .filter(|wave| !wave.peaks.is_empty() && wave.frames > 0 && wave.sample_rate > 0)
+            .cloned()
+    };
     if p.id() == "oxitone.slicer" {
-        return vec![slices(p)];
+        let mut plot = slices(p);
+        if let Some(state) = p
+            .details
+            .state
+            .as_ref()
+            .filter(|s| s["slices"]["grid"].as_u64().is_some())
+        {
+            if let Some(wave) = state["sampleId"].as_str().and_then(usable) {
+                plot.diagram = Diagram::SliceGrid;
+                plot.waveform = Some(wave);
+                plot.y = vec![
+                    (0.26, "PCM".into()),
+                    (0.6, "2×".into()),
+                    (0.8, "1×".into()),
+                    (1., "0".into()),
+                ];
+                for (i, r) in plot.regions.iter_mut().enumerate() {
+                    r.rect[3] *= 0.4;
+                    r.rect[1] = 1. - r.rect[3];
+                    r.color = 0;
+                    r.label = format!("{:02}", i + 1);
+                }
+            }
+        }
+        return vec![plot];
+    }
+    if p.id() == "oxitone.sampler" {
+        if let Some(wave) = p
+            .details
+            .resources
+            .iter()
+            .find(|(k, _)| k == "sample")
+            .and_then(|(_, id)| usable(id))
+        {
+            let end = wave.frames as f64 / wave.sample_rate as f64;
+            let root = p.v("rootKey") as u8;
+            let mut plot = Plot::new(
+                "Waveform",
+                format!("{} kHz", f64::from(wave.sample_rate) / 1000.),
+            );
+            plot.diagram = Diagram::Sample { root };
+            plot.waveform = Some(wave);
+            plot.x = (0..=4)
+                .map(|i| (i as f32 / 4., format!("{:.3} s", end * i as f64 / 4.)))
+                .collect();
+            plot.y = vec![(0., "+1".into()), (0.5, "0".into()), (1., "−1".into())];
+            plot.handles.push(Handle {
+                label: "S".into(),
+                color: 0,
+                position: ((p.v("start") / end).min(1.) as f32, 0.08),
+                x: Some(Axis::new("start", Range::linear(0., end))),
+                y: None,
+                auxiliary: None,
+            });
+            return vec![plot, envelope(p, axis)];
+        }
     }
     let mut mapping = Plot::new("Keyboard map", "Key / velocity");
     mapping.x = [0, 36, 60, 84, 127]
-        .map(|n| (n as f32 / 128., crate::piano::layout::note_name(n)))
+        .map(|n| ((n as f32 + 0.5) / 128., crate::piano::layout::note_name(n)))
         .to_vec();
     mapping.y = vec![(0., "127".into()), (0.5, "64".into()), (1., "1".into())];
     if p.id() == "oxitone.multisampler" {
@@ -30,8 +108,8 @@ pub fn build(p: &Input<'_>, _project: &ViewProject) -> Vec<Plot> {
                     pair("velocityRange", 1),
                 );
                 mapping.regions.push(Region {
-                    label: region["resource"].as_str().unwrap_or("").into(),
-                    color: i % 2,
+                    label: format!("Zone {}", i + 1),
+                    color: i % 6,
                     rect: [
                         (lo / 128.) as f32,
                         (1. - loud / 127.) as f32,
@@ -41,7 +119,11 @@ pub fn build(p: &Input<'_>, _project: &ViewProject) -> Vec<Plot> {
                 });
             }
         }
+        mapping.keyboard = Some(Box::new(
+            Keyboard::new(0, 127).bind(p.details, &mapping.regions),
+        ));
     } else {
+        mapping.keyboard = Some(Box::new(Keyboard::new(0, 127)));
         let root = p.v("rootKey") as u8;
         mapping.regions.push(Region {
             label: format!("Root {}", crate::piano::layout::note_name(root)),
@@ -51,29 +133,28 @@ pub fn build(p: &Input<'_>, _project: &ViewProject) -> Vec<Plot> {
         mapping.traces.push(Trace {
             label: String::new(),
             color: 1,
-            points: vec![(root as f32 / 128., 0.), (root as f32 / 128., 1.)],
+            points: vec![
+                ((root as f32 + 0.5) / 128., 0.),
+                ((root as f32 + 0.5) / 128., 1.),
+            ],
         });
     }
-    vec![mapping, envelope(p)]
+    vec![mapping, envelope(p, axis)]
 }
-fn envelope(p: &Input<'_>) -> Plot {
-    let (a, d, s, r) = (
-        p.v("amp.attack"),
-        p.v("amp.decay"),
-        p.v("amp.sustain"),
-        p.v("amp.release"),
-    );
-    let hold = (a + d + r).max(0.1) * 0.3;
-    let end = (a + d + hold + r).max(0.001);
-    let mut plot = Plot::new("Amplitude envelope", "ADSR · illustrative sustain hold");
-    plot.x = vec![(0., "0".into()), (1., format!("{end:.2} s"))];
+fn envelope(p: &Input<'_>, basis: Option<TimeAxis>) -> Plot {
+    let values = ADSR.map(|id| p.v(id));
+    let axis = basis.unwrap_or_else(|| TimeAxis::new(values));
+    let points = axis.points(values);
+    let mut plot = Plot::new("Amplitude", "ADSR · illustrative hold");
+    plot.x = (0..=4)
+        .map(|i| (i as f32 / 4., format!("{:.2} s", axis.end * i as f64 / 4.)))
+        .collect();
     plot.y = vec![(0., "1".into()), (0.5, "0.5".into()), (1., "0".into())];
+    plot.handles = axis.handles(ADSR, &points);
     plot.traces.push(Trace {
         label: String::new(),
         color: 0,
-        points: [(0., 0.), (a, 1.), (a + d, s), (a + d + hold, s), (end, 0.)]
-            .map(|(x, y)| ((x / end) as f32, (1. - y) as f32))
-            .to_vec(),
+        points,
     });
     plot
 }
@@ -135,7 +216,7 @@ fn slices(p: &Input<'_>) -> Plot {
         });
         if i % count.div_ceil(8) == 0 {
             plot.x.push((
-                i as f32 / count as f32,
+                (i as f32 + 0.5) / count as f32,
                 crate::piano::layout::note_name(key),
             ));
         }

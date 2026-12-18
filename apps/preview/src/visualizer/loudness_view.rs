@@ -1,219 +1,274 @@
-//! GPUI readout cards and history graph for ITU-R BS.1770-4 loudness metering.
-use super::loudness::{LoudnessState, MAX_HISTORY};
-use super::Params;
-use crate::app::preview::alpha;
-use crate::plugin::panel::window::PluginWindow;
-use crate::ui::tokens::font;
+//! A single aligned meter bridge and 100 ms loudness history. Missing samples are gaps.
+use super::{
+    loudness::{LoudnessState, MAX_HISTORY},
+    plot_area::PlotArea,
+    Params,
+};
+use crate::{
+    app::preview::alpha,
+    plugin::{
+        controls::parameter_drag::Range,
+        panel::window::PluginWindow,
+        plot::{
+            graph::{labels::text, paint::area},
+            visuals::trace,
+        },
+    },
+    ui::{
+        theme::{numeric_font, Theme},
+        tokens::font,
+    },
+};
 use gpui::{prelude::*, *};
 
-pub fn view(state: Option<&LoudnessState>, p: &Params<'_>, this: &PluginWindow) -> Div {
+const PLOT: PlotArea = PlotArea {
+    left: 38.,
+    top: 16.,
+    right: 66.,
+    bottom: 28.,
+};
+
+pub fn view(
+    state: Option<&LoudnessState>,
+    p: &Params<'_>,
+    this: &PluginWindow,
+    cx: &Context<PluginWindow>,
+) -> Div {
     let t = this.theme;
-    let target = p.v("targetLufs", -14.0) as f32;
-    let history_secs = p.v("historySeconds", 15.0);
-    let range_db = p.v("rangeDb", 48.0) as f32;
+    let target = p.v("targetLufs", -14.);
+    let span = p.v("rangeDb", 48.).max(12.);
+    let max_pts = (p.v("historySeconds", 15.) * 10.)
+        .round()
+        .clamp(10., MAX_HISTORY as f64) as usize;
+    let history = state.map(|s| s.tail_history(max_pts)).unwrap_or_default();
+    let silent = f32::NEG_INFINITY;
     let (m, s, i, tp, crest) = state.map_or(
-        (
-            f32::NEG_INFINITY,
-            f32::NEG_INFINITY,
-            f32::NEG_INFINITY,
-            f32::NEG_INFINITY,
-            0.0,
-        ),
+        (silent, silent, silent, silent, silent),
         LoudnessState::metrics,
     );
-    let max_pts = (history_secs * 10.0)
-        .round()
-        .clamp(10.0, MAX_HISTORY as f64) as usize;
-    let history = state.map(|st| st.tail_history(max_pts)).unwrap_or_default();
-
-    let fmt_lufs = |v: f32| {
-        if v.is_finite() {
-            format!("{v:.1} LUFS")
+    let compact = this.width < 650.;
+    let mut meters = div()
+        .flex()
+        .w_full()
+        .flex_shrink_0()
+        .border_b_1()
+        .border_color(rgb(t.border));
+    for (idx, (title, unit, val, color, range)) in [
+        ("Integrated", "LUFS", i, t.gold, span as f32),
+        ("Momentary", "LUFS", m, t.accent, span as f32),
+        ("Short-term", "LUFS", s, t.secondary, span as f32),
+        (
+            "True peak",
+            "dBTP",
+            tp,
+            if tp > 0. { t.danger } else { t.text },
+            36.,
+        ),
+        (
+            "Crest",
+            "dB",
+            if tp.is_finite() { crest } else { silent },
+            t.muted,
+            40.,
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let value = if val.is_finite() {
+            format!("{val:.1}")
+        } else if idx == 4 {
+            "—".into()
         } else {
-            "−∞ LUFS".into()
-        }
-    };
-    let fmt_tp = if tp.is_finite() {
-        format!("{tp:+.1} dBTP")
-    } else {
-        "−∞ dBTP".into()
-    };
-
-    let min_lufs = -range_db;
-    let norm = |v: f32| {
-        if v.is_finite() {
-            ((v - min_lufs) / range_db.max(12.0)).clamp(0.0, 1.0)
+            "−∞".into()
+        };
+        let fill = if idx == 4 {
+            val / range
         } else {
-            0.0
+            1. + val / range
         }
-    };
-
+        .clamp(0., 1.);
+        let reading = div()
+            .font(numeric_font(FontWeight::SEMIBOLD))
+            .text_size(px(if compact {
+                font::DISPLAY
+            } else {
+                font::HEADING
+            }))
+            .text_color(rgb(if idx == 0 || color == t.danger {
+                color
+            } else {
+                t.text
+            }))
+            .child(value);
+        meters = meters.child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .px(px(if compact { 7. } else { 14. }))
+                .py_2()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .text_color(rgb(t.muted))
+                .text_size(px(font::CAPTION))
+                .when(idx > 0, |d| d.border_l_1().border_color(rgb(t.border)))
+                .child(title)
+                .child(
+                    div()
+                        .flex()
+                        .items_baseline()
+                        .gap_1()
+                        .child(reading)
+                        .child(unit),
+                )
+                .child(
+                    div()
+                        .h(px(3.))
+                        .bg(rgb(t.border))
+                        .child(div().h_full().w(relative(fill)).bg(rgb(color))),
+                ),
+        );
+    }
     div()
         .w_full()
         .flex()
         .flex_col()
-        .gap_2()
+        .flex_grow(1.)
+        .child(meters)
         .child(
             div()
-                .flex()
-                .gap_2()
-                .child(card("Momentary", fmt_lufs(m), norm(m), t.accent, t))
-                .child(card("Short-term", fmt_lufs(s), norm(s), t.secondary, t))
-                .child(card("Integrated", fmt_lufs(i), norm(i), t.gold, t))
-                .child(card(
-                    "True Peak / Crest",
-                    format!("{fmt_tp} · {crest:.1} dB"),
-                    ((tp + 36.0) / 36.0).clamp(0.0, 1.0),
-                    if tp > 0.0 { t.danger } else { t.accent },
-                    t,
-                )),
-        )
-        .child(
-            div()
-                .w_full()
-                .h(px(195.0))
-                .rounded_md()
-                .bg(rgb(t.scope))
-                .border_1()
-                .border_color(rgb(t.border))
+                .relative()
+                .h(px(this.plot_height(195., 158.)))
+                .flex_grow(1.)
                 .child(
                     canvas(
                         |_, _, _| {},
-                        move |bounds, _, window, cx| {
-                            let at = Bounds::new(
-                                bounds.origin + point(px(38.0), px(10.0)),
-                                size(
-                                    (bounds.size.width - px(50.0)).max(px(1.0)),
-                                    (bounds.size.height - px(22.0)).max(px(1.0)),
-                                ),
-                            );
-                            paint_history(
-                                at, &history, max_pts, min_lufs, range_db, target, t, window, cx,
+                        move |b, _, window, cx| {
+                            draw(
+                                PLOT.bounds(b),
+                                &history,
+                                max_pts,
+                                span as f32,
+                                t,
+                                window,
+                                cx,
                             );
                         },
                     )
                     .size_full(),
-                ),
+                )
+                .child(PLOT.reference(
+                    this,
+                    cx,
+                    crate::plugin::plot::graph::handle::Axis::new(
+                        "targetLufs",
+                        Range::linear(-span, 0.),
+                    ),
+                    target,
+                    format!("{target:.1} LUFS"),
+                    1.,
+                )),
         )
 }
 
-fn card(label: &str, value: String, frac: f32, color: u32, t: crate::ui::theme::Theme) -> Div {
-    div()
-        .flex_1()
-        .min_w_0()
-        .p_2()
-        .rounded_md()
-        .bg(rgb(t.scope))
-        .border_1()
-        .border_color(rgb(t.border))
-        .flex()
-        .flex_col()
-        .gap_1()
-        .child(
-            div()
-                .text_size(px(font::CAPTION))
-                .text_color(rgb(t.muted))
-                .truncate()
-                .child(label.to_owned()),
-        )
-        .child(
-            div()
-                .text_size(px(font::SMALL))
-                .font(crate::ui::theme::numeric_font(FontWeight::SEMIBOLD))
-                .text_color(rgb(if color == t.danger { t.danger } else { t.text }))
-                .truncate()
-                .child(value),
-        )
-        .child(
-            div()
-                .w_full()
-                .h(px(4.0))
-                .rounded_full()
-                .bg(rgb(t.border))
-                .child(
-                    div()
-                        .h_full()
-                        .w(relative(frac))
-                        .rounded_full()
-                        .bg(rgb(color)),
-                ),
-        )
-}
-
-#[allow(clippy::too_many_arguments)]
-fn paint_history(
+fn draw(
     at: Bounds<Pixels>,
     history: &[(f32, f32)],
     max_pts: usize,
-    min_lufs: f32,
-    range_db: f32,
-    target: f32,
-    t: crate::ui::theme::Theme,
-    window: &mut Window,
+    span: f32,
+    t: Theme,
+    w: &mut Window,
     cx: &mut App,
 ) {
-    let span = range_db.max(12.0);
-    let y_of = |lufs: f32| (1.0 - ((lufs - min_lufs) / span).clamp(0.0, 1.0)).clamp(0.0, 1.0);
-    for frac in [0.0_f32, 0.25, 0.5, 0.75, 1.0] {
-        let lufs = min_lufs + span * (1.0 - frac);
-        let pos = at.origin + point(px(0.0), at.size.height * frac);
-        window.paint_quad(fill(
-            Bounds::new(pos, size(at.size.width, px(1.0))),
-            alpha(t.border, 0.4),
+    let at_xy = |x, y| at.origin + point(at.size.width * x, at.size.height * y);
+    let lines = if at.size.height >= px(240.) { 8 } else { 4 };
+    for i in 0..=lines {
+        let u = i as f32 / lines as f32;
+        let value = -(span * u);
+        let label = if i == 0 {
+            "0".into()
+        } else if value.fract().abs() < 0.01 {
+            format!("{value:.0}")
+        } else {
+            format!("{value:.1}")
+        };
+        let pos = at_xy(0., u);
+        w.paint_quad(fill(
+            Bounds::new(pos, size(at.size.width, px(1.))),
+            alpha(t.border, 0.58),
         ));
-        crate::plugin::plot::graph::paint::text(
-            &format!("{lufs:.0}"),
-            pos - point(px(32.0), px(6.0)),
+        text(&label, pos - point(px(32.), px(6.)), t.muted, None, w, cx);
+    }
+    let divisions = if at.size.width < px(480.) { 4 } else { 6 };
+    for i in 0..=divisions {
+        let u = i as f32 / divisions as f32;
+        let pos = at_xy(u, 0.);
+        w.paint_quad(fill(
+            Bounds::new(pos, size(px(1.), at.size.height)),
+            alpha(t.border, 0.45),
+        ));
+        let label = if i == divisions {
+            "Now".into()
+        } else {
+            format!("−{:.1} s", (1. - u) * max_pts as f32 / 10.)
+        };
+        text(
+            &label,
+            at_xy(u, 1.) + point(px(0.), px(6.)),
             t.muted,
-            None,
-            window,
+            Some(at),
+            w,
             cx,
         );
     }
-    let ty = y_of(target);
-    window.paint_quad(fill(
-        Bounds::new(
-            at.origin + point(px(0.0), at.size.height * ty),
-            size(at.size.width, px(1.0)),
-        ),
-        alpha(t.gold, 0.75),
-    ));
-    if history.len() < 2 {
-        return;
-    }
-    let denom = (max_pts.max(2) - 1) as f32;
-    let start_idx = max_pts.saturating_sub(history.len());
-    let trace_of = |pick: fn(&(f32, f32)) -> f32| -> Vec<(f32, f32)> {
-        history
-            .iter()
-            .enumerate()
-            .filter_map(|(idx, pt)| {
-                let v = pick(pt);
-                v.is_finite()
-                    .then(|| ((start_idx + idx) as f32 / denom, y_of(v)))
-            })
-            .collect()
-    };
-    window.with_content_mask(Some(ContentMask { bounds: at }), |window| {
-        let mom = trace_of(|pt| pt.0);
-        if mom.len() >= 2 {
-            crate::plugin::plot::visuals::trace(
-                at,
-                mom.into_iter(),
-                alpha(t.accent, 0.7).into(),
-                1.3,
-                window,
-            );
-        }
-        let short = trace_of(|pt| pt.1);
-        if short.len() >= 2 {
-            crate::plugin::plot::visuals::trace(
-                at,
-                short.into_iter(),
-                rgb(t.secondary).into(),
-                2.0,
-                window,
-            );
+    w.with_content_mask(Some(ContentMask { bounds: at }), |w| {
+        for short in [false, true] {
+            for part in segments(history, max_pts, span, short) {
+                if !short {
+                    area(at, &part, 1., alpha(t.accent, 0.13).into(), w);
+                }
+                let color = if short { t.secondary } else { t.accent };
+                trace(
+                    at,
+                    part.into_iter(),
+                    rgb(color).into(),
+                    if short { 2. } else { 1.45 },
+                    w,
+                );
+            }
         }
     });
 }
+
+/// The newest reading is at the right edge; every sample corresponds to one completed hop.
+fn segments(
+    history: &[(f32, f32)],
+    max_pts: usize,
+    span: f32,
+    short: bool,
+) -> Vec<Vec<(f32, f32)>> {
+    let mut out = Vec::new();
+    let mut part = Vec::new();
+    for (index, &(m, s)) in history.iter().enumerate() {
+        let v = if short { s } else { m };
+        if !v.is_finite() {
+            if part.len() >= 2 {
+                out.push(std::mem::take(&mut part));
+            } else {
+                part.clear();
+            }
+            continue;
+        }
+        let x = 1. - (history.len() - 1 - index) as f32 / max_pts as f32;
+        part.push((x, (-v / span).clamp(0., 1.)));
+    }
+    if part.len() >= 2 {
+        out.push(part);
+    }
+    out
+}
+
+#[cfg(test)]
+#[path = "../../tests/unit/visualizer/loudness_view.rs"]
+mod tests;

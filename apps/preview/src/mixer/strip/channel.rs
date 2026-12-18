@@ -10,19 +10,21 @@ use crate::{
 use gpui::{prelude::*, *};
 
 const HEADER: f32 = 40.;
-const OUTPUT: f32 = 30.;
-/// Strip height outside the flexible rack: color bar, header, output, pan,
-/// meter, readout and mute/solo rows.
-pub const FIXED: f32 = 3. + HEADER + OUTPUT + 31. + 160. + 30. + 30.;
+const OUTPUT: f32 = 26.;
+const FIXED: f32 = 3. + HEADER + OUTPUT + 26. + 26. + 26.;
+const RACK: f32 = 78.;
+pub const MINIMUM: f32 = FIXED + RACK + 80.;
 
 pub fn view(
     this: &Preview,
     strip: &Strip,
     related: Option<&'static str>,
     height: f32,
+    source_height: f32,
     cx: &mut Context<Preview>,
 ) -> impl IntoElement {
     let theme = this.theme;
+    let meter_height = (height - FIXED - RACK).clamp(80., 160.);
     let tint = this.strip_tint(strip);
     let selected = this.selected_scope == strip.id;
     let id = strip.id.clone();
@@ -43,7 +45,7 @@ pub fn view(
         .border_r_1()
         .border_color(rgb(theme.border))
         .bg(rgb(if selected {
-            crate::ui::theme::mix(theme.panel, tint, if theme.dark { 0.1 } else { 0.08 })
+            crate::ui::theme::mix(theme.panel, tint, if theme.dark { 0.075 } else { 0.06 })
         } else {
             theme.panel
         }))
@@ -68,11 +70,18 @@ pub fn view(
                 .flex_shrink_0()
                 .bg(alpha(tint, if selected { 1. } else { 0.7 })),
         )
-        .child(header(this, strip, related, tint, cx))
+        .child(header(
+            this,
+            strip,
+            related.filter(|_| this.selected_scope != "mix_master"),
+            tint,
+            cx,
+        ))
         .child(crate::mixer::inserts::rack::view(
             this,
             strip,
-            height - FIXED,
+            height - FIXED - meter_height,
+            source_height,
             tint,
             cx,
         ))
@@ -85,6 +94,7 @@ pub fn view(
             control(this, strip, crate::mixer::edit::Control::Level, level, cx)
                 .px_2()
                 .child(crate::mixer::meter::meter(
+                    meter_height,
                     level as f32,
                     peak,
                     rms,
@@ -93,16 +103,16 @@ pub fn view(
                 )),
         )
         .child(
-            div().h(px(30.)).flex_shrink_0().px_2().py(px(4.)).child(
+            div().h(px(26.)).flex_shrink_0().px_2().py(px(3.)).child(
                 div()
                     .h_full()
                     .flex()
                     .justify_center()
                     .items_baseline()
                     .gap(px(3.))
-                    .rounded(px(5.))
+                    .rounded(px(2.))
                     .bg(rgb(theme.inset))
-                    .pt(px(3.))
+                    .pt(px(2.))
                     .font(crate::ui::theme::numeric_font(FontWeight::SEMIBOLD))
                     .text_size(px(12.))
                     .child(db(level as f32))
@@ -116,10 +126,10 @@ pub fn view(
         )
         .child(
             div()
-                .h(px(30.))
+                .h(px(26.))
                 .flex_shrink_0()
                 .px_2()
-                .pb(px(6.))
+                .pb(px(4.))
                 .flex()
                 .items_center()
                 .justify_center()
@@ -164,22 +174,16 @@ fn header(
                 .flex()
                 .items_center()
                 .justify_between()
-                .text_size(px(8.5))
-                .font(crate::ui::theme::numeric_font(FontWeight::BOLD))
-                .text_color(rgb(tint))
+                .text_size(px(crate::ui::tokens::font::MICRO))
+                .font(crate::ui::theme::numeric_font(FontWeight::SEMIBOLD))
+                .text_color(rgb(crate::ui::theme::mix(tint, t.text, 0.32)))
                 .child(if master {
                     "MST".into()
                 } else {
                     format!("{:02}", this.strip_number(strip))
                 })
                 .when_some(related, |d, relation| {
-                    d.child(
-                        div()
-                            .px(px(4.))
-                            .rounded(px(3.))
-                            .bg(alpha(tint, 0.18))
-                            .child(relation),
-                    )
+                    d.child(div().text_color(rgb(t.muted)).child(relation))
                 })
                 .child(
                     t.tool(
@@ -188,7 +192,7 @@ fn header(
                         active,
                     )
                     .h(px(crate::ui::tokens::size::CHIP))
-                    .px(px(4.))
+                    .px(px(2.))
                     .text_size(px(crate::ui::tokens::font::MICRO))
                     .text_color(rgb(if active {
                         t.accent
@@ -197,11 +201,6 @@ fn header(
                     } else {
                         t.muted
                     }))
-                    .bg(if active {
-                        rgb(t.selected)
-                    } else {
-                        alpha(t.muted, 0.1)
-                    })
                     .tooltip(move |_, cx| crate::ui::controls::tip(t, tip.clone(), cx))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.open_chain(&owner, None);
@@ -212,14 +211,14 @@ fn header(
         )
         .child(
             div()
-                .text_size(px(11.5))
+                .text_size(px(crate::ui::tokens::font::BODY))
                 .font_weight(FontWeight::SEMIBOLD)
                 .truncate()
                 .child(strip.name.clone()),
         )
 }
 
-/// Main output as a compact route chip; selecting it follows the connection.
+/// Selecting the output follows the connection.
 fn output(
     this: &Preview,
     strip: &Strip,
@@ -231,7 +230,7 @@ fn output(
     let route = strip.output();
     let destination = route.map(|r| r.destination.clone());
     let label = route.map_or_else(|| "Device".into(), |r| r.destination_name.clone());
-    // The chip keeps only the destination so it never truncates; details go in the tip.
+    // Keep the destination visible and show the full name on hover.
     let tip: SharedString = if strip.id == "mix_master" {
         format!("Device output · {} inputs", strip.inputs.len()).into()
     } else {
@@ -242,7 +241,7 @@ fn output(
         .h(px(OUTPUT))
         .flex_shrink_0()
         .px(px(6.))
-        .py(px(4.))
+        .py(px(3.))
         .child(
             div()
                 .id(SharedString::from(format!("strip-output-{}", strip.id)))
@@ -251,11 +250,10 @@ fn output(
                 .flex()
                 .items_center()
                 .gap(px(4.))
-                .rounded(px(4.))
-                .bg(rgb(theme.button))
+                .rounded(px(2.))
                 .text_size(px(10.))
                 .font_weight(FontWeight::MEDIUM)
-                .text_color(rgb(if related.is_some() { tint } else { theme.text }))
+                .text_color(rgb(theme.muted))
                 .child(icon(Icon::Output, color))
                 .child(div().flex_1().min_w_0().truncate().child(label))
                 .tooltip(move |_, cx| crate::ui::controls::tip(theme, tip.clone(), cx))

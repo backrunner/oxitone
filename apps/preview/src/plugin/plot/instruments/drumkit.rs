@@ -6,7 +6,9 @@ use crate::plugin::plot::dispatch::{Input, Plot, Region};
 use crate::plugin::plot::response_view::response_db;
 
 pub fn build(p: &Input<'_>) -> Vec<Plot> {
-    vec![pad_map_plot(p), tone_mix_plot(p)]
+    let mut pads = pad_map_plot(p);
+    pads.diagram = crate::plugin::plot::dispatch::Diagram::Pads;
+    vec![pads, tone_mix_plot(p)]
 }
 
 fn role_color(role: &str) -> usize {
@@ -62,11 +64,12 @@ fn pad_map_plot(p: &Input<'_>) -> Plot {
     let lo_u8 = min_k.round() as u8;
     let hi_u8 = max_k.round() as u8;
     let mid_u8 = ((min_k + max_k) * 0.5).round() as u8;
-    plot.x = vec![
-        (0.0, note_name(lo_u8)),
-        (0.5, note_name(mid_u8)),
-        (1.0, note_name(hi_u8)),
-    ];
+    for note in [lo_u8, mid_u8, hi_u8] {
+        let x = (f64::from(note - lo_u8) + 0.5) / span;
+        if !plot.x.iter().any(|(at, _)| *at == x as f32) {
+            plot.x.push((x as f32, note_name(note)));
+        }
+    }
     plot.y = vec![(0.0, "127".into()), (0.5, "64".into()), (1.0, "1".into())];
 
     for r in list {
@@ -83,7 +86,18 @@ fn pad_map_plot(p: &Input<'_>) -> Plot {
         let role = r["role"].as_str().unwrap_or("perc");
         let root = r["rootKey"].as_f64().unwrap_or(lo).clamp(0.0, 127.0) as u8;
         plot.regions.push(Region {
-            label: format!("{} {}", role, note_name(root)),
+            label: format!(
+                "{} {}",
+                match role {
+                    "kick" => "Kick",
+                    "snare" => "Snare",
+                    "hat" => "Hat",
+                    "tom" => "Tom",
+                    "cymbal" => "Cymbal",
+                    _ => "Perc",
+                },
+                note_name(root)
+            ),
             color: role_color(role),
             rect: [
                 ((lo - min_k) / span).clamp(0.0, 1.0) as f32,
@@ -93,6 +107,9 @@ fn pad_map_plot(p: &Input<'_>) -> Plot {
             ],
         });
     }
+    plot.keyboard = Some(Box::new(
+        crate::plugin::sample_map::Keyboard::new(lo_u8, hi_u8).bind(p.details, &plot.regions),
+    ));
     plot
 }
 
@@ -117,7 +134,7 @@ fn tone_mix_plot(p: &Input<'_>) -> Plot {
     );
 
     let mut plot = Plot::new(
-        "Kit tone & bus mix",
+        "Kit tone",
         format!("Tilt {gain_db:+.1} dB · Decay {:.0}%", decay * 100.0),
     );
     p.frequency_axis(&mut plot);
@@ -133,22 +150,18 @@ fn tone_mix_plot(p: &Input<'_>) -> Plot {
         ((6.0 - db) / 12.0).clamp(0.0, 1.0)
     });
 
-    let buses = [
-        ("Kick", "kick.level", 0),
-        ("Snare", "snare.level", 1),
-        ("Hat", "hat.level", 2),
-        ("Tom", "tom.level", 3),
-        ("Cym", "cymbal.level", 4),
-        ("Perc", "perc.level", 5),
-    ];
-    for (i, (label, id, color)) in buses.iter().enumerate() {
-        let norm = (p.v(id) / 2.0).clamp(0.02, 1.0) as f32;
-        let h = norm * 0.35;
-        plot.regions.push(Region {
-            label: (*label).into(),
-            color: *color,
-            rect: [i as f32 / 6.0, 1.0 - h, 1.0 / 6.0, h],
-        });
-    }
+    use crate::plugin::{
+        controls::parameter_drag::Range,
+        plot::graph::handle::{Axis, Handle},
+    };
+    plot.handles.push(Handle {
+        label: "T".into(),
+        color: 0,
+        position: (1., (0.5 - 0.5 * tone) as f32),
+        x: None,
+        y: Some(Axis::new("tone", Range::linear(-1., 1.))),
+        auxiliary: None,
+    });
+    plot.diagram = crate::plugin::plot::dispatch::Diagram::KitTone;
     plot
 }

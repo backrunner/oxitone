@@ -13,6 +13,7 @@ use gpui::*;
 pub struct Smoke {
     pub stage: u8,
     revision: u64,
+    inputs: u8,
     delay: String,
     at: Point<Pixels>,
 }
@@ -37,6 +38,33 @@ impl Smoke {
             view.read(cx).document.mixer.insert.bounds.borrow()
                 [&(Surface::Rack, owner.to_owned(), Zone::Insert(index))]
         };
+        if self.stage == 3 && self.inputs < 3 {
+            self.inputs += 1;
+            match self.inputs {
+                1 => {
+                    let s = view.read(cx);
+                    self.revision = s.document.view.as_ref().unwrap().revision;
+                    let master = s.document.mixer.insert.bounds.borrow()
+                        [&(Surface::Rack, "mix_master".to_owned(), Zone::Strip)];
+                    self.at = point(master.center().x, slot(0, cx).top() - px(16.));
+                    pointer(window, self.at, 0, cx);
+                }
+                2 => pointer(window, self.at, 2, cx),
+                _ => view.update(cx, |s, cx| {
+                    assert_eq!(
+                        s.selected_scope, "mix_master",
+                        "Master input row must line up with the instrument and open routing"
+                    );
+                    assert!(s.workspace.inspector_open);
+                    assert_eq!(s.document.view.as_ref().unwrap().revision, self.revision);
+                    s.workspace.inspector_open = false;
+                    s.select_mixer(owner);
+                    cx.notify();
+                    eprintln!("Aligned master input routing passed without changing the document");
+                }),
+            }
+            return false;
+        }
         match self.stage {
             0 => view.update(cx, |s, cx| {
                 s.choose_plugin(

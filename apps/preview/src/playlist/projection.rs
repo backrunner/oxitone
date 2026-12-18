@@ -12,14 +12,18 @@ pub fn placements(project: &ViewProject) -> Vec<Clip> {
     cached(project).to_vec()
 }
 
-fn cached(project: &ViewProject) -> &[Clip] {
+pub(super) fn cached(project: &ViewProject) -> &[Clip] {
     project.playlist.placements.get_or_init(|| collect(project))
 }
 
 /// Items each Track lane paints this frame, keyed by Track. Culling follows the drag and
 /// brush projection so moved and copied items keep their source identity; without one, only
 /// visible placements are copied out of the revision cache.
-pub fn visible_by_track(this: &Preview, visible: Visible) -> HashMap<String, Vec<Clip>> {
+pub fn visible_by_track<'a>(
+    this: &Preview,
+    visible: Visible,
+    tracks: &[&'a oxitone_core::wire::TrackSpec],
+) -> HashMap<&'a str, Vec<Clip>> {
     let view = this.project.as_ref().unwrap();
     let zoom = this.zoom;
     let shown = |c: &Clip| {
@@ -33,22 +37,28 @@ pub fn visible_by_track(this: &Preview, visible: Visible) -> HashMap<String, Vec
             .as_ref()
             .filter(|_| this.presentation_active())
     });
-    let clips: Vec<Clip> =
-        if drag.is_some_and(|d| d.moved) || this.document.playlist.brush.is_some() {
-            let original = placements(view);
-            let moved = drag
-                .filter(|d| d.moved)
-                .and_then(|d| crate::playlist::group::project(this, original.clone(), d))
-                .unwrap_or_else(|| project_with_tempo(view, original, drag));
-            let mut clips = crate::playlist::brush::project(this, moved);
-            clips.retain(shown);
-            clips
-        } else {
-            cached(view).iter().filter(|c| shown(c)).cloned().collect()
-        };
-    let mut by_track: HashMap<String, Vec<Clip>> = HashMap::new();
-    for clip in clips {
-        by_track.entry(clip.track.clone()).or_default().push(clip);
+    let mut by_track: HashMap<_, _> = tracks.iter().map(|t| (t.id.as_str(), Vec::new())).collect();
+    if drag.is_some_and(|d| d.moved) || this.document.playlist.brush.is_some() {
+        let original = placements(view);
+        let moved = drag
+            .filter(|d| d.moved)
+            .and_then(|d| crate::playlist::group::project(this, original.clone(), d))
+            .unwrap_or_else(|| project_with_tempo(view, original, drag));
+        for clip in crate::playlist::brush::project(this, moved)
+            .into_iter()
+            .filter(shown)
+        {
+            if let Some(lane) = by_track.get_mut(clip.track.as_str()) {
+                lane.push(clip);
+            }
+        }
+    } else {
+        // Only clone strings and clip metadata for lanes we actually build.
+        for clip in cached(view).iter().filter(|c| shown(c)) {
+            if let Some(lane) = by_track.get_mut(clip.track.as_str()) {
+                lane.push(clip.clone());
+            }
+        }
     }
     by_track
 }

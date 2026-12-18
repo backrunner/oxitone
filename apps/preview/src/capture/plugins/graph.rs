@@ -1,4 +1,4 @@
-//! Native pointer regression: an XY graph edit is one undoable, instance-local transaction.
+//! Native pointer regression: a graph edit is one undoable, instance-local transaction.
 use crate::{
     app::preview::Preview, capture::plugins::builtin::pointer, plugin::panel::window::PluginWindow,
 };
@@ -7,10 +7,13 @@ use gpui::*;
 #[derive(Default)]
 pub struct Smoke {
     stage: u8,
+    display: super::editor_options::Smoke,
+    tape: super::tape::Smoke,
+    samples: super::samples::Smoke,
     pointer: Point<Pixels>,
-    before: [f64; 2],
-    after: [f64; 2],
-    other_before: [Option<f64>; 2],
+    before: Vec<f64>,
+    after: Vec<f64>,
+    other_before: Vec<Option<f64>>,
     revision: u64,
     auxiliary: crate::capture::plugins::graph_aux::Smoke,
     envelope: crate::capture::plugins::envelope::Smoke,
@@ -23,8 +26,14 @@ impl Smoke {
         window: &mut Window,
         cx: &mut App,
     ) -> bool {
+        if !self
+            .display
+            .ready(view.read(cx), panel.read(cx), window, cx)
+        {
+            return false;
+        }
         let instrument = panel.read(cx).target.slot().is_none();
-        let filter = panel
+        let id = panel
             .read(cx)
             .details
             .as_ref()
@@ -32,26 +41,31 @@ impl Smoke {
             .info
             .descriptor
             .plugin_id
-            == "oxitone.filter";
-        let compressor = panel
-            .read(cx)
-            .details
-            .as_ref()
-            .unwrap()
-            .info
-            .descriptor
-            .plugin_id
-            == "oxitone.compressor";
-        let ids = if instrument {
-            ["amp.decay", "amp.sustain"]
-        } else if filter {
-            ["cutoffHz", "resonance"]
-        } else if compressor {
-            ["thresholdDb", "makeupDb"]
-        } else {
-            ["band2.freqHz", "band2.gainDb"]
+            .as_str();
+        if matches!(id, "oxitone.sampler" | "oxitone.drumkit") {
+            return self.samples.step(view, panel, window, cx);
+        }
+        if id == "oxitone.tape" {
+            return self.tape.step(view, panel, window, cx);
+        }
+        let ids: &[&str] = match id {
+            "oxitone.loudness" => &["targetLufs"],
+            "oxitone.oscilloscope" => &["triggerLevel"],
+            "oxitone.wavetable" => &["amp.decay", "amp.sustain"],
+            "oxitone.noise" => &["filter.cutoff", "filter.resonance"],
+            "oxitone.filter" => &["cutoffHz", "resonance"],
+            "oxitone.compressor" => &["thresholdDb", "makeupDb"],
+            "oxitone.delay" => &["stereoOffset", "feedback"],
+            "oxitone.reverb" => &["decaySeconds", "damping"],
+            "oxitone.eq" | "oxitone.dynamic-eq" => &["band2.freqHz", "band2.gainDb"],
+            _ => panic!("no interactive capture for {id}"),
         };
-        let key = format!("graph:{}:{}", ids[0], ids[1]);
+        let envelope = id == "oxitone.wavetable";
+        let key = if ids.len() == 1 {
+            format!("graph::{}", ids[0])
+        } else {
+            format!("graph:{}:{}", ids[0], ids[1])
+        };
         let accepted = |cx: &App| {
             let owner = view.read(cx);
             let details = crate::plugin::details::resolve(
@@ -59,14 +73,16 @@ impl Smoke {
                 &panel.read(cx).target,
             )
             .unwrap();
-            ids.map(|id| {
-                details
-                    .parameters
-                    .iter()
-                    .find(|p| !p.host && p.spec.id == id)
-                    .unwrap()
-                    .value
-            })
+            ids.iter()
+                .map(|&id| {
+                    details
+                        .parameters
+                        .iter()
+                        .find(|p| !p.host && p.spec.id == id)
+                        .unwrap()
+                        .value
+                })
+                .collect::<Vec<_>>()
         };
         let revision = |cx: &App| view.read(cx).document.view.as_ref().unwrap().revision;
         let other = |cx: &App| {
@@ -76,7 +92,9 @@ impl Smoke {
             } else {
                 &channel.effect_chain[0].parameters
             };
-            ids.map(|id| parameters.get(id).copied())
+            ids.iter()
+                .map(|&id| parameters.get(id).copied())
+                .collect::<Vec<_>>()
         };
         match self.stage {
             0 => {
@@ -84,7 +102,10 @@ impl Smoke {
                 self.other_before = other(cx);
                 self.revision = revision(cx);
                 self.pointer = panel.read(cx).parameter_bounds.borrow()[&key].center();
-                if !instrument && !filter {
+                if matches!(
+                    id,
+                    "oxitone.compressor" | "oxitone.eq" | "oxitone.dynamic-eq"
+                ) {
                     self.pointer += point(px(0.), px(26.));
                 }
                 pointer(window, self.pointer, 0, cx);
@@ -94,15 +115,32 @@ impl Smoke {
                     view.read(cx).document.plugin.gesture.is_some(),
                     "graph handle must receive native pointer"
                 );
-                self.pointer += point(px(36.), px(-12.));
+                self.pointer += point(px(if id == "oxitone.delay" { 12. } else { 36. }), px(-12.));
                 pointer(window, self.pointer, 1, cx);
             }
             2 => {
-                if instrument {
+                let state = panel.read(cx);
+                if state.sections().is_some()
+                    && matches!(id, "oxitone.eq" | "oxitone.dynamic-eq" | "oxitone.noise")
+                {
+                    assert_eq!(
+                        state.section, 1,
+                        "dragging the node must expose its controls"
+                    );
+                    eprintln!("Compact graph selection verified");
+                }
+                if instrument || matches!(id, "oxitone.reverb" | "oxitone.delay") {
                     let center = panel.read(cx).parameter_bounds.borrow()[&key].center();
                     assert!(
                         f32::from(center.x - self.pointer.x).abs() < 1.,
-                        "Decay node must follow the pointer on a stable time axis"
+                        "The node should follow the horizontal drag"
+                    );
+                }
+                if ids.len() == 1 {
+                    let line = state.parameter_bounds.borrow()[&key];
+                    assert!(
+                        f32::from(line.center().y - self.pointer.y).abs() < 1.,
+                        "reference line must follow vertical movement"
                     );
                 }
                 let details = panel.read(cx).details.as_ref().unwrap();
@@ -115,7 +153,7 @@ impl Smoke {
                             .unwrap()
                             .value
                             > self.before[i],
-                        "both graph axes project immediately"
+                        "edited parameters project immediately"
                     );
                 }
                 assert_eq!(
@@ -130,9 +168,13 @@ impl Smoke {
                 assert!(self
                     .after
                     .iter()
-                    .zip(self.before)
-                    .all(|(after, before)| *after > before));
-                assert_eq!(revision(cx), self.revision + 1, "one XY edit, one revision");
+                    .zip(&self.before)
+                    .all(|(after, before)| after > before));
+                assert_eq!(
+                    revision(cx),
+                    self.revision + 1,
+                    "one graph edit, one revision"
+                );
                 assert_eq!(
                     other(cx),
                     self.other_before,
@@ -144,7 +186,7 @@ impl Smoke {
                 assert_eq!(
                     accepted(cx),
                     self.before,
-                    "Undo restores both axes together"
+                    "Undo restores the entire gesture"
                 );
                 window.dispatch_keystroke(Keystroke::parse("cmd-shift-z").unwrap(), cx);
             }
@@ -169,7 +211,7 @@ impl Smoke {
                 assert_eq!(
                     revision(cx),
                     self.revision,
-                    "Escape must discard the entire XY gesture"
+                    "Escape must discard the entire gesture"
                 );
                 self.pointer = panel.read(cx).parameter_bounds.borrow()[&key].center();
                 pointer(window, self.pointer, 0, cx);
@@ -195,11 +237,11 @@ impl Smoke {
             }
             12 => {
                 let details = panel.read(cx).details.as_ref().unwrap();
-                for id in ids {
+                for &id in ids {
                     let parameter = details.parameters.iter().find(|p| p.spec.id == id).unwrap();
                     assert_eq!(
                         parameter.value, parameter.spec.default,
-                        "double click resets both axes"
+                        "double click resets edited parameters"
                     );
                 }
                 pointer(window, self.pointer, 2, cx);
@@ -210,7 +252,7 @@ impl Smoke {
                 if !self.auxiliary.step(view, panel, window, cx) {
                     return false;
                 }
-                if !self.envelope.step(view, panel, window, cx) {
+                if envelope && !self.envelope.step(view, panel, window, cx) {
                     return false;
                 }
                 assert_eq!(
@@ -225,7 +267,7 @@ impl Smoke {
             }
             14 => {
                 assert!(!view.read(cx).document.view.as_ref().unwrap().modified);
-                eprintln!("Graph editing passed: surface/XY projection, Alt auxiliary isolation, atomic Undo/Redo, Escape, no-op, reset and Save");
+                eprintln!("Graph editing passed: projection, instance isolation, atomic Undo/Redo, Escape, no-op, reset and Save");
                 return true;
             }
             _ => unreachable!(),

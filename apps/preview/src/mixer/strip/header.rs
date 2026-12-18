@@ -11,13 +11,13 @@ pub fn view(this: &Preview, selected: &Strip, width: f32, cx: &mut Context<Previ
     theme
         .panel_header(
             Icon::Effect,
-            if this.document.windows.mixer_open || width < 510. {
+            if this.document.windows.mixer_open || width < 560. {
                 ""
             } else {
                 "Mixer"
             },
         )
-        .when(width < 510., |d| d.px(px(4.)).gap(px(2.)))
+        .when(width < 560., |d| d.px(px(4.)).gap(px(2.)))
         .child(theme.panel_context(None, selected.name.clone()).flex_1())
         .when(this.document_ready(), |d| {
             let sel_id = selected.id.clone();
@@ -26,7 +26,7 @@ pub fn view(this: &Preview, selected: &Strip, width: f32, cx: &mut Context<Previ
             d.child(
                 theme
                     .ghost("mixer-add-channel", "+ Ch")
-                    .when(width < 510., |d| d.px(px(5.)))
+                    .when(width < 560., |d| d.px(px(5.)))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.create_channel();
                         cx.notify();
@@ -35,7 +35,7 @@ pub fn view(this: &Preview, selected: &Strip, width: f32, cx: &mut Context<Previ
             .child(
                 theme
                     .ghost("mixer-add-bus", "+ Bus")
-                    .when(width < 510., |d| d.px(px(5.)))
+                    .when(width < 560., |d| d.px(px(5.)))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.create_bus();
                         cx.notify();
@@ -45,7 +45,7 @@ pub fn view(this: &Preview, selected: &Strip, width: f32, cx: &mut Context<Previ
                 d.child(
                     theme
                         .ghost("mixer-remove-strip", "×")
-                        .when(width < 510., |d| d.px(px(5.)))
+                        .when(width < 560., |d| d.px(px(5.)))
                         .tooltip(move |_, cx| {
                             crate::ui::controls::tip(
                                 theme,

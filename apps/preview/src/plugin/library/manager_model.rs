@@ -82,6 +82,41 @@ pub struct ManagerUi {
     pub rows: std::rc::Rc<std::cell::RefCell<std::collections::HashMap<String, Bounds<Pixels>>>>,
 }
 impl CatalogEntry {
+    pub(crate) fn device(&self) -> crate::plugin::appearance::Device {
+        crate::plugin::appearance::Device::for_plugin(
+            &self.plugin_id,
+            &self.plugin_version,
+            self.source == "builtin",
+        )
+    }
+    pub(crate) fn title(&self) -> String {
+        if self.device() == crate::plugin::appearance::Device::External {
+            self.display_name.clone()
+        } else {
+            crate::mixer::model::plugin_name(&self.plugin_id)
+        }
+    }
+    pub(crate) fn family(&self) -> &'static str {
+        use crate::plugin::appearance::Device::*;
+        match self.device() {
+            Wave | Partials | Noise => "Synthesis",
+            Pads => "Drums",
+            Sample => "Sampling",
+            Tone => "Filter & EQ",
+            Dynamics => "Dynamics",
+            Drive | Tape => "Saturation",
+            Delay | Space => "Delay & space",
+            Motion if self.plugin_id.ends_with("-shifter") => "Pitch",
+            Motion => "Modulation",
+            Stereo => "Stereo",
+            Monitor => "Visualizer",
+            Utility => "Utility",
+            External if self.source == "vst3" => "VST3 offline",
+            External if self.kind == "instrument" => "Instrument",
+            External if self.kind == "visualizer" => "Visualizer",
+            External => "Effect",
+        }
+    }
     pub(crate) fn matches(&self, category: usize, query: &str) -> bool {
         let category_match = match category {
             1 => self.kind == "instrument",
@@ -89,18 +124,23 @@ impl CatalogEntry {
             3 => self.kind == "visualizer",
             _ => true,
         };
-        category_match
-            && format!(
-                "{} {} {} {} {} {}",
-                self.display_name,
-                self.vendor,
-                self.plugin_id,
-                self.source,
-                self.package_name.as_deref().unwrap_or(""),
-                self.oxp_path.as_deref().unwrap_or(""),
-            )
-            .to_lowercase()
-            .contains(&query.to_lowercase())
+        if !category_match || query.is_empty() {
+            return category_match;
+        }
+        format!(
+            "{} {} {} {} {} {} {} {} {}",
+            self.title(),
+            self.family(),
+            self.kind,
+            self.display_name,
+            self.vendor,
+            self.plugin_id,
+            self.source,
+            self.package_name.as_deref().unwrap_or(""),
+            self.oxp_path.as_deref().unwrap_or(""),
+        )
+        .to_lowercase()
+        .contains(&query.to_lowercase())
     }
 }
 

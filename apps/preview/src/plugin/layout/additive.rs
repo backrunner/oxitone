@@ -41,7 +41,7 @@ pub fn pages() -> Vec<Page> {
                         choice("voiceMode", "Voicing", &["Poly", "Mono", "Legato"]),
                         knob("glide", "Glide"),
                         knob("velocitySensitivity", "Velocity"),
-                        knob("spread", "Stereo Spread"),
+                        knob("spread", "Spread"),
                         knob("level", "Volume"),
                         knob("pan", "Pan"),
                     ],

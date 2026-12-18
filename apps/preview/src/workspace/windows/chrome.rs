@@ -24,10 +24,15 @@ pub(crate) fn traffic_light_position() -> Point<Pixels> {
 impl Preview {
     pub(crate) fn header(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = self.theme;
-        let name = self
-            .project
+        let archive = self
+            .document
+            .view
             .as_ref()
-            .and_then(|p| p.snapshot.name.clone())
+            .and_then(|view| view.archive_path.as_ref());
+        let name = archive
+            .and_then(|path| std::path::Path::new(path).file_stem())
+            .map(|name| name.to_string_lossy().into_owned())
+            .or_else(|| self.project.as_ref().and_then(|p| p.snapshot.name.clone()))
             .filter(|name| !name.trim().is_empty())
             .unwrap_or_else(|| "Untitled".into());
         let wide = window.viewport_size().width >= px(1240.);
@@ -67,6 +72,15 @@ impl Preview {
                             }
                         }
                     })
+                    .when(wide, |d| {
+                        d.child(
+                            svg()
+                                .path("oxitone-mark.svg")
+                                .size(px(20.))
+                                .flex_shrink_0()
+                                .text_color(rgb(theme.accent)),
+                        )
+                    })
                     .child(
                         div().min_w_0().child(
                             div()
@@ -91,7 +105,8 @@ impl Preview {
             )
             .child(self.title_transport(wide, cx))
             .child(crate::app::header_workflow::view(self, cx))
-            .child(crate::app::master_monitor::view(self))
+            .child(theme.separator())
+            .child(crate::app::master_monitor::view(self, wide))
             .child(self.header_tools(cx));
         title
     }

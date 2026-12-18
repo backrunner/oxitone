@@ -7,6 +7,7 @@ pub struct NodeAnalysis {
     pub peak: f32,
     pub rms: f32,
     pub wave: Vec<[f32; 2]>,
+    pub output: super::output_spectrum::OutputSpectrum,
     pub true_peak: f32,
     pub dropped: u64,
     true_peak_meter: Option<oxitone_mixer::meter::TruePeakMeter>,
@@ -17,7 +18,8 @@ pub struct NodeAnalysis {
 
 impl NodeAnalysis {
     pub fn update(&mut self, node: &PreviewNode, audible: u64, epoch: u64, playing: bool) {
-        if epoch != self.epoch {
+        let seek = epoch != self.epoch;
+        if seek {
             self.epoch = epoch;
             self.pending.clear();
             self.active = [0; 2];
@@ -29,7 +31,8 @@ impl NodeAnalysis {
             node.audio.read_frames(&mut stale);
         }
         let dropped = node.dropped.load(std::sync::atomic::Ordering::Relaxed);
-        if dropped != self.dropped {
+        let lost_audio = dropped != self.dropped;
+        if lost_audio {
             self.active = [0; 2];
             self.pending.clear();
             self.dropped = dropped;
@@ -39,6 +42,8 @@ impl NodeAnalysis {
         self.rms = if playing { rms } else { self.rms * 0.8 };
         let mut buffer = [0.0; 8192];
         let count = node.audio.read_frames(&mut buffer);
+        self.output
+            .update(&buffer[..count * 2], playing, seek || lost_audio);
         if count > 0 {
             if node.id == "mix_master" {
                 let meter = self

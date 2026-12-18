@@ -8,7 +8,7 @@ use gpui::{prelude::*, *};
 use oxitone_core::wire::TrackSpec;
 use std::rc::Rc;
 
-pub const ROW: f32 = 56.;
+pub const ROW: f32 = 50.;
 
 pub fn rows(
     this: &Preview,
@@ -26,13 +26,14 @@ pub fn rows(
     // leave stale drag targets behind.
     this.document.playlist.rows.borrow_mut().clear();
     this.document.playlist.controls.borrow_mut().clear();
-    let mut by_track = crate::playlist::projection::visible_by_track(this, visible);
     let looped = this
         .loop_enabled
         .then_some((this.loop_start as f32 * zoom, this.loop_end as f32 * zoom));
     let song_end = project.end() as f32 * zoom;
     let tracks = this.ordered_tracks();
     let shown = visible.rows(tracks.len(), ROW);
+    let mut by_track =
+        crate::playlist::projection::visible_by_track(this, visible, &tracks[shown.clone()]);
     let mut lanes = div()
         .relative()
         .w(px(width))
@@ -59,7 +60,7 @@ pub fn rows(
             .border_b_1()
             .border_color(rgb(theme.border))
             .child(grid_canvas(theme, grid.clone(), looped, song_end, None));
-        let clips = by_track.remove(&track.id).unwrap_or_default();
+        let clips = by_track.remove(track.id.as_str()).unwrap_or_default();
         let lane = crate::playlist::clips::view(this, lane, tint, clips, cx)
             .children(crate::generator::ghost::view(this, index, zoom));
         lanes = lanes.child(lane.child(playhead(theme, cursor)));
@@ -70,7 +71,7 @@ pub fn rows(
     lanes = lanes.child(spacer(tracks.len() - shown.end));
     headers = headers.child(spacer(tracks.len() - shown.end));
     // Continue the grid below the last track so the empty area still reads as timeline,
-    // recessed and hatched like other ranges without content.
+    // using a muted grid so the unused space stays quiet.
     let height = f32::from(this.document.playlist.viewport.get().size.height);
     let used = project.snapshot.tracks.len() as f32 * ROW;
     let rest = (height - used).max(ROW);
@@ -82,7 +83,6 @@ pub fn rows(
             .w(px(width))
             .bg(rgb(theme.lanes[1]))
             .child(grid_canvas(theme, grid, looped, song_end, Some(0.5)))
-            .child(div().absolute().size_full().bg(theme.hatch()))
             .when(tracks.is_empty(), |d| {
                 d.children(crate::generator::ghost::view(this, 0, zoom))
             })
@@ -128,11 +128,10 @@ fn empty_headers(theme: Theme, height: f32, no_tracks: bool) -> Div {
         .bg(rgb(theme.bg))
         .border_r_1()
         .border_color(rgb(theme.border))
-        .child(div().absolute().size_full().bg(theme.hatch()))
         .when(no_tracks, |d| {
             d.child(
                 theme
-                    .empty_state("No tracks yet", "Add one in code with project.addTrack()")
+                    .empty_state("No tracks yet", "Add a track to start arranging.")
                     .h(px(ROW * 2.)),
             )
         })

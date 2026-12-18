@@ -176,7 +176,11 @@ fn paint_note(
         } else {
             font::MICRO
         };
-        p.label(x + 6., top, note_name(note.pitch), ink, size, height, false);
+        let name = note_name(note.pitch);
+        let inset = if item.selected { 14. } else { 10. };
+        if name.chars().count() as f32 * size * 0.69 + inset <= width {
+            p.label(x + 6., top, name, ink, size, height, false);
+        }
     }
     if item.selected && width > 18. && height >= 8. {
         // Resize grip at the tail of a selected note.

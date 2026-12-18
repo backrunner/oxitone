@@ -24,6 +24,16 @@ pub fn view(
 ) -> Div {
     let theme = this.theme;
     let enabled = track.enabled != Some(false);
+    let focused = this
+        .project
+        .as_ref()
+        .and_then(|p| {
+            p.snapshot
+                .pattern_clips
+                .iter()
+                .find(|clip| Some(&clip.id) == this.selected_clip.as_ref())
+        })
+        .is_some_and(|clip| clip.track_id == track.id);
     let mut controls = div().flex().items_center().gap_1().flex_shrink_0();
     for (control, key, label, active, tip, color) in [
         (
@@ -94,21 +104,34 @@ pub fn view(
     let activity = ((20. * peak.max(1e-6).log10() + 60.) / 60.).clamp(0., 1.);
     let id = track.id.clone();
     div()
+        .group("track-row")
+        .items_center()
         .h(px(crate::playlist::lane::ROW))
         .flex_shrink_0()
         .flex()
-        .bg(rgb(theme.panel))
+        .bg(rgb(if focused {
+            crate::ui::theme::mix(theme.panel, tint, 0.11)
+        } else {
+            theme.panel
+        }))
         .border_b_1()
         .border_r_1()
         .border_color(rgb(theme.border))
         .child(
             div()
                 .id(SharedString::from(format!("track-enable-{id}")))
-                .w(px(5.))
+                .w(px(9.))
+                .mr(px(3.))
                 .h_full()
+                .py(px(1.))
                 .flex_shrink_0()
                 .cursor_pointer()
-                .bg(alpha(tint, if enabled { 1. } else { 0.22 }))
+                .child(
+                    div()
+                        .w(px(4.))
+                        .h_full()
+                        .bg(alpha(tint, if enabled { 1. } else { 0.22 })),
+                )
                 .tooltip(move |_, cx| crate::ui::controls::tip(theme, "Enable track", cx))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.workspace_focus.focus(window, cx);
@@ -117,13 +140,15 @@ pub fn view(
                     cx.notify();
                 })),
         )
+        .child(super::channel_tools::instrument(track, tint, this, cx))
         .child(
             div()
+                .h_full()
                 .flex_1()
                 .min_w_0()
-                .pl(px(9.))
-                .pr(px(8.))
-                .py(px(8.))
+                .pl(px(8.))
+                .pr(px(4.))
+                .py(px(5.))
                 .flex()
                 .flex_col()
                 .justify_between()
@@ -137,7 +162,7 @@ pub fn view(
                                 .flex_shrink_0()
                                 .font(crate::ui::theme::numeric_font(FontWeight::SEMIBOLD))
                                 .text_size(px(font::CAPTION))
-                                .text_color(rgb(theme.faint))
+                                .text_color(rgb(theme.muted))
                                 .child(format!("{:02}", index + 1)),
                         )
                         .child(
@@ -146,7 +171,7 @@ pub fn view(
                                 .min_w_0()
                                 .truncate()
                                 .text_size(px(font::BODY))
-                                .font_weight(FontWeight::MEDIUM)
+                                .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(rgb(if enabled { theme.text } else { theme.muted }))
                                 .child(
                                     track
@@ -166,7 +191,8 @@ pub fn view(
                                     .h(px(18.))
                                     .px(px(4.))
                                     .text_size(px(10.))
-                                    .opacity(0.65)
+                                    .opacity(0.)
+                                    .group_hover("track-row", |s| s.opacity(1.))
                                     .tooltip(move |_, cx| {
                                         crate::ui::controls::tip(theme, "Remove track", cx)
                                     })
@@ -194,23 +220,20 @@ pub fn view(
                 )),
         )
         .child(
-            div().py(px(9.)).pr(px(7.)).flex_shrink_0().child(
+            div().h_full().py(px(8.)).pr(px(6.)).flex_shrink_0().child(
                 div()
                     .w(px(3.))
                     .h_full()
                     .flex()
                     .flex_col()
                     .justify_end()
-                    .rounded_full()
                     .overflow_hidden()
                     .bg(rgb(theme.inset))
-                    .child(
-                        div()
-                            .w_full()
-                            .h(relative(activity))
-                            .rounded_full()
-                            .bg(rgb(if peak >= 1. { theme.danger } else { tint })),
-                    ),
+                    .child(div().w_full().h(relative(activity)).bg(rgb(if peak >= 1. {
+                        theme.danger
+                    } else {
+                        theme.accent
+                    }))),
             ),
         )
 }

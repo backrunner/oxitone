@@ -22,7 +22,8 @@ pub fn view(project: Arc<ViewProject>, clip: Clip, tint: u32) -> impl IntoElemen
         |_, _, _| {},
         move |bounds, _, window, _| {
             let visible = bounds.intersect(&window.content_mask().bounds);
-            if visible.size.width <= px(0.) || preview.length <= 0. {
+            if visible.size.width <= px(0.) || visible.size.height <= px(0.) || preview.length <= 0.
+            {
                 return;
             }
             let clock = project.track_clock(&clip.track);
@@ -57,11 +58,22 @@ pub fn view(project: Arc<ViewProject>, clip: Clip, tint: u32) -> impl IntoElemen
                     });
                     for row in &preview.rows {
                         let y = px(1. + row.row * rows);
+                        let top = bounds.top() + y;
+                        if top >= visible.bottom() || top + px(bar) <= visible.top() {
+                            continue;
+                        }
                         spans(&preview, row, &place, |left, right| {
                             let at = bounds.origin + point(px(left), y);
                             let quad =
                                 fill(Bounds::new(at, size(px(right - left), px(bar))), rgb(tint));
-                            window.paint_quad(quad.corner_radii(px(1.)));
+                            // At overview scale most notes are barely two points wide.
+                            // Keep their contrast and use GPUI's single-rectangle path
+                            // instead of splitting every tiny dot into masked edges.
+                            if right - left < 4. {
+                                window.paint_quad(quad);
+                            } else {
+                                window.paint_quad(quad.corner_radii(px(1.)));
+                            }
                         });
                     }
                 });

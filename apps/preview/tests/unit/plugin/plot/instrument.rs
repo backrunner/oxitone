@@ -37,6 +37,7 @@ fn noise_sweep_preview_tracks_cutoff_fade_and_independent_low_cut() {
         .value = 3.;
     let p = plots(&noise);
     assert_eq!(p[1].traces.len(), 1);
+    assert!(p[0].handles.is_empty());
     assert_eq!(p[0].traces[0].points, p[0].traces[1].points);
     noise
         .parameters
@@ -48,6 +49,44 @@ fn noise_sweep_preview_tracks_cutoff_fade_and_independent_low_cut() {
 }
 
 #[test]
+fn noise_filter_handle_follows_the_colored_response_including_low_cut() {
+    let mut noise = details(oxitone_instruments::noise::descriptor().clone());
+    for (id, value) in [
+        ("filter.type", 0.),
+        ("filter.cutoff", (20_f64 * 20_000.).sqrt()),
+        ("filter.resonance", 0.15),
+        ("color", 1.),
+    ] {
+        noise
+            .parameters
+            .iter_mut()
+            .find(|p| p.spec.id == id)
+            .unwrap()
+            .value = value;
+    }
+    let mut heights = Vec::new();
+    for low_cut in [0., 1000.] {
+        noise
+            .parameters
+            .iter_mut()
+            .find(|p| p.spec.id == "filter.lowCutHz")
+            .unwrap()
+            .value = low_cut;
+        let plots = super::instruments::noise::build(&Input {
+            details: &noise,
+            sample_rate: 48_000.,
+        });
+        let spectrum = &plots[0];
+        assert_eq!(spectrum.handles.len(), 1);
+        let handle = &spectrum.handles[0];
+        assert_eq!(handle.key(), "graph:filter.cutoff:filter.resonance");
+        assert_eq!(handle.position, spectrum.traces[1].points[128]);
+        heights.push(handle.position.1);
+    }
+    assert!(heights[1] > heights[0]);
+}
+
+#[test]
 fn drumkit_pad_map_renders_bounded_role_regions() {
     let engine = crate::engine::tests::engine();
     let project = engine.current.unwrap();
@@ -55,7 +94,17 @@ fn drumkit_pad_map_renders_bounded_role_regions() {
     let plots = build(&d, &project);
     assert_eq!(plots.len(), 2);
     assert_eq!(plots[0].regions.len(), 2);
-    assert_eq!(plots[1].regions.len(), 6);
+    assert_eq!(plots[1].diagram, super::dispatch::Diagram::KitTone);
+    assert!(
+        plots[1].regions.is_empty(),
+        "role gains use their own faders, never the frequency axis"
+    );
+    for (_, id) in crate::plugin::plot::graph::kit::ROLES {
+        assert!(d
+            .parameters
+            .iter()
+            .any(|p| p.spec.id == id && p.spec.min == 0. && p.spec.max == 2.));
+    }
     for region in plots[0].regions.iter().chain(&plots[1].regions) {
         let [x, y, w, h] = region.rect;
         assert!((0.0..=1.0).contains(&x) && (0.0..=1.0).contains(&y));

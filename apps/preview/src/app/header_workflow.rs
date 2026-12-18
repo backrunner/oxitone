@@ -13,7 +13,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
         .relative()
         .flex()
         .items_center()
-        .gap_3()
+        .gap_2()
         .flex_shrink_0()
         .child(
             canvas(move |area, _, _| bounds.set(area), |_, _, _, _| {})
@@ -21,6 +21,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                 .size_full(),
         )
         .child(crate::pattern::navigation::selector(this, cx))
+        .child(t.separator())
         .child(crate::transport::tempo_edit::view(this, bpm, cx))
         .child(
             t.icon_tool("metronome", Icon::Metronome, "Metronome", metronome)
@@ -51,7 +52,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
             .opacity(if this.project.is_some() { 1. } else { 0.4 })
             .on_click(cx.listener(|this, _, window, cx| {
                 if this.project.is_some() {
-                    this.document.export.open_for(this.project.as_deref());
+                    this.open_export();
                     this.workspace_focus.focus(window, cx);
                     cx.notify();
                 }

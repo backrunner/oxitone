@@ -2,7 +2,7 @@
 use crate::{app::preview::alpha, engine::model::ViewProject, playlist::actions::Clip};
 use gpui::*;
 use oxitone_render::PreparedSample;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 const MAX_WAVEFORM_BINS: usize = 1024;
 
@@ -52,16 +52,31 @@ pub struct SampleWaveform {
     pub sample_rate: u32,
     pub frames: usize,
     pub peaks: Vec<(f32, f32)>,
+    source: Weak<PreparedSample>,
 }
 
 impl SampleWaveform {
-    pub fn from_prepared(sample: &PreparedSample) -> Self {
+    /// Reuse the exact prepared segment across unrelated document edits. A weak reference
+    /// identifies resampled or edited replacements without retaining any PCM from the UI.
+    pub fn project(sample: &Arc<PreparedSample>, previous: Option<&Arc<Self>>) -> Arc<Self> {
+        if let Some(wave) = previous.filter(|w| w.source.as_ptr() == Arc::as_ptr(sample)) {
+            return wave.clone();
+        }
+        Arc::new(Self::from_prepared(sample))
+    }
+
+    pub fn overview(&self, columns: usize) -> Vec<(f32, f32)> {
+        self.peaks_for_window(0., 0., 1., None, columns.min(512))
+    }
+
+    fn from_prepared(sample: &Arc<PreparedSample>) -> Self {
         let frames = sample.channels.first().map_or(0, Vec::len);
         if frames == 0 || sample.sample_rate == 0 {
             return Self {
                 sample_rate: sample.sample_rate.max(1),
                 frames: 0,
                 peaks: Vec::new(),
+                source: Arc::downgrade(sample),
             };
         }
         let bins = frames.min(MAX_WAVEFORM_BINS).max(1);
@@ -90,6 +105,7 @@ impl SampleWaveform {
             sample_rate: sample.sample_rate,
             frames,
             peaks,
+            source: Arc::downgrade(sample),
         }
     }
 

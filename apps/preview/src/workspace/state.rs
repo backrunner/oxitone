@@ -22,6 +22,7 @@ impl Axis {
 }
 
 pub enum Gesture {
+    Overview(crate::playlist::overview::Pan),
     PianoPan {
         pointer: Point<Pixels>,
         offset: (f32, f32),
@@ -48,12 +49,15 @@ pub enum Gesture {
 
 pub struct Workspace {
     pub arrangement: ScrollHandle,
+    pub overview: std::rc::Rc<std::cell::Cell<Bounds<Pixels>>>,
     pub mixer: ScrollHandle,
     pub inspector: ScrollHandle,
     pub gesture: Option<Gesture>,
     pub editor_height: f32,
     pub piano_fraction: f32,
     pub inspector_open: bool,
+    pub route_picker: Option<crate::mixer::routing::picker::Kind>,
+    pub route_anchors: [std::rc::Rc<std::cell::Cell<Bounds<Pixels>>>; 2],
     pub chain: crate::mixer::chain::state::Chain,
     pub mode: crate::workspace::layout::EditorMode,
     pub dock: crate::workspace::layout::DockMode,
@@ -72,12 +76,15 @@ impl Default for Workspace {
     fn default() -> Self {
         Self {
             arrangement: ScrollHandle::new(),
+            overview: Default::default(),
             mixer: ScrollHandle::new(),
             inspector: ScrollHandle::new(),
             gesture: None,
-            editor_height: 330.,
-            piano_fraction: 0.6,
+            editor_height: 362.,
+            piano_fraction: 0.54,
             inspector_open: false,
+            route_picker: None,
+            route_anchors: Default::default(),
             chain: Default::default(),
             mode: Default::default(),
             dock: Default::default(),
@@ -110,6 +117,9 @@ impl crate::app::preview::Preview {
             return;
         };
         match gesture {
+            Gesture::Overview(pan) => {
+                pan.move_to(&self.workspace.arrangement, event.position.x);
+            }
             Gesture::PianoPan {
                 pointer, offset, ..
             } => {

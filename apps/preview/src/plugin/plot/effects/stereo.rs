@@ -73,6 +73,7 @@ fn stereo(p: &Input<'_>) -> Plot {
             )
         },
     );
+    plot.diagram = crate::plugin::plot::dispatch::Diagram::Stereo;
     plot.x = vec![
         (0., "−Side".into()),
         (0.5, "0".into()),

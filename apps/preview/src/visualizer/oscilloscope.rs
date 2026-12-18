@@ -14,7 +14,12 @@ pub struct OscilloscopeState {
 
 impl OscilloscopeState {
     pub fn push(&mut self, interleaved: &[f32], sample_rate: f64) {
-        self.sample_rate = sample_rate;
+        if self.sample_rate != sample_rate {
+            *self = Self {
+                sample_rate,
+                ..Self::default()
+            };
+        }
         let mut peak = 0.0_f32;
         let mut sq = 0.0_f64;
         let mut sum = 0.0_f64;
@@ -71,6 +76,23 @@ impl OscilloscopeState {
 
     pub(super) fn dc(&self) -> f32 {
         self.dc
+    }
+}
+
+pub(super) fn channels([l, r]: [f32; 2], mode: i32) -> [f32; 2] {
+    if mode == 2 {
+        [(l + r) * 0.5, (l - r) * 0.5]
+    } else {
+        [l, r]
+    }
+}
+
+pub(crate) fn active(sync: i32, parameter: &str) -> bool {
+    match parameter {
+        "windowMs" => sync != 2,
+        "windowBeats" => sync == 2,
+        "triggerLevel" => sync == 0,
+        _ => true,
     }
 }
 

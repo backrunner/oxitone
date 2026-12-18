@@ -1,28 +1,73 @@
 //! A single navigation strip for sound pages; inspection stays behind one entry.
 use crate::{
-    plugin::panel::window::{DetailTab, PluginWindow},
+    plugin::{
+        controls::sample_slots,
+        panel::window::{DetailTab, PluginWindow},
+    },
     ui::icons::Icon,
 };
 use gpui::{prelude::*, *};
 
 pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
-    let t = this.theme;
+    let t = this.panel_theme();
+    let builtin = this.device != crate::plugin::appearance::Device::External;
     let mut tabs = div()
         .flex()
         .items_center()
         .gap_1()
         .px_2()
-        .min_h(px(40.))
+        .min_h(px(33.))
         .flex_wrap()
         .flex_shrink_0()
         .border_b_1()
-        .border_color(rgb(t.border));
+        .border_color(rgb(t.border))
+        .bg(rgb(t.panel))
+        .when(builtin && !this.single_page(), |d| {
+            d.child(
+                div()
+                    .mx_1()
+                    .flex()
+                    .items_center()
+                    .child(this.device.glyph(t.accent, 20.)),
+            )
+        });
+    let source = (this.tab == DetailTab::Panel)
+        .then(|| sample_slots::header_source(this))
+        .flatten();
     if this.tab == DetailTab::Panel {
-        if let Some(layout) = &this.panel {
+        if this.single_page() {
+            if let Some(key) = source {
+                tabs = tabs.child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(sample_slots::source(this, key, cx)),
+                );
+            } else if let Some(details) = this
+                .details
+                .as_ref()
+                .filter(|d| !d.parameters.iter().any(|p| p.host))
+            {
+                tabs = tabs.child(
+                    div()
+                        .text_size(px(crate::ui::tokens::font::TITLE))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(rgb(t.text))
+                        .max_w(px(162.))
+                        .truncate()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .child(this.device.glyph(t.accent, 18.))
+                        .child(details.name.clone()),
+                );
+            }
+            tabs = tabs.child(crate::plugin::controls::host::view(this, cx));
+        } else if let Some(layout) = &this.panel {
             for page in &layout.pages {
                 let id = page.id.clone();
                 tabs = tabs.child(
-                    t.tool(
+                    t.tab(
                         format!("panel-page-{id}"),
                         page.title.clone(),
                         this.page == id,
@@ -51,7 +96,7 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
             (DetailTab::Resources, "Assets"),
             (DetailTab::Plugin, "Info"),
         ] {
-            tabs = tabs.child(t.tool(title, title, this.tab == tab).on_click(cx.listener(
+            tabs = tabs.child(t.tab(title, title, this.tab == tab).on_click(cx.listener(
                 move |this, _, _, cx| {
                     this.tab = tab;
                     this.scroll.set_offset(point(px(0.), px(0.)));
@@ -60,7 +105,13 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
             )));
         }
     }
-    tabs = tabs.child(div().flex_1());
+    // Wrap the actions together when an instrument has too many pages for one line.
+    let mut actions = div()
+        .flex()
+        .items_center()
+        .gap_1()
+        .flex_shrink_0()
+        .min_h(px(30.));
     let oscillator = this.tab == DetailTab::Panel
         && this.panel.as_ref().is_some_and(|p| {
             p.pages
@@ -71,20 +122,29 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
                 .any(|c| matches!(c, crate::plugin::layout::model::Control::Oscillator { .. }))
         });
     if oscillator {
-        tabs = tabs.child(
-            t.ghost(
-                "wave-view",
-                if this.stacked_waveforms { "3D" } else { "2D" },
-            )
-            .text_color(rgb(t.muted))
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.stacked_waveforms = !this.stacked_waveforms;
-                cx.notify();
-            })),
-        );
+        actions = actions.children(this.section_bar(cx));
+        let mut segment = t.tool_group();
+        for stacked in [false, true] {
+            let label = if stacked { "3D" } else { "2D" };
+            segment = segment.child(
+                t.tool(
+                    format!("wave-view-{label}"),
+                    label,
+                    this.stacked_waveforms == stacked,
+                )
+                .h(px(21.))
+                .px_2()
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.focus(window, cx);
+                    this.stacked_waveforms = stacked;
+                    cx.notify();
+                })),
+            );
+        }
+        actions = actions.child(segment);
     }
     if this.tab == DetailTab::Panel {
-        tabs = tabs.child(
+        actions = actions.child(
             t.icon_button(
                 "panel-inspect",
                 Icon::Info,
@@ -99,7 +159,7 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
         );
     }
     if this.tab == DetailTab::Plugin {
-        tabs = tabs.child(
+        actions = actions.child(
             t.button(
                 "copy-plugin-reference",
                 if this.copied { "Copied" } else { "Copy JSON" },
@@ -119,7 +179,7 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
         .upgrade()
         .is_some_and(|owner| owner.read(cx).document.view.is_some())
     {
-        tabs = tabs.child(
+        actions = actions.child(
             t.icon_button(
                 "plugin-edit-source",
                 Icon::Code,
@@ -141,5 +201,6 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
             })),
         );
     }
-    tabs
+    tabs.when(source.is_none(), |d| d.child(div().flex_1()))
+        .child(actions)
 }

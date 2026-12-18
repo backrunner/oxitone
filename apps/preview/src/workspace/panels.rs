@@ -49,10 +49,12 @@ pub fn panels(this: &mut Preview, window: &Window, cx: &mut Context<Preview>) ->
         );
     match mode {
         EditorMode::Split => {
-            content = content.child(crate::playlist::arrangement::view(this, width, window, cx));
             let piano = !this.document.windows.piano_open && this.workspace.dock != DockMode::Mixer;
             let mixer = !this.document.windows.mixer_open && this.workspace.dock != DockMode::Piano;
-            if this.workspace.dock_open && (piano || mixer) {
+            let docked = this.workspace.dock_open && (piano || mixer);
+            let limit = layout.arrangement_limit(f32::from(window.viewport_size().height), docked);
+            content = content.child(crate::playlist::arrangement::view(this, width, limit, cx));
+            if docked {
                 content = content.child(divider(
                     "editor-height-divider",
                     Axis::Vertical,

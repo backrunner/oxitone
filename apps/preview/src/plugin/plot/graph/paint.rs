@@ -1,16 +1,37 @@
 //! Chart paint primitives; bounded source vectors, with no audio access.
+use super::labels::text;
+use crate::plugin::plot::dispatch::Diagram;
 use crate::{app::preview::alpha, plugin::plot::dispatch::Plot, ui::theme::Theme};
 use gpui::*;
 
-pub fn plot(plot: &Plot, bounds: Bounds<Pixels>, theme: Theme, window: &mut Window, cx: &mut App) {
+pub fn plot(
+    plot: &Plot,
+    bounds: Bounds<Pixels>,
+    theme: Theme,
+    right: f32,
+    output: Option<&crate::engine::output_spectrum::Curve>,
+    window: &mut Window,
+    cx: &mut App,
+) {
     let at = Bounds::new(
         bounds.origin + point(px(40.), px(18.)),
         size(
-            (bounds.size.width - px(58.)).max(px(1.)),
+            (bounds.size.width - px(40. + right)).max(px(1.)),
             (bounds.size.height - px(48.)).max(px(1.)),
         ),
     );
+    let at = if plot.diagram == Diagram::Stereo {
+        super::diagram::field(at, theme, window)
+    } else {
+        at
+    };
     window.with_content_mask(Some(ContentMask { bounds }), |window| {
+        let label_gap = if let Some(keyboard) = &plot.keyboard {
+            super::keyboard::scale(keyboard, at, theme, window);
+            15.
+        } else {
+            10.
+        };
         for (x, label) in &plot.x {
             let position = at.origin + point(at.size.width * *x, px(0.));
             window.paint_quad(fill(
@@ -19,12 +40,34 @@ pub fn plot(plot: &Plot, bounds: Bounds<Pixels>, theme: Theme, window: &mut Wind
             ));
             text(
                 label,
-                position + point(px(0.), at.size.height + px(10.)),
+                position + point(px(0.), at.size.height + px(label_gap)),
                 theme.muted,
                 Some(bounds),
                 window,
                 cx,
             );
+        }
+        if let Some(limit) = plot.frequency_limit.filter(|_| at.size.width >= px(570.)) {
+            for (hz, label) in [
+                (50., "50"),
+                (200., "200"),
+                (500., "500"),
+                (2000., "2k"),
+                (5000., "5k"),
+            ] {
+                if hz * 1.65 >= limit {
+                    continue;
+                }
+                let x = (hz / 20f32).ln() / (limit / 20.).ln();
+                text(
+                    label,
+                    at.origin + point(at.size.width * x, at.size.height + px(label_gap)),
+                    theme.muted,
+                    Some(bounds),
+                    window,
+                    cx,
+                );
+            }
         }
         for (y, label) in &plot.y {
             let position = at.origin + point(px(0.), at.size.height * *y);
@@ -41,44 +84,90 @@ pub fn plot(plot: &Plot, bounds: Bounds<Pixels>, theme: Theme, window: &mut Wind
                 cx,
             );
         }
+        if plot.diagram == Diagram::GainStep {
+            super::compressor::step(plot, at, theme, window, cx);
+        }
+        if let Some(output) = output {
+            super::monitor::paint(output, at, theme, window, cx);
+        }
         window.with_content_mask(Some(ContentMask { bounds: at }), |window| {
+            super::diagram::backdrop(plot, at, theme, window);
+            super::sample::paint(plot, at, theme, window);
+            if let Diagram::Transfer { knee } = plot.diagram {
+                super::compressor::transfer(plot, knee, at, theme, window);
+                return;
+            }
+            if let Diagram::Decay { start } = plot.diagram {
+                super::decay::paint(plot, start, at, theme, window);
+                return;
+            }
+            if plot.diagram == Diagram::Echoes {
+                return;
+            }
             for region in &plot.regions {
                 let [x, y, w, h] = region.rect;
                 let area = Bounds::new(
                     at.origin + point(at.size.width * x, at.size.height * y),
                     size(at.size.width * w, at.size.height * h),
                 );
-                window.paint_quad(quad(
+                super::diagram::region(
+                    plot.diagram,
                     area,
-                    px(2.),
-                    alpha(theme.track(region.color), 0.13),
-                    px(1.),
-                    alpha(theme.track(region.color), 0.6),
-                    BorderStyle::default(),
-                ));
-                if area.size.width > px(32.) && area.size.height > px(17.) {
-                    text(
-                        &region.label,
-                        area.origin + point(px(5.), px(4.)),
-                        theme.text,
-                        None,
-                        window,
-                        cx,
-                    );
-                }
+                    if plot.keyboard.is_some() {
+                        super::keyboard::tint(theme, region.color)
+                    } else {
+                        theme.track(region.color)
+                    },
+                    window,
+                );
+                super::labels::region(
+                    &region.label,
+                    theme.text,
+                    at,
+                    area,
+                    &plot.handles,
+                    window,
+                    cx,
+                );
             }
             for trace in &plot.traces {
                 let color = theme.track(trace.color);
-                if trace.points.len() > 8 && trace.points.windows(2).all(|p| p[1].0 >= p[0].0) {
+                if (trace.points.len() > 8 || trace.points.len() == 5 && plot.handles.len() == 4)
+                    && trace.points.windows(2).all(|p| p[1].0 >= p[0].0)
+                {
                     area(
                         at,
                         &trace.points,
                         plot.baseline,
-                        alpha(color, if trace.color == 0 { 0.12 } else { 0.06 }).into(),
+                        alpha(
+                            color,
+                            match (plot.diagram, trace.color) {
+                                (Diagram::Equalizer, 0) => 0.09,
+                                (Diagram::Equalizer, _) => 0.37,
+                                (_, 0) => 0.16,
+                                _ => 0.10,
+                            },
+                        )
+                        .into(),
                         window,
                     );
                 }
                 let primary = trace.color == 0;
+                if plot.diagram == Diagram::Stereo {
+                    let mut form = PathBuilder::fill();
+                    for (i, &(x, y)) in trace.points.iter().enumerate() {
+                        let p = at.origin + point(at.size.width * x, at.size.height * y);
+                        if i == 0 {
+                            form.move_to(p);
+                        } else {
+                            form.line_to(p);
+                        }
+                    }
+                    form.close();
+                    if let Ok(form) = form.build() {
+                        window.paint_path(form, alpha(color, 0.08));
+                    }
+                }
                 if primary {
                     crate::plugin::plot::visuals::trace(
                         at,
@@ -124,32 +213,4 @@ pub fn area(
     if let Ok(path) = path.build() {
         window.paint_path(path, color);
     }
-}
-
-pub fn text(
-    label: &str,
-    mut at: Point<Pixels>,
-    color: u32,
-    centered: Option<Bounds<Pixels>>,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    let run = TextRun {
-        len: label.len(),
-        font: font(crate::ui::theme::UI_FONT),
-        color: rgb(color).into(),
-        background_color: None,
-        underline: None,
-        strikethrough: None,
-    };
-    let line = window
-        .text_system()
-        .shape_line(label.to_owned().into(), px(9.), &[run], None);
-    if let Some(bounds) = centered {
-        at.x = (at.x - line.width / 2.).clamp(
-            bounds.left() + px(4.),
-            (bounds.right() - line.width - px(4.)).max(bounds.left() + px(4.)),
-        );
-    }
-    let _ = line.paint(at, px(12.), gpui::TextAlign::Left, None, window, cx);
 }

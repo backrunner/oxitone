@@ -102,19 +102,40 @@ impl Preview {
             self.view_menu_key(event, window, cx);
         } else if self.pattern_picker.selected.is_some() {
             self.pattern_picker_key(event, window, cx);
+        } else if self.desktop_key(event, cx) {
+            cx.stop_propagation();
+        } else if (key.modifiers.platform || key.modifiers.control)
+            && key.modifiers.shift
+            && !key.modifiers.alt
+            && key.key == "s"
+        {
+            // The editor and plugin search fields can consume key-down events before bubbling.
+            if !event.is_held {
+                self.prompt_save_copy(cx);
+            }
+            cx.stop_propagation();
         }
     }
     pub fn close_review(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let t = self.theme;
         let busy = self.close_busy();
+        let archive = self
+            .document
+            .view
+            .as_ref()
+            .is_some_and(|v| v.archive_path.is_some());
         let message = if let Some(error) = &self.close.error {
             format!("Couldn’t save and close. Your draft is still open. {error}")
+        } else if self.close.saving() && archive {
+            "Saving the .oxi project…".into()
         } else if self.close.saving() {
             "Saving your TypeScript files…".into()
         } else if busy {
             "Wait for the current operation to finish, or cancel to keep working.".into()
         } else if !self.document_ready() {
             "The draft has errors or conflicts. Return to the project to resolve them, or close without saving.".into()
+        } else if archive {
+            "Save your changes to the .oxi project before closing?".into()
         } else {
             "Save your changes to the project’s TypeScript files before closing.".into()
         };

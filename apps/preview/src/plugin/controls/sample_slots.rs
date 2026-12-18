@@ -36,38 +36,6 @@ fn slot_keys(this: &PluginWindow) -> Vec<String> {
     keys
 }
 
-fn bound_label(this: &PluginWindow, key: &str) -> Option<String> {
-    let details = this.details.as_ref()?;
-    let sample_id = if key == "state.sampleId" {
-        details
-            .state
-            .as_ref()
-            .and_then(|s| s.get("sampleId"))
-            .and_then(|v| v.as_str())
-    } else {
-        details
-            .resources
-            .iter()
-            .find(|(k, _)| k == key)
-            .map(|(_, id)| id.as_str())
-    }?;
-    let uri = this
-        .project
-        .snapshot
-        .samples
-        .iter()
-        .find(|s| s.id == sample_id)
-        .map(|s| s.asset_uri.as_str())
-        .unwrap_or(sample_id);
-    Some(
-        Path::new(uri)
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or(uri)
-            .to_owned(),
-    )
-}
-
 fn assign_resource(
     this: &mut PluginWindow,
     resource: String,
@@ -117,64 +85,48 @@ fn assign_resource(
     cx.notify();
 }
 
-pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
-    this.sample_slots.borrow_mut().clear();
-    let keys = slot_keys(this);
-    if keys.is_empty() {
-        return div();
+pub fn header_source(this: &PluginWindow) -> Option<&'static str> {
+    if !this.single_page() || !this.plots.iter().any(|p| p.waveform.is_some()) {
+        return None;
     }
-    let t = this.theme;
-    let mut row = div().flex().flex_wrap().gap_1().px_3();
-    for key in &keys {
-        let bounds = this.sample_slots.clone();
-        let canvas_key = key.clone();
-        let click_key = key.clone();
-        let open = this.resource_picker.as_deref() == Some(key.as_str());
-        let display_slot = if key == "state.sampleId" {
-            "sample"
-        } else {
-            key.as_str()
-        };
-        let label = match bound_label(this, key) {
-            Some(name) => format!("{display_slot}: {name} · Choose"),
-            None => format!("↓ Assign or drop audio · {display_slot}"),
-        };
-        row = row.child(
-            div()
-                .id(SharedString::from(format!("sample-slot-{key}")))
-                .relative()
-                .my_1()
-                .px_3()
-                .py_1()
-                .rounded_md()
-                .cursor_pointer()
-                .bg(rgb(if open { t.raised } else { t.panel }))
-                .border_1()
-                .border_color(rgb(if open { t.accent } else { t.border }))
-                .text_size(px(font::CAPTION))
-                .text_color(rgb(if open { t.text } else { t.muted }))
-                .child(label)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if this.resource_picker.as_deref() == Some(click_key.as_str()) {
-                        this.resource_picker = None;
-                    } else {
-                        this.resource_picker = Some(click_key.clone());
-                    }
-                    cx.notify();
-                }))
-                .child(
-                    canvas(
-                        move |area, _, _| {
-                            bounds.borrow_mut().insert(canvas_key.clone(), area);
-                        },
-                        |_, _, _, _| {},
-                    )
-                    .absolute()
-                    .size_full(),
-                ),
-        );
+    match this.details.as_ref()?.info.descriptor.plugin_id.as_str() {
+        "oxitone.sampler" => Some("sample"),
+        "oxitone.slicer" => Some("state.sampleId"),
+        _ => None,
     }
+}
 
+pub fn source(this: &PluginWindow, key: &str, cx: &mut Context<PluginWindow>) -> Stateful<Div> {
+    let (waveform, label) = super::sample_strip::content(this, key);
+    let body = div()
+        .when(waveform, |d| d.w_full())
+        .max_w_full()
+        .my_1()
+        .px_3()
+        .py_1()
+        .text_size(px(font::CAPTION))
+        .child(label);
+    super::sample_target::target(body, key, this, cx)
+}
+
+pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
+    let t = this.panel_theme();
+    let bank = this.sample_bank();
+    let row = if header_source(this).is_some() {
+        div()
+    } else if let Some(bank) = bank {
+        super::sample_bank::view(this, bank, cx)
+    } else {
+        let keys = slot_keys(this);
+        if keys.is_empty() {
+            return div();
+        }
+        let mut row = div().flex().flex_wrap().gap_1().px_3();
+        for key in &keys {
+            row = row.child(source(this, key, cx));
+        }
+        row
+    };
     let mut wrapper = div().flex().flex_col().child(row);
     if let Some(active_slot) = this.resource_picker.clone() {
         let mut picker = div()
@@ -193,12 +145,16 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
         } else {
             active_slot.as_str()
         };
+        let title = bank
+            .and_then(|m| m.slots.iter().find(|s| s.key == active_slot))
+            .map(|slot| slot.describe())
+            .unwrap_or_else(|| format!("Assign audio resource to '{display_slot}'"));
         picker = picker.child(
             div()
                 .text_size(px(font::CAPTION))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(rgb(t.text))
-                .child(format!("Assign audio resource to '{display_slot}'")),
+                .child(title),
         );
 
         let mut items: Vec<(String, SampleSource)> = Vec::new();
@@ -251,21 +207,41 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
                 div()
                     .text_size(px(font::CAPTION))
                     .text_color(rgb(t.muted))
-                    .child(
-                    "No project samples loaded yet — drop an audio file from the Browser sidebar.",
-                ),
+                    .child("Drop an audio file from the Browser to assign a sample."),
             );
         } else {
             let mut list = div().flex().flex_wrap().gap_1();
             for (idx, (label, source)) in items.into_iter().enumerate() {
                 let slot_for_click = active_slot.clone();
-                list = list.child(t.ghost(format!("assign-res-{idx}"), label).on_click(
-                    cx.listener(move |this, _, _, cx| {
-                        assign_resource(this, slot_for_click.clone(), source.clone(), cx);
-                    }),
-                ));
+                let recorded = this.parameter_bounds.clone();
+                list = list.child(
+                    t.ghost(format!("assign-res-{idx}"), label)
+                        .when(idx == 0, |d| {
+                            d.relative().child(
+                                canvas(
+                                    move |at, _, _| {
+                                        recorded.borrow_mut().insert("first-sample".into(), at);
+                                    },
+                                    |_, _, _, _| {},
+                                )
+                                .absolute()
+                                .inset_0()
+                                .size_full(),
+                            )
+                        })
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            assign_resource(this, slot_for_click.clone(), source.clone(), cx);
+                        })),
+                );
             }
-            picker = picker.child(list);
+            picker = picker.child(
+                div()
+                    .id("available-samples")
+                    .w_full()
+                    .max_h(px(118.))
+                    .overflow_y_scroll()
+                    .child(list),
+            );
         }
         wrapper = wrapper.child(picker);
     }

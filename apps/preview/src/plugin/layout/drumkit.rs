@@ -10,16 +10,12 @@ pub fn pages() -> Vec<Page> {
                 group(
                     "master",
                     "Kit Master",
-                    4,
+                    3,
                     vec![
                         choice("playMode", "Trigger", &["One-shot", "Gate"]),
                         knob("transpose", "Transpose"),
                         knob("decay", "Kit Decay"),
                         knob("attack", "Attack"),
-                        knob("tone", "Tone Tilt"),
-                        knob("velocitySensitivity", "Velocity"),
-                        knob("level", "Volume"),
-                        knob("pan", "Pan"),
                     ],
                 ),
                 group(
@@ -40,6 +36,17 @@ pub fn pages() -> Vec<Page> {
                         knob("snare.level", "Level"),
                         knob("snare.tune", "Tune"),
                         knob("snare.decay", "Decay"),
+                    ],
+                ),
+                group(
+                    "mix",
+                    "Kit Mix",
+                    4,
+                    vec![
+                        knob("tone", "Tone Tilt"),
+                        knob("velocitySensitivity", "Velocity"),
+                        knob("level", "Volume"),
+                        knob("pan", "Pan"),
                     ],
                 ),
             ],

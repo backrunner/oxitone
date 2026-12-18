@@ -17,11 +17,15 @@ impl Preview {
 
     /// Save after any pending editor text is accepted.
     pub fn save_with_code(&mut self, cx: &mut Context<Self>) {
+        self.submit_save(DocumentOperation::Save, cx);
+    }
+
+    pub fn submit_save(&mut self, operation: DocumentOperation, cx: &mut Context<Self>) {
         if self.code_open() && self.code.dirty {
-            self.code.save_after_sync = true;
+            self.code.save_after_sync = Some(operation);
             self.flush_code(cx);
         } else {
-            self.document_request(DocumentOperation::Save);
+            self.document_request(operation);
         }
         cx.notify();
     }

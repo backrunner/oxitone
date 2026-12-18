@@ -6,6 +6,7 @@ impl Render for PluginWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = self.theme;
         self.parameter_bounds.borrow_mut().clear();
+        self.sample_slots.borrow_mut().clear();
         if self.request_focus {
             self.focus.focus(window, cx);
             self.request_focus = false;

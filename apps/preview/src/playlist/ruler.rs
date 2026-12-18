@@ -2,24 +2,52 @@
 use crate::{
     app::preview::{alpha, Preview},
     transport::timeline_grid::{Line, TimelineGrid},
-    ui::tokens::{font, radius},
+    ui::tokens::font,
 };
 use gpui::{prelude::*, *};
 use std::rc::Rc;
 
-pub const HEIGHT: f32 = 30.;
-const MARKER_TOP: f32 = 15.;
+pub const HEIGHT: f32 = 34.;
+const MARKER_ROW: f32 = 16.;
+const MARKER_MAX: f32 = 160.;
+
+/// Clip each label to the next marker and retain the original document index.
+/// Include one label width past either side before computing the available room.
+fn marker_positions(
+    positions: impl Iterator<Item = f32>,
+    left: f32,
+    right: f32,
+) -> Vec<(usize, f32, f32)> {
+    let mut points: Vec<_> = positions
+        .enumerate()
+        .filter(|(_, x)| *x + MARKER_MAX > left && *x < right + MARKER_MAX)
+        .collect();
+    points.sort_by(|a, b| a.1.total_cmp(&b.1));
+    points
+        .iter()
+        .enumerate()
+        .filter_map(|(n, &(index, x))| {
+            let width = points
+                .get(n + 1)
+                .map_or(MARKER_MAX, |p| (p.1 - x).min(MARKER_MAX));
+            (width > 0. && x < right && x + width > left).then_some((index, x, width))
+        })
+        .collect()
+}
 
 pub fn view(
     this: &Preview,
     grid: Rc<TimelineGrid>,
     width: f32,
     cursor: f32,
+    visible: super::visible::Visible,
     cx: &mut Context<Preview>,
 ) -> Div {
     let t = this.theme;
     let project = this.project.as_ref().unwrap();
     let zoom = this.zoom;
+    let markers = &project.snapshot.markers;
+    let top = if markers.is_empty() { 0. } else { MARKER_ROW };
     let cue = project.beat(this.cue_frame) as f32 * zoom;
     let looped = this
         .loop_enabled
@@ -60,7 +88,7 @@ pub fn view(
                     }
                     for line in &paint_grid.lines {
                         let (top, color) = match line.line {
-                            Line::Bar { labeled: true, .. } => (0., alpha(t.border_strong, 1.)),
+                            Line::Bar { labeled: true, .. } => (top, alpha(t.border_strong, 1.)),
                             Line::Bar { .. } => (HEIGHT - 9., alpha(t.border_strong, 0.8)),
                             Line::Beat => (HEIGHT - 5., alpha(t.border_strong, 0.7)),
                         };
@@ -73,8 +101,8 @@ pub fn view(
                         Bounds::new(at(0., HEIGHT - 1.), size(bounds.size.width, px(1.))),
                         rgb(t.border),
                     ));
-                    triangle(window, at(cue, HEIGHT - 7.), 5., 6., rgb(t.accent));
-                    triangle(window, at(cursor, HEIGHT - 9.), 6., 9., rgb(t.playhead));
+                    triangle(window, at(cue, HEIGHT - 5.), 4., 5., rgb(t.accent));
+                    triangle(window, at(cursor, HEIGHT - 6.), 5., 6., rgb(t.playhead));
                 })
             },
         )
@@ -91,7 +119,8 @@ pub fn view(
                 div()
                     .absolute()
                     .left(px(line.x + 4.))
-                    .top(px(2.))
+                    .top(px(if markers.is_empty() { 5. } else { top }))
+                    .line_height(px(12.))
                     .font(crate::ui::theme::numeric_font(FontWeight::SEMIBOLD))
                     .text_size(px(font::CAPTION))
                     .text_color(rgb(t.muted))
@@ -99,7 +128,14 @@ pub fn view(
             );
         }
     }
-    for (index, marker) in project.snapshot.markers.iter().enumerate() {
+    for (index, x, room) in marker_positions(
+        markers
+            .iter()
+            .map(|marker| marker.start_beat.to_f64() as f32 * zoom),
+        visible.left,
+        visible.right,
+    ) {
+        let marker = &markers[index];
         let beat = marker.start_beat.to_f64();
         let name = marker
             .name
@@ -109,24 +145,28 @@ pub fn view(
             div()
                 .id(("marker", index))
                 .absolute()
-                .left(px(beat as f32 * zoom))
-                .top(px(MARKER_TOP - 1.))
-                .h(px(13.))
-                .max_w(px(160.))
-                .pl(px(5.))
-                .pr(px(6.))
+                .left(px(x))
+                .top(px(3.))
+                .h(px(MARKER_ROW - 3.))
+                .max_w(px(room))
+                .overflow_hidden()
                 .flex()
                 .items_center()
-                .rounded_r(px(radius::XS + 1.))
-                .border_l_2()
+                .border_l(px(room.min(2.)))
                 .border_color(rgb(t.gold))
-                .bg(alpha(t.gold, if t.dark { 0.2 } else { 0.16 }))
-                .text_size(px(font::MICRO))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgb(t.text))
+                .text_size(px(font::CAPTION))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(rgb(t.gold))
                 .cursor_pointer()
-                .hover(move |s| s.bg(alpha(t.gold, 0.32)))
-                .child(div().truncate().child(name))
+                .hover(move |s| s.bg(alpha(t.gold, 0.16)))
+                .tooltip({
+                    let name: SharedString = name.clone().into();
+                    move |_, cx| crate::ui::controls::tip(t, name.clone(), cx)
+                })
+                .when(room >= 24., |d| {
+                    d.child(div().px_1().min_w_0().truncate().child(name))
+                })
+                .when(room < 24., |d| d.w(px(room)))
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, event, window, cx| {
@@ -152,3 +192,7 @@ pub fn triangle(window: &mut Window, tip: Point<Pixels>, half: f32, height: f32,
         window.paint_path(path, color);
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/playlist/ruler.rs"]
+mod tests;

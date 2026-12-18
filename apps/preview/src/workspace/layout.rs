@@ -25,7 +25,28 @@ pub struct PanelLayout {
     pub scopes: f32,
     pub max_editor: f32,
 }
+/// Default split lands on a complete mixer strip. Manual divider drags stay continuous.
+pub fn initial_split(width: f32) -> f32 {
+    let available = (width - DIVIDER).max(1.);
+    let strip = crate::mixer::model::STRIP_WIDTH;
+    // One pinned Master divider and a vertical scroll lane.
+    let strips = ((available * 0.46 - 11.) / strip).round().max(1.);
+    (1. - (strips * strip + 11.) / available).clamp(0.4, 0.62)
+}
+
 impl PanelLayout {
+    /// The last workspace measurement can lag a resize. Bound this frame by the
+    /// window and only deduct siblings whose layout cannot shrink.
+    pub fn arrangement_limit(&self, window_height: f32, docked: bool) -> f32 {
+        let dock = if docked { self.editor + DIVIDER } else { 0. };
+        let scopes = if self.scopes > 0. {
+            self.scopes + DIVIDER + ANALYSIS_BAR
+        } else {
+            0.
+        };
+        (window_height - dock - scopes).max(120.)
+    }
+
     pub fn new(width: f32, height: f32, editor: f32, fraction: f32, scopes: Option<f32>) -> Self {
         let width = width.max(1.);
         let analysis_bar = if scopes.is_some() { ANALYSIS_BAR } else { 0. };

@@ -9,8 +9,19 @@ use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
 pub struct Surface {
     view: StrongPtr,
-    pub number: isize,
+    number: isize,
+    activity: StrongPtr,
 }
+impl Drop for Surface {
+    fn drop(&mut self) {
+        // SAFETY: beginActivityWithOptions:reason: returned this retained token on the UI executor.
+        unsafe {
+            let info: *mut Object = msg_send![class!(NSProcessInfo), processInfo];
+            let _: () = msg_send![info,endActivity:*self.activity];
+        }
+    }
+}
+
 impl Surface {
     pub fn new(window: &Window) -> Option<Self> {
         let RawWindowHandle::AppKit(handle) = HasWindowHandle::window_handle(window).ok()?.as_raw()
@@ -22,7 +33,17 @@ impl Surface {
             let view = StrongPtr::retain(handle.ns_view.as_ptr().cast::<Object>());
             let native: *mut Object = msg_send![*view, window];
             let number = msg_send![native, windowNumber];
-            Some(Self { view, number })
+            // Screenshots are user-initiated work even while another window has focus.
+            // NSActivityUserInitiatedAllowingIdleSystemSleep does not keep the Mac awake.
+            let options = 0x00ff_ffff_u64 & !(1 << 20);
+            let info: *mut Object = msg_send![class!(NSProcessInfo), processInfo];
+            let reason: *mut Object = msg_send![class!(NSString),stringWithUTF8String:c"Oxitone UI verification".as_ptr()];
+            let token: *mut Object = msg_send![info,beginActivityWithOptions:options reason:reason];
+            Some(Self {
+                view,
+                number,
+                activity: StrongPtr::retain(token),
+            })
         }
     }
     pub fn appearance(&self, value: &str) {
@@ -58,6 +79,51 @@ impl Surface {
             let _: () = msg_send![class!(CATransaction), flush];
         }
     }
+    /// Reap the capture process without parking a shared Apple dispatch worker
+    /// in wait4. Keep the UI event loop available while the WindowServer works.
+    pub async fn save(&self, path: std::ffi::OsString, cx: &AsyncApp) -> std::io::Result<()> {
+        let image = super::window_image::WindowImage::new(std::path::Path::new(&path))?;
+        let mut capture = std::process::Command::new("/usr/sbin/screencapture")
+            .args(["-x", "-o", "-t", "png", "-l", &self.number.to_string()])
+            .arg(&image.path)
+            .spawn()?;
+        let start = std::time::Instant::now();
+        let mut completed = None;
+        loop {
+            if let Some(status) = capture.try_wait()? {
+                if !status.success() {
+                    return Err(std::io::Error::other(format!(
+                        "Window capture exited with {status}"
+                    )));
+                }
+                break;
+            }
+            if completed.is_none() && image.written() {
+                completed = Some(std::time::Instant::now());
+            }
+            if completed.is_some_and(|at| at.elapsed().as_secs() >= 3) {
+                eprintln!("Closing delayed screencapture helper after PNG completion");
+                let _ = capture.kill();
+                capture.wait()?;
+                break;
+            }
+            if start.elapsed() > std::time::Duration::from_secs(55) {
+                let _ = capture.kill();
+                let _ = capture.wait();
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::TimedOut,
+                    "Window capture timed out",
+                ));
+            }
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(50))
+                .await;
+        }
+        cx.background_executor()
+            .spawn(async move { image.publish() })
+            .await
+    }
+
     pub fn close(&self) {
         // SAFETY: UI executor, outside GPUI borrows; AppKit runs the normal should-close path.
         unsafe {

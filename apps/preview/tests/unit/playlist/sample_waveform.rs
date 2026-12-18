@@ -1,6 +1,7 @@
 use super::{SampleWaveform, WaveformLoop};
 use oxitone_core::wire::SampleFormat;
 use oxitone_render::{ChannelLayoutAction, PreparedSample, SampleMetadata};
+use std::sync::Arc;
 
 fn dummy_sample(left: Vec<f32>, right: Vec<f32>, sample_rate: u32) -> PreparedSample {
     PreparedSample {
@@ -21,10 +22,31 @@ fn dummy_sample(left: Vec<f32>, right: Vec<f32>, sample_rate: u32) -> PreparedSa
 }
 
 #[test]
+fn source_overview_reuses_only_the_same_prepared_segment_and_releases_pcm() {
+    let sample = Arc::new(dummy_sample(
+        vec![0.3, -0.7, 1., 0.1],
+        vec![0.3, -0.7, 1., 0.1],
+        4,
+    ));
+    let first = SampleWaveform::project(&sample, None);
+    assert_eq!(first.overview(2), vec![(-0.7, 0.3), (0., 1.)]);
+    assert!(first.overview(0).is_empty());
+    assert_eq!(first.overview(4096).len(), 512);
+    let reused = SampleWaveform::project(&sample, Some(&first));
+    assert!(Arc::ptr_eq(&reused, &first));
+    drop(sample);
+    assert!(first.source.upgrade().is_none());
+    let replacement = Arc::new(dummy_sample(vec![0.], vec![0.], 4));
+    let updated = SampleWaveform::project(&replacement, Some(&first));
+    assert!(!Arc::ptr_eq(&updated, &first));
+    assert_eq!(updated.overview(1), vec![(0., 0.)]);
+}
+
+#[test]
 fn waveform_extracts_midpoint_peaks_and_handles_window_clamping_and_looping() {
     let left = vec![-0.4, 0.8, 0.2, -0.6];
     let right = vec![-0.2, 0.4, 0.0, -0.8];
-    let wf = SampleWaveform::from_prepared(&dummy_sample(left, right, 4));
+    let wf = SampleWaveform::project(&Arc::new(dummy_sample(left, right, 4)), None);
     assert_eq!(wf.frames, 4);
     assert_eq!(wf.peaks.len(), 4);
     assert!((wf.peaks[0].0 - (-0.3)).abs() < 1e-6);

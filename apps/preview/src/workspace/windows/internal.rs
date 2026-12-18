@@ -46,7 +46,7 @@ pub fn overlay(this: &mut Preview, cx: &mut Context<Preview>) -> Div {
     for id in open {
         let bounds = this.document.windows.bounds(id);
         let width = (bounds.width - 2.).max(1.);
-        let height = (bounds.height - 37.).max(1.);
+        let height = (bounds.height - super::internal_frame::FRAME_HEIGHT).max(1.);
         let (title, content): (String, AnyElement) = match id {
             WindowId::Patterns => (
                 "Patterns".into(),
@@ -92,8 +92,9 @@ pub fn overlay(this: &mut Preview, cx: &mut Context<Preview>) -> Div {
                     .clone();
                 let title = entity.read(cx).title();
                 entity.update(cx, |plugin, cx| {
-                    if plugin.width != width {
+                    if plugin.width != width || plugin.height != height {
                         plugin.width = width;
+                        plugin.height = height;
                         cx.notify();
                     }
                 });

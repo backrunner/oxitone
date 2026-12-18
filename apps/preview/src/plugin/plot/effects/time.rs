@@ -1,5 +1,5 @@
 //! Bounded echoes, decay envelopes and phase trajectories derived from source settings.
-use crate::plugin::plot::dispatch::{Input, Plot, Trace};
+use crate::plugin::plot::dispatch::{Input, Plot};
 use std::f64::consts::TAU;
 
 /// Explicit seconds take precedence in the engine. Do not offer an ineffective beats control.
@@ -23,76 +23,11 @@ pub fn active_parameter(details: &crate::plugin::details::PluginDetails, id: &st
 
 pub fn build(p: &Input<'_>) -> Vec<Plot> {
     match p.id() {
-        "oxitone.delay" => vec![echoes(p)],
-        "oxitone.reverb" => vec![decay(p)],
+        "oxitone.delay" => vec![super::space::echoes(p)],
+        "oxitone.reverb" => super::space::reverb(p),
         "oxitone.auto-pan" => vec![auto_pan(p)],
         _ => vec![motion(p)],
     }
-}
-fn echoes(p: &Input<'_>) -> Plot {
-    let seconds = active_parameter(p.details, "timeSeconds");
-    let interval = p.v(if seconds { "timeSeconds" } else { "timeBeats" });
-    let unit = if seconds { "s" } else { "beats" };
-    let mut plot = Plot::new(
-        "Echo pattern",
-        format!(
-            "{interval:.3} {unit} spacing · feedback {:.0}%",
-            p.v("feedback") * 100.
-        ),
-    );
-    plot.x = (0..=4)
-        .map(|i| {
-            (
-                i as f32 / 4.,
-                format!("{:.2} {unit}", interval * i as f64 * 2.),
-            )
-        })
-        .collect();
-    plot.y = vec![(0., "0 dB".into()), (0.5, "−30".into()), (1., "−60".into())];
-    for i in 0..8 {
-        let level = if i == 0 {
-            0.
-        } else {
-            20. * p.v("feedback").max(1e-12).log10() * i as f64
-        };
-        if level < -60. {
-            continue;
-        }
-        let x = (i + 1) as f32 / 8.;
-        let ch = if p.v("pingPong") >= 0.5 { i % 2 } else { 0 };
-        plot.traces.push(Trace {
-            label: if i < 2 && p.v("pingPong") >= 0.5 {
-                ["L", "R"][ch].into()
-            } else {
-                String::new()
-            },
-            color: ch,
-            points: vec![(x, 1.), (x, (-level / 60.) as f32)],
-        });
-    }
-    plot
-}
-fn decay(p: &Input<'_>) -> Plot {
-    let time = p.v("decaySeconds");
-    let predelay = p.v("predelayMs") / 1000.;
-    let end = time + predelay;
-    let mut plot = Plot::new(
-        "Room decay",
-        format!("RT60 {time:.2} s · predelay {:.0} ms", p.v("predelayMs")),
-    );
-    plot.x = (0..=4)
-        .map(|i| (i as f32 / 4., format!("{:.2} s", end * i as f64 / 4.)))
-        .collect();
-    plot.y = vec![(0., "0 dB".into()), (0.5, "−30".into()), (1., "−60".into())];
-    plot.curve("Envelope", 0, |x| {
-        if x * end < predelay {
-            1.
-        } else {
-            (x * end - predelay) / time
-        }
-    });
-    plot.detail.push_str(" · decay envelope schematic");
-    plot
 }
 fn auto_pan(p: &Input<'_>) -> Plot {
     let seconds = active_parameter(p.details, "rateSeconds");

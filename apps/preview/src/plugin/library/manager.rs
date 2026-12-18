@@ -95,7 +95,7 @@ impl Preview {
                         selected.is_some_and(|entry| !entry.usages.is_empty()),
                         |d| {
                             d.child(
-                                t.tool(
+                                t.tab(
                                     "plugin-uses",
                                     "Used in project",
                                     state.section == Some(LibrarySection::Uses),
@@ -121,7 +121,7 @@ impl Preview {
                     })
                     .when(selected.is_some(), |d| {
                         d.child(
-                            t.tool(
+                            t.tab(
                                 "plugin-details",
                                 "Details",
                                 state.section == Some(LibrarySection::Details),

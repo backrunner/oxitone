@@ -22,14 +22,14 @@ impl Preview {
             .iter()
             .find(|usage| self.document.configuration.selected.as_ref() == Some(&usage.handle()));
         usage.map_or_else(
-            || entry.display_name.clone(),
+            || entry.title(),
             |usage| {
                 if usage.kind == "instrument" {
-                    format!("{} — {}", entry.display_name, usage.label)
+                    format!("{} — {}", entry.title(), usage.label)
                 } else {
                     format!(
                         "{} — {}, insert {}",
-                        entry.display_name,
+                        entry.title(),
                         usage.label,
                         usage.index + 1
                     )

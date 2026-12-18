@@ -72,6 +72,7 @@ impl Preview {
                             playing,
                         )
                         .h(px(26.))
+                        .opacity(if self.project.is_some() { 1. } else { 0.4 })
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.workspace_focus.focus(window, cx);
                             this.toggle_playback();
@@ -113,23 +114,17 @@ impl Preview {
             .child(
                 t.icon_button("playlist-fit", Icon::Fit, "Fit arrangement")
                     .size(px(24.))
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        if let Some(project) = &this.project {
-                            this.zoom = ((f32::from(window.viewport_size().width)
-                                - crate::playlist::arrangement::SIDEBAR
-                                - 14.)
-                                / project.end() as f32)
-                                .clamp(0.01, 120.);
-                            this.workspace.arrangement.set_offset(point(px(0.), px(0.)));
-                            cx.notify();
-                        }
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.workspace.playlist_fitted = false;
+                        this.workspace.arrangement.set_offset(point(px(0.), px(0.)));
+                        cx.notify();
                     })),
             )
             .child(
                 t.icon_button("zoom-out", Icon::Minus, "Zoom out")
                     .size(px(24.))
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.zoom = (this.zoom / 1.25).max(0.01);
+                        crate::playlist::zoom::apply(this, 1. / 1.25, None);
                         cx.notify();
                     })),
             )
@@ -137,7 +132,7 @@ impl Preview {
                 t.icon_button("zoom-in", Icon::Plus, "Zoom in")
                     .size(px(24.))
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.zoom = (this.zoom * 1.25).min(120.);
+                        crate::playlist::zoom::apply(this, 1.25, None);
                         cx.notify();
                     })),
             )

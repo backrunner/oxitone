@@ -1,284 +1,181 @@
-//! GPUI canvas rendering for the real-time spectrum analyzer.
-use super::fft::{format_hz, hz_max, hz_to_note};
-use super::spectrum::SpectrumState;
-use super::Params;
-use crate::app::preview::alpha;
-use crate::plugin::panel::window::PluginWindow;
-use crate::ui::tokens::font;
+//! Calibrated log-frequency analyzer. Tilt only affects pixel placement, never the raw peak.
+use super::{
+    fft::{format_hz, hz_to_note},
+    frequency_axis::{crosshair, Frequency},
+    plot_area::{key, readings, PlotArea},
+    spectrum::SpectrumState,
+    Params,
+};
+use crate::{
+    app::preview::alpha,
+    plugin::{
+        panel::window::PluginWindow,
+        plot::{
+            graph::{labels::text, paint::area},
+            visuals::trace,
+        },
+    },
+    ui::theme::Theme,
+};
 use gpui::{prelude::*, *};
 
-pub struct Prepared {
-    floor_db: f32,
-    mode: i32,
-    f_max: f64,
-    header_left: String,
-    primary: Vec<(f32, f32)>,
-    secondary: Vec<(f32, f32)>,
-    hold: Vec<(f32, f32)>,
-}
+const PLOT: PlotArea = PlotArea {
+    left: 38.,
+    top: 14.,
+    right: 12.,
+    bottom: 28.,
+};
 
-pub fn prepare(
+pub fn view(
     state: Option<&SpectrumState>,
     p: &Params<'_>,
     sample_rate: f64,
-    hover: Option<(f32, f32)>,
-) -> Prepared {
-    let floor_db = p.v("floorDb", -90.0) as f32;
-    let tilt_db = p.v("tiltDb", 3.0);
-    let mode = p.i("channelMode", 0);
-    let peak_hold = p.b("peakHold", true);
-    let f_min = 20.0_f64;
-    let f_max = hz_max(sample_rate).max(40.0);
-
-    let peak_text = state.and_then(SpectrumState::peak).map_or_else(
-        || "Peak —".into(),
-        |(hz, db)| format!("Peak {} ({}) · {:.1} dB", format_hz(hz), hz_to_note(hz), db),
-    );
-    let hover_text = hover.map_or_else(String::new, |(nx, ny)| {
-        let hz = f_min * (f_max / f_min).powf(f64::from(nx.clamp(0.0, 1.0)));
-        let db = -ny.clamp(0.0, 1.0) * (-floor_db);
-        format!(
-            " · Cursor {} ({}) · {:.1} dB",
-            format_hz(hz),
-            hz_to_note(hz),
-            db
-        )
-    });
-
-    let points_from = |bins: &[f32]| -> Vec<(f32, f32)> {
-        let span = (-floor_db).max(12.0);
+    this: &PluginWindow,
+    cx: &Context<PluginWindow>,
+) -> Div {
+    let t = this.theme;
+    let hover = this.visualizer_hover;
+    let span = (-p.v("floorDb", -90.) as f32).max(12.);
+    let freq = Frequency::new(sample_rate, p.v("tiltDb", 3.));
+    let requested = p.i("channelMode", 0);
+    // During Freeze a change of mode cannot relabel a trace captured in another mode.
+    let mode = state
+        .and_then(SpectrumState::displayed_mode)
+        .unwrap_or(requested);
+    let main = match mode {
+        1 => "L",
+        2 => "Mid",
+        _ => "Sum",
+    };
+    let hold = p.b("peakHold", true);
+    let peak = state.and_then(SpectrumState::peak);
+    let legend = div()
+        .flex()
+        .items_center()
+        .gap_3()
+        .child(key(main, t.accent))
+        .when(mode != 0, |d| {
+            d.child(key(if mode == 1 { "R" } else { "Side" }, t.secondary))
+        })
+        .when(hold, |d| d.child(key("Hold", t.gold)));
+    let compact = this.width < 570.;
+    let readout = if let Some((x, y)) = hover {
+        let hz = freq.hz(x);
+        let db = -y * span - freq.offset(hz);
+        reading(if compact { "" } else { "Cursor" }, hz, db)
+    } else if let Some((hz, db)) = peak {
+        let label = match mode {
+            1 => "L peak",
+            2 => "Mid peak",
+            _ => "Peak",
+        };
+        reading(label, hz, db)
+    } else {
+        "Peak  —".to_owned()
+    };
+    let points = |bins: &[f32]| -> Vec<_> {
         let denom = (bins.len().max(2) - 1) as f32;
         bins.iter()
             .enumerate()
             .map(|(i, &raw)| {
                 let x = i as f32 / denom;
-                let hz = f_min * (f_max / f_min).powf(f64::from(x));
-                let db = raw + (tilt_db * (hz / 1000.0).log2()) as f32;
-                let y = ((-db).clamp(0.0, span) / span).clamp(0.0, 1.0);
-                (x, y)
+                let db = raw + freq.offset(freq.hz(x));
+                (x, (-db / span).clamp(0., 1.))
             })
             .collect()
     };
-
-    Prepared {
-        floor_db,
-        mode,
-        f_max,
-        header_left: format!("{peak_text}{hover_text}"),
-        primary: state
-            .map(|s| points_from(s.primary_db()))
-            .unwrap_or_default(),
-        secondary: state
-            .filter(|s| mode != 0 && s.has_secondary())
-            .map(|s| points_from(s.secondary_db()))
-            .unwrap_or_default(),
-        hold: state
-            .filter(|_| peak_hold)
-            .map(|s| points_from(s.peak_hold_db()))
-            .unwrap_or_default(),
-    }
-}
-
-pub fn render(data: Prepared, this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
-    let t = this.theme;
-    let hover = this.visualizer_hover;
-    let bounds_cell = this.visualizer_bounds.clone();
-    let Prepared {
-        floor_db,
-        mode,
-        f_max,
-        header_left,
-        primary,
-        secondary,
-        hold,
-    } = data;
-
+    let primary = state.map(|s| points(s.primary_db())).unwrap_or_default();
+    let secondary = state.map(|s| points(s.secondary_db())).unwrap_or_default();
+    let held = state
+        .filter(|_| hold)
+        .map(|s| points(s.peak_hold_db()))
+        .unwrap_or_default();
     div()
         .w_full()
+        .flex_grow(1.)
         .flex()
         .flex_col()
-        .gap_1()
-        .child(
-            div()
-                .flex()
-                .justify_between()
-                .text_size(px(font::CAPTION))
-                .font(crate::ui::theme::numeric_font(FontWeight::MEDIUM))
-                .text_color(rgb(t.muted))
-                .child(header_left)
-                .child(match mode {
-                    1 => "L (teal) / R (blue)",
-                    2 => "Mid (teal) / Side (blue)",
-                    _ => "Stereo sum",
-                }),
-        )
-        .child(
-            div()
-                .id("visualizer-spectrum-canvas")
-                .w_full()
-                .h(px(270.0))
-                .rounded_md()
-                .bg(rgb(t.scope))
-                .border_1()
-                .border_color(rgb(t.border))
-                .on_mouse_move(cx.listener(move |this, event: &MouseMoveEvent, _, cx| {
-                    let b = this.visualizer_bounds.get();
-                    let at = plot_bounds(b);
-                    if at.contains(&event.position) {
-                        let nx = (f32::from(event.position.x - at.origin.x)
-                            / f32::from(at.size.width).max(1.0))
-                        .clamp(0.0, 1.0);
-                        let ny = (f32::from(event.position.y - at.origin.y)
-                            / f32::from(at.size.height).max(1.0))
-                        .clamp(0.0, 1.0);
-                        this.visualizer_hover = Some((nx, ny));
-                    } else {
-                        this.visualizer_hover = None;
+        .child(readings(t).child(readout).child(legend))
+        .child(PLOT.interactive(
+            "visualizer-spectrum-canvas",
+            this.plot_height(270., 207.),
+            this,
+            cx,
+            move |at, w, cx| {
+                freq.axis(at, false, t, w, cx);
+                scale(at, span, t, w, cx);
+                w.with_content_mask(Some(ContentMask { bounds: at }), |w| {
+                    if !primary.is_empty() {
+                        area(at, &primary, 1., alpha(t.accent, 0.14).into(), w);
                     }
-                    cx.notify();
-                }))
-                .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                    if !*hovered && this.visualizer_hover.take().is_some() {
-                        cx.notify();
+                    for (line, color, weight) in [
+                        (&secondary, t.secondary, 1.45),
+                        (&held, t.gold, 1.),
+                        (&primary, t.accent, 1.55),
+                    ] {
+                        if !line.is_empty() {
+                            trace(at, line.iter().copied(), rgb(color).into(), weight, w);
+                        }
                     }
-                }))
-                .child(
-                    canvas(
-                        move |bounds, _, _| {
-                            bounds_cell.set(bounds);
-                        },
-                        move |bounds, _, window, cx| {
-                            let at = plot_bounds(bounds);
-                            paint_grid(at, bounds, f_max, floor_db, t, window, cx);
-                            window.with_content_mask(Some(ContentMask { bounds: at }), |window| {
-                                if !secondary.is_empty() {
-                                    crate::plugin::plot::visuals::trace(
-                                        at,
-                                        secondary.iter().copied(),
-                                        alpha(t.secondary, 0.85).into(),
-                                        1.4,
-                                        window,
-                                    );
-                                }
-                                if !hold.is_empty() {
-                                    crate::plugin::plot::visuals::trace(
-                                        at,
-                                        hold.iter().copied(),
-                                        alpha(t.gold, 0.75).into(),
-                                        1.2,
-                                        window,
-                                    );
-                                }
-                                if !primary.is_empty() {
-                                    crate::plugin::plot::graph::paint::area(
-                                        at,
-                                        &primary,
-                                        1.0,
-                                        alpha(t.accent, 0.16).into(),
-                                        window,
-                                    );
-                                    crate::plugin::plot::visuals::trace(
-                                        at,
-                                        primary.iter().copied(),
-                                        rgb(t.accent).into(),
-                                        2.0,
-                                        window,
-                                    );
-                                }
-                                if let Some((hx, hy)) = hover {
-                                    let px_x = at.origin.x + at.size.width * hx;
-                                    let px_y = at.origin.y + at.size.height * hy;
-                                    window.paint_quad(fill(
-                                        Bounds::new(
-                                            point(px_x, at.origin.y),
-                                            size(px(1.0), at.size.height),
-                                        ),
-                                        alpha(t.muted, 0.45),
-                                    ));
-                                    window.paint_quad(fill(
-                                        Bounds::new(
-                                            point(at.origin.x, px_y),
-                                            size(at.size.width, px(1.0)),
-                                        ),
-                                        alpha(t.muted, 0.45),
-                                    ));
-                                }
-                            });
-                        },
-                    )
-                    .size_full(),
-                ),
-        )
+                    if let Some(hover) = hover {
+                        crosshair(at, hover, t.text, w);
+                    } else if let Some(x) = peak.and_then(|(hz, _)| freq.position(hz)) {
+                        let p = at.origin + point(at.size.width * x, px(0.));
+                        w.paint_quad(fill(
+                            Bounds::new(p, size(px(1.), at.size.height)),
+                            alpha(t.accent, 0.43),
+                        ));
+                        w.paint_quad(fill(
+                            Bounds::new(p - point(px(3.), px(0.)), size(px(7.), px(3.))),
+                            rgb(t.accent),
+                        ));
+                    }
+                });
+            },
+        ))
 }
 
-fn plot_bounds(bounds: Bounds<Pixels>) -> Bounds<Pixels> {
-    Bounds::new(
-        bounds.origin + point(px(38.0), px(12.0)),
-        size(
-            (bounds.size.width - px(52.0)).max(px(1.0)),
-            (bounds.size.height - px(34.0)).max(px(1.0)),
-        ),
+fn reading(label: &str, hz: f64, db: f32) -> String {
+    format!(
+        "{label}  {}  {}   {db:.1} dBFS",
+        format_hz(hz),
+        hz_to_note(hz)
     )
 }
 
-fn paint_grid(
-    at: Bounds<Pixels>,
-    bounds: Bounds<Pixels>,
-    f_max: f64,
-    floor_db: f32,
-    t: crate::ui::theme::Theme,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    let ratio = (f_max / 20.0).ln().max(1e-6);
-    for (hz, label) in [
-        (20.0, "20"),
-        (50.0, "50"),
-        (100.0, "100"),
-        (200.0, "200"),
-        (500.0, "500"),
-        (1000.0, "1k"),
-        (2000.0, "2k"),
-        (5000.0, "5k"),
-        (10000.0, "10k"),
-        (f_max, "20k"),
-    ] {
-        if hz > f_max * 1.001 {
-            continue;
+fn scale(at: Bounds<Pixels>, span: f32, t: Theme, w: &mut Window, cx: &mut App) {
+    let step = if at.size.height * (6. / span) >= px(19.) {
+        6
+    } else {
+        12
+    };
+    let mut last = -20.;
+    for db in (0..span.ceil() as i32).step_by(3) {
+        let y = at.size.height * (db as f32 / span);
+        let named = db % step == 0 && f32::from(y) - last > 16. && at.size.height - y > px(16.);
+        let pos = at.origin + point(px(0.), y);
+        w.paint_quad(fill(
+            Bounds::new(pos, size(at.size.width, px(1.))),
+            alpha(t.border, if named { 0.58 } else { 0.21 }),
+        ));
+        if named {
+            text(
+                &(-db).to_string(),
+                pos - point(px(32.), px(6.)),
+                t.muted,
+                None,
+                w,
+                cx,
+            );
+            last = y.into();
         }
-        let x = ((hz / 20.0).ln() / ratio) as f32;
-        let pos = at.origin + point(at.size.width * x, px(0.0));
-        window.paint_quad(fill(
-            Bounds::new(pos, size(px(1.0), at.size.height)),
-            alpha(t.border, 0.45),
-        ));
-        crate::plugin::plot::graph::paint::text(
-            label,
-            pos + point(px(0.0), at.size.height + px(6.0)),
-            t.muted,
-            Some(bounds),
-            window,
-            cx,
-        );
     }
-    let span = (-floor_db).max(12.0);
-    let step = if span <= 60.0 { 12.0 } else { 24.0 };
-    let mut db = 0.0_f32;
-    while db >= floor_db - 0.1 {
-        let y = ((-db) / span).clamp(0.0, 1.0);
-        let pos = at.origin + point(px(0.0), at.size.height * y);
-        window.paint_quad(fill(
-            Bounds::new(pos, size(at.size.width, px(1.0))),
-            alpha(t.border, if db == 0.0 { 0.85 } else { 0.4 }),
-        ));
-        crate::plugin::plot::graph::paint::text(
-            &format!("{db:.0}"),
-            pos - point(px(32.0), px(6.0)),
-            t.muted,
-            None,
-            window,
-            cx,
-        );
-        db -= step;
-    }
+    text(
+        &format!("{:.0}", -span),
+        at.bottom_left() - point(px(32.), px(6.)),
+        t.muted,
+        None,
+        w,
+        cx,
+    );
 }

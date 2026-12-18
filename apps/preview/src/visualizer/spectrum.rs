@@ -3,7 +3,7 @@ use super::fft::{dominant_peak, map_log_spectrum, FftScratch};
 use super::Params;
 use std::collections::VecDeque;
 
-const LOG_POINTS: usize = 192;
+const LOG_POINTS: usize = 512;
 
 #[derive(Default)]
 pub struct SpectrumState {
@@ -15,7 +15,7 @@ pub struct SpectrumState {
     peak_freq: Option<f64>,
     peak_db: f32,
     fft_size: usize,
-    has_secondary: bool,
+    mode: i32,
     mono_scratch: Vec<f32>,
     alt_scratch: Vec<f32>,
     inst_primary: Vec<f32>,
@@ -30,7 +30,12 @@ impl SpectrumState {
         fft: &mut FftScratch,
         p: &Params<'_>,
     ) {
-        self.sample_rate = sample_rate;
+        if self.sample_rate != sample_rate {
+            *self = Self {
+                sample_rate,
+                ..Self::default()
+            };
+        }
         for frame in interleaved.chunks_exact(2) {
             if self.ring.len() >= 4096 {
                 self.ring.pop_front();
@@ -45,8 +50,13 @@ impl SpectrumState {
         let mode = p.i("channelMode", 0);
         let smoothing = (p.v("smoothing", 0.65) * 0.92).clamp(0.0, 0.92) as f32;
         let peak_hold = p.b("peakHold", true);
-        self.fft_size = fft_size;
-        self.has_secondary = mode != 0;
+        if self.mode != mode || self.fft_size != fft_size {
+            self.fft_size = fft_size;
+            self.mode = mode;
+            self.primary_db.clear();
+            self.secondary_db.clear();
+            self.peak_hold_db.clear();
+        }
 
         self.mono_scratch.clear();
         self.alt_scratch.clear();
@@ -92,7 +102,7 @@ impl SpectrumState {
             };
         }
 
-        if self.has_secondary {
+        if mode != 0 {
             fft.compute_db(&self.alt_scratch, fft_size);
             map_log_spectrum(
                 &fft.raw_db,
@@ -145,7 +155,7 @@ impl SpectrumState {
         self.peak_freq.map(|hz| (hz, self.peak_db))
     }
 
-    pub(super) fn has_secondary(&self) -> bool {
-        self.has_secondary
+    pub(super) fn displayed_mode(&self) -> Option<i32> {
+        (!self.primary_db.is_empty()).then_some(self.mode)
     }
 }

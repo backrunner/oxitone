@@ -111,41 +111,32 @@ impl Preview {
         self.document.playlist.selection = ids;
     }
 }
-pub fn left_edge(this: &Preview, clip: Clip, cx: &Context<Preview>) -> impl IntoElement {
+pub(super) fn edge(
+    this: &Preview,
+    clip: Clip,
+    left: bool,
+    handle: Size<Pixels>,
+    cx: &Context<Preview>,
+) -> impl IntoElement {
+    let (prefix, mode) = if left {
+        ("clip-left-edge-", DragMode::TrimStart)
+    } else {
+        ("clip-edge-", DragMode::Resize)
+    };
     div()
-        .id(SharedString::from(format!("clip-left-edge-{}", clip.id)))
+        .id(SharedString::from(format!("{prefix}{}", clip.id)))
         .absolute()
-        .left_0()
+        .map(|d| if left { d.left_0() } else { d.right_0() })
         .top_0()
-        .w(px(6.))
-        .h_full()
+        .w(handle.width)
+        .h(handle.height)
         .when(this.document_ready(), |d| {
             d.cursor(CursorStyle::ResizeLeftRight)
         })
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, event, window, cx| {
-                this.begin_clip(&clip, DragMode::TrimStart, event, window, cx);
-                cx.stop_propagation();
-                cx.notify();
-            }),
-        )
-}
-pub fn edge(this: &Preview, clip: Clip, cx: &Context<Preview>) -> impl IntoElement {
-    div()
-        .id(SharedString::from(format!("clip-edge-{}", clip.id)))
-        .absolute()
-        .right_0()
-        .top_0()
-        .w(px(6.))
-        .h_full()
-        .when(this.document_ready(), |d| {
-            d.cursor(CursorStyle::ResizeLeftRight)
-        })
-        .on_mouse_down(
-            MouseButton::Left,
-            cx.listener(move |this, event, window, cx| {
-                this.begin_clip(&clip, DragMode::Resize, event, window, cx);
+                this.begin_clip(&clip, mode, event, window, cx);
                 cx.stop_propagation();
                 cx.notify();
             }),

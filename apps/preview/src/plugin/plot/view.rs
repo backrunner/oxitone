@@ -1,48 +1,89 @@
 //! Large response surfaces with calibrated axes and direct parameter handles.
+use crate::plugin::{
+    panel::window::PluginWindow,
+    plot::dispatch::{Diagram, Plot},
+};
 use crate::ui::tokens::font;
-use crate::{app::preview::alpha, plugin::panel::window::PluginWindow};
 use gpui::{prelude::*, *};
 
 pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> Div {
-    let theme = this.theme;
+    let theme = this.panel_theme();
     let plots = &this.plots;
     let editable = this.owner.upgrade().is_some_and(|owner| {
         let owner = owner.read(cx);
         owner.document_ready() && owner.plugin_configuration_target(&this.target).is_some()
     });
-    let columns = if plots.len() > 1 && width >= 720. {
-        2
-    } else {
-        1
-    };
-    let mut row = div().w_full().flex().flex_wrap().gap_3();
+    let tape = this.device == crate::plugin::appearance::Device::Tape;
+    // At desktop width all four dynamic bands share a row above Timing & output.
+    let dynamic_bands = width >= crate::plugin::panel::fit::WIDE
+        && this.sections().is_none()
+        && this
+            .details
+            .as_ref()
+            .is_some_and(|d| d.info.descriptor.plugin_id == "oxitone.dynamic-eq");
+    let layout = super::navigation::Layout::new(width, plots.len(), tape, this.compact_plot);
+    let columns = layout.columns;
+    let key_row = !layout.narrow && plots.iter().any(has_legend);
+    let keyboard_row = !layout.narrow
+        && plots
+            .iter()
+            .any(|p| matches!(p.diagram, Diagram::Sample { .. }));
+    let compact_eq = layout.narrow
+        && this
+            .panel
+            .as_ref()
+            .is_some_and(|p| matches!(p.plugin_id.as_str(), "oxitone.eq" | "oxitone.dynamic-eq"));
+    let mut row = div()
+        .w_full()
+        .flex()
+        .flex_wrap()
+        .flex_grow(1.)
+        .flex_shrink_0()
+        .bg(rgb(theme.scope));
+    if tape && layout.visible(0) {
+        row = row.child(super::tape::view(this, layout, editable, cx));
+    }
     for (index, plot) in plots.iter().enumerate() {
-        let data = plots.clone();
-        let mut legend = div().flex().flex_wrap().gap_3().items_center();
-        for trace in plot.traces.iter().filter(|t| !t.label.is_empty()) {
-            legend = legend.child(
-                div()
-                    .flex()
-                    .gap_1()
-                    .items_center()
-                    .child(
-                        div()
-                            .size(px(5.))
-                            .rounded_full()
-                            .bg(rgb(theme.track(trace.color))),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(font::CAPTION))
-                            .text_color(rgb(theme.muted))
-                            .child(trace.label.clone()),
-                    ),
-            );
+        if !layout.visible(index + usize::from(tape)) {
+            continue;
         }
+        let data = plots.clone();
+        let tall = matches!(
+            plot.diagram,
+            super::dispatch::Diagram::Stereo | super::dispatch::Diagram::Pads
+        );
+        let (preferred, minimum) = match (layout.narrow, tall) {
+            (true, _) if plot.diagram == Diagram::KitTone => (126., 100.),
+            (true, _) if this.device == crate::plugin::appearance::Device::Pads => (202., 146.),
+            (true, _)
+                if this
+                    .panel
+                    .as_ref()
+                    .is_some_and(|p| p.plugin_id == "oxitone.additive") =>
+            {
+                (158., 106.)
+            }
+            (true, true) => (202., 158.),
+            (true, false) if compact_eq => (158., 158.),
+            (true, false) => (158., 128.),
+            _ if plot.diagram == Diagram::KitTone => (118., 100.),
+            _ if dynamic_bands => (150., 128.),
+            _ if columns == 1 => (252., 138.),
+            _ => (208., 128.),
+        };
+        let meter = this.output_available() && index == 0;
+        let output = if meter {
+            this.monitor.curve.clone()
+        } else {
+            None
+        };
+        let right = if meter { 40. } else { 18. };
         let chart = div()
             .relative()
             .w_full()
-            .h(px(if columns == 1 { 252. } else { 208. }))
+            .flex_grow(1.)
+            .flex_shrink_0()
+            .h(px(this.plot_height(preferred, minimum)))
             .child(
                 canvas(
                     |_, _, _| {},
@@ -51,6 +92,8 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
                             &data[index],
                             bounds,
                             theme,
+                            right,
+                            output.as_ref(),
                             window,
                             cx,
                         );
@@ -62,90 +105,110 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
                 div()
                     .absolute()
                     .left(px(40.))
-                    .right(px(18.))
+                    .right(px(right))
                     .top(px(18.))
                     .bottom(px(30.))
-                    .child(crate::plugin::plot::graph::handle::overlay(
-                        &plot.handles,
-                        this,
-                        cx,
-                    )),
+                    .child(
+                        if let Some(map) = plot
+                            .keyboard
+                            .as_deref()
+                            .filter(|m| !m.assignment.is_empty())
+                        {
+                            super::graph::keyboard::overlay(map, &plot.regions, this, cx)
+                        } else {
+                            super::graph::handle::overlay(&plot.handles, this, cx)
+                        },
+                    ),
             );
-        row = row.child(
+        let title = plot.title.clone();
+        let caption = super::graph::readout::view(&plot.handles, this).unwrap_or_else(|| {
             div()
-                .flex_1()
-                .min_w_0()
-                .flex_basis(px((width - 36.) / columns as f32 - 12.))
-                .rounded_lg()
-                .bg(rgb(theme.scope))
-                .border_1()
-                .border_color(alpha(theme.border, 0.7))
-                .overflow_hidden()
+                .text_size(px(font::CAPTION))
+                .text_color(rgb(theme.muted))
+                .truncate()
+                .child(plot.detail.clone())
+        });
+        let caption = div()
+            .flex()
+            .items_center()
+            .child(div().flex_1().min_w_0().child(caption))
+            .when(meter, |d| d.child(super::graph::monitor::toggle(this, cx)));
+        let help = if editable && !plot.handles.is_empty() {
+            format!(
+                "Source · {}\n{}",
+                plot.detail,
+                super::graph::readout::hint(&plot.handles)
+            )
+        } else {
+            format!("Source · {}", plot.detail)
+        };
+        let part = div()
+            .flex_1()
+            .min_w_0()
+            .flex_basis(relative(1. / columns as f32))
+            .flex()
+            .flex_col()
+            .when((index + usize::from(tape)) % columns != 0, |d| {
+                d.border_l_1().border_color(rgb(theme.border))
+            })
+            .overflow_hidden()
+            .child(
+                layout
+                    .heading(title, caption, this, cx)
+                    .id(SharedString::from(format!("plot-heading-{index}")))
+                    .tooltip(move |_, cx| crate::ui::controls::tip(theme, help.clone(), cx)),
+            )
+            .child(chart)
+            .children(match plot.diagram {
+                Diagram::Sample { root } => {
+                    Some(super::graph::sample::keys(this, root, editable, cx))
+                }
+                _ if keyboard_row => Some(div().h(px(35.))),
+                _ => None,
+            })
+            .when(plot.diagram == Diagram::KitTone, |d| {
+                d.child(super::graph::kit::view(this, editable, cx))
+            })
+            .children(legend(plot, theme, key_row));
+        row = row.child(part);
+    }
+    row
+}
+
+/// Only keys needed to distinguish multiple traces get a legend. In the EQ
+/// the numbered handles already pair each curve with its section below.
+fn has_legend(plot: &Plot) -> bool {
+    (plot.diagram != Diagram::Equalizer || plot.traces.len() == 2)
+        && plot.traces.iter().filter(|t| !t.label.is_empty()).count() >= 2
+}
+
+fn legend(plot: &Plot, theme: crate::ui::theme::Theme, key_row: bool) -> Option<Div> {
+    if !has_legend(plot) {
+        return key_row.then(|| div().h(px(24.)).flex_shrink_0());
+    }
+    let mut legend = div()
+        .min_h(px(24.))
+        .flex_shrink_0()
+        .px_3()
+        .pb_2()
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .gap_x_3();
+    for trace in plot.traces.iter().filter(|t| !t.label.is_empty()) {
+        legend = legend.child(
+            div()
+                .flex()
+                .gap_1()
+                .items_center()
+                .child(div().w(px(11.)).h(px(2.)).bg(rgb(theme.track(trace.color))))
                 .child(
                     div()
-                        .px_4()
-                        .pt_3()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .gap_2()
-                        .child(
-                            div()
-                                .text_size(px(font::TITLE))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child(plot.title.clone()),
-                        )
-                        .child(
-                            div()
-                                .text_size(px(font::MICRO))
-                                .text_color(rgb(theme.muted))
-                                .child("SOURCE VIEW"),
-                        ),
-                )
-                .child(
-                    div()
-                        .px_4()
-                        .pt_1()
                         .text_size(px(font::CAPTION))
                         .text_color(rgb(theme.muted))
-                        .child(plot.detail.clone()),
-                )
-                .child(chart)
-                .when(!plot.handles.is_empty(), |d| d.child(
-                        div().px_4().pb_2().child(crate::plugin::plot::graph::readout::view(&plot.handles, this, editable))
-                ))
-                .child(
-                    div()
-                        .px_4()
-                        .py_2()
-                        .border_t_1()
-                        .border_color(alpha(theme.border, 0.5))
-                        .flex()
-                        .flex_wrap()
-                        .items_center()
-                        .justify_between()
-                        .gap_2()
-                        .child(legend)
-                        .when(editable && !plot.handles.is_empty(), |d| {
-                            d.child(
-                                div()
-                                    .text_size(px(font::MICRO))
-                                    .text_color(rgb(theme.muted))
-                                    .child(if let Some(aux) = plot.handles.iter().find_map(|h| h.auxiliary.as_ref()) {
-                                        if aux.parameter == "kneeDb" {
-                                            "Drag graph · Alt/Option knee · Shift fine · Double-click reset"
-                                        } else if aux.parameter == "character" {
-                                            "Drag graph · Alt/Option character · Shift fine · Double-click reset"
-                                        } else {
-                                            "Drag graph · Alt/Option Q · Shift fine · Double-click reset"
-                                        }
-                                    } else {
-                                        "Drag graph · Shift fine · Double-click reset"
-                                    }),
-                            )
-                        }),
+                        .child(trace.label.clone()),
                 ),
         );
     }
-    row
+    Some(legend)
 }

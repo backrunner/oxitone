@@ -20,7 +20,7 @@ pub struct ViewProject {
     pub mixer_strips: OnceLock<Vec<crate::mixer::model::Strip>>,
     pub playlist: crate::playlist::cache::PlaylistCache,
     pub export_source: crate::export::state::ExportSource,
-    pub sample_waveforms: HashMap<String, crate::playlist::sample_waveform::SampleWaveform>,
+    pub sample_waveforms: HashMap<String, Arc<crate::playlist::sample_waveform::SampleWaveform>>,
 }
 
 #[derive(Clone)]
@@ -108,19 +108,29 @@ impl ViewProject {
             })
             .collect()
     }
+    pub fn first_in_order(&self, tracks: &[String]) -> Option<String> {
+        tracks
+            .iter()
+            .find_map(|id| self.first_on_track(id))
+            .map(|clip| clip.id.clone())
+    }
     pub fn initial_clip(&self) -> Option<&oxitone_core::wire::PatternClipSpec> {
-        self.snapshot.tracks.iter().find_map(|track| {
-            self.snapshot
-                .pattern_clips
-                .iter()
-                .filter(|c| c.track_id == track.id)
-                .min_by(|a, b| {
-                    a.start_beat
-                        .to_f64()
-                        .total_cmp(&b.start_beat.to_f64())
-                        .then(a.id.cmp(&b.id))
-                })
-        })
+        self.snapshot
+            .tracks
+            .iter()
+            .find_map(|track| self.first_on_track(&track.id))
+    }
+    fn first_on_track(&self, id: &str) -> Option<&oxitone_core::wire::PatternClipSpec> {
+        self.snapshot
+            .pattern_clips
+            .iter()
+            .filter(|c| c.track_id == id)
+            .min_by(|a, b| {
+                a.start_beat
+                    .to_f64()
+                    .total_cmp(&b.start_beat.to_f64())
+                    .then(a.id.cmp(&b.id))
+            })
     }
     pub fn beat(&self, frame: u64) -> f64 {
         self.plan.tempo.frame_to_beat(frame).to_f64()

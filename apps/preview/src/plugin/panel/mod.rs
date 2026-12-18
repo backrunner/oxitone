@@ -1,5 +1,13 @@
+mod disclosure;
+pub(crate) mod fit;
 pub(crate) mod groups;
 pub(crate) mod navigation;
+pub(crate) mod oscillators;
+pub(crate) mod resolve;
+mod rows;
+pub(crate) mod sections;
+mod selector;
+mod style;
 pub(crate) mod view;
 pub(crate) mod window;
 pub(crate) mod window_input;

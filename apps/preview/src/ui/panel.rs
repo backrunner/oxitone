@@ -7,8 +7,7 @@ use crate::{
 use gpui::{prelude::*, *};
 
 impl Theme {
-    /// Title bar for a docked panel. Icons stay neutral so color is reserved for state;
-    /// callers append context, tools and actions as children.
+    /// Title bar for a docked panel. Callers append context, tools and actions as children.
     pub fn panel_header(self, kind: Icon, title: &'static str) -> Div {
         self.panel_bar().child(self.panel_title(kind, title))
     }

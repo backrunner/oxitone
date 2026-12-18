@@ -1,4 +1,5 @@
 //! Detail windows observe accepted snapshots, and never own an audio backend.
+use super::resolve::{resolve_panel, sync_status};
 use crate::{
     app::preview::Preview,
     engine::model::ViewProject,
@@ -28,6 +29,7 @@ pub struct PluginWindow {
     pub project: Arc<ViewProject>,
     pub details: Option<PluginDetails>,
     pub theme: Theme,
+    pub device: crate::plugin::appearance::Device,
     pub tab: DetailTab,
     pub filter: ParameterFilter,
     pub scroll: ScrollHandle,
@@ -40,7 +42,12 @@ pub struct PluginWindow {
     pub page: String,
     pub stacked_waveforms: bool,
     pub choice_open: Option<String>,
+    pub choice_origin: Point<Pixels>,
+    pub choice_page: usize,
+    pub compact_plot: usize,
+    pub(crate) section: usize,
     pub resource_picker: Option<String>,
+    pub sample_anchor: usize,
     pub graph_selected: Option<String>,
     pub expanded_groups: std::collections::HashSet<String>,
     pub plots: Arc<Vec<crate::plugin::plot::dispatch::Plot>>,
@@ -52,10 +59,13 @@ pub struct PluginWindow {
     pub sync_status: String,
     pub(crate) owner: WeakEntity<Preview>,
     pub width: f32,
+    pub height: f32,
     pub request_focus: bool,
     pub source_button: std::rc::Rc<std::cell::Cell<Bounds<Pixels>>>,
     pub sample_slots:
         std::rc::Rc<std::cell::RefCell<std::collections::HashMap<String, Bounds<Pixels>>>>,
+    pub(crate) reels: crate::plugin::plot::reel_motion::Reels,
+    pub monitor: crate::plugin::plot::graph::monitor::Monitor,
     pub visualizer_tick: u64,
     pub visualizer_hover: Option<(f32, f32)>,
     pub visualizer_bounds: std::rc::Rc<std::cell::Cell<Bounds<Pixels>>>,
@@ -122,6 +132,8 @@ impl PluginWindow {
                 this.visualizer_tick = owner.visualizers.tick;
                 changed = true;
             }
+            changed |= this.observe_output(owner);
+            changed |= this.observe_reels(owner, cx);
             if changed || parameters_changed {
                 cx.notify();
             }
@@ -134,6 +146,7 @@ impl PluginWindow {
         }));
         Self {
             identity: crate::plugin::identity::key(&project, &target),
+            device: Self::resolve_device(&project, details.as_ref()),
             plots,
             parameter_bounds: Default::default(),
             edit_stamp: 0,
@@ -141,7 +154,12 @@ impl PluginWindow {
             source_ready: false,
             stacked_waveforms: true,
             choice_open: None,
+            choice_origin: Point::default(),
+            choice_page: 0,
+            compact_plot: 0,
+            section: 0,
             resource_picker: None,
+            sample_anchor: 0,
             graph_selected: None,
             expanded_groups: Default::default(),
             page: panel
@@ -155,9 +173,12 @@ impl PluginWindow {
             project,
             theme,
             width: 820.,
+            height: 640.,
             request_focus: true,
             source_button: Default::default(),
             sample_slots: Default::default(),
+            reels: Default::default(),
+            monitor: Default::default(),
             visualizer_tick: 0,
             visualizer_hover: None,
             visualizer_bounds: Default::default(),
@@ -195,7 +216,10 @@ impl PluginWindow {
         {
             self.choice_open = None;
             self.resource_picker = None;
+            self.sample_anchor = 0;
             self.graph_selected = None;
+            self.compact_plot = 0;
+            self.section = 0;
             self.visualizer_hover = None;
             self.expanded_groups.clear();
             self.page = panel
@@ -204,6 +228,7 @@ impl PluginWindow {
                 .map_or_else(String::new, |p| p.id.clone());
             self.scroll.set_offset(point(px(0.), px(0.)));
         }
+        self.device = Self::resolve_device(&project, self.details.as_ref());
         self.panel = panel;
         self.recording_selection.parameters.retain(|id| {
             self.details.as_ref().is_some_and(|details| {
@@ -222,6 +247,11 @@ impl PluginWindow {
         self.details = crate::plugin::identity::follow(&self.project, &self.target, &self.identity)
             .and_then(|target| details::resolve(&self.project, &target));
         if let Some(details) = &mut self.details {
+            let axis = if owner.document.plugin.gesture.is_some() {
+                crate::plugin::plot::instruments::sample::axis(details)
+            } else {
+                None
+            };
             for change in owner
                 .document
                 .plugin
@@ -240,54 +270,13 @@ impl PluginWindow {
                     self.projected = true;
                 }
             }
-            self.plots = Arc::new(crate::plugin::plot::dispatch::build(details, &self.project));
+            self.plots = Arc::new(crate::plugin::plot::dispatch::projected(
+                details,
+                &self.project,
+                axis,
+            ));
         } else {
             self.plots = Arc::new(vec![]);
         }
-    }
-    pub fn title(&self) -> String {
-        self.details.as_ref().map_or_else(
-            || format!("{} — Not attached", self.target.label()),
-            |d| {
-                d.target.slot().map_or_else(
-                    || format!("{} — {}", d.name, d.owner_name),
-                    |slot| format!("{} — {}, insert {}", d.name, d.owner_name, slot + 1),
-                )
-            },
-        )
-    }
-}
-
-pub(crate) fn resolve_panel(
-    project: &ViewProject,
-    details: Option<&PluginDetails>,
-) -> Option<Arc<crate::plugin::layout::model::Layout>> {
-    let details = details?;
-    let descriptor = &details.info.descriptor;
-    Some(
-        project
-            .panels
-            .layouts
-            .get(&(
-                descriptor.plugin_id.clone(),
-                descriptor.plugin_version.clone(),
-            ))
-            .cloned()
-            .unwrap_or_else(|| Arc::new(crate::plugin::layout::builtin::panel(details))),
-    )
-}
-pub(crate) fn sync_status(owner: &Preview) -> String {
-    if let Some(error) = owner.active_diagnostic() {
-        format!("Last good · {}", error.code)
-    } else if owner.status == "Building code"
-        || owner
-            .document
-            .view
-            .as_ref()
-            .is_some_and(|v| v.status == "building")
-    {
-        "Building · Last good".into()
-    } else {
-        "Synced".into()
     }
 }

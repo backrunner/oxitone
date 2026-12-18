@@ -17,6 +17,7 @@ pub type CurveKey = (String, u64, u64, usize);
 pub struct PlaylistCache {
     pub end: OnceLock<f64>,
     pub placements: OnceLock<Vec<Clip>>,
+    pub overview: Memo<Vec<String>, [super::overview::Span]>,
     /// Keyed by Pattern id and shared by all of its clips.
     pub patterns: Memo<String, PatternPreview>,
     pub curves: Memo<CurveKey, [f32]>,

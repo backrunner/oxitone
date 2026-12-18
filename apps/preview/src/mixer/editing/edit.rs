@@ -19,6 +19,7 @@ pub struct Gesture {
     pub original: f64,
     pub value: f64,
     pub last: Point<Pixels>,
+    travel: f64,
 }
 #[derive(Default)]
 pub struct MixerUi {
@@ -28,11 +29,11 @@ pub struct MixerUi {
     pub insert: crate::mixer::inserts::insert::InsertUi,
 }
 
-fn adjust(control: Control, value: f64, delta: f64) -> f64 {
+fn adjust(control: Control, value: f64, delta: f64, travel: f64) -> f64 {
     match control {
         Control::Pan => (value + delta / 100.).clamp(-1., 1.),
         Control::Level => {
-            let db = (20. * value.max(0.001).log10() + delta * 66. / 130.)
+            let db = (20. * value.max(0.001).log10() + delta * 66. / travel)
                 .clamp(-60., 20. * 2_f64.log10());
             if db <= -60. {
                 0.
@@ -109,7 +110,17 @@ impl Preview {
             );
             return;
         }
+        let travel = self
+            .document
+            .mixer
+            .bounds
+            .borrow()
+            .get(&format!("{owner}-level"))
+            .map_or(130., |bounds| {
+                f64::from(crate::mixer::meter::travel(f32::from(bounds.size.height)))
+            });
         self.document.mixer.gesture = Some(Gesture {
+            travel,
             owner,
             instrument,
             control,
@@ -132,6 +143,7 @@ impl Preview {
             g.control,
             g.value,
             delta * if event.modifiers.shift { 0.1 } else { 1. },
+            g.travel,
         );
         g.last = event.position;
         let owner = g.owner.clone();

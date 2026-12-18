@@ -3,11 +3,12 @@ use gpui::{point, px};
 
 #[test]
 fn rows_follow_the_scrolled_band_with_margin() {
-    let visible = Visible::new(point(px(0.), px(-560.)), 800., 300.);
-    // 560 - 56 = 504 → row 9; 560 + 300 + 56 = 916 → row 17 (exclusive, ceil).
-    assert_eq!(visible.rows(32, 56.), 9..17);
-    assert_eq!(visible.rows(12, 56.), 9..12);
-    assert_eq!(visible.rows(3, 56.), 3..3);
+    let row = crate::playlist::lane::ROW;
+    let visible = Visible::new(point(px(0.), px(-10. * row)), 800., 5.5 * row);
+    // Keep one row beyond each edge, including a partially visible row.
+    assert_eq!(visible.rows(32, row), 9..17);
+    assert_eq!(visible.rows(12, row), 9..12);
+    assert_eq!(visible.rows(3, row), 3..3);
 }
 
 #[test]

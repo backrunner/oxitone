@@ -1,31 +1,38 @@
 use crate::ui::tokens::{font, radius};
 use crate::{plugin::details::ParameterDetail, plugin::layout::model::Control, ui::theme::Theme};
 use gpui::{prelude::*, *};
-use oxitone_core::wire::{ParameterMapping, ParameterUnit};
+use oxitone_core::wire::ParameterUnit;
+
+pub(crate) const CELL_INSET: f32 = 1.;
+pub(crate) const VALUE_INSET: f32 = 3.;
 
 pub fn control_view(control: &Control, parameter: &ParameterDetail, theme: Theme) -> Div {
     let label = control.label().unwrap_or(&parameter.spec.label);
     if matches!(control, Control::Fader { .. }) {
         return fader(label, parameter, theme);
     }
-    let mut root = div().h(px(100.)).px_1().flex().flex_col().items_center();
+    let mut root = div()
+        .h(px(102.))
+        .px(px(CELL_INSET))
+        .flex()
+        .flex_col()
+        .items_center()
+        .rounded(px(radius::SM))
+        .hover(move |style| style.bg(crate::app::preview::alpha(theme.text, 0.04)));
     root = root.child(
         div()
             .w_full()
             .truncate()
             .text_center()
-            .text_size(px(font::CAPTION))
-            .text_color(rgb(theme.text))
+            .text_size(px(font::SMALL))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(rgb(theme.muted))
             .child(label.to_owned()),
     );
     let mut text = value(parameter);
     match control {
         Control::Knob { .. } => {
-            root = root.child(crate::plugin::controls::dial::dial(
-                parameter.fraction(),
-                parameter.spec.mapping == Some(ParameterMapping::Bipolar),
-                theme,
-            ))
+            root = root.child(crate::plugin::controls::dial::dial(parameter, theme))
         }
         Control::Toggle { .. } => {
             text = if parameter.value >= 0.5 { "On" } else { "Off" }.into();
@@ -40,10 +47,16 @@ pub fn control_view(control: &Control, parameter: &ParameterDetail, theme: Theme
                         .bg(rgb(if parameter.value >= 0.5 {
                             theme.accent
                         } else {
-                            theme.button
+                            theme.border_strong
                         }))
                         .when(parameter.value >= 0.5, |d| d.justify_end())
-                        .child(div().size(px(12.)).rounded_full().bg(rgb(theme.panel))),
+                        .child(div().size(px(12.)).rounded_full().bg(rgb(
+                            if parameter.value >= 0.5 {
+                                theme.on_accent
+                            } else {
+                                theme.muted
+                            },
+                        ))),
                 ),
             );
         }
@@ -85,12 +98,14 @@ pub fn control_view(control: &Control, parameter: &ParameterDetail, theme: Theme
     }
     root.child(
         div()
-            .px_2()
+            .when(text.is_empty(), |d| d.opacity(0.))
+            .px(px(VALUE_INSET))
+            .whitespace_nowrap()
+            .min_w(px(46.))
+            .text_center()
             .py(px(2.))
-            .rounded(px(radius::SM))
-            .bg(rgb(theme.scope))
             .text_size(px(font::SMALL))
-            .font_weight(FontWeight::MEDIUM)
+            .font(crate::ui::theme::numeric_font(FontWeight::MEDIUM))
             .text_color(rgb(if parameter.automation.is_empty() {
                 theme.text
             } else {
@@ -124,6 +139,7 @@ pub fn value(parameter: &ParameterDetail) -> String {
         return format!("{v:.2}");
     }
     match parameter.spec.unit {
+        ParameterUnit::Beats if v == 1. => "1 beat".into(),
         ParameterUnit::Db => format!("{v:.1} dB"),
         ParameterUnit::Hz if v >= 1000. => format!("{:.2} kHz", v / 1000.),
         ParameterUnit::Hz if v < 10. => format!("{v:.2} Hz"),

@@ -4,7 +4,7 @@ use crate::ui::tokens::font;
 use gpui::{prelude::*, *};
 
 pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
-    let t = this.theme;
+    let t = this.panel_theme();
     let Some(details) = &this.details else {
         return div();
     };
@@ -53,148 +53,180 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
     let visualizer = oxitone_mixer::is_visualizer_plugin(&details.info.descriptor.plugin_id);
     let bypass_automated = !bypass.automation.is_empty();
     let mix_automated = !mix.automation.is_empty();
+    let compact = this.compact_insert();
     let row = div()
-        .h(px(40.))
+        .h(px(34.))
         .flex_shrink_0()
-        .px_3()
+        .px(px(if this.single_page() { 0. } else { 8. }))
         .flex()
         .items_center()
-        .gap_3()
-        .border_b_1()
-        .border_color(rgb(t.border))
+        .gap(px(if compact { 5. } else { 8. }))
+        .when(!this.single_page(), |row| {
+            row.border_b_1().border_color(rgb(t.border))
+        })
         .child(crate::plugin::controls::input::record(
-            t.ghost(
-                "host-bypass",
-                if bypass.value >= 0.5 {
-                    "Bypassed"
-                } else {
-                    "Enabled"
-                },
-            )
-            .when(bypass_automated, |d| d.border_1().border_color(rgb(t.gold)))
-            .text_color(rgb(if bypass_automated {
-                t.gold
-            } else if bypass.value >= 0.5 {
-                t.muted
-            } else {
-                t.accent
-            }))
-            .when(!enabled, |d| d.cursor_default())
-            .on_click(cx.listener(move |this, _, window, cx| {
-                if !enabled {
-                    return;
-                }
-                this.focus(window, cx);
-                let _ = this.owner.update(cx, |owner, cx| {
-                    owner.set_plugin_parameter(
-                        &target,
-                        &identity,
-                        &bypass,
-                        if bypass.value >= 0.5 { 0. } else { 1. },
-                    );
-                    cx.notify();
-                });
-            }))
-            .on_mouse_down(
-                MouseButton::Right,
-                cx.listener(move |this, _, window, cx| {
-                    if !can_auto_bypass {
+            t.ghost("host-bypass", "")
+                .gap_2()
+                .px_2()
+                .child(crate::ui::icons::icon(
+                    crate::ui::icons::Icon::Power,
+                    if bypass_automated {
+                        t.gold
+                    } else if bypass.value >= 0.5 {
+                        t.muted
+                    } else {
+                        t.accent
+                    },
+                ))
+                .when((!compact && !visualizer) || bypass.value >= 0.5, |d| {
+                    d.text_color(rgb(if bypass_automated {
+                        t.gold
+                    } else if bypass.value >= 0.5 {
+                        t.muted
+                    } else {
+                        t.text
+                    }))
+                    .child(if bypass.value >= 0.5 {
+                        "Bypassed"
+                    } else {
+                        "On"
+                    })
+                })
+                .tooltip(move |_, cx| crate::ui::controls::tip(t, "Toggle insert bypass", cx))
+                .when(!enabled, |d| d.cursor_default())
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    if !enabled {
                         return;
                     }
                     this.focus(window, cx);
                     let _ = this.owner.update(cx, |owner, cx| {
-                        owner.automate_plugin_parameter(&target_auto_bypass, &bypass_auto);
+                        owner.set_plugin_parameter(
+                            &target,
+                            &identity,
+                            &bypass,
+                            if bypass.value >= 0.5 { 0. } else { 1. },
+                        );
                         cx.notify();
                     });
-                    cx.stop_propagation();
-                }),
-            ),
-            &bypass_readout,
-            this,
-        ));
-    if visualizer {
-        return row.child(div().flex_1()).child(
-            div()
-                .text_size(px(font::CAPTION))
-                .text_color(rgb(t.muted))
-                .child("Audio passthrough · 0 latency"),
-        );
-    }
-    row.child(
-        div()
-            .text_size(px(font::CAPTION))
-            .text_color(rgb(t.muted))
-            .child("Mix"),
-    )
-    .child(
-        div()
-            .text_size(px(font::BODY))
-            .w(px(42.))
-            .when(mix_automated, |d| d.text_color(rgb(t.gold)))
-            .child(format!("{:.0}%", mix.value * 100.)),
-    )
-    .child(
-        crate::plugin::controls::input::record(
-            div()
-                .h(px(24.))
-                .flex()
-                .items_center()
-                .when(enabled, |d| d.cursor(CursorStyle::ResizeLeftRight))
-                .child(
-                    div()
-                        .h(px(4.))
-                        .w_full()
-                        .rounded_full()
-                        .bg(rgb(t.border))
-                        .child(
-                            div()
-                                .h_full()
-                                .w(relative(mix.fraction()))
-                                .rounded_full()
-                                .bg(rgb(if mix_automated { t.gold } else { t.accent })),
-                        ),
-                )
+                }))
                 .on_mouse_down(
                     MouseButton::Right,
                     cx.listener(move |this, _, window, cx| {
-                        if !can_auto_mix {
+                        if !can_auto_bypass {
                             return;
                         }
                         this.focus(window, cx);
                         let _ = this.owner.update(cx, |owner, cx| {
-                            owner.automate_plugin_parameter(&target_auto_mix, &mix_auto);
-                            cx.notify();
-                        });
-                        cx.stop_propagation();
-                    }),
-                )
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                        if !enabled {
-                            return;
-                        }
-                        this.focus(window, cx);
-                        let _ = this.owner.update(cx, |owner, cx| {
-                            if event.click_count == 2 {
-                                owner.set_plugin_parameter(&mix_target, &mix_identity, &mix, 1.);
-                            } else {
-                                owner.begin_plugin_parameter(
-                                    &mix_target,
-                                    &mix_identity,
-                                    &mix,
-                                    event,
-                                    true,
-                                );
-                            }
+                            owner.automate_plugin_parameter(&target_auto_bypass, &bypass_auto);
                             cx.notify();
                         });
                         cx.stop_propagation();
                     }),
                 ),
-            &mix_readout,
+            &bypass_readout,
             this,
+        ));
+    if visualizer {
+        return row.child(crate::visualizer::status(this, cx));
+    }
+    row.child(t.separator())
+        .child(
+            div()
+                .text_size(px(font::CAPTION))
+                .text_color(rgb(t.muted))
+                .child("Mix"),
         )
-        .flex_1(),
-    )
+        .child(
+            div()
+                .text_size(px(font::SMALL))
+                .w(px(36.))
+                .font(crate::ui::theme::numeric_font(FontWeight::SEMIBOLD))
+                .when(mix_automated, |d| d.text_color(rgb(t.gold)))
+                .child(format!("{:.0}%", mix.value * 100.)),
+        )
+        .child(
+            crate::plugin::controls::input::record(
+                div()
+                    .h(px(24.))
+                    .flex()
+                    .items_center()
+                    .when(enabled, |d| d.cursor(CursorStyle::ResizeLeftRight))
+                    .child(
+                        div()
+                            .h(px(3.))
+                            .w_full()
+                            .rounded_full()
+                            .bg(rgb(t.border))
+                            .child(
+                                div()
+                                    .h_full()
+                                    .relative()
+                                    .w(relative(mix.fraction()))
+                                    .child(
+                                        div()
+                                            .absolute()
+                                            .top(px(-4.))
+                                            .right(px(-3.))
+                                            .w(px(6.))
+                                            .h(px(11.))
+                                            .rounded(px(1.5))
+                                            .bg(rgb(if mix_automated { t.gold } else { t.text })),
+                                    )
+                                    .rounded_full()
+                                    .bg(rgb(if mix_automated { t.gold } else { t.accent })),
+                            ),
+                    )
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(move |this, _, window, cx| {
+                            if !can_auto_mix {
+                                return;
+                            }
+                            this.focus(window, cx);
+                            let _ = this.owner.update(cx, |owner, cx| {
+                                owner.automate_plugin_parameter(&target_auto_mix, &mix_auto);
+                                cx.notify();
+                            });
+                            cx.stop_propagation();
+                        }),
+                    )
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                            if !enabled {
+                                return;
+                            }
+                            this.focus(window, cx);
+                            let _ = this.owner.update(cx, |owner, cx| {
+                                if event.click_count == 2 {
+                                    owner.set_plugin_parameter(
+                                        &mix_target,
+                                        &mix_identity,
+                                        &mix,
+                                        1.,
+                                    );
+                                } else {
+                                    owner.begin_plugin_parameter(
+                                        &mix_target,
+                                        &mix_identity,
+                                        &mix,
+                                        event,
+                                        true,
+                                    );
+                                }
+                                cx.notify();
+                            });
+                            cx.stop_propagation();
+                        }),
+                    ),
+                &mix_readout,
+                this,
+            )
+            .w(px(if compact {
+                (this.width - 330.).clamp(76., 135.)
+            } else {
+                135.
+            }))
+            .flex_shrink_0(),
+        )
 }

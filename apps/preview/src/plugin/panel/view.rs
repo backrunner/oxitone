@@ -10,7 +10,12 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
     let Some(details) = &this.details else {
         return div();
     };
-    let mut content = div().w_full().p_3().flex().flex_col().gap_2();
+    let builtin = this.device != crate::plugin::appearance::Device::External;
+    let mut content = div()
+        .w_full()
+        .flex()
+        .flex_col()
+        .when(!builtin, |d| d.p_3().gap_2());
     if details.info.descriptor.plugin_id.starts_with("vst3.") {
         content = content.child(crate::plugin::controls::vst3::view(this, cx));
         content = content.child(crate::plugin::controls::vst3_recording::view(this, cx));
@@ -45,13 +50,15 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
     let mut diagrams = None;
     if !this.project.panels.layouts.contains_key(&key) {
         if crate::visualizer::is_visualizer(&details.info.descriptor.plugin_id) {
-            content = content.child(crate::visualizer::panel_view(this, width, cx));
+            diagrams = Some(crate::visualizer::panel_view(this, cx));
         } else if !this.plots.is_empty() {
             diagrams = Some(crate::plugin::plot::view::view(this, width, cx));
         }
     }
     // Stacked diagrams otherwise push all Sweep & Drift controls below the fold.
     let controls_first = width < 720. && key.0 == "oxitone.noise" && page.id == "motion";
+    let content = content.when(diagrams.is_some(), |d| d.min_h_full());
+    let groups = groups.flex_shrink_0();
     let content = if controls_first {
         content.child(groups).children(diagrams)
     } else {

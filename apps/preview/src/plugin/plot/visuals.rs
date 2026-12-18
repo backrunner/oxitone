@@ -12,7 +12,11 @@ pub fn view(
     theme: Theme,
     sample_rate: f64,
     stacked: bool,
+    wave_height: f32,
 ) -> Div {
+    if let Some(source) = super::wave_source::WaveSource::new(control, details) {
+        return super::wave_view::oscillator(source, theme, stacked, wave_height);
+    }
     let parameter = |id: &str| {
         details
             .parameters
@@ -31,29 +35,6 @@ pub fn view(
         .mb_2()
         .overflow_hidden();
     match control {
-        Control::Oscillator {
-            position,
-            bank,
-            warp_mode,
-            warp,
-            octave,
-            ..
-        } => {
-            let get =
-                |id: &Option<String>| id.as_deref().and_then(parameter).map_or(0., |p| p.value);
-            crate::plugin::plot::wave_view::oscillator(
-                &values[..7],
-                [get(bank), get(warp_mode), get(warp), get(octave)],
-                position
-                    .split_once('.')
-                    .and_then(|(osc, _)| details.state.as_ref()?.get(osc)),
-                position
-                    .split_once('.')
-                    .and_then(|(osc, _)| details.state.as_ref()?.get("layers")?.get(osc)),
-                theme,
-                stacked,
-            )
-        }
         Control::SubOscillator { .. } => crate::plugin::plot::wave_view::sub(&values, theme),
         Control::FilterResponse { .. } => {
             crate::plugin::plot::response_view::filter(&values, theme, sample_rate)

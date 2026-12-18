@@ -136,7 +136,7 @@ pub fn filters(this: &Preview, cx: &mut Context<Preview>) -> Div {
         (3, "Visualizers"),
     ] {
         row = row.child(
-            t.tool(
+            t.tab(
                 format!("plugin-type-{index}"),
                 label,
                 this.document.manager.category == index,
@@ -173,7 +173,7 @@ pub fn list(this: &Preview, entries: &[&CatalogEntry], cx: &mut Context<Preview>
     let t = this.theme;
     let mut names = std::collections::HashMap::new();
     for entry in entries {
-        *names.entry(&entry.display_name).or_insert(0) += 1;
+        *names.entry(entry.title()).or_insert(0) += 1;
     }
     let mut list = div()
         .id("plugin-list")
@@ -185,6 +185,14 @@ pub fn list(this: &Preview, entries: &[&CatalogEntry], cx: &mut Context<Preview>
         let handle = entry.handle.clone();
         let selected = this.document.manager.selected.as_ref() == Some(&handle);
         let unavailable = entry.availability != "available";
+        let device = entry.device();
+        let title = entry.title();
+        let label = if names[&title] > 1 {
+            format!("{title} · {} {}", entry.vendor, entry.plugin_version)
+        } else {
+            title
+        };
+        let tint = if unavailable { t.faint } else { device.tint(t) };
         let (rows, key) = (this.document.manager.rows.clone(), handle.clone());
         list = list.child(
             div()
@@ -212,19 +220,35 @@ pub fn list(this: &Preview, entries: &[&CatalogEntry], cx: &mut Context<Preview>
                 )
                 .child(
                     div()
+                        .size(px(22.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .flex_shrink_0()
+                        .child(device.glyph(tint, 15.)),
+                )
+                .child(
+                    div()
                         .flex_1()
                         .min_w_0()
                         .truncate()
                         .text_size(px(12.))
-                        .child(if names[&entry.display_name] > 1 {
-                            format!(
-                                "{} · {} {}",
-                                entry.display_name, entry.vendor, entry.plugin_version
-                            )
+                        .font_weight(if selected {
+                            FontWeight::SEMIBOLD
                         } else {
-                            entry.display_name.clone()
-                        }),
+                            FontWeight::MEDIUM
+                        })
+                        .child(label),
                 )
+                .when(!unavailable && !entry.usages.is_empty(), |d| {
+                    d.child(
+                        div()
+                            .flex_shrink_0()
+                            .text_size(px(10.))
+                            .text_color(rgb(t.muted))
+                            .child(format!("{} in use", entry.usages.len())),
+                    )
+                })
                 .when(unavailable, |d| {
                     d.child(
                         div()
@@ -235,19 +259,11 @@ pub fn list(this: &Preview, entries: &[&CatalogEntry], cx: &mut Context<Preview>
                 })
                 .child(
                     div()
-                        .w(px(82.))
+                        .w(px(88.))
                         .flex_shrink_0()
                         .text_size(px(11.))
                         .text_color(rgb(t.muted))
-                        .child(if entry.source == "vst3" {
-                            "VST3 offline"
-                        } else if entry.kind == "instrument" {
-                            "Instrument"
-                        } else if entry.kind == "visualizer" {
-                            "Visualizer"
-                        } else {
-                            "Effect"
-                        }),
+                        .child(entry.family()),
                 )
                 // Press selects (double press opens usages) and arms a drag onto the mixer.
                 .on_mouse_down(

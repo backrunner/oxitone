@@ -8,12 +8,37 @@ use oxitone_core::wire::EffectRef;
 use oxitone_render::preview::InsertTapSlot;
 use std::collections::{HashMap, HashSet};
 
+#[cfg(test)]
+#[path = "../../tests/unit/visualizer/store.rs"]
+mod tests;
+
 pub enum AnalyzerState {
     Spectrum(SpectrumState),
     Oscilloscope(OscilloscopeState),
     Vectorscope(VectorscopeState),
     Spectrogram(SpectrogramState),
     Loudness(Box<LoudnessState>),
+}
+
+impl AnalyzerState {
+    /// Only for the offline gallery's stereo fixture. Wait for the visible panel,
+    /// not the transport or a second, silent instance of the same effect.
+    pub(crate) fn ready_for_capture(&self) -> bool {
+        match self {
+            Self::Spectrum(s) => s.peak().is_some_and(|(_, db)| db > -90.),
+            Self::Oscilloscope(s) => s.rms() > 1e-4,
+            Self::Vectorscope(s) => s.width_pct > 0.5,
+            Self::Spectrogram(s) => s.has_full_signal(),
+            Self::Loudness(s) => {
+                // The capture project sets a five-second window with 100 ms hops.
+                let history = s.tail_history(50);
+                history.len() == 50
+                    && history
+                        .iter()
+                        .all(|(m, st)| m.is_finite() && st.is_finite())
+            }
+        }
+    }
 }
 
 pub struct VisualizerStore {

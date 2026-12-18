@@ -70,6 +70,7 @@ impl Preview {
         if self.selected_scope != id {
             self.selected_scope = id.to_owned();
             self.workspace.chain.reset_owner();
+            self.workspace.route_picker = None;
             self.workspace.inspector.set_offset(point(px(0.), px(0.)));
         }
         if id != "mix_master" {

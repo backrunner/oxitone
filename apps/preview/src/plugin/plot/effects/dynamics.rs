@@ -58,6 +58,12 @@ pub fn build(p: &Input<'_>) -> Vec<Plot> {
         }
     }
     crate::plugin::plot::effects::dynamics_handles::transfer(p, &mut plot);
+    if p.id() == "oxitone.compressor" {
+        super::compressor::transfer(p, &mut plot);
+        if p.v("lfoDepth") <= 0. {
+            return vec![plot, super::compressor::response(p)];
+        }
+    }
     vec![plot, if bands { crossovers(p) } else { timing(p) }]
 }
 pub fn transfer(p: &Input<'_>, input: f64, band: usize) -> f64 {

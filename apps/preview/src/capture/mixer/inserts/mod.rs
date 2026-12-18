@@ -4,6 +4,7 @@
 mod long;
 mod mix_knob;
 mod plugin_drop;
+mod routing;
 use crate::{
     app::preview::Preview,
     mixer::inserts::insert::{Surface, Zone},
@@ -22,12 +23,14 @@ pub struct Smoke {
     drop: plugin_drop::Smoke,
     knob: mix_knob::Smoke,
     long: long::Smoke,
+    routing: routing::Smoke,
 }
 impl Smoke {
     pub fn complete(&self) -> bool {
         match std::env::var("OXITONE_PREVIEW_CAPTURE_INSERTS").as_deref() {
             Ok("long") => self.long.complete(),
-            Ok(_) => self.stage == 11,
+            Ok("routing") => self.routing.complete(),
+            Ok(_) => self.stage == 12,
             Err(_) => true,
         }
     }
@@ -37,6 +40,9 @@ impl Smoke {
         }
         if std::env::var("OXITONE_PREVIEW_CAPTURE_INSERTS").is_ok_and(|s| s == "long") {
             return self.long.step(view, window, cx);
+        }
+        if std::env::var("OXITONE_PREVIEW_CAPTURE_INSERTS").is_ok_and(|s| s == "routing") {
+            return self.routing.step(view, window, cx);
         }
         let chain = |cx: &App| -> Vec<(String, bool)> {
             view.read(cx).project.as_ref().unwrap().snapshot.channels[0]
@@ -121,10 +127,21 @@ impl Smoke {
                 }
             }
             9 => {
+                view.update(cx, |s, _| {
+                    s.document_request(crate::document::wire::DocumentOperation::Save)
+                });
+            }
+            10 => {
+                let doc = view.read(cx).document.view.as_ref().unwrap();
+                assert!(
+                    !doc.modified
+                        && doc.saved_revision >= 0
+                        && doc.saved_revision as u64 == doc.revision
+                );
                 self.at = row(2, cx).center();
                 right_click(window, self.at, cx);
             }
-            10 => {
+            11 => {
                 assert!(view.read(cx).document.mixer.insert.menu.is_some());
                 eprintln!("Insert rack smoke passed: Chain drag-reorder, slot menu bypass, Library drop append/replace, mix knob drag and automation clip, one revision each");
             }

@@ -72,6 +72,7 @@ fn imager_bands(p: &Input<'_>) -> Plot {
 
 fn imager_field(p: &Input<'_>) -> Plot {
     let mut plot = Plot::new("Stereo projection", "M/S circle per band");
+    plot.diagram = crate::plugin::plot::dispatch::Diagram::Stereo;
     plot.x = vec![
         (0., "−Side".into()),
         (0.5, "0".into()),
@@ -102,10 +103,8 @@ fn imager_field(p: &Input<'_>) -> Plot {
 }
 
 fn dynamic_eq(p: &Input<'_>) -> Plot {
-    let mut plot = Plot::new(
-        "Dynamic EQ",
-        "Static curve vs max dynamic excursion · Alt drags Q",
-    );
+    let mut plot = Plot::new("Dynamic EQ", "Static and maximum response");
+    plot.diagram = crate::plugin::plot::dispatch::Diagram::Equalizer;
     p.frequency_axis(&mut plot);
     plot.baseline = 0.5;
     let y = |db: f64| ((24. - db) / 48.).clamp(0., 1.);

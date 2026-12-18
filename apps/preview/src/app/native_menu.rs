@@ -8,10 +8,35 @@ use gpui::*;
 
 actions!(
     oxitone,
-    [SaveProject, ExportAudio, UndoEdit, RedoEdit, ToggleLoop]
+    [
+        SaveProject,
+        SaveCopy,
+        ExportAudio,
+        UndoEdit,
+        RedoEdit,
+        ToggleLoop
+    ]
 );
 
-pub fn install(cx: &mut App) {
+pub fn install(standalone: bool, cx: &mut App) {
+    use crate::desktop::actions::*;
+    let mut file = Vec::new();
+    if standalone {
+        file.extend([
+            MenuItem::action("New Project…", NewProject),
+            MenuItem::action("New TypeScript Folder…", NewFolder),
+            MenuItem::action("New from Glass Harbor…", NewDemo),
+            MenuItem::action("Open Project…", OpenProject),
+            MenuItem::separator(),
+        ]);
+    }
+    file.extend([
+        MenuItem::action("Save", SaveProject),
+        MenuItem::action("Save a Copy as .oxi…", SaveCopy),
+        MenuItem::action("Reveal in Finder", RevealProject),
+        MenuItem::separator(),
+        MenuItem::action("Export Audio…", ExportAudio),
+    ]);
     cx.set_menus(vec![
         Menu {
             disabled: false,
@@ -25,10 +50,7 @@ pub fn install(cx: &mut App) {
         Menu {
             disabled: false,
             name: "File".into(),
-            items: vec![
-                MenuItem::action("Save", SaveProject),
-                MenuItem::action("Export Audio…", ExportAudio),
-            ],
+            items: file,
         },
         Menu {
             disabled: false,
@@ -52,7 +74,7 @@ pub fn install(cx: &mut App) {
 }
 
 impl Preview {
-    fn menu_command_available(&self) -> bool {
+    pub(crate) fn menu_command_available(&self) -> bool {
         !self.close.open
             && !self.document.export.open
             && !self.show_about
@@ -77,6 +99,46 @@ impl Preview {
         }
     }
 
+    pub fn save_copy_action(&mut self, _: &SaveCopy, _: &mut Window, cx: &mut Context<Self>) {
+        self.prompt_save_copy(cx);
+    }
+
+    pub fn prompt_save_copy(&mut self, cx: &mut Context<Self>) {
+        if !self.menu_command_available() || !self.document_ready() {
+            return;
+        }
+        let Some(view) = self.document.view.as_ref() else {
+            return;
+        };
+        let Some((directory, suggested)) = view.copy_destination() else {
+            return;
+        };
+        let session = view.session_id.clone();
+        let paths = cx.prompt_for_new_path(directory, Some(&suggested));
+        cx.spawn(async move |this, cx| {
+            if let Ok(Ok(Some(path))) = paths.await {
+                let _ = this.update(cx, |this, cx| {
+                    if !this
+                        .document
+                        .view
+                        .as_ref()
+                        .is_some_and(|v| v.session_id == session)
+                    {
+                        return;
+                    }
+                    let Some(mut path) = path.to_str().map(str::to_owned) else {
+                        return;
+                    };
+                    if !path.to_lowercase().ends_with(".oxi") {
+                        path.push_str(".oxi");
+                    }
+                    this.submit_save(DocumentOperation::SaveCopy { path }, cx);
+                });
+            }
+        })
+        .detach();
+    }
+
     pub fn export_audio_action(
         &mut self,
         _: &ExportAudio,
@@ -84,7 +146,7 @@ impl Preview {
         cx: &mut Context<Self>,
     ) {
         if self.menu_command_available() && self.project.is_some() {
-            self.document.export.open_for(self.project.as_deref());
+            self.open_export();
             self.workspace_focus.focus(window, cx);
             cx.notify();
         }

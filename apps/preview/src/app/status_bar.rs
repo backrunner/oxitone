@@ -1,5 +1,6 @@
 //! Quiet summary with explicit disclosure for engine and document diagnostics.
 use crate::app::preview::Preview;
+use crate::ui::notice::{diagnostic_tone, Tone};
 use crate::ui::tokens::{font, radius};
 use gpui::{prelude::*, *};
 
@@ -14,8 +15,11 @@ impl Preview {
             ("Disconnected", t.danger)
         } else if view.is_some_and(|v| v.status == "invalid") {
             ("Invalid code", t.danger)
-        } else if self.active_diagnostic().is_some() {
-            ("Error", t.danger)
+        } else if let Some(diagnostic) = self.active_diagnostic() {
+            match diagnostic_tone(&diagnostic.code) {
+                Tone::Warning => ("Audio warning", t.gold),
+                _ => ("Error", t.danger),
+            }
         } else if view.is_some_and(|v| v.saving) || self.close.saving() {
             ("Saving", t.gold)
         } else if self.document.pending.is_some()
@@ -24,7 +28,7 @@ impl Preview {
             ("Syncing", t.gold)
         } else if view.is_some() && !self.document_ready() {
             ("Updating audio", t.gold)
-        } else if view.is_some_and(|v| v.modified) {
+        } else if self.code.dirty || view.is_some_and(|v| v.modified) {
             ("Modified", t.gold)
         } else if view.is_some() {
             ("Saved", t.accent)
@@ -66,11 +70,36 @@ impl Preview {
                     .when(self.status_details, |d| d.bg(rgb(t.button)))
                     .child(div().size(px(7.)).rounded_full().bg(rgb(color)))
                     .child(div().text_color(rgb(t.muted)).child(label))
+                    .when_some(self.document.view.as_ref(), |d, view| {
+                        let archive = view.archive_path.is_some();
+                        d.child(div().w(px(1.)).h(px(11.)).bg(rgb(t.border_strong)))
+                            .child(div().text_color(rgb(t.muted)).child(if archive {
+                                ".oxi"
+                            } else {
+                                "TypeScript"
+                            }))
+                    })
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.status_details = !this.status_details;
                         cx.notify();
                     })),
             )
+            .when_some(self.document.saved_copy.clone(), |d, path| {
+                let name = path.file_name().unwrap_or_default().to_string_lossy();
+                d.child(
+                    t.ghost("reveal-archive-copy", format!("Copy saved · {name} ↗"))
+                        .h(px(20.))
+                        .max_w(px(310.))
+                        .truncate()
+                        .text_color(rgb(t.accent))
+                        .text_size(px(font::CAPTION))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            cx.reveal_path(&path);
+                            this.document.saved_copy = None;
+                            cx.notify();
+                        })),
+                )
+            })
             .child(div().flex_1())
             .child(
                 t.icon_tool(

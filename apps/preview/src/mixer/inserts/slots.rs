@@ -105,20 +105,11 @@ pub fn source(
     let tip: SharedString = format!("Instrument · {}", strip.kind).into();
     slot_base(format!("rack-instrument-{}", strip.id))
         .h(px(height))
-        .pl(px(6.))
         .pr(px(4.))
-        .gap(px(6.))
-        .bg(alpha(tint, if t.dark { 0.2 } else { 0.14 }))
-        .border_1()
-        .border_color(alpha(tint, 0.55))
-        .hover(move |s| s.bg(alpha(tint, 0.3)))
-        .child(
-            div()
-                .size(px(7.))
-                .flex_shrink_0()
-                .rounded(px(1.5))
-                .bg(rgb(tint)),
-        )
+        .gap(px(3.))
+        .pl(px(4.))
+        .hover(move |s| s.bg(rgb(t.button_hover)))
+        .child(crate::plugin::appearance::Device::channel(this, &strip.id).glyph(tint, 13.))
         .child(name(strip.kind.clone(), height > ROW + 2., t.text))
         .tooltip(move |_, cx| crate::ui::controls::tip(t, tip.clone(), cx))
         .on_click(cx.listener(move |this, _, _, cx| {

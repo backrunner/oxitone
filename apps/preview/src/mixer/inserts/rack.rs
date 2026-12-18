@@ -3,7 +3,7 @@
 use crate::{
     app::preview::Preview,
     mixer::inserts::rack_plan::{
-        measurement_limit, plan, Entry, AREA_GAP, INSET, LABEL, ROW, SEND_GAP, SOURCE,
+        measurement_limit, plan, Entry, AREA_GAP, INSET, LABEL, ROW, SEND_GAP,
     },
     mixer::inserts::slot_controls::label,
     mixer::inserts::slots::Edge,
@@ -12,11 +12,15 @@ use crate::{
 };
 use gpui::{prelude::*, *};
 
-pub fn view(this: &Preview, strip: &Strip, height: f32, tint: u32, cx: &Context<Preview>) -> Div {
+pub fn view(
+    this: &Preview,
+    strip: &Strip,
+    height: f32,
+    source: f32,
+    tint: u32,
+    cx: &Context<Preview>,
+) -> Div {
     let t = this.theme;
-    let source = strip
-        .instrument
-        .then(|| this.slot_height(&strip.kind, SOURCE, cx));
     let inserts: Vec<f32> = strip
         .effects
         .iter()
@@ -38,20 +42,18 @@ pub fn view(this: &Preview, strip: &Strip, height: f32, tint: u32, cx: &Context<
         .flex()
         .flex_col()
         .overflow_hidden();
-    let mut prior = false;
-    if let Some(height) = source {
-        rack = rack.child(crate::mixer::inserts::slots::source(
-            this, strip, tint, height, cx,
-        ));
-        prior = true;
-    }
+    rack = rack.child(if strip.instrument {
+        super::slots::source(this, strip, tint, source, cx)
+    } else {
+        inputs(this, strip, source, cx)
+    });
     if !plan.well.is_empty() {
         let count = plan.well.len();
         let mut well = div()
             .flex()
             .flex_col()
             .flex_shrink_0()
-            .rounded(px(4.))
+            .rounded(px(2.))
             .border_1()
             .border_color(rgb(t.border))
             .bg(rgb(t.inset));
@@ -74,9 +76,8 @@ pub fn view(this: &Preview, strip: &Strip, height: f32, tint: u32, cx: &Context<
             });
         }
         rack = rack
-            .when(prior, |d| d.child(div().h(px(AREA_GAP)).flex_shrink_0()))
+            .child(div().h(px(AREA_GAP)).flex_shrink_0())
             .child(well);
-        prior = true;
     }
     if plan.sends > 0 {
         let mut list = div().flex().flex_col().gap(px(SEND_GAP));
@@ -84,9 +85,36 @@ pub fn view(this: &Preview, strip: &Strip, height: f32, tint: u32, cx: &Context<
             list = list.child(crate::mixer::routing::sends::view(this, route, cx));
         }
         rack = rack
-            .when(prior, |d| d.child(div().h(px(AREA_GAP)).flex_shrink_0()))
+            .child(div().h(px(AREA_GAP)).flex_shrink_0())
             .child(label(t, "SENDS", Some(sends.len()), LABEL))
             .child(list);
     }
     rack
+}
+
+fn inputs(this: &Preview, strip: &Strip, height: f32, cx: &Context<Preview>) -> Stateful<Div> {
+    use crate::ui::icons::{icon, Icon};
+    let t = this.theme;
+    let id = strip.id.clone();
+    let count = strip.inputs.len();
+    let label = if count == 1 {
+        "1 input".into()
+    } else {
+        format!("{count} inputs")
+    };
+    super::slots::slot_base(format!("rack-inputs-{id}"))
+        .h(px(height))
+        .px_1()
+        .gap(px(2.))
+        .text_color(rgb(t.text))
+        .hover(move |s| s.bg(rgb(t.button_hover)))
+        .child(icon(Icon::Input, t.muted))
+        .child(div().flex_1().min_w_0().truncate().child(label))
+        .tooltip(move |_, cx| crate::ui::controls::tip(t, "Show input routing", cx))
+        .on_click(cx.listener(move |this, _, _, cx| {
+            this.select_mixer(&id);
+            this.workspace.inspector_open = true;
+            cx.stop_propagation();
+            cx.notify();
+        }))
 }
