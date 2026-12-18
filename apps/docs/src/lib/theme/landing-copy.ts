@@ -50,14 +50,14 @@ export function getLandingCopy(isEn: boolean): LandingCopy {
       copiedLabel: 'Clone command copied',
       copyError: 'Select the command above and copy it manually.',
       copyDone: 'Copied to clipboard.',
-      sceneAlt: 'Oxitone native GPUI preview displaying transport controls, playlist, piano roll, and mixer.',
+      sceneAlt: 'Glass Harbor playing in Oxitone with eight tracks, a piano roll and a mixer.',
       featuresTitle: 'Core architecture',
       workflowTitle: 'Plain TypeScript files, live audio output',
       workflowDesc: 'Keep scores, plugin dependencies, and mix automation in versioned source files with live reload during playback.',
       workflowCta: 'Explore the API',
       examplesAria: 'Oxitone code examples',
       dawTitle: 'Native macOS GPUI DAW',
-      dawDesc: 'Open any TypeScript project directly in the desktop app. Edits to notes, clips, and mixer controls stay synchronized with your source files.',
+      dawDesc: 'Start with Glass Harbor in Oxitone.app. Save your song as a single .oxi file or work in a TypeScript folder. Both keep your score and mix editable.',
       dawCta: 'DAW & Preview guide',
       examples: [
         {
@@ -143,7 +143,7 @@ export function getLandingCopy(isEn: boolean): LandingCopy {
       dawItems: [
         ['Playlist & Piano Roll', 'Beat-accurate clip placement, velocity editing, and live reload'],
         ['Mixer & 40 Effects', 'Pre/post-fader sends, sidechains, and built-in stereo DSP'],
-        ['Plugin Panels', 'Declarative GPUI layouts for built-ins, .oxp packages, and VST3'],
+        ['Plugin Panels', 'Shape wavetables, tune EQ bands and adjust tape reels by dragging'],
         ['VS Code Sync', 'Shared editing session, conflict review, and atomic save']
       ]
     };
@@ -159,14 +159,14 @@ export function getLandingCopy(isEn: boolean): LandingCopy {
     copiedLabel: '已复制克隆命令',
     copyError: '请选中上方命令手动复制。',
     copyDone: '已复制到剪贴板。',
-    sceneAlt: 'Oxitone 原生 GPUI 预览界面，展示走带控制、轨道播放列表、钢琴卷帘与混音台。',
+    sceneAlt: 'Oxitone 正在播放《Glass Harbor》，可见八轨编排、钢琴卷帘与混音台。',
     featuresTitle: '核心能力',
     workflowTitle: '清晰的代码工程，实时编译输出',
     workflowDesc: '把乐句、插件依赖和混音自动化保存在普通 TypeScript 文件里，支持 Git 版本管理与播放期热更新。',
     workflowCta: '查看 API 指南',
     examplesAria: 'Oxitone 代码示例',
     dawTitle: 'macOS 原生 GPUI DAW',
-    dawDesc: '直接打开你的 TypeScript 工程。在播放列表、钢琴卷帘、混音台或插件面板中的改动会实时同步回源码，保存时写回文件。',
+    dawDesc: '打开 Oxitone.app，从《Glass Harbor》开始试编一首歌。可以保存为单个 .oxi 文件，也可以在 TypeScript 目录里工作，两种方式都能继续编辑编曲和混音。',
     dawCta: '查看 DAW 文档',
     examples: [
       {
@@ -252,7 +252,7 @@ export function getLandingCopy(isEn: boolean): LandingCopy {
     dawItems: [
       ['播放列表与钢琴卷帘', '按拍编辑片段、音符力度，保存后即时生效'],
       ['混音台与 40 款效果器', '总线发送、侧链路由与内置立体声效果链'],
-      ['插件面板', '内置界面、.oxp 内嵌 ui/panel.json 与 VST3 状态捕获'],
+      ['插件面板', '拖动波表、均衡器频段和磁带卷盘，直接调整音色'],
       ['VS Code 联动', '共享编辑会话、冲突检查与原子保存']
     ]
   };

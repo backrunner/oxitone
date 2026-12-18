@@ -15,6 +15,101 @@ Install `target/oxitone-vscode.vsix` after building it with
 Already running sessions print a document socket for **Oxitone: Connect to DAW Session**.
 An editor launcher can reserve a private directory and supply `--document-socket <path>`.
 
+## Standalone Mac app
+
+![Glass Harbor playing in Oxitone with the arrangement, piano roll and mixer visible](../assets/screenshots/preview-dark.png)
+
+Open the full-size workspace in [dark mode](../assets/screenshots/preview-dark.png)
+or [light mode](../assets/screenshots/preview-light.png).
+
+From a checkout with its dependencies installed, build and open the app.
+
+```sh
+pnpm build:daw
+open target/release/Oxitone.app
+```
+
+The app bundles its own Node runtime, SDK, native engine and VST3 helper.
+Both CLI modes also accept `--viewer /path/to/Oxitone.app`.
+The build uses the architecture of the current Mac and needs an official
+standalone Node 24+ distribution with its license. It signs locally with an ad-hoc identity.
+With `pnpm build:daw --zip`, the build also writes `Oxitone-macos-<arch>.zip` next to
+the app after extracting and checking the bundle contents and its signature.
+Distribution to other Macs requires a separate signing and notarization step.
+
+Select **Glass Harbor** to make an editable copy of the included 24-bar song. Click the
+instrument beside **Glass motif** to explore Wavetable, or choose an insert on **Felt keys**
+to edit EQ, Delay or Reverb. Press Space for playback. To start your own song, use ⌘N
+for a single file, ⇧⌘N for a TypeScript folder, or ⌘O for an existing project.
+You can drop one `.oxi` file, project folder, `oxitone.json` or TypeScript entry
+on the welcome window. Review the path before allowing the code to run.
+
+To share a walkthrough, grant screen capture permission to your terminal and run
+`pnpm demo:daw` after building. The command uses simulated playback and saves
+`target/daw-review/release/Glass Harbor Demo.zip` with 13 native screenshots,
+two editable projects, an offline WAV and the MIDI tracks. Try **Glass Harbor - Meters.oxi**
+to follow the mix. Press Space and click **Spectrum** on Master. Click the FX count on
+that strip to open the other four analyzers. The builder checks that the WAV and MIDI
+exports are identical with and without the meters.
+
+To browse all 52 built-in devices, run `pnpm gallery:daw` after building. Extract
+`target/daw-review/release/Oxitone Panels.zip` and open `index.html` offline.
+Each device has a full-size dark panel and a compact light panel. Click an image
+to inspect the original capture. Analyzers show playback on a simulated sink.
+The link under each pair downloads its own editable `.oxi` from the local
+`examples/` folder. In Oxitone, click the instrument icon on the track or the
+first insert on the Keys strip. Press Space to play the example phrase.
+
+## Single-file projects
+
+An `.oxi` is an editable TypeScript project compressed into one file. Opening, inspecting,
+previewing or rendering a song can execute its TypeScript with your account's privileges.
+Only run trusted songs. Double-clicking an existing file in Finder asks for confirmation
+before the app runs it. You can unpack and review a song without executing it.
+
+```sh
+oxitone init draft.oxi
+oxitone daw draft.oxi
+oxitone unpack draft.oxi -o ./song
+oxitone pack ./song -o version-two.oxi
+oxitone project check version-two.oxi
+oxitone preview version-two.oxi
+oxitone render version-two.oxi mix.wav
+oxitone export-midi version-two.oxi score.mid
+```
+
+**Save** writes the current document. With a single file, Oxitone edits a private working
+copy and replaces the original only after checking it for outside changes. **Save a Copy
+as .oxi…** (⇧⌘S) writes a new file with your current valid edits. Your document stays open
+at its original path with the same unsaved changes. If another window has saved over that
+path, save a copy before reopening. Audio exports default to the folder beside the song.
+
+- Pack a directory containing `oxitone.json`. For a loose TypeScript entry, open it in
+  the DAW and save a copy to collect the entry, local imports, drafts and used samples.
+- Omit `-o` to add or remove `.oxi` beside the input. Pack and unpack require a new target.
+  Unpack before using `build` or `project upgrade`. Read-only preview loads an archive once.
+- Review the entire folder, including unreferenced files and local plugins. The packer skips
+  common generated directories, VCS metadata, installed dependencies, nested .oxi files and
+  common secrets such as .env and .npmrc. It does not apply .gitignore or detect all secrets.
+  Keep samples inside the project. Recipients need their own external plugins and dependencies.
+- If you build local plugins under `target`, `build` or `dist`, list the containing directory
+  in `plugins.directories` or set a dependency's project-relative `path` in `oxitone.json`.
+  The packer keeps every direct `.oxp` file or bundle in a listed directory and each explicitly
+  named local `.oxp`. It skips other build products. Include a plugin target for the recipient's Mac.
+- OXI1 uses one zlib stream and a SHA-256 checksum for integrity. The checksum cannot
+  authenticate the author. Only regular files and directories are accepted, up to 65,536
+  entries, 8 MiB of index data and 8 GiB of uncompressed contents.
+
+Scripts can use the same packer through `@oxitone/cli/source`. Both operations return
+the absolute path of the new file or directory and leave the input intact.
+
+```ts
+import { packProject, unpackProject } from "@oxitone/cli/source";
+
+const song = await packProject("./my-song", "./take.oxi");
+const folder = await unpackProject(song, "./restored");
+```
+
 ## Start from this checkout
 
 ```sh
@@ -61,7 +156,7 @@ while keeping `package.json`, assets, and save journals at the project root; dir
 paths continue to work as well.
 Preview opens stopped; press Space or Play to listen. Absolute entry paths work outside the checkout.
 
-## Single-file project builds
+## Build a JavaScript module
 
 ```sh
 oxitone build examples/after-the-horizon -o target/examples/after-the-horizon.mjs
@@ -274,10 +369,10 @@ musical edits leave package files intact.
 - Click a Channel or bus strip to select the waveform, Hann-512 spectrum and Mid/Side
   stereo scope. Each strip's rack lists its instrument and insert slots: click a slot to
   open its panel, click the dot to bypass it, right-click to replace or remove it,
-  or use **+ Add FX**. Sends show their destination and level and, like the
-  output chip, jump to the destination strip when clicked. In DAW mode, drag level/pan, hold Shift for fine adjustment, or
+  or use **+ Add FX**. Click the strip's output or a send in the inspector to follow
+  the route to its destination. In DAW mode, drag level or pan, hold Shift for fine adjustment, or
   double-click to reset. M/S toggles mute/solo. Release commits one undoable source
-  edit; Escape cancels. Routing remains a source readout. Peak/RMS and note-gate
+  edit. Escape cancels. Peak/RMS and note-gate
   highlights come from native playback telemetry.
 - Click BPM to edit a static project tempo; Enter commits and Escape cancels.
   Projects with tempo automation or a multisegment tempo map retain their existing
@@ -288,7 +383,10 @@ musical edits leave package files intact.
   Send cards show source percentage/dB, pre/post-fader, detector-only sidechain and
   automation status. A Channel's downstream sends are labeled **Sends via [bus]**;
   the sends belong to that bus. Click a route to select/reveal its other endpoint.
-  Related strips show IN/OUT and each strip's footer identifies its output/send count.
+  In the DAW, choose **Change output** to route a channel to a different bus.
+  **Add send** lists the available destinations for the bus. Press Escape to
+  collapse the list. Click the input count on a bus or Master to inspect its sources.
+  Related strips show IN/OUT.
   The maximize icon or **F9** gives Mixer the full workspace; restoring returns to the dock.
   Spare bank space shows a compact signal-flow map (first three connections, with the
   complete list in Routing). At small panel heights, Alt-scroll or drag the vertical
@@ -343,7 +441,7 @@ and physical-device endurance are tracked separately from the current preview.
 
 ## Developer visual smoke
 
-`node scripts/smoke/smoke-ui.mjs` checks fourteen native-window scenarios across dark/light
+`node scripts/smoke/smoke-ui.mjs` checks 26 native-window scenarios across dark/light
 appearance and standard/minimum sizes, including editing, internal windows, plugin
 configuration, plugin assignment, mixer controls, mixer insert reordering/slot menus, library navigation and failed-save recovery. Captures, per-scenario logs and the current
 run status are in `target/ui-review/`. Every scenario uses a disposable project and a
@@ -352,8 +450,10 @@ input devices, IME, VoiceOver or native fullscreen behavior.
 
 The DAW workspace offers Arrange, Piano roll and Mixer views. Use F5/F7/F9 or
 the maximize icon to give an editor the whole workspace. Arrange starts with the
-timeline above a full-width piano dock. Its dock buttons switch between piano,
-mixer and both; clicking the active dock button collapses it. Restore keeps the dock
+timeline above a piano roll and mixer side by side. Click the song overview to locate
+a beat, or drag the viewport to scroll without moving playback. Zoom with the pointer
+over the beat you want to keep in view. Click a track's device icon to open its instrument.
+The dock buttons switch between piano, mixer and both. Click the active button to collapse it. Restore keeps the dock
 configuration and sizes. Drag the dividers to resize the arrangement, piano/mixer
 split, mixer details, velocity lane and analysis area. Analysis starts collapsed;
 the waveform icon in the status bar reveals it. Tool names and shortcuts appear on hover.
@@ -405,6 +505,9 @@ With `examples/drum-machine/src/preview/mixer.ts`, `OXITONE_PREVIEW_CAPTURE_MIXE
 send values/automation, follows an outgoing send and returns via an incoming route,
 and dispatches Home/End to verify independent inspector scrolling before capture.
 Use `chain` to show the Music bus devices and routing sidebar together.
+For editable routing, run `OXITONE_PREVIEW_CAPTURE_INSERTS=routing node scripts/smoke/smoke-daw.mjs`.
+It exercises the output and send selectors, the last of eight user buses, Undo,
+Redo and reopening the saved document.
 Use it separately from the navigation/plugin capture modes.
 
 For instrument/effect windows, set `OXITONE_PREVIEW_CAPTURE_PLUGIN` to `instrument`,

@@ -120,6 +120,10 @@
   100 次预热、1000 次采样，记录 p50/p95/p99。GPU 帧率、设备、sample rate、block size、
   callback、CPU utilization、xrun 未测记 null；不能用此基准宣称达到 FL Studio 完整交互/实时性能。
 
+- `source-archive` 用 `node packages/cli/bench/source-archive.mjs` 测量 OXI1。
+  使用 Glass Harbor 源文件和附加 8 MiB 确定性噪声两组输入，各预热一次、测量 20 次。
+  分别报告打包与解包的端到端 p50、p95、p99 及存储大小，计时外逐文件校验 SHA-256。
+  无音频设备或 callback，不把存储延迟计为音频期限。
 - `source-daw`：`pnpm --filter @oxitone/cli build && node packages/cli/bench/source-daw.mjs`。
   测完整工程 edit/原生校验/接受、实际 dirty journal Save、投影和重开。报告源码控制延迟，
   不代替 GPUI 帧率或 callback/xrun 实测。每次 Save 测量前先在计时区外修改文档。
@@ -290,7 +294,9 @@ I/O 耗时；不测 callback 或 xrun，不用于实时验收。
 预热 20 次、测量 100 次，归档 median/p95/p99 和原始样本。包括 TS schema、归属校验、
 builder 恢复与快照生成；不含 native compile、素材 I/O、设备或 DSP，不作为 callback 验收。
 
-`node benchmarks/playlist-scroll.mjs [--debug]` 测 Preview 编排区滚动帧耗时：32 Tracks、
+`node benchmarks/playlist-scroll.mjs [--debug] [--full]` 测 Preview 编排区滚动帧耗时。默认采用
+实际启动布局，`--full` 在两档编排测试中收起下方停靠区以覆盖更多轨道。报告区分这两种状态。
+密集短循环场景使用 32 Tracks、
 4 Channels、1348 个 PatternClip（28 条 Track 各 48 个两小节循环，4 条各一个 96 小节循环，
 每 Pattern 16 notes），1440×920 窗口；`--long` 改为 16 Tracks、76 个 clip：1 小节 Pattern 循环 256 次、
 64 小节 2048 notes 的 Pattern 循环 4 次、单个 256 小节 4096 notes 的 Pattern 与 16 小节 clip，覆盖长 Pattern 与长循环。先编译对应 profile 的 viewer bundle 与 CLI；

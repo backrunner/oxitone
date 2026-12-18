@@ -36,6 +36,10 @@ SourceFileSystem 完整实现 `readFile` / `writeFile`（支持新建与保存�
 所有变更统一走 Document Service 事务与 journal 持久化；Cmd+S、Save All、auto save 不能绕过 journal。
 普通 `file:` tab 仍只有 disk watch，启动前要求保存原始 dirty tabs。
 提供 `oxitone.createSourceFile`、`oxitone.renameSourceFile`、`oxitone.deleteSourceFile` 命令；
+单文件工程的 `DocumentView.archivePath` 是用户文件，`projectRoot` 为本次会话的临时目录。
+编辑器只能在会话内使用工作树路径，重新打开时应使用原 `.oxi`。另存副本不能作为 Save 确认。
+详见 [29](29-oxi-desktop.md)。
+
 `DocumentView.projectRoot` 为必填字段。Undo/Redo 可移除/恢复文件，新文件在 Save 前即可被其他 linked 模块 import/re-export。
 扩展内置 `OxitoneLanguageSupport`：实时将 Document Service 编译/图校验诊断映射到 `vscode.DiagnosticCollection` 对应文件与行列，
 并为 `oxitone:` 虚拟缓冲区提供上下文感知的 Oxitone SDK 补全（`Project` / `Track` / `Channel` / `MixerChannel` / `Automation` 及内置乐器/效果器）。

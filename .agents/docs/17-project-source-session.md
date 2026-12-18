@@ -1,5 +1,10 @@
 # 源码工程求值、监听与保存恢复
 
+工程还可以由 `ArchiveSession` 从 `.oxi` 恢复到私有工作树。源码 journal 的所有权和读集检查
+在工作树内继续生效，第二阶段的包替换、失败重试与清理见 [29](29-oxi-desktop.md)。
+目录与单文件的持久化都由 `DocumentStorage` 执行。另存单文件副本按已接受的清单草稿选择
+本地 `.oxp`，包括声明在构建目录内的插件，原清单和原会话保持不变。
+
 源码编辑只使用 `@oxitone/cli/source` 的 ProjectDocument；单 Pattern 文档、选定边界
 evaluator 和其私有 worker 已删除。完整 GPUI 事务协议见 [18](18-project-daw.md)，
 编辑器未保存同步见 [21](21-editor-session.md)。

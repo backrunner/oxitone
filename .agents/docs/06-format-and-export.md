@@ -2,16 +2,15 @@
 
 离线导出与 AI 观察共用渲染图。区间图像和独立的 `analysis.json` 来自同一遍测量。总混、音源端口、分组试听、A/B 和数字频谱的语义见[离线音频观察](26-audio-inspection.md)。
 
-发布目标中 DAW Save 写回普通可执行 TS 及显式依赖/资产，见
-[源码与保存事务设计](../designs/source-daw/02-source-writing.md)。下文 JSON 工程仍是现有
-snapshot 导出/恢复能力，不是未来 DAW Save 格式。新 Pattern source DAG 的独立往返接口见
-[15-source-authoring.md](15-source-authoring.md)，旧 `Project.save` 不保存该生成结构。
-生产源码 Save 的单 Pattern 文档与多文件发布/恢复原语现已提供，见
-[17-project-source-session.md](17-project-source-session.md)，尚未接入 GPUI 或替代原有导出入口。
+DAW Save 通过 [Document Service](18-project-daw.md) 保存 TypeScript 目录或
+[OXI1 单文件工程](29-oxi-desktop.md)。两者保留源码及其生成结构。GPUI 导出从已接受的
+快照读取资源，另选目标写入音频；单文件工程默认输出在原文件旁，禁止写入临时工作树或覆盖
+`.oxi` 文件。下文是 `Project.save` 的 JSON 快照契约，不包含 Pattern source DAG。
+源码表达和 journal 事务见 [15](15-source-authoring.md) 与 [17](17-project-source-session.md)。
 
-## 项目文件
+## 快照目录
 
-Phase 1 推荐项目文件为可版本控制的目录：
+可移植 JSON 快照使用以下布局。
 
 ```text
 my-track/

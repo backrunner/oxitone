@@ -4,9 +4,21 @@ description: "准备本地工具链，构建 Rust 引擎与 TypeScript SDK，并
 order: 1
 ---
 
-本页介绍如何在本地构建 Oxitone 工作区、跑通离线示例，并用几行 TypeScript 渲染第一段音频。整个过程不需要打开系统扬声器。
+## 从一首歌开始
 
-## 用 CLI 新建歌曲
+在 Mac 上启动 [Oxitone.app](/docs/studio/preview)，选择 **Glass Harbor**，把示例保存到自己的文件夹。点击第一轨左侧的波形图标，试着拖动 **Position** 改变音色。按 ⌘S 后，你可以用同一个 `.oxi` 文件继续编辑。
+
+用当前仓库构建的 CLI 也能新建单文件工程。要查看其中的 TypeScript 和素材，可以解包到新目录。
+
+```sh
+oxitone init draft.oxi
+oxitone unpack draft.oxi -o ./song
+oxitone pack ./song -o version-two.oxi
+```
+
+打包和解包不会执行歌曲。打开、预览或导出会运行工程代码，请只运行可信来源的工程。
+
+## 用 CLI 创建 TypeScript 目录
 
 macOS 上安装 Node.js 24+ 和 Oxitone CLI 0.1.1 或更高版本后，在新目录或空目录创建工程。
 CLI 自带 SDK，第一次导出可以离线完成。
@@ -102,7 +114,14 @@ deno run --node-modules-dir=manual --allow-read --allow-write=target/examples/de
 
 ## 打开 macOS 原生 DAW
 
-如果希望在图形界面中查看轨道、试听并双向编辑源码：
+在装好依赖的仓库根目录，使用带许可证的独立 Node.js 24+ 发行版构建应用。
+
+```sh
+pnpm build:daw
+open target/release/Oxitone.app
+```
+
+应用内可用 ⌘N 新建单文件、⇧⌘N 新建目录。要从终端启动编辑器并直接打开源码，可以使用以下命令。
 
 ```sh
 pnpm build:preview
@@ -110,7 +129,7 @@ pnpm install:cli
 oxitone daw examples/offline/src/preview.ts
 ```
 
-窗口默认以停止状态打开。按 `Space` 或点击 Play 开始播放；修改音符、片段或混音台参数后按保存，变更会直接写回对应的 TypeScript 文件。
+窗口默认以停止状态打开。按 `Space` 或点击 Play 开始播放。修改音符、片段或混音台参数后按保存，变更会写回对应的 TypeScript 文件。
 
 ## 相关文档
 

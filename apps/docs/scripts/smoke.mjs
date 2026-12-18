@@ -40,6 +40,21 @@ async function noOverflow() {
   );
 }
 
+async function shellExamples(expected) {
+  const commands = await page.locator('main [data-language="sh"][data-copy]').evaluateAll((blocks) =>
+    blocks.map((block) => ({
+      copy: block.dataset.copy,
+      lines: Array.from(block.querySelectorAll('.line'), (line) => line.textContent)
+    }))
+  );
+  for (const command of expected) {
+    assert.ok(
+      commands.some(({ copy, lines }) => copy.includes(command) && lines.includes(command)),
+      `Missing displayed or copyable command on ${page.url()}: ${command}`
+    );
+  }
+}
+
 try {
   let ready = false;
   for (let attempt = 0; attempt < 120; attempt++) {
@@ -155,6 +170,61 @@ try {
   await page.keyboard.press('Escape');
   await page.locator('.oxi-mobile-menu').waitFor({ state: 'hidden' });
   check('Mobile 390px/320px responsive layout and navigation drawer');
+
+  const archiveCommands = [
+    'oxitone init draft.oxi',
+    'oxitone unpack draft.oxi -o ./song',
+    'oxitone pack ./song -o version-two.oxi',
+    'pnpm build:daw'
+  ];
+  for (const prefix of ['/docs/', '/docs/en/']) {
+    for (const route of ['', 'getting-started/', 'getting-started/examples/']) {
+      await open(prefix + route);
+      assert.match(await page.locator('main').innerText(), /Glass Harbor/);
+      const guide = await page.locator(`main a[href^="${prefix}studio/preview"]`).first().getAttribute('href');
+      assert.equal(guide.replace(/\/$/, ''), prefix + 'studio/preview');
+      if (route === 'getting-started/') await shellExamples([...archiveCommands, 'open target/release/Oxitone.app']);
+      await noOverflow();
+    }
+  }
+  check('Bilingual start pages link to Glass Harbor and show copyable .oxi commands');
+
+  for (const locale of ['', 'en/']) {
+    const prefix = '/docs/' + locale;
+    for (const [route, image] of [
+      ['studio/preview/', locale ? 'preview-dark.png' : 'preview-light.png'],
+      ['plugins/plugin-ui/', 'wavetable.png']
+    ]) {
+      await open(prefix + route);
+      // Svedocs generates hashed WebP previews. The linked PNG must keep the native resolution.
+      const basename = image.slice(0, -4);
+      const screenshot = page.locator(
+        `main img[src="/screenshots/${image}"], main img[src^="/_svedocs/images/${basename}-"]`
+      ).first();
+      await screenshot.scrollIntoViewIfNeeded();
+      await screenshot.evaluate((image) => image.decode());
+      assert.ok(await screenshot.evaluate((image) => image.naturalWidth >= 800 && !!image.alt));
+      const originals = route === 'studio/preview/' ? ['preview-light.png', 'preview-dark.png'] : [image];
+      for (const name of originals) {
+        const link = page.locator(`main a[href="/screenshots/${name}"]`).first();
+        await link.waitFor({ state: 'visible' });
+        const width = await link.evaluate(async (link) => {
+          const full = new Image();
+          full.src = link.href;
+          await full.decode();
+          return full.naturalWidth;
+        });
+        assert.ok(width >= 1440, `${name} should link to a full-size screenshot`);
+      }
+      await page.screenshot({ path: new URL(`${locale ? 'en' : 'zh'}-${basename}-320.png`, out).pathname });
+      if (route === 'studio/preview/') {
+        await shellExamples(archiveCommands);
+        if (locale) assert.equal(await page.locator('#single-file-projects').count(), 1);
+      }
+      await noOverflow();
+    }
+  }
+  check('Bilingual DAW commands, single-file link and native screenshots at 320px');
 
   const sources = JSON.parse(await readFile(new URL('../.generated/sources.json', import.meta.url), 'utf8'));
   for (let i = 0; i < sources.length; i += 8) {

@@ -1,5 +1,10 @@
 # Oxitone 总体架构
 
+独立 macOS 应用与 CLI 共享同一套 Document Service、GPUI 工作区和 Rust 引擎。
+`packages/cli/src/source/archive` 负责 TypeScript 工程目录与 `.oxi` 的转换及保存，
+`apps/preview/src/desktop` 负责应用启动、文件关联和工程选择。打包入口为 `pnpm build:daw`。
+两种宿主和持久化契约见[单文件源码工程与独立 DAW](29-oxi-desktop.md)。
+
 发布前目标已改为 [代码/DAW 双向 authoring](../designs/source-daw/README.md)：Document
 Service 拥有可变源码，GPUI 提交语义事务，Rust 继续独占实时执行。下文的 read-only、
 core/native 耦合与旧协议描述是迁移基线，不再是目标限制。当前增量见

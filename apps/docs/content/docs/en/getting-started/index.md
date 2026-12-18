@@ -4,9 +4,21 @@ description: "Install prerequisites, build the Rust audio engine and TypeScript 
 order: 1
 ---
 
-This guide walks through building the workspace from source, running the offline example without opening speakers, and rendering a short wavetable phrase.
+## Start with a song
 
-## Start a song with the CLI
+On a Mac, open [Oxitone.app](/docs/en/studio/preview) and choose **Glass Harbor** to save your own copy. Click the waveform icon on the first track, then drag **Position** to change the timbre. Press ⌘S to keep editing the song as a single `.oxi` file.
+
+With a CLI built from this checkout, you can also create a single file, unpack it to inspect the TypeScript and assets, and save a second version.
+
+```sh
+oxitone init draft.oxi
+oxitone unpack draft.oxi -o ./song
+oxitone pack ./song -o version-two.oxi
+```
+
+Packing and unpacking do not execute the song. Opening, previewing or exporting it runs project code. Run only projects you trust.
+
+## Create a TypeScript folder with the CLI
 
 On macOS with Node.js 24+ and Oxitone CLI 0.1.1 or later, choose a new or empty directory.
 The bundled SDK can render the first song offline.
@@ -102,13 +114,22 @@ Pure authoring in Deno does not require `--allow-ffi`; FFI permission is only ne
 
 ## Launch the Native GPUI DAW
 
+After installing the workspace dependencies, build the app from the repository root with a standalone Node.js 24+ distribution that includes its license.
+
+```sh
+pnpm build:daw
+open target/release/Oxitone.app
+```
+
+Use ⌘N for a single file or ⇧⌘N for a directory. To launch the editor from the terminal with a TypeScript entry, use the preview build.
+
 ```sh
 pnpm build:preview
 pnpm install:cli
 oxitone daw examples/offline/src/preview.ts
 ```
 
-The window opens stopped. Press `Space` or click Play to listen; saving after editing notes, clips, or mixer controls writes changes directly back to your TypeScript files.
+The window opens stopped. Press `Space` or click Play to listen. Save after editing notes, clips, or mixer controls to write the changes back to your TypeScript files.
 
 ## Related Docs
 

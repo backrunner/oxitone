@@ -1,13 +1,14 @@
 # Instrument and effect windows
 
-Double-click an instrument's Mixer strip, or click its **FX** count to open **Chain**.
+Click the device icon on a track to open its instrument. You can also double-click the
+instrument's Mixer strip or click its **FX** count to open **Chain**.
 Click an instrument or effect title in the chain to open it. Each slot gets an independent
 window; reopening a slot focuses its existing window.
 
 **Panel** shows a native instrument/effect face. Wavetable has Oscillators, Tone,
-Modulation and Routing pages with oscillators, filter, voice/output and ADSR diagrams. Every effect
-keeps **Mix**, dry/wet percentages and bypass visible above the scrolling panel,
-including custom layouts. Set the ratio in code:
+Modulation, Curves and Routing pages with oscillators, filter, voice/output and ADSR diagrams. The host keeps power and **Mix** visible above effects.
+Analyzers pass the audio through and show their tap state in place of the wet mix.
+You can set the mix in code.
 
 ```ts
 import { createAutomationNamespace } from "oxitone";
@@ -54,14 +55,69 @@ the exact plugin class/hash and instance generation; invalid candidates preserve
 previous source. VST3 values in source are normalized, while C ABI controls use the
 descriptor's units. Native editor capture retains the values returned by the plugin.
 
-The waveform display supports a single cycle or 12 stacked table slices, with the
-selected position highlighted. Drag the waveform to scan its position. Oscillator
-A/B and EQ bands use matching colors across curves, nodes and controls. Response
-graphs show source configuration, not measured spectra, live envelopes or gain
-reduction. Native light/dark colors and wrapping controls adapt to window size.
+Use the arrows beside a graph title to switch views in a narrow window.
+Group buttons stay above the editor on devices with multiple banks of controls.
+For instance, choose **Osc C** to see the third oscillator, or click a band in either
+EQ to reveal its knobs. Opening a list or switching views leaves your project unchanged.
 
 Standalone `oxitone preview` remains read-only. Plugin panels share the main
 window's internal window manager; only the host title bar has native traffic lights.
+
+## Built-in visual controls
+
+Instrument icons and colors carry through the track list, mixer, plugin library and editor.
+Turn a dial with a vertical drag. Hold Shift for fine changes, double-click for the default
+or press Escape to cancel the gesture. In the DAW, an edit updates the same TypeScript
+draft as the other project controls.
+
+![The three oscillators of Glass Harbor in Wavetable](../assets/screenshots/wavetable.png)
+
+[View the full-size Wavetable panel](../assets/screenshots/wavetable.png)
+
+- **Wavetable** shows a single cycle or twelve stacked slices. Drag the wave to scan
+  the table. Open Bank to browse sounds in place. When a bank or custom frames are
+  selected, click one of the eight thumbnails to jump to that position.
+  **Harmonics** shows the first 32 partials of the displayed cycle.
+- **EQ** and **Dynamic EQ** match each band to its controls by color. Drag a node for
+  frequency and gain, or hold Option to change Q. During playback, the **Channel out**,
+  **Bus out** or **Master out** overlay shows the spectrum after the entire chain.
+  Read it against the right dBFS scale. The left scale belongs to the response curve.
+  **Filter** and **Nonlinear Filter** have the same output overlay.
+- **Compressor** shades the soft knee and deviation from unity. Drag T for threshold
+  and makeup, or hold Option to adjust the knee. With LFO depth at zero, **Gain reduction**
+  previews how the gain smoother responds to a 0 dB detector step. Drag A or R along
+  its own time ruler. Use a live analyzer to measure your music.
+- **Noise** puts the filter point F on the response curve. Drag horizontally for cutoff
+  and vertically for resonance. Switching off the main filter leaves low cut active.
+- **Delay** shows up to eight stereo echoes before feedback filtering. Drag for stereo
+  offset and feedback. In **Reverb**, drag the room handle for decay and damping.
+  The adjacent graph shows the predicted time to decay by 60 dB across frequencies.
+- **Tape** has a reel for Wow and one for Flutter. Drag them to change the amount.
+  The outer indicators show those amounts. The hubs turn with playback at the
+  selected 15 or 30 ips and hold their position while paused or bypassed.
+  They stay still with Reduce Motion enabled. The traces show nominal modulation.
+- **Sampler**, **Slicer** and **Convolver** show the selected file’s prepared waveform
+  and duration. Slicer marks evenly spaced grid cuts. Click the strip to choose a file
+  or drop audio onto it. In **Drumkit** and **Multisampler**, select a pad or key region
+  to find its sample, including when the bank spans several pages.
+
+### Reading a signal at an insert
+
+Put an analyzer in the slot you want to inspect. Each receives stereo audio there.
+Freeze holds the current display. Bypass stops new measurements.
+
+- **Spectrum** labels the dominant peak on the primary trace. Hover for pitch,
+  frequency and level. The crosshair reading compensates for display tilt.
+- **Oscilloscope** shows sample amplitudes against time or beats. In Trigger mode,
+  drag the trigger level. Split L/R triggers on the left channel. Overlay L/R and
+  Mid/Side trigger on the mid signal. Hover to read both sample values.
+- **Vectorscope** offers a polar mid/side display or a left/right Lissajous plot.
+- **Spectrogram** shows 3.2, 6.4 or 12.8 seconds of captured audio. Stereo averages
+  channel power so opposite phases remain visible. Hover for a cell’s time,
+  pitch and level before the display tilt.
+- **Loudness** shows integrated, momentary and short-term loudness alongside
+  true peak and crest factor. Drag the reference line to set your LUFS target.
+  Reset clears measurements for this instance and leaves the project untouched.
 
 ## Register a custom native layout
 
@@ -162,6 +218,16 @@ those extensions. Run `node scripts/smoke/smoke-preview-panels.mjs` after buildi
 viewer, workspace and drum dylibs to exercise real multiwindow syntax/runtime/native
 failures, invalid-layout fallback and recovery.
 
-Run `node scripts/smoke/smoke-builtin-panels.mjs --edit-graph` for native EQ, filter, compressor
-and ADSR pointer/transaction checks, or add `--light` to verify the light theme. Capture
-tests use a simulated sink and never open system audio output.
+Run these native checks against the debug viewer. They use a simulated audio
+sink, send pointer events and reopen saved projects to verify the edits.
+
+```sh
+node scripts/smoke/smoke-builtin-panels.mjs --edit-graph
+node scripts/smoke/smoke-builtin-panels.mjs --edit-graph --light --narrow --only=tape
+node scripts/smoke/smoke-builtin-panels.mjs --edit-synth
+node scripts/smoke/smoke-builtin-panels.mjs --light --narrow --only=eq,dynamic-eq,isolator,multiband-transient,additive,drumkit,noise,wavetable
+node scripts/smoke/smoke-builtin-panels.mjs --edit-synth --light --narrow
+```
+
+The first check exercises EQ, filter, compressor, ADSR, delay, tape and reverb.
+The other two check switching between tape views and selecting wavetable slices.

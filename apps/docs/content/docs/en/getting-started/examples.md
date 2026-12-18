@@ -4,7 +4,9 @@ description: "Four runnable workspace projects covering 50-track production, dyn
 order: 3
 ---
 
-The `examples/` directory provides four complete projects ranging from a minimal offline render to a 50-track mix and a browser player. They double as reference code and regression fixtures.
+To explore the native workspace, open [Oxitone.app](/docs/en/studio/preview) and choose **Glass Harbor** to save an editable `.oxi` copy. The 24-bar, eight-track song uses only built-in instruments and effects.
+
+The `examples/` directory provides four more projects ranging from a minimal offline render to a 50-track mix and a browser player. They double as reference code and regression fixtures.
 
 ## 1. After the Horizon (50-Track Production)
 

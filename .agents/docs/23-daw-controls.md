@@ -3,6 +3,15 @@
 本增量延续 Document 2.0、Engine 1.7 与统一 Plugin ABI 1.0 / OXP 1.0（见 [27](27-oxp-plugin-standard.md)），补齐日常编排的操作入口。
 它不代表 source/DAW 设计矩阵全部完成。未实现的运行时与资产能力仍见 [18](18-project-daw.md)。
 
+## 工作区与导航
+
+启动时上方为编排，下方并排显示钢琴和 Mixer。优先选择源码顺序的首个可用 Pattern。
+从轨头的设备图标直达对应音源。左上角可直接打开文件、Patterns、Automation 和插件库。
+编排总览基于已接受 revision 的放置数据缓存，至多 8 行、256 个时间格。单击定位，
+拖动则平移视口并保留播放位置。滚轮变焦锚定指针，加减按钮锚定中心。横向空间不足时
+工具栏可滚动。Mixer 按实际可见高度计算电平推子与拖动范围，窄布局保持整条通道可操作。
+保存、另存为单文件副本、工程创建与原生导出对话框见 [29](29-oxi-desktop.md)。
+
 ## 工程事务
 
 `Project.configure(edit)` 支持 Channel/Bus level、pan/balance、mute、solo，Track enabled/mute/solo、
@@ -74,6 +83,9 @@ Delete/Backspace 删除、M 启停。拖动按当前 viewport/lane bounds 查找
 同 Track 移动不改变 builder 顺序；Pattern lastBeat 随起点平移，保持 exclusive end 与长度。
 拖动使用片段本身的名称和内容缩略图，不保留空框占位。跨轨移动只显示一个片段，Shift
 复制保留原片段；资源拖入也使用相同 renderer。缩放边缘实时更新内容的可见长度。
+片段宽度低于 40 pt 时以 5 pt 色条替代省略号，内容占用其余高度。宽度低于 108 pt 时
+悬停可读完整标题与音频同步模式，模式徽标仅在较宽时常驻。去掉边框后宽度小于 20 pt 时，
+左右裁切手柄只占顶部 11 pt，宽度各不超过内部的一半，主体仍可点选、移动或按住 Shift 复制。
 无效落点保留原片段，取消不写代码。松手后在旧 accepted snapshot 上保留最终位置，
 直到匹配的 accepted snapshot 接替；失败恢复旧状态，不在确认过程中跳回原位或重复显示。
 钢琴窗绘制和命中检测均使用 SourceSite outputs 的相同顺序，重复音符按输出索引区分；

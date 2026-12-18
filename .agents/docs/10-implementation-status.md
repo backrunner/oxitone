@@ -1,4 +1,10 @@
-# 计划与实现核对（更新至 2026-12-15）
+# 计划与实现核对（更新至 2026-12-18）
+
+2026-12-18 新增 [OXI1 单文件源码工程与独立 macOS DAW](29-oxi-desktop.md)，
+复用现有 TypeScript 目录和 Document Service。GPUI 首屏默认编排、钢琴及 Mixer，
+支持全曲导航、设备直达、窄布局和[内置插件交互视图](11-plugin-ui.md)。
+`apps/preview/demo` 提供可另存的 Glass Harbor 工程。
+[实测记录](../reports/2026-12-18-daw-oxi.md)包含原生交互、界面重绘、工程往返和声音一致性检查。
 
 2026-12-15 Wavetable 新增 PCM 周期提取、粒子与短时频谱重合成、双相位变形及谐波拉伸。
 嵌入式引擎支持 MIDI 1.0 下区演奏控制、双总线、音频速率 LFO 2、立体声映射、琶音器与

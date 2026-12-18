@@ -5,7 +5,11 @@ Engine snapshot 支持 1.7，插件统一迁移至 **C ABI 1.0**（`oxitone_plug
 
 ## 启动与所有权
 
-`oxitone daw <project-dir|oxitone.json|song.ts> [--no-watch] [--viewer path]` 打开真实工程，Node `ProjectDocument`
+[独立应用和单文件工程](29-oxi-desktop.md) 共用相同的会话。Document 2.0 新增可选
+`archivePath` 和 `saveCopy {path}`。Save a Copy 需要 ready revision，只生成新文件，
+不改变当前保存目标或已保存的修订号。撤销栈、未保存提示和关闭保护继续针对原工程。
+
+`oxitone daw <project-dir|oxitone.json|song.ts|song.oxi> [--no-watch] [--viewer path]` 打开真实工程，Node `ProjectDocument`
 拥有全部登记 TS 缓冲区、revision、accepted revision、跨文件 Undo/Redo、Save 和冲突。
 当入口为目录、`oxitone.json` 或其 `sourceRoots` 内未被 `exclude` 排除的 `.ts` 文件时，自动解析
 `oxitone.json`（`formatVersion: 1`、`entry`、可选 `sourceRoots`、可选 `exclude`、可选 `plugins`），固定

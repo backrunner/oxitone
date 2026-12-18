@@ -18,7 +18,7 @@ The native audio callback runs no JavaScript. In browsers, the Web Audio worklet
 | Learn unified Plugin ABI and `loadBuiltins: false` | [Plugin Architecture](/docs/en/plugins) |
 | Package, verify, and resolve standalone `.oxp` plugins | [OXP & Plugin ABI](/docs/en/plugins/oxp) |
 | Use native plugin panels or author `ui/panel.json` layouts | [Instrument & Effect Windows](/docs/en/plugins/plugin-ui) |
-| Launch the macOS GPUI preview and editable DAW | [Native Preview & GPUI DAW](/docs/en/studio/preview) |
+| Open Oxitone.app and share editable `.oxi` songs | [Native Preview & GPUI DAW](/docs/en/studio/preview) |
 | Run the Rust engine in browsers via WebAssembly | [Wasm & Web Audio](/docs/en/studio/web) |
 | Look up APIs, 40 stereo effects, and migration notes | [API Guide](/docs/en/reference/api) · [Effects](/docs/en/reference/effects) · [Migrations](/docs/en/reference/migrations) |
 
@@ -28,7 +28,7 @@ The native audio callback runs no JavaScript. In browsers, the Web Audio worklet
 
 **One plugin interface for built-ins and third parties.** All 52 first-party plugins (7 instruments, 40 stereo effects, 5 visualizers) and external Rust/C plugins share Plugin ABI. Every plugin can be distributed as a standalone `.oxp` single-file archive (`OXP1`) or directory bundle (`*.oxp/`), resolved per-project or globally through `oxitone.json`.
 
-**Source-backed DAW editing (`DAW <=> Code`).** Running `oxitone daw` on macOS opens a native GPUI app connected to your TypeScript entry through the Document Service. Edits in the playlist, piano roll, mixer, and plugin panels update the TypeScript draft, write cleanly back on Save, and share one Undo/Redo history.
+**Edit the same song in the DAW and in code.** On a Mac, open Oxitone.app and choose **Glass Harbor** to make an editable copy. The arrangement, piano roll, mixer and plugin panels update the TypeScript draft through the Document Service and share one undo history with the code editor. Save the song as one `.oxi` file or a TypeScript project folder.
 
 ## Platforms & Runtimes
 

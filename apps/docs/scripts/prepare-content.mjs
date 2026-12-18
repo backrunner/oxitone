@@ -36,7 +36,7 @@ function add(source, destination, title, description, options = {}) {
 const syncedEnglishDocs = [
   ['docs/oxp.md', 'docs/en/plugins/oxp.md', 'OXP & Plugin ABI', 'Standalone single-plugin packaging (OXP1 solid & directory bundle), cross-arch targets, oxitone.json resolution, and Plugin ABI SDKs.', 2],
   ['docs/plugin-ui.md', 'docs/en/plugins/plugin-ui.md', 'Instrument & Effect Windows', 'Native GPUI instrument/effect panels, interactive parameter graphs, declarative ui/panel.json manifests, and VST3 state capture.', 3],
-  ['docs/preview.md', 'docs/en/studio/preview.md', 'Native Preview & GPUI DAW', 'Code-driven macOS GPUI Preview, editable source-backed DAW mode, Document Service transactions, watch mode, and VS Code integration.', 2],
+  ['docs/preview.md', 'docs/en/studio/preview.md', 'Native Preview & GPUI DAW', 'Build Oxitone.app, share editable .oxi projects, use CLI preview and work with VS Code.', 2],
   ['docs/web.md', 'docs/en/studio/web.md', 'Wasm & Web Audio', 'Import-free Rust WebAssembly engine (oxitone.wasm & oxitone-lite.wasm), WasmEngine, and SharedArrayBuffer AudioWorklet playback.', 3],
   ['docs/api.md', 'docs/en/reference/api.md', 'Authoring & Native API Guide', 'TypeScript authoring classes, instruments, samples, mixer, automation, persistence, pure-Rust host crate, and native addon facade.', 2],
   ['docs/effects.md', 'docs/en/reference/effects.md', '40 Built-in Electronic Effects', 'Complete catalog of Oxitone stereo effects, parameters, crossover guidance, sidechain routing, and mix/bypass automation.', 3],
@@ -68,6 +68,13 @@ for (const entry of sources) {
   const route = routeFromDest(entry.destination) || '/';
   const map = isEnglishDestination(entry.destination) ? enRoutes : zhRoutes;
   map.set(entry.source, route);
+}
+
+// Keep the DAW screenshots local on both the site and the repository guides.
+const screenshotAssets = ['preview-light.png', 'preview-dark.png', 'wavetable.png'];
+for (const name of screenshotAssets) {
+  enRoutes.set('assets/screenshots/' + name, '/screenshots/' + name);
+  zhRoutes.set('assets/screenshots/' + name, '/screenshots/' + name);
 }
 
 // Allow repo-relative docs/*.md links inside synced English docs to resolve to site routes.
@@ -151,7 +158,6 @@ for (const name of brandAssets) {
   await cp(path.join(repoRoot, 'assets/brand', name), path.join(staticBrandDir, name));
 }
 
-const screenshotAssets = ['preview-light.png', 'preview-dark.png'];
 for (const name of screenshotAssets) {
   await cp(path.join(repoRoot, 'assets/screenshots', name), path.join(staticShotsDir, name));
 }

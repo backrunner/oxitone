@@ -1,5 +1,10 @@
 # Electronic effects and mastering
 
+The native delay, tape and reverb panels visualize source parameters. The delay chart shows normalized
+feedback repeats before filtering. Reverb displays the same low/high decay targets as the tank via
+`damping_target`, ahead of the wet filters. Tape displays nominal modulation. See
+[the plugin UI contract](11-plugin-ui.md) for the distinction between these diagrams and measured taps.
+
 The processing palette is complete; the electronic demo now uses selected processors
 for separate timbre, bus, spatial-return and mastering roles (see 13-electronic-production.md).
 All effects use the existing versioned EffectRef, physical parameter values,

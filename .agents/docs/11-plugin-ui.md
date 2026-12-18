@@ -1,5 +1,54 @@
 # Plugin UI：通用详情、声明式界面与原生扩展
 
+## 内置设备的界面语言
+
+- 已识别的内置 1.0 设备在轨头、Mixer、插件库和编辑器复用图标与家族色。通用面板使用带刻度、
+  默认值和数字读数的旋钮，按可用宽度排布控件。声部分组、频段和响应曲线使用对应颜色。
+  页头固定效果器电源、Mix、Inspect 与源码入口。旋钮下方数字直接对齐，旋钮不再各占一张卡片。
+  图形和分组共用平面。单个枚举在最长选项和分组名都放得下时进入标题行。选单悬浮，
+  展开时不移动其他控件。保留用户覆盖布局以及内置设备的精确版本判断。
+  宽度不足 600 pt 的单页效果器复用窗口标题，缩短混合量滑条。旁路和源码入口须在同一行，
+  多页乐器的显示模式、Inspect 和源码入口保持成组。原生面板冒烟按实测控件边界检查行对齐。
+  作者布局与外部插件仍按其声明和 descriptor 展示，不根据相似名称绑定内置手势。
+- Wavetable 的三振荡器视图按源表抽样绘制 12 层切片，2D/3D 可切换。Bank 选择器复用
+  波形区域，每页至多九项。Additive 显示分音，Drumkit 区分打击垫。EQ 使用对数频率刻度、
+  频段色和可拖动节点。Stereo 的相位图使用等比坐标。
+- Wavetable 振荡器页可用内容宽度达 940 pt 后并排显示三列。单列与多列均按面板实际高度
+  在 110…224 pt 间调整绘图区，为音量与 Unison 控件预留位置。440 × 540 pt 时三组各自
+  显示上述读数，展开高级参数后可纵向滚动。
+  波表选择器复用同一高度，切换时不移动下方控件。选择按钮空间有限时优先保留名称。
+  Harmonics 按当前波形单周期的 256 点样本计算前 32 个分音，范围 −60 至 0 dB。
+  振荡器来源和参数由工程决定。
+  `node scripts/smoke/smoke-builtin-panels.mjs --edit-synth --laptop` 在 1060 × 720 验证
+  三个振荡器和读数的真实位置、九个选项与下方控制的边界、选择操作、拖动和保存重开。
+- Sampler、Slicer 和 Convolver 的资源槽显示已绑定采样的文件名、时长和全长波形。
+  控制线程仅使用已准备好的 PCM，与编排区共用最多 1,024 组左右声道均值峰值，
+  按实际准备段身份复用，不从界面读文件、解码或持有 PCM。等分切片按网格标记，
+  其他模式不推测切片位置。保留点击选择与拖放目标，未绑定或外部插件显示普通资源槽。
+- Drumkit 与 Multisampler 的资源条按页呈现采样。点击已有映射可定位对应资源槽，
+  即使多个键区或打击垫共用同一文件，替换时仍只写入所选资源键。
+- Tape 以卷芯、导轮、磁头和磁带路径显示工作面。拖动两侧卷盘可调 Wow 和 Flutter，固定外圈
+  和指针反映参数。卷芯独立按已播放帧差和源码 15 / 30 ips 计算名义转角，两侧图示的有效半径
+  均取 4.25 英寸。暂停、旁路、切换页面或系统减弱动态效果时保留角度，定位和超过 250 ms 的
+  间隔不补转。重用 UI 观察通知，不增设定时器，不采集 DSP 延迟量。
+- Exciter 旋钮使用短标题 Color，描述符和参数列表保留 Harmonic Color。
+- Delay 最多显示八次滤波前的回声，区分 L/R 与 Ping-Pong，在含零点的对数纵轴编辑反馈。
+  Reverb 以房间示意和时间 × 频率等衰减图显示宽度、预延迟和各频率名义 RT60。
+  阻尼取自引擎的八条反馈延迟线，标出 4 kHz 参考点。曲线不代表量测到的房间脉冲响应。
+- EQ、Dynamic EQ、Filter 与 Nonlinear Filter 可叠加所属通道或总线的实际输出频谱。
+  响应与节点读左轴，输出读右轴（−96…0 dBFS）。仅在需要且播放时，复用已有分析数据，
+  由 UI 侧进行 4096 点 Hann FFT，逐频点取双声道较大值，映射为 448 点，
+  以每秒 48 dB 下降。开关为显示偏好。此信号经过整条处理链，不代表所选插槽的输入或输出。
+  暂停、隐藏或关闭面板时不绘制上一次曲线。
+- `scripts/smoke/smoke-builtin-panels.mjs` 在真实窗口覆盖深浅主题、窄面板和编辑回写。
+  `--edit-graph` 同时校验图形手势的源码变更、同步及重新打开。
+- `pnpm gallery:daw` 采集 7 种乐器、40 种效果器和 5 种分析器的双主题原生窗口。
+  分析器在模拟输出播放中核验可见实例的实际信号，要求零欠载、零故障且无活动诊断。
+  声谱图需满 160 列，响度计需填满 5 秒窗口且每个时间点都已有短时和瞬时读数。
+  声谱图带有电平色标，底噪和倾斜只影响显示。
+  图册只提供浏览和本地工程链接，不运行歌曲。两种尺寸都在原生应用打开实际的 `.oxi`，
+  逐字节核对同一设备的两份输入，采集不得改写工程。手势往返使用单独的双实例测试工程。
+
 发布目标已采用 [UI protocol 2、typed instance 与完整插件管理器](../designs/source-daw/05-plugins.md)。
 实例参数/host 参数与配置写回须经 Document Service，
 重排不得转移绑定，外部插件与内置插件采用同一事务体系。本文原 P0/P1 名称不等于新设计阶段完成。
@@ -109,7 +158,9 @@ project.registerPluginUi({
   枚举项默认显示当前值，点击展开可选项，Escape 先收起选项；内置波形/LFO 选择含周期缩略图。
   放大的振荡器图支持横向拖动 Position，下方同名滑条显示位置；使用同一实例配置事务、
   Shift 精调、双击默认值与 Escape 取消。图形仍只反映 source/default/拖动投影，不表示实际输出。
-  波表 Bank 非 Pair 时隐藏 Wave / Morph to；Warp Off 隐藏 amount，单声部隐藏 detune/width/phase spread，
+  波表使用非 Pair 音色库或自定义帧时，同一行的 Wave / Morph to 替换为 8 个等距 Position
+  缩略图。与主图共享切片计算，按距离高亮相邻位置，点击只提交一次 Position 变更。只读时保留图形。
+  Warp Off 隐藏 amount，单声部隐藏 detune/width/phase spread，
   Poly 隐藏 glide。调音/相位、包络曲率按需展开，隐藏项保留源码值并始终可从 Inspect 访问。
   Routing 仅显示启用槽位及首个空槽，选定 source 后展开目标与深度，保留原有槽位身份。
 
@@ -180,6 +231,27 @@ Parameters 列表按钮）创建通用自动化片段；二值/枚举参数默�
 reduction 或 effective 遥测。数据只在参数/接受的工程变化时重新构建，绘制使用缓存的
 有界点列。开窗不创建第二个 DSP 实例，不调用 process 或读取音频状态指针。
 
+在 1440 × 920 和 1060 × 720 主窗口的默认尺寸、以及 440 × 540 pt 的面板下，全部 52 款内置设备的首个页面
+的原生滚动范围应为零。图册和 `pnpm smoke:daw-laptop` 使用实际布局后的 GPUI ScrollHandle
+读数，并按当帧字体、字重和控件边界检查旋钮与开关的标题和值能否在单行内显示。
+只检查内置布局与默认页面的测试工程。
+用户缩小窗口、展开高级控件、切换其他页面或绑定第三方布局时仍允许滚动。
+设备窗口与桌面边缘至少相隔 12 pt，外部插件保留自身的尺寸约束。内置设备按可用高度
+压缩图表和行距，保留旋钮、数值与节点的字号和命中范围。分频区域的名称避开拖动节点，
+区域小到无法容纳文字时省略名称。宽度达到 1024 pt 且高度足够时，EQ 和动态 EQ
+并排展示四个频段，动态 EQ 和 Multiband Transient 的 Timing & output 独占底行。
+采样器的播放、包络和输出三组参数并排显示。
+
+宽度不足 720 pt 时，内置设备按可用空间用分组按钮切换控件。440 × 540 pt 下有
+44 款首页需要切换，共 118 组，其余八款直接展示全部控件。
+空间不足以并排摆放三组振荡器，或不足以展示多行参数卡片时，较宽的面板也可固定分组。
+1060 × 720 的默认窗口下，Noise、Additive、Drumkit、Dynamic EQ、Multiband Transient
+和 Isolator 的每一组均须在切换后完整显示。手动切换回到内容顶部。
+点击 EQ、Dynamic EQ 的频段节点或 Noise 的滤波节点
+直接显示对应参数，图形位置在拖动时保持稳定。仅切换分组不提交文档操作。
+自定义布局与其他页面不受影响。图册工程中每个首页和分组须在默认图形下
+显示全部旋钮与读数，滚动范围为零。Dynamic EQ 每个频段显示五个旋钮。
+
 DAW 的 bundled/third-party knob、fader、toggle、choice 共用文档编辑入口；上下拖动旋钮、
 左右拖动 fader，Shift 精调，双击恢复 descriptor 默认值；choice 直接选择枚举项。
 默认只改当前实例，独立配置窗口保留精确值输入和共享定义范围。窗口级指针 capture
@@ -190,7 +262,9 @@ DAW 的 bundled/third-party knob、fader、toggle、choice 共用文档编辑入
 ### 图形直接操作与视觉层次
 
 响应图使用更大的坐标区、轻填充、主曲线高亮与有色节点；EQ 四个频段的曲线、节点、
-分组和旋钮保持同色，宽窗四组并排，窄窗折行。双振荡器分别采用 A/B 色，波表视图
+分组和旋钮保持同色，四组随宽度并排、折行或改用固定分组按钮。宽度不足 720 pt 时，多张 source
+图按设备实例分页，用标题旁的左右按钮切换；Tape 先显示双卷盘。切换不产生文档操作，
+参数分组仍在图下方。振荡器分别采用 A/B/C 色，波表视图
 提供 12 层 source 切片和当前 position 的高亮填充；Sub 波形幅度跟随声明的 level，
 相位、声部数与 octave 以参数读数显示，不推测当前发声状态。
 
@@ -198,7 +272,11 @@ DAW 的 bundled/third-party knob、fader、toggle、choice 共用文档编辑入
   横向编辑 cutoff、纵向编辑 resonance（Filter `Notch`/`Allpass` 以纵向节点控 Q）。图轴频率映射与响应绘制使用相同的 sampleRate 上限。
 - 图中空白处可选取距离最近的节点并拖动；无移动不改值，选中节点在图下显示精确 source 数值。
   EQ 中间频段按 Option/Alt 纵向拖动只改 Q，保留频率与增益。压缩器节点横向改 threshold、
-  纵向改 makeup，Option/Alt 只改 knee；Compactor 改 threshold/output，Gate 改 threshold，
+  纵向改 makeup，Option/Alt 只改 knee。传输图显示软拐点、单位斜率参考线与增益差。
+  LFO 深度为零时，第二张图用 0 dB 检测器阶跃显示增益平滑器的理论响应。
+  两段独立的对数时间轴允许分别拖动 Attack、Release，按一个时间常数定位节点。
+  该图不含侧链、检测器或补偿增益，不作实时增益衰减表。
+  Compactor 改 threshold/output，Gate 改 threshold，
   Limiter 改 ceiling，Maximizer 横纵改 threshold/ceiling 且 Option/Alt 只改 character。多段处理器分频图提供两个频率节点和三个 band trim 节点。
 - 声明式 ADSR 图提供 A/D/S/R 节点和数值条：A/R 横向编辑时间，D 同时编辑 decay 与 sustain，
   S 纵向编辑 sustain；拖动期间时间轴与示意 hold 固定，节点跟随指针。结束手势后自适应缩放，
@@ -208,7 +286,9 @@ DAW 的 bundled/third-party knob、fader、toggle、choice 共用文档编辑入
   双击同时恢复节点所绑定的默认值，Escape/外部 revision 取消整个手势，无移动点击不提交。
   图形绑定保留 descriptor 的范围和 enum 取整；只读 Preview 不可编辑。
 
-Noise 的 Sweep & Drift 页复用 filter.cutoff 作为 Start。宽度低于 720 时优先显示
+Noise 在色噪声和低切叠加后的频响曲线上直接提供 F 节点，横向调节 filter.cutoff，
+纵向调节 filter.resonance。主滤波器关闭时移除节点。Sweep & Drift 页复用
+filter.cutoff 作为 Start。宽度低于 720 时优先显示
 旋钮，图表下移。曲线展示静态参数定义的基础扫频，不含 LFO、随机漂移或实时音频。
 主滤波器关闭时仅展示增益轨迹，低切仍可用。
 
@@ -216,18 +296,32 @@ Noise 的 Sweep & Drift 页复用 filter.cutoff 作为 Start。宽度低于 720 
 
 5 个内置 passthrough 可视化插件（`oxitone.spectrum`、`oxitone.oscilloscope`、`oxitone.vectorscope`、`oxitone.spectrogram`、`oxitone.loudness`，`1.0.0`）拥有 `920×660` 专用 GPUI 实时分析面板（当未声明自定义面板布局时），直接渲染对应 Channel/Bus insert 位置的 `AudioTap` 立体声采样而不改变音频信号：
 
-- `oxitone.spectrum`：Hann 窗对数频率 FFT 频谱、Peak Hold、L/R 与 M/S 模式、指针频率/音高/dB 十字线。
-- `oxitone.oscilloscope`：带迟滞上升沿触发/自由运行/节拍同步的实时波形示波器、超长窗峰谷包络抽取、Peak/RMS/DC 读数。
+- `oxitone.spectrum` 显示 512 点对数频谱、主曲线保持峰值、L/R 与 M/S 模式。标出主声道峰值的
+  频率、音名和原始 dBFS。十字线反算倾斜增益。每个对数频带保留带内 FFT 峰值，仅空带插值。
+  冻结时图例对应已采集模式，切换声道或分析长度后重新累计峰值。
+- `oxitone.oscilloscope` 显示实际可用采样时长和振幅，短窗口逐点绘制，长窗口按宽度取峰谷。
+  悬停读取时间及对应 L/R 或 M/S。触发模式下可拖迟滞上升沿电平，分轨看左声道，其他模式看 Mid。
+  自由运行及节拍模式收起触发电平，毫秒和节拍只显示当前有效的时间参数。
 - `oxitone.vectorscope`：Polar M/S 测角仪与 Lissajous L/R 立体声相位轨迹、Phase Correlation / Stereo Width / L/R Balance 实时仪。
-- `oxitone.spectrogram`：滚动二维时间 × 对数频率瀑布热图（Magma / Cyan / Mono 调色与倾斜/底噪调节）。
+- `oxitone.spectrogram` 将 160 列 × 128 个对数频带作为一张 GPUI 纹理提交。
+  按已采集帧数每 80 / 40 / 20 ms 形成一列。Stereo 平均左右 FFT 的线性功率，
+  Mid 和 Side 分别分析半和与半差。色标反映带倾斜的显示电平，指针读数为该格的原始 dBFS。
+  分析长度、速率、声道或采样率改变后重新积累，空白区无读数。
 - `oxitone.loudness`：与导出共用双精度 ITU-R BS.1770-5 K 加权和双门限（见 [导出计量](06-format-and-export.md)），显示 Momentary / Short-term / Integrated LUFS、4× True Peak (dBTP)、Crest 与时序曲线，含 UI 局部 `Reset` 按钮（不触发文档/工程写入）。
 
-宿主栏对 visualizer 显示 `Audio passthrough · 0 latency`，并隐藏 Chain / Configuration 的 `Insert mix` 控件（保留 `Bypass` 用于切换音频与采样旁通及冻结显示）。修改 visualizer 显示参数或 bypass 通过源码指纹归一化走 UI-only refresh 与实时 `sync_visualizer_taps`，不重建音频图或打断播放。
+Polar 模式按半径裁切越界轨迹，保留相位方向。Lissajous 使用独立的 L/R 坐标。
+响度图按 100 ms 步长显示到最近一次读数的时间差，缺失值处断线。
+可拖目标 LUFS 线，或双击复位。超出可见量程时只在边缘标出数值和方向。
+
+宿主栏对 visualizer 显示采样点及 Live / Paused / Frozen 或旁路状态，并隐藏 Chain / Configuration 的 `Insert mix` 控件（保留 `Bypass` 用于切换音频与采样旁通及冻结显示）。修改 visualizer 显示参数或 bypass 通过源码指纹归一化走 UI-only refresh 与实时 `sync_visualizer_taps`，不重建音频图或打断播放。
 
 复用 UI 1.0 的已有绑定，不新增音频回调工作、连续 DSP setter、音频实例或实时遥测协议。
 `smoke-builtin-panels.mjs --edit-graph` 通过模拟输出和原生指针事件验证 EQ、Filter、ADSR、
-Compressor 的二维投影、单 revision、实例隔离、整体撤销/重做、取消、默认值恢复与保存后重开，
-包括从图面选择节点和 Option/Alt 修改 Q/knee 时其他轴不变。
+Compressor、Delay、Reverb、Oscilloscope 和 Loudness 的投影、单 revision、实例隔离、整体撤销/重做、取消、
+默认值恢复与保存后重开，包括从图面选择节点和 Option/Alt 修改 Q/knee 时其他轴不变。
+`--edit-graph --light --narrow --only=tape` 验证三张图的来回切换不改 revision，并在返回后
+拖动 Wow 和 Flutter、Shift 微调、保存重开。`--edit-synth` 检查选择波表后与 Pair 旋钮对齐，
+点击缩略图仅改变当前实例一次，Undo 恢复连续位置。
 
 Delay 按引擎时间优先级只显示当前生效的时间旋钮：显式 `timeSeconds` 使用秒数，
 否则使用 `timeBeats`。时间单位由源配置决定；Inspect 保留全部参数。图形不把

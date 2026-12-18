@@ -43,7 +43,10 @@ oxitone export-midi src/song.ts song.mid
 oxitone daw .
 ```
 
-Edit `src/song.ts` to change the melody. Only run source entries you trust.
+To work with a single editable file, run `oxitone init my-song.oxi`, then
+`oxitone daw my-song.oxi`. Both formats run TypeScript. Open only projects you trust.
+
+Edit `src/song.ts` in a directory project to change the melody.
 For editor types and project-local scripts, run `pnpm install` or `npm install` in the new project.
 If pnpm 12 reports `ERR_PNPM_IGNORED_BUILDS` for esbuild in a standalone project
 created by 0.1.1, run `pnpm approve-builds '!esbuild'` and repeat `pnpm install`.
@@ -178,12 +181,48 @@ and effect panels, source automation, a pattern browser and live audio scopes.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/preview-dark.png">
-    <img src="assets/screenshots/preview-light.png" alt="Oxitone native preview showing titlebar transport, the Midnight Circuit arrangement, chord piano roll and mixer" width="1440">
+    <img src="assets/screenshots/preview-light.png" alt="Glass Harbor playing in Oxitone, with eight arrangement tracks above the piano roll and mixer" width="1440">
 </picture>
 
-_Midnight Circuit in the native preview. [Screenshot details](assets/screenshots/README.md)._
+_Glass Harbor in the native DAW. [Screenshot details](assets/screenshots/README.md)._
 
-After the workspace build above:
+### Build the standalone Mac app
+
+```sh
+pnpm build:daw
+open target/release/Oxitone.app
+```
+
+Choose **Glass Harbor** for an editable demo. Click a track's instrument icon to open its
+panel, or click the FX count in the mixer to explore its effects. Use ⌘N for a single
+`.oxi` file, ⇧⌘N for a TypeScript folder, and ⌘O to open either. The app includes its
+own runtime. The local build is ad-hoc signed for the build architecture and has no
+Developer ID signature or notarization.
+Use `pnpm build:daw --zip` to also create a verified `Oxitone-macos-<arch>.zip` next to the app.
+
+After building, run `pnpm demo:daw` on a Mac with screen capture permission. It saves
+`target/daw-review/release/Glass Harbor Demo.zip` with the song, a second `.oxi` with five
+meters on Master, a WAV, the MIDI tracks and 13 native screenshots. Both projects must
+produce identical WAV and MIDI files. The capture session uses a simulated audio sink.
+Run `pnpm gallery:daw` for a searchable [offline gallery](assets/screenshots/README.md#device-gallery)
+of all 52 built-in devices. Each entry pairs full-width dark and compact light views
+with the editable `.oxi` used in both captures.
+
+### Share an editable project
+
+```sh
+oxitone pack ./my-song -o sketch.oxi
+oxitone unpack sketch.oxi -o ./restored-song
+oxitone render sketch.oxi sketch.wav
+oxitone export-midi sketch.oxi sketch.mid
+```
+
+An `.oxi` holds compressed TypeScript sources and project assets. Pack and unpack
+require a new destination and do not execute the song. Review the project folder before
+sharing. Installed dependencies, global plugins and external samples travel separately.
+See [single-file projects](docs/preview.md#single-file-projects) for limits and saving.
+
+### Run a viewer from the CLI
 
 ```sh
 pnpm build:preview
@@ -194,8 +233,8 @@ pnpm preview examples/offline/src/preview.ts
 pnpm preview examples/drum-machine/src/preview/song.ts
 ```
 
-`preview` opens a read-only view with play, pause, seek and loop controls. Watch is
-on by default: imported source changes rebuild the project and swap the native
+`preview` opens a read-only view with play, pause, seek and loop controls. For directory and file entries, watch is
+on by default. Imported source changes rebuild the project and swap the native
 graph during playback. Code or compile errors retain the last valid project and
 appear as diagnostics. The app starts stopped; press Space or Play to listen.
 
@@ -215,8 +254,8 @@ Save writes the source files, and Undo/Redo share the same project history. The
 same session, including unsaved edits and conflict review.
 
 Export a Project or a sync/async factory from your entry file. `--no-watch` loads
-once; `--watch-path path` adds file dependencies read at runtime. The local build
-creates an unsigned macOS app bundle. See [the preview guide](docs/preview.md) for
+once. `--watch-path path` adds file dependencies read at runtime. `pnpm build:preview`
+creates the separate unsigned CLI viewer. See [the preview guide](docs/preview.md) for
 entry examples, editing scopes, transport controls, plugin registration and current limits.
 
 ## Browser preview

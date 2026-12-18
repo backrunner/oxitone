@@ -4,7 +4,9 @@ description: "仓库内置的四个完整示例：After the Horizon（50 轨编�
 order: 3
 ---
 
-仓库的 `examples/` 目录包含四个可直接运行的工程，覆盖从单轨离线渲染到 50 轨完整混音及浏览器播放等常见场景，同时也是回归与性能验证用例。
+想先试用原生工作区，可以打开 [Oxitone.app](/docs/studio/preview)，选择 **Glass Harbor** 保存一个可编辑的 `.oxi` 副本。这个 24 小节的八轨示例只使用内置音源和效果器。
+
+仓库的 `examples/` 目录另有四个可直接运行的工程，覆盖从单轨离线渲染到 50 轨完整混音及浏览器播放等常见场景，同时也是回归与性能验证用例。
 
 ## 1. After the Horizon（50 轨 Melodic Dubstep）
 

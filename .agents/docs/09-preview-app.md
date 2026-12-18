@@ -1,5 +1,9 @@
 # Oxitone Preview App（GPUI Viewer）
 
+独立 `Oxitone.app` 与 CLI 配对 viewer 共用工作区。启动页、工程选择、文件关联、受信执行、
+退出清理和 `.oxi` 保存语义见 [29](29-oxi-desktop.md)。下文只读行为对应 `oxitone preview`，
+编辑模式通过 `oxitone daw` 或独立 DAW 打开。
+
 Engine 1.7 MIDI 路由显示为 Channel 间连接，标注源 Instrument 或当前 Insert 位置和目标
 Instrument；可双向导航，不显示音频比例/dB。连接来自已接受快照，仍由源码 routeMidi 编辑。
 
@@ -21,11 +25,12 @@ macOS 两个架构的 npm 平台包通过 `publishConfig.executableFiles` 保留
 `Oxitone Preview.app/Contents/MacOS/oxitone-preview` 执行权限。打包后解压实际 tarball，
 校验签名并运行 `--help`，不修复文件模式，不依赖工作区 viewer 回退。
 
-README 原生截图可通过 `OXITONE_PREVIEW_CAPTURE_LAYOUT=readme` 选择第二个 Pattern、
-关闭 Patterns 浮窗并打开 Piano/Mixer dock；`status` 仅打开底栏会话卡片。该 opt-in capture 只改变视图偏好，使用
-模拟 sink、保持停止状态，不提交文档事务或修改源码/音频数据。
+原生截图使用 `OXITONE_PREVIEW_CAPTURE` 强制模拟 sink。布局 `readme` 和 `code` 选中第二个
+Pattern，后者展开源码。布局 `status` 打开状态卡片。布局 `performance` 从 beat 32 启动模拟
+播放并校验实际 audible frame 前进，可用 `OXITONE_PREVIEW_CAPTURE_DEVICE` 打开首个指定的
+内置设备。截图不写入歌曲或合成假电平。
 
-Preview app 是 Oxitone 工程的可视化呈现器：**代码是音乐的唯一事实来源，viewer 只读**。用户可以 play/pause/stop/seek/loop，可以调整 viewer 自身的显示偏好（缩放、主题、scope 开关），但任何操作都不会反向修改代码或 authoring 数据。viewer 内不提供任何编辑能力（无拖拽音符、无画 automation、无推子写回）。
+`oxitone preview` 是 Oxitone 工程的只读查看模式：**代码是音乐的唯一事实来源，viewer 只读**。用户可以 play/pause/stop/seek/loop，可以调整 viewer 自身的显示偏好（缩放、主题、scope 开关），但任何操作都不会反向修改代码或 authoring 数据。viewer 内不提供任何编辑能力（无拖拽音符、无画 automation、无推子写回）。
 
 与代码的同步是单向数据流：
 
@@ -102,13 +107,16 @@ Engine 1.4 的乐器辅助输出也进入 Mixer 的 Routing/Signal Flow 和目�
 普通 `preview` 是只读音乐投影；`daw` 接入 Document Service 后提供 [18](18-project-daw.md)
 的语义编辑、撤销和保存。两种入口共用窗口、导航和 transport。
 
-- **Playlist/arrangement**：固定 Track 侧栏与小节标尺，PatternClip 的彩色标题与真实 note 缩略图；标尺与 lane 网格按已编译拍号图逐小节生成（`timeline_grid`），小节号按 1/2/4/8… 步长避免重叠，相邻小节组交替浅色分带，最后一个 Track 下方空白区延续淡化网格并叠加斜线纹理（无 Track 时提示在代码中 `project.addTrack()`），歌曲结束之后的标尺与 lane 使用与钢琴窗相同的范围外处理（加暗、斜线纹理与 2 px 结束线）；Marker 以旗标绘制在标尺中并可点击定位，循环区为标尺中的 accent 区段，cue 与播放头为标尺底部的小三角，播放头使用独立 playhead 色；缩略图遵循 Track tempo、clip 重复和截断。首次打开适配工程长度，markers 独立导航。未命名 Pattern 按全局首次出现顺序编号，同一 Pattern 的多个 clip 共用名称，派生标签按 snapshot 缓存。滚动性能：每帧只为视口附近（水平 160 px、垂直一行余量，以面板宽度与窗口高度为上界）的 Track 行、行头与 clip 创建元素，屏外行用等高占位保持滚动范围；所有 Track 的行边界仍按算术登记，拖放、框选与素材落点不受裁剪影响，裁剪发生在拖动/笔刷投影之后。clip 位置、工程终点、每个 Pattern 的预览（`pattern_preview`）与 automation 曲线采样按已接受的 `ViewProject` 缓存（`playlist_cache`）。Pattern 预览按音高行保存 Pattern 本地拍的有序区间，并预建逐级合并更大间隙（1/64 beat 起倍增）的细节层；同一 Pattern 的所有 clip 共享，移动或改变 clip 长度不重建。绘制（`pattern_thumbnail`）从当前 content mask 求出 clip 的可见部分，只遍历可见重复轮次，按缩放选择使闭合间隙小于 0.25 px 的层；单轮重复窄于 1.5 px 时每行画为连续条，加宽后重叠的条合并为一个矩形，因此成本取决于可见像素而非 Pattern 长度或循环次数。单轮重复不窄于 16 px 时，clip 内每个 Pattern 重复边界画一条 1 px、30% 色调的循环标记，位于音符下方。clip 起点滚出视口时标题沿 clip 滑动保持可见（参考 FL Studio 的 Keep labels on screen），始终开启，并在离开 clip 前停住；lane 网格、标尺和每个 clip 各在一个 GPUI paint layer 中绘制，避免逐图元的重叠排序。
+- **Playlist/arrangement**：固定 Track 侧栏与小节标尺，PatternClip 的彩色标题与真实 note 缩略图；标尺与 lane 网格按已编译拍号图逐小节生成（`timeline_grid`），小节号按 1/2/4/8… 步长避免重叠，相邻小节组交替浅色分带，最后一个 Track 下方空白区延续淡化网格，无 Track 时提示添加轨道，歌曲结束之后的标尺与 lane 使用与钢琴窗相同的范围外处理（加暗、斜线纹理与 2 px 结束线）；Marker 以旗标绘制在标尺中并可点击定位，循环区为标尺中的 accent 区段，cue 与播放头为标尺底部的小三角，播放头使用独立 playhead 色；缩略图遵循 Track tempo、clip 重复和截断。首次打开适配工程长度，markers 独立导航。未命名 Pattern 按全局首次出现顺序编号，同一 Pattern 的多个 clip 共用名称，派生标签按 snapshot 缓存。滚动性能：每帧只为视口附近（水平 160 px、垂直一行余量。高度上界从当前窗口扣除本帧不可收缩的停靠区、分析区、分隔条、标题与标尺，不沿用上帧的可视高度）的 Track 行、行头与 clip 创建元素，屏外行用等高占位保持滚动范围；所有 Track 的行边界仍按算术登记，拖放、框选与素材落点不受裁剪影响，拖动或使用笔刷时在完整投影后按行与拍点裁剪。静止时只复制可见行中处于水平范围内的 clip。clip 位置、工程终点、每个 Pattern 的预览（`pattern_preview`）与 automation 曲线采样按已接受的 `ViewProject` 缓存（`playlist_cache`）。Pattern 预览按音高行保存 Pattern 本地拍的有序区间，并预建逐级合并更大间隙（1/64 beat 起倍增）的细节层；同一 Pattern 的所有 clip 共享，移动或改变 clip 长度不重建。绘制（`pattern_thumbnail`）从当前 content mask 求出 clip 的可见部分，跳过竖向被遮挡的音高行，只遍历可见重复轮次。窄于 4 px 的音符用单一矩形，较长音符保留圆角。按缩放选择使闭合间隙小于 0.25 px 的层；单轮重复窄于 1.5 px 时每行画为连续条，加宽后重叠的条合并为一个矩形，因此成本取决于可见像素而非 Pattern 长度或循环次数。单轮重复不窄于 16 px 时，clip 内每个 Pattern 重复边界画一条 1 px、30% 色调的循环标记，位于音符下方。clip 起点滚出视口时标题沿 clip 滑动保持可见（参考 FL Studio 的 Keep labels on screen），始终开启，并在离开 clip 前停住；lane 网格、标尺和每个 clip 各在一个 GPUI paint layer 中绘制，避免逐图元的重叠排序。
 - Canonical snapshot 按 ID 升序，而生成 ID 的序号超过一位 base-36 后不再保持创建顺序；DAW 拿到文档
   arrangementOrder 后，Track 行、行间移动/粘贴、Track 颜色以及 Mixer 通道条顺序/编号统一按源码 builder 顺序
   （`display_order`），只读 preview 没有该顺序时仍按 snapshot 顺序。
 - 编排区按 Track 展示；Track 是乐曲时间线容器，可以叠放多个 PatternClip、SampleClip 和 Automation 片段。Channel 负责乐器与 Mixer 绑定，Pattern 声部选择各自的 Channel。资源浏览器以紧凑行提供可拖入 Playlist 的 Pattern、Sample 与 Automation；拖放、移动和删除通过 Node Document Service 的单一语义事务写回源码。Browser 只保留资源名称与长度，不常驻显示 placements 详情或操作教程。Automation 片段显示参数归属和原生求值的本地曲线缩略图。
 - **Piano roll**：完整 128 MIDI 音高范围，固定琴键、局部 Pattern bar.beat 标尺和 velocity lane；琴键按真实钢琴比例绘制（白键跨相邻黑键半行、短黑键、C 键标注八度），悬停行与发声键高亮；网格按小节分带并区分小节/拍/细分线，超出 Pattern 长度的网格、标尺与 velocity 区加暗并叠加斜线纹理、标出 2 px 结束线（仍可编辑并延长）；空 Pattern 在网格中央显示可编辑/只读对应的提示；音符与力度柄使用所在 Track 颜色，选中色向文本色提升；自动适配选中音符，播放头及 native note-on/off 高亮。音符与琴键可滚动、缩放；DAW 的音符手势通过 Document Service 回写。网格与 velocity lane 各在一个 GPUI paint layer 中绘制（均为矩形，保持绘制顺序），每个可见音符一个 layer（主体、标记与标签顺序不变，后绘音符仍在上方）；每帧的源音符只构造一次并移入绘制列表，16k 音符 Pattern 的滚动成本与 4k 音符相当。
-- **Mixer**：紧凑通道条、固定 Master、通道颜色、level/pan/mute/solo、分段 peak/RMS 表（两列不是 L/R）；推子槽以通道色填充当前电平，pan 旋钮显示自中心的数值弧，dB 读数位于凹陷显示框，选中通道以自身颜色轻度染色；通道条自上而下为编号与常驻 FX 数量、名称、按剩余高度适配的 rack（Source、insert 与 SENDS 分区，名称放不下时换为两行）、主输出路由 chip、pan、推子/电平表、dB 与 M/S。Sends 行显示目的地、比例条与 PRE/SC 标记，单击跟随连接，仍由源码编辑。
+- **Mixer**：紧凑通道条、固定 Master、通道颜色、level/pan/mute/solo、分段 peak/RMS 表（两列不是 L/R）；推子槽以通道色填充当前电平，pan 旋钮显示自中心的数值弧，dB 读数位于凹陷显示框，选中通道以自身颜色轻度染色；通道条自上而下为编号与常驻 FX 数量、名称、按剩余高度适配的 rack（Source、insert 与 SENDS 分区，名称放不下时换为两行）、主输出行、pan、推子/电平表、dB 与 M/S。Sends 行显示目的地、比例条与 PRE/SC 标记，单击跟随连接。
+  Master 和 Bus 的可点击输入数与各通道乐器行同高，推子上方对齐 PK、RMS 标记。
+  DAW 详情通过 Change output 和 Add send 展开完整候选列表。已连接的目标、自身与发送到
+  Master 的专用路径不重复列出。Esc 或切换通道收起列表，展开或收起不修改工程。
 - **Chain**：点击通道条 FX 数量或 Mixer 标题栏 Chain 打开底部横向设备面板，随所选 Channel、Bus 或 Master 切换。“+N more”直接定位首个未显示的效果器。音源与编号效果器按信号顺序连接，可按名称、槽号或旁通状态定位。插件菜单、旋钮、添加、替换与拖动重排通过 [23](23-daw-controls.md) 写回，preview 保持只读。
 - **Routing**：右侧面板独立开关，可与 Chain 同时打开。路由卡片显示直接输出、独立 Master 比例、aux/sidechain sends 和输入来源，含比例/dB、实际 pre/post tap 和自动化标识。Channel 只拥有直达 bus 的输出；其下游 send 标为 “Sends via …”，不冒充 Channel 自己的 send。侧链遵循引擎固定 post-insert/pre-fader detector tap，不进入目标音频求和。
 - 通道条显示输出目标与 send 数；选择连接跳转并显示目标通道，关联输入/输出标为 IN/OUT。Inspector 按宽度适配，Mixer 可展开到整个编辑区并恢复 Split。所有导航仅改变视图；路由模型随已接受快照缓存，换图更新，拒绝换图保持上次合法连接。
@@ -124,6 +132,8 @@ Engine 1.4 的乐器辅助输出也进入 Mixer 的 Routing/Signal Flow 和目�
 - UI 以约 30 fps 节流消费；满 ring 丢新 analysis 帧并计数，transport ack 不允许丢（沿用引擎规则）。
 - 播放头显示必须补偿 `getOutputLatency()`：画面位置 = engine 游标 − 输出延迟，使视觉与听觉对齐。
 - viewer 显示 `engineLoad`、underrun 计数和插件 fault 归因，与 `05` 的诊断指标一致。
+- `Underrun` 和 `PerformanceWarning` 在通知栏和状态栏使用音频警告色与明确标题，保留诊断与计数。
+  引擎故障、源码和项目错误仍按错误显示。播放截图记录实际帧、负载、欠载、故障和当前诊断。
 
 ## 交互与延迟
 
@@ -160,6 +170,10 @@ Engine 1.4 的乐器辅助输出也进入 Mixer 的 Routing/Signal Flow 和目�
   Piano roll、Mixer 共用 `ui_panel` 面板标题（中性图标、粗体标题、分隔线后的上下文与 Track 色块），
   对话框共用 Modal 外壳与标题字号，空编辑器使用统一空状态，“范围外”统一为加暗 + 斜线纹理。轨道、钢琴窗、Mixer、Scopes、诊断、按钮 hover/active
   和编辑控件 focus 共用语义配色；主题不进入 ProjectSnapshot，不触发编译或音频命令。
+- 编排标尺分行放置 Marker、小节数和播放指针。标记名优先保留首部，按照相邻可见标记的距离
+  截断。轨头、片段、钢琴音符和调音台用一致的轨道色，工具组取消多层底板。
+  钢琴键、标尺和音名仅在可见范围内完整绘制。力度区在真实 0、64、127 标尺旁显示音符力度。
+  插件库按设备族、名称、来源和 ID 搜索，仅为已识别的内置版本提供专有类别和简称。
 - viewer 的 transport 操作走引擎同一 command queue；生效延迟 = ring horizon（见 `03`），UI 据此做预期反馈（按钮立即响应，播放头按 horizon 对齐）。
 - seek 目标支持 bar/beat/marker/timecode 与时间轴点击；点击位置按当前有效 tempo map（含烘焙的 tempo lane）换算。
 - Playlist 标尺、clip/空白轨道与钢琴窗标尺/音符区/velocity 区单击精确定位（不吸附刻度），双击或 Option/Alt 单击从该位置播放；播放中单击保持播放。钢琴位置按 Track tempo 转为全局时间，并跟随当前 clip 的重复轮次，截断部分夹紧到 clip 边界。定位到循环区外会关闭循环，避免播放跳回旧区域。
@@ -173,7 +187,7 @@ Engine 1.4 的乐器辅助输出也进入 Mixer 的 Routing/Signal Flow 和目�
   手势在窗口 capture 阶段跟踪，跨 sibling hitbox 后继续，尺寸按实测工作区计算，不扣固定标题高度。
   Velocity 分隔线在 prepaint 使用本帧实际画布高度计算命中区与拖动上限，切换独占/停靠时
   不沿用上一帧的小面板坐标或上限；绘制与手势使用相同的力度区夹紧规则。
-  初次打开默认 Arrange + 独立 Patterns 浮窗，不打开钢琴窗或底部停靠区；watch 更新不
+  初次打开默认 Arrange + Piano/Mixer 并排停靠，Patterns、Browser 和内部浮窗初始关闭。watch 更新不
   重置用户关闭、停靠、尺寸及选择。编排栏的停靠工具可切换整宽 Piano/Mixer、并排
   或再次点击收起。缩放控件位于各自编辑器。
   编排栏右侧停靠与缩放按钮不设整组底色，按钮为 24 px、组内间隔 4 px，
@@ -242,15 +256,12 @@ Engine 1.4 的乐器辅助输出也进入 Mixer 的 Routing/Signal Flow 和目�
 
 ## 打包与启动
 
-合成器面板按 Oscillators / Filter & output / Modulation / Matrix 四页分区：A/B 独立 octave/level、
-Sub 六种波形及独立 octave、bank/warp 周期图、FM/ring、三组曲线包络、两组 LFO
-和八槽矩阵/四个 macros。新增 `subOscillator` 与 oscillator 可选绑定详见 `11-plugin-ui.md`。
-图形基于 source/default 和共享波表，不表示播放中 automation/modulation 的有效输出。
-模块使用统一的标题带、细边界和控件底面，选择器单独横排、连续旋钮按列排列；
-滤波与输出入口不再藏在振荡器长页末尾。移除重复的路由读数、波形底部参数摘要与大写标题。
-插件窗口标题优先显示插件名称，再显示所属 Channel/Bus，效果器补充插槽编号。
-Source controls 页名说明初始参数语义；Configure 收入页签栏，移除重复的 Initial settings 行，
-异常同步状态才占用额外诊断行，保留 host Mix/bypass 的固定入口。
+合成器面板分为 Oscillators、Tone、Modulation、Curves 和 Routing。
+振荡器 A/B/C、Sub、bank/warp 周期图、FM/ring、曲线包络、LFO、矩阵和 macros 详见
+`11-plugin-ui.md`。源图形与实际输出分开，EQ 族的实时曲线来自通道或总线输出。
+内置模块使用统一的标题带和细边界，枚举能放下时进入标题行，连续旋钮按列排列。
+插件窗口标题显示插件名称、Channel/Bus 与插槽编号。检查器和源配置收在固定工具栏，
+异常同步状态才占用额外诊断行。保留 host Mix/bypass 的固定入口。
 Automation 编辑器按目标分组后选择参数；同一目标只显示一次归属，不把 `level` 等代码路径
 直接当作按钮标题。Browser 使用参数名称与归属两行，Playlist 使用参数优先的简短标签，
 Channel Volume、Bus Balance、send 目的地、插件 descriptor 名称和 host Dry / wet 分别解析。
@@ -283,12 +294,18 @@ voice；启动 realtime session 后改变 sampleRate/blockSize 需重启。大�
 
 ## 测试
 
+原生窗口截图由本次专属的临时目录接收。进程写完 PNG 尾块后若未自行退出，
+等待三秒再回收该子进程。后台线程完整解码并校验 PNG 后才原子替换目标，
+缺失、不完整、解码失败或截图命令报错均不能复用上次截图。
+
 `node scripts/smoke/smoke-builtin-panels.mjs` 在临时工程逐个打开全部 52 个内置插件（7 音源 + 40 效果器 + 5 可视化插槽），使用 simulated sink。
 `--light`/`--narrow` 检查主题和窄窗；`--only=wavetable|additive|noise|drumkit --page=...` 检查多页插件分页；
 `--edit` 通过真实 NSEvent 验证旋钮命中、拖动投影、
 共享 preset 的实例隔离、撤销/重做、Escape、Mix/bypass 与保存重开。
 `--edit-synth` 验证波形选项命中、模式条件显示、波形拖动投影、撤销/重做、Escape、实例隔离与保存重开。截图与日志位于
-`target/builtin-panels/`。release `benchmark_builtin_plots` 仅测 UI source 图形模型构建，
+`target/builtin-panels/`。`--live` 在独立 release 应用中检查五种分析器的可见实例和模拟输出，
+并等待实际信号填满所需的历史窗口，见[图册验证](11-plugin-ui.md)。
+release `benchmark_builtin_plots` 仅测 UI source 图形模型构建，
 不代表 GPU 绘制、音频 callback 或 effective 遥测。
 
 Mixer、Track/BPM、片段复制/长度/启停/删除和插件实例选择的当前交互与源码事务见
@@ -323,6 +340,12 @@ Mixer、Track/BPM、片段复制/长度/启停/删除和插件实例选择的当
 - viewer 关闭连接时，runner 在 socket end/close 后停止发送队列，并在异步清理前关闭队列；
   不向 writableEnded/readableEnded 的 socket 写最终 shutdown。半关闭回归测试不打开音频设备。
 - `OXITONE_PREVIEW_CAPTURE=<PNG>` 启用开发截图：在 UI 线程额外驱动真实 NSView 重绘，工程就绪后调用系统窗口截图并退出；默认不启动播放、不改系统偏好。所有 capture 分支强制使用 simulated sink，包括内置插件面板，避免测试入口遗漏后打开系统音频设备。`OXITONE_PREVIEW_SIMULATED=1` 可供持续的 GUI 人工验收使用，同样不打开音频设备。仅截图模式允许 `OXITONE_PREVIEW_APPEARANCE=light|dark` 覆盖单个窗口，以及 `OXITONE_PREVIEW_CAPTURE_SIZE=1060x720` 指定逻辑窗口尺寸。
+- 独立演示窗口使用 `OXITONE_PREVIEW_CAPTURE_LAYOUT=performance` 展示模拟播放，可用
+  `OXITONE_PREVIEW_CAPTURE_DEVICE=wavetable` 等选择设备。默认从第 32 拍开始。另给
+  `OXITONE_PREVIEW_CAPTURE_BEATS=30..42` 时使用从零计、递增的整数拍范围。
+  截图任务以 12 ms 间隔请求 NSView 重绘，直到实际播放帧达到按 tempo map 换算的结束拍，
+  再等待界面稳定、记录欠载与故障并截图。该短片采集入口最多执行 5,000 轮，须选择
+  工程内可播放的片段。它不启动录屏或访问麦克风，不改变常规 UI 轮询、音频回调和其他截图节奏。
 - `OXITONE_PREVIEW_CAPTURE_SCROLL=1` 是 `benchmarks/playlist-scroll.mjs [--long]` 使用的帧耗时基准：工程就绪后关闭 Patterns 窗口，分别在适配缩放与 16 px/beat 下水平、垂直、对角往返平移编排区各 40 步，再把钢琴窗停靠到音符最多的 Pattern、以 48 px/beat 横向往返平移 120 帧，逐帧计时真实 NSView 重绘（render、layout、paint 与提交），输出 mean/p50/p95/p99/max 后关闭窗口；不截图、不播放。
 - `OXITONE_PREVIEW_CAPTURE_NAVIGATION=1` 在截图模式加入 GPUI 键盘分发、基于真实布局边界的滚轮/拖动控制器冒烟，验证钢琴缩放/滚动、Mixer 选择及滚动。它不等于物理鼠标/触控板与系统交通灯、拖动、全屏验收；后者仍需未锁屏桌面。
 - `OXITONE_PREVIEW_CAPTURE_PLUGIN=instrument|synth|effect|info` 在截图模式打开音源和效果器详情，验证重复打开复用、分步关闭重开和键盘滚动；分别截图第一个音源、第一个 Wavetable、第一个 Channel effect 或其插件信息。关闭主窗口走 AppKit 的正常 should-close 路径，验证详情仍打开时 session 可以退出。`OXITONE_PREVIEW_CAPTURE_REVISION` 指定截图前必须接受的最低 revision（默认 1）。
@@ -331,5 +354,7 @@ Mixer、Track/BPM、片段复制/长度/启停/删除和插件实例选择的当
   此测试主动注入故障，期间出现的错误 UI 是验收内容；脚本逐阶段标记预期故障，成功后
   总结恢复结果。完整 stdout/stderr 写入 `target/*-panels-watch.log`，`--verbose` 可实时
   输出；真正失败仍输出原始日志并返回非零，不屏蔽产品诊断。
+- `OXITONE_PREVIEW_CAPTURE_INSERTS=routing node scripts/smoke/smoke-daw.mjs` 在八条用户总线中
+  通过真实指针更改输出、选择第七个发送候选，检查 Escape、撤销、重做、保存和独立重开。
 - `OXITONE_PREVIEW_CAPTURE_MIXER=split|expanded|chain` 搭配 `examples/drum-machine/src/preview/mixer.ts` 验证发送比例/自动化、发送目标与输入反向导航、右侧独立键盘滚动；chain 同时展示所选总线的设备和路由。与 navigation/plugin capture 模式分别运行。示例包含 Drum/Music bus、Reverb/Delay return、pre/post send 和 sidechain。路由版从引擎加载包括 Compressor、Reverb 在内的内置插件，外部鼓机和 Gain 仍按哈希注册。原曲预览与导出保持纯 OXP。
 - `OXITONE_PREVIEW_CAPTURE_TRANSPORT=1` 必须与其他 capture 冒烟分别运行。它使用真实 GPUI 键盘分发、基于实测布局的鼠标控制器和真实 Rust engine + simulated sink，验证时间线／钢琴点击、双击与 Alt 播放、cue 重播/停止、循环边界、连续定位与多窗口快捷键，断言 snapshot 不变。该模式会播放模拟输出，始终不打开音频设备；普通截图不启动播放。它不证明物理鼠标命中、设备 callback 或 xrun 长测结果。

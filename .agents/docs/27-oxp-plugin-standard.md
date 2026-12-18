@@ -112,6 +112,10 @@
 
 ## 5. 项目内与全局插件解析（`oxitone.json`）
 
+分享 [单文件工程](29-oxi-desktop.md) 时，`pack` 会收集项目内 OXP。在构建目录中，
+只收集 `plugins.directories` 直接包含的 `.oxp` 和依赖显式指定的本地 `.oxp`。
+固实包与目录包均可随工程移动，包内可用目标架构、哈希锁及运行时加载策略仍由以下规则决定。
+
 ```json
 {
   "formatVersion": 1,
