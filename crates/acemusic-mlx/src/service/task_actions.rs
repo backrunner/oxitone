@@ -306,7 +306,7 @@ fn build_gen_request(prompt: &str, args: &Value) -> GenerationRequest {
             .and_then(Value::as_i64)
             .filter(|&s| s >= 0)
             .map(|s| s as u64),
-        steps: args.get("steps").and_then(Value::as_u64).unwrap_or(15) as u32,
+        steps: args.get("steps").and_then(Value::as_u64).unwrap_or(16) as u32,
         cfg_scale: 1.0,
         use_abc_planning: false,
         streaming_first_chunk: false,
@@ -315,5 +315,6 @@ fn build_gen_request(prompt: &str, args: &Value) -> GenerationRequest {
             .and_then(Value::as_bool)
             .unwrap_or(false),
         master_target_lufs: Some(DEFAULT_TARGET_LUFS),
+        ..GenerationRequest::default()
     }
 }
