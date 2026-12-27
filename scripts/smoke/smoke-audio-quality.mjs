@@ -2,13 +2,47 @@
 // the two channels independently. No AudioContext or playback transport.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Project } from "../../packages/core/dist/index.js";
 import { cacheSample, createEngine, dispose, inspectSample, renderAudio } from "../../packages/native/dist/index.js";
 import { checkBandwidth } from "./check-bandwidth.mjs";
+import { checkChannelLayouts } from "./check-channel-layouts.mjs";
+import { checkCodecLengths } from "./check-codec-lengths.mjs";
+import { checkExternalImports } from "./check-external-imports.mjs";
+import { compareRenderedImport } from "./check-render-parity.mjs";
 import { checkVorbis } from "./check-vorbis.mjs";
+
+let wasm;
+if (process.env.OXITONE_TEST_WASM === "1") {
+  const { WasmEngine } = await import("../../packages/web/dist/index.js");
+  wasm = await WasmEngine.create(readFileSync(new URL("../../packages/web/dist/oxitone.wasm", import.meta.url)));
+}
+const validated = new Set();
+let checkedImports = 0;
+function inspectMetadata(path) {
+  const info = inspectSample(path);
+  if (wasm) {
+    const bytes = readFileSync(path);
+    assert.deepEqual(wasm.importSample(bytes, info.format), info, path);
+    if (!validated.has(info.format) && ["m4a", "mp4", "mp3", "aac", "ogg"].includes(info.format)) {
+      const wrong = info.format === "mp3" ? "aac" : "mp3";
+      assert.throws(() => wasm.importSample(bytes, wrong), /does not match audio container/);
+      if (info.format === "ogg") assert.throws(() => wasm.importSample(bytes.subarray(0, -1), "ogg"));
+      validated.add(info.format);
+    }
+    checkedImports++;
+  }
+  return info;
+}
+
+const renders = [];
+function inspect(path) {
+  const info = inspectMetadata(path);
+  if (wasm) renders.push(compareRenderedImport({ engine, wasm, file }, path, info));
+  return info;
+}
 
 const sourceRate = 44_100;
 const frequencies = [998, 1592];
@@ -37,8 +71,9 @@ function source() {
   return path;
 }
 
-function decode(path) {
-  const raw = ffmpeg(["-i", path, "-map", "0:a:0", "-f", "f32le", "-c:a", "pcm_f32le", "pipe:1"]);
+function decode(path, inputFormat) {
+  const demuxer = inputFormat ? ["-f", inputFormat] : [];
+  const raw = ffmpeg([...demuxer, "-i", path, "-map", "0:a:0", "-f", "f32le", "-c:a", "pcm_f32le", "pipe:1"]);
   assert.equal(raw.length % 8, 0);
   const samples = new Float32Array(raw.buffer, raw.byteOffset, raw.length / 4);
   assert(samples.every(Number.isFinite), path);
@@ -115,7 +150,7 @@ function check(path, rate, expected = [0.25, 0.25], masterDelay = 0, master) {
       path,
     ]),
   ).streams[0];
-  const info = inspectSample(path);
+  const info = inspect(path);
   const cached = cacheSample(path, file("cache"));
   for (const stream of [details, info, cached]) {
     assert.equal(Number(stream.sample_rate ?? stream.sampleRate), rate, path);
@@ -222,7 +257,31 @@ try {
   for (const rate of [44100, 48000, 88200, 96000, 176400, 192000]) render(engine, input, rate);
   checkVorbis({ engine, input, file, decode, frequencies });
   checkBandwidth({ engine, ffmpeg, file, decode });
+  checkExternalImports({ ffmpeg, file, decode, inspect });
+  checkChannelLayouts({ ffmpeg, file, decode, inspect });
+  if (process.env.OXITONE_TEST_LENGTHS === "1")
+    checkCodecLengths({ engine, input, inspect: inspectMetadata, file, decode });
+  if (wasm) {
+    assert(
+      validated.has("mp3") &&
+        validated.has("ogg") &&
+        validated.has("aac") &&
+        validated.has("m4a") &&
+        validated.has("mp4"),
+    );
+    console.log(
+      JSON.stringify({
+        wasmImports: checkedImports,
+        mismatchesRejected: [...validated].sort(),
+        renderedFiles: renders.length,
+        renderedFrames: renders.reduce((total, r) => total + r.frames, 0),
+        maxError: Math.max(...renders.map((r) => r.maxError)),
+        worstPowerRatio: Math.max(...renders.map((r) => r.worstPowerRatio)),
+      }),
+    );
+  }
 } finally {
+  wasm?.dispose();
   dispose(engine);
   rmSync(dir, { recursive: true, force: true });
 }

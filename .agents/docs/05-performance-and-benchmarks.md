@@ -25,6 +25,27 @@
 0.5 ± 0.04 LSB 内，峰值不超过 1.5 LSB，均值绝对值小于 0.02 LSB。
 数值只描述这些测试信号。
 
+另外在 44.1/48/88.2/96 kHz 生成长度为采样率加 37 帧的外部文件。检查
+16/24/32 位 FLAC、ALAC（含 macOS `afconvert` 的 32 位样本）、不同时间基和
+元数据位置的 AAC MP4/M4A。要求无损 PCM 与 FFmpeg 转 float32 的结果逐值相同，
+AAC 在两个脉冲处都对齐且帧数准确。安装支持 32 位 FLAC 的 FFmpeg 后，运行
+`pnpm build:wasm` 和 `OXITONE_TEST_WASM=1 pnpm test:audio-quality`，让同一批源文件及
+导出结果也通过 Wasm 实例，逐字段核对原生与 Web 的 `SampleInfo`。常规往返、
+外部导入和分声道脉冲文件各自生成一条音轨。原生和 Wasm 均用 48 kHz、
+128 帧块长输出立体声 float32 WAV。检查头部、帧数、每个声道的非零能量，
+最大绝对差值须小于 2 × 10⁻⁵，差值功率与信号功率之比须小于 10⁻¹⁰。
+`cargo bench -p oxitone-bench --bench sample_import -- samples/inspect`
+单独测量读文件、散列、解码及释放 PCM，输入包含 48 kHz 立体声 FLAC 三档位深。
+
+另对带 ID3 的 ADTS 单独检查格式和波形。多声道用分时脉冲检查 WAV、AIFF、FLAC、
+ALAC，先独立解码确认编码器保留输入平面，再验证每个声道的左右增益。设置
+`OXITONE_TEST_LENGTHS=1 OXITONE_TEST_WASM=1 pnpm test:audio-quality` 可增加
+16 档时钟、每档 33 种长度的检查。以实际输出时钟换算所需帧数，最少一帧。
+检查报告时长、原生和 Wasm 元数据、FFmpeg 的有限解码样本数。裸 ADTS 允许
+编码器额外写出至多 4096 帧，报告时长仍是送入编码器的帧数。极短片段中 FFmpeg 9
+可能给 MP3 和 H.263 相同的探测分数。长度测试先由原生自动识别，再为短 MP3 指定
+`-f mp3` 独立解码。常规输出测试仍使用 FFmpeg 自动识别。
+
 另以每声道 18 个频点（20 Hz 到 20 kHz）、不同初相的立体声信号检查输出频响。
 六档时钟各渲染 1 秒，分析中间 0.5 秒。float32 Master 与理论幅度的偏差须小于
 0.01 dB，FLAC 24 与 Master 的偏差须小于 0.001 dB。有损编码在 14 kHz 及以下
