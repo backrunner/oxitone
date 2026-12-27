@@ -128,11 +128,13 @@ fn single_pass_exports_wav_flac_mp3_ogg_and_downsamples_lossy_above_ceiling() {
         .iter()
         .find(|f| f.format == AudioExportFormat::Flac)
         .unwrap();
-    assert_eq!(flac_rep.sample_rate, 96_000);
+    assert_eq!(flac_rep.sample_rate, 192_000);
     let flac_bytes = std::fs::read(&flac_rep.path).unwrap();
     assert_eq!(&flac_bytes[..4], b"fLaC");
     let flac_dec = decode_bytes(&flac_bytes, SampleFormat::Flac).unwrap();
-    assert_eq!(flac_dec.sample_rate, 96_000);
+    assert_eq!(flac_dec.sample_rate, wav_dec.sample_rate);
+    assert_eq!(flac_dec.frames(), wav_dec.frames());
+    assert_eq!(flac_dec.metadata.source_bit_depth, Some(16));
 
     let mp3_rep = report
         .files
@@ -253,54 +255,5 @@ fn mp3_export_flushes_complete_tail_and_roundtrips_gaplessly() {
     );
 }
 
-#[test]
-fn track_and_mixer_stems_export_multiple_formats_and_bit_depths() {
-    let dir = out_dir("multi_format_stems");
-    let snapshot = multi_track_snapshot();
-    let registry = builtin_registry().unwrap();
-    let store = SampleStore::new(None);
-
-    let tracks_dir = dir.join("tracks");
-    let mut track_opts = RenderOptions::new(&tracks_dir);
-    track_opts.stems = StemMode::Tracks;
-    track_opts.format = Some(AudioExportFormat::Flac);
-    track_opts.bit_depth = BitDepth::Pcm16;
-    track_opts.dither = DitherMode::None;
-    track_opts.compression_level = Some(0);
-    let track_report = render_audio(&snapshot, &registry, &store, &track_opts).unwrap();
-    assert_eq!(track_report.files.len(), 3); // master + trk_lead + trk_bass
-    assert!(track_report
-        .files
-        .iter()
-        .all(|f| f.format == AudioExportFormat::Flac && std::path::Path::new(&f.path).exists()));
-
-    let bus_dir = dir.join("buses");
-    let mut bus_opts = RenderOptions::new(&bus_dir);
-    bus_opts.stems = StemMode::MixerChannels;
-    bus_opts.formats = vec![
-        RenderFormatTarget {
-            format: AudioExportFormat::Wav,
-            path: None,
-            bit_depth: Some(WireBitDepth::Float32),
-            dither: None,
-            bitrate_kbps: None,
-            quality: None,
-            compression_level: None,
-        },
-        RenderFormatTarget {
-            format: AudioExportFormat::Mp3,
-            path: None,
-            bit_depth: None,
-            dither: None,
-            bitrate_kbps: Some(128),
-            quality: Some(2.0),
-            compression_level: None,
-        },
-    ];
-    let bus_report = render_audio(&snapshot, &registry, &store, &bus_opts).unwrap();
-    assert_eq!(bus_report.files.len(), 6); // (master + mix_lead + mix_bass) x 2 formats
-    assert!(bus_report
-        .files
-        .iter()
-        .all(|f| std::path::Path::new(&f.path).exists()));
-}
+#[path = "multi_format_export/stems.rs"]
+mod stems;

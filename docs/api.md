@@ -227,8 +227,12 @@ use float32. Importing float64 or integer PCM32 rounds to float32. Increasing th
 project sample rate cannot restore detail missing from the source.
 
 For integer delivery, choose 24-bit WAV or FLAC. Integer outputs apply TPDF dither
-by default. WAV keeps the render rate. FLAC tops out at 88.2 or 96 kHz depending
-on the rate family. For compressed delivery, MP3 and AAC top out at 44.1 or
+by default. WAV and FLAC keep the render rate and frame count, including
+176.4, 192, 352.8 and 384 kHz. FLAC uses 24-bit PCM when the requested depth
+is omitted or `"float32"`. Set `dither: "none"` to compare FLAC with a WAV
+of the same integer depth sample for sample. With dither on, each output
+position gets a separate deterministic noise sequence. For devices limited
+to 96 kHz, set `sampleRate` explicitly. MP3 and AAC top out at 44.1 or
 48 kHz. Their default 192 kbps settings can attenuate the upper treble. Try
 `{ format: "mp3", quality: 0 }` for VBR or
 `{ format: "m4a", bitrateKbps: 320 }` for AAC on macOS.

@@ -65,6 +65,7 @@ function measure(rate, targets, options) {
   for (const [i, out] of report.files.entries()) {
     const target = targets[i];
     const clock = out.sampleRate;
+    if (target.format === "flac") assert.equal(clock, rate);
     const details = inspectSample(out.path);
     assert.equal(details.format, target.format);
     assert.equal(details.sampleRate, clock);

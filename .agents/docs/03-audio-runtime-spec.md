@@ -197,7 +197,11 @@ compiler 依据各 plugin 上报的 `latencyFrames` 执行全图 PDC（plugin de
 - 变速读头仅在声道的滤波器、读写时钟、速率和平滑状态一致且输入输出块长各自相等时
   合并计算。两个声道复用相位相邻的系数行或按倍率展开的插值权重，各自以 float64 累加。
   不对齐时各自推进。每个声道的结果、位置及帧数须与独立单声道读头一致。
-- 整数 PCM 量化仅在导出边界进行。16/24-bit WAV 和 FLAC export 默认加 1 LSB TPDF dither（可用 render option 关闭）；32-bit float 导出与实时设备输出不 dither。显式 Bitcrush insert 的量化/降采样是创作效果，内部通路仍为 f32，与导出格式和 dither 分开。
+- 16/24 位 WAV 和 FLAC 在导出边界共用整数 PCM 量化。以 float64 缩放、加可选的
+  TPDF（默认开启）、四舍五入并钳制到目标整数范围。半步向远离零的方向取整。
+  相同种子和输出序号使用相同噪声流，多目标按序号区分。关闭抖动时，同一信号
+  和位深的两种格式解码到相同 PCM。浮点导出与实时设备输出不加抖动。
+  显式 Bitcrush 效果的量化和降采样不改变引擎的浮点通路。
 - Meter：每个 MixerChannel 提供 peak/RMS，Master 额外提供 4x oversampled true-peak 估计（`reset` 清空多相历史，离线结算时 `flushed_true_peak` 排空 FIR 尾帧）；离线 EBU R128 `FileMeter` 的 K-weighting 预滤波与 Stage-2 RLB 高通使用采样率高频增益归一化的 `BiquadF64`，保证 44.1–192 kHz 下 1 kHz 参考偏差 `< 0.01 dB`；meter 在音频线程只写 atomic/ring，展示层自行节流。
 
 默认内部格式为 non-interleaved `f32`，headroom 至少 6 dB。动态 C 插件边界逐样本检查 NaN/Inf，故障只静音该实例并累计插件 fault；该额外开销必须由插件适配层 benchmark 验证。其余数值检查的开销同样需要符合 block 预算。

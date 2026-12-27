@@ -11,20 +11,11 @@ const MP3_AAC_RATES: [u32; 9] = [
 /// Map `render_rate` to a valid encoder sample rate for `format`.
 pub fn resolve_target_sample_rate(format: AudioExportFormat, render_rate: u32) -> u32 {
     match format {
-        AudioExportFormat::Wav => render_rate,
-        AudioExportFormat::Flac => {
-            if render_rate <= 96_000 {
-                render_rate
-            } else if render_rate % 44_100 == 0 {
-                88_200
-            } else {
-                96_000
-            }
-        }
+        AudioExportFormat::Wav | AudioExportFormat::Flac => render_rate,
         AudioExportFormat::Ogg => {
             if render_rate <= 192_000 {
                 render_rate
-            } else if render_rate % 44_100 == 0 {
+            } else if render_rate.is_multiple_of(44_100) {
                 176_400
             } else {
                 192_000
@@ -34,7 +25,7 @@ pub fn resolve_target_sample_rate(format: AudioExportFormat, render_rate: u32) -
             if MP3_AAC_RATES.contains(&render_rate) {
                 render_rate
             } else if render_rate > 48_000 {
-                if render_rate % 44_100 == 0 {
+                if render_rate.is_multiple_of(44_100) {
                     44_100
                 } else {
                     48_000
@@ -187,3 +178,7 @@ impl RateAdapter {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/export/rate_adapter.rs"]
+mod tests;

@@ -82,11 +82,21 @@ AIFF/AIFC 在原始 80 位字段上验证整数 Hz，并读取 `CHAN` 中的
 `renderAudio`（及兼容单/多格式选项的 `renderWav`）在单次图渲染 Pass 中流式编码并原子落盘多种目标格式，共享统一的 TPDF dither（`f64` 精度）、4x oversampled true-peak 与 EBU R128 loudness（`BiquadF64`）计量：
 
 - **WAV**：16-bit PCM、24-bit PCM 或 32-bit float little-endian，默认 32-bit float；超 4 GB 限制报 `WavTooLarge`。
-- **FLAC**：通过 `flacenc` 流式编码 16-bit / 24-bit 无损压缩（`float32` 输入自动量化为 24-bit + TPDF dither），支持 `compressionLevel: 0..=8`（默认 5）。
+- **FLAC**：原生端以 `rusty_flac` 按每声道 4096 帧流式编码，保留渲染采样率与帧数。
+  支持 16/24-bit 整数和 `compressionLevel: 0..=8`（默认 5）。默认或 `float32` 目标
+  使用 24-bit PCM，默认开启 TPDF。末包保留实际帧数，关闭文件前回填 STREAMINFO 的
+  帧数、包大小范围和 PCM MD5。超出 20 位采样率或 36 位帧数时拒绝写出。
 - **MP3**：非 Wasm 原生宿主通过 `mp3lame-encoder` 支持 CBR（`bitrateKbps`，默认 192 kbps）和 MTRH VBR（`quality: 0..=9`）；结束使用 `FlushGap` 刷出全部编码尾并回写 Xing/LAME Info VBR tag，保证无缝解码不截断尾音。
 - **OGG Vorbis**：非 Wasm 原生宿主与采样编码共用 `oxivorbis` 的 Quality VBR 写入器（`quality: -0.2..=1.0`，默认 0.5）。
 - **M4A / AAC（macOS）**：macOS 通过原生 `AudioToolbox` `ExtAudioFile` 编码 AAC-LC（MP4 `.m4a` 与 ADTS `.aac`）。
-- **超高采样率与编码上限适配**：当渲染 `sampleRate` 超过目标编码器支持的最高采样率（MP3 / M4A / AAC 上限 48 kHz / 44.1 kHz；FLAC Streamable Subset 上限 96 kHz / 88.2 kHz；OGG 上限 192 kHz / 176.4 kHz）时，导出管道自动在编码前插入 `Sinc512` `RateAdapter`（`prime_zeros` 无瞬态预热，并对 `|x| > 0.985` 的高陡度滤波 Gibbs 过冲施加连续可微的 `< 1.0` 软天花板保护，`<= 0.985` 逐 bit 线性直通）无混叠降采样，并在 `RenderFileReport.{format, sampleRate}` 返回实际格式与采样率，既保留工程高采样率 DSP 净空又保证多格式 `formats` 同 pass 成功导出。
+- **时钟适配**：WAV 与 FLAC 保留图时钟。FLAC 常用高采样率可直接写入帧头，
+  包括 176.4/192 kHz。自定义整数 Hz 若不能在帧头中单独表示，则保留在 STREAMINFO，
+  这类文件不在[可流式解码子集](https://www.rfc-editor.org/rfc/rfc9639.html#section-7)内。
+  见 [FLAC 帧头采样率字段](https://www.rfc-editor.org/rfc/rfc9639.html#section-9.1.2)。
+  MP3 / M4A / AAC 的输出上限为 48/44.1 kHz，Ogg 为 192/176.4 kHz。MP3 和 AAC
+  的低端非标准时钟向上匹配可用档位。时钟改变时，在对应编码器前使用 `Sinc512`
+  `RateAdapter`。转换后对幅度大于 0.985 的样本施加连续可微且低于满幅的软限制，
+  其余样本保持原值。`RenderFileReport` 按文件报告实际格式和采样率。
 
 裸 ADTS AAC 按完整编码包写出，无法从文件准确得知原始音频的起止位置。解码保留
 编码延迟及尾填充。需要与其他轨道精确对齐时优先使用 WAV、FLAC 或包含时间信息

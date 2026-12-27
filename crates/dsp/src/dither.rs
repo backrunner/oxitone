@@ -28,37 +28,36 @@ impl TpdfDither {
         1.0 / (1u32 << (bits - 1)) as f32
     }
 
-    /// Add 1 LSB TPDF noise and quantize one sample to signed 16-bit PCM in `f64`.
-    #[inline]
-    pub fn quantize_i16(&mut self, sample: f32) -> i16 {
-        let noise = self.rng.next_f64() - self.rng.next_f64();
-        let scaled = f64::from(sample) * 32_768.0 + noise;
-        scaled.round().clamp(-32_768.0, 32_767.0) as i16
-    }
-
-    /// Add 1 LSB TPDF noise and quantize one sample to signed 24-bit PCM in `f64`.
-    /// Performing dither + round in `f64` avoids `f32` 23-bit mantissa truncation
-    /// when `|sample| >= 0.5`.
-    #[inline]
-    pub fn quantize_i24(&mut self, sample: f32) -> i32 {
-        let noise = self.rng.next_f64() - self.rng.next_f64();
-        let scaled = f64::from(sample) * 8_388_608.0 + noise;
-        scaled.round().clamp(-8_388_608.0, 8_388_607.0) as i32
-    }
-
-    /// Add 1 LSB TPDF noise and quantize `buf` in place to the `bits` grid.
-    /// 32-bit float export and realtime output must not call this. RT-safe.
+    /// Add TPDF noise and quantize in place. Float exports and realtime
+    /// playback do not pass through the integer output boundary.
     pub fn process(&mut self, buf: &mut [f32], bits: u8) {
-        let scale = f64::from(1u32 << (bits - 1));
-        for x in buf.iter_mut() {
-            let noise = self.rng.next_f64() - self.rng.next_f64();
-            let q = (f64::from(*x) * scale + noise)
-                .round()
-                .clamp(-scale, scale - 1.0)
-                / scale;
-            *x = q as f32;
+        let scale = f64::from(Self::lsb(bits)).recip();
+        for x in buf {
+            *x = (quantize(*x, scale, Some(self)) / scale) as f32;
         }
     }
+}
+
+// Scale, add dither and round in double precision. In particular, f32
+// addition can swallow fractional noise near full scale at 24 bits.
+#[inline]
+fn quantize(sample: f32, scale: f64, dither: Option<&mut TpdfDither>) -> f64 {
+    let noise = dither.map_or(0.0, |d| d.rng.next_f64() - d.rng.next_f64());
+    (f64::from(sample) * scale + noise)
+        .round()
+        .clamp(-scale, scale - 1.0)
+}
+
+/// Quantize one finite sample for signed 16-bit WAV or FLAC output.
+#[inline]
+pub fn quantize_i16(sample: f32, dither: Option<&mut TpdfDither>) -> i16 {
+    quantize(sample, 32_768.0, dither) as i16
+}
+
+/// Quantize one finite sample for signed 24-bit WAV or FLAC output.
+#[inline]
+pub fn quantize_i24(sample: f32, dither: Option<&mut TpdfDither>) -> i32 {
+    quantize(sample, 8_388_608.0, dither) as i32
 }
 
 #[cfg(test)]

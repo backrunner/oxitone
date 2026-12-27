@@ -109,7 +109,7 @@ describe("multi-format native audio export", () => {
       expect(report.files).toHaveLength(formats.length);
       const byFmt = new Map(report.files.map((f) => [f.format, f]));
       expect(byFmt.get("wav")?.sampleRate).toBe(192_000);
-      expect(byFmt.get("flac")?.sampleRate).toBe(96_000);
+      expect(byFmt.get("flac")?.sampleRate).toBe(192_000);
       expect(byFmt.get("mp3")?.sampleRate).toBe(48_000);
       expect(byFmt.get("ogg")?.sampleRate).toBe(192_000);
       expect(readFileSync(join(dir, "out.wav")).subarray(0, 4).toString("ascii")).toBe("RIFF");

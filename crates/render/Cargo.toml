@@ -38,7 +38,7 @@ instruments-full = ["oxitone-instruments/instruments-full"]
 visualizers = ["oxitone-mixer/visualizers"]
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-flacenc = "0.5.1"
+rusty_flac = "0.7.1"
 png = "0.18"
 plotters = { version = "0.3.7", default-features = false, features = ["bitmap_backend", "ttf"] }
 rustfft = "6.4"

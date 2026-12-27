@@ -11,6 +11,7 @@ import { checkBandwidth } from "./check-bandwidth.mjs";
 import { checkChannelLayouts } from "./check-channel-layouts.mjs";
 import { checkCodecLengths } from "./check-codec-lengths.mjs";
 import { checkExternalImports } from "./check-external-imports.mjs";
+import { checkLossless } from "./check-lossless.mjs";
 import { compareRenderedImport } from "./check-render-parity.mjs";
 import { checkVorbis } from "./check-vorbis.mjs";
 
@@ -236,7 +237,7 @@ function render(engine, input, rate) {
   const family = rate % 44100 === 0 ? 44100 : 48000;
   for (const [index, output] of report.files.entries()) {
     const { format, bitDepth } = formats[index];
-    const ceiling = { wav: rate, flac: family * 2, ogg: 192000 }[format] ?? family;
+    const ceiling = { wav: rate, flac: rate, ogg: 192000 }[format] ?? family;
     const targetRate = Math.min(rate, ceiling);
     assert.equal(output.sampleRate, targetRate);
     if (bitDepth) assert.equal(inspectSample(output.path).sourceBitDepth, bitDepth === "float32" ? 32 : bitDepth);
@@ -259,6 +260,7 @@ try {
   checkBandwidth({ engine, ffmpeg, file, decode });
   checkExternalImports({ ffmpeg, file, decode, inspect });
   checkChannelLayouts({ ffmpeg, file, decode, inspect });
+  checkLossless({ engine, ffmpeg, file, decode });
   if (process.env.OXITONE_TEST_LENGTHS === "1")
     checkCodecLengths({ engine, input, inspect: inspectMetadata, file, decode });
   if (wasm) {

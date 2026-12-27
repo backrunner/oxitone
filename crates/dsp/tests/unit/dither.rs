@@ -44,3 +44,32 @@ fn output_stays_on_grid_and_in_range() {
         assert!((x / lsb).fract().abs() < 1e-3);
     }
 }
+
+#[test]
+fn integer_output_rounds_half_steps_away_from_zero_and_clips_only_at_the_rails() {
+    for bits in [16, 24] {
+        let scale = 1_i32 << (bits - 1);
+        let lsb = TpdfDither::lsb(bits);
+        let input = [-1.5, -1.0, -lsb * 0.5, 0.0, lsb * 0.5, 1.0, 1.5];
+        let quantized = input.map(|sample| {
+            if bits == 16 {
+                i32::from(quantize_i16(sample, None))
+            } else {
+                quantize_i24(sample, None)
+            }
+        });
+        assert_eq!(quantized, [-scale, -scale, -1, 0, 1, scale - 1, scale - 1]);
+
+        let mut signal = input;
+        TpdfDither::new(77).process(&mut signal, bits);
+        let mut dither = TpdfDither::new(77);
+        for (value, expected) in input.into_iter().zip(signal) {
+            let pcm = if bits == 16 {
+                i32::from(quantize_i16(value, Some(&mut dither)))
+            } else {
+                quantize_i24(value, Some(&mut dither))
+            };
+            assert_eq!(pcm as f32 * lsb, expected);
+        }
+    }
+}

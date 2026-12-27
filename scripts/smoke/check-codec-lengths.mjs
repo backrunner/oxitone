@@ -36,6 +36,7 @@ export function checkCodecLengths({ engine, input, inspect, file, decode }) {
       for (const result of report.files) {
         const { path, format, sampleRate, durationSeconds } = result;
         const label = `${rate} Hz, ${frames} frames, ${format}`;
+        if (format === "flac" || format === "wav") assert.equal(sampleRate, rate, label);
         const expected = Math.max(1, Math.round((frames * sampleRate) / rate));
         assert.equal(Math.round(durationSeconds * sampleRate), expected, label);
         const parsed = inspect(path);

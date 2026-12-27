@@ -52,7 +52,7 @@ describe("CLI multi-format audio render", () => {
         "--resample-quality",
         "512-sinc",
       );
-      expect(flac.files[0]).toMatchObject({ format: "flac", sampleRate: 96_000 });
+      expect(flac.files[0]).toMatchObject({ format: "flac", sampleRate: 192_000 });
       expect(readFileSync(join(root, "out.flac")).subarray(0, 4).toString("ascii")).toBe("fLaC");
 
       const mp3 = await runCli(root, "render", projDir, "out.mp3", "--bitrate-kbps", "192");

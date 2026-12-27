@@ -13,7 +13,7 @@ use oxitone_core::error::{codes, OxitoneError};
 use oxitone_core::pcg32::{hash64, Hash64Part};
 pub use oxitone_core::wire::BitDepth as WavBitDepth;
 use oxitone_core::wire::Dither;
-use oxitone_dsp::dither::TpdfDither;
+use oxitone_dsp::dither::{quantize_i16, quantize_i24, TpdfDither};
 
 /// Native and memory-only export use the same stream for the same project
 /// seed and output position. Float writers ignore this stream.
@@ -150,23 +150,11 @@ impl<W: Write + Seek> WavWriter<W> {
         match self.depth {
             WavBitDepth::Float32 => self.interleaved.extend_from_slice(&sample.to_le_bytes()),
             WavBitDepth::Pcm16 => {
-                let v = if let Some(dither) = &mut self.dither {
-                    dither.quantize_i16(sample)
-                } else {
-                    (f64::from(sample) * 32_768.0)
-                        .round()
-                        .clamp(-32_768.0, 32_767.0) as i16
-                };
+                let v = quantize_i16(sample, self.dither.as_mut());
                 self.interleaved.extend_from_slice(&v.to_le_bytes());
             }
             WavBitDepth::Pcm24 => {
-                let v = if let Some(dither) = &mut self.dither {
-                    dither.quantize_i24(sample)
-                } else {
-                    (f64::from(sample) * 8_388_608.0)
-                        .round()
-                        .clamp(-8_388_608.0, 8_388_607.0) as i32
-                };
+                let v = quantize_i24(sample, self.dither.as_mut());
                 self.interleaved.extend_from_slice(&v.to_le_bytes()[..3]);
             }
         }
