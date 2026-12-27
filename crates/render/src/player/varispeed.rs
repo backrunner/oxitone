@@ -157,8 +157,11 @@ impl VarispeedStereo {
                 self.pending = self.in_l.len();
             }
             let pending = self.pending;
-            let rl = self.readers[0].process(&self.in_l[..pending], &mut out_l[produced..frames]);
-            let rr = self.readers[1].process(&self.in_r[..pending], &mut out_r[produced..frames]);
+            let [rl, rr] = VarispeedReader::process_stereo(
+                &mut self.readers,
+                [&self.in_l[..pending], &self.in_r[..pending]],
+                [&mut out_l[produced..frames], &mut out_r[produced..frames]],
+            );
             debug_assert_eq!(rl, rr);
             let remaining = pending - rl.consumed;
             if rl.consumed > 0 && remaining > 0 {

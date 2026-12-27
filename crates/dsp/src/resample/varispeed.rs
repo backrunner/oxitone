@@ -92,12 +92,7 @@ impl VarispeedReader {
                     break;
                 }
                 output[produced] = self.core.produce(step);
-                let delta = self.target_rate - step;
-                self.rate = if delta.abs() < 1e-10 {
-                    self.target_rate
-                } else {
-                    step + delta * self.coefficient
-                };
+                self.smooth_rate();
                 produced += 1;
             }
             if produced == output.len() || consumed == input.len() {
@@ -107,5 +102,53 @@ impl VarispeedReader {
             consumed += 1;
         }
         Processed { consumed, produced }
+    }
+
+    #[inline]
+    fn smooth_rate(&mut self) {
+        let delta = self.target_rate - self.rate;
+        self.rate = if delta.abs() < 1e-10 {
+            self.target_rate
+        } else {
+            self.rate + delta * self.coefficient
+        };
+    }
+
+    /// Equivalent to two independent calls to `process`. Aligned readers share
+    /// the same filter weights. Independent clocks or differently sized
+    /// packets still advance each channel by its own consumed/produced count.
+    pub fn process_stereo(
+        [left, right]: &mut [Self; 2],
+        [in_l, in_r]: [&[f32]; 2],
+        [out_l, out_r]: [&mut [f32]; 2],
+    ) -> [Processed; 2] {
+        if in_l.len() != in_r.len()
+            || out_l.len() != out_r.len()
+            || left.rate != right.rate
+            || left.target_rate != right.target_rate
+            || left.coefficient != right.coefficient
+            || !left.core.is_aligned(&right.core)
+        {
+            return [left.process(in_l, out_l), right.process(in_r, out_r)];
+        }
+        let mut consumed = 0;
+        let mut produced = 0;
+        loop {
+            while produced < out_l.len() && left.core.can_produce(left.rate) {
+                let [l, r] = left.core.produce_pair(&mut right.core, left.rate);
+                out_l[produced] = l;
+                out_r[produced] = r;
+                left.smooth_rate();
+                produced += 1;
+            }
+            if produced == out_l.len() || consumed == in_l.len() {
+                break;
+            }
+            left.core.push_frame(in_l[consumed]);
+            right.core.push_frame(in_r[consumed]);
+            consumed += 1;
+        }
+        right.rate = left.rate;
+        [Processed { consumed, produced }; 2]
     }
 }

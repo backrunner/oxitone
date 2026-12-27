@@ -56,3 +56,27 @@ fn dc_and_passband_preserve_unity_gain() {
     let db_err = 20.0 * (rms / expected).log10();
     assert!(db_err.abs() < 0.02, "18 kHz passband error {db_err} dB");
 }
+
+#[test]
+fn normalized_odd_branch_rejects_the_first_image_at_44k1_and_48k() {
+    let filter = super::taps();
+    for rate in [44_100., 48_000.] {
+        let mut stop = 0_f64;
+        for hz in (0..=20_000).step_by(5) {
+            let angle = std::f64::consts::PI * (rate - f64::from(hz)) / rate;
+            let response =
+                filter
+                    .odd
+                    .iter()
+                    .enumerate()
+                    .fold(filter.center_down, |acc, (j, tap)| {
+                        let offset = (2 * j + 1) as f64 - LATENCY_2X as f64;
+                        acc + tap * (angle * offset).cos()
+                    });
+            stop = stop.max(response.abs());
+        }
+        let rejection = -20. * stop.log10();
+        eprintln!("Patina {rate} Hz half-band rejection {rejection:.3} dB");
+        assert!(rejection >= 70., "{rate} Hz: {rejection:.3} dB");
+    }
+}

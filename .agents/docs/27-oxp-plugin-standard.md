@@ -202,7 +202,7 @@
 
 - 立体声输入与立体声输出，拒绝音符事件、外部采样资源与 structured state；`create` 支持 `OXI_INITIAL_PARAMS_IN_CREATE`，`reset` 后首帧参数直接对齐目标值，运行期连续参数采用 8 ms 逐样本线性平滑，跨任意块分片位级确定性一致。固定上报 `48 + round(0.005 × sampleRate)` 帧准备期 PDC 延迟（48 kHz 下为 288 帧）。
 - **Drift & Wear**：无源 4 点三阶 Lagrange 分数延迟线（`f64` 环形缓冲，全频带增益 `<= 1`）驱动立体声 `wow`、`flutter` 与 `driftRate` 速率倍率；`dropout` 以确定性伪随机余弦包络模拟磁带掉磁，同时联动一阶高频闷化滤波。
-- **Analog Saturation**：零堆分配 97-tap Kaiser（`β = 6.8`）半带 2× 多相过采样，提供 `0 = Tube`（非对称双三极管与阴极动态压降）、`1 = Tape`（磁滞软饱和与高频动态自消磁）、`2 = Transistor`（双极晶体管硬膝咬合）与 `3 = Transformer`（低频磁通铁芯饱和）四种电路（电路切换带 2 ms 无缝交叉淡化），含 `driveColor` 前后互补倾斜、与 48 帧延迟干声严格相位对齐的 `driveMix` 及基采样率 12 Hz `f64` 隔直器。
+- **Analog Saturation**：零堆分配 97-tap Kaiser（`β = 7.03`）半带 2× 多相过采样，提供 `0 = Tube`（非对称双三极管与阴极动态压降）、`1 = Tape`（磁滞软饱和与高频动态自消磁）、`2 = Transistor`（双极晶体管硬膝咬合）与 `3 = Transformer`（低频磁通铁芯饱和）四种电路（电路切换带 2 ms 无缝交叉淡化），含 `driveColor` 前后互补倾斜、与 48 帧延迟干声严格相位对齐的 `driveMix` 及基采样率 12 Hz `f64` 隔直器。
 - **Digital & Sampler**：`rateHz`（400…48000 Hz）采样保持降频、确定性 `jitter` 时钟抖动及 `bits`（2…24 连续过渡）三模式量化（`0 = Vintage DAC` 压扩 R-2R 采样器、`1 = Hard Crush` 均匀量化、`2 = Wavefold` ADAA1 一阶反导数抗混叠折叠溢出），`digitalMix = 0` 完全旁通。
 - **Medium & Cabinet**：双精度 RBJ 二阶节实现 `0 = Flat`、`1 = Vinyl`、`2 = Cassette`、`3 = Tube Radio`、`4 = Telephone`、`5 = Small Speaker`、`6 = Dark Felt` 七种介质频响曲线（由 `timbreAmount` 在滤波器增益域平滑缩放，避免并联梳状抵消，档案切换带 5 ms 交叉淡化）及热状态连续过渡的带 `timbreResonance` `lowCutHz` / `highCutHz` 切频。
 - **Surface Texture & Stereo**：生成采样率自适应归一化（44.1–192 kHz 频谱一致）的 `0 = Vinyl`（转盘低频隆隆声、粉噪摩擦与随机尘埃爆豆）、`1 = Tape Hiss`、`2 = Tube Hum`、`3 = Radio Static` 四种立体声质感底噪；`noiseFollow = 1` 时严格跟随输入包络并在静音尾段平滑归零，`reports_tail = true` 仅在真实音频输入激活后上报剩余尾音帧数。末级经 `monoLowHz`（20…600 Hz）低频单声道聚拢、Mid/Side `width`（0…2，0 为纯单声道）与 `outputDb` 软天井输出。

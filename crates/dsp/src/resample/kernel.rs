@@ -116,31 +116,3 @@ pub(crate) fn kernel_spec(quality: ResampleQuality) -> KernelSpec {
         phase_sums: &cached.phase_sums,
     }
 }
-
-/// Accumulate both adjacent phase rows in double precision. Independent lanes
-/// bound the dependency chain without changing the order across block sizes.
-#[inline(always)]
-pub(crate) fn dot_dual(window: &[f32], taps_a: &[f32], taps_b: &[f32]) -> (f64, f64) {
-    debug_assert_eq!(window.len(), taps_a.len());
-    debug_assert_eq!(window.len(), taps_b.len());
-    let mut a = [0.0_f64; 4];
-    let mut b = [0.0_f64; 4];
-    let chunks = window.len() / 4;
-    for i in 0..chunks {
-        let base = i * 4;
-        for lane in 0..4 {
-            let index = base + lane;
-            let x = f64::from(window[index]);
-            a[lane] += x * f64::from(taps_a[index]);
-            b[lane] += x * f64::from(taps_b[index]);
-        }
-    }
-    let mut sum_a = (a[0] + a[1]) + (a[2] + a[3]);
-    let mut sum_b = (b[0] + b[1]) + (b[2] + b[3]);
-    for i in (chunks * 4)..window.len() {
-        let x = f64::from(window[i]);
-        sum_a += x * f64::from(taps_a[i]);
-        sum_b += x * f64::from(taps_b[i]);
-    }
-    (sum_a, sum_b)
-}

@@ -26,3 +26,16 @@ fn true_peak_exceeds_sample_peak_on_intersample_maxima() {
     meter.reset();
     assert_eq!(meter.true_peak(), 0.0);
 }
+
+#[test]
+fn true_peak_bank_reconstructs_original_samples_and_preserves_dc() {
+    let phases = true_peak_phases();
+    for (index, phase) in phases.iter().enumerate() {
+        let gain: f64 = phase.iter().map(|&x| f64::from(x)).sum();
+        assert!((gain - 1.).abs() < 1e-7, "phase {index} DC gain: {gain}");
+    }
+    for (index, &tap) in phases[0].iter().enumerate() {
+        let expected = if index == TP_HIST / 2 { 1. } else { 0. };
+        assert_eq!(tap, expected);
+    }
+}

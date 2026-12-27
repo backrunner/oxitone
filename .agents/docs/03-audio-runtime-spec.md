@@ -182,7 +182,10 @@ compiler 依据各 plugin 上报的 `latencyFrames` 执行全图 PDC（plugin de
 - Headroom 依赖 `f32` 动态范围；`flush_denormal` / `flush_denormal_f64` 同时将次正规数与非有限值（`NaN`/`±Inf`）冲刷为 `0.0`。Master 出口前有默认启用的最终 `oxitone.limiter`（4x lookahead，`ceilingDb: 0` dB 配 `0.985` 线性重建余量，约 `-0.13 dB`）保护节点（仅诊断场景可显式关闭），实时设备输出与 WAV export 共用该保护。
 - 立体声平衡法则：Channel、Mixer Bus、SampleClip 与 Sampler/Drumkit/Slicer 居中平衡（`pan/balance = 0`）保持 `(1.0, 1.0)`（`0.00 dB` 单位增益），向左右偏移时保持等功率声道比（`stereo_balance_gains`），避免多级总线串联产生 `-3.01 dB/级` 级联衰减。
 - Mixer 的 `oxitone.filter` 和 `oxitone.eq` 使用双精度 TPT 状态变量滤波器，静态响应与 RBJ 一致，移动时逐样本更新。按相同帧位置传入参数事件时，输出不依赖宿主切块。延迟反馈和混响返回使用预畸变的一阶滤波，混响预延迟用固定双读点交叉淡化。Channel 与 Mixer Bus 的 insert `bypass` 首块直达初始状态，运行期切换采用 2 ms 线性交叉淡化避免爆音；Channel `mute` 保持逐样本精确门控。时间常数和验证见 [效果器规范](14-effects-production.md#motion-and-wet-returns)。
-- 非线性处理器（4x Clipper、waveshaper 类、含反馈的 Phaser、4x Limiter/Maximizer）必须 2x/4x oversample 抑制 aliasing；oversampling 引入的 latency 经 `latencyFrames` 上报并参与 PDC。每级 2x 使用奇偶多相分支严格平衡归一化的 97-tap Kaiser（β 6.8）half-band FIR：消除 2× Nyquist 纹波，44.1 kHz 与 48 kHz 下 20 kHz 以内偏差 < 0.01 dB，阻带抑制 ≥ 70 dB，每级延迟 48 帧（4x 级联延迟 72 帧）。
+- 非线性处理器（4x Clipper、waveshaper 类、含反馈的 Phaser、4x Limiter/Maximizer）必须 2x/4x oversample 抑制 aliasing；oversampling 引入的 latency 经 `latencyFrames` 上报并参与 PDC。每级 2x 使用奇偶多相分支严格平衡归一化的 97-tap Kaiser（β 7.03）half-band FIR：消除 2× Nyquist 纹波，44.1 kHz 与 48 kHz 下 20 kHz 以内偏差 < 0.01 dB，阻带抑制 ≥ 70 dB，每级延迟 48 帧（4x 级联延迟 72 帧）。
+  设计原型的中心系数固定为 0.5，只把奇数分支归一化至 0.5。4x 真峰值表、颗粒采样的
+  多级降采样和过采样器共享该原型。过采样器在控制线程准备 float32 系数，奇偶输入分开
+  存放，四路 float32 累加顺序固定。实际归一化后的系数须通过通带和镜像频带检查。
 - Limiter/Maximizer 的增益不允许阶跃：peak-hold 求得的目标增益经两级整数滑动平均（总跨度等于 lookahead）后再作用于延迟信号，下降沿在峰值离开延迟线的同一采样到位，且任何时刻不高于该采样所需的增益。平滑器在 prepare 分配，回调内无分配。
 - Reverb 为 8 线 feedback delay network：每声道 4 级 allpass 扩散，Hadamard 反馈矩阵，线长互质并以 0.31–0.97 Hz 作 ±0.2 ms 漂移（三阶 Lagrange 读取，任何频率增益不超过 1）；每条线按自身长度换算 RT60 增益与 4 kHz 处的阻尼损耗，使整条尾音在每个频率只有一个衰减时间。左输出只读取左输入馈入的四条线，右输出读取另外四条。Delay 与 Chorus 的分数延迟读取同样采用三阶 Lagrange 插值以避免高频滚降。
 - 所有重采样（sample decode、device rate 适配、rate/pitch 播放）默认档位为 `Sinc256`（`256-sinc`，44.1→48 kHz 通带平坦至 20 kHz，目标质量 ≥ 100 dB SNR）；`step == 1.0 && frac == 0.0` 时走逐样本直通路径避免单位倍速冗余低通；质量和成本都进 benchmark。
@@ -191,6 +194,9 @@ compiler 依据各 plugin 上报的 `latencyFrames` 执行全图 PDC（plugin de
   时钟以及动态变速使用带舍入补偿的双精度相位和卷积累加。降采样按倍率增加 taps。
   负时间半窗补零，首个输出与输入第 0 帧对齐，离线末尾补零至按最近整数取整的目标
   帧数，非空片段至少保留 1 帧。设备延迟计右半窗所需的前瞻。
+- 变速读头仅在声道的滤波器、读写时钟、速率和平滑状态一致且输入输出块长各自相等时
+  合并计算。两个声道复用相位相邻的系数行或按倍率展开的插值权重，各自以 float64 累加。
+  不对齐时各自推进。每个声道的结果、位置及帧数须与独立单声道读头一致。
 - 整数 PCM 量化仅在导出边界进行。16/24-bit WAV 和 FLAC export 默认加 1 LSB TPDF dither（可用 render option 关闭）；32-bit float 导出与实时设备输出不 dither。显式 Bitcrush insert 的量化/降采样是创作效果，内部通路仍为 f32，与导出格式和 dither 分开。
 - Meter：每个 MixerChannel 提供 peak/RMS，Master 额外提供 4x oversampled true-peak 估计（`reset` 清空多相历史，离线结算时 `flushed_true_peak` 排空 FIR 尾帧）；离线 EBU R128 `FileMeter` 的 K-weighting 预滤波与 Stage-2 RLB 高通使用采样率高频增益归一化的 `BiquadF64`，保证 44.1–192 kHz 下 1 kHz 参考偏差 `< 0.01 dB`；meter 在音频线程只写 atomic/ring，展示层自行节流。
 

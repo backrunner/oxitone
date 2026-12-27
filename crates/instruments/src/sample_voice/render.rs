@@ -1,6 +1,7 @@
 //! SampleVoice rendering: the RT path (render/pump/feed helpers).
 
 use oxitone_dsp::gain_pan::stereo_balance_gains;
+use oxitone_dsp::resample::VarispeedReader;
 
 use super::SampleVoice;
 
@@ -108,14 +109,20 @@ impl SampleVoice {
                     (rl.consumed, rl.produced)
                 } else {
                     let start = (self.base + self.stream_pos) as usize;
-                    let rl = self.readers[0]
-                        .process(&chans[0][start..start + k], &mut self.buf_l[produced..len]);
-                    if !mono {
-                        let rr = self.readers[1]
-                            .process(&ch_r[start..start + k], &mut self.buf_r[produced..len]);
-                        debug_assert_eq!(rl, rr);
-                    }
-                    (rl.consumed, rl.produced)
+                    let input = &chans[0][start..start + k];
+                    let output = &mut self.buf_l[produced..len];
+                    let progress = if mono {
+                        self.readers[0].process(input, output)
+                    } else {
+                        let [left, right] = VarispeedReader::process_stereo(
+                            &mut self.readers,
+                            [input, &ch_r[start..start + k]],
+                            [output, &mut self.buf_r[produced..len]],
+                        );
+                        debug_assert_eq!(left, right);
+                        left
+                    };
+                    (progress.consumed, progress.produced)
                 };
                 self.stream_pos += consumed as u64;
                 if self.xfade_left > 0 {

@@ -9,7 +9,7 @@
 mod common;
 #[path = "dsp/time_scaling.rs"]
 mod time_scaling;
-use time_scaling::{bench_resampler, bench_wsola};
+use time_scaling::{bench_oversampling, bench_resampler, bench_wsola};
 
 use criterion::{criterion_group, criterion_main, BatchSize, Criterion, Throughput};
 use std::hint::black_box;
@@ -282,6 +282,7 @@ criterion_group!(
     bench_envelope,
     bench_biquad,
     bench_resampler,
+    bench_oversampling,
     bench_wsola,
     bench_meter,
     bench_ftz,

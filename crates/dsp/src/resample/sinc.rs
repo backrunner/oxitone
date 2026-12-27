@@ -1,11 +1,12 @@
 //! Streaming windowed-sinc resampler over a mono `f32` stream.
 
+mod convolution;
 mod fixed;
 pub use fixed::{FixedRatePlan, FixedRateResampler};
 
 use oxitone_core::wire::ResampleQuality;
 
-use super::kernel::{dot_dual, kernel_spec, KernelSpec, SINC_PHASES};
+use super::kernel::{kernel_spec, KernelSpec, SINC_PHASES};
 
 /// Frames consumed/produced by a streaming call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -127,9 +128,8 @@ impl SincResampler {
         m + (self.taps_for(step) / 2) as u64 <= self.written.saturating_sub(1)
     }
 
-    /// Produce one output frame; `can_produce(step)` must hold. RT-safe.
     #[inline]
-    pub(super) fn produce(&mut self, step: f64) -> f32 {
+    fn advance(&mut self, step: f64) -> (u64, f64) {
         if !self.started {
             self.read_pos = self.latency_input_frames(step);
             self.started = true;
@@ -142,87 +142,32 @@ impl SincResampler {
         let next = self.read_pos + advance;
         self.phase_error = (next - self.read_pos) - advance;
         self.read_pos = next;
+        (m, frac)
+    }
 
-        if step == 1.0 && frac == 0.0 {
-            return self.ring[(m & self.mask) as usize];
-        }
+    /// Produce one output frame; `can_produce(step)` must hold. RT-safe.
+    #[inline]
+    pub(super) fn produce(&mut self, step: f64) -> f32 {
+        let (m, frac) = self.advance(step);
+        Self::convolve([self], step, m, frac)[0]
+    }
 
-        if step <= 1.0 {
-            let taps = self.spec.taps;
-            let half = (taps / 2) as u64;
-            let pf = frac * SINC_PHASES as f64;
-            let p = (pf as usize).min(SINC_PHASES - 1);
-            let alpha = pf - p as f64;
-            let (dot_a, dot_b) = if m + 1 >= half {
-                let j0 = m + 1 - half;
-                let start = (j0 & self.mask) as usize;
-                let window = &self.ring[start..start + taps];
-                let row_a = &self.spec.phase_taps[p * taps..(p + 1) * taps];
-                let row_b = &self.spec.phase_taps[(p + 1) * taps..(p + 2) * taps];
-                dot_dual(window, row_a, row_b)
-            } else {
-                let missing = (half - (m + 1)) as usize;
-                let avail = taps - missing;
-                let window = &self.ring[..avail];
-                let row_a = &self.spec.phase_taps[p * taps + missing..(p + 1) * taps];
-                let row_b = &self.spec.phase_taps[(p + 1) * taps + missing..(p + 2) * taps];
-                dot_dual(window, row_a, row_b)
-            };
-            let acc = dot_a + (dot_b - dot_a) * alpha;
-            let sum_a = self.spec.phase_sums[p];
-            let sum = sum_a + (self.spec.phase_sums[p + 1] - sum_a) * alpha;
-            return (acc / sum) as f32;
-        }
+    pub(super) fn is_aligned(&self, other: &Self) -> bool {
+        self.spec.taps == other.spec.taps
+            && self.max_taps == other.max_taps
+            && self.written == other.written
+            && self.started == other.started
+            && self.read_pos == other.read_pos
+            && self.phase_error == other.phase_error
+    }
 
-        let d = step;
-        let taps = self.taps_for(step);
-        let half = (taps / 2) as u64;
-        let table = self.spec.table;
-        let max_idx = (table.len() - 2) as f64;
-        let inv_d = 1.0 / d;
-        let step_idx = SINC_PHASES as f64 * inv_d;
-        let mut idx = ((1.0 - taps as f64 * 0.5 - frac) * inv_d + self.spec.taps as f64 * 0.5)
-            * SINC_PHASES as f64;
-        let mut sum = 0.0f64;
-        let mut acc = 0.0f64;
-        if m + 1 >= half {
-            let j0 = m + 1 - half;
-            let start = (j0 & self.mask) as usize;
-            let window = &self.ring[start..start + taps];
-            for &sample in window {
-                if idx >= 0.0 && idx <= max_idx {
-                    let i = idx as usize;
-                    let f = idx - i as f64;
-                    let a = table[i] as f64;
-                    let w = a + (table[i + 1] as f64 - a) * f;
-                    sum += w;
-                    acc += w * sample as f64;
-                }
-                idx += step_idx;
-            }
-        } else {
-            let missing = (half - (m + 1)) as usize;
-            let avail = taps - missing;
-            let window = &self.ring[..avail];
-            for k in 0..taps {
-                if idx >= 0.0 && idx <= max_idx {
-                    let i = idx as usize;
-                    let f = idx - i as f64;
-                    let a = table[i] as f64;
-                    let w = a + (table[i + 1] as f64 - a) * f;
-                    sum += w;
-                    if k >= missing {
-                        acc += w * window[k - missing] as f64;
-                    }
-                }
-                idx += step_idx;
-            }
-        }
-        if sum.abs() > 1e-18 {
-            (acc / sum) as f32
-        } else {
-            0.0
-        }
+    /// Paired readers are primed, fed and advanced together.
+    #[inline]
+    pub(super) fn produce_pair(&mut self, other: &mut Self, step: f64) -> [f32; 2] {
+        let (m, frac) = self.advance(step);
+        let other_pos = other.advance(step);
+        debug_assert_eq!((m, frac), other_pos);
+        Self::convolve([self, other], step, m, frac)
     }
 
     /// Push `input`, then produce while input window and output space last.

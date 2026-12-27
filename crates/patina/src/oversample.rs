@@ -9,7 +9,8 @@ mod tests;
 pub(crate) const TAPS: usize = 97;
 pub(crate) const LATENCY_2X: usize = (TAPS - 1) / 2;
 const ODD_TAPS: usize = LATENCY_2X;
-const KAISER_BETA: f64 = 6.8;
+// Match the shared DSP half-band response in this standalone OXP.
+const KAISER_BETA: f64 = 7.03;
 
 struct HalfBandTaps {
     center_up: f64,
