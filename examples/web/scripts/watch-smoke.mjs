@@ -50,18 +50,24 @@ try {
   await page.click("#play");
   await page.waitForFunction(() => window.oxitone && document.querySelector("#play").textContent === "Pause");
   const gain = () => page.evaluate(() => window.oxitone.project.master.level);
-  const active = async () => {
-    await page.waitForFunction(
-      () => {
-        const data = new Float32Array(1024);
-        window.oxitone.analyser.getFloatTimeDomainData(data);
-        return data.some((v) => Math.abs(v) > 0.0001);
-      },
-      {},
-      { timeout: 5000 },
-    );
-    return page.evaluate(async () => (await window.oxitone.session.state()).state === "playing");
-  };
+  const active = () =>
+    page.evaluate(async () => {
+      const { session, analyser } = window.oxitone;
+      const start = BigInt((await session.state()).cursor);
+      const data = new Float32Array(1024);
+      const deadline = performance.now() + 5000;
+      // A graph swap flushes the ring. Require newly consumed PCM, not the
+      // analyser's last pre-swap window or just the graph's transport state.
+      do {
+        await new Promise(requestAnimationFrame);
+        if (!session.diagnostics().running) continue;
+        const state = await session.state();
+        if (state.state !== "playing" || BigInt(state.cursor) < start + 1024n) continue;
+        analyser.getFloatTimeDomainData(data);
+        if (data.some((v) => Math.abs(v) > 0.0001)) return true;
+      } while (performance.now() < deadline);
+      return false;
+    });
   await writeFile(fixture, edit("p.master.level = 0.8", "p.master.level = 0.42"));
   await page.waitForFunction(
     () => document.querySelector("#status").textContent === "Code updated · Rust graph accepted",
@@ -90,6 +96,7 @@ try {
     diagnostics: window.oxitone.session.diagnostics(),
     audioSinks: window.oxitoneTestAudioSinks,
   }));
+  assert(report.diagnostics.running);
   assert(report.audioSinks.length > 0 && report.audioSinks.every((context) => context.sink.type === "none"));
   await writeFile(new URL("watch-report.json", output), JSON.stringify(report, null, 2) + "\n");
   console.log(JSON.stringify(report));

@@ -16,6 +16,8 @@ pub struct Engine {
     pub left: Vec<f32>,
     pub right: Vec<f32>,
     pub binary: Vec<u8>,
+    #[cfg(feature = "wav-export")]
+    pub(crate) parameter_events: Vec<oxitone_render::ParameterEventInput>,
 }
 
 pub fn invalid(message: impl Into<String>) -> OxitoneError {
@@ -50,6 +52,8 @@ impl Engine {
             left: Vec::new(),
             right: Vec::new(),
             binary: Vec::new(),
+            #[cfg(feature = "wav-export")]
+            parameter_events: Vec::new(),
         })
     }
 
@@ -86,12 +90,12 @@ impl Engine {
         let mut graph = self.build(&snapshot, 10.0)?;
         // Transfer transport only after all graph/sample validation succeeds.
         if let Some(old) = &self.graph {
-            graph.seek(old.transport().cursor);
-            graph.transport_mut().state = old.transport().state;
-            graph.transport_mut().loop_region = old.transport().loop_region;
+            graph.inherit_transport(old)?;
         }
         self.left = vec![0.0; graph.block_size()];
         self.right = vec![0.0; graph.block_size()];
+        #[cfg(feature = "wav-export")]
+        self.parameter_events.clear();
         self.graph = Some(graph);
         self.snapshot = Some(snapshot);
         self.state()

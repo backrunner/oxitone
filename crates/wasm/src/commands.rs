@@ -1,23 +1,15 @@
 //! Versioned control messages, intentionally separate from the block processor.
 use crate::assets::ImportedAsset;
 use crate::engine::{invalid, Engine};
-#[cfg(feature = "wav-export")]
-use oxitone_core::pcg32::{hash64, Hash64Part};
 use oxitone_core::{
     wire::{ProjectSnapshot, SampleFormat},
     Beat, OxitoneError,
 };
 #[cfg(feature = "midi-export")]
 use oxitone_render::midi::{export_midi, MidiExportOptions};
-#[cfg(feature = "wav-export")]
-use oxitone_render::wav::{WavBitDepth, WavWriter};
 use oxitone_render::ParameterEventInput;
 use serde::Deserialize;
 use serde_json::{json, Value};
-#[cfg(feature = "wav-export")]
-use std::io::Cursor;
-#[cfg(feature = "wav-export")]
-use std::path::Path;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -140,12 +132,16 @@ impl Engine {
                 value,
                 at_frame,
             } => {
-                self.graph_mut()?.enqueue_parameter(&ParameterEventInput {
+                let graph = self.graph_mut()?;
+                let event = ParameterEventInput {
                     entity_id,
                     parameter_id,
                     value,
-                    at_frame: frame(at_frame)?,
-                })?;
+                    at_frame: frame(at_frame)?.or(Some(graph.transport().cursor)),
+                };
+                graph.enqueue_parameter(&event)?;
+                #[cfg(feature = "wav-export")]
+                self.parameter_events.push(event);
                 Ok(Value::Null)
             }
             Command::RenderWav {
@@ -204,65 +200,5 @@ impl Engine {
                 Ok(Value::Null)
             }
         }
-    }
-
-    #[cfg(feature = "wav-export")]
-    fn wav(
-        &mut self,
-        frames: u32,
-        start: u64,
-        bits: u8,
-        dither: bool,
-    ) -> Result<Value, OxitoneError> {
-        let depth = match bits {
-            16 => WavBitDepth::Pcm16,
-            24 => WavBitDepth::Pcm24,
-            32 => WavBitDepth::Float32,
-            _ => return Err(invalid("bitDepth must be 16, 24 or 32")),
-        };
-        if frames == 0 || u64::from(frames) * 2 * depth.bytes_per_sample() > 256 * 1024 * 1024 {
-            return Err(invalid(
-                "Wasm WAV export must contain 1 frame through 256 MiB of PCM",
-            ));
-        }
-        start
-            .checked_add(u64::from(frames))
-            .ok_or_else(|| invalid("render frame overflow"))?;
-        let snapshot = self
-            .snapshot
-            .as_ref()
-            .ok_or_else(|| invalid("compile a project first"))?;
-        let mut graph = self.build(snapshot, frames as f64 / snapshot.sample_rate as f64)?;
-        let dither_seed = dither.then(|| {
-            hash64(&[
-                Hash64Part::Int(snapshot.seed),
-                Hash64Part::Str("oxitone.render.dither".into()),
-                Hash64Part::Int(0),
-            ])
-        });
-        let mut writer = WavWriter::from_writer(
-            Cursor::new(Vec::new()),
-            Path::new("memory.wav"),
-            snapshot.sample_rate,
-            depth,
-            dither_seed,
-            graph.block_size(),
-        )?;
-        let mut left = vec![0.0; graph.block_size()];
-        let mut right = vec![0.0; graph.block_size()];
-        graph.seek(start);
-        graph.transport_mut().begin_render(start);
-        let mut remaining = frames as usize;
-        while remaining > 0 {
-            let count = remaining.min(left.len());
-            graph.process_block(&mut left, &mut right);
-            if graph.faulted() {
-                return Err(invalid("render graph faulted"));
-            }
-            writer.write_block(&left[..count], &right[..count])?;
-            remaining -= count;
-        }
-        self.binary = writer.into_inner()?.into_inner();
-        Ok(json!({ "bytes": self.binary.len(), "frames": frames.to_string() }))
     }
 }

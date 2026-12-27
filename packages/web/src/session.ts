@@ -1,6 +1,6 @@
 import type { SampleFormat } from "./types.js";
 import { WebRuntimeError } from "./errors.js";
-import { PcmRing, RUNNING, UNDERRUNS } from "./ring.js";
+import { defaultRingFrames, PcmRing, RUNNING, UNDERRUNS } from "./ring.js";
 import { snapshotOf } from "./wasm.js";
 import type {
   ProjectInput,
@@ -61,10 +61,10 @@ export class WebAudioSession {
         "DeviceUnavailable",
         "Web Audio requires a secure, cross-origin isolated page (COOP: same-origin; COEP: require-corp)",
       );
-    const ring = PcmRing.create(options.ringFrames ?? 4096);
     const context = options.context ?? new AudioContext({ latencyHint: "interactive" });
     let worker: Worker | undefined, output: AudioWorkletNode | undefined, session: WebAudioSession | undefined;
     try {
+      const ring = PcmRing.create(options.ringFrames ?? defaultRingFrames(context.sampleRate));
       await context.audioWorklet.addModule(options.workletUrl ?? new URL("./worklet.js", import.meta.url));
       output = new AudioWorkletNode(context, "oxitone-output", {
         numberOfInputs: 0,

@@ -1,5 +1,5 @@
 import { bundle, appOptions } from "./build.mjs";
-import { context } from "esbuild";
+import { context, stop } from "esbuild";
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
@@ -80,3 +80,18 @@ const server = createServer(async (req, res) => {
 server.listen(Number(process.env.OXITONE_WEB_PORT ?? 4173), "127.0.0.1", () => {
   console.log("Oxitone Web Audio: http://127.0.0.1:" + server.address().port);
 });
+
+// Dispose the watcher before exiting. Otherwise esbuild may retain the
+// smoke runner's stderr pipe and keep the parent alive after a successful test.
+async function shutdown() {
+  server.close();
+  for (const client of clients) client.end();
+  server.closeAllConnections();
+  try {
+    await watcher.dispose();
+  } finally {
+    await stop();
+  }
+}
+process.once("SIGTERM", shutdown);
+process.once("SIGINT", shutdown);

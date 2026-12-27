@@ -7,6 +7,16 @@ export const WRITE = 0,
   ACK = 5,
   FLUSH_AT = 6;
 export const HEADER_WORDS = 8;
+/** Keep the normal 48 kHz lookahead in time at higher device rates.
+ * A second window is available for synchronous control work. */
+export function renderHorizon(rate: number): number {
+  return Math.min(32768, 256 * Math.max(8, Math.ceil(rate / 6000)));
+}
+
+export function defaultRingFrames(rate: number): number {
+  return 2 ** Math.ceil(Math.log2(2 * renderHorizon(rate)));
+}
+
 export class PcmRing {
   readonly header: Int32Array;
   readonly left: Float32Array;
@@ -37,6 +47,7 @@ export class PcmRing {
   write(left: Float32Array, right: Float32Array): boolean {
     if (
       Atomics.load(this.header, ACK) !== Atomics.load(this.header, EPOCH) ||
+      left.length !== right.length ||
       left.length > this.frames - this.buffered()
     )
       return false;

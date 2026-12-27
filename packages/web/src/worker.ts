@@ -1,5 +1,6 @@
 import { WasmRuntime } from "./runtime.js";
-import { ACK, EPOCH, RUNNING, PcmRing } from "./ring.js";
+import { ACK, EPOCH, RUNNING, PcmRing, renderHorizon } from "./ring.js";
+import { PcmProducer } from "./producer.js";
 import { PresentationCursor } from "./presentation.js";
 import type { ProjectSnapshot } from "@oxitone/protocol";
 import type { SampleFormat, WasmTransport } from "./types.js";
@@ -13,8 +14,9 @@ const scope = globalThis as unknown as {
   postMessage(message: unknown): void;
 };
 let engine: WasmRuntime | undefined, ring: PcmRing | undefined;
+let producer: PcmProducer | undefined;
 let sampleRate = 0,
-  blockSize = 0,
+  horizon = 0,
   playing = false,
   primed = false;
 const cursor = new PresentationCursor();
@@ -25,19 +27,20 @@ function audibleFrame(): bigint {
   return cursor.current(ring!);
 }
 function flush(at: bigint): void {
+  producer?.flush();
   ring!.flush();
   cursor.reset(ring!, at);
   primed = false;
 }
 function pump(): void {
   timer = setTimeout(pump, 4);
-  if (!engine || !ring || !playing || Atomics.load(ring.header, ACK) !== Atomics.load(ring.header, EPOCH)) return;
+  fill(horizon);
+}
+function fill(target: number): void {
+  if (!engine || !ring || !producer || !playing || Atomics.load(ring.header, ACK) !== Atomics.load(ring.header, EPOCH))
+    return;
   try {
-    const target = Math.min(ring.frames, Math.max(blockSize, 2048));
-    while (ring.buffered() + blockSize <= target) {
-      const [left, right] = engine.process();
-      if (!ring.write(left, right)) break;
-    }
+    producer.fill(engine, ring, target);
     if (!primed) {
       primed = true;
       Atomics.store(ring.header, RUNNING, 1);
@@ -53,20 +56,22 @@ async function handle(request: Request): Promise<unknown> {
     engine = await WasmRuntime.create(request.wasmUrl as string);
     ring = new PcmRing(request.buffer as SharedArrayBuffer, request.frames as number);
     sampleRate = request.sampleRate as number;
+    horizon = Math.min(renderHorizon(sampleRate), ring.frames);
     pump();
     return null;
   }
   if (!engine || !ring) throw new Error("Worker is not initialized");
   switch (request.type) {
     case "importSample":
+      fill(Math.min(ring.frames, horizon * 2));
       return engine.importSample(request.bytes as Uint8Array, request.format as SampleFormat);
     case "compile": {
       const snapshot = request.snapshot as ProjectSnapshot;
       if (snapshot.sampleRate !== sampleRate) throw new Error("Project sampleRate must match AudioContext.sampleRate");
-      if (snapshot.blockSize > Math.min(2048, ring.frames))
-        throw new Error("Project blockSize exceeds the Web Audio render horizon");
+      if (snapshot.blockSize > horizon) throw new Error("Project blockSize exceeds the Web Audio render horizon");
+      fill(Math.min(ring.frames, horizon * 2));
       const state = engine.compileSnapshot(snapshot); // failure keeps previous graph and ring
-      blockSize = state.blockSize;
+      producer = new PcmProducer(state.blockSize);
       const at = audibleFrame();
       flush(at);
       engine.transport({ command: "seek", frame: at });

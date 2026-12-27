@@ -949,6 +949,13 @@ native `compile(engine, snapshot, options?: {assetBaseDir?: string})` 在控制�
 - `compile(engineId, snapshotJson)`：完整编译 `RenderGraph` 并由 engine registry 持有（互斥锁保护的控制线程状态；编译在锁外进行）。后续 `enqueueTransport`/`setParameter` 作用于该图。重新 compile 替换图并清空已排队的 parameter events；实时播放中重新 compile 时，新图经命令队列在 block boundary 换入 render worker（或 direct callback），旧图经有界队列交给控制线程销毁。实时 session 内 sampleRate/blockSize 变化报 InvalidProject；命令队列满报 RealtimeFault，拒绝的 compile 保留旧图和参数索引。
 - `enqueueTransport(engineId, commandJson)`：命令为 `{type:'transport', command:'play'|'pause'|'stop'|'seek', frame?, beat?, loopRegion?: {startFrame,endFrame}}`（`frame`/`beat` 二选一；loopRegion 使用项目采样率 frame，end exclusive）；返回 `{"state":"stopped|playing|paused|rendering","cursor":"<frame string>"}`。首次 `play` 启动实时输出：解析设备（`outputDeviceId` 或系统默认）、协商采样率/buffer、启动 render-ahead worker 与 CoreAudio HAL stream；此后 play/pause/stop/seek 经 lock-free command queue 在 **ring horizon** 生效，`seek`/`play(from)` flush voices。首次 `play` 前 transport 只推进离线状态（不发声）。设备不可用时不启动 session，transport 置 paused 并报 `DeviceUnavailable`；engine 未 compile 时报 `InvalidProject`。
 - `setParameter(engineId, entityId, parameterId, value, atFrame?)`：`value` 为**物理值**，按目标 `ParameterSpec.min..max` 校验；越界/非有限值报 `AutomationRange`，未知 entity/parameter 报 `AutomationTargetInvalid`。控制线程对照 compile 期固化的 target 快照同步校验后经 worker 命令队列投递，在 ring horizon 生效（`atFrame` 缺省 = 当前 cursor）；离线渲染经过该 frame 时同样生效。Channel `swing` 仅可自动化、不接受 runtime `setParameter`，报 `AutomationTargetInvalid`。
+- 快照、导出、检查的采样率与块长都必须大于零。换图前若未开启设备，Rust 会按
+  新旧采样率换算游标和循环端点。帧换算用 `u128` 中间值按最近整数取整，半帧向上。
+  传入的时间范围、尾音与换算结果都必须落在 `u64` 时间轴内。
+- Native 与 Wasm 以事件进入时的编译时钟记录 `setParameter`，缺省帧在接收时确定。
+  离线渲染与检查按目标采样率从原始记录换算，每次渲染互不改写。显式提供的非空
+  `parameterEvents` 使用目标帧坐标并覆盖捕获列表。接受新编译后清空上版事件。
+  实时事件容量用尽时返回 `RealtimeFault` 并计入 `queueDrops`。
 - `listOutputDevices()`：返回 CoreAudio 输出设备列表（默认设备在前），`id` 为设备 UID（可作 `outputDeviceId`），含 `nominalSampleRates`、`bufferFrameSizeRange`、`isDefault`。
 - `getOutputLatency(engineId)`：返回 `OutputLatency`（frame 以项目采样率计，秒双表示）：`ring`（render-ahead horizon，direct 模式为 0）+ `resampler`（polyphase 群延迟）+ `deviceBuffer` + `safetyOffset` + `deviceLatency`。engine 未在播放时报 `DeviceUnavailable`。
 - `getDiagnostics(engineId)`：返回结构化诊断快照 `{state, cursor, blocks, deadlineMisses, xruns, nanBlocks, queueDrops, performanceWarnings, engineLoad, ringOccupancyFrames, blockTimeNs:{p50,p95,p99,max}, events}`；`events` 是上次调用以来产生的诊断事件（`Underrun`、`PerformanceWarning`、`RealtimeFault`、`DeviceChange`、`DeviceUnavailable`、`ModeFallback`），读取即清空。engine 未在播放时报 `DeviceUnavailable`。

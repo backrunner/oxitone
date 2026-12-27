@@ -5,6 +5,8 @@ mod commands;
 pub mod engine;
 #[cfg(target_family = "wasm")]
 mod memory;
+#[cfg(feature = "wav-export")]
+mod wav;
 
 use engine::Engine;
 use serde_json::json;

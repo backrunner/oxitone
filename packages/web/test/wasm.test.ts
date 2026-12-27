@@ -89,6 +89,17 @@ describe("actual import-free Wasm engine", () => {
     e.setParameter(p.channels[0]!.id, "level", 0, BigInt(e.state().cursor));
     expect(() => e.process()).not.toThrow();
   });
+  it("retimes a playing cursor and its loop when recompiling at a new rate", async () => {
+    const e = await engine();
+    e.compile(new Project({ sampleRate: 48_000 }));
+    e.transport({ command: "play", frame: 23_968, loop: { startFrame: 12_000, endFrame: 24_000 } });
+    expect(e.compile(new Project({ sampleRate: 96_000 })).cursor).toBe("47936");
+    e.process();
+    expect(e.state().cursor).toBe("24064");
+    e.transport({ command: "play", frame: 0, loop: { startFrame: 0, endFrame: 2 ** 32 } });
+    e.process();
+    expect(e.state().cursor).toBe("128");
+  });
   it("matches the native WAV encoder/DSP and keeps offline exports independent of transport", async () => {
     const e = await engine(),
       p = song(),
@@ -136,6 +147,20 @@ describe("actual import-free Wasm engine", () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+  it("holds one copy of a long WAV export in memory and frees the previous one", async () => {
+    const e = await engine();
+    e.compile(song());
+    e.renderWav({ frames: 128 });
+    const before = e.memoryDiagnostics().bytes;
+    const frames = 3_000_000;
+    const bytes = e.renderWav({ frames, bitDepth: 24 }).length;
+    expect(bytes).toBe(44 + frames * 6);
+    const grown = e.memoryDiagnostics().bytes;
+    // A buffer that doubles as it grows needs three times the file at its last step.
+    expect(grown - before).toBeLessThan(bytes * 1.5);
+    e.renderWav({ frames, bitDepth: 24 });
+    expect(e.memoryDiagnostics().bytes - grown).toBeLessThan(bytes * 0.5);
   });
   it("decodes and hash-validates in-memory sampler resources", async () => {
     const e = await engine();

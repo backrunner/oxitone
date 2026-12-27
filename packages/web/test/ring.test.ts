@@ -1,7 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { PcmRing, RUNNING, READ, WRITE } from "../src/ring.js";
+import { defaultRingFrames, PcmRing, renderHorizon, RUNNING, READ, WRITE } from "../src/ring.js";
 import { PresentationCursor } from "../src/presentation.js";
 describe("shared PCM output", () => {
+  it("maintains time for rendering across device rates with bounded storage", () => {
+    for (const [rate, size] of [
+      [44_100, 4096],
+      [48_000, 4096],
+      [88_200, 8192],
+      [96_000, 8192],
+      [176_400, 16384],
+      [192_000, 16384],
+    ] as const) {
+      const frames = defaultRingFrames(rate);
+      expect(frames).toBe(size);
+      expect(renderHorizon(rate) / rate).toBeGreaterThanOrEqual(2048 / 48_000);
+      expect(renderHorizon(rate) * 2).toBeLessThanOrEqual(frames);
+      expect(PcmRing.create(frames).frames).toBe(frames);
+    }
+  });
+  it("does not publish incomplete stereo blocks", () => {
+    const ring = PcmRing.create(512);
+    expect(ring.write(new Float32Array(128), new Float32Array(127))).toBe(false);
+    expect(ring.buffered()).toBe(0);
+  });
   it("tracks consumed frames without skipping the initial span before a loop or counting flushed PCM", () => {
     const ring = PcmRing.create(512),
       cursor = new PresentationCursor();

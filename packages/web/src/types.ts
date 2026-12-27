@@ -42,6 +42,8 @@ export interface WebAudioOptions {
   context?: AudioContext;
   workerUrl?: string | URL;
   workletUrl?: string | URL;
+  /** Power of two from 512 to 65536. Defaults to 4096 through 48 kHz,
+   * 8192 at 96 kHz and 16384 at 192 kHz. */
   ringFrames?: number;
 }
 export interface WebAudioDiagnostics {

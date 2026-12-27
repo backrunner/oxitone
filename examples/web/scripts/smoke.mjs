@@ -85,14 +85,36 @@ try {
   const paused = await measure();
   assert.equal(paused.peak, 0);
   assert.equal(paused.state.state, "paused");
-  await page.evaluate(() => window.oxitone.session.seek(480000));
+  const tenSeconds = initial.diagnostics.sampleRate * 10;
+  await page.evaluate((frame) => window.oxitone.session.seek(frame), tenSeconds);
   const seek = await page.evaluate(() => window.oxitone.session.state());
-  assert.equal(seek.cursor, "480000");
+  assert.equal(seek.cursor, String(tenSeconds));
   await page.click("#play");
-  assert((await measure()).peak > 0.01);
+  const resumed = await measure();
+  assert(resumed.peak > 0.01);
+  assert.equal(resumed.diagnostics.sampleRate, initial.diagnostics.sampleRate);
+  report.afterUpdatesAndSeek = resumed.diagnostics;
   await page.screenshot({ path: new URL("web-audio-dark.png", output).pathname });
   await page.emulateMedia({ colorScheme: "light" });
   await page.screenshot({ path: new URL("web-audio-light.png", output).pathname });
+  if (initial.diagnostics.sampleRate === 48000) {
+    // Exercise a block as large as the normal render horizon. The next
+    // block must be queued while part of the previous block remains.
+    await page.evaluate(async () => {
+      const { project, session } = window.oxitone;
+      const snapshot = "snapshot" in project ? project.snapshot() : project;
+      await session.update({ ...snapshot, blockSize: 2048 });
+    });
+    await page.waitForFunction(() => window.oxitone.session.diagnostics().running);
+    const large = await measure();
+    assert.equal(large.state.blockSize, 2048);
+    assert(large.peak > 0.01);
+    assert(BigInt(large.state.cursor) > BigInt(resumed.state.cursor) + 2048n);
+    report.largeBlock = {
+      ...large.diagnostics,
+      newUnderruns: large.diagnostics.underruns - resumed.diagnostics.underruns,
+    };
+  }
   if (process.env.OXITONE_WEB_FULL_SONGS === "1") {
     for (const slug of ["after-the-horizon"]) {
       console.log(
@@ -109,7 +131,7 @@ try {
         { timeout: 60000 },
       );
       await page.click("#play");
-      await page.evaluate(() => window.oxitone.session.seek(48000 * 60));
+      await page.evaluate(() => window.oxitone.session.seek(window.oxitone.session.context.sampleRate * 60));
       await page.waitForTimeout(500);
       const result = await measure();
       assert(result.peak > 0.01);

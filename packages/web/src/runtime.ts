@@ -152,6 +152,8 @@ export class WasmRuntime {
     });
   }
 
+  /** Schedule at the current project frame or at an explicit frame. Full
+   * builds replay accepted events in WAV exports until the next compile. */
   setParameter(entityId: string, parameterId: string, value: number, atFrame?: bigint | number): void {
     this.command({
       type: "setParameter",

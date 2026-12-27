@@ -66,7 +66,10 @@ ABI 导出（Wasm32 指针/长度均为 u32，所有调用均同步）：
 `exportMidi{options?:{ppq,tempoEventResolutionTicks}}`、
 `resolveBeatDuration{snapshot,startBeat:BeatWire,durationSeconds}`、`dispose`。
 位置范围为 0..2^53-1，loop 必须 end>start，默认 WAV 为 float32，无 float dither。
-WAV convenience 导出输出 PCM ≤256 MiB，不改变 active graph/transport；构建产物设定
+成功编译替换图时重置录制的参数事件，并把游标和循环按新采样率换算。循环边界
+距离先在 `u64` 下限制为当前块长，再转为 Wasm32 的 `usize`。渲染 WAV 重放本版
+捕获的宿主参数事件，最后一块按实际剩余长度处理。
+WAV convenience 导出输出 PCM ≤256 MiB，写入前一次性预留整个文件并释放上一次导出（不足时返回错误而非 trap），不改变 active graph/transport；构建产物设定
 1 GiB memory 上限。`importSample` 解码一次以校验并返回元数据，随后只保留编码字节；compile
 仅在 prepared cache（内容 hash、edit、引擎采样率）未命中时重新解码并立即释放该 PCM，因此
 已编译工程每个样本只常驻一份 prepared float 副本。普通 JSON/资源/graph 验证失败可恢复；Wasm trap/OOM 需要新实例，
@@ -80,8 +83,14 @@ Web Audio 采样率以 AudioContext 实际值为准；项目不匹配时显式�
 underrun。pause/seek/换图必须 flush 旧 PCM，不能在新位置混入缓存音频。
 无效代码或快照不替换已接受工程。关闭 session 终止 Worker、断开节点并释放自有 context。
 
-ringFrames 为 512..65536 的 2 次幂，默认 4096；render horizon 至多 2048，blockSize
-必须放入 ring/horizon。flush 递增 epoch，consumer 推进自己的 READ 到 flush target 并
+ringFrames 为 512..65536 的 2 次幂。常规预渲染量在 48 kHz 及以下为 2048 帧，
+更高采样率按 2048/48000 秒向上对齐到 256 帧，最多 32768 帧。默认 ring 为
+预渲染量两倍向上取整的 2 次幂（48/96/192 kHz 分别 4096/8192/16384 帧）。
+指定 ring 时用其容量限制预渲染量，blockSize 必须放得下。Worker 在同步编译或
+导入前尽量补足两倍预渲染量，按每轮开始时的剩余空间和目标水位限制工作量。
+不足目标时提前生成下一整块，可多排队至多一块减一帧。若 ring 放不下整块，Worker
+复制并保留未写入的部分，下次优先发布；flush 一并丢弃余帧。左右平面长度必须相等。
+flush 递增 epoch，consumer 推进自己的 READ 到 flush target 并
 发布 ACK 后 producer 才能写新 PCM；期间输出零。展示游标追踪实际消费帧，不能从已
 wrap 的 render-head 简单减去 bufferedFrames（会跳过首次 loop 前的段落）。
 Worker 的普通 compile 先构建后换图，但大型编译会占用同一 producer：可能 drain ring；
@@ -90,6 +99,7 @@ Rust 接受后更新展示；无限循环 authoring 需调用方的有界 Worker
 
 验收包括真实 Wasm 实例有声处理、native/wasm PCM 容差对拍、内存样本/效果链/MIDI/WAV、
 参数事件/seek/失败恢复、process 内存稳定、实际浏览器 AudioWorklet 输出与有声 demo。
+用 `OXITONE_WEB_TEST_SAMPLE_RATE` 分别运行 44100/48000/88200/96000/176400/192000 Hz 无设备浏览器测试。
 记录 Wasm/Worker microbench、浏览器 underrun 和运行环境；不把这些记录当成设备长测。
 
 测试约束：用户要求测试不走系统音频设备。浏览器自动化必须在任何图连接前使用

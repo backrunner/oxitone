@@ -10,14 +10,19 @@ export function launchSilentBrowser() {
 }
 
 export async function silentPage(browser, options = {}) {
+  const requested = process.env.OXITONE_WEB_TEST_SAMPLE_RATE;
+  const rate = requested === undefined ? 0 : Number(requested);
+  if (requested !== undefined && ![44100, 48000, 88200, 96000, 176400, 192000].includes(rate)) {
+    throw new RangeError("Invalid test sample rate");
+  }
   const page = await browser.newPage(options);
-  await page.addInitScript(() => {
+  await page.addInitScript((rate) => {
     const NativeContext = globalThis.AudioContext;
     const contexts = [];
     globalThis.AudioContext = class SilentAudioContext extends NativeContext {
       constructor(options = {}) {
-        super({ ...options, sinkId: { type: "none" } });
-        if (this.sinkId?.type !== "none") {
+        super({ ...options, ...(rate ? { sampleRate: rate } : {}), sinkId: { type: "none" } });
+        if (this.sinkId?.type !== "none" || (rate && this.sampleRate !== rate)) {
           void this.close();
           throw new Error("Tests require AudioContext sinkId:{type:'none'}; system output is forbidden");
         }
@@ -32,6 +37,6 @@ export async function silentPage(browser, options = {}) {
       get: () =>
         contexts.map((context) => ({ sink: { type: context.sinkId?.type ?? context.sinkId }, state: context.state })),
     });
-  });
+  }, rate);
   return page;
 }
