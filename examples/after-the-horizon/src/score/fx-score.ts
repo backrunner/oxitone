@@ -4,7 +4,7 @@ import { harmonyAt } from "./harmony.js";
 import type { Mix } from "../mix/mix.js";
 import { bar, note, phrase } from "../shared.js";
 
-/** Use risers into both drops and leave the two sides of Undertow clear of impacts. */
+/** Risers into both drops, an impact on each of them and on every phrase of the melodic ones. */
 export function writeTransitions(p: Project, mix: Mix) {
   const glass = p.addTrack("Aurora · reverse chords").use(mix.glass);
   const lift = p.addTrack("Noise · build lift").use(mix.lift);
@@ -50,11 +50,12 @@ export function writeTransitions(p: Project, mix: Mix) {
     phrase(riser, start + 8, 8, [note(54, 0, 30.9, 0.7)], "Riser · one octave in eight bars");
     bar(swell, start + 7, [note(72, 2, 1.98, 0.6)], "Swell · into the rise");
   }
-  // Only the first entrance needs a noise transient. Leave the second
-  // kick and hook exposed, with a softer wash just behind them.
-  bar(impact, form.dropI, [note(60, 0, 3.5, 0.95)], "Impact · drop");
+  for (const start of dropStarts) {
+    bar(impact, start, [note(60, 0, 3.5, 0.95)], "Impact · drop");
+    bar(swell, start - 1, [note(72, 1, 1.9, 0.6)], "Swell · into the gap");
+  }
   phrase(fall, form.dropI, 2, [note(72, 0, 6.5, 0.8)], "Air · release");
-  phrase(fall, form.dropII, 2, [note(72, 0.14, 5.6, 0.4)], "Air · behind the hook");
+  phrase(fall, form.dropII, 2, [note(72, 0, 5.6, 0.7)], "Air · release");
   for (const { start, kind } of dropPhrases) {
     if (!dropStarts.includes(start as (typeof dropStarts)[number])) {
       bar(swell, start - 1, [note(72, 2, 1.98, kind === "hook" ? 0.56 : 0.72)], "Swell · into the phrase");

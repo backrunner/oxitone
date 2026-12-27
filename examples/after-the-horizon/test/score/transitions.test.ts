@@ -10,12 +10,7 @@ const hertz = (normalized: number) => 20 * 1000 ** normalized;
 it("opens the low-pass of the kit as it enters and keeps it open until a drop has landed", () => {
   const s = createDubstepSong().snapshot();
   const bus = (name: string) => s.mixerChannels.find((m) => m.name === name)!;
-  const shells = [
-    "Kick · detector",
-    "Snare · backbeat",
-    "Fills · toms and ghost snares",
-    "Percussion · hands and sticks",
-  ];
+  const shells = ["Kick · detector", "Snare · backbeat", "Fills · toms and ghost snares", "Percussion · rim click"];
   for (const name of shells) {
     const index = bus(name).inserts.length - 1;
     expect(bus(name).inserts[index]).toMatchObject({
@@ -248,18 +243,18 @@ it("throws the last chord of a drop into the long hall and clears both returns b
   expect(space.inserts[0]).toMatchObject({ pluginId: "oxitone.reverb" });
 });
 
-it("leaves the second kick clear of the build tail, impact burst and doubled cymbal", () => {
+it("lands both drops on kick, crash, sub, bass and impact out of a cleared beat", () => {
   const s = createDubstepSong().snapshot();
-  const beat = form.dropII * 4;
-  const starts = (name: string) => events(s, name).filter((n) => n.t >= beat && n.t < beat + 0.1);
-  for (const name of ["Kick", "Crash", "Lead · horizon theme", "Pressure · drop sub"])
-    expect(starts(name)).toHaveLength(1);
-  for (const name of ["Impact · arrivals", "Noise · release", "Ride and crash layer", "Growl · talking bass"])
-    expect(starts(name)).toEqual([]);
-  for (const name of ["Space · long hall", "Hall · filtered return", "Hook · dotted echo"]) {
-    const gain = lane(s, name, "level");
-    expect(gain(beat - 0.03)).toBe(0);
-    expect(gain(beat + 0.1)).toBe(0);
-    expect(gain(beat + 0.5)).toBeGreaterThan(0);
+  for (const start of dropStarts) {
+    const beat = start * 4;
+    const starts = (name: string) => events(s, name).filter((n) => n.t >= beat && n.t < beat + 0.1);
+    for (const name of ["Kick", "Crash", "Ride and crash layer", "Sub", "Impact · arrivals", "Noise · release"])
+      expect(starts(name), name).toHaveLength(1);
+    for (const name of ["Space · long hall", "Hall · filtered return"])
+      expect(lane(s, name, "level")(beat - 0.1), name).toBeLessThan(0.1);
   }
+  // Drop I opens on the hook, Drop II on the growl alone.
+  const at = (name: string, bar: number) => events(s, name).filter((n) => n.t === bar * 4).length;
+  expect([at("Lead · horizon theme", form.dropI), at("Maw · talking growl", form.dropI)]).toEqual([1, 0]);
+  expect([at("Lead · horizon theme", form.dropII), at("Maw · talking growl", form.dropII)]).toEqual([0, 1]);
 });

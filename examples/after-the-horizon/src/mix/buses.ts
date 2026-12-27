@@ -89,14 +89,14 @@ export function createBuses(p: Project, percussion: ReturnType<typeof createDrum
       effect("filter", { mode: 1, slope: 1, cutoffHz: 120, resonance: 0.707 }),
       effect("multibandDynamics", { depth: 0.22, time: 1, upwardDb: 8, downwardRatio: 2.5, highGainDb: 1 }),
       effect("eq", {
-        "band2.freqHz": 720,
-        "band2.q": 0.8,
-        "band2.gainDb": -3,
+        "band2.freqHz": 900,
+        "band2.q": 0.6,
+        "band2.gainDb": -4,
         "band3.freqHz": 3000,
         "band3.q": 0.7,
         "band3.gainDb": 0.5,
         "band4.freqHz": 8000,
-        "band4.gainDb": 2.5,
+        "band4.gainDb": 4,
       }),
       effect("stereoImager", { lowHz: 240, highHz: 2400, lowWidth: 0, midWidth: 1.35, highWidth: 1.5 }),
       // Keep the first edge of each stab, then settle the sustained voices.
@@ -107,7 +107,7 @@ export function createBuses(p: Project, percussion: ReturnType<typeof createDrum
         releaseMs: 150,
         kneeDb: 6,
         sidechainHpHz: 120,
-        makeupDb: 1.7,
+        makeupDb: 0.5,
       }),
       // The four saw layers occasionally line up. Round those crests before
       // the limiter can turn down the whole chord for the next 60 ms.
@@ -136,7 +136,7 @@ export function createBuses(p: Project, percussion: ReturnType<typeof createDrum
       effect("eq", {
         "band2.freqHz": 900,
         "band2.q": 0.9,
-        "band2.gainDb": -2,
+        "band2.gainDb": -3,
         "band3.freqHz": 3100,
         "band3.q": 0.8,
         "band3.gainDb": 0.5,

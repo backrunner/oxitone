@@ -80,6 +80,17 @@ export function applyBuildMotion(mix: Mix) {
     ),
   );
 
+  // Thin the kick out under the roll. The sub of the drop is then the first low note in four bars.
+  const shelf = d.kickBus.inserts.findIndex((fx) => fx.pluginId === "oxitone.eq");
+  const kickShelf = [
+    [0, 2.5],
+    [40, 2.5],
+    [58, -20],
+    [63.7, -20],
+    [64, 2.5],
+  ] as const;
+  d.kickBus.automate(`insert.${shelf}.parameter.band1.gainDb`, perBuild(kickShelf, linear(-24, 24)));
+
   // Noise: the band-pass climbs four octaves and the fader follows it.
   mix.lift.automate(
     "filter.cutoff",

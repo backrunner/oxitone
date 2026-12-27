@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
 
+/**
+ * The steepest sine in the score: D2 with its octave at 0.2, 0.254 at the fader, moves
+ * 0.254 · 2π · (73.4 + 0.2 · 146.8) / 48000 = 0.0034 per frame. A restarted cycle jumps further.
+ */
+const MAX_STEP = 0.0036;
+
 // This tap precedes saturation and ducking. The limit belongs to these sub patches
 // at its scored level and pitch range. Drum transients can legitimately exceed it.
 export function checkSubContinuity(wav: Buffer, frames: number) {
@@ -29,6 +35,6 @@ export function checkSubContinuity(wav: Buffer, frames: number) {
     }
     previous = sample;
   }
-  assert(maxStep > 0 && maxStep <= 0.003, `Unexpected sub step ${maxStep} at frame ${atFrame}`);
+  assert(maxStep > 0 && maxStep <= MAX_STEP, `Unexpected sub step ${maxStep} at frame ${atFrame}`);
   return { maxStep, atFrame };
 }

@@ -20,7 +20,6 @@ export const DEMO_SOUNDPACK_IDS: readonly SoundpackId[] = [
   "cello-section-sustain",
   "modern-edm-kit",
   "vintage-rock-kit",
-  "world-percussion-kit",
 ];
 
 export interface SongAssets {
@@ -34,12 +33,11 @@ export interface SongAssets {
   readonly edmKit: InstrumentRef;
   /** The recorded crash. */
   readonly rockKit: InstrumentRef;
-  readonly handKit: InstrumentRef;
 }
 
 export type SongAssetFactory = (project: Project) => SongAssets;
 
-/** Multi-sampled pianos, orchestral strings, picked guitar, an electronic kit and hand percussion. */
+/** Multi-sampled pianos, orchestral strings, picked guitar and an electronic kit. */
 export function defaultSongAssets(project: Project): SongAssets {
   return {
     pianos: songPianos(project),
@@ -65,8 +63,6 @@ export function defaultSongAssets(project: Project): SongAssets {
     edmKit: drumKit(project, "modern-edm-kit", { keyRange: [37, 57] }),
     // A key range registers every sample inside it. Only the crash is taken from this kit.
     rockKit: drumKit(project, "vintage-rock-kit", { keyRange: [49, 49], level: 2, cymbal: { decay: 0.72 } }),
-    // Tambourine, castanets, bongos, congas and maracas: about 1 MB of recordings.
-    handKit: drumKit(project, "world-percussion-kit", { keyRange: [54, 70] }),
   };
 }
 

@@ -1,8 +1,8 @@
 import type { Project } from "@oxitone/core";
 import type { createDrumMix } from "../mix/drum-mix.js";
-import { fullTurn, halfTurn, undertowFill } from "./drum-fills.js";
+import { cutupFill, fullTurn, halfTurn } from "./drum-fills.js";
 import { form, type DropPhrase } from "./form.js";
-import { ghostStrokes, handDrums, liftDetail, shakerBar, stickBar, tambourineBar } from "./percussion-score.js";
+import { liftDetail } from "./percussion-score.js";
 import { dropBar, dropHats } from "./phrasing.js";
 import { bar, note } from "../shared.js";
 
@@ -12,14 +12,11 @@ export function createDrumArrangement(p: Project, d: ReturnType<typeof createDru
   const snare = p.addTrack("Half-time snare").use(d.snare).use(d.snareTop).use(d.air);
   const clap = p.addTrack("Clap · behind the snare").use(d.clap);
   const hats = p.addTrack("Hats · pocket").use(d.hats);
-  const shaker = p.addTrack("Shaker · sixteenths").use(d.shaker);
   const crash = p.addTrack("Crash").use(d.crash);
   const ride = p.addTrack("Ride and crash layer").use(d.ride);
   const toms = p.addTrack("Toms · phrase fills").use(d.toms);
   const ghost = p.addTrack("Snare · ghost strokes").use(d.ghost);
   const stick = p.addTrack("Side stick · between the beats").use(d.stick);
-  const tambourine = p.addTrack("Tambourine · two and four").use(d.tambourine);
-  const hands = p.addTrack("Bongos and congas · pickups").use(d.hands);
   const roll = p.addTrack("Build · accelerating snare roll").use(d.roll);
 
   /** The mixer derives every ducking envelope from these two lists. */
@@ -47,44 +44,35 @@ export function createDrumArrangement(p: Project, d: ReturnType<typeof createDru
     drop(phrase: DropPhrase, pos: number) {
       const b = phrase.start + pos,
         plan = dropBar(phrase, pos);
-      // Pickups on an eighth are firmer than those on a sixteenth.
-      kicks(b, plan.kicks, (t) => (t === 0 ? 1 : t % 0.5 === 0 ? 0.86 : 0.78), "Kick · downbeat and pickups");
-      backbeats.push({ beat: b * 4 + 2, weight: 1 });
-      bar(snare, b, [note(38, 2, 0.14, 0.97)], "Snare · beat three");
-      const response = phrase.kind === "undertow";
-      bar(clap, b, [note(39, response ? 2.043 : 2.028, 0.15, response ? 0.95 : 0.82)], "Clap · behind the snare");
+      const cutup = phrase.kind === "cutup";
+      kicks(b, plan.kicks, (t) => (t % 1 === 0 ? 1 : 0.9), "Kick · downbeat and pickups");
+      for (const t of plan.snares) backbeats.push({ beat: b * 4 + t, weight: 1 });
+      bar(
+        snare,
+        b,
+        plan.snares.map((t) => note(38, t, 0.14, 1)),
+        "Snare · backbeat",
+      );
+      // The clap lands with the snare. A gap of more than a few milliseconds reads as a flam.
+      bar(
+        clap,
+        b,
+        plan.snares.map((t) => note(39, t + 0.008, 0.15, 0.9)),
+        "Clap · with the snare",
+      );
       bar(hats, b, dropHats(phrase, pos, plan), "Hats · offbeat accents");
-      if ((phrase.full && b > form.finale) || phrase.kind === "answer")
-        bar(shaker, b, shakerBar(plan.turn === "stop" ? 1.8 : plan.turn === "full" ? 2.5 : 4), "Shaker · sixteenths");
-
-      // Use only the recorded cymbal on the two sides of Undertow.
-      // Save the doubled crash for the third melodic call, four bars in.
-      const singleCrash = b === form.dropII || b === form.finale;
-      if (pos === 0 || (response && pos === 4)) {
-        const strength = singleCrash ? 0.72 : pos === 0 ? 0.94 : 0.81;
-        bar(crash, b, [note(49, 0, 1.5, strength)], "Crash · phrase entry");
+      if (pos % 4 === 0) {
+        bar(crash, b, [note(49, 0, 1.5, pos === 0 ? 0.94 : 0.78)], "Crash · phrase entry");
+        bar(ride, b, [note(49, 0, 1, pos === 0 ? 0.74 : 0.6)], "Crash · electronic layer");
       }
-      const layer = pos % 4 === 0 && !singleCrash ? [note(49, 0, 1, pos === 0 ? 0.7 : 0.72)] : [];
-      if (phrase.full && b >= form.finale + 2 && plan.turn !== "full" && plan.turn !== "stop")
-        layer.push(
-          ...[0, 1, 2, 3].filter((t) => pos % 4 !== 0 || t > 0).map((t) => note(51, t, 0.4, t === 2 ? 0.5 : 0.64)),
-        );
-      bar(ride, b, layer, pos % 4 === 0 ? "Crash · electronic layer" : "Ride · final chorus");
-
-      const fill =
-        phrase.kind === "undertow"
-          ? undertowFill(pos)
-          : plan.turn === "full"
-            ? fullTurn(phrase.start / 8)
-            : plan.turn === "half"
-              ? halfTurn(phrase.start / 8)
-              : [];
+      const fill = cutup
+        ? cutupFill(b - form.dropII)
+        : plan.turn === "full"
+          ? fullTurn(phrase.start / 8)
+          : plan.turn === "half"
+            ? halfTurn(phrase.start / 8)
+            : [];
       bar(toms, b, fill, "Toms · phrase turn");
-      if (plan.turn === "none") bar(ghost, b, ghostStrokes(pos, plan), "Snare · ghost strokes");
-      bar(stick, b, stickBar(phrase, pos, plan), "Side stick · syncopation");
-      bar(hands, b, handDrums(phrase, pos, plan), "Hands · pickup into the next bar");
-      if (phrase.full || phrase.kind === "answer")
-        bar(tambourine, b, tambourineBar(phrase, plan), "Tambourine · two and four");
     },
     build(b: number, pos: number, second: boolean) {
       const last = pos === 15;
@@ -132,7 +120,6 @@ export function createDrumArrangement(p: Project, d: ReturnType<typeof createDru
         times.map((t) => note(38, t, 0.06, 0.5 + (pos - 8) * 0.04 + (t % 1 === 0 ? 0.14 : 0))),
         "Build · snare subdivisions",
       );
-      if (pos >= 12 && !last) bar(shaker, b, shakerBar(), "Shaker · build");
     },
     intro(b: number) {
       const pos = b - 4;

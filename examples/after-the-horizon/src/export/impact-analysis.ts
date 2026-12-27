@@ -1,8 +1,17 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-/** Read only offline PCM24; event windows complement whole-section loudness measurements. */
-export function inspectImpact(path: string, bpm: number, startBars: readonly number[], bars = 16) {
+/**
+ * Read only offline PCM24; event windows complement whole-section loudness measurements.
+ * `backbeats` returns the snare beats of a zero-based song bar.
+ */
+export function inspectImpact(
+  path: string,
+  bpm: number,
+  startBars: readonly number[],
+  backbeats: (bar: number) => readonly number[],
+  bars = 16,
+) {
   const wav = readFileSync(path);
   let offset = 12,
     data = 0;
@@ -51,12 +60,14 @@ export function inspectImpact(path: string, bpm: number, startBars: readonly num
     };
   };
   return startBars.map((startBar) => {
-    const hits = Array.from({ length: bars }, (_, i) => {
-      const beat = (startBar + i) * 4 + 2,
-        before = window(beat, -0.22, -0.035),
-        after = window(beat, 0.015, 0.2);
-      return { bar: startBar + i + 1, before, after, midLiftDb: after.midRmsDbfs - before.midRmsDbfs };
-    });
+    const hits = Array.from({ length: bars }, (_, i) =>
+      backbeats(startBar + i).map((snare) => {
+        const beat = (startBar + i) * 4 + snare,
+          before = window(beat, -0.22, -0.035),
+          after = window(beat, 0.015, 0.2);
+        return { bar: startBar + i + 1, beat: snare, before, after, midLiftDb: after.midRmsDbfs - before.midRmsDbfs };
+      }),
+    ).flat();
     const sorted = hits.map((h) => h.midLiftDb).sort((a, b) => a - b);
     const gap = startBar > 0 ? window(startBar * 4, -0.28, -0.04) : undefined;
     const arrival = window(startBar * 4, 0, 0.24);
@@ -65,7 +76,7 @@ export function inspectImpact(path: string, bpm: number, startBars: readonly num
       preDropGap: gap,
       arrival,
       arrivalLiftDb: gap ? arrival.rmsDbfs - gap.rmsDbfs : undefined,
-      snareMedianMidLiftDb: (sorted[Math.floor((bars - 1) / 2)]! + sorted[Math.floor(bars / 2)]!) / 2,
+      snareMedianMidLiftDb: (sorted[Math.floor((sorted.length - 1) / 2)]! + sorted[Math.floor(sorted.length / 2)]!) / 2,
       snares: hits,
     };
   });

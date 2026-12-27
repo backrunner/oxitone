@@ -89,25 +89,6 @@ export const horizonLead = () =>
     ],
   });
 
-/** Undertow's lower lead. The pulse narrows on each strike, leaving a soft
- * octave of saws behind it. Retrigger on the grid under Horizon's legato. */
-export const prismLead = () =>
-  wavetable({
-    oscA: { bank: "pwm", position: 0.18, unison: 5, detune: 12, spread: 0.84, phaseSpread: 0.58 },
-    oscB: { wave: "saw", octave: 1, unison: 7, detune: 20, spread: 1, phaseSpread: 0.83, phase: 0.27 },
-    mix: 0.37,
-    voiceMode: "mono",
-    filter: { cutoff: 1830, resonance: 0.08 },
-    filterEnvelope: { attack: 0.012, decay: 0.21, sustain: 0.19, release: 0.05, amount: 22 },
-    modEnvelope: { attack: 0.001, decay: 0.078, sustain: 0, release: 0.04 },
-    modulation: [
-      { source: "modEnv", target: "pitch", amount: -0.047 },
-      { source: "filterEnv", target: "positionA", amount: 0.45 },
-      { source: "velocity", target: "cutoff", amount: 0.09 },
-    ],
-    amp: { attack: 0.004, decay: 0.19, sustain: 0.69, release: 0.046 },
-  });
-
 /** Octave doubling for the final chorus, spread wide so the centre stays with the main lead. */
 export const flareLead = () =>
   wavetable({
@@ -181,16 +162,4 @@ export const buildPluck = () =>
       { source: "noteRandom", target: "cutoff", amount: 0.03 },
       { source: "noteRandom", target: "pan", amount: 0.14 },
     ],
-  });
-
-/** Glassy bell for the answers at phrase ends. */
-export const starBell = () =>
-  wavetable({
-    oscA: { bank: "glassBell", position: 0.35, unison: 2, detune: 5, spread: 0.7 },
-    oscB: { wave: "sine", octave: 1, level: 0.5 },
-    mix: 0.22,
-    filter: { cutoff: 9000, resonance: 0.04 },
-    modEnvelope: { attack: 0, decay: 0.5, sustain: 0, release: 0.3 },
-    modulation: [{ source: "modEnv", target: "positionA", amount: 0.4 }],
-    amp: { attack: 0.004, decay: 0.38, sustain: 0, release: 0.23 },
   });

@@ -23,12 +23,10 @@ const dropFloors = [
 ] as const;
 const undertowFloors = [
   ["Drums · glue", -24],
-  ["Sub · short kick duck", -19],
-  ["Growl rack · kick sidechain", -21],
-  ["Bassline · harmonic foundation", -27],
-  ["Chords · rhythmic duck", -26],
-  ["Hook · center", -27],
-  ["Voice · chopped vowel", -36],
+  ["Sub · short kick duck", -21],
+  ["Growl rack · kick sidechain", -19],
+  ["Chords · rhythmic duck", -33],
+  ["Hook · center", -36],
 ] as const;
 const breakFloors = [
   ["Piano · close and hall pairs", -38],
@@ -51,13 +49,43 @@ const introFloors = [
 ] as const;
 // Kick, snare and tops feed the drum group, so their own Master contributions are silent by design.
 const excerpts = [
-  { directory: "intro-stems", name: "First light · call and answer", start: 1, leadIn: 0, floors: introFloors },
-  { directory: "drop-stems", name: "Open sky · hook", start: 25, leadIn: 0, floors: dropFloors },
-  { directory: "break-stems", name: "Weightless · first piano statement", start: 41, leadIn: 2, floors: breakFloors },
-  { directory: "drop-ii-stems", name: "Undertow · half-time bass calls", start: 73, leadIn: 0, floors: undertowFloors },
-  { directory: "final-stems", name: "Beyond · final chorus", start: 81, leadIn: 0, floors: dropFloors },
-  { directory: "reprise-stems", name: "Afterglow · handoff to the piano", start: 97, leadIn: 2, floors: breakFloors },
-  { directory: "outro-stems", name: "Horizon · cello across the bar line", start: 105, leadIn: 2, floors: outroFloors },
+  {
+    directory: "intro-stems",
+    name: "First light · call and answer",
+    start: form.intro + 1,
+    leadIn: 0,
+    floors: introFloors,
+  },
+  { directory: "drop-stems", name: "Open sky · hook", start: form.dropI + 1, leadIn: 0, floors: dropFloors },
+  {
+    directory: "break-stems",
+    name: "Weightless · first piano statement",
+    start: form.breakdown + 1,
+    leadIn: 2,
+    floors: breakFloors,
+  },
+  {
+    directory: "drop-ii-stems",
+    name: "Undertow · cut-up drop",
+    start: form.dropII + 1,
+    leadIn: 0,
+    floors: undertowFloors,
+  },
+  { directory: "final-stems", name: "Beyond · final chorus", start: form.finale + 1, leadIn: 0, floors: dropFloors },
+  {
+    directory: "reprise-stems",
+    name: "Afterglow · handoff to the piano",
+    start: form.reprise + 1,
+    leadIn: 2,
+    floors: breakFloors,
+  },
+  {
+    directory: "outro-stems",
+    name: "Horizon · cello across the bar line",
+    start: form.outro + 1,
+    leadIn: 2,
+    floors: outroFloors,
+  },
 ];
 
 const engine = createEngine({ allowPlugins: "any", loadBuiltins: false });
@@ -116,19 +144,18 @@ try {
         rms("Piano · close and hall pairs") > rms("Harmony · sustained inner voices") - 5,
         `${excerpt.name} / sustained harmony masks the piano`,
       );
-      if (excerpt.start >= 97) {
+      if (excerpt.start > form.reprise) {
         const piano = rms("Piano · close and hall pairs");
         const backing = rms("Harmony · sustained inner voices");
-        assert(piano - backing > (excerpt.start === 105 ? 8 : 3), "Piano lost the foreground");
+        assert(piano - backing > (excerpt.start === form.outro + 1 ? 8 : 3), "Piano lost the foreground");
         for (const name of [
           "Chords · rhythmic duck",
           "Sub · short kick duck",
           "Hook · center",
-          "Mid bass · kick sidechain",
           "Growl rack · kick sidechain",
         ])
           assert(rms(name) < -80, `${name} carried through the final release`);
-        if (excerpt.start === 105) {
+        if (excerpt.start === form.outro + 1) {
           assert(backing > -50 + MIX_BUS_DB, "Missing inner voices in the outro");
           assert(rms("Drums · glue") < -80, "Drums crossed into the outro");
         }

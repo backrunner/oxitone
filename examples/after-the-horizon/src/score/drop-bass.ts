@@ -1,109 +1,97 @@
 import type { Project } from "@oxitone/core";
+import type { SpokenCut } from "../automation/growl-motion.js";
+import type { RackVoice } from "../mix/growl-rack.js";
+import { chorusCuts } from "./chorus-cuts.js";
+import type { Cut } from "./cuts.js";
+import { cutup } from "./cutup.js";
 import { dropPhrases, form } from "./form.js";
-import { harmonyAt } from "./harmony.js";
+import { harmonyAt, rackRoot } from "./harmony.js";
 import type { Mix } from "../mix/mix.js";
-import { bar, note, type Hit } from "../shared.js";
-import { chorusTurn, undertow, type Pull } from "./undertow.js";
+import { bar, note } from "../shared.js";
 
-type Voice = "yoi" | "wub" | "screech";
-/** One pickup of the choruses. `offset` is in semitones above the chord root. */
-type Word =
-  | readonly [voice: "yoi", start: number, length: number, offset: number, vowel: number]
-  | readonly [voice: "wub" | "screech", start: number, length: number, offset?: number];
+const VOICES = ["maw", "razor", "chainsaw", "piston", "chip"] as const;
+/** The growls speak an octave above the sub, the scream one higher, the arpeggio on top. */
+const REGISTER: Record<RackVoice, number> = { maw: 12, chainsaw: 12, piston: 12, razor: 24, chip: 36 };
+const NAMES: Record<RackVoice, string> = {
+  maw: "Maw · talking growl",
+  razor: "Razor · scream",
+  chainsaw: "Chainsaw · tearing saws",
+  piston: "Piston · metal stabs",
+  chip: "Chip · pulse arpeggio",
+};
 
-// Fold a fifth back into the sine's range, E1–D2. Octaves stay on the root.
-function subKey(root: number, offset = 0) {
-  if (offset !== 7) return root;
-  return root + (root > 31 ? -5 : 7);
+/** Voices that leave the octave above the sub empty. */
+const HOLLOW: ReadonlySet<RackVoice> = new Set(["razor", "chip"]);
+
+/** Join cuts that follow each other within a sixteenth, so the sine does not restart under every edit. */
+function weight(cuts: readonly Cut[], end: number): [start: number, length: number][] {
+  const spans: [number, number][] = [];
+  for (const { start, length } of [...cuts].sort((a, b) => a.start - b.start)) {
+    const last = spans.at(-1);
+    if (last && start - (last[0] + last[1]) <= 0.25) last[1] = Math.max(last[1], start + length - last[0]);
+    else spans.push([start, length]);
+  }
+  return spans.map(([start, length]) => [start, Math.min(length, end - start)]);
 }
 
-/**
- * Drop I answers an octave above the sub. In the finale the growls speak in the sub's own
- * octave: the harmonics lie twice as close together, and the bus filter hands the fundamental
- * to the sine. A scored octave leap still rises above it.
- */
-function growlKey(root: number, offset: number, low: boolean) {
-  if (!low) return root + 12 + offset;
-  return offset === 12 ? root + 12 : subKey(root, offset);
-}
-
-// The chorus pickups take over where the harmonic bassline rests.
-const pickup: readonly Word[] = [["yoi", 3.5, 0.45, 0, 0.3]];
-const halfTurn: readonly Word[] = [
-  ["yoi", 2.5, 0.45, 0, 0],
-  ["yoi", 3, 0.45, 12, 0.6],
-  ["wub", 3.5, 0.48],
-];
-const fullTurn: readonly Word[] = [
-  ["screech", 2.5, 0.45],
-  ["yoi", 3, 0.45, 0, 0.2],
-  ["yoi", 3.5, 0.45, 7, 0.8],
-];
-
-export interface BassColors {
-  vowels: { beat: number; value: number }[];
-  talk: (Pull & { beat: number })[];
-}
-
-export function writeDropBass(p: Project, mix: Mix): BassColors {
+/** Writes every bass part of the drops and returns the cuts on the song clock for `growl-motion.ts`. */
+export function writeDropBass(p: Project, mix: Mix): SpokenCut[] {
   const sub = p.addTrack("Sub").use(mix.sub);
   const bass = p.addTrack("Bassline · harmonic weight").use(mix.foundation);
-  const tracks = {
-    yoi: p.addTrack("Growl · yoi replies").use(mix.yoi),
-    wub: p.addTrack("Growl · wub replies").use(mix.wub),
-    screech: p.addTrack("Growl · screech accents").use(mix.screech),
-  };
-  const talk = p.addTrack("Growl · talking bass").use(mix.talk).use(mix.growlSaw);
-  const surge = p.addTrack("Surge · gated reese").use(mix.surge);
-  const pressure = p.addTrack("Pressure · drop sub").use(mix.pressure);
-  const colors: BassColors = { vowels: [], talk: [] };
+  const rack = VOICES.map((voice) => [voice, p.addTrack(NAMES[voice]).use(mix[voice])] as const);
+  const spoken: SpokenCut[] = [];
 
   for (const section of dropPhrases) {
-    const low = section.start >= form.finale;
     for (let pos = 0; pos < 8; pos++) {
-      const b = section.start + pos,
-        root = harmonyAt(b).bass;
-      if (section.kind === "climax" && pos === 7) {
+      const b = section.start + pos;
+      const root = harmonyAt(b).bass;
+      const stop = section.kind === "climax" && pos === 7;
+      const cuts = section.kind === "cutup" ? cutup[b - form.dropII]!.cuts : stop ? [] : chorusCuts(pos);
+      for (const [voice, track] of rack) {
+        const own = cuts.filter((cut) => cut.voice === voice);
+        bar(
+          track,
+          b,
+          own.map((cut) => note(rackRoot(root) + REGISTER[voice] + cut.key, cut.start, cut.length, 1)),
+          `Cut-up · ${voice}`,
+        );
+        for (const { start, length, gesture, pulses, bend } of own)
+          spoken.push({ voice, beat: b * 4 + start, length, gesture, pulses, ...(bend && { bend }) });
+      }
+      if (section.kind === "cutup") {
+        const held = weight(
+          [...cuts, ...cutup[b - form.dropII]!.stabs.map(([start, length]) => ({ start, length }) as Cut)],
+          4,
+        );
+        bar(
+          sub,
+          b,
+          held.map(([start, length]) => note(rackRoot(root), start, length, 1)),
+          "Sub · under the cuts",
+        );
+        // The scream and the arpeggio have no chest of their own. The saw bassline fills it in.
+        bar(
+          bass,
+          b,
+          weight(
+            cuts.filter(({ voice }) => HOLLOW.has(voice)),
+            4,
+          ).map(([start, length]) => note(rackRoot(root) + 12, start, length, 1)),
+          "Bassline · body of the high cuts",
+        );
+        continue;
+      }
+      if (stop) {
         bar(sub, b, [note(root, 0, 1.94, 0.94)], "Sub · release into the backbeat");
         bar(bass, b, [note(root + 12, 0, 1.27, 0.84), note(root + 19, 1.5, 0.38, 0.71)], "Bassline · final fifth");
         continue;
       }
-      if (section.kind === "undertow") {
-        const { bed, subEnd, pulls } = undertow[pos]!;
-        // Duck the existing sine through the snare without restarting
-        // its phase. Leave a rest for the first tom fill only.
-        bar(pressure, b, [note(root, 0, subEnd, 1)], "Pressure · continuous root");
-        // The saws support the hook on calls. On replies, release all three
-        // layers together and let Pressure sustain alone into the backbeat.
-        const spans = bed ?? pulls.map(({ start, length }) => [start, length] as const);
-        const weight = spans.map(([start, length]) => note(root + 12, start, length, 0.82));
-        bar(surge, b, weight, "Surge · octave above the sub");
-        const hits = pulls.map(({ start, length }) => note(root, start, length, 1));
-        bar(talk, b, hits, "Undertow · vowel pulse");
-        for (const pull of pulls) colors.talk.push({ ...pull, beat: b * 4 + pull.start });
-        continue;
-      }
-      const turn = pos === 7 ? fullTurn : pos === 3 ? halfTurn : pos % 4 === 1 ? pickup : [];
-      const words = turn.filter(([voice]) => !(section.full && voice === "wub"));
-      if (section.full && turn === halfTurn) {
-        bar(talk, b, [note(root, chorusTurn.start, chorusTurn.length, 1)], "Growl · talking pickup");
-        colors.talk.push({ ...chorusTurn, beat: b * 4 + chorusTurn.start });
-      }
-
-      const pickups: Record<Voice, Hit[]> = { yoi: [], wub: [], screech: [] };
-      for (const [voice, start, length, offset = 0, vowel] of words) {
-        const velocity = voice === "screech" ? 0.8 : start % 1 === 0 ? 0.94 : 0.84;
-        pickups[voice].push(note(growlKey(root, offset, low), start, length, velocity));
-        if (vowel !== undefined) colors.vowels.push({ beat: b * 4 + start, value: vowel });
-      }
-      for (const voice of ["yoi", "wub", "screech"] as const) bar(tracks[voice], b, pickups[voice], `Growl · ${voice}`);
-
-      const starts = words.map(([, start]) => start);
-      const until = starts.length ? Math.min(...starts) - 0.06 : 3.92;
+      // The rack takes over where the bassline rests.
+      const until = cuts.length ? cuts[0]!.start - 0.06 : 3.92;
       bar(sub, b, [note(root, 0, 3.92, 0.94)], "Sub · root");
-      const pickupNote = until > 3.5 ? [note(root + (pos % 4 === 0 ? 19 : 12), 3, 0.86, 0.66)] : [];
-      bar(bass, b, [note(root + 12, 0, Math.min(until, 2.84), 0.84), ...pickupNote], "Bassline · root and pickup");
+      const push = until > 3.5 ? [note(root + (pos % 4 === 0 ? 19 : 12), 3, 0.86, 0.72)] : [];
+      bar(bass, b, [note(root + 12, 0, Math.min(until, 2.84), 0.84), ...push], "Bassline · root and pickup");
     }
   }
-  return colors;
+  return spoken;
 }

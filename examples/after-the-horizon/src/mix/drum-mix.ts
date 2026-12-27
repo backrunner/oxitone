@@ -10,9 +10,8 @@ export const kickLevel = 1.18 * under("kick");
 
 /**
  * The kit is electronic at its core and acoustic at its edges. Kick, snare, clap, hats, toms, rim,
- * ride and a crash are processed one-shots from the EDM kit. Each backbeat stacks four layers on one
- * track: the Circuit body, the sampled snare, a late clap and a burst of filtered noise. A recorded
- * crash, tambourine, maracas and hand drums play around them.
+ * and a crash are processed one-shots from the EDM kit. Each backbeat stacks four layers: the Circuit
+ * body, the sampled snare, a clap and a burst of filtered noise. One recorded crash joins them.
  */
 export function createDrumMix(p: Project, assets: SongAssets) {
   const buses = createDrumBuses(p);
@@ -63,13 +62,6 @@ export function createDrumMix(p: Project, assets: SongAssets) {
     mixerChannelId: buses.topBus.id,
     level: 1.6 * under("tops"),
   });
-  const shaker = p.addChannel({
-    name: "Hands · maracas",
-    instrument: assets.handKit,
-    mixerChannelId: buses.topBus.id,
-    level: 1.06 * under("tops"),
-    pan: 0.28,
-  });
   const crash = p.addChannel({
     name: "Rock · crash",
     instrument: assets.rockKit,
@@ -102,22 +94,6 @@ export function createDrumMix(p: Project, assets: SongAssets) {
     level: 0.58,
     pan: -0.22,
   });
-  const tambourine = p.addChannel({
-    name: "Hands · tambourine",
-    instrument: assets.handKit,
-    mixerChannelId: buses.percBus.id,
-    level: 1.3,
-    pan: 0.3,
-    // The jingles peak above 12 kHz, where nothing else in the kit plays.
-    effectChain: [effect("filter", { mode: 0, cutoffHz: 10000, resonance: 0.707 })],
-  });
-  const hands = p.addChannel({
-    name: "Hands · bongos and congas",
-    instrument: assets.handKit,
-    mixerChannelId: buses.percBus.id,
-    level: 1,
-    pan: -0.3,
-  });
   const roll = p.addChannel({
     name: "Circuit · build snare roll",
     mixerChannelId: buses.buildBus.id,
@@ -133,14 +109,11 @@ export function createDrumMix(p: Project, assets: SongAssets) {
     clap,
     air,
     hats,
-    shaker,
     crash,
     ride,
     toms,
     ghost,
     stick,
-    tambourine,
-    hands,
     roll,
   };
 }

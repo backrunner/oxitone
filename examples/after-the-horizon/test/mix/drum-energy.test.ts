@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { beatFromWire, drumkitStateSchema, multisamplerStateSchema } from "@oxitone/protocol";
 import { createDubstepSong } from "../../src/song.js";
 
-it("puts the layered kick on the downbeat and the layered snare on beat three in both drops", () => {
+it("puts the layered kick on the downbeat and the layered snare on its backbeat in both drops", () => {
   const s = createDubstepSong().snapshot();
   const clips = (name: string, layers: readonly string[]) => {
     const track = s.tracks.find((t) => t.name === name)!;
@@ -21,11 +21,13 @@ it("puts the layered kick on the downbeat and the layered snare on beat three in
     for (let b = start; b < start + 16; b++) {
       const kick = kicks.find((c) => c.bar === b)!.notes,
         snare = snares.find((c) => c.bar === b)!.notes;
-      expect(kick.every((n) => n.pitch === 36 && beatFromWire(n.start) !== 2)).toBe(true);
+      // Half time has its backbeat on three. Four bars of Drop II run four on the floor with two and four.
+      const floor = b >= 80 && b < 84;
+      expect(kick.every((n) => n.pitch === 36 && (floor || beatFromWire(n.start) !== 2))).toBe(true);
       expect(kick.some((n) => beatFromWire(n.start) === 0)).toBe(true);
       expect(snare.every((n) => n.pitch === 38)).toBe(true);
       const accents = snare.filter((n) => n.velocity > 0.5);
-      expect(accents.map((n) => beatFromWire(n.start))).toEqual([2]);
+      expect(accents.map((n) => beatFromWire(n.start))).toEqual(floor ? [1, 3] : [2]);
     }
     const build = rolls.filter((c) => c.bar >= start - 8 && c.bar < start).sort((a, b) => a.bar - b.bar);
     expect(build.map((c) => c.notes.length)).toEqual([4, 4, 4, 4, 8, 8, 16, 16]);
@@ -51,12 +53,6 @@ it("maps every played acoustic key and sampled drum hit to one real key/velocity
     [51, "cymbal"],
     [54, "cymbal"],
     [57, "cymbal"],
-    [60, "perc"],
-    [61, "perc"],
-    [62, "perc"],
-    [63, "perc"],
-    [69, "perc"],
-    [70, "perc"],
   ]);
   const samples = new Set(s.samples.map((sample) => sample.id));
   for (const channel of s.channels) {

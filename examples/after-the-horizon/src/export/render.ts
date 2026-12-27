@@ -15,7 +15,8 @@ import {
   registerOxp,
   renderWav,
 } from "oxitone";
-import { dropPhrases, dropStarts } from "../score/form.js";
+import { cutup } from "../score/cutup.js";
+import { dropPhrases, dropStarts, form } from "../score/form.js";
 import { MASTER_LOUDNESS_LUFS } from "../mix/master-chain.js";
 import createProject, { dubstep } from "../song.js";
 import { outputRoot } from "../paths.js";
@@ -93,13 +94,14 @@ for (const [song, create] of [[dubstep, createProject]] as const) {
     // Open sky and Undertow each follow a build. Beyond follows Undertow and must not fall below it.
     for (const index of [2, 5, 6]) {
       const drop = sectionLevels[index]!;
+      // A clipped master keeps its kick and snare at this crest. Below it the drop turns into a block.
       assert(drop.crestDb > 9, "Drop transients over-compressed");
       assert(drop.lowSideToMidDb < -20, "Drop bass lost its mono foundation");
       if (index === 6) continue;
       assert(drop.rmsDbfs > sectionLevels[index - 1]!.rmsDbfs + 2, "Build no longer lifts into drop");
       assert(drop.rmsDbfs < sectionLevels[index - 1]!.rmsDbfs + 8, "Build is too quiet relative to drop");
     }
-    assert(sectionLevels[6]!.rmsDbfs > sectionLevels[5]!.rmsDbfs - 1, "Final chorus loses over 1 dB after Drop II");
+    assert(sectionLevels[6]!.rmsDbfs > sectionLevels[5]!.rmsDbfs - 1, "Final chorus falls over 1 dB behind Drop II");
     assert(sectionLevels[3]!.rmsDbfs < sectionLevels[2]!.rmsDbfs - 5, "Break no longer contrasts with the drop");
     const phrases: Section[] = Array.from({ length: song.bars / 4 }, (_, i) => [`Phrase ${i + 1}`, i * 4]);
     const phraseLevels = inspectSections(file.path, phrases, song.bpm, song.bars);
@@ -113,7 +115,7 @@ for (const [song, create] of [[dubstep, createProject]] as const) {
     const landing = phraseLevels.find((phrase) => phrase.startBar === breakStart)!;
     const breakLandingDb = previous.rmsDbfs - landing.rmsDbfs;
     assert(breakLandingDb > 3 && breakLandingDb < 14, "First piano phrase lost its contrast or support after Drop I");
-    const impacts = inspectImpact(file.path, song.bpm, dropStarts);
+    const impacts = inspectImpact(file.path, song.bpm, dropStarts, (bar) => cutup[bar - form.dropII]?.snares ?? [2]);
     assert(
       impacts.every((i) => i.arrivalLiftDb! > 12),
       "Pre-drop gap no longer clears the downbeat",
@@ -164,7 +166,7 @@ await writeFile(
       blockSize: 128,
       loadBuiltins: false,
       instruments:
-        "Standalone OXP 1.0 plugins (Oxitone wavetable, additive, noise, multisampler, drumkit, effects & Circuit drums), public-domain EDM drum one-shots, CC0 crash and hand percussion / CC BY 4.0 Yamaha C3 piano (close and hall microphones) & CC0 orchestral soundpacks",
+        "Standalone OXP 1.0 plugins (Oxitone wavetable, additive, noise, multisampler, drumkit, effects & Circuit drums), public-domain EDM drum one-shots, CC0 crash / CC BY 4.0 Yamaha C3 piano (close and hall microphones) & CC0 orchestral soundpacks",
       songs: reports,
     },
     null,

@@ -8,9 +8,9 @@ To explore the native workspace, open [Oxitone.app](/docs/en/studio/preview) and
 
 The `examples/` directory provides four more projects ranging from a minimal offline render to a 50-track mix and a browser player. They double as reference code and regression fixtures.
 
-## 1. After the Horizon (50-Track Production)
+## 1. After the Horizon (44-Track Production)
 
-A complete 3-minute, 112-bar melodic dubstep arrangement with 50 tracks, 25 buses, layered wavetable synths, a CC BY 4.0 two-microphone grand piano, public-domain strings, guitar, and drumkit recordings, plus the Circuit drum plugin.
+A complete 3-minute, 120-bar melodic dubstep arrangement with 44 tracks, 25 buses, layered wavetable synths, a CC BY 4.0 two-microphone grand piano, public-domain strings, guitar, and drumkit recordings, plus the Circuit drum plugin.
 
 ```sh
 # Prepare verified soundpacks and the song's standalone plugins

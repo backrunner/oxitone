@@ -1,7 +1,8 @@
 import type { Project } from "@oxitone/core";
+import { cutup, sungCuts } from "./cutup.js";
 import type { DrumArrangement } from "./drum-arrangement.js";
 import { dropPhrases, dropStarts, form } from "./form.js";
-import { harmonyAt, powerChord } from "./harmony.js";
+import { harmonyAt, powerChord, rackRoot } from "./harmony.js";
 import type { Mix } from "../mix/mix.js";
 import { dropBar } from "./phrasing.js";
 import { bar, note, phrase } from "../shared.js";
@@ -17,11 +18,40 @@ export function writeDrops(p: Project, mix: Mix, drums: DrumArrangement) {
   const body = p.addTrack("Supersaw · low fifths").use(mix.body);
 
   for (const [i, start] of dropStarts.entries()) bar(lead, start - 1, dropPickup(i === 1), "Horizon · exposed upbeat");
+  // The same upbeat closes Drop II and leads the hook back in.
+  bar(
+    lead,
+    form.finale - 1,
+    dropPickup(false).map((n) => ({ ...n, start: n.start + 1, duration: Math.min(n.duration, 0.48) })),
+    "Horizon · upbeat into Beyond",
+  );
   for (const section of dropPhrases) {
+    if (section.kind === "cutup") {
+      for (let pos = 0; pos < 8; pos++) {
+        const b = section.start + pos;
+        const { sky, inner, bass } = harmonyAt(b);
+        drums.drop(section, pos);
+        const edit = cutup[b - form.dropII]!;
+        bar(
+          lead,
+          b,
+          [
+            ...edit.tune.map(([pitch, start, length]) => note(pitch, start, length, 0.9)),
+            ...sungCuts(edit).map((n) => note(rackRoot(bass) + 36 + n.key, n.start, n.length, 0.9)),
+          ],
+          "Horizon · over the cuts",
+        );
+        // The whole stack plays the stabs, short enough to be one more edit of the bass line.
+        const stab = (keys: readonly number[], velocity: number) =>
+          dropBar(section, pos).strokes.flatMap(([t, length]) => keys.map((k) => note(k, t, length, velocity)));
+        bar(saw, b, stab(sky, 0.92), "Sky · cut-up stabs");
+        bar(core, b, stab(inner, 0.9), "Sky · cut-up stabs, inner triad");
+        bar(halo, b, stab(sky.slice(1), 0.86), "Halo · cut-up stabs");
+      }
+      continue;
+    }
     const melody = dropMelody(section.kind);
-    const title = { hook: "drop hook", answer: "rising answer", undertow: "call and answer", climax: "last ascent" }[
-      section.kind
-    ];
+    const title = { hook: "drop hook", answer: "rising answer", climax: "last ascent" }[section.kind];
     phrase(lead, section.start, 8, melody, `Horizon · ${title}`);
     if (section.full || section.kind === "answer")
       phrase(
@@ -41,7 +71,7 @@ export function writeDrops(p: Project, mix: Mix, drums: DrumArrangement) {
       const { sky, inner } = harmonyAt(b);
       const plan = dropBar(section, pos);
       drums.drop(section, pos);
-      const bright = section.full || section.kind === "answer" || section.kind === "undertow";
+      const bright = section.full || section.kind === "answer";
       // The pedal on top of the voicing is played hardest. Re-struck chords sit a little back.
       const stack = (keys: readonly number[], base: number) =>
         plan.strokes.flatMap(([t, len]) =>

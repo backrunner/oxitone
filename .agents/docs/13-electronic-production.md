@@ -237,9 +237,9 @@ shortens an active open hat to a five-millisecond fade. Native and Wasm share th
 
 ## Production and acceptance
 
-_After the Horizon_ runs for 112 bars in F# minor at 150 BPM. `form.ts` defines
+_After the Horizon_ runs for 120 bars in F# minor at 150 BPM. `form.ts` defines
 the intro (1–8), Build I (9–24), Drop I (25–40), break (41–56), Build II (57–72),
-Drop II (73–80), final chorus (81–96), reprise (97–104) and outro (105–112).
+Drop II (73–88), final chorus (89–104), reprise (105–112) and outro (113–120).
 
 - The opening pluck states C#–E–F# in a 3+3+2 grouping. The piano answers
   legato through the damper release. Release A4 before G#4 in bar 2.
@@ -248,13 +248,13 @@ Drop II (73–80), final chorus (81–96), reprise (97–104) and outro (105–1
   saw voices rise under bars 9–14 before the wider three-note chords. Build II
   keeps its octave piano and continuous eighth-note guitar instead.
   Each build ends with A resolving to G# over E and clears at least 0.9 beat before the drop.
-- In both drops a dedicated 16-voice unison saw plays the three inner notes
+- In the melodic drops a dedicated 16-voice unison saw plays the three inner notes
   of each chord. A tight three-voice saw centres it and a low-pass envelope
   opens on every attack. Follow the chord strokes, bends and drum ducks.
   Keep this layer out of the builds, bass replies and piano landings.
-  In Drop I, the bright saw stack sustains through the answer. The bell moves against
-  the high lead. On the fourth bar of a melodic phrase, chord attacks stop before beat three.
-  Kept clear of the bassline, the growl pickups answer the hook.
+  Score Drop I and the final chorus in two-bar units. The chords hold under the hook
+  in the first bar and stop at the backbeat of the second, where the growl rack answers.
+  Never overlap an answer with the bassline or a chord.
 - Land on Dadd9 with the piano in bar 41. Release the octave layer before the
   piano's E, the low fifths before its D and the wide saws after the D. Close
   the saw filter and fade the chord bus over that bar, leaving the hall to ring.
@@ -263,60 +263,42 @@ Drop II (73–80), final chorus (81–96), reprise (97–104) and outro (105–1
   Leave the pad's tail under the cello entrance in bar 45. The distant kit returns in bar 53 and guitar carries
   the eighth-note pulse into Build II.
 - End Build II on the 3+3+2 vocal rhythm, then G#–B and a clear beat.
-  In Drop II (73–80), keep the two-bar changes of Drop I and the returning
-  hook. Play C#–E–F# on F#m7, F#–E–D on Dadd9, C#–E–A on Aadd9 and
-  G#–B–G# on E. Double the lead with the build voice and the lower pulse.
-  Give the last eighth of each call and the following bar to the bass.
-  Clear both halls and the dotted echo until 0.12 beat after the entrance.
-  Bring them back over the first beat. Use a single recorded crash, delay
-  the pink noise by 0.14 beat and leave out the white-noise impact.
-- Score the kick, chord gates, sub and bass attacks in `score/undertow.ts`.
-  Pressure plays F#1, D1, A1 and E1 underneath the four exchanges.
-  Hold one sine with a quiet second harmonic through each bar. Duck to
-  28% on beat three without resetting the oscillator. Release early under
-  the tom fill in bar 76. Raise the sub bus 4.4 dB, keep 4 dB under the first
-  F# of the chorus and ease back to unity by bar 85. Trim 1.4 dB before
-  the maximizer in Drop II and return to unity over the chorus downbeat.
-  On calls, hold Surge behind the melody. On replies, derive its starts
-  and durations from the same pulls as Talk. Release over 15 ms. Keep
-  five saws an octave up (±11 cents) and one pulse at the root. High-pass
-  at 71 Hz and shape the low mids at 178 Hz before a blend of dry signal
-  and saturation. Keep the bassline bus mono below 200 Hz.
-- Play one talking bass on the kick-keyed rack. Hold one root on each side of
-  the snare. Open both formants, the low-pass, the channel fader and Surge
-  together. The sine follows its own drum envelope. Pulse twice before and
-  twice after the snare in bar 74. Stretch the first pair into a single long
-  pull on D in bar 76 and fit three into the same space on A in bar 78.
-  Return to the first pair on E and shorten the response to one pulse.
-  Release the rack duck in 0.19 beat. Halve the hall at each pickup into
-  the bass reply and recover by the next snare. Drop I keeps its square wobble.
-- Layer Talk and the supersaw on the same track and kick-keyed bus. Talk uses five
-  saws at ±10 cents and a centred square, all at 45% oscillator level.
-  Use broad formants (Q 2.1 and 2.65), soft saturation and light phase
-  movement. Split dynamics at 345 and 2650 Hz and use soft peak control.
-  Place one centred saw and three detuned pairs (±12 cents) one octave
-  above Talk. Share its pitch bend, amp envelope and fader curve. The
-  same vowel opens the supersaw filter and raises the detuned voices.
-  High-pass at 440 Hz. Move a broad mid boost from 1240 to 1880 Hz
-  with the upper formant. Restore Talk's two centred saws and narrow
-  peaks at bar 81 while silent. Leave the supersaw silent through the
-  chorus pickups at bars 84 and 92.
-- Finish the last pulse and toms before beat four of bar 80. Bring the cello
-  in on E, tie E4 across the return and repeat G#–B into the chorus C#.
-  Orbit starts in eighths over E and moves to sixteenths with the shaker in
-  bar 82. Add the octave lead, ride and third Halo voice on D in bar 83.
-  Release Halo's A5 before G#5 in bars 82 and 85. Keep Orbit clear of G#5,
-  the backbeat and high E6.
-- The octave lead releases before bar 95. In bar 96, remove the upper saw,
+  Land both drops on kick, double crash, sub, bass and impact together. Close both
+  halls and the dotted echo in the gap. In Drop II keep them closed until 0.12 beat
+  after the entrance and bring them back over the first beat.
+- Score Drop II as data in `score/cutup.ts`: per bar the kicks, snares, chord stabs and
+  bass cuts. A cut names its voice, syllable (`score/gestures.ts`), key, pulses and bend.
+  Only one voice sounds at a time and every backbeat keeps a clear sixteenth in front of it.
+  Outside stutters, neighbouring cuts never share both voice and syllable. Bars 73–80 and
+  85–88 are in half time. Bars 81–84 are four on the floor with snares on two and four.
+- Keep the song audible in the cut-up. Its bass figure is the hook's 3+3+2 at double
+  speed. The scream sings C#–E–F# and the lead doubles its held notes an octave higher.
+  In bars 81–84 the lead chops the hook onto the offbeats of the growls.
+  Hold F#m for two bars, D1 for two, F#m again, then A and E.
+- Give all rack voices the same three macros, written per cut in
+  `automation/growl-motion.ts`: vowel, opening and pitch bend centred at 0.5. Generate
+  their 16-frame tables in `instruments/growl-tables.ts`. Place the speaking formants of
+  Maw and Razor after the first distortion so drive does not flatten them. High-pass every
+  voice above the sub's octave, compress it upward in three bands and soft clip it.
+- Hold one mono sine with a quiet second harmonic under the merged span of all cuts and
+  stabs, so it does not restart per edit. Add the driven saw bassline an octave above
+  under Razor and Chip, which have no low mids.
+- Leave shaker, tambourine and hand percussion out of the drops. Duck the stabs of
+  Drop II only to 60%, since the edits already leave room for the drums.
+- Finish the last cut of bar 88 before beat four and repeat G#–B into the chorus C#.
+  Orbit plays sixteenths in the final chorus. Add the octave lead and third Halo voice on
+  D in bar 91. Release Halo's A5 before G#5. Keep Orbit clear of G#5, the backbeat and
+  high E6.
+- The octave lead releases before bar 103. In bar 104, remove the upper saw,
   stop bass and chords before the backbeat and let the final F# echo over
   C#–E–F# glass. Reserve the double crash, sine fall and new saw attack for
-  bar 41. In bar 97 piano takes the A–G#–F# answer above a quieter kick.
-  Two backbeats yield to two rim clicks and the last kick falls in bar 101.
-  Cello stretches that answer across bars 103–106. Guitar picks two notes in
-  bar 106 and one in 108. The last F# minor chord rings into a three-second
+  bar 41. In bar 105 piano takes the A–G#–F# answer above a quieter kick.
+  Two backbeats yield to two rim clicks and the last kick falls in bar 109.
+  Cello stretches that answer across bars 111–114. Guitar picks two notes in
+  bar 114 and one in 116. The last F# minor chord rings into a three-second
   export tail. Include two bars of lead-in for the reprise and outro stem checks.
 
-Explicit preparation verifies eight packs. The Yamaha C3 uses five recorded dynamics.
+Explicit preparation verifies every soundpack. The Yamaha C3 uses five recorded dynamics.
 Keep the close pair centred and the Decca pair at 0.14 of the close fader. Send
 the piano only to the long hall at 0.43. Audit both microphone channels together
 after restoring channel headroom and before the piano EQ. Across 17 roots and five
@@ -324,23 +306,25 @@ velocities, require less than 0.1 dB error against the calibration curve and les
 than 1 dB RMS loss in mono over 60–700 ms. See `export/piano-audit.ts`.
 `modern-edm-kit` provides the kick, layered snare, clap,
 hats, ghosts, rim, toms, ride and a crash. Circuit supplies the snare body and roll.
-A rock crash and hand percussion complete the kit. Hats share a choke group.
+A rock crash completes the kit. Hats share a choke group.
 Test that each scored pitch and velocity selects the intended region. Bound sample
 registration by the score to keep the Wasm export under 1 GiB. Reserve MIDI channel
 10 for drums in the exported copy. Tests use local fixtures and offline sinks.
 
-Kick, snare, tops, fills, hand percussion and the roll feed a common drum group with
+Kick, snare, tops, fills, rim click and the roll feed a common drum group with
 no direct master send. The group reaches full level on each drop. Actual kick and
 snare onsets drive velocity-weighted ducks of the sub, bassline, chords, lead and hall.
-Exclude rise kicks from those envelopes. The kick also keys the growl, Undertow
+Exclude rise kicks from those envelopes. The kick also keys the rack
 and sub compressors. Blend in the sub compressor during the drops and shorten its
 scored kick dip so the sine recovers under the next note. Keep the sub mono. A
-separate maximizer limits each growl bus. Give the Undertow bus a soft clipper,
-the keyed compressor and the maximizer only, with no filter or stereo stage, and
-duck it from a sixteenth before each backbeat. Soft clip kick, snare and growl locally
+maximizer limits the rack, because the kick would reach the detector of a limiter there.
+Give the rack bus an EQ, a soft clipper, the keyed compressor and the maximizer, with no
+filter or stereo stage after the clipper. Keep the rack low enough for the snare to clear it
+(`SNARE_LIFT_DB`). Soft clip kick, snare and growls locally
 and hard clip the drum group. During the drops, blend gain-compensated soft
 clipping into the chords and lead before their limiters. Fade these blends and
-the sub compressor out before the piano landings. Keep clipping off the master.
+the sub compressor out before the piano landings. On the master a soft clipper
+rounds the shared peaks ahead of the maximizer.
 Use `depth` with a fully wet multiband insert to avoid phase
 cancellation. Center the low end on its buses. Filter the room and dotted echo.
 Open the long hall on the last chord and lead at each landing.
@@ -353,7 +337,8 @@ roll and attenuate both hall returns and the dotted echo for each pre-drop gap.
 On the master, high-pass at 20 Hz before four-band dynamic EQ. Leave a shallow
 280 Hz cut under the piano and let the detector deepen it in the drops. Use
 Spectral Balancer in Tame peaks mode above 600 Hz, then a stereo-linked parallel
-bus compressor with a high-passed detector. Apply mid/side width, a linked
+bus compressor with a high-passed detector. Apply mid/side width and a ride that backs
+off 2.5 dB through the second half of each build. Follow with a soft clipper, a linked
 maximizer and a safety limiter with its ceiling above the maximizer's.
 
 For routine programmatic renders and mastering checks, export a single stereo
@@ -363,22 +348,22 @@ master with `renderWav` (`stems: "none"`, the default). Run
 diagnostics below optional.
 
 The 48 kHz full render checks duration, tail, section DC and correlation, integrated
-loudness within 0.3 LU of −10.3 LUFS and true peak below −1 dBTP. Drop I, Drop II
+loudness within 0.3 LU of −9.9 LUFS and true peak below −1 dBTP. Drop I, Drop II
 and the final chorus each require crest above 9 dB and side/mid below −20 dB
 after a fourth-order 150 Hz low-pass. Every four-bar phrase in these sections needs
 crest above 8.5 dB. Both drops must rise 2–8 dB RMS above the preceding build.
 The final chorus may fall at most 1 dB below Drop II. The break sits more
 than 5 dB below Drop I and its first phrase 3–14 dB below the preceding four bars.
 Require over 12 dB of lift from each gap to the arrival and over 1.5 dB median
-150 Hz–6 kHz contrast on the beat-three snare.
+150 Hz–6 kHz contrast on the scored backbeats of each drop.
 
 For isolated headroom and continuity checks, use `pnpm example:horizon:audit`.
 Require non-silent channels at or below −6 dBTP and buses at or below −4.5 dBTP
-excluding the master. Both isolated post-fader sub patches must be finite and mono with
-a maximum absolute sample step of 0.003 at their scored levels.
+excluding the master. The isolated post-fader sub must be finite and mono with
+a maximum absolute sample step of 0.0036 at its scored level.
 
 For bus balance checks, `pnpm example:horizon:stems` renders seven excerpts.
-In Drop II require over −19 dBFS RMS on the sub bus and over −21 dBFS
+In Drop II require over −21 dBFS RMS on the sub bus and over −19 dBFS
 RMS on the growl rack, measured before the common master send trim.
 The intro must retain its acoustic answer, transition bus
 and dotted echo alongside the piano, pulse and drums. In the break, measure the pad's
@@ -388,6 +373,7 @@ quieter over bars 45–48.
 For runtime parity, compare the complete Wasm master PCM against native.
 Record process percentiles and allocation counts separately from device callbacks.
 See [production notes](../../examples/after-the-horizon/PRODUCTION.md), the
+[cut-up revision](../../benchmarks/results/2026-12-22-horizon-cutup.json), the
 [synth and mix measurements](../../benchmarks/results/2026-12-12-horizon-synth.json),
 the [opening and effects comparison](../../benchmarks/results/2026-12-12-horizon-fx.json),
 the [earlier bass comparison](../../benchmarks/results/2026-12-13-horizon-undertow.json),

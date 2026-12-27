@@ -23,12 +23,14 @@ export function writeBreakPad(track: Track) {
   );
 }
 
-/** Let each inner voice breathe only when its note changes. Tie E4 across the return to F# minor. */
+/** Let each inner voice breathe only when its note changes. */
 export function writeInnerVoices(track: Track) {
-  const boundaries = [2, 8, 16, 24, 32, 38, 42, 48, 54, 58, 64, 72, 88, 94, 98, 104, 110, form.end];
+  const boundaries = [2, 8, 16, 24, 32, 38, 42, 48, 54, 58, 64, 72, 88, 96, 102, 106, 112, 118, form.end];
   for (let i = 1; i < boundaries.length; i++) {
     const first = boundaries[i - 1]!,
       end = boundaries[i]!;
+    // The cut-up drop has no sustained harmony.
+    if (first === form.dropII) continue;
     const notes: Hit[] = [];
     let held = new Map<number, Hit>();
     for (let b = first; b < end; b++) {

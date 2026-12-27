@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { BUS_TRIM_DB, channelStage, dB, DRUM_GROUP_TRIM_DB, MIX_BUS_DB, STAGE } from "../../src/mix/gain-staging.js";
 import { RACK_DRIVE_DB } from "../../src/mix/master-chain.js";
-import { dropStarts, form, seams } from "../../src/score/form.js";
+import { dropStarts, seams } from "../../src/score/form.js";
 import { createDubstepSong } from "../../src/song.js";
 import { at, laneCurves } from "../helpers/score.js";
 
@@ -14,7 +14,6 @@ it("trims each group back to the level its processing was tuned for", () => {
     ["Chords · rhythmic duck", "chords"],
     ["Hook · center", "lead"],
     ["Bassline · harmonic foundation", "bassline"],
-    ["Mid bass · kick sidechain", "growl"],
     ["Harmony · sustained inner voices", "inner"],
     ["Piano · close and hall pairs", "piano"],
     ["Kick · detector", "kick"],
@@ -43,7 +42,7 @@ it("gives each fader the level its stages lost when they began to pass a centred
 });
 
 it("soft clips individual hits and pitched peaks before their group ceilings", () => {
-  for (const name of ["Kick · detector", "Snare · backbeat", "Mid bass · kick sidechain"])
+  for (const name of ["Kick · detector", "Snare · backbeat", "Growl rack · kick sidechain"])
     expect(bus(name).inserts.find((i) => i.pluginId === "oxitone.clipper")).toMatchObject({ parameters: { mode: 1 } });
   expect(bus("Drums · glue").inserts.at(-1)).toMatchObject({ pluginId: "oxitone.clipper", parameters: { mode: 0 } });
   for (const [name, driveDb] of [
@@ -59,17 +58,15 @@ it("soft clips individual hits and pitched peaks before their group ceilings", (
   expect(plugins("Bassline · harmonic foundation").at(-1)).toBe("oxitone.limiter");
 });
 
-it("keys only the three bass compressors from the kick and keeps both growl ceilings independent", () => {
+it("keys only the sub and rack compressors from the kick and keeps the rack ceiling independent", () => {
   const sub = bus("Sub · short kick duck");
-  const growl = bus("Mid bass · kick sidechain");
   const rack = bus("Growl rack · kick sidechain");
   const keys = snapshot.mixerChannels.flatMap((m) =>
     m.sends.filter((s) => s.sidechain).map((s) => ({ from: m.name, to: s.destinationId, ratio: s.ratio })),
   );
-  expect(keys).toHaveLength(3);
+  expect(keys).toHaveLength(2);
   for (const [target, threshold, highpass] of [
     [sub, -13, 40],
-    [growl, -12, 65],
     [rack, -12, 65],
   ] as const) {
     expect(keys).toContainEqual({ from: "Kick · detector", to: target.id, ratio: 1 });
@@ -87,49 +84,34 @@ it("keys only the three bass compressors from the kick and keeps both growl ceil
     expect(target.inserts.map((i) => i.pluginId)).not.toContain("oxitone.limiter");
   }
   expect(sub.inserts.at(-1)).toMatchObject({ pluginId: "oxitone.utility", parameters: { mono: 1 } });
-  for (const target of [growl, rack]) {
-    const ceiling = target.inserts.at(-1)!;
-    expect(ceiling).toMatchObject({ pluginId: "oxitone.maximizer", parameters: { character: 0 } });
-    expect(ceiling.parameters.thresholdDb).toBe(ceiling.parameters.ceilingDb);
-  }
+  expect(rack.inserts.at(-1)).toMatchObject({ pluginId: "oxitone.maximizer", parameters: { character: 0 } });
 });
 
-it("overlaps the supersaw and vowel in the mids before the shared kick duck", () => {
+it("drives, squashes and clips every rack voice above the sub before the shared kick duck", () => {
   // A filter, crossover or all-pass after a clipper grows the flattened peaks back.
   expect(plugins("Growl rack · kick sidechain")).toEqual([
+    "oxitone.eq",
     "oxitone.clipper",
     "oxitone.compressor",
     "oxitone.maximizer",
   ]);
-  expect(bus("Growl rack · kick sidechain").inserts[0]).toMatchObject({
-    parameters: { mode: 1, driveDb: RACK_DRIVE_DB },
-  });
   const rack = bus("Growl rack · kick sidechain");
+  expect(rack.inserts[1]).toMatchObject({ parameters: { mode: 1, driveDb: RACK_DRIVE_DB } });
   const voices = snapshot.channels.filter((c) => c.mixerChannelId === rack.id);
-  expect(voices.map((c) => c.name)).toEqual(["Growl · talk", "Growl · supersaw"]);
-  const saw = voices[1]!;
-  expect(saw.effectChain[0]).toMatchObject({ pluginId: "oxitone.filter", parameters: { mode: 1, cutoffHz: 440 } });
-  const mid = saw.effectChain.find((fx) => fx.pluginId === "oxitone.eq")!.parameters;
-  expect(mid["band2.freqHz"]!).toBeGreaterThan(800);
-  expect(mid["band2.freqHz"]!).toBeLessThan(1800);
-  expect(mid["band2.gainDb"]!).toBeGreaterThan(0);
-  expect(saw.effectChain.at(-1)).toMatchObject({ pluginId: "oxitone.distortion", parameters: { mode: 0 } });
-  expect(saw.effectChain.at(-1)!.mix!).toBeLessThan(1);
-  // These static settings are for the chorus. Drop II automates the mode, drive and EQ.
-  const talk = voices[0]!.effectChain;
-  const order = talk.map((fx) => fx.pluginId);
-  expect(order.slice(0, 3)).toEqual(["oxitone.filter", "oxitone.eq", "oxitone.distortion"]);
-  expect(order.indexOf("oxitone.multiband-dynamics")).toBeGreaterThan(order.indexOf("oxitone.distortion"));
-  expect(order.at(-2)).toBe("oxitone.spreader");
-  expect(talk.at(-1)).toMatchObject({ pluginId: "oxitone.clipper", parameters: { mode: 0 } });
-  const cuts = talk.filter((fx) => fx.pluginId === "oxitone.filter").map((fx) => fx.parameters.cutoffHz!);
-  expect(cuts).toHaveLength(2);
-  for (const hz of cuts) expect(hz).toBeGreaterThan(82);
-  const eq = talk.findIndex((fx) => fx.pluginId === "oxitone.eq");
-  expect(eq).toBeLessThan(talk.findIndex((fx) => fx.pluginId === "oxitone.distortion"));
-  for (const band of ["band2", "band3"]) {
-    expect(talk[eq]!.parameters[`${band}.q`]).toBeGreaterThanOrEqual(4);
-    expect(talk[eq]!.parameters[`${band}.gainDb`]).toBeGreaterThanOrEqual(18);
+  expect(voices.map((c) => c.name)).toEqual(
+    ["maw", "razor", "chainsaw", "piston", "chip"].map((voice) => `Rack · ${voice}`),
+  );
+  for (const { name, effectChain } of voices) {
+    const order = effectChain.map((fx) => fx.pluginId);
+    const highpass = effectChain.find((fx) => fx.pluginId === "oxitone.filter")!;
+    expect(highpass.parameters, name).toMatchObject({ mode: 1 });
+    expect(highpass.parameters.cutoffHz).toBeGreaterThan(80);
+    expect(order.indexOf("oxitone.multiband-dynamics"), name).toBeGreaterThan(order.indexOf("oxitone.distortion"));
+    // Everything that widens a voice leaves its lows in the centre.
+    for (const fx of effectChain.filter(({ pluginId }) => pluginId === "oxitone.spreader"))
+      expect(fx.parameters.bassMonoHz).toBeGreaterThanOrEqual(200);
+    // The arpeggio ends in its delay; every sustained voice ends in a clipper.
+    expect(order.at(-1), name).toBe(name === "Rack · chip" ? "oxitone.delay" : "oxitone.clipper");
   }
 });
 
@@ -179,6 +161,7 @@ it("controls the low mids dynamically and only tames peaks in the upper spectrum
     "oxitone.spectral-balancer",
     "oxitone.bus-compressor",
     "oxitone.utility",
+    "oxitone.clipper",
     "oxitone.maximizer",
     "oxitone.limiter",
   ]);
@@ -199,7 +182,7 @@ it("preserves dry transients and leaves the safety limiter above the linked maxi
   expect(glue).toMatchObject({ stereoLink: 1, autoRelease: 1, parallelMix: 0.7 });
   expect(glue.attackMs).toBeGreaterThanOrEqual(40);
   expect(glue.sidechainHpHz).toBeGreaterThanOrEqual(100);
-  expect(master.at(-2)!.parameters).toMatchObject({ character: 0, stereoLink: 1, releaseMs: 75 });
+  expect(master.at(-2)!.parameters).toMatchObject({ character: 0, stereoLink: 1, releaseMs: 60 });
   // The limiter's ceiling sits above the maximizer's, so it only catches what the maximizer lets past.
   expect(master.at(-1)!.parameters.ceilingDb).toBeGreaterThan(master.at(-2)!.parameters.ceilingDb!);
   expect(master.at(-1)!.parameters.ceilingDb).toBeLessThanOrEqual(-1);
@@ -215,13 +198,14 @@ it("leaves every reverb return at its natural width", () => {
   for (const reverb of reverbs) expect(reverb.parameters.width ?? 1).toBeLessThanOrEqual(1);
 });
 
-it("backs off the maximizer input only around the sustained sub", () => {
+it("backs away from the ceiling through each rise and returns on the downbeat of the drop", () => {
   const slot = plugins("Master").indexOf("oxitone.utility");
-  const [trim] = laneCurves(snapshot, "Master", `insert.${slot}.parameter.gainDb`);
-  const gain = (beat: number) => 48 * at(trim!.points, beat) - 24;
-  expect(gain(form.dropI * 4)).toBeCloseTo(0);
-  expect(gain(form.dropII * 4 - 1)).toBeCloseTo(0);
-  expect(gain(form.dropII * 4)).toBeCloseTo(-1.4);
-  expect(gain(form.finale * 4 - 1)).toBeCloseTo(-1.4);
-  expect(gain(form.finale * 4 + 1)).toBeCloseTo(0);
+  const [ride] = laneCurves(snapshot, "Master", `insert.${slot}.parameter.gainDb`);
+  const gain = (beat: number) => 48 * at(ride!.points, beat) - 24;
+  for (const start of dropStarts) {
+    expect(gain((start - 8) * 4)).toBeCloseTo(0);
+    expect(gain(start * 4 - 1.2)).toBeCloseTo(-2.5);
+    expect(gain(start * 4)).toBeCloseTo(0);
+    expect(gain((start + 8) * 4)).toBeCloseTo(0);
+  }
 });

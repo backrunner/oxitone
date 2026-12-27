@@ -1,9 +1,7 @@
-import { pressureSub } from "../instruments/bass-patches.js";
 import { effect, type InstrumentRef, type MixerChannel, type Project } from "@oxitone/core";
 import type { SongAssets } from "../instruments/acoustic-assets.js";
 import { createAcousticChannels } from "./acoustic-channels.js";
 import { createBassChannels } from "./bass-channels.js";
-import { createGrowlSaw } from "./growl-rack.js";
 import { createBuses } from "./buses.js";
 import { createDrumMix } from "./drum-mix.js";
 import { channelStage, dB, MIX_BUS_DB, STAGE, under } from "./gain-staging.js";
@@ -25,9 +23,7 @@ import {
   horizonLead,
   innerStrings,
   mistPad,
-  prismLead,
   skyChords,
-  starBell,
   voxChop,
 } from "../instruments/synth-patches.js";
 
@@ -66,14 +62,6 @@ export function createMix(p: Project, assets: SongAssets) {
     level: 1,
     pan: -0.06,
   });
-  const star = p.addChannel({
-    name: "Star · glass bell",
-    instrument: starBell(),
-    mixerChannelId: buses.pulseBus.id,
-    level: 0.72,
-    pan: 0.2,
-  });
-
   const glass = p.addChannel({
     name: "Aurora · bowed glass",
     instrument: bowedGlass(),
@@ -96,9 +84,6 @@ export function createMix(p: Project, assets: SongAssets) {
   });
   padBus.send(buses.space, { ratio: 0.38 });
   const pad = synth("Mist · warm pad", mistPad(), padBus, 0.38);
-  const prism = synth("Horizon · pulse lead", prismLead(), buses.leadBus, 0.73 * under("lead"));
-  const pressure = synth("Pressure · mono sub", pressureSub(), buses.subBus, 0.46);
-  const growlSaw = createGrowlSaw(p, buses.rackBus);
   for (const channel of p.channels) channel.level *= channelStage(channel);
   for (const bus of p.mixerChannels)
     if (!bus.isMaster) {
@@ -119,7 +104,6 @@ export function createMix(p: Project, assets: SongAssets) {
     vox,
     inner,
     pluck,
-    star,
     glass,
     lift,
     riser,
@@ -128,9 +112,6 @@ export function createMix(p: Project, assets: SongAssets) {
     swell,
     boom,
     pad,
-    prism,
-    pressure,
-    growlSaw,
   };
 }
 

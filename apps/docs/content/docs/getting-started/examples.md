@@ -1,6 +1,6 @@
 ---
 title: "示例项目"
-description: "仓库内置的四个完整示例：After the Horizon（50 轨编曲）、Midnight Circuit（动态插件）、Offline 与 Web 浏览器演示。"
+description: "仓库内置的四个完整示例：After the Horizon（44 轨编曲）、Midnight Circuit（动态插件）、Offline 与 Web 浏览器演示。"
 order: 3
 ---
 
@@ -8,9 +8,9 @@ order: 3
 
 仓库的 `examples/` 目录另有四个可直接运行的工程，覆盖从单轨离线渲染到 50 轨完整混音及浏览器播放等常见场景，同时也是回归与性能验证用例。
 
-## 1. After the Horizon（50 轨 Melodic Dubstep）
+## 1. After the Horizon（44 轨 Melodic Dubstep）
 
-这是一首完整的 3 分钟、112 小节编曲工程，包含 50 条轨道、25 条混音总线、多层波表合成器、CC BY 4.0 双麦克风三角钢琴采样、公共领域弦乐/吉他/鼓组录音以及 Circuit 动态鼓机插件。
+这是一首完整的 3 分钟、120 小节编曲工程，包含 44 条轨道、25 条混音总线、多层波表合成器、CC BY 4.0 双麦克风三角钢琴采样、公共领域弦乐/吉他/鼓组录音以及 Circuit 动态鼓机插件。
 
 ```sh
 # 下载并校验音色包，构建工程使用的独立插件

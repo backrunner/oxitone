@@ -22,17 +22,22 @@ const eSuspended: Chord = { ...eMajor, inner: [59, 64, 69], sky: [59, 64, 69, 76
 const eAddNine: Chord = { ...eMajor, inner: [59, 64, 66] };
 
 const chorus = [fSharp, dMajor, aMajor, eMajor];
-// Keep the chorus voicings. D1 keeps the sub below the kick in Drop II.
+// The rack of Drop II plays D from D1, below the kick.
 const deepD: Chord = { ...dMajor, bass: 26 };
 const bridge = [dMajor, aOverCSharp, fSharp, eMajor, dMajor, aOverCSharp, bMinor, eSuspended];
 /** The last eight bars of the final chorus lift through VI and VII before landing on the tonic. */
 const climax = [dMajor, eMajor, fSharp, eMajor];
+/** Drop II stays on the tonic for longer, then changes on every bar of its last four. */
+const cutupChords = [
+  ...[fSharp, fSharp, deepD, deepD, fSharp, fSharp, aMajor, eMajor],
+  ...[fSharp, fSharp, deepD, deepD, fSharp, deepD, aMajor, eMajor],
+];
 const outro = [dMajor, dMajor, aOverCSharp, aOverCSharp, eSuspended, eMajor, fSharp, fSharp];
 
 /** All three statements of the hook share the same two-bar changes. */
 export function harmonyAt(bar: number): Chord {
   if (bar >= form.outro) return outro[Math.min(bar - form.outro, outro.length - 1)]!;
-  if (bar === form.dropII + 2 || bar === form.dropII + 3) return deepD;
+  if (bar >= form.dropII && bar < form.finale) return cutupChords[bar - form.dropII]!;
   if (bar === form.buildII + 12 || bar === form.buildII + 13) return bMinor;
   if (bar === 6 || bar === form.dropI - 2 || bar === form.dropII - 2 || bar === form.outro - 2) return eSuspended;
   if (bar === form.breakdown - 1 || bar === form.reprise - 1) return eAddNine;
@@ -48,3 +53,6 @@ export function powerChord(bar: number): readonly [number, number] {
   const bass = root === deepD.bass ? dMajor.bass : root;
   return [bass + 19, bass + 24];
 }
+
+/** D is written on D2 for the chorus bassline. The growl rack always takes the lower one. */
+export const rackRoot = (bass: number) => (bass > 37 ? bass - 12 : bass);

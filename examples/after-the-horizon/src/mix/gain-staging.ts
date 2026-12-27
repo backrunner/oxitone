@@ -19,7 +19,7 @@ export const BUS_TRIM_DB = {
   inner: 2.5,
   piano: 5,
   kick: 1.5,
-  snare: 8,
+  snare: 9,
   tops: 4,
   build: 2,
 } as const;

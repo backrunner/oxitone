@@ -10,10 +10,10 @@ export const form = {
   breakdown: 40,
   buildII: 56,
   dropII: 72,
-  finale: 80,
-  reprise: 96,
-  outro: 104,
-  end: 112,
+  finale: 88,
+  reprise: 104,
+  outro: 112,
+  end: 120,
 } as const;
 
 export const sectionNames = [
@@ -28,18 +28,19 @@ export const sectionNames = [
   ["Horizon / Outro", form.outro],
 ] as const;
 
-/** A drop is scored in eight-bar phrases. Undertow gives every second bar to the bass. */
+/** A drop is scored in eight-bar phrases. Undertow belongs to the bass and is written in `cutup.ts`. */
 export interface DropPhrase {
   start: number;
-  kind: "hook" | "answer" | "undertow" | "climax";
-  /** Layers added for the last chorus: octave lead, ride, arpeggio. */
+  kind: "hook" | "answer" | "cutup" | "climax";
+  /** Layers added for the last chorus: octave lead and arpeggio. */
   full: boolean;
 }
 
 export const dropPhrases: readonly DropPhrase[] = [
   { start: form.dropI, kind: "hook", full: false },
   { start: form.dropI + 8, kind: "answer", full: false },
-  { start: form.dropII, kind: "undertow", full: false },
+  { start: form.dropII, kind: "cutup", full: false },
+  { start: form.dropII + 8, kind: "cutup", full: false },
   { start: form.finale, kind: "hook", full: true },
   { start: form.finale + 8, kind: "climax", full: true },
 ];

@@ -16,7 +16,7 @@ import { writePulse } from "./score/pulse.js";
 import { preview } from "./plugin.js";
 import { sections } from "./shared.js";
 import { applySpace } from "./automation/space-motion.js";
-import { writePrism, writeSparkle } from "./score/sparkle.js";
+import { writeSparkle } from "./score/sparkle.js";
 import { applyTimbre } from "./automation/timbre-motion.js";
 
 export const dubstep = {
@@ -42,7 +42,7 @@ export function createDubstepSong(makeAssets: SongAssetFactory = defaultSongAsse
   writeInnerVoices(p.addTrack("Inner strings · common tones").use(mix.inner));
   writeBuilds(p, mix, drums);
   writeDrops(p, mix, drums);
-  const colors = writeDropBass(p, mix);
+  const cuts = writeDropBass(p, mix);
   writeSparkle(p, mix);
   writeTransitions(p, mix);
   for (let b = 4; b < form.buildI; b++) drums.intro(b);
@@ -50,13 +50,12 @@ export function createDubstepSong(makeAssets: SongAssetFactory = defaultSongAsse
   for (let b = form.buildII - 4; b < form.buildII; b++) drums.bridge(b);
   for (let b = form.reprise; b < form.reprise + 5; b++) drums.reprise(b);
   writeBreakPad(p.addTrack("Mist · break pad").use(mix.pad));
-  writePrism(p.addTrack("Prism · lower hook").use(mix.prism));
 
   applyDucking(mix, drums);
   applyDrumDistance(mix);
   applySpace(mix);
   applyBuildMotion(mix);
-  applyTimbre(mix, colors);
+  applyTimbre(mix, cuts);
   sections(p, dubstep.sections);
   return p;
 }

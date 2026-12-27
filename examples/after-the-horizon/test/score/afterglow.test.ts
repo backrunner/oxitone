@@ -20,9 +20,11 @@ it("releases the bass and saws on the backbeat and lets the lead ring into the p
     ).toBe(true);
   }
   for (const name of [
-    "Growl · yoi replies",
-    "Growl · screech accents",
-    "Growl · wub replies",
+    "Maw · talking growl",
+    "Razor · scream",
+    "Chainsaw · tearing saws",
+    "Piston · metal stabs",
+    "Chip · pulse arpeggio",
     "Toms · phrase fills",
     "Impact · arrivals",
     "Boom · falling sine",

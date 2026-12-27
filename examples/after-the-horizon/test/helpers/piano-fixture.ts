@@ -81,7 +81,6 @@ export function fixtureSongAssets(directory: string) {
       edmShells: kit,
       edmKit: kit,
       rockKit: kit,
-      handKit: kit,
     };
   };
 }

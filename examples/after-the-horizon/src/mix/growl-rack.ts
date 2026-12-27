@@ -1,70 +1,92 @@
-import { effect, type MixerChannel, type Project } from "@oxitone/core";
-import { growlSupersaw, talkGrowl } from "../instruments/growl-patches.js";
+import { effect, type EffectRef, type InstrumentRef, type MixerChannel, type Project } from "@oxitone/core";
+import { chainsawBass, chipPulse, mawGrowl, pistonStab, razorLead } from "../instruments/growl-patches.js";
+
 const highpass = (cutoffHz: number) => effect("filter", { mode: 1, slope: 1, cutoffHz, resonance: 0.707 });
 
-/** Talk carries the bass replies and returns for two pickups in the chorus. */
-export function createGrowlRack(p: Project, rackBus: MixerChannel) {
-  const talk = p.addChannel({
-    name: "Growl · talk",
-    instrument: talkGrowl(),
-    mixerChannelId: rackBus.id,
-    level: 1,
-    effectChain: [
-      highpass(120),
-      // The chorus uses these settings. Drop II opens the peaks wider in growl-motion.ts.
-      effect("eq", {
-        "band1.freqHz": 200,
-        "band1.gainDb": -3,
-        "band2.freqHz": 300,
-        "band2.q": 5,
-        "band2.gainDb": 18,
-        "band3.freqHz": 2300,
-        "band3.q": 5,
-        "band3.gainDb": 24,
-        "band4.freqHz": 5000,
-        "band4.gainDb": -8,
-      }),
-      effect("distortion", { mode: 1, driveDb: 26, outputDb: -15, toneHz: 11000 }),
-      // Eight all-pass stages with their own sweep, against the direction of the vowel.
-      effect("phaser", { rateHz: 0.05, depth: 0, centerHz: 1000, feedback: 0.75, stages: 1 }, { mix: 0.4 }),
-      effect("multibandDynamics", {
-        depth: 0.75,
-        time: 0.5,
-        upwardDb: 12,
-        downwardRatio: 4,
-        lowHz: 180,
-        lowGainDb: 0,
-        highHz: 1800,
-        highGainDb: 6,
-      }),
-      highpass(95),
-      effect("spreader", { width: 1.5, amount: 0.6, bassMonoHz: 350 }),
-      // Catch the formant peaks after every filter and phase shift.
-      effect("clipper", { mode: 0, driveDb: 14, outputDb: -8 }),
-    ],
-  });
-  return { talk };
-}
+/**
+ * The resampling chain of a hard bass: drive the raw voice, let two post-drive formants speak
+ * (`growl-motion.ts` moves them with the vowel), squash all three bands upward, then clip what sticks
+ * out. Each voice keeps its lows out of the sub's octave and in the centre.
+ */
+const SHOUT = {
+  /** Bands two and three are the throat and the mouth. */
+  throat: (gainDb: number, topDb: number) =>
+    effect("eq", {
+      "band1.freqHz": 160,
+      "band1.gainDb": -2,
+      "band2.freqHz": 420,
+      "band2.q": 2.4,
+      "band2.gainDb": gainDb,
+      "band3.freqHz": 1500,
+      "band3.q": 2.8,
+      "band3.gainDb": gainDb,
+      "band4.freqHz": 6500,
+      "band4.gainDb": topDb,
+    }),
+  squash: (depth: number, highGainDb: number) =>
+    effect("multibandDynamics", {
+      depth,
+      time: 0.35,
+      upwardDb: 16,
+      downwardRatio: 6,
+      lowHz: 210,
+      highHz: 2600,
+      midGainDb: 2,
+      highGainDb,
+      outputDb: 6,
+    }),
+};
 
-export function createGrowlSaw(p: Project, rackBus: MixerChannel) {
-  return p.addChannel({
-    name: "Growl · supersaw",
-    instrument: growlSupersaw(),
-    mixerChannelId: rackBus.id,
-    level: 0.96,
-    effectChain: [
-      // Overlap the formants without doubling the root or the low mids.
-      highpass(440),
-      effect("eq", {
-        "band1.freqHz": 640,
-        "band1.gainDb": -3,
-        "band2.freqHz": 1240,
-        "band2.gainDb": 5.25,
-        "band2.q": 0.8,
-        "band4.freqHz": 2380,
-        "band4.gainDb": 5.5,
-      }),
-      effect("distortion", { mode: 0, driveDb: 10, outputDb: -8, toneHz: 10500 }, { mix: 0.82 }),
-    ],
-  });
+export type RackVoice = "maw" | "razor" | "chainsaw" | "piston" | "chip";
+
+/** Five voices share one kick-keyed bus. The score plays one of them at a time. */
+export function createGrowlRack(
+  p: Project,
+  rackBus: MixerChannel,
+): Record<RackVoice, ReturnType<Project["addChannel"]>> {
+  const voice = (name: string, instrument: InstrumentRef, level: number, effectChain: EffectRef[]) =>
+    p.addChannel({ name, instrument, mixerChannelId: rackBus.id, level, effectChain });
+  return {
+    maw: voice("Rack · maw", mawGrowl(), 0.5, [
+      highpass(85),
+      effect("distortion", { mode: 2, driveDb: 7, outputDb: -3, toneHz: 14000 }),
+      SHOUT.throat(12, 2),
+      SHOUT.squash(0.85, 5),
+      effect("distortion", { mode: 0, driveDb: 9, outputDb: -5, toneHz: 15000 }),
+      effect("spreader", { width: 1.35, amount: 0.5, bassMonoHz: 260 }),
+      effect("clipper", { mode: 1, driveDb: 4, outputDb: -3 }),
+    ]),
+    razor: voice("Rack · razor", razorLead(), 0.42, [
+      highpass(190),
+      effect("distortion", { mode: 1, driveDb: 8, outputDb: -4, toneHz: 13000 }),
+      SHOUT.throat(11, 1),
+      SHOUT.squash(0.7, 3),
+      effect("flanger", { rateHz: 0.23, delayMs: 1.1, depthMs: 0.7, feedback: 0.45, stereo: 0.7 }, { mix: 0.28 }),
+      effect("clipper", { mode: 1, driveDb: 4, outputDb: -3 }),
+    ]),
+    chainsaw: voice("Rack · chainsaw", chainsawBass(), 0.5, [
+      highpass(95),
+      effect("distortion", { mode: 0, driveDb: 13, outputDb: -6, toneHz: 15000 }),
+      effect("flanger", { rateHz: 0.35, delayMs: 2.4, depthMs: 1.8, feedback: 0.62, stereo: 0.5 }, { mix: 0.42 }),
+      SHOUT.squash(0.9, 5),
+      effect("distortion", { mode: 1, driveDb: 5, outputDb: -3, toneHz: 15000 }),
+      effect("spreader", { width: 1.5, amount: 0.6, bassMonoHz: 240 }),
+      effect("clipper", { mode: 1, driveDb: 4, outputDb: -3 }),
+    ]),
+    piston: voice("Rack · piston", pistonStab(), 0.6, [
+      highpass(90),
+      effect("distortion", { mode: 2, driveDb: 9, outputDb: -4, toneHz: 15000 }),
+      effect("resonator", { frequencyHz: 185, decaySeconds: 0.09, spread: 0.4, brightness: 0.7 }, { mix: 0.22 }),
+      SHOUT.squash(0.7, 4),
+      effect("clipper", { mode: 1, driveDb: 5, outputDb: -3 }),
+    ]),
+    chip: voice("Rack · chip", chipPulse(), 0.62, [
+      effect("bitcrush", { bits: 9, rateHz: 24000 }, { mix: 0.35 }),
+      highpass(220),
+      effect("distortion", { mode: 0, driveDb: 7, outputDb: -3, toneHz: 15000 }),
+      SHOUT.squash(0.5, 3),
+      effect("clipper", { mode: 1, driveDb: 2, outputDb: -2 }),
+      effect("delay", { timeBeats: 0.375, feedback: 0.24, pingPong: 1, highpassHz: 600, ducking: 0.6 }, { mix: 0.16 }),
+    ]),
+  };
 }

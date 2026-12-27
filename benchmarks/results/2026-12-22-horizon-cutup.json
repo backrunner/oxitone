@@ -1,0 +1,458 @@
+{
+  "title": "After the Horizon / growl rack and cut-up Drop II",
+  "date": "2026-12-22",
+  "scope": "The reference is the 112-bar arrangement of 2026-12-13. The new version has 120 bars, a five-voice growl rack in every drop, a 16-bar Drop II and a revised kit, sub and master chain. All checks were offline. Nobody listened to either render.",
+  "environment": {
+    "platform": "macOS arm64",
+    "sampleRate": 48000,
+    "blockSize": 128,
+    "bitDepth": 24,
+    "dither": "tpdf",
+    "note": "Unrelated processes kept the machine busy (load average 18-37). The native profile is the last of three consecutive runs without an overrun, with a worst p99 of 0.63 ms. An earlier run at load 40 was starved of CPU, exceeded the deadline in 70-89 of 4000 blocks per region and was discarded."
+  },
+  "before": {
+    "wavSha256": "27bede4fcd0ee85eeff4cf016fc413ac8c41f276302ae317253d5eff394823a5",
+    "integratedLufs": -10.51,
+    "truePeakDbtp": -1.44,
+    "durationSeconds": 182.2,
+    "tracks": 50,
+    "notes": 3743,
+    "breakLandingDb": 5.22,
+    "sections": [
+      {
+        "name": "First light / Intro",
+        "startBar": 1,
+        "bars": 8,
+        "rmsDbfs": -18.02,
+        "crestDb": 16.39,
+        "stereoCorrelation": 0.8,
+        "lowSideToMidDb": -21.52,
+        "bandRmsDbfs": {
+          "below150": -23.58,
+          "150to1000": -22.01,
+          "1000to6000": -27.29,
+          "above6000": -40.02
+        }
+      },
+      {
+        "name": "Lift / Build I",
+        "startBar": 9,
+        "bars": 16,
+        "rmsDbfs": -14.0,
+        "crestDb": 12.44,
+        "stereoCorrelation": 0.67,
+        "lowSideToMidDb": -25.1,
+        "bandRmsDbfs": {
+          "below150": -19.89,
+          "150to1000": -18.64,
+          "1000to6000": -21.99,
+          "above6000": -30.22
+        }
+      },
+      {
+        "name": "Open sky / Drop I",
+        "startBar": 25,
+        "bars": 16,
+        "rmsDbfs": -11.51,
+        "crestDb": 10.06,
+        "stereoCorrelation": 0.79,
+        "lowSideToMidDb": -31.8,
+        "bandRmsDbfs": {
+          "below150": -16.42,
+          "150to1000": -17.82,
+          "1000to6000": -18.87,
+          "above6000": -24.93
+        }
+      },
+      {
+        "name": "Weightless / Break",
+        "startBar": 41,
+        "bars": 16,
+        "rmsDbfs": -17.11,
+        "crestDb": 15.48,
+        "stereoCorrelation": 0.76,
+        "lowSideToMidDb": -17.75,
+        "bandRmsDbfs": {
+          "below150": -23.84,
+          "150to1000": -21.01,
+          "1000to6000": -25.3,
+          "above6000": -37.3
+        }
+      },
+      {
+        "name": "Signal / Build II",
+        "startBar": 57,
+        "bars": 16,
+        "rmsDbfs": -13.87,
+        "crestDb": 12.31,
+        "stereoCorrelation": 0.71,
+        "lowSideToMidDb": -25.25,
+        "bandRmsDbfs": {
+          "below150": -19.61,
+          "150to1000": -18.71,
+          "1000to6000": -21.72,
+          "above6000": -29.78
+        }
+      },
+      {
+        "name": "Undertow / Drop II",
+        "startBar": 73,
+        "bars": 8,
+        "rmsDbfs": -10.74,
+        "crestDb": 9.17,
+        "stereoCorrelation": 0.93,
+        "lowSideToMidDb": -36.29,
+        "bandRmsDbfs": {
+          "below150": -13.49,
+          "150to1000": -18.04,
+          "1000to6000": -20.22,
+          "above6000": -26.64
+        }
+      },
+      {
+        "name": "Beyond / Final chorus",
+        "startBar": 81,
+        "bars": 16,
+        "rmsDbfs": -11.56,
+        "crestDb": 10.04,
+        "stereoCorrelation": 0.77,
+        "lowSideToMidDb": -29.64,
+        "bandRmsDbfs": {
+          "below150": -16.38,
+          "150to1000": -17.84,
+          "1000to6000": -18.99,
+          "above6000": -25.19
+        }
+      },
+      {
+        "name": "Afterglow / Reprise",
+        "startBar": 97,
+        "bars": 8,
+        "rmsDbfs": -19.21,
+        "crestDb": 17.58,
+        "stereoCorrelation": 0.78,
+        "lowSideToMidDb": -24.05,
+        "bandRmsDbfs": {
+          "below150": -25.13,
+          "150to1000": -23.29,
+          "1000to6000": -27.77,
+          "above6000": -40.23
+        }
+      },
+      {
+        "name": "Horizon / Outro",
+        "startBar": 105,
+        "bars": 8,
+        "rmsDbfs": -23.32,
+        "crestDb": 18.9,
+        "stereoCorrelation": 0.78,
+        "lowSideToMidDb": -13.45,
+        "bandRmsDbfs": {
+          "below150": -30.64,
+          "150to1000": -26.87,
+          "1000to6000": -31.8,
+          "above6000": -45.27
+        }
+      }
+    ],
+    "drops": [
+      {
+        "startBar": 25,
+        "arrivalLiftDb": 16.23,
+        "snareMedianMidLiftDb": 1.91
+      },
+      {
+        "startBar": 73,
+        "arrivalLiftDb": 39.85,
+        "snareMedianMidLiftDb": 2.13
+      }
+    ]
+  },
+  "after": {
+    "wavSha256": "36a026a7585ff21d1838c1321dde009f0102aff7b405105d445c63d118505092",
+    "integratedLufs": -9.89,
+    "truePeakDbtp": -1.21,
+    "durationSeconds": 195,
+    "tracks": 44,
+    "notes": 3155,
+    "breakLandingDb": 6.73,
+    "sections": [
+      {
+        "name": "First light / Intro",
+        "startBar": 1,
+        "bars": 8,
+        "rmsDbfs": -18.79,
+        "crestDb": 17.03,
+        "stereoCorrelation": 0.8,
+        "lowSideToMidDb": -20.92,
+        "bandRmsDbfs": {
+          "below150": -24.62,
+          "150to1000": -22.69,
+          "1000to6000": -27.94,
+          "above6000": -40.7
+        }
+      },
+      {
+        "name": "Lift / Build I",
+        "startBar": 9,
+        "bars": 16,
+        "rmsDbfs": -15.27,
+        "crestDb": 13.94,
+        "stereoCorrelation": 0.71,
+        "lowSideToMidDb": -23.99,
+        "bandRmsDbfs": {
+          "below150": -21.52,
+          "150to1000": -19.92,
+          "1000to6000": -23.12,
+          "above6000": -30.49
+        }
+      },
+      {
+        "name": "Open sky / Drop I",
+        "startBar": 25,
+        "bars": 16,
+        "rmsDbfs": -10.66,
+        "crestDb": 9.42,
+        "stereoCorrelation": 0.81,
+        "lowSideToMidDb": -29.02,
+        "bandRmsDbfs": {
+          "below150": -14.98,
+          "150to1000": -17.5,
+          "1000to6000": -18.33,
+          "above6000": -23.78
+        }
+      },
+      {
+        "name": "Weightless / Break",
+        "startBar": 41,
+        "bars": 16,
+        "rmsDbfs": -17.8,
+        "crestDb": 16.47,
+        "stereoCorrelation": 0.76,
+        "lowSideToMidDb": -17.77,
+        "bandRmsDbfs": {
+          "below150": -24.51,
+          "150to1000": -21.71,
+          "1000to6000": -26.02,
+          "above6000": -37.93
+        }
+      },
+      {
+        "name": "Signal / Build II",
+        "startBar": 57,
+        "bars": 16,
+        "rmsDbfs": -15.04,
+        "crestDb": 13.76,
+        "stereoCorrelation": 0.74,
+        "lowSideToMidDb": -24.11,
+        "bandRmsDbfs": {
+          "below150": -21.19,
+          "150to1000": -19.89,
+          "1000to6000": -22.73,
+          "above6000": -29.88
+        }
+      },
+      {
+        "name": "Undertow / Drop II",
+        "startBar": 73,
+        "bars": 16,
+        "rmsDbfs": -10.58,
+        "crestDb": 9.34,
+        "stereoCorrelation": 0.82,
+        "lowSideToMidDb": -25.95,
+        "bandRmsDbfs": {
+          "below150": -14.54,
+          "150to1000": -17.98,
+          "1000to6000": -18.4,
+          "above6000": -23.29
+        }
+      },
+      {
+        "name": "Beyond / Final chorus",
+        "startBar": 89,
+        "bars": 16,
+        "rmsDbfs": -10.72,
+        "crestDb": 9.49,
+        "stereoCorrelation": 0.78,
+        "lowSideToMidDb": -28.12,
+        "bandRmsDbfs": {
+          "below150": -15.22,
+          "150to1000": -17.41,
+          "1000to6000": -18.28,
+          "above6000": -23.87
+        }
+      },
+      {
+        "name": "Afterglow / Reprise",
+        "startBar": 105,
+        "bars": 8,
+        "rmsDbfs": -19.93,
+        "crestDb": 18.57,
+        "stereoCorrelation": 0.77,
+        "lowSideToMidDb": -23.61,
+        "bandRmsDbfs": {
+          "below150": -26.17,
+          "150to1000": -23.95,
+          "1000to6000": -28.31,
+          "above6000": -40.66
+        }
+      },
+      {
+        "name": "Horizon / Outro",
+        "startBar": 113,
+        "bars": 8,
+        "rmsDbfs": -24.15,
+        "crestDb": 18.91,
+        "stereoCorrelation": 0.77,
+        "lowSideToMidDb": -13.44,
+        "bandRmsDbfs": {
+          "below150": -31.44,
+          "150to1000": -27.7,
+          "1000to6000": -32.65,
+          "above6000": -46.06
+        }
+      }
+    ],
+    "drops": [
+      {
+        "startBar": 25,
+        "arrivalLiftDb": 18.88,
+        "snareMedianMidLiftDb": 2.02
+      },
+      {
+        "startBar": 73,
+        "arrivalLiftDb": 42.3,
+        "snareMedianMidLiftDb": 2.02
+      }
+    ]
+  },
+  "clap": {
+    "model": "laion/clap-htsat-unfused",
+    "method": "Mean cosine similarity of 6.4 s excerpts, level matched, against one text prompt per column. A coarse ranking aid, not a quality score.",
+    "dropI.before": {
+      "brostep": 0.391,
+      "complextro": 0.338,
+      "melodic": 0.524,
+      "pro": 0.546,
+      "midi": 0.197,
+      "muddy": 0.176,
+      "ambient": 0.105
+    },
+    "dropI.after": {
+      "brostep": 0.479,
+      "complextro": 0.379,
+      "melodic": 0.58,
+      "pro": 0.579,
+      "midi": 0.212,
+      "muddy": 0.161,
+      "ambient": 0.107
+    },
+    "dropII.before": {
+      "brostep": 0.574,
+      "complextro": 0.367,
+      "melodic": 0.63,
+      "pro": 0.538,
+      "midi": 0.256,
+      "muddy": 0.222,
+      "ambient": 0.144
+    },
+    "dropII.after": {
+      "brostep": 0.552,
+      "complextro": 0.357,
+      "melodic": 0.508,
+      "pro": 0.54,
+      "midi": 0.251,
+      "muddy": 0.253,
+      "ambient": 0.074
+    },
+    "finalChorus.before": {
+      "brostep": 0.372,
+      "complextro": 0.331,
+      "melodic": 0.498,
+      "pro": 0.525,
+      "midi": 0.183,
+      "muddy": 0.186,
+      "ambient": 0.107
+    },
+    "finalChorus.after": {
+      "brostep": 0.458,
+      "complextro": 0.367,
+      "melodic": 0.568,
+      "pro": 0.574,
+      "midi": 0.2,
+      "muddy": 0.162,
+      "ambient": 0.108
+    }
+  },
+  "snareMeter": "The new meter reads the scored backbeats. The reference report reads beat three of every bar, and its Drop II value includes eight bars of the final chorus.",
+  "wasm": {
+    "processAllocations": 0,
+    "maxPcmDifference": 7.152557373046875e-07,
+    "cpuMsPerBlock": {
+      "bar24": 1.59,
+      "bar72": [
+        1.49,
+        1.56
+      ]
+    },
+    "cpuMethod": "process.cpuUsage over 4000 blocks at load average 36. Wall-clock percentiles from the loaded machine are not reported.",
+    "compiledBytes": 857604096,
+    "exportBufferGrowthBytes": {
+      "file": 18000044,
+      "before": 53477376,
+      "limitInTest": 27000066
+    }
+  },
+  "nativeSongProfile": [
+    {
+      "startBar": 24,
+      "blocks": 4000,
+      "meanMs": 0.34,
+      "p95Ms": 0.4,
+      "p99Ms": 0.49,
+      "maxMs": 0.61,
+      "deadlineMs": 2.67,
+      "deadlineExceedances": 0
+    },
+    {
+      "startBar": 72,
+      "blocks": 4000,
+      "meanMs": 0.34,
+      "p95Ms": 0.43,
+      "p99Ms": 0.5,
+      "maxMs": 0.6,
+      "deadlineMs": 2.67,
+      "deadlineExceedances": 0
+    },
+    {
+      "startBar": 80,
+      "blocks": 4000,
+      "meanMs": 0.35,
+      "p95Ms": 0.45,
+      "p99Ms": 0.51,
+      "maxMs": 0.63,
+      "deadlineMs": 2.67,
+      "deadlineExceedances": 0
+    },
+    {
+      "startBar": 88,
+      "blocks": 4000,
+      "meanMs": 0.35,
+      "p95Ms": 0.4,
+      "p99Ms": 0.45,
+      "maxMs": 0.63,
+      "deadlineMs": 2.67,
+      "deadlineExceedances": 0
+    },
+    {
+      "startBar": 96,
+      "blocks": 4000,
+      "meanMs": 0.35,
+      "p95Ms": 0.4,
+      "p99Ms": 0.49,
+      "maxMs": 0.57,
+      "deadlineMs": 2.67,
+      "deadlineExceedances": 0
+    }
+  ]
+}
