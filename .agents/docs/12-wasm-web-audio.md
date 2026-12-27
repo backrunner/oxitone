@@ -53,15 +53,16 @@ ABI 导出（Wasm32 指针/长度均为 u32，所有调用均同步）：
 | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `oxi_abi_version() -> u32`                            | 当前 1                                                                                                   |
 | `oxi_alloc(len) -> ptr` / `oxi_free(ptr,len)`         | 输入必须来自本实例活跃分配；一次分配只释放一次；len=0 或 >64 MiB 返回空指针                              |
-| `oxi_command(jsonPtr,jsonLen,dataPtr,dataLen) -> u32` | 0=成功，1=结构化错误；JSON ≤16 MiB，binary ≤64 MiB；binary 只供 importSample                             |
+| `oxi_command(jsonPtr,jsonLen,dataPtr,dataLen) -> u32` | 0=成功，1=结构化错误；JSON ≤16 MiB，binary ≤64 MiB；binary 只供素材导入                                  |
 | `oxi_response_ptr/len()`                              | UTF-8 `{protocolVersion:"1.0",ok,value}` 或 `{protocolVersion:"1.0",ok:false,error:{code,message,path}}` |
-| `oxi_binary_ptr/len()`                                | 最近一次成功 WAV/MIDI 输出；下一 control 可使其失效                                                      |
+| `oxi_binary_ptr/len()`                                | 最近一次成功 WAV/MIDI 输出；下一条控制命令开始执行时释放                                                 |
 | `oxi_left_ptr()` / `oxi_right_ptr()`                  | 两个预分配 planar f32 block，各 blockSize frames                                                         |
 | `oxi_process() -> u32`                                | 0=正常，1=未编译，2=graph fault；不做 control 工作                                                       |
 | `oxi_allocations()` / `oxi_deallocations()`           | Wasm 实例 allocator 累计 u32 counter（允许 wrap），供 process 检查                                       |
 
 命令均有 `protocolVersion:"1.0"` 和 `type`：`compile{snapshot}`、
-`importSample{format}`（外加 binary）、`state`、
+`importSample{format}`、`importSampleChunk{format,offset,totalBytes}`（都外加 binary）、
+`cancelSampleImport`、`state`、
 `transport{command:play|pause|stop|seek,frame?:decimalString,loopRegion?:[start,end]}`、
 `setParameter{entityId,parameterId,value,atFrame?:decimalString}`、
 `renderWav{frames:u32,startFrame?:decimalString,bitDepth?:16|24|"float32",dither?:"tpdf"|"none"}`、
@@ -77,6 +78,12 @@ Web 不再接受数字 32 或布尔抖动开关。控制消息使用 ABI 的 `"1
 捕获的宿主参数事件，最后一块按实际剩余长度处理。
 WAV convenience 导出输出 PCM ≤256 MiB，写入前一次性预留整个文件并释放上一次导出（不足时返回错误而非 trap），不改变 active graph/transport；构建产物设定
 1 GiB memory 上限。`importSample` 校验文件并返回元数据，释放解码 PCM 后保留编码字节。
+Web SDK 对大于 64 MiB 的文件自动分块，整份文件上限为 256 MiB 加 44 字节，
+可容纳内存导出的完整立体声 WAV。分块只解决传输限制，解码和编译仍须有足够内存。
+第一块 offset=0，重新开始时释放旧缓冲。之后的非空块必须连续，格式、总字节数保持一致。
+未完成返回 null，收齐后一次性校验并返回与单次导入相同的 `SampleInfo`。
+失败、显式取消或其他控制命令都会丢弃未完成的缓冲，不发布部分素材。
+分块仅在控制侧进行，SDK 每次传输 8 MiB，末块按余量传输。
 WAV/AIFF 和声明总帧数的 FLAC 在分配完整 PCM 前检查可用字节，未知总帧数的 FLAC
 先用单块缓冲计数，其他压缩格式逐包检查。原始声道和下混期间的立体声输出一起计入
 解码峰值。无法容纳时返回 `BudgetExceeded`，拒绝用错误的格式标记绕过容器校验。
@@ -84,6 +91,7 @@ WAV/AIFF 和声明总帧数的 FLAC 在分配完整 PCM 前检查可用字节，
 已编译工程每个缓存键只常驻一份 prepared float 副本。编译及 WAV 重建图前，Rust 以
 当前分配量为起点，逐个计算未命中缓存的临时峰值。原始声道解码与下混、裁剪和
 重采样两个阶段分别计量后取较大者，仅准备好的 PCM 持续占用容量。
+目标时钟与源一致时，编辑后的平面直接进入缓存，跳过重采样和额外的整段复制。
 相同键只计一次。仅这些分配就超过 1 GiB 时，写入缓存前返回 `InvalidProject` 并保留原图，
 不自动降采样或降位深。该下界不包含堆碎片、解码器额外开销、静态数据和新建图的状态。
 普通 JSON/资源/graph 验证失败可恢复。Wasm trap/OOM 需要新实例，

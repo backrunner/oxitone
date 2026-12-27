@@ -6,6 +6,7 @@ mod commands;
 pub mod engine;
 #[cfg(target_family = "wasm")]
 mod memory;
+mod upload;
 #[cfg(feature = "wav-export")]
 mod wav;
 
@@ -29,7 +30,7 @@ pub extern "C" fn oxi_abi_version() -> u32 {
 /// Allocations are limited to 64 MiB per input. A zero pointer means rejected.
 #[no_mangle]
 pub extern "C" fn oxi_alloc(len: usize) -> *mut u8 {
-    if len == 0 || len > 64 * 1024 * 1024 {
+    if len == 0 || len > upload::MAX_INPUT_BYTES {
         return std::ptr::null_mut();
     }
     let mut input = Vec::new();
@@ -65,7 +66,7 @@ pub unsafe extern "C" fn oxi_command(
             if ptr.is_null()
                 || len == 0
                 || len > 16 * 1024 * 1024
-                || data_len > 64 * 1024 * 1024
+                || data_len > upload::MAX_INPUT_BYTES
                 || (data_len != 0 && data.is_null())
             {
                 return Err(engine::invalid("input exceeds memory ABI limits"));
@@ -82,6 +83,12 @@ pub unsafe extern "C" fn oxi_command(
             }
             host.engine.as_mut().unwrap().command(request, bytes)
         })();
+        // Even malformed JSON or an invalid ABI length aborts an upload.
+        if result.is_err() {
+            if let Some(engine) = &mut host.engine {
+                engine.upload = None;
+            }
+        }
         let (status, value) = match result {
             Ok(value) => (
                 0,

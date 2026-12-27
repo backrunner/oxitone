@@ -30,6 +30,23 @@ fn trim_uses_half_open_range() {
 }
 
 #[test]
+fn matching_clock_preserves_float_bits_after_trim_without_editing_the_source() {
+    let input = [0.125, -0.0, 1.0 / 16_777_216.0, -1.125, 0.25];
+    let bytes = build_wav(1, 192_000, 32, true, &input, None);
+    let decoded = decode_bytes(&bytes, SampleFormat::Wav).unwrap();
+    let mut reference = sample_ref_for(&bytes, SampleFormat::Wav, 192_000, 1, 5);
+    reference.edits = Some(SampleEditSpec {
+        start_frame: Some(1),
+        end_frame: Some(4),
+        ..edits()
+    });
+    let prepared = prepare(&reference, &decoded, 192_000).unwrap();
+    let actual: Vec<_> = prepared.channels[0].iter().map(|x| x.to_bits()).collect();
+    assert_eq!(actual, &input.map(f32::to_bits)[1..4]);
+    assert_eq!(decoded.channels[0], input);
+}
+
+#[test]
 fn invalid_trim_is_invalid_project() {
     let (bytes, decoded) = constant_decoded(100, 0.5, 44100);
     let mut reference = sample_ref_for(&bytes, SampleFormat::Wav, 44100, 1, 100);

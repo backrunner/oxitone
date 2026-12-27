@@ -1,6 +1,7 @@
 import type { ProjectSnapshot } from "@oxitone/protocol";
 import type { SampleFormat, WasmRenderOptions, WasmSampleInfo, WasmState, WasmTransport } from "./types.js";
 import { WebRuntimeError } from "./errors.js";
+import { MAX_INPUT_BYTES, uploadSample } from "./upload.js";
 
 interface Abi extends WebAssembly.Exports {
   memory: WebAssembly.Memory;
@@ -84,7 +85,7 @@ export class WasmRuntime {
   command<T = unknown>(command: Record<string, unknown>, data: Uint8Array = new Uint8Array()): T {
     const abi = this.requireAbi();
     const json = this.encoder.encode(JSON.stringify({ ...command, protocolVersion: "1.0" }));
-    if (json.length > 16 * 1024 * 1024 || data.length > 64 * 1024 * 1024)
+    if (json.length > 16 * 1024 * 1024 || data.length > MAX_INPUT_BYTES)
       throw new WebRuntimeError("InvalidProject", "Wasm input exceeds byte limit");
     let ptr = 0,
       binary = 0;
@@ -134,7 +135,7 @@ export class WasmRuntime {
   }
 
   importSample(bytes: Uint8Array, format: SampleFormat): WasmSampleInfo {
-    return this.command({ type: "importSample", format }, bytes);
+    return uploadSample(this, bytes, format);
   }
 
   state(): WasmState {

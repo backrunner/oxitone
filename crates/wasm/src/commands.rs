@@ -1,5 +1,4 @@
 //! Versioned control messages, intentionally separate from the block processor.
-use crate::assets::ImportedAsset;
 use crate::engine::{invalid, Engine};
 use oxitone_core::{
     wire::{BitDepth, Dither, ProjectSnapshot, SampleFormat},
@@ -32,6 +31,12 @@ enum Command {
     ImportSample {
         format: SampleFormat,
     },
+    ImportSampleChunk {
+        format: SampleFormat,
+        offset: usize,
+        total_bytes: usize,
+    },
+    CancelSampleImport,
     State,
     Transport {
         command: String,
@@ -82,14 +87,23 @@ fn frame(value: Option<String>) -> Result<Option<u64>, OxitoneError> {
 
 impl Engine {
     pub fn command(&mut self, request: Request, bytes: &[u8]) -> Result<Value, OxitoneError> {
-        oxitone_core::version::check_protocol_version(&request.protocol_version)?;
+        // Binary outputs expire at the next command. Release the previous
+        // export before staging an upload or preparing another graph.
+        self.binary = Vec::new();
+        let version = oxitone_core::version::check_protocol_version(&request.protocol_version);
+        if version.is_err() || !matches!(request.command, Command::ImportSampleChunk { .. }) {
+            self.upload = None;
+        }
+        version?;
         match request.command {
             Command::Compile { snapshot } => self.compile(snapshot),
-            Command::ImportSample { format } => {
-                let (sha256, asset, info) = ImportedAsset::import(bytes, format)?;
-                self.assets.insert(sha256, asset);
-                Ok(info)
-            }
+            Command::ImportSample { format } => self.store_sample(bytes.into(), format),
+            Command::ImportSampleChunk {
+                format,
+                offset,
+                total_bytes,
+            } => self.import_chunk(bytes, format, offset, total_bytes),
+            Command::CancelSampleImport => Ok(Value::Null),
             Command::State => self.state(),
             Command::Transport {
                 command,

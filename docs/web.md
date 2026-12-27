@@ -229,8 +229,10 @@ and a null ratio. For extra zero-based starting bars, run
 thread CPU time where the runtime exposes `process.threadCpuUsage`. Timing includes
 the Wasm bridge. Output/report files go into `target/examples/wasm`.
 
-The ABI limits JSON to 16 MiB, asset uploads to 64 MiB each, PCM per in-memory WAV
-export to 256 MiB and Wasm linear memory to 1 GiB. A raw host can stream long exports
+The ABI limits JSON to 16 MiB and binary transfers to 64 MiB per command.
+The SDK uploads larger samples in 8 MiB chunks. A file may contain up to 256 MiB
+plus 44 bytes, enough for a stereo WAV with the maximum 256 MiB of exported PCM.
+Decoding and compiling must still fit in the 1 GiB of Wasm linear memory. A raw host can stream long exports
 using `process`. Rust checks the minimum memory needed for sample preparation before
 compiling. If that exceeds the limit, the call returns `InvalidProject` and preserves
 the active graph. The estimate excludes fragmentation and new graph state.

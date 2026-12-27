@@ -18,7 +18,10 @@ impl Engine {
         depth: BitDepth,
         dither: Dither,
     ) -> Result<Value, OxitoneError> {
-        if frames == 0 || u64::from(frames) * 2 * depth.bytes_per_sample() > 256 * 1024 * 1024 {
+        if frames == 0
+            || u64::from(frames) * 2 * depth.bytes_per_sample()
+                > crate::upload::MAX_WAV_PCM_BYTES as u64
+        {
             return Err(invalid(
                 "Wasm WAV export must contain 1 frame through 256 MiB of PCM",
             ));
@@ -26,9 +29,6 @@ impl Engine {
         start
             .checked_add(u64::from(frames))
             .ok_or_else(|| invalid("render frame overflow"))?;
-        // Release the previous file before constructing even the offline
-        // graph. Its sample preparation can also require significant memory.
-        self.binary = Vec::new();
         let snapshot = self
             .snapshot
             .as_ref()

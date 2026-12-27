@@ -16,8 +16,8 @@ pub fn sine_interleaved(frames: usize, channels: usize, rate: u32, freq: f64) ->
 fn quantize(sample: f32, bits: u16, float: bool) -> Vec<u8> {
     let s = sample.clamp(-1.0, 1.0);
     match (float, bits) {
-        (true, 32) => s.to_le_bytes().to_vec(),
-        (true, 64) => (s as f64).to_le_bytes().to_vec(),
+        (true, 32) => sample.to_le_bytes().to_vec(),
+        (true, 64) => f64::from(sample).to_le_bytes().to_vec(),
         (false, 8) => vec![(s * 127.0 + 128.0).round().clamp(0.0, 255.0) as u8],
         (false, 16) => ((s * 32767.0).round() as i16).to_le_bytes().to_vec(),
         (false, 24) => {

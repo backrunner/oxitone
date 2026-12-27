@@ -7,6 +7,7 @@ use oxitone_samples::{
     decode_bytes_with_limit, prepare_cached, sample_info, CacheKey, PreparedSample, SampleCache,
 };
 use serde_json::{json, Value};
+use std::borrow::Cow;
 use std::sync::Arc;
 
 pub struct ImportedAsset {
@@ -21,20 +22,26 @@ pub struct ImportedAsset {
 impl ImportedAsset {
     /// Decodes once to validate the bytes and read their metadata, then drops the PCM.
     pub fn import(
-        bytes: &[u8],
+        bytes: Cow<'_, [u8]>,
         format: SampleFormat,
     ) -> Result<(String, Self, Value), OxitoneError> {
-        let decoded = decode_bytes_with_limit(bytes, format, remaining_bytes())?;
+        let decoded = decode_bytes_with_limit(&bytes, format, remaining_bytes())?;
         let info = sample_info(&decoded);
         drop(decoded);
-        let mut encoded = Vec::new();
-        encoded.try_reserve_exact(bytes.len()).map_err(|_| {
-            OxitoneError::new(
-                codes::BUDGET_EXCEEDED,
-                "insufficient memory for imported bytes",
-            )
-        })?;
-        encoded.extend_from_slice(bytes);
+        let encoded = match bytes {
+            Cow::Owned(encoded) => encoded,
+            Cow::Borrowed(input) => {
+                let mut encoded = Vec::new();
+                encoded.try_reserve_exact(input.len()).map_err(|_| {
+                    OxitoneError::new(
+                        codes::BUDGET_EXCEEDED,
+                        "insufficient memory for imported bytes",
+                    )
+                })?;
+                encoded.extend_from_slice(input);
+                encoded
+            }
+        };
         let asset = Self {
             bytes: encoded,
             format,

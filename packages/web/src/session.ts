@@ -1,5 +1,6 @@
 import type { SampleFormat } from "./types.js";
 import { WebRuntimeError } from "./errors.js";
+import { checkSampleSize } from "./upload.js";
 import { defaultRingFrames, PcmRing, RUNNING, UNDERRUNS } from "./ring.js";
 import { snapshotOf } from "./wasm.js";
 import type {
@@ -124,7 +125,8 @@ export class WebAudioSession {
       }
     });
   }
-  importSample(bytes: Uint8Array, format: SampleFormat): Promise<WasmSampleInfo> {
+  async importSample(bytes: Uint8Array, format: SampleFormat): Promise<WasmSampleInfo> {
+    checkSampleSize(bytes.byteLength);
     return this.request({ type: "importSample", bytes, format });
   }
   /** Compile and replace a project. Each update selects its own prefill policy. */

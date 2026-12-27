@@ -190,12 +190,16 @@ pub fn prepare_with_quality(
         decoded.sample_rate,
         target_sample_rate,
     );
-    let planes = resample_planes_with_quality(
-        &planes,
-        decoded.sample_rate,
-        target_sample_rate,
-        resample_quality,
-    );
+    // At the source clock the edited planes are already the final PCM.
+    // Moving them avoids a full extra copy for long, high-rate masters.
+    if decoded.sample_rate != target_sample_rate {
+        planes = resample_planes_with_quality(
+            &planes,
+            decoded.sample_rate,
+            target_sample_rate,
+            resample_quality,
+        );
+    }
     if planes.iter().flatten().any(|x| !x.is_finite()) {
         return Err(edit_err(
             "prepared audio exceeds finite float32 range",

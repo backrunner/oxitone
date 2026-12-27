@@ -58,10 +58,14 @@ impl SampleBudget {
         let frame_bytes = u128::from(sample.channels) * size_of::<f32>() as u128;
         let prepared = u128::from(frames) * frame_bytes;
         let decode = decode_pcm_bytes(sample.frames, source_channels);
-        // prepare_with_quality holds the original decoded planes and the edited
-        // source segment while constructing the target-rate float32 planes. Only
-        // the latter remain resident for the next sample.
-        let temporary = (u128::from(sample.frames) + u128::from(end - start)) * frame_bytes;
+        // At the same clock prepare_with_quality moves the edited segment
+        // into the cache. Only rate conversion needs a separate segment.
+        let segment = if rate == sample.sample_rate {
+            0
+        } else {
+            end - start
+        };
+        let temporary = (u128::from(sample.frames) + u128::from(segment)) * frame_bytes;
         // The stereo downmix and target-rate preparation occur in sequence.
         if self.resident + decode.max(temporary + prepared) > WASM_MEMORY_BYTES {
             return Err(invalid(format!(

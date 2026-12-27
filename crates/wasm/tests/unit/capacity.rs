@@ -76,3 +76,23 @@ fn original_multichannel_planes_coexist_with_the_stereo_downmix() {
         .include(&cache, &sample(), 2, 48_000)
         .unwrap();
 }
+
+#[test]
+fn same_rate_edits_become_the_prepared_planes_without_another_copy() {
+    let cache = SampleCache::new();
+    let mut item = sample();
+    let live = WASM_MEMORY_BYTES as usize - (44_100 + 22_050) * 8;
+    SampleBudget::new(live)
+        .include(&cache, &item, 2, 44_100)
+        .unwrap();
+    assert!(SampleBudget::new(live + 1)
+        .include(&cache, &item, 2, 44_100)
+        .is_err());
+
+    // A 256 MiB stereo float file can fit alongside its decoded and prepared PCM.
+    item.frames = 256 * 1024 * 1024 / 8;
+    item.edits = None;
+    let mut budget = SampleBudget::new(256 * 1024 * 1024 + 44);
+    budget.include(&cache, &item, 2, 44_100).unwrap();
+    assert_eq!(budget.resident, 512 * 1024 * 1024 + 44);
+}

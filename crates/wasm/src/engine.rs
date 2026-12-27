@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 pub struct Engine {
     pub registry: PluginRegistry,
     pub assets: BTreeMap<String, ImportedAsset>,
+    pub(crate) upload: Option<crate::upload::Upload>,
     pub cache: SampleCache,
     pub graph: Option<RenderGraph>,
     pub snapshot: Option<ProjectSnapshot>,
@@ -46,6 +47,7 @@ impl Engine {
         Ok(Self {
             registry,
             assets: BTreeMap::new(),
+            upload: None,
             cache: SampleCache::new(),
             graph: None,
             snapshot: None,
