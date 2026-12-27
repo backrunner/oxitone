@@ -3,18 +3,19 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use acemusic_mlx::{
-    ensure_flash_weights, write_wav_24bit_atomic, AceError, AceMusicEngine, EngineConfig,
-    GenerationRequest, DEFAULT_TARGET_LUFS,
-};
+use acemusic_mlx::{ensure_flash_weights, AceError, AceMusicEngine, EngineConfig};
 use serde_json::{json, Value};
 
 use crate::metal::StemError;
 use crate::stems::audio_file::{
-    deinterleave_stereo, read_audio_stereo, sanitize_stem_filename, write_stem_wav_f32_atomic,
+    deinterleave_stereo, read_audio_stereo, sanitize_stem_filename, write_mix_wav_f32_atomic,
+    write_stem_wav_f32_atomic,
 };
 use crate::stems::{HierarchicalRoFormerSeparator, StemMode};
 use crate::weights::ensure_roformer_stem_weights;
+
+mod request;
+use request::build_gen_request;
 
 pub(super) enum TaskExecError {
     Cancelled,
@@ -178,7 +179,7 @@ pub(super) fn run_generate_action(
     };
 
     let mix_wav = out_dir.join("00-generated-mix.wav");
-    write_wav_24bit_atomic(&mix_wav, &gen_out.pcm_interleaved_f32, gen_out.sample_rate)?;
+    write_mix_wav_f32_atomic(&mix_wav, &gen_out.pcm_interleaved_f32, gen_out.sample_rate)?;
 
     let bpm = args.get("bpm").and_then(Value::as_f64);
     let dur_beats = args.get("durationBeats").and_then(Value::as_f64);
@@ -204,7 +205,7 @@ pub(super) fn run_generate_action(
             stem_mode.as_str()
         ));
         ensure_roformer_stem_weights(models_dir, true)?;
-        let (stereo_ch_first, frames) = deinterleave_stereo(&gen_out.pcm_interleaved_f32);
+        let (stereo_ch_first, frames) = deinterleave_stereo(&gen_out.pcm_interleaved_f32)?;
         let prune = args
             .get("pruneSilentStems")
             .and_then(Value::as_bool)
@@ -261,60 +262,4 @@ pub(super) fn run_generate_action(
         "takes": [take],
         "metrics": gen_out.metrics,
     }))
-}
-
-fn build_gen_request(prompt: &str, args: &Value) -> GenerationRequest {
-    let time_sig = args
-        .get("timeSignature")
-        .and_then(Value::as_array)
-        .and_then(|arr| {
-            if arr.len() >= 2 {
-                Some((arr[0].as_u64()? as u32, arr[1].as_u64()? as u32))
-            } else {
-                None
-            }
-        });
-    GenerationRequest {
-        prompt: prompt.to_string(),
-        lyrics: args
-            .get("lyrics")
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_string(),
-        abc_score: args
-            .get("abcScore")
-            .and_then(Value::as_str)
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(str::to_string),
-        instrumental: args
-            .get("instrumental")
-            .and_then(Value::as_bool)
-            .unwrap_or(false),
-        duration_seconds: args
-            .get("durationSeconds")
-            .and_then(Value::as_f64)
-            .unwrap_or(24.0) as f32,
-        bpm: args.get("bpm").and_then(Value::as_f64).map(|v| v as f32),
-        time_signature: time_sig,
-        keyscale: args
-            .get("keyscale")
-            .and_then(Value::as_str)
-            .map(str::to_string),
-        seed: args
-            .get("seed")
-            .and_then(Value::as_i64)
-            .filter(|&s| s >= 0)
-            .map(|s| s as u64),
-        steps: args.get("steps").and_then(Value::as_u64).unwrap_or(16) as u32,
-        cfg_scale: 1.0,
-        use_abc_planning: false,
-        streaming_first_chunk: false,
-        fast_plan: args
-            .get("fastPlan")
-            .and_then(Value::as_bool)
-            .unwrap_or(false),
-        master_target_lufs: Some(DEFAULT_TARGET_LUFS),
-        ..GenerationRequest::default()
-    }
 }

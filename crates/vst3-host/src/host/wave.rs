@@ -1,5 +1,6 @@
 use crate::{Error, Result};
-use hound::{SampleFormat, WavReader, WavSpec, WavWriter};
+use hound::{SampleFormat, WavSpec, WavWriter};
+use oxitone_samples::PcmWavReader;
 use std::path::Path;
 #[cfg(test)]
 #[path = "../../tests/unit/host/wave.rs"]
@@ -13,14 +14,21 @@ pub struct Output {
 
 /// Bounded offline input; no system audio device is used.
 pub struct Input {
-    channels: usize,
-    frames: usize,
-    samples: Vec<f32>,
+    planes: Vec<Vec<f32>>,
 }
 impl Input {
     pub fn open(path: &Path, sample_rate: u32) -> Result<Self> {
-        let metadata =
-            std::fs::metadata(path).map_err(|error| Error::new("AssetUnavailable", error))?;
+        // A FIFO can block before metadata is available. Check the opened
+        // descriptor so a path replacement cannot bypass the size/type gate.
+        let mut options = std::fs::OpenOptions::new();
+        options.read(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.custom_flags(libc::O_NONBLOCK);
+        }
+        let file = options.open(path).map_err(crate::host::bundle::asset)?;
+        let metadata = file.metadata().map_err(crate::host::bundle::asset)?;
         if metadata.len() > 1024 * 1024 * 1024 {
             return Err(Error::new("BudgetExceeded", "input WAV exceeds 1 GiB"));
         }
@@ -30,83 +38,30 @@ impl Input {
                 "Input WAV must be a regular file",
             ));
         }
-        let mut reader =
-            WavReader::open(path).map_err(|error| Error::new("AssetUnavailable", error))?;
-        let spec = reader.spec();
-        let channels = usize::from(spec.channels);
-        // Bound decoded allocation independently of compressed/on-disk sample width.
-        if reader.len() > 64 * 1024 * 1024 {
-            return Err(Error::new(
-                "BudgetExceeded",
-                "Decoded input WAV exceeds 256 MiB",
-            ));
-        }
-        if !(1..=2).contains(&channels) || spec.sample_rate != sample_rate {
-            return Err(Error::new(
-                "PluginConfigInvalid",
+        let reader = PcmWavReader::new(file).map_err(|e| Error::new("AssetUnavailable", e))?;
+        if !(1..=2).contains(&reader.channels()) || reader.sample_rate() != sample_rate {
+            return Err(crate::invalid(
                 "input WAV must be mono/stereo at the render sample rate",
             ));
         }
-        if spec.bits_per_sample == 0 || spec.bits_per_sample > 32 {
-            return Err(Error::new(
-                "PluginConfigInvalid",
-                "unsupported input WAV bit depth",
-            ));
-        }
-        let mut samples = Vec::new();
-        match spec.sample_format {
-            SampleFormat::Float => {
-                if spec.bits_per_sample != 32 {
-                    return Err(Error::new(
-                        "PluginConfigInvalid",
-                        "only 32-bit float WAV is supported",
-                    ));
-                }
-                for value in reader.samples::<f32>() {
-                    let value = value.map_err(|error| Error::new("AssetUnavailable", error))?;
-                    if !value.is_finite() {
-                        return Err(Error::new(
-                            "AssetUnavailable",
-                            "input WAV contains a non-finite sample",
-                        ));
-                    }
-                    samples.push(value);
-                }
-            }
-            SampleFormat::Int => {
-                let scale = 2_f32.powi(i32::from(spec.bits_per_sample) - 1);
-                for value in reader.samples::<i32>() {
-                    let value = value.map_err(|error| Error::new("AssetUnavailable", error))?;
-                    samples.push(value as f32 / scale);
-                }
-            }
-        }
-        if samples.len() % channels != 0 {
-            return Err(Error::new(
-                "AssetUnavailable",
-                "input WAV has a partial frame",
-            ));
-        }
-        let frames = samples.len() / channels;
-        Ok(Self {
-            channels,
-            frames,
-            samples,
-        })
+        let planes = reader
+            .read_planar(64 * 1024 * 1024)
+            .map_err(|err| Error::new(err.code, err.message))?;
+        Ok(Self { planes })
     }
     pub fn fill(&self, destinations: &mut [Vec<f32>], start: u64, frames: usize) {
         let mono_output = destinations.len() == 1;
         for (channel, destination) in destinations.iter_mut().enumerate() {
             for (offset, sample) in destination.iter_mut().take(frames).enumerate() {
                 let frame = start as usize + offset;
-                *sample = if frame < self.frames {
-                    let left = self.samples[frame * self.channels];
-                    if self.channels == 1 {
+                *sample = if frame < self.planes[0].len() {
+                    let left = self.planes[0][frame];
+                    if self.planes.len() == 1 {
                         left
                     } else if mono_output {
-                        (left + self.samples[frame * self.channels + 1]) * 0.5
+                        oxitone_dsp::gain_pan::stereo_to_mono(left, self.planes[1][frame])
                     } else {
-                        self.samples[frame * self.channels + channel]
+                        self.planes[channel][frame]
                     }
                 } else {
                     0.0

@@ -34,7 +34,8 @@ pub(crate) fn input(buffers: &mut BusAudioBuffers, block: &Block) -> Result<()> 
         };
         for i in 0..frames {
             if bus.channels.len() == 1 {
-                bus.channels[0][i] = samples[i] * 0.5 + samples[frames + i] * 0.5;
+                bus.channels[0][i] =
+                    oxitone_dsp::gain_pan::stereo_to_mono(samples[i], samples[frames + i]);
             } else {
                 bus.channels[0][i] = samples[i];
                 bus.channels[1][i] = samples[frames + i];

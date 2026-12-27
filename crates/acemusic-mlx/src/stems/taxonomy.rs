@@ -166,3 +166,53 @@ pub fn active_mega_instruments() -> Vec<&'static str> {
     }
     seen
 }
+
+/// Compact model-head indices in inference order, plus the mapping from
+/// folded group outputs to names in the requested arrangement.
+pub(super) struct GroupPlan {
+    pub active: Vec<usize>,
+    pub folds: Vec<Vec<usize>>,
+    pub names: Vec<&'static str>,
+}
+
+impl GroupPlan {
+    pub fn new(instruments: &[&str], mode: StemMode) -> crate::metal::StemResult<Self> {
+        let mut plan = Self {
+            active: Vec::new(),
+            folds: Vec::new(),
+            names: Vec::new(),
+        };
+        let kit = if mode == StemMode::SixteenStem {
+            DRUM_KIT_GROUPS
+        } else {
+            &[]
+        };
+        for &(name, members) in VOCAL_GROUPS.iter().chain(kit).chain(OTHER_MELODIC_GROUPS) {
+            let mut fold = Vec::with_capacity(members.len());
+            for member in members {
+                let head = instruments
+                    .iter()
+                    .position(|m| m == member)
+                    .ok_or_else(|| {
+                        crate::metal::StemError::Audio(format!("missing model head {member}"))
+                    })?;
+                let index = plan
+                    .active
+                    .iter()
+                    .position(|&h| h == head)
+                    .unwrap_or_else(|| {
+                        plan.active.push(head);
+                        plan.active.len() - 1
+                    });
+                fold.push(index);
+            }
+            plan.names.push(name);
+            plan.folds.push(fold);
+        }
+        Ok(plan)
+    }
+}
+
+#[cfg(test)]
+#[path = "../../tests/unit/taxonomy.rs"]
+mod tests;

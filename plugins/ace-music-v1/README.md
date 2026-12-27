@@ -13,10 +13,12 @@ Zero-Python AI music generation and Suno-grade 2/4/12/16-stem track separation p
 
 ## Pure-Rust Apple Silicon Metal Operators (`crates/acemusic-mlx/src/shaders/`)
 
-- **`oxi_stft_2048`, `oxi_irfft_2048`, `oxi_istft_overlap_add_2048`, `oxi_polyphase_resample_1d`**: 2048-point in-threadgroup Radix-2 Cooley-Tukey GPU STFT/iSTFT, COLA squared-Hann synthesis, and zero-phase Kaiser `147:160` / `160:147` (`48 kHz <-> 44.1 kHz`) polyphase resampler.
+- **`oxi_stft_2048`, `oxi_irfft_2048`, `oxi_istft_overlap_add_2048`, `oxi_polyphase_resample_1d`**: 2048-point in-threadgroup Radix-2 Cooley-Tukey GPU STFT/iSTFT, COLA squared-Hann synthesis, and a 256-tap Kaiser prototype with a longer kernel for downsampling. The converter uses the exact ratio between the source and 44.1 kHz. Only the coefficient table is bounded to 512 phases plus one interpolation endpoint.
 - **`oxi_csr_band_rmsnorm_fp16` & `oxi_csr_band_mma_gemm`**: Packs all 62 irregular BS-RoFormer frequency bands into two `metal::simdgroup_half8x8` launches with zero runtime shader recompilation across audio chunk lengths.
 - **`oxi_flash_rope_gated_attn_d64` & `oxi_batched_gemm_f16`**: Single-command-buffer Axial Time/Frequency Transformer execution fusing interleaved RoPE, online-softmax `D=64` FlashAttention-2, sigmoid attention gating, high-occupancy `32×64` `simdgroup_half8x8` GEMMs, and width-grouped `Tanh + GLU` MaskEstimator heads.
-- **`oxi_complex_wiener_apportion`**: Phase-accurate multi-target Complex Wiener sub-stem apportionment with exact 48 kHz mix conservation (`∑ Stems === Original Mix`).
+- **`oxi_complex_wiener_apportion`**: Complex Wiener sub-stem apportionment. With residual preservation enabled, the separator computes the residual against the delivered stems at the original sample rate and frame count. Accumulation uses float64 and the final WAV files store float32 samples, so reconstruction is subject to floating-point rounding.
+
+Generated mixes and stems use stereo float32 WAV without integer quantization or peak normalization. The model itself uses mixed precision, including half-precision kernels.
 
 ## Quick Start
 

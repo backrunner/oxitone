@@ -40,6 +40,12 @@ serde_json = { version = "1", features = ["preserve_order"] }
 thiserror = "2"
 sha2 = "0.11"
 
+# Keep the upstream workspace separate from Oxitone tooling. Both crates
+# resolve to the same pinned submodule, including offline and CI builds.
+[patch.crates-io]
+acemusic-mlx = { path = "vendor/acemusic-mlx/crates/acemusic-mlx" }
+acemusic-daemon = { path = "vendor/acemusic-mlx/crates/acemusic-daemon" }
+
 [profile.release]
 opt-level = 3
 lto = "thin"

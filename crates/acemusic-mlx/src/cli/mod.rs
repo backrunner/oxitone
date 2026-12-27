@@ -6,8 +6,8 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use acemusic_mlx::{
-    ensure_flash_weights, probe_hardware, resolve_flash_dir, write_wav_24bit_atomic,
-    AceMusicEngine, EngineConfig, GenerationRequest,
+    ensure_flash_weights, probe_hardware, resolve_flash_dir, AceMusicEngine, EngineConfig,
+    GenerationRequest,
 };
 use serde_json::json;
 
@@ -19,6 +19,7 @@ use crate::service::{
     default_models_dir, default_plugin_cache_dir, install_user_generator, run_mcp_stdio_proxy,
     serve_daemon, uninstall_user_generator, DEFAULT_DAEMON_HOST, DEFAULT_DAEMON_PORT,
 };
+use crate::stems::audio_file::write_mix_wav_f32_atomic;
 use crate::stems::{
     read_audio_stereo, sanitize_stem_filename, write_stem_wav_f32_atomic,
     HierarchicalRoFormerSeparator, StemMode,
@@ -177,7 +178,7 @@ pub fn run_with_args(args: &[String]) {
                 ..Default::default()
             };
             let out = engine.generate(&req).expect("Generation failed");
-            write_wav_24bit_atomic(&out_path, &out.pcm_interleaved_f32, out.sample_rate)
+            write_mix_wav_f32_atomic(&out_path, &out.pcm_interleaved_f32, out.sample_rate)
                 .expect("Failed to write WAV");
             println!(
                 "{}",

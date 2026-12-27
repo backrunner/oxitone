@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { cpus, release } from "node:os";
 import { join, resolve, dirname } from "node:path";
+import { buildTransportFixture } from "./transport-fixture.mjs";
 import { setTimeout as delay } from "node:timers/promises";
 import { Project, createAutomationNamespace } from "../../packages/core/dist/index.js";
 import { inspectVst3Plugin } from "../../packages/vst3/dist/index.js";
@@ -13,10 +14,7 @@ let daw;
 try {
   const bundlePath = join(root, "Recording.vst3");
   await mkdir(join(bundlePath, "Contents/MacOS"), { recursive: true });
-  await copyFile(
-    "target/vst3-transport-fixture/release/liboxitone_vst3_transport_fixture.dylib",
-    join(bundlePath, "Contents/MacOS/Recording"),
-  );
+  await copyFile(buildTransportFixture(), join(bundlePath, "Contents/MacOS/Recording"));
   await writeFile(
     join(bundlePath, "Contents/Info.plist"),
     `<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>Recording</string><key>CFBundleIdentifier</key><string>dev.oxitone.recording-fixture</string><key>CFBundlePackageType</key><string>BNDL</string></dict></plist>`,

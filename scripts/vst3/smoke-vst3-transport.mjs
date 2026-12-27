@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { cpus, release, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { buildTransportFixture } from "./transport-fixture.mjs";
 
 function run(program, args) {
   const result = spawnSync(program, args, { stdio: "inherit" });
@@ -22,23 +23,11 @@ run("cargo", [
   "--example",
   "vst3-transport-probe",
 ]);
-run("cargo", [
-  "build",
-  "--release",
-  "--manifest-path",
-  "crates/vst3-host/tests/fixtures/transport-plugin/Cargo.toml",
-  "--target-dir",
-  "target/vst3-transport-fixture",
-  "--locked",
-]);
 const root = await mkdtemp(join(tmpdir(), "oxitone-vst3-transport-"));
 try {
   const bundle = join(root, "Transport.vst3");
   await mkdir(join(bundle, "Contents", "MacOS"), { recursive: true });
-  await copyFile(
-    "target/vst3-transport-fixture/release/liboxitone_vst3_transport_fixture.dylib",
-    join(bundle, "Contents", "MacOS", "Transport"),
-  );
+  await copyFile(buildTransportFixture(), join(bundle, "Contents", "MacOS", "Transport"));
   await writeFile(
     join(bundle, "Contents", "Info.plist"),
     `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>Transport</string><key>CFBundleIdentifier</key><string>dev.oxitone.transport-fixture</string><key>CFBundlePackageType</key><string>BNDL</string></dict></plist>`,

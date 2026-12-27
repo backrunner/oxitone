@@ -16,7 +16,7 @@ struct ResampleParams {
     uint up;
     uint down;
     uint taps;
-    int half_taps;
+    uint phases;
 };
 
 struct WienerParams {
@@ -196,22 +196,22 @@ kernel void oxi_polyphase_resample_1d(
     if (gid >= total) return;
 
     const uint ch = gid / p.out_len;
-    const long out_idx = long(gid % p.out_len);
-    const long shifted = out_idx * long(p.down) + long(p.half_taps);
-    const uint phase = uint(shifted % long(p.up));
-    const long base_in = shifted / long(p.up);
-
+    // Exact rational clock. Only the kernel lookup is interpolated for
+    // ratios with more phases than the shared sinc table.
+    const ulong time = ulong(gid % p.out_len) * ulong(p.down);
+    const ulong pos = (time % p.up) * ulong(p.phases);
+    const uint phase = uint(pos / p.up);
+    const float alpha = float(pos % p.up) / float(p.up);
+    const long first = long(time / p.up) + 1L - long(p.taps / 2u);
     const size_t x_off = size_t(ch) * size_t(p.in_len);
     const size_t t_off = size_t(phase) * size_t(p.taps);
-    const long in_len = long(p.in_len);
     float acc = 0.0f;
-
     for (uint k = 0u; k < p.taps; ++k) {
-        long idx = base_in - long(k);
-        if (idx < 0) idx = -idx;
-        if (idx >= in_len) idx = 2 * in_len - 2 - idx;
-        idx = clamp(idx, 0L, max(0L, in_len - 1L));
-        acc = fma(x[x_off + size_t(idx)], table[t_off + size_t(k)], acc);
+        const long idx = first + long(k);
+        if (idx < 0 || idx >= long(p.in_len)) continue;
+        float w = table[t_off + k];
+        if (alpha != 0.0f) w = mix(w, table[t_off + p.taps + k], alpha);
+        acc = fma(x[x_off + size_t(idx)], w, acc);
     }
     y[gid] = acc;
 }

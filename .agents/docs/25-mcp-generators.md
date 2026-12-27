@@ -54,6 +54,11 @@ Document Service 异步执行模型，以及 GPUI DAW Arrangement / Piano Roll �
 ### 2. `transformAudio`（片段续写 / 改编 / 多轨 Stems 拆解 → `audioTake` | `audioStems`）
 
 - **输入上下文**：从 Arrangement 已选中的 `SampleClip` 解析其底层本地采样资产路径（或使用选区离线参考 WAV）作为输入音频，附带片段拍长与工程 BPM。
+- 内置 ACE 生成和分离产物写未归一化的 stereo float32 WAV。分离器使用共享样本
+  解码器，按约分的精确比例转换至 44.1 kHz，再回到原采样率与帧数。Metal 使用
+  256 抽头 Kaiser 原型，降采样按倍率延展。最多 512 个表相位与一个插值端点，
+  时钟比例保持完整。模型计算可使用半精度与量化权重。返回时校验模型通道与帧数，
+  保存残差时对最终保留的分轨在原时钟上以双精度求和，结果舍入为 float32。
 - **多轨 Stems 批量上轨**：当插件产出 `audioStems`（如 Drums / Bass / Vocals / Other）时，单次 `commit` 在 `editPreflight` 预检通过后：
   1. 可选将原混音 `SampleClip` 设为 `enabled = false`（非破坏性静音保留）；
   2. 将全部 Stem 文件经 `cacheSample` 固化至 `assets/samples/<sha256>.wav`；

@@ -5,7 +5,7 @@ import { connect } from "node:net";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { DawRunner } from "../../packages/cli/dist/preview/daw-runner.js";
-import { PreviewConnection } from "../../packages/cli/dist/preview/launch.js";
+import { PreviewConnection } from "../../packages/cli/dist/preview/connection.js";
 import { PreviewVst3Client } from "../../packages/cli/dist/preview/vst3-client.js";
 import { FrameDecoder } from "../../packages/cli/dist/preview/framing.js";
 

@@ -396,7 +396,10 @@ RealtimePort.submit_buses/receive_buses 是完整总线接口；双声道接口�
   解码后 4 MiB 上限；这些校验不依赖 TypeScript，坏 state 在加载插件前返回
   `PluginConfigInvalid` 或 `BudgetExceeded`。
 - render 使用离线模式、显式 sample rate/block size、参数事件、MIDI note 与 SysEx 事件，输出新的
-  stereo float32 WAV。输入 WAV 只接受同采样率的 mono/stereo 文件；事件必须位于 content
+  stereo float32 WAV。独立输入 WAV 共用 PCM reader，仅读取同采样率的 mono/stereo
+  普通文件，最多 1 GiB 和 64 Mi 个标量样本。先检查头、有效位数与维度，再按块解码，
+  支持 PCM 与 float32/64。Stereo 转 mono 使用双精度平均。
+  事件必须位于 content
   区间，tail 区间只用于继续处理。目标文件已存在时不会覆盖。
 - 独立 stereo WAV API 要求零/单个 mono/stereo 输入 bus 和单个 mono/stereo 输出 bus，
   多总线使用上文 stream 11；surround 显式拒绝。mono WAV 输入复制到 stereo；stereo 到 mono 取均值；mono
@@ -575,8 +578,10 @@ Plugins → Add VST3：填写本地 bundle 路径，class ID 留空时 Discover 
 枚举所有音频 class 并 pin hash。明确填写 class ID 时仅添加目录条目，不执行插件。
 选中 VST3 → Offline tools → Inspect：继承工程 `allowPlugins`（缺省 signed-only），独立
 helper 获取真实参数和通道。此页面可编辑归一化初始参数、恢复 descriptor default、填写
-输入/新输出 WAV、内容时长、tail、tempo；乐器增加测试音符。当前表单固定 48 kHz、128 帧、
-4/4，SDK 可传其他受支持值。参数每页 32 个，不丢弃剩余参数；readonly 不可编辑。
+输入/新输出 WAV、内容时长、tail、tempo；乐器增加测试音符。表单采用工程 sampleRate 和 blockSize。
+仅无工程时使用 48 kHz、128 帧。超出 8–192 kHz 或 16–4096 帧时拒绝渲染。
+内容时长、tail 和 note-off 均按相同采样率计算。表单按 4/4 拍，SDK 可传其他受支持值。
+参数每页 32 个，不丢弃剩余参数；readonly 不可编辑。
 Render WAV 使用 Inspect 捕获的 configuration、实际 hash 和参数覆盖。Cancel task 发送
 `vst3.cancel`，绕过普通串行请求队列终止 helper，仍遵守 session/revision/requestId 幂等。
 本地路径相对工程根解析；类/参数/输出错误由 Document Service/SDK/native 逐层拒绝。
@@ -618,6 +623,8 @@ Undo 或候选失败保留内容寻址资产，保证 Redo/恢复可用；本阶
 默认测试覆盖 schema、无 helper、响应/超时/崩溃/取消、输出 create-only 和 cleanup、静态 npm
 发现、会话预算与刷新、取消队列、表单范围、预设版本/预算/原子发布，以及源码音轨导入的
 Undo/Redo/Save、输出篡改和原输出删除后重开。原生 feature 另测 WAV 通道转换与非法样本。
+`smoke-vst3-edits.mjs` 通过实际增益插件在 44.1/48/88.2/96/176.4/192 kHz
+逐样本核对 float64 WAV 输入、float32 输出、块内增益变更和静音尾帧。
 安装本地 VestiGain 后，显式执行（绝不查找或下载插件）：
 
 ```sh

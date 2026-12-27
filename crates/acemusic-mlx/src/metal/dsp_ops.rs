@@ -23,7 +23,7 @@ struct ResampleParams {
     up: u32,
     down: u32,
     taps: u32,
-    half_taps: i32,
+    phases: u32,
 }
 
 #[repr(C)]
@@ -164,66 +164,6 @@ pub fn gpu_istft_2048(
     })
 }
 
-fn bessel_i0(x: f64) -> f64 {
-    let mut sum = 1.0_f64;
-    let mut term = 1.0_f64;
-    let half_x_sq = 0.25 * x * x;
-    for k in 1..=32 {
-        term *= half_x_sq / ((k as f64) * (k as f64));
-        sum += term;
-        if term < sum * 1e-15 {
-            break;
-        }
-    }
-    sum
-}
-
-pub fn build_polyphase_kaiser_table(
-    up: usize,
-    down: usize,
-    taps_per_phase: usize,
-    beta: f64,
-) -> (Vec<f32>, i32) {
-    let half = ((up * taps_per_phase) / 2) as isize;
-    let total_taps = (2 * half + 1) as usize;
-    let cutoff = 0.47 / (up.max(down) as f64);
-    let denom_i0 = bessel_i0(beta);
-
-    let mut filt = vec![0.0_f32; total_taps];
-    for (idx, slot) in filt.iter_mut().enumerate() {
-        let n = (idx as isize - half) as f64;
-        let arg = 2.0 * cutoff * n;
-        let sinc = if arg.abs() < 1e-12 {
-            1.0
-        } else {
-            (std::f64::consts::PI * arg).sin() / (std::f64::consts::PI * arg)
-        };
-        let ratio = (2.0 * (idx as f64) / ((total_taps - 1).max(1) as f64)) - 1.0;
-        let win = bessel_i0(beta * (1.0 - ratio * ratio).max(0.0).sqrt()) / denom_i0;
-        *slot = (sinc * (2.0 * cutoff * (up as f64)) * win) as f32;
-    }
-
-    let mut table = vec![0.0_f32; up * taps_per_phase];
-    for phase in 0..up {
-        let mut phase_sum = 0.0_f64;
-        for k in 0..taps_per_phase {
-            let tap_idx = k * up + phase;
-            if tap_idx < total_taps {
-                let v = filt[tap_idx];
-                table[phase * taps_per_phase + k] = v;
-                phase_sum += v as f64;
-            }
-        }
-        if phase_sum > 1e-8 {
-            let inv = (1.0 / phase_sum) as f32;
-            for k in 0..taps_per_phase {
-                table[phase * taps_per_phase + k] *= inv;
-            }
-        }
-    }
-    (table, half as i32)
-}
-
 /// Zero-phase GPU Kaiser polyphase rational resampler on `[channels, in_len]`.
 pub fn gpu_resample_rational(
     ctx: &MetalContext,
@@ -234,27 +174,47 @@ pub fn gpu_resample_rational(
     down: usize,
     target_length: Option<usize>,
 ) -> StemResult<Vec<f32>> {
-    assert_eq!(audio.len(), channels * in_len);
-    let out_len = target_length
-        .unwrap_or_else(|| ((in_len as f64) * (up as f64) / (down as f64)).round() as usize);
+    use super::StemError;
+    use oxitone_dsp::resample::RationalSincBank;
+    let limit = ctx.device().max_buffer_length() as usize / 4;
+    if [up, down, channels, in_len]
+        .iter()
+        .any(|&v| v == 0 || v > u32::MAX as usize)
+        || channels.checked_mul(in_len) != Some(audio.len())
+        || audio.len() > limit
+    {
+        return Err(StemError::Audio(
+            "invalid Metal resampling dimensions or ratio".into(),
+        ));
+    }
+    let out_len = target_length.unwrap_or_else(|| ((in_len * up + down / 2) / down).max(1));
+    if out_len == 0
+        || channels
+            .checked_mul(out_len)
+            .is_none_or(|n| n > limit.min(u32::MAX as usize))
+    {
+        return Err(StemError::Audio(
+            "resampled audio exceeds Metal buffer limits".into(),
+        ));
+    }
     if up == down && out_len == in_len {
         return Ok(audio.to_vec());
     }
-    let taps_per_phase = 32usize;
-    let (table, half_taps) = build_polyphase_kaiser_table(up, down, taps_per_phase, 10.5);
+    let bank = RationalSincBank::new(up as u32, down as u32, limit)
+        .ok_or_else(|| StemError::Audio("resampling kernel exceeds Metal buffer limits".into()))?;
     let params = ResampleParams {
         channels: channels as u32,
         in_len: in_len as u32,
         out_len: out_len as u32,
         up: up as u32,
         down: down as u32,
-        taps: taps_per_phase as u32,
-        half_taps,
+        taps: bank.taps,
+        phases: bank.phases,
     };
 
     objc::rc::autoreleasepool(|| {
         let x_buf = ctx.alloc_f32(audio);
-        let t_buf = ctx.alloc_f32(&table);
+        let t_buf = ctx.alloc_f32(&bank.weights);
         let y_buf = ctx.alloc_empty(channels * out_len * 4);
         let cmd = ctx.queue().new_command_buffer();
         let enc = cmd.new_compute_command_encoder();
@@ -267,6 +227,9 @@ pub fn gpu_resample_rational(
         enc.end_encoding();
         cmd.commit();
         cmd.wait_until_completed();
+        if cmd.status() != metal::MTLCommandBufferStatus::Completed {
+            return Err(StemError::Metal("resampling command failed".into()));
+        }
         Ok(read_buffer_vec::<f32>(&y_buf, channels * out_len))
     })
 }

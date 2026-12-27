@@ -105,6 +105,11 @@ The first npm package may bundle `@oxitone/core`, `@oxitone/protocol`, and the n
 构建。`@oxitone/cli` 依赖 core 的项目文件加载器，避免重复实现便携工程版本/hash/
 路径校验；读取 snapshot 与准备资源仍分别归 protocol 与 Rust。
 
+ACE 的两个 Rust 依赖由根 `Cargo.toml` 的 `[patch.crates-io]` 指向同一个
+`vendor/acemusic-mlx` 子模块，消费方使用精确版本。构建和离线解析仍使用仓库
+锁定的源码。上游 crate 由子模块自己的 workspace 管理，维护 Oxitone 时不格式化
+或改写子模块源码。升级时同时核对 gitlink、版本和 `Cargo.lock`。
+
 ## Package ownership
 
 | Layer                 | Owns                                                                                                     | Must not own                                        |

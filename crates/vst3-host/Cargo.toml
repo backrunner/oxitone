@@ -7,7 +7,7 @@ publish = false
 
 [features]
 default = []
-host = ["dep:vst3-host", "dep:hound", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation"]
+host = ["dep:vst3-host", "dep:libc", "dep:oxitone-dsp", "dep:oxitone-samples", "dep:hound", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation"]
 stream = ["dep:crossbeam-queue", "dep:libc"]
 
 [[bin]]
@@ -32,6 +32,8 @@ required-features = ["stream"]
 
 [dependencies]
 oxitone-core = { path = "../core" }
+oxitone-dsp = { path = "../dsp", optional = true }
+oxitone-samples = { path = "../samples", default-features = false, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

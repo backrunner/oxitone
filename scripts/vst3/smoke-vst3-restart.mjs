@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { cpus, release, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { buildTransportFixture } from "./transport-fixture.mjs";
 
 function run(program, args) {
   const result = spawnSync(program, args, { stdio: "inherit" });
@@ -23,23 +24,11 @@ run("cargo", [
   "--example",
   "vst3-restart-probe",
 ]);
-run("cargo", [
-  "build",
-  "--release",
-  "--locked",
-  "--manifest-path",
-  "crates/vst3-host/tests/fixtures/transport-plugin/Cargo.toml",
-  "--target-dir",
-  "target/vst3-transport-fixture",
-]);
 const root = await mkdtemp(join(tmpdir(), "oxitone-vst3-restart-"));
 try {
   const bundlePath = join(root, "Restart.vst3");
   await mkdir(join(bundlePath, "Contents", "MacOS"), { recursive: true });
-  await copyFile(
-    "target/vst3-transport-fixture/release/liboxitone_vst3_transport_fixture.dylib",
-    join(bundlePath, "Contents", "MacOS", "Restart"),
-  );
+  await copyFile(buildTransportFixture(), join(bundlePath, "Contents", "MacOS", "Restart"));
   await writeFile(
     join(bundlePath, "Contents", "Info.plist"),
     `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>Restart</string><key>CFBundleIdentifier</key><string>dev.oxitone.restart-fixture</string><key>CFBundlePackageType</key><string>BNDL</string></dict></plist>`,

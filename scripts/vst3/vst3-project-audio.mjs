@@ -11,7 +11,7 @@ export function midiPlaybackProject(project) {
   return playback;
 }
 
-export async function pcm(path) {
+export async function pcm(path, expectedRate = 48000) {
   const bytes = await readFile(path);
   assert.equal(bytes.toString("ascii", 0, 4), "RIFF");
   let data;
@@ -19,7 +19,7 @@ export async function pcm(path) {
     const size = bytes.readUInt32LE(offset + 4);
     if (bytes.toString("ascii", offset, offset + 4) === "fmt ") {
       assert.equal(bytes.readUInt16LE(offset + 10), 2);
-      assert.equal(bytes.readUInt32LE(offset + 12), 48000);
+      assert.equal(bytes.readUInt32LE(offset + 12), expectedRate);
       assert.equal(bytes.readUInt16LE(offset + 22), 32);
     }
     if (bytes.toString("ascii", offset, offset + 4) === "data") data = bytes.subarray(offset + 8, offset + 8 + size);

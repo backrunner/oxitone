@@ -21,9 +21,10 @@ serde_json.workspace = true
 thiserror.workspace = true
 
 [target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
-acemusic-mlx = { path = "../../vendor/acemusic-mlx/crates/acemusic-mlx" }
-acemusic-daemon = { path = "../../vendor/acemusic-mlx/crates/acemusic-daemon" }
+acemusic-mlx = { version = "=0.1.0" }
+acemusic-daemon = { version = "=0.1.0" }
 oxitone-core = { path = "../core" }
+oxitone-dsp = { path = "../dsp" }
 oxitone-samples = { path = "../samples" }
 dirs = "7"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }

@@ -3,6 +3,8 @@
 mod apportion;
 pub mod audio_file;
 pub mod chunking;
+mod delivery;
+mod model_rate;
 pub mod roformer_forward;
 pub mod roformer_weights;
 pub mod separator;

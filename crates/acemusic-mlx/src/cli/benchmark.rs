@@ -205,7 +205,7 @@ pub fn run_benchmark(models_dir: &Path, duration_s: f32, kernels_only: bool) -> 
     }
 
     ensure_roformer_stem_weights(models_dir, true)?;
-    let (mix_ch_first, frames) = deinterleave_stereo(&gen_out.pcm_interleaved_f32);
+    let (mix_ch_first, frames) = deinterleave_stereo(&gen_out.pcm_interleaved_f32)?;
     let mut sep = HierarchicalRoFormerSeparator::new(models_dir);
 
     // Warm up RoFormer Metal command buffers

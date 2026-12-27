@@ -20,23 +20,20 @@ pub(super) fn make_stem(name: &str, wav: Vec<f32>) -> SeparatedStem {
 
 pub(super) fn add_waves(waves: &[&[f32]]) -> Vec<f32> {
     let len = waves.first().map(|w| w.len()).unwrap_or(0);
-    let mut out = vec![0.0_f32; len];
-    for w in waves {
-        for (dst, &v) in out.iter_mut().zip(w.iter()) {
-            *dst += v;
-        }
-    }
-    out
+    (0..len)
+        .map(|n| waves.iter().map(|w| f64::from(w[n])).sum::<f64>() as f32)
+        .collect()
 }
 
 pub(super) fn subtract_mix(mix: &[f32], parts: &[&[f32]]) -> Vec<f32> {
-    let mut out = mix.to_vec();
-    for p in parts {
-        for (dst, &v) in out.iter_mut().zip(p.iter()) {
-            *dst -= v;
-        }
-    }
-    out
+    mix.iter()
+        .enumerate()
+        .map(|(n, &sample)| {
+            parts
+                .iter()
+                .fold(f64::from(sample), |sum, p| sum - f64::from(p[n])) as f32
+        })
+        .collect()
 }
 
 pub(super) fn resample_single_to_orig(
