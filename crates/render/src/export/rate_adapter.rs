@@ -52,9 +52,9 @@ struct ResamplingState {
     zeros: Vec<f32>,
 }
 
-/// Transparent post-resampling Gibbs overshoot guard (`<= 0.985` linear bit-identical
-/// passthrough; `> 0.985` C1 soft saturation bounded strictly below `1.0` so downsampling
-/// a `0.0 dBFS`-limited mix never clips fixed-point FLAC or lossy encoders).
+/// After rate conversion for a lossy codec, pass magnitudes up to 0.985
+/// unchanged and smoothly limit overshoot below 1.0 at the encoder input.
+/// Decoded samples and intersample peaks may still exceed full scale.
 #[inline(always)]
 fn guard_gibbs_overshoot(buf: &mut [f32]) {
     const KNEE: f32 = 0.985;
