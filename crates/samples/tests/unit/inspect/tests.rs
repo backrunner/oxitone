@@ -94,7 +94,11 @@ fn checks_protocol_and_path_before_io() {
 fn detects_compressed_container_signatures() {
     for (bytes, name, expected) in [
         (&b"fLaC"[..], "asset", SampleFormat::Flac),
-        (&b"ID3"[..], "asset", SampleFormat::Mp3),
+        (
+            &b"ID3\x04\0\0\0\0\0\0\xff\xfb"[..],
+            "asset",
+            SampleFormat::Mp3,
+        ),
         (&b"\xff\xfb"[..], "asset", SampleFormat::Mp3),
         (&b"\0\0\0\x14ftypM4A "[..], "asset", SampleFormat::M4a),
         (&b"\0\0\0\x14ftypisom"[..], "asset.M4A", SampleFormat::M4a),
@@ -102,4 +106,24 @@ fn detects_compressed_container_signatures() {
     ] {
         assert_eq!(detect_format(bytes, Path::new(name)), Some(expected));
     }
+}
+
+#[test]
+fn id3_tags_do_not_determine_format_or_change_source_hashes() {
+    let path = Path::new("wrong.mp3");
+    let mut tags = Vec::from(&b"ID3\x03\0\0\0\0\x01\0"[..]);
+    tags.extend([0; 128]);
+    tags.extend(b"ID3\x04\0\x10\0\0\0\0");
+    tags.extend(b"3DI\x04\0\x10\0\0\0\0");
+    for n in 0..=tags.len() {
+        assert_eq!(detect_format(&tags[..n], path), None);
+    }
+    let adts = [&tags[..], b"\xff\xf1\x50\x80"].concat();
+    assert_eq!(detect_format(&adts, path), Some(SampleFormat::Aac));
+    let wav = build_wav(1, 48000, 16, false, &[0.5; 10], None);
+    let tagged = [tags, wav].concat();
+    let info = inspect_bytes(&tagged, path).unwrap();
+    assert_eq!(info.format, SampleFormat::Wav);
+    assert_eq!(info.frames, 10);
+    assert_eq!(info.sha256, crate::sha256_hex(&tagged));
 }

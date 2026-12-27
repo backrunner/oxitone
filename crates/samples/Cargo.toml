@@ -11,7 +11,9 @@ serde_json.workspace = true
 sha2.workspace = true
 # Import-time decode of compressed assets (06-format-and-export.md §Sample
 # 导入策略); the realtime path never touches compressed data.
+rusty_flac = { version = "0.7.1", optional = true }
 symphonia = { version = "0.6.1", optional = true, default-features = false }
+symphonia-common = { version = "0.6.1", optional = true, default-features = false }
 # Control-thread Vorbis encoding and Ogg page boundaries for native exports.
 oxivorbis = { version = "0.1.0", optional = true }
 ogg = { version = "0.9.2", optional = true }
@@ -26,9 +28,9 @@ compressed-decode = [
     "decode-ogg",
     "decode-aac",
 ]
-decode-flac = ["dep:symphonia", "symphonia/flac"]
+decode-flac = ["dep:rusty_flac"]
 decode-mp3 = ["dep:symphonia", "symphonia/mp3"]
-decode-mp4 = ["dep:symphonia", "symphonia/isomp4", "symphonia/aac", "symphonia/alac"]
+decode-mp4 = ["dep:symphonia", "dep:symphonia-common", "symphonia/isomp4", "symphonia/aac", "symphonia/alac"]
 decode-ogg = ["dep:symphonia", "symphonia/ogg", "symphonia/vorbis"]
 decode-aac = ["dep:symphonia", "symphonia/aac"]
 ogg-encode = ["dep:oxivorbis", "dep:ogg", "dep:tempfile"]

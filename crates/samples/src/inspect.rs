@@ -67,7 +67,8 @@ fn decode_detected(bytes: &[u8], path: &Path) -> Result<DecodedSample, OxitoneEr
     Ok(decoded)
 }
 
-pub(crate) fn sample_info(decoded: &DecodedSample) -> SampleInfo {
+/// Describe an already decoded asset using the native and Wasm import contract.
+pub fn sample_info(decoded: &DecodedSample) -> SampleInfo {
     let format = decoded.metadata.format;
     let decoder = decoded
         .metadata
@@ -76,7 +77,8 @@ pub(crate) fn sample_info(decoded: &DecodedSample) -> SampleInfo {
         .unwrap_or_else(|| match format {
             SampleFormat::Wav => "oxitone-wav-v1".into(),
             SampleFormat::Aiff => "oxitone-aiff-v1".into(),
-            _ => "symphonia-0.5".into(),
+            SampleFormat::Flac => "rusty_flac 0.7".into(),
+            _ => "symphonia 0.6".into(),
         });
     SampleInfo {
         protocol_version: PROTOCOL_VERSION.into(),
@@ -101,6 +103,7 @@ fn inspect_bytes(bytes: &[u8], path: &Path) -> Result<SampleInfo, OxitoneError> 
 }
 
 fn detect_format(bytes: &[u8], path: &Path) -> Option<SampleFormat> {
+    let bytes = crate::decode::after_id3v2(bytes)?;
     if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WAVE") {
         Some(SampleFormat::Wav)
     } else if bytes.starts_with(b"FORM") && matches!(bytes.get(8..12), Some(b"AIFF" | b"AIFC")) {
@@ -122,9 +125,7 @@ fn detect_format(bytes: &[u8], path: &Path) -> Option<SampleFormat> {
         })
     } else if bytes.len() >= 4 && bytes[0] == 0xff && (bytes[1] & 0xf6) == 0xf0 {
         Some(SampleFormat::Aac)
-    } else if bytes.starts_with(b"ID3")
-        || (bytes.len() >= 2 && bytes[0] == 0xff && bytes[1] & 0xe0 == 0xe0)
-    {
+    } else if bytes.len() >= 2 && bytes[0] == 0xff && bytes[1] & 0xe0 == 0xe0 {
         Some(SampleFormat::Mp3)
     } else {
         None

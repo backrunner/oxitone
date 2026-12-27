@@ -37,6 +37,32 @@ fn sample_import(c: &mut Criterion) {
             b.iter(|| black_box(inspect_sample(black_box(&request)).unwrap()));
         });
     }
+    for bits in [16, 24, 32] {
+        let path = directory.join(format!("stereo_{bits}.flac"));
+        let scale = f64::from(1u32 << (bits - 1)) * 0.8;
+        let [left, right] = [998.0, 1592.0].map(|hz| {
+            (0..48_000)
+                .map(|i| {
+                    let phase = std::f64::consts::TAU * hz * f64::from(i) / 48_000.0;
+                    (phase.sin() * scale).round() as i32
+                })
+                .collect::<Vec<_>>()
+        });
+        let mut encoder = rusty_flac::Encoder::new(48_000, 2, bits).unwrap();
+        encoder.push_planar(&[&left, &right]).unwrap();
+        std::fs::write(&path, encoder.finish()).unwrap();
+        let request = InspectSampleRequest {
+            protocol_version: PROTOCOL_VERSION.into(),
+            path: path.display().to_string(),
+        };
+        let info = inspect_sample(&request).unwrap();
+        assert_eq!(info.frames, 48_000);
+        assert_eq!(info.source_bit_depth, Some(bits as u8));
+        group.throughput(Throughput::Elements(48_000));
+        group.bench_function(format!("stereo_flac{bits}_1s"), |b| {
+            b.iter(|| black_box(inspect_sample(black_box(&request)).unwrap()));
+        });
+    }
     group.finish();
     let request = CacheSampleRequest {
         protocol_version: PROTOCOL_VERSION.into(),

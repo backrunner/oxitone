@@ -5054,6 +5054,7 @@ dependencies = [
  "oxitone-render",
  "oxitone-samples",
  "oxitone-transport",
+ "rusty_flac",
  "serde",
  "serde_json",
 ]
@@ -5285,9 +5286,11 @@ dependencies = [
  "oxitone-core",
  "oxitone-dsp",
  "oxivorbis",
+ "rusty_flac",
  "serde_json",
  "sha2 0.11.3",
  "symphonia",
+ "symphonia-common",
  "tempfile",
 ]
 
@@ -6430,6 +6433,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
+name = "rusty_flac"
+version = "0.7.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d83eb674332b321e109048407b00a207c43006db618974cd2243ff59e0fdfe1d"
+
+[[package]]
 name = "ryu"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7035,7 +7044,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a7edef6a96b696d4e0cab5ee9ebb7ca155ed95f30a6b45bbb8b97d2727f02424"
 dependencies = [
  "lazy_static",
- "symphonia-bundle-flac",
  "symphonia-bundle-mp3",
  "symphonia-codec-aac",
  "symphonia-codec-alac",
@@ -7043,18 +7051,6 @@ dependencies = [
  "symphonia-core",
  "symphonia-format-isomp4",
  "symphonia-format-ogg",
- "symphonia-metadata",
-]
-
-[[package]]
-name = "symphonia-bundle-flac"
-version = "0.6.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6405d5c34ff6f8f7ca08a4101efe66d21e180f7322ef9359900a0e55698a7892"
-dependencies = [
- "log",
- "symphonia-common",
- "symphonia-core",
  "symphonia-metadata",
 ]
 

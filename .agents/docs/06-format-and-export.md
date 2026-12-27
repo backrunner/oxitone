@@ -60,13 +60,22 @@ CLI render/export-midi 同时接受这个工程目录或标准文件名 `oxitone
 
 ## Sample 导入策略
 
-导入阶段识别 WAV、AIFF/AIFC（含 8/12/16/20/24/32-bit int 与 IEEE float32/float64）、FLAC、MP3/MP4/M4A 音频轨、ADTS AAC（解析 ADTS 帧头并向 AAC 解码器注入 MPEG-4 AudioSpecificConfig）和 Ogg Vorbis。样本解码后统一转换到有限 `f32`，并与源采样率差异通过可配置 windowed-sinc（`64-sinc` / `256-sinc` / `512-sinc`，默认 `256-sinc`）高质量重采样对齐。大于 2 声道采用 ITU-R BS.775 矩阵下混为立体声（中置 C 按 `1/√2` 等功率混入 L/R，5.1 LFE 按 `0.5` 等量混入 L/R，Ls/Rs 分别混入 L/R）。不能静默覆盖用户原文件；失败时给出 asset path、format 和稳定错误码：容器/编码/位深/声道布局无法表示时报 `SampleFormatUnsupported`，content hash 不匹配或资产不可读时报 `AssetUnavailable`。
+导入阶段识别 WAV、AIFF/AIFC（含 8/12/16/20/24/32-bit int 与 IEEE float32/float64）、FLAC、MP3/MP4/M4A 音频轨、ADTS AAC（解析 ADTS 帧头并向 AAC 解码器注入 MPEG-4 AudioSpecificConfig）和 Ogg Vorbis。样本解码后统一转换到有限 `f32`，并与源采样率差异通过可配置 windowed-sinc（`64-sinc` / `256-sinc` / `512-sinc`，默认 `256-sinc`）高质量重采样对齐。大于 2 声道采用 Oxitone 矩阵下混为立体声（中置 C 按 `1/√2` 等功率混入 L/R，5.1 LFE 按 `0.5` 等量混入 L/R，Ls/Rs 各按 `1/√2` 分别混入 L/R）。不能静默覆盖用户原文件；失败时给出 asset path、format 和稳定错误码：容器/编码/位深/声道布局无法表示时报 `SampleFormatUnsupported`，content hash 不匹配或资产不可读时报 `AssetUnavailable`。
 
 WAVEFORMATEXTENSIBLE 按有效位数读取左对齐整数并屏蔽低位填充，包括 24-in-32。
 AIFF/AIFC 接受协议能表达的正整数 Hz，拒绝非整数采样率。IEEE 浮点输入保留有限
 `f32` 可表示的微弱和超满幅电平。不得跳过坏包、忽略截断帧、错误步长或流中途的
 采样率及声道布局变化。多通道优先用声明的 speaker mask，未标注时沿用约定通道
 顺序。下混在 `f64` 中补偿累加，拒绝无法识别的方位及超出有限 `f32` 的结果。
+为保留独立的低频素材，Oxitone 给 LFE 两路各 0.5 增益。此处与
+[ITU-R BS.775-3 图 7](https://www.itu.int/dms_pubrec/itu-r/rec/bs/R-REC-BS.775-3-201208-P%21%21PDF-E.pdf#page=18)
+中的典型下混有别。下混后不归一化，有限的超满幅电平可以保留到浮点总线。
+
+AIFF/AIFC 在原始 80 位字段上验证整数 Hz，并读取 `CHAN` 中的
+[Core Audio 声道布局](https://developer.apple.com/documentation/coreaudiotypes/audiochannellayout)。
+按布局标签、声道位图或逐声道描述解析扬声器顺序，区分中置、后中置、侧置与 LFE。
+拒绝矛盾的声道数、未知位置和无法以扬声器矩阵表示的编码。未标注的素材沿用
+声道数约定。七声道 ALAC 在 Symphonia 0.6 中解码后的排列为 L、R、C、LFE、Cs、Ls、Rs。
 
 ## 多格式离线音频导出（`renderAudio` / `renderWav`）
 
@@ -88,10 +97,30 @@ AIFF/AIFC 接受协议能表达的正整数 Hz，拒绝非整数采样率。IEEE
 `@oxitone/samples#importSample` 默认调用 Rust `inspectSample` 进行只读导入，
 按文件签名识别 WAV/AIFF/FLAC/MP3/MP4/M4A/ADTS AAC/Ogg（`OggS`），完整解码后报告源文件 SHA-256、解码维度、
 decoder 名称及声道转换。PCM 的采样率保持原值，SRC/trim 在 prepare 应用；大于 2 个
-声道按 ITU-R BS.775 矩阵下混为 stereo，帧数表示解码结果（压缩格式启用 gapless 裁剪：Ogg
-按 granule position、MP3 按 Xing/LAME Info tag、MP4/M4A 按 `elst` 与 Apple `iTunSMPB` 原子裁去编码器 priming delay 与尾填充，并对比总解码帧数与 `iTunSMPB` 期望样本数以避免已被 `elst` 裁剪的流发生二次首部截断）。
-WAV/AIFF decoder 标识为 `oxitone-wav-v1`/`oxitone-aiff-v1`，压缩格式沿用
-`symphonia 0.6/<codec>`。文件系统路径支持 Unicode 和空格。
+声道按 Oxitone 矩阵下混为 stereo，帧数表示解码结果（压缩格式启用 gapless 裁剪：Ogg
+按 granule position、MP3 按 Xing/LAME Info tag，MP4/M4A 规则见下文）。
+WAV/AIFF decoder 标识为 `oxitone-wav-v1`/`oxitone-aiff-v1`，FLAC 为
+`rusty_flac 0.7`，其他压缩格式为 `symphonia 0.6/<codec>`。文件系统路径支持 Unicode 和空格。
+
+识别音频前按照 [ID3v2 头部长度](https://id3.org/id3v2.4.0-structure)跳过前置标签，
+原始哈希仍覆盖完整文件。压缩文件声明与解析所得容器必须一致，M4A/MP4 共用
+ISO 容器。Ogg 按[页面长度和流序号](https://www.rfc-editor.org/rfc/rfc3533)定位
+所选音轨的完整 EOS 页，避免载荷内容和其他流影响帧数。缺失结束页时拒绝导入。
+压缩解码直接追加各声道平面，不额外保留整段交错 PCM。
+
+FLAC 校验帧 CRC、序号、总帧数和存在的 PCM 校验和，先以整数恢复立体声差值
+（32 位原音的差值可达 33 位），再一次性转为 float32。下混按
+[RFC 9639 的声道次序](https://www.rfc-editor.org/rfc/rfc9639.html#section-9.1.3)，
+也识别 [WAVEFORMATEXTENSIBLE_CHANNEL_MASK](https://www.rfc-editor.org/rfc/rfc9639.html#section-8.6.2)。
+ALAC 有效位深读取解码配置，避免将解码缓冲位宽当作原始位深。
+
+MP4/M4A 按所选音轨 ID 读取 [edit list](https://developer.apple.com/documentation/quicktime-file-format/edit_list_atom)。
+对 v0/v1 中单段正常倍速的媒体剪辑，分别按媒体时钟换算起点、按影片时钟换算时长，
+再限制在实际解码帧数和媒体声明结束位置内。前置空剪辑只改变影片中的位置，不生成
+PCM。Apple `iTunSMPB` 的延迟、填充和实际长度须与解码帧数相符，不二次扣除
+[编码延迟](https://developer.apple.com/documentation/quicktime-file-format/the_timing_and_synchronization_problem)。
+导入不拼接多段剪辑，也不猜测无时间信息的编码延迟。历史缓存保持只读，受旧解码
+影响的资源需从原始文件重新导入并更新采样引用。
 
 指定 `importSample(path, { cacheDir, assetBaseDir? })` 时，Rust 控制线程把任意支持的
 源格式解码为 `wav-f32-v1`：原采样率、mono/stereo、little-endian float32，无增益归一化、

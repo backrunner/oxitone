@@ -5,7 +5,8 @@
 //! §Sample 导入策略); nothing here is reachable from the audio callback.
 //!
 //! Pipeline: [`decode_asset`] verifies the content hash and decodes bytes to
-//! non-interleaved `f32` (WAV/AIFF natively, FLAC/MP3/MP4/M4A/Ogg Vorbis via symphonia),
+//! non-interleaved `f32` (WAV/AIFF natively, FLAC via rusty_flac,
+//! MP3/MP4/M4A/AAC/Ogg Vorbis via Symphonia),
 //! [`prepare`] bakes the [`SampleEditSpec`](oxitone_core::wire::SampleEditSpec)
 //! (trim, level, normalize, fades) and converts to the engine sample rate,
 //! and [`SampleCache`] memoizes prepared segments by
@@ -28,7 +29,7 @@ mod vorbis;
 #[cfg(feature = "ogg-encode")]
 pub use encode::encode_ogg_vorbis;
 pub use import::cache_sample;
-pub use inspect::{inspect_sample, read_sample};
+pub use inspect::{inspect_sample, read_sample, sample_info};
 #[cfg(feature = "ogg-encode")]
 pub use vorbis::VorbisWriter;
 
@@ -37,7 +38,10 @@ pub use vorbis::VorbisWriter;
 mod fixtures;
 
 pub use cache::{prepare_cached, prepare_cached_with_quality, CacheKey, SampleCache};
-pub use decode::{decode_asset, decode_bytes, load_asset, sha256_hex, PcmWavReader};
+pub use decode::{
+    decode_asset, decode_bytes, decode_bytes_with_limit, decode_pcm_bytes, load_asset, sha256_hex,
+    PcmWavReader,
+};
 pub use edit::{prepare, prepare_with_quality};
 pub use types::{ChannelLayoutAction, DecodedSample, LoopPoints, PreparedSample, SampleMetadata};
 

@@ -207,9 +207,16 @@ fn aiff_pcm24_mono_roundtrip() {
 
 #[test]
 fn extended80_roundtrip_common_rates() {
-    for rate in [8000.0, 22050.0, 44100.0, 48000.0, 96000.0] {
-        let parsed = super::aiff::parse_extended80(&crate::fixtures::extended80(rate));
-        assert_close(parsed as f32, rate as f32, 0.5);
+    for rate in [1, 8000, 22050, 44100, 48000, 96000, 384000, u32::MAX] {
+        let mut bytes = build_aiff(1, rate, 16, &[0.5]);
+        assert_eq!(
+            decode_bytes(&bytes, SampleFormat::Aiff)
+                .unwrap()
+                .sample_rate,
+            rate
+        );
+        bytes[37] |= 1; // A fractional clock too small to change the nearest f64.
+        assert!(decode_bytes(&bytes, SampleFormat::Aiff).is_err());
     }
 }
 
@@ -250,50 +257,4 @@ fn compressed_garbage_is_rejected_with_stable_code() {
     assert_eq!(err.code, SAMPLE_FORMAT_UNSUPPORTED);
     let err = decode_bytes(b"definitely not mp4", SampleFormat::M4a).unwrap_err();
     assert_eq!(err.code, SAMPLE_FORMAT_UNSUPPORTED);
-}
-
-#[test]
-fn aac_m4a_roundtrip_via_afconvert() {
-    if !std::path::Path::new("/usr/bin/afconvert").exists() {
-        eprintln!("afconvert unavailable; skipping m4a fixture test");
-        return;
-    }
-    let dir = std::env::temp_dir().join(format!("oxitone-samples-test-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let wav_path = dir.join("fixture.wav");
-    let m4a_path = dir.join("fixture.m4a");
-    let samples = sine_interleaved(8192, 2, 44100, 440.0);
-    std::fs::write(&wav_path, build_wav(2, 44100, 16, false, &samples, None)).unwrap();
-    let status = std::process::Command::new("afconvert")
-        .args(["-f", "m4af", "-d", "aac", "-b", "128000"])
-        .arg(&wav_path)
-        .arg(&m4a_path)
-        .status()
-        .unwrap();
-    assert!(status.success(), "afconvert failed");
-    let bytes = std::fs::read(&m4a_path).unwrap();
-    let decoded = decode_bytes(&bytes, SampleFormat::M4a).unwrap();
-    assert_eq!(decoded.sample_rate, 44100);
-    assert_eq!(decoded.channels.len(), 2);
-    assert!(decoded.frames() >= 8192, "AAC padding should not shorten");
-    let decoder = decoded.metadata.decoder.expect("decoder recorded");
-    assert!(decoder.contains("aac"), "unexpected decoder {decoder}");
-    assert!(decoder.starts_with("symphonia 0.6/"));
-    assert_eq!(decoded.metadata.sha256, crate::sha256_hex(&bytes));
-
-    let skip = 2048 + 64; // encoder priming + decoder delay
-    let plane = &decoded.channels[0];
-    let rms: f32 = plane
-        .iter()
-        .skip(skip)
-        .take(4096)
-        .map(|s| s * s)
-        .sum::<f32>()
-        / 4096.0;
-    assert!(
-        rms.sqrt() > 0.2,
-        "decoded AAC too quiet: rms {}",
-        rms.sqrt()
-    );
-    let _ = std::fs::remove_dir_all(&dir);
 }

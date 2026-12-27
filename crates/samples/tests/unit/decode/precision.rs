@@ -135,3 +135,25 @@ fn downmix_rejects_overflow_but_preserves_cancellation() {
     }
     assert!(decode_bytes(&wav, SampleFormat::Wav).is_err());
 }
+
+#[test]
+fn decode_budget_counts_original_and_stereo_planes_together() {
+    let values = [0.5; 24];
+    for (format, bytes) in [
+        (
+            SampleFormat::Wav,
+            build_wav(6, 48000, 24, false, &values, None),
+        ),
+        (SampleFormat::Aiff, build_aiff(6, 48000, 24, &values)),
+    ] {
+        let required = 4 * (6 + 2) * size_of::<f32>();
+        let err = decode_bytes_with_limit(&bytes, format, required - 1).unwrap_err();
+        assert_eq!(err.code, codes::BUDGET_EXCEEDED);
+        assert_eq!(
+            decode_bytes_with_limit(&bytes, format, required)
+                .unwrap()
+                .frames(),
+            4
+        );
+    }
+}

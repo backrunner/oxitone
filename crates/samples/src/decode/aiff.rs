@@ -1,11 +1,11 @@
-//! AIFF/AIFC decoder: PCM 8/16/24/32-bit big-endian (`AIFC` also accepts
+//! AIFF/AIFC decoder: PCM 8/12/16/20/24/32-bit big-endian (`AIFC` also accepts
 //! `sowt` little-endian), with 80-bit IEEE 754 extended sample rates.
 
 use oxitone_core::error::codes;
 use oxitone_core::wire::SampleFormat;
 use oxitone_core::OxitoneError;
 
-use crate::decode::{asset_err, unsupported};
+use crate::decode::{aiff_layout, asset_err, layout::Order, unsupported};
 use crate::types::{ChannelLayoutAction, DecodedSample, SampleMetadata};
 
 fn be_u16(b: &[u8]) -> u16 {
@@ -16,16 +16,19 @@ fn be_u32(b: &[u8]) -> u32 {
     u32::from_be_bytes([b[0], b[1], b[2], b[3]])
 }
 
-/// 80-bit extended: 1 sign bit, 15-bit biased exponent, 64-bit mantissa with
-/// explicit integer bit.
-pub(crate) fn parse_extended80(b: &[u8]) -> f64 {
-    let sign = if b[0] & 0x80 != 0 { -1.0 } else { 1.0 };
-    let exponent = (((b[0] & 0x7F) as u32) << 8) | b[1] as u32;
-    let mantissa = u64::from_be_bytes([b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9]]);
-    if exponent == 0 && mantissa == 0 {
-        return 0.0;
+/// Read the explicit integer bit and all fraction bits. Going through f64
+/// first can round a fractional 80-bit clock to an apparently integral Hz.
+fn integer_rate(b: &[u8]) -> Option<u32> {
+    let exponent = be_u16(b).checked_sub(16_383)?;
+    if exponent > 31 {
+        return None;
     }
-    sign * (mantissa as f64) * 2f64.powi(exponent as i32 - 16383 - 63)
+    let shift = 63 - u32::from(exponent);
+    let mantissa = u64::from_be_bytes(b[2..10].try_into().ok()?);
+    if mantissa.leading_zeros() != 0 || mantissa.trailing_zeros() < shift {
+        return None;
+    }
+    Some((mantissa >> shift) as u32)
 }
 
 struct Comm {
@@ -47,16 +50,10 @@ fn parse_comm(body: &[u8], aifc: bool) -> Result<Comm, OxitoneError> {
     let channels = be_u16(&body[0..2]) as usize;
     let frames = be_u32(&body[2..6]) as u64;
     let bits = be_u16(&body[6..8]);
-    let rate = parse_extended80(&body[8..18]);
-    if channels == 0
-        || channels > u8::MAX as usize
-        || !(1.0..=u32::MAX as f64).contains(&rate)
-        || rate.fract() != 0.0
-    {
-        return Err(asset_err(
-            codes::ASSET_UNAVAILABLE,
-            "AIFF COMM chunk with unsupported channels or non-integral sample rate",
-        ));
+    let rate = integer_rate(&body[8..18])
+        .ok_or_else(|| unsupported("AIFF sample rate must be a positive integer Hz"))?;
+    if channels == 0 || channels > u8::MAX as usize {
+        return Err(unsupported("AIFF channel count out of range"));
     }
     let mut little_endian = false;
     let mut float = false;
@@ -87,7 +84,7 @@ fn parse_comm(body: &[u8], aifc: bool) -> Result<Comm, OxitoneError> {
         channels,
         frames,
         bits,
-        sample_rate: rate as u32,
+        sample_rate: rate,
         little_endian,
         float,
     })
@@ -127,7 +124,10 @@ fn decode_samples(comm: &Comm, data: &[u8]) -> Result<Vec<Vec<f32>>, OxitoneErro
     Ok(out)
 }
 
-pub(crate) fn decode_aiff(bytes: &[u8]) -> Result<DecodedSample, OxitoneError> {
+pub(super) fn decode_aiff(
+    bytes: &[u8],
+    max_pcm_bytes: usize,
+) -> Result<(DecodedSample, Order), OxitoneError> {
     if bytes.len() < 12 || &bytes[0..4] != b"FORM" {
         return Err(unsupported("not an AIFF file"));
     }
@@ -138,6 +138,7 @@ pub(crate) fn decode_aiff(bytes: &[u8]) -> Result<DecodedSample, OxitoneError> {
     };
     let mut comm: Option<Comm> = None;
     let mut ssnd: Option<&[u8]> = None;
+    let mut chan = None;
     let mut offset = 12usize;
     while offset + 8 <= bytes.len() {
         let id = &bytes[offset..offset + 4];
@@ -154,6 +155,11 @@ pub(crate) fn decode_aiff(bytes: &[u8]) -> Result<DecodedSample, OxitoneError> {
         }
         match id {
             b"COMM" => comm = Some(parse_comm(&bytes[offset + 8..end], aifc)?),
+            b"CHAN" => {
+                if chan.replace(&bytes[offset + 8..end]).is_some() {
+                    return Err(unsupported("duplicate AIFF channel layout"));
+                }
+            }
             b"SSND" => {
                 if size < 8 {
                     return Err(asset_err(
@@ -178,18 +184,26 @@ pub(crate) fn decode_aiff(bytes: &[u8]) -> Result<DecodedSample, OxitoneError> {
         comm.ok_or_else(|| asset_err(codes::ASSET_UNAVAILABLE, "AIFF file without COMM chunk"))?;
     let ssnd =
         ssnd.ok_or_else(|| asset_err(codes::ASSET_UNAVAILABLE, "AIFF file without SSND chunk"))?;
-    Ok(DecodedSample {
-        channels: decode_samples(&comm, ssnd)?,
-        sample_rate: comm.sample_rate,
-        loop_points: None,
-        metadata: SampleMetadata {
-            sha256: String::new(),
-            format: SampleFormat::Aiff,
-            source_sample_rate: comm.sample_rate,
-            source_channels: comm.channels as u8,
-            source_bit_depth: Some(comm.bits as u8),
-            channel_layout_action: ChannelLayoutAction::Kept,
-            decoder: None,
+    super::check_pcm_size(comm.frames, comm.channels, max_pcm_bytes)?;
+    let order = match chan {
+        Some(body) => aiff_layout::parse(body, comm.channels)?,
+        None => Order::Mask(0),
+    };
+    Ok((
+        DecodedSample {
+            channels: decode_samples(&comm, ssnd)?,
+            sample_rate: comm.sample_rate,
+            loop_points: None,
+            metadata: SampleMetadata {
+                sha256: String::new(),
+                format: SampleFormat::Aiff,
+                source_sample_rate: comm.sample_rate,
+                source_channels: comm.channels as u8,
+                source_bit_depth: Some(comm.bits as u8),
+                channel_layout_action: ChannelLayoutAction::Kept,
+                decoder: None,
+            },
         },
-    })
+        order,
+    ))
 }

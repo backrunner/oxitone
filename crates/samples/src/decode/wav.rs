@@ -157,8 +157,12 @@ fn decode_into(
     Ok(())
 }
 
-pub(crate) fn decode_wav(bytes: &[u8]) -> Result<(DecodedSample, u64), OxitoneError> {
+pub(super) fn decode_wav(
+    bytes: &[u8],
+    max_pcm_bytes: usize,
+) -> Result<(DecodedSample, super::layout::Order), OxitoneError> {
     let wav = PcmWavReader::new(std::io::Cursor::new(bytes))?;
+    super::check_pcm_size(wav.frames() as u64, wav.channels(), max_pcm_bytes)?;
     let smpl = wav.smpl.clone().map(|range| &bytes[range]);
     let mut channels = wav.planes()?;
     let fmt = wav.fmt;
@@ -179,6 +183,6 @@ pub(crate) fn decode_wav(bytes: &[u8]) -> Result<(DecodedSample, u64), OxitoneEr
                 decoder: None,
             },
         },
-        fmt.mask,
+        super::layout::Order::Mask(fmt.mask),
     ))
 }

@@ -194,6 +194,19 @@ a float32 WAV cache and retains source provenance. PCM never crosses into JavaSc
 `frames` accepts bigint or a safe integer; asset hash/format describe the actual
 playback asset, while provenance describes the original source.
 
+FLAC restores the full stereo difference before rounding to float32. ALAC reports
+the bit depth stored in its codec configuration. For MP4 and M4A, the importer
+uses the selected track's timing and a single normal-speed edit to trim encoder
+delay and padding. It does not assemble a movie timeline from multiple edits.
+If a previous import has damaged stereo or an incorrect length, reimport the
+original and update its sample reference. Saved assets are never rewritten.
+
+The importer honors AIFF channel layout tags, bitmaps and speaker descriptions.
+Multichannel downmix keeps the front pair at unity, sends the center to both
+channels at 1/√2, and sends each surround to its own side at 1/√2. Oxitone
+retains the LFE at half amplitude in both channels. Check peaks after summing
+before converting to an integer delivery format.
+
 Sample edits are non-destructive descriptors. Clip `tempoSync` supports off, repitch
 and `wsola-v1` stretch. `fitBeats`, `fitBars` and `fitToContent` update the clip's
 musical duration. Repitch changes speed and pitch; stretch preserves pitch.
@@ -282,7 +295,7 @@ ID; rejected compilation preserves the old compiled graph. Always dispose sessio
 you no longer use. Device playback is separate from offline rendering.
 
 `project.renderAudio({path, ...})`, `session.renderAudio(...)`, `project.renderWav({path, ...})` and `session.renderWav(...)` use the Rust offline
-renderer, including sample decoding (`8/12/16/20/24`-bit PCM & float promotion, `64-sinc`/`256-sinc`/`512-sinc` resampling), PDC, effects, and single-pass multi-format export (`wav`, `flac`, `mp3`, `ogg`, and macOS `m4a`/`aac`, plus simultaneous multi-target `formats`). When the render `sampleRate` exceeds a lossy codec's ceiling (`48 kHz` for MP3/M4A/AAC, `192 kHz` for OGG), export downsamples via `Sinc512` automatically and reports the actual `{ format, sampleRate }` per file alongside duration, peak, true peak, LUFS, and graph latency.
+renderer, including sample decoding (`8/12/16/20/24/32`-bit PCM and IEEE float32/float64 converted to float32, `64-sinc`/`256-sinc`/`512-sinc` resampling), PDC, effects, and single-pass multi-format export (`wav`, `flac`, `mp3`, `ogg`, and macOS `m4a`/`aac`, plus simultaneous multi-target `formats`). When the render `sampleRate` exceeds a lossy codec's ceiling (`48 kHz` for MP3/M4A/AAC, `192 kHz` for OGG), export downsamples via `Sinc512` automatically and reports the actual `{ format, sampleRate }` per file alongside duration, peak, true peak, LUFS, and graph latency.
 
 `exportMidi({path, ...})` produces deterministic SMF Type 1 without importing MIDI.
 Unmapped audio parameters are reported as skipped automation. The 16-channel limit

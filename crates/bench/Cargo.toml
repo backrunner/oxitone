@@ -45,6 +45,7 @@ serde_json = { workspace = true }
 
 [dev-dependencies]
 criterion = "0.8"
+rusty_flac = "0.7.1"
 
 [[bench]]
 name = "compile_validate"
