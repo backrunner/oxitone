@@ -1,10 +1,25 @@
-# 计划与实现核对（更新至 2026-12-18）
+# 计划与实现核对（更新至 2026-12-28）
 
 2026-12-18 新增 [OXI1 单文件源码工程与独立 macOS DAW](29-oxi-desktop.md)，
 复用现有 TypeScript 目录和 Document Service。GPUI 首屏默认编排、钢琴及 Mixer，
 支持全曲导航、设备直达、窄布局和[内置插件交互视图](11-plugin-ui.md)。
 `apps/preview/demo` 提供可另存的 Glass Harbor 工程。
 [实测记录](../reports/2026-12-18-daw-oxi.md)包含原生交互、界面重绘、工程往返和声音一致性检查。
+
+2026-12-28 完成[音频精度与输入输出检查](../reports/2026-12-28-audio-quality.md)。
+修复文件有效位数、多通道下混、采样准备缓存失效、实时设备首帧与布局、分轨位深、
+跨采样率的事件与循环定位、浏览器缓冲和 Metal 模型时钟转换。总线累加使用双精度，
+引擎 PCM 与插件接口保持 float32。加入离线双解码器对拍与模拟回调基准。
+
+2026-12-23 重做 DAW 外观与内置设备面板：圆角分区、卡片式插件库、⌘K 命令面板，以及 52 种设备的
+材质、铭牌、输出表、指针表、电子管和键盘（[11](11-plugin-ui.md)、[23](23-daw-controls.md)）。
+原生窗口冒烟覆盖深浅主题、1060 × 720 和 440 × 540，使用模拟输出，未做人工交互验收。
+
+2026-12-22 重做 _After the Horizon_ demo（120 bars、44 轨、45 channels、25 buses、28 个 OXP）。
+Drop I 与终段副歌以两小节为单位，由五声部 growl rack 应答；Drop II 为 16 小节 cut-up。
+Wasm WAV 导出改为一次性预留整个文件，修复长曲超出 1 GiB 时的 trap。母带 −9.89 LUFS、
+−1.21 dBTP。数值来自渲染 PCM，没有人工试听。[测量归档](../../benchmarks/results/2026-12-22-horizon-cutup.json)、
+[制作说明](../../examples/after-the-horizon/PRODUCTION.md)。
 
 2026-12-15 Wavetable 新增 PCM 周期提取、粒子与短时频谱重合成、双相位变形及谐波拉伸。
 嵌入式引擎支持 MIDI 1.0 下区演奏控制、双总线、音频速率 LFO 2、立体声映射、琶音器与

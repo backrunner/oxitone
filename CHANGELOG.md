@@ -6,6 +6,47 @@ conventional commits (`type(scope): description`).
 
 ## [Unreleased]
 
+### Added
+
+- Press ⌘K in the DAW to search commands, views, tracks, inserts and markers, or to add an
+  effect to the selected mixer strip.
+- Bundled devices have their own faceplates, knobs and colors, with live output meters.
+  Instruments show the notes playing on a keybed. Compressors and limiters have a needle
+  meter, and the saturators have glowing valves.
+
+### Changed
+
+- Bus, send, sidechain and master sums use double precision. Plugin and audio buffers remain
+  float32. Fixed-rate converters share precomputed filter weights between channels.
+- The VST3 workbench follows the project sample rate and block size. The export dialog
+  remembers WAV and FLAC bit depths separately.
+- Generated mixes and separated stems use float32 WAV at their delivery rate.
+- The DAW has a new look in dark and light: rounded panels, clearer clips and track headers,
+  a brighter playhead, and a redesigned mixer, title bar and welcome screen.
+- The plugin library shows cards with each device's icon and purpose. Arrow keys move
+  through the grid.
+- Rework the _After the Horizon_ demo as a 120-bar song with 44 tracks. Drop I and the
+  final chorus trade the hook with a new five-voice growl rack. Drop II is now a 16-bar
+  cut-up between complextro and hard brostep. The kit, sub and master chain are simpler,
+  and both drops sit about 4.5 dB above their builds. The master measures −9.9 LUFS.
+
+### Fixed
+
+- Preserve the first frame during device rate conversion and route stereo to the preferred
+  output channels. Reserve space for future parameter events before they reach the audio thread.
+- Read valid PCM bits, speaker masks and float WAV/AIFF input consistently. Rebuild prepared
+  samples after changes to the source, edits, musical length, rate or conversion quality.
+- Keep transport and captured parameter positions aligned across sample rates. Replay host
+  events in Wasm WAV exports. Scale browser buffering for higher sample rates and queue
+  large blocks before the previous block drains.
+- Count sub-tick render times in the first histogram bucket so a zero-duration measurement
+  cannot panic in debug builds or inflate the maximum in release builds.
+- Honor per-target stem bit depths and dither, including a single target, and disambiguate
+  output names. Keep the full source-to-model rate ratio during Metal stem separation.
+- Prevent VU needle windup and missed fuzzy matches in the command palette.
+- Wasm WAV export reserves the whole file before rendering and frees the previous export
+  first. Growing the buffer could exceed the 1 GiB limit on long songs and trap the engine.
+
 ## [0.1.2] - 2026-12-14
 
 ### Fixed
