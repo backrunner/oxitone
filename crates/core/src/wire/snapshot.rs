@@ -7,9 +7,9 @@ use super::authoring::{
     AutomationClipSpec, AutomationLaneSpec, ChannelSpec, MixerChannelSpec, PatternClipSpec,
     PatternSpec, SampleClipSpec,
 };
-use super::basic::{MarkerSpec, SampleRef, TempoSegment, TimeSignatureSegment, TrackSpec};
+use super::basic::{MarkerSpec, TempoSegment, TimeSignatureSegment, TrackSpec};
 use super::serde_util::u64_string;
-use super::EntityId;
+use super::{EntityId, SampleRef};
 use crate::canonical::to_canonical_json;
 use crate::error::{codes, OxitoneError};
 use crate::version::check_protocol_version;

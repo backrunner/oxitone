@@ -12,6 +12,7 @@ mod oxp;
 pub use oxp::*;
 mod plugin;
 pub use plugin::*;
+mod sample;
 mod sample_info;
 mod serde_util;
 mod snapshot;
@@ -22,6 +23,7 @@ pub use automation::*;
 pub use basic::*;
 pub use commands::*;
 pub use export::*;
+pub use sample::*;
 pub use snapshot::*;
 
 /// Opaque entity identifier; structural checks live in `crate::id`.
