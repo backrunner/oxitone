@@ -25,6 +25,12 @@
 0.5 ± 0.04 LSB 内，峰值不超过 1.5 LSB，均值绝对值小于 0.02 LSB。
 数值只描述这些测试信号。
 
+高采样率另测 176.4/192/352.8/384 kHz 及 192001 Hz。输入左右声道分别带 60 和
+54 kHz 的测试音。关闭抖动后，16/24 位 FLAC 须保留原采样率、帧数与同位深 WAV
+的全部采样值，两个测试音必须仍存在。只在离线文件上测量。
+`cargo bench -p oxitone-bench --bench sample_import -- samples/encode_flac` 测量
+48/192/384 kHz、24 位 TPDF 立体声、压缩级别 5 的流式编码与文件发布耗时。
+
 另外在 44.1/48/88.2/96 kHz 生成长度为采样率加 37 帧的外部文件。检查
 16/24/32 位 FLAC、ALAC（含 macOS `afconvert` 的 32 位样本）、不同时间基和
 元数据位置的 AAC MP4/M4A。要求无损 PCM 与 FFmpeg 转 float32 的结果逐值相同，

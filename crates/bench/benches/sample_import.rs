@@ -1,4 +1,4 @@
-//! Control-thread file read + SHA-256 + decode + PCM disposal (warm filesystem cache).
+//! Control-thread sample import plus streaming file encoding and publication.
 use criterion::{criterion_group, criterion_main, BatchSize, Criterion, Throughput};
 use oxitone_core::{
     wire::{CacheSampleRequest, InspectSampleRequest},
@@ -129,5 +129,55 @@ fn sample_ogg(c: &mut Criterion) {
     std::fs::remove_dir_all(directory).unwrap();
 }
 
-criterion_group!(benches, sample_import, sample_ogg);
+fn sample_flac(c: &mut Criterion) {
+    use oxitone_core::wire::AudioExportFormat;
+    use oxitone_render::export::{ExportSink, SinkConfig};
+    let directory = std::env::temp_dir().join(format!("oxitone-flac-bench-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).unwrap();
+    let path = directory.join("master.flac");
+    let mut group = c.benchmark_group("samples/encode_flac");
+    for rate in [48_000, 192_000, 384_000] {
+        let [left, right] = [998.0, 1592.0].map(|hz| {
+            (0..rate)
+                .map(|i| {
+                    let phase = std::f64::consts::TAU * hz * f64::from(i) / f64::from(rate);
+                    (phase.sin() * 0.8) as f32
+                })
+                .collect::<Vec<_>>()
+        });
+        let config = SinkConfig {
+            format: AudioExportFormat::Flac,
+            sample_rate: rate,
+            wav_depth: BitDepth::Pcm24,
+            compression_level: Some(5),
+            dither_seed: Some(317),
+            max_block: 128,
+            bitrate_kbps: None,
+            quality: None,
+            serial: 0,
+        };
+        let encode = || {
+            let mut sink = ExportSink::create(&path, &config).unwrap();
+            for (l, r) in left
+                .chunks(config.max_block)
+                .zip(right.chunks(config.max_block))
+            {
+                sink.write_block(l, r).unwrap();
+            }
+            sink.finish().unwrap()
+        };
+        assert_eq!(encode(), u64::from(rate));
+        let (info, _) = rusty_flac::decode_verified(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(info.sample_rate, rate);
+        assert_eq!(info.bits_per_sample, 24);
+        group.throughput(Throughput::Elements(u64::from(rate)));
+        group.bench_function(format!("stereo_pcm24_1s_{rate}"), |b| {
+            b.iter(|| black_box(encode()));
+        });
+    }
+    group.finish();
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+criterion_group!(benches, sample_import, sample_ogg, sample_flac);
 criterion_main!(benches);
