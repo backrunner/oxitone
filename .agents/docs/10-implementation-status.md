@@ -9,7 +9,10 @@
 2026-12-28 完成[音频精度与输入输出检查](../reports/2026-12-28-audio-quality.md)。
 修复文件有效位数、多通道下混、采样准备缓存失效、实时设备首帧与布局、分轨位深、
 跨采样率的事件与循环定位、浏览器缓冲和 Metal 模型时钟转换。总线累加使用双精度，
-引擎 PCM 与插件接口保持 float32。加入离线双解码器对拍与模拟回调基准。
+引擎 PCM 与插件接口保持 float32。修复低采样率 Vorbis 声道损失与短文件裁剪偏差。
+加入离线双解码器检查、18 个频点的多格式对比与模拟回调基准。
+半带滤波按实际运行系数验证镜像抑制。Web 增加可选的连续播放缓冲、无设备输出的
+逐样本校验和采样准备容量检查。完整示例的高采样率工程可能超出 1 GiB Wasm 上限。
 
 2026-12-23 重做 DAW 外观与内置设备面板：圆角分区、卡片式插件库、⌘K 命令面板，以及 52 种设备的
 材质、铭牌、输出表、指针表、电子管和键盘（[11](11-plugin-ui.md)、[23](23-daw-controls.md)）。
@@ -127,7 +130,7 @@ GPUI 插件添加/替换仍待完成。VS Code linked buffers、未保存同步�
   - `cp80-electric-grand`、`wurlitzer-ep200` 与 `pianet-t`：取自 `sfzinstruments/GregSullivan.E-Pianos`（`CC-BY-3.0`，固定 commit）的 Yamaha CP80（81 FLAC）、Wurlitzer EP200（42 FLAC）与 Hohner Pianet T（33 attack FLAC）；`piano()` 新增 `cp80`/`electric-grand`、`wurlitzer`/`wurli`/`reed`、`pianet` 风格别名。
   - `rhodes-stage`：取自 `sfzinstruments/jlearman.jRhodes3d`（`CC-BY-4.0` 采样 / `CC0` 音乐使用，固定 commit）的 1977 Fender Rhodes Mark I Stage 73 全长立体声采样（65 FLAC，5 力度层）；`piano()` 新增 `rhodes`/`tine`/`stage-73` 风格别名。
 
-当前 demo（2026-12-08，音色包修订后的混音复核）：
+此前 demo（2026-12-08，音色包修订后的混音复核）：
 
 - 引擎的立体声平衡在居中时为单位增益（原等功率律每级 −3.01 dB），偏置时较响一侧为单位增益。
   `gain-staging.ts` 的 `channelStage` 为每个 channel 推子补回：居中合成器 `STAGE`（1/√2），采样器与

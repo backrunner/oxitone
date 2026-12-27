@@ -1,0 +1,3697 @@
+{
+  "title": "Oxitone audio precision, export and playback checks",
+  "date": "2026-12-28",
+  "environment": {
+    "cpu": "Apple M5 Max",
+    "os": "macOS 27.3",
+    "arch": "aarch64",
+    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)",
+    "ffmpeg": "9.0.2",
+    "node": "v26.13.1",
+    "browser": "159.0.8154.113",
+    "outputs": [
+      "offline",
+      "simulated",
+      "no-device"
+    ]
+  },
+  "sources": {
+    "projectRate": 48000,
+    "files": 217,
+    "groups": [
+      {
+        "codec": "flac",
+        "bits": 16,
+        "rate": 44100,
+        "channels": 2,
+        "files": 172,
+        "values": 297018502,
+        "nonzero": 292728042,
+        "off16Grid": 0,
+        "filesOff16Grid": 0,
+        "peak": 0.7225341796875,
+        "railValues": 0,
+        "longestRun": 0,
+        "maxAbsMean": 0.00004128997464288092
+      },
+      {
+        "codec": "flac",
+        "bits": 16,
+        "rate": 44100,
+        "channels": 1,
+        "files": 6,
+        "values": 1760010,
+        "nonzero": 1756415,
+        "off16Grid": 0,
+        "filesOff16Grid": 0,
+        "peak": 0.999969482421875,
+        "railValues": 1,
+        "longestRun": 1,
+        "maxAbsMean": 6.411506596975696e-7
+      },
+      {
+        "codec": "pcm_s16le",
+        "bits": 16,
+        "rate": 44100,
+        "channels": 2,
+        "files": 23,
+        "values": 12190876,
+        "nonzero": 12016711,
+        "off16Grid": 0,
+        "filesOff16Grid": 0,
+        "peak": 1,
+        "railValues": 10,
+        "longestRun": 1,
+        "maxAbsMean": 0.0003079968550073819
+      },
+      {
+        "codec": "pcm_s24le",
+        "bits": 24,
+        "rate": 44100,
+        "channels": 2,
+        "files": 8,
+        "values": 7418516,
+        "nonzero": 7372426,
+        "off16Grid": 7337132,
+        "filesOff16Grid": 8,
+        "peak": 0.6602948904037476,
+        "railValues": 0,
+        "longestRun": 0,
+        "maxAbsMean": 0.000003740391896478666
+      },
+      {
+        "codec": "pcm_s24le",
+        "bits": 24,
+        "rate": 48000,
+        "channels": 2,
+        "files": 2,
+        "values": 68328,
+        "nonzero": 65090,
+        "off16Grid": 64840,
+        "filesOff16Grid": 2,
+        "peak": 0.9999998807907104,
+        "railValues": 2,
+        "longestRun": 1,
+        "maxAbsMean": 0.0031295810116822743
+      },
+      {
+        "codec": "pcm_s16le",
+        "bits": 16,
+        "rate": 44100,
+        "channels": 1,
+        "files": 6,
+        "values": 161589,
+        "nonzero": 159279,
+        "off16Grid": 0,
+        "filesOff16Grid": 0,
+        "peak": 0.99993896484375,
+        "railValues": 0,
+        "longestRun": 0,
+        "maxAbsMean": 0.0002008525622754284
+      }
+    ],
+    "fullScale": [
+      {
+        "id": "smp_4wukh7on",
+        "railValues": 1,
+        "longestRun": 1
+      },
+      {
+        "id": "smp_5l1d4v26h",
+        "railValues": 2,
+        "longestRun": 1
+      },
+      {
+        "id": "smp_5m1kypu50",
+        "railValues": 2,
+        "longestRun": 1
+      },
+      {
+        "id": "smp_5o1q9crch",
+        "railValues": 8,
+        "longestRun": 1
+      }
+    ],
+    "comparedValues": 318617821,
+    "disagreementsWithFfmpeg": 0
+  },
+  "files": [
+    {
+      "format": "wav",
+      "codec": "pcm_f32le",
+      "rate": 44100,
+      "bits": 32,
+      "frames": 44100,
+      "ffmpegFrames": 44100,
+      "masterDelayFrames": 0,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 200
+    },
+    {
+      "format": "aiff",
+      "codec": "pcm_s16be",
+      "rate": 44100,
+      "bits": 16,
+      "frames": 44100,
+      "ffmpegFrames": 44100,
+      "masterDelayFrames": 0,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 181.623
+    },
+    {
+      "format": "aiff",
+      "codec": "pcm_s24be",
+      "rate": 44100,
+      "bits": 24,
+      "frames": 44100,
+      "ffmpegFrames": 44100,
+      "masterDelayFrames": 0,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 185.341
+    },
+    {
+      "format": "aiff",
+      "codec": "pcm_s32be",
+      "rate": 44100,
+      "bits": 32,
+      "frames": 44100,
+      "ffmpegFrames": 44100,
+      "masterDelayFrames": 0,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 200
+    },
+    {
+      "format": "aiff",
+      "codec": "pcm_f32be",
+      "rate": 44100,
+      "bits": 32,
+      "frames": 44100,
+      "ffmpegFrames": 44100,
+      "masterDelayFrames": 0,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 200
+    },
+    {
+      "format": "aiff",
+      "codec": "pcm_f64be",
+      "rate": 44100,
+      "bits": 64,
+      "frames": 44100,
+      "ffmpegFrames": 44100,
+      "masterDelayFrames": 0,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 200
+    },
+    {
+      "format": "wav",
+      "codec": "pcm_f32le",
+      "rate": 44100,
+      "bits": 32,
+      "frames": 44100,
+      "ffmpegFrames": 44100,
+      "masterDelayFrames": 293,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 200
+    },
+    {
+      "format": "wav",
+      "codec": "pcm_s24le",
+      "rate": 44100,
+      "bits": 24,
+      "frames": 44100,
+      "ffmpegFrames": 44100,
+      "masterDelayFrames": 293,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 178.449,
+      "quantization": {
+        "rmsLsb": 0.5,
+        "peakLsb": 1.445,
+        "meanLsb": -0.002,
+        "rmsDbfs": -144.499
+      }
+    },
+    {
+      "format": "wav",
+      "codec": "pcm_s16le",
+      "rate": 44100,
+      "bits": 16,
+      "frames": 44100,
+      "ffmpegFrames": 44100,
+      "masterDelayFrames": 293,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 118.404,
+      "quantization": {
+        "rmsLsb": 0.501,
+        "peakLsb": 1.485,
+        "meanLsb": 0.002,
+        "rmsDbfs": -96.318
+      }
+    },
+    {
+      "format": "flac",
+      "codec": "flac",
+      "rate": 44100,
+      "bits": 24,
+      "frames": 44100,
+      "ffmpegFrames": 44100,
+      "masterDelayFrames": 293,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 169.788,
+      "quantization": {
+        "rmsLsb": 0.499,
+        "peakLsb": 1.453,
+        "meanLsb": -0.002,
+        "rmsDbfs": -144.519
+      }
+    },
+    {
+      "format": "flac",
+      "codec": "flac",
+      "rate": 44100,
+      "bits": 16,
+      "frames": 44100,
+      "ffmpegFrames": 44100,
+      "masterDelayFrames": 293,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 119.446,
+      "quantization": {
+        "rmsLsb": 0.5,
+        "peakLsb": 1.467,
+        "meanLsb": 0.001,
+        "rmsDbfs": -96.331
+      }
+    },
+    {
+      "format": "mp3",
+      "codec": "mp3",
+      "rate": 44100,
+      "frames": 44100,
+      "ffmpegFrames": 44100,
+      "masterDelayFrames": 293,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0.266,
+      "isolationDb": 113.625
+    },
+    {
+      "format": "ogg",
+      "codec": "vorbis",
+      "rate": 44100,
+      "frames": 44100,
+      "ffmpegFrames": 44100,
+      "masterDelayFrames": 293,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0.06,
+      "isolationDb": 98.975
+    },
+    {
+      "format": "m4a",
+      "codec": "aac",
+      "rate": 44100,
+      "frames": 44100,
+      "ffmpegFrames": 44100,
+      "masterDelayFrames": 293,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0.003,
+      "isolationDb": 97.357
+    },
+    {
+      "format": "aac",
+      "codec": "aac",
+      "rate": 44100,
+      "frames": 47104,
+      "ffmpegFrames": 47104,
+      "masterDelayFrames": 293,
+      "delayFrames": [2112, 2112],
+      "levelErrorDb": 0.003,
+      "isolationDb": 96.395
+    },
+    {
+      "format": "wav",
+      "codec": "pcm_f32le",
+      "rate": 48000,
+      "bits": 32,
+      "frames": 48000,
+      "ffmpegFrames": 48000,
+      "masterDelayFrames": 312,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 200
+    },
+    {
+      "format": "wav",
+      "codec": "pcm_s24le",
+      "rate": 48000,
+      "bits": 24,
+      "frames": 48000,
+      "ffmpegFrames": 48000,
+      "masterDelayFrames": 312,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 173.06,
+      "quantization": {
+        "rmsLsb": 0.5,
+        "peakLsb": 1.438,
+        "meanLsb": -0.002,
+        "rmsDbfs": -144.501
+      }
+    },
+    {
+      "format": "wav",
+      "codec": "pcm_s16le",
+      "rate": 48000,
+      "bits": 16,
+      "frames": 48000,
+      "ffmpegFrames": 48000,
+      "masterDelayFrames": 312,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 119.299,
+      "quantization": {
+        "rmsLsb": 0.499,
+        "peakLsb": 1.451,
+        "meanLsb": 0,
+        "rmsDbfs": -96.355
+      }
+    },
+    {
+      "format": "flac",
+      "codec": "flac",
+      "rate": 48000,
+      "bits": 24,
+      "frames": 48000,
+      "ffmpegFrames": 48000,
+      "masterDelayFrames": 312,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 166.498,
+      "quantization": {
+        "rmsLsb": 0.498,
+        "peakLsb": 1.469,
+        "meanLsb": -0.004,
+        "rmsDbfs": -144.523
+      }
+    },
+    {
+      "format": "flac",
+      "codec": "flac",
+      "rate": 48000,
+      "bits": 16,
+      "frames": 48000,
+      "ffmpegFrames": 48000,
+      "masterDelayFrames": 312,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 115.569,
+      "quantization": {
+        "rmsLsb": 0.502,
+        "peakLsb": 1.466,
+        "meanLsb": 0.001,
+        "rmsDbfs": -96.3
+      }
+    },
+    {
+      "format": "mp3",
+      "codec": "mp3",
+      "rate": 48000,
+      "frames": 48000,
+      "ffmpegFrames": 48000,
+      "masterDelayFrames": 312,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0.265,
+      "isolationDb": 127.852
+    },
+    {
+      "format": "ogg",
+      "codec": "vorbis",
+      "rate": 48000,
+      "frames": 48000,
+      "ffmpegFrames": 48000,
+      "masterDelayFrames": 312,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0.07,
+      "isolationDb": 103.046
+    },
+    {
+      "format": "m4a",
+      "codec": "aac",
+      "rate": 48000,
+      "frames": 48000,
+      "ffmpegFrames": 48000,
+      "masterDelayFrames": 312,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0.005,
+      "isolationDb": 101.436
+    },
+    {
+      "format": "aac",
+      "codec": "aac",
+      "rate": 48000,
+      "frames": 50176,
+      "ffmpegFrames": 50176,
+      "masterDelayFrames": 312,
+      "delayFrames": [2112, 2112],
+      "levelErrorDb": 0.006,
+      "isolationDb": 104.718
+    },
+    {
+      "format": "wav",
+      "codec": "pcm_f32le",
+      "rate": 88200,
+      "bits": 32,
+      "frames": 88200,
+      "ffmpegFrames": 88200,
+      "masterDelayFrames": 513,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 200
+    },
+    {
+      "format": "wav",
+      "codec": "pcm_s24le",
+      "rate": 88200,
+      "bits": 24,
+      "frames": 88200,
+      "ffmpegFrames": 88200,
+      "masterDelayFrames": 513,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 168.354,
+      "quantization": {
+        "rmsLsb": 0.499,
+        "peakLsb": 1.469,
+        "meanLsb": 0,
+        "rmsDbfs": -144.503
+      }
+    },
+    {
+      "format": "wav",
+      "codec": "pcm_s16le",
+      "rate": 88200,
+      "bits": 16,
+      "frames": 88200,
+      "ffmpegFrames": 88200,
+      "masterDelayFrames": 513,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 118.736,
+      "quantization": {
+        "rmsLsb": 0.501,
+        "peakLsb": 1.482,
+        "meanLsb": 0.003,
+        "rmsDbfs": -96.319
+      }
+    },
+    {
+      "format": "flac",
+      "codec": "flac",
+      "rate": 88200,
+      "bits": 24,
+      "frames": 88200,
+      "ffmpegFrames": 88200,
+      "masterDelayFrames": 513,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 172.06,
+      "quantization": {
+        "rmsLsb": 0.5,
+        "peakLsb": 1.469,
+        "meanLsb": -0.001,
+        "rmsDbfs": -144.486
+      }
+    },
+    {
+      "format": "flac",
+      "codec": "flac",
+      "rate": 88200,
+      "bits": 16,
+      "frames": 88200,
+      "ffmpegFrames": 88200,
+      "masterDelayFrames": 513,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 122.455,
+      "quantization": {
+        "rmsLsb": 0.501,
+        "peakLsb": 1.493,
+        "meanLsb": 0,
+        "rmsDbfs": -96.307
+      }
+    },
+    {
+      "format": "mp3",
+      "codec": "mp3",
+      "rate": 44100,
+      "frames": 44100,
+      "ffmpegFrames": 44100,
+      "masterDelayFrames": 257,
+      "delayFrames": [-1, -1],
+      "levelErrorDb": 0.266,
+      "isolationDb": 111.513
+    },
+    {
+      "format": "ogg",
+      "codec": "vorbis",
+      "rate": 88200,
+      "frames": 88200,
+      "ffmpegFrames": 88200,
+      "masterDelayFrames": 513,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0.069,
+      "isolationDb": 97.157
+    },
+    {
+      "format": "m4a",
+      "codec": "aac",
+      "rate": 44100,
+      "frames": 44100,
+      "ffmpegFrames": 44100,
+      "masterDelayFrames": 257,
+      "delayFrames": [-1, 0],
+      "levelErrorDb": 0.006,
+      "isolationDb": 97.169
+    },
+    {
+      "format": "aac",
+      "codec": "aac",
+      "rate": 44100,
+      "frames": 47104,
+      "ffmpegFrames": 47104,
+      "masterDelayFrames": 257,
+      "delayFrames": [2111, 2112],
+      "levelErrorDb": 0.007,
+      "isolationDb": 95.144
+    },
+    {
+      "format": "wav",
+      "codec": "pcm_f32le",
+      "rate": 96000,
+      "bits": 32,
+      "frames": 96000,
+      "ffmpegFrames": 96000,
+      "masterDelayFrames": 552,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 200
+    },
+    {
+      "format": "wav",
+      "codec": "pcm_s24le",
+      "rate": 96000,
+      "bits": 24,
+      "frames": 96000,
+      "ffmpegFrames": 96000,
+      "masterDelayFrames": 552,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 177.395,
+      "quantization": {
+        "rmsLsb": 0.499,
+        "peakLsb": 1.469,
+        "meanLsb": -0.002,
+        "rmsDbfs": -144.508
+      }
+    },
+    {
+      "format": "wav",
+      "codec": "pcm_s16le",
+      "rate": 96000,
+      "bits": 16,
+      "frames": 96000,
+      "ffmpegFrames": 96000,
+      "masterDelayFrames": 552,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 120.661,
+      "quantization": {
+        "rmsLsb": 0.501,
+        "peakLsb": 1.487,
+        "meanLsb": 0.002,
+        "rmsDbfs": -96.32
+      }
+    },
+    {
+      "format": "flac",
+      "codec": "flac",
+      "rate": 96000,
+      "bits": 24,
+      "frames": 96000,
+      "ffmpegFrames": 96000,
+      "masterDelayFrames": 552,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 173.641,
+      "quantization": {
+        "rmsLsb": 0.499,
+        "peakLsb": 1.484,
+        "meanLsb": 0,
+        "rmsDbfs": -144.514
+      }
+    },
+    {
+      "format": "flac",
+      "codec": "flac",
+      "rate": 96000,
+      "bits": 16,
+      "frames": 96000,
+      "ffmpegFrames": 96000,
+      "masterDelayFrames": 552,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 122.08,
+      "quantization": {
+        "rmsLsb": 0.5,
+        "peakLsb": 1.468,
+        "meanLsb": -0.001,
+        "rmsDbfs": -96.338
+      }
+    },
+    {
+      "format": "mp3",
+      "codec": "mp3",
+      "rate": 48000,
+      "frames": 48000,
+      "ffmpegFrames": 48000,
+      "masterDelayFrames": 276,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0.265,
+      "isolationDb": 112.724
+    },
+    {
+      "format": "ogg",
+      "codec": "vorbis",
+      "rate": 96000,
+      "frames": 96000,
+      "ffmpegFrames": 96000,
+      "masterDelayFrames": 552,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0.068,
+      "isolationDb": 101.031
+    },
+    {
+      "format": "m4a",
+      "codec": "aac",
+      "rate": 48000,
+      "frames": 48000,
+      "ffmpegFrames": 48000,
+      "masterDelayFrames": 276,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0.007,
+      "isolationDb": 101.513
+    },
+    {
+      "format": "aac",
+      "codec": "aac",
+      "rate": 48000,
+      "frames": 50176,
+      "ffmpegFrames": 50176,
+      "masterDelayFrames": 276,
+      "delayFrames": [2112, 2112],
+      "levelErrorDb": 0.008,
+      "isolationDb": 101.873
+    },
+    {
+      "format": "wav",
+      "codec": "pcm_f32le",
+      "rate": 176400,
+      "bits": 32,
+      "frames": 176400,
+      "ffmpegFrames": 176400,
+      "masterDelayFrames": 954,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 200
+    },
+    {
+      "format": "wav",
+      "codec": "pcm_s24le",
+      "rate": 176400,
+      "bits": 24,
+      "frames": 176400,
+      "ffmpegFrames": 176400,
+      "masterDelayFrames": 954,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 174.122,
+      "quantization": {
+        "rmsLsb": 0.5,
+        "peakLsb": 1.463,
+        "meanLsb": 0,
+        "rmsDbfs": -144.49
+      }
+    },
+    {
+      "format": "wav",
+      "codec": "pcm_s16le",
+      "rate": 176400,
+      "bits": 16,
+      "frames": 176400,
+      "ffmpegFrames": 176400,
+      "masterDelayFrames": 954,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 124.983,
+      "quantization": {
+        "rmsLsb": 0.5,
+        "peakLsb": 1.481,
+        "meanLsb": 0.001,
+        "rmsDbfs": -96.33
+      }
+    },
+    {
+      "format": "flac",
+      "codec": "flac",
+      "rate": 88200,
+      "bits": 24,
+      "frames": 88200,
+      "ffmpegFrames": 88200,
+      "masterDelayFrames": 477,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 166.085
+    },
+    {
+      "format": "flac",
+      "codec": "flac",
+      "rate": 88200,
+      "bits": 16,
+      "frames": 88200,
+      "ffmpegFrames": 88200,
+      "masterDelayFrames": 477,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 118.739
+    },
+    {
+      "format": "mp3",
+      "codec": "mp3",
+      "rate": 44100,
+      "frames": 44100,
+      "ffmpegFrames": 44100,
+      "masterDelayFrames": 239,
+      "delayFrames": [-1, 0],
+      "levelErrorDb": 0.266,
+      "isolationDb": 112.654
+    },
+    {
+      "format": "ogg",
+      "codec": "vorbis",
+      "rate": 176400,
+      "frames": 176400,
+      "ffmpegFrames": 176400,
+      "masterDelayFrames": 954,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0.066,
+      "isolationDb": 100.263
+    },
+    {
+      "format": "m4a",
+      "codec": "aac",
+      "rate": 44100,
+      "frames": 44100,
+      "ffmpegFrames": 44100,
+      "masterDelayFrames": 239,
+      "delayFrames": [-1, 0],
+      "levelErrorDb": 0.011,
+      "isolationDb": 99.13
+    },
+    {
+      "format": "aac",
+      "codec": "aac",
+      "rate": 44100,
+      "frames": 47104,
+      "ffmpegFrames": 47104,
+      "masterDelayFrames": 239,
+      "delayFrames": [2111, 2112],
+      "levelErrorDb": 0.013,
+      "isolationDb": 92.945
+    },
+    {
+      "format": "wav",
+      "codec": "pcm_f32le",
+      "rate": 192000,
+      "bits": 32,
+      "frames": 192000,
+      "ffmpegFrames": 192000,
+      "masterDelayFrames": 1032,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 200
+    },
+    {
+      "format": "wav",
+      "codec": "pcm_s24le",
+      "rate": 192000,
+      "bits": 24,
+      "frames": 192000,
+      "ffmpegFrames": 192000,
+      "masterDelayFrames": 1032,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 177.067,
+      "quantization": {
+        "rmsLsb": 0.499,
+        "peakLsb": 1.469,
+        "meanLsb": 0,
+        "rmsDbfs": -144.507
+      }
+    },
+    {
+      "format": "wav",
+      "codec": "pcm_s16le",
+      "rate": 192000,
+      "bits": 16,
+      "frames": 192000,
+      "ffmpegFrames": 192000,
+      "masterDelayFrames": 1032,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 124.902,
+      "quantization": {
+        "rmsLsb": 0.5,
+        "peakLsb": 1.489,
+        "meanLsb": 0.001,
+        "rmsDbfs": -96.334
+      }
+    },
+    {
+      "format": "flac",
+      "codec": "flac",
+      "rate": 96000,
+      "bits": 24,
+      "frames": 96000,
+      "ffmpegFrames": 96000,
+      "masterDelayFrames": 516,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 172.178
+    },
+    {
+      "format": "flac",
+      "codec": "flac",
+      "rate": 96000,
+      "bits": 16,
+      "frames": 96000,
+      "ffmpegFrames": 96000,
+      "masterDelayFrames": 516,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0,
+      "isolationDb": 126.936
+    },
+    {
+      "format": "mp3",
+      "codec": "mp3",
+      "rate": 48000,
+      "frames": 48000,
+      "ffmpegFrames": 48000,
+      "masterDelayFrames": 258,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0.266,
+      "isolationDb": 115.345
+    },
+    {
+      "format": "ogg",
+      "codec": "vorbis",
+      "rate": 192000,
+      "frames": 192000,
+      "ffmpegFrames": 192000,
+      "masterDelayFrames": 1032,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0.066,
+      "isolationDb": 80.349
+    },
+    {
+      "format": "m4a",
+      "codec": "aac",
+      "rate": 48000,
+      "frames": 48000,
+      "ffmpegFrames": 48000,
+      "masterDelayFrames": 258,
+      "delayFrames": [0, 0],
+      "levelErrorDb": 0.007,
+      "isolationDb": 99.908
+    },
+    {
+      "format": "aac",
+      "codec": "aac",
+      "rate": 48000,
+      "frames": 50176,
+      "ffmpegFrames": 50176,
+      "masterDelayFrames": 258,
+      "delayFrames": [2112, 2112],
+      "levelErrorDb": 0.006,
+      "isolationDb": 101.911
+    }
+  ],
+  "vorbis": {
+    "routes": [
+      {
+        "vorbis": "render",
+        "rate": 8000,
+        "levelErrorDb": 0.018010879798276497,
+        "minIsolationDb": 72.50089429218527,
+        "maxOffset": 0
+      },
+      {
+        "vorbis": "range",
+        "rate": 8000,
+        "levelErrorDb": 0.05047563813111225,
+        "minIsolationDb": 68.84886626567072,
+        "maxOffset": 0
+      },
+      {
+        "vorbis": "render",
+        "rate": 11025,
+        "levelErrorDb": 0.006795343226216212,
+        "minIsolationDb": 52.80395804558683,
+        "maxOffset": 1
+      },
+      {
+        "vorbis": "range",
+        "rate": 11025,
+        "levelErrorDb": 0.011485411424125663,
+        "minIsolationDb": 50.034366799827986,
+        "maxOffset": 1
+      },
+      {
+        "vorbis": "render",
+        "rate": 12000,
+        "levelErrorDb": 0.019719200149999283,
+        "minIsolationDb": 47.95018699951839,
+        "maxOffset": 0
+      },
+      {
+        "vorbis": "range",
+        "rate": 12000,
+        "levelErrorDb": 0.010584049861709216,
+        "minIsolationDb": 43.846244987625596,
+        "maxOffset": 0
+      },
+      {
+        "vorbis": "render",
+        "rate": 16000,
+        "levelErrorDb": 0.03696151983419046,
+        "minIsolationDb": 67.87131275723516,
+        "maxOffset": 0
+      },
+      {
+        "vorbis": "range",
+        "rate": 16000,
+        "levelErrorDb": 0.006668249151578986,
+        "minIsolationDb": 57.763231814636214,
+        "maxOffset": 0
+      },
+      {
+        "vorbis": "render",
+        "rate": 22050,
+        "levelErrorDb": 0.004236471209690303,
+        "minIsolationDb": 62.20454421813723,
+        "maxOffset": 0
+      },
+      {
+        "vorbis": "range",
+        "rate": 22050,
+        "levelErrorDb": 0.050091794214964486,
+        "minIsolationDb": 62.003059249156706,
+        "maxOffset": 0
+      },
+      {
+        "vorbis": "render",
+        "rate": 24000,
+        "levelErrorDb": 0.0532036938311088,
+        "minIsolationDb": 63.44734781019041,
+        "maxOffset": 0
+      },
+      {
+        "vorbis": "range",
+        "rate": 24000,
+        "levelErrorDb": 0.03390102950182411,
+        "minIsolationDb": 55.228942086163144,
+        "maxOffset": 0
+      },
+      {
+        "vorbis": "render",
+        "rate": 32000,
+        "levelErrorDb": 0.06279867385289932,
+        "minIsolationDb": 129.95603102012007,
+        "maxOffset": 0
+      },
+      {
+        "vorbis": "range",
+        "rate": 32000,
+        "levelErrorDb": 0.052072452023981114,
+        "minIsolationDb": 129.43297268920756,
+        "maxOffset": 0
+      },
+      {
+        "vorbis": "render",
+        "rate": 44100,
+        "levelErrorDb": 0.06263994177284067,
+        "minIsolationDb": 110.70759594854316,
+        "maxOffset": 0
+      },
+      {
+        "vorbis": "range",
+        "rate": 44100,
+        "levelErrorDb": 0.053938227631011575,
+        "minIsolationDb": 145.00436684887023,
+        "maxOffset": 0
+      },
+      {
+        "vorbis": "render",
+        "rate": 48000,
+        "levelErrorDb": 0.07109279445006099,
+        "minIsolationDb": 124.78704006081401,
+        "maxOffset": 0
+      },
+      {
+        "vorbis": "range",
+        "rate": 48000,
+        "levelErrorDb": 0.06273747279199066,
+        "minIsolationDb": 140.6667943126096,
+        "maxOffset": 0
+      },
+      {
+        "vorbis": "render",
+        "rate": 192000,
+        "levelErrorDb": 0.06765229878417073,
+        "minIsolationDb": 82.13617732034754,
+        "maxOffset": 0
+      },
+      {
+        "vorbis": "range",
+        "rate": 192000,
+        "levelErrorDb": 0.059426890937404955,
+        "minIsolationDb": 80.13755546602317,
+        "maxOffset": 0
+      }
+    ],
+    "tiny": {
+      "sampleRates": [8000, 48000],
+      "frames": [
+        1,
+        127,
+        128,
+        129,
+        255,
+        256,
+        257,
+        1025
+      ],
+      "frameCountMismatches": 0
+    },
+    "controlledComparison": {
+      "rates": [
+        8000,
+        9000,
+        11025,
+        12000,
+        16000,
+        22050,
+        24000,
+        26000,
+        32000,
+        44100,
+        48000,
+        88200,
+        96000,
+        176400,
+        192000
+      ],
+      "qualities": [
+        -0.2,
+        0,
+        0.4,
+        0.5,
+        0.8,
+        1
+      ],
+      "toneHz": [998, 1592],
+      "otherTonePairsRelativeToRate": [
+        [0.065, 0.19],
+        [0.18, 0.33],
+        [0.12, 0.28],
+        [0.19, 0.1]
+      ],
+      "toneAmplitude": 0.25,
+      "markerAmplitude": 0.5,
+      "weakToneBelow": 0.15,
+      "excessPeakAbove": 1.25,
+      "bandMaxHz": 14000,
+      "original": {
+        "markers": {
+          "cases": 90,
+          "minMain": 0.000475,
+          "maxMain": 0.252961,
+          "maxCross": 0.483213,
+          "maxPeak": 8.7773,
+          "wrongFrames": 0,
+          "weakTone": 12,
+          "excessPeak": 2
+        },
+        "band": {
+          "cases": 342,
+          "minMain": 0,
+          "maxMain": 0.253888,
+          "maxCross": 0.483213,
+          "maxPeak": 8.7773,
+          "wrongFrames": 0,
+          "weakTone": 102,
+          "excessPeak": 6
+        },
+        "all": {
+          "cases": 450,
+          "minMain": 0,
+          "maxMain": 0.301823,
+          "maxCross": 0.483213,
+          "maxPeak": 8.7773,
+          "wrongFrames": 0,
+          "weakTone": 168,
+          "excessPeak": 6
+        },
+        "eightK": {
+          "encoder": "ao",
+          "rate": 8000,
+          "quality": 0.5,
+          "kind": 0,
+          "tones": [998, 1592],
+          "minMain": 0.001189,
+          "maxMain": 0.245399,
+          "peak": 0.5992,
+          "cross": 0.032542,
+          "frames": 8000,
+          "duration": 8000
+        }
+      },
+      "oxivorbis": {
+        "markers": {
+          "cases": 90,
+          "minMain": 0.233219,
+          "maxMain": 0.255815,
+          "maxCross": 0.00598,
+          "maxPeak": 0.7167,
+          "wrongFrames": 0,
+          "weakTone": 0,
+          "excessPeak": 0
+        },
+        "band": {
+          "cases": 342,
+          "minMain": 0.232455,
+          "maxMain": 0.263766,
+          "maxCross": 0.015063,
+          "maxPeak": 0.7821,
+          "wrongFrames": 0,
+          "weakTone": 0,
+          "excessPeak": 0
+        },
+        "all": {
+          "cases": 450,
+          "minMain": 0,
+          "maxMain": 0.263766,
+          "maxCross": 0.015063,
+          "maxPeak": 0.7821,
+          "wrongFrames": 0,
+          "weakTone": 59,
+          "excessPeak": 0
+        },
+        "eightK": {
+          "encoder": "oxi",
+          "rate": 8000,
+          "quality": 0.5,
+          "kind": 0,
+          "tones": [998, 1592],
+          "minMain": 0.248752,
+          "maxMain": 0.249923,
+          "peak": 0.6529,
+          "cross": 0.000035,
+          "frames": 8000,
+          "duration": 8000
+        }
+      }
+    },
+    "benchmark": {
+      "name": "samples/encode_ogg/stereo_float32_1s",
+      "quality": 0.5,
+      "samplesPerRate": 15,
+      "warmupSeconds": 1,
+      "measurementSeconds": 4,
+      "estimateMs": [
+        {
+          "rate": 8000,
+          "estimate": 4.6095,
+          "ci": [4.4935, 4.7473]
+        },
+        {
+          "rate": 48000,
+          "estimate": 7.7852,
+          "ci": [7.5936, 7.9758]
+        },
+        {
+          "rate": 192000,
+          "estimate": 33.007,
+          "ci": [31.441, 35.315]
+        }
+      ]
+    }
+  },
+  "extraRates": {
+    "clockOrder": [
+      "report",
+      "ffprobe",
+      "import"
+    ],
+    "framesOrder": [
+      "ffmpeg",
+      "import"
+    ],
+    "previousOggDiscrepancies": [
+      {
+        "rate": 8000,
+        "fmt": "ogg",
+        "clock": [
+          8000,
+          8000,
+          8000
+        ],
+        "channels": 2,
+        "frames": [8192, 8000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.246, 0.003]
+      },
+      {
+        "rate": 11025,
+        "fmt": "ogg",
+        "clock": [
+          11025,
+          11025,
+          11025
+        ],
+        "channels": 2,
+        "frames": [11264, 11025],
+        "peaks": [
+          [-1, -1],
+          [0, -1]
+        ],
+        "amplitudes": [0.246, 0.246]
+      },
+      {
+        "rate": 12000,
+        "fmt": "ogg",
+        "clock": [
+          12000,
+          12000,
+          12000
+        ],
+        "channels": 2,
+        "frames": [12032, 12000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.246, 0.246]
+      },
+      {
+        "rate": 16000,
+        "fmt": "ogg",
+        "clock": [
+          16000,
+          16000,
+          16000
+        ],
+        "channels": 2,
+        "frames": [15744, 16000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.241, 0.241]
+      },
+      {
+        "rate": 22050,
+        "fmt": "ogg",
+        "clock": [
+          22050,
+          22050,
+          22050
+        ],
+        "channels": 2,
+        "frames": [22272, 22050],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.24, 0.24]
+      },
+      {
+        "rate": 24000,
+        "fmt": "ogg",
+        "clock": [
+          24000,
+          24000,
+          24000
+        ],
+        "channels": 2,
+        "frames": [24064, 24000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.241, 0.241]
+      }
+    ],
+    "outputs": [
+      {
+        "rate": 8000,
+        "fmt": "wav",
+        "clock": [
+          8000,
+          8000,
+          8000
+        ],
+        "channels": 2,
+        "frames": [8000, 8000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 8000,
+        "fmt": "flac",
+        "clock": [
+          8000,
+          8000,
+          8000
+        ],
+        "channels": 2,
+        "frames": [8000, 8000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 8000,
+        "fmt": "mp3",
+        "clock": [
+          8000,
+          8000,
+          8000
+        ],
+        "channels": 2,
+        "frames": [8000, 8000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.237, 0.238]
+      },
+      {
+        "rate": 8000,
+        "fmt": "ogg",
+        "clock": [
+          8000,
+          8000,
+          8000
+        ],
+        "channels": 2,
+        "frames": [8000, 8000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.251, 0.25]
+      },
+      {
+        "rate": 8000,
+        "fmt": "m4a",
+        "clock": [
+          8000,
+          8000,
+          8000
+        ],
+        "channels": 2,
+        "frames": [8000, 8000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.251]
+      },
+      {
+        "rate": 8000,
+        "fmt": "aac",
+        "clock": [
+          8000,
+          8000,
+          8000
+        ],
+        "channels": 2,
+        "frames": [10240, 10240],
+        "peaks": [
+          [2112, 2112],
+          [2112, 2112]
+        ],
+        "amplitudes": [0.251, 0.25]
+      },
+      {
+        "rate": 11025,
+        "fmt": "wav",
+        "clock": [
+          11025,
+          11025,
+          11025
+        ],
+        "channels": 2,
+        "frames": [11025, 11025],
+        "peaks": [
+          [0, 0],
+          [-1, -1]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 11025,
+        "fmt": "flac",
+        "clock": [
+          11025,
+          11025,
+          11025
+        ],
+        "channels": 2,
+        "frames": [11025, 11025],
+        "peaks": [
+          [0, 0],
+          [-1, -1]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 11025,
+        "fmt": "mp3",
+        "clock": [
+          11025,
+          11025,
+          11025
+        ],
+        "channels": 2,
+        "frames": [11025, 11025],
+        "peaks": [
+          [0, 0],
+          [-1, -1]
+        ],
+        "amplitudes": [0.238, 0.238]
+      },
+      {
+        "rate": 11025,
+        "fmt": "ogg",
+        "clock": [
+          11025,
+          11025,
+          11025
+        ],
+        "channels": 2,
+        "frames": [11025, 11025],
+        "peaks": [
+          [-1, -1],
+          [0, -1]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 11025,
+        "fmt": "m4a",
+        "clock": [
+          11025,
+          11025,
+          11025
+        ],
+        "channels": 2,
+        "frames": [11025, 11025],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 11025,
+        "fmt": "aac",
+        "clock": [
+          11025,
+          11025,
+          11025
+        ],
+        "channels": 2,
+        "frames": [13312, 13312],
+        "peaks": [
+          [2112, 2112],
+          [2112, 2112]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 12000,
+        "fmt": "wav",
+        "clock": [
+          12000,
+          12000,
+          12000
+        ],
+        "channels": 2,
+        "frames": [12000, 12000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 12000,
+        "fmt": "flac",
+        "clock": [
+          12000,
+          12000,
+          12000
+        ],
+        "channels": 2,
+        "frames": [12000, 12000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 12000,
+        "fmt": "mp3",
+        "clock": [
+          12000,
+          12000,
+          12000
+        ],
+        "channels": 2,
+        "frames": [12000, 12000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.238, 0.238]
+      },
+      {
+        "rate": 12000,
+        "fmt": "ogg",
+        "clock": [
+          12000,
+          12000,
+          12000
+        ],
+        "channels": 2,
+        "frames": [12000, 12000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.251]
+      },
+      {
+        "rate": 12000,
+        "fmt": "m4a",
+        "clock": [
+          12000,
+          12000,
+          12000
+        ],
+        "channels": 2,
+        "frames": [12000, 12000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.249, 0.25]
+      },
+      {
+        "rate": 12000,
+        "fmt": "aac",
+        "clock": [
+          12000,
+          12000,
+          12000
+        ],
+        "channels": 2,
+        "frames": [14336, 14336],
+        "peaks": [
+          [2112, 2112],
+          [2112, 2112]
+        ],
+        "amplitudes": [0.249, 0.251]
+      },
+      {
+        "rate": 16000,
+        "fmt": "wav",
+        "clock": [
+          16000,
+          16000,
+          16000
+        ],
+        "channels": 2,
+        "frames": [16000, 16000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 16000,
+        "fmt": "flac",
+        "clock": [
+          16000,
+          16000,
+          16000
+        ],
+        "channels": 2,
+        "frames": [16000, 16000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 16000,
+        "fmt": "mp3",
+        "clock": [
+          16000,
+          16000,
+          16000
+        ],
+        "channels": 2,
+        "frames": [16000, 16000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.238, 0.237]
+      },
+      {
+        "rate": 16000,
+        "fmt": "ogg",
+        "clock": [
+          16000,
+          16000,
+          16000
+        ],
+        "channels": 2,
+        "frames": [16000, 16000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.249]
+      },
+      {
+        "rate": 16000,
+        "fmt": "m4a",
+        "clock": [
+          16000,
+          16000,
+          16000
+        ],
+        "channels": 2,
+        "frames": [16000, 16000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 16000,
+        "fmt": "aac",
+        "clock": [
+          16000,
+          16000,
+          16000
+        ],
+        "channels": 2,
+        "frames": [18432, 18432],
+        "peaks": [
+          [2112, 2112],
+          [2112, 2112]
+        ],
+        "amplitudes": [0.25, 0.249]
+      },
+      {
+        "rate": 22050,
+        "fmt": "wav",
+        "clock": [
+          22050,
+          22050,
+          22050
+        ],
+        "channels": 2,
+        "frames": [22050, 22050],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 22050,
+        "fmt": "flac",
+        "clock": [
+          22050,
+          22050,
+          22050
+        ],
+        "channels": 2,
+        "frames": [22050, 22050],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 22050,
+        "fmt": "mp3",
+        "clock": [
+          22050,
+          22050,
+          22050
+        ],
+        "channels": 2,
+        "frames": [22050, 22050],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.238, 0.238]
+      },
+      {
+        "rate": 22050,
+        "fmt": "ogg",
+        "clock": [
+          22050,
+          22050,
+          22050
+        ],
+        "channels": 2,
+        "frames": [22050, 22050],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 22050,
+        "fmt": "m4a",
+        "clock": [
+          22050,
+          22050,
+          22050
+        ],
+        "channels": 2,
+        "frames": [22050, 22050],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 22050,
+        "fmt": "aac",
+        "clock": [
+          22050,
+          22050,
+          22050
+        ],
+        "channels": 2,
+        "frames": [24576, 24576],
+        "peaks": [
+          [2112, 2112],
+          [2112, 2112]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 24000,
+        "fmt": "wav",
+        "clock": [
+          24000,
+          24000,
+          24000
+        ],
+        "channels": 2,
+        "frames": [24000, 24000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 24000,
+        "fmt": "flac",
+        "clock": [
+          24000,
+          24000,
+          24000
+        ],
+        "channels": 2,
+        "frames": [24000, 24000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 24000,
+        "fmt": "mp3",
+        "clock": [
+          24000,
+          24000,
+          24000
+        ],
+        "channels": 2,
+        "frames": [24000, 24000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.238, 0.238]
+      },
+      {
+        "rate": 24000,
+        "fmt": "ogg",
+        "clock": [
+          24000,
+          24000,
+          24000
+        ],
+        "channels": 2,
+        "frames": [24000, 24000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.248, 0.25]
+      },
+      {
+        "rate": 24000,
+        "fmt": "m4a",
+        "clock": [
+          24000,
+          24000,
+          24000
+        ],
+        "channels": 2,
+        "frames": [24000, 24000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.249, 0.25]
+      },
+      {
+        "rate": 24000,
+        "fmt": "aac",
+        "clock": [
+          24000,
+          24000,
+          24000
+        ],
+        "channels": 2,
+        "frames": [26624, 26624],
+        "peaks": [
+          [2112, 2112],
+          [2112, 2112]
+        ],
+        "amplitudes": [0.249, 0.25]
+      },
+      {
+        "rate": 32000,
+        "fmt": "wav",
+        "clock": [
+          32000,
+          32000,
+          32000
+        ],
+        "channels": 2,
+        "frames": [32000, 32000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 32000,
+        "fmt": "flac",
+        "clock": [
+          32000,
+          32000,
+          32000
+        ],
+        "channels": 2,
+        "frames": [32000, 32000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 32000,
+        "fmt": "mp3",
+        "clock": [
+          32000,
+          32000,
+          32000
+        ],
+        "channels": 2,
+        "frames": [32000, 32000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.243, 0.243]
+      },
+      {
+        "rate": 32000,
+        "fmt": "ogg",
+        "clock": [
+          32000,
+          32000,
+          32000
+        ],
+        "channels": 2,
+        "frames": [32000, 32000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.252, 0.251]
+      },
+      {
+        "rate": 32000,
+        "fmt": "m4a",
+        "clock": [
+          32000,
+          32000,
+          32000
+        ],
+        "channels": 2,
+        "frames": [32000, 32000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 32000,
+        "fmt": "aac",
+        "clock": [
+          32000,
+          32000,
+          32000
+        ],
+        "channels": 2,
+        "frames": [34816, 34816],
+        "peaks": [
+          [2112, 2112],
+          [2112, 2112]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 44117,
+        "fmt": "wav",
+        "clock": [
+          44117,
+          44117,
+          44117
+        ],
+        "channels": 2,
+        "frames": [44117, 44117],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 44117,
+        "fmt": "flac",
+        "clock": [
+          44117,
+          44117,
+          44117
+        ],
+        "channels": 2,
+        "frames": [44117, 44117],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 44117,
+        "fmt": "mp3",
+        "clock": [
+          48000,
+          48000,
+          48000
+        ],
+        "channels": 2,
+        "frames": [48000, 48000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.243, 0.243]
+      },
+      {
+        "rate": 44117,
+        "fmt": "ogg",
+        "clock": [
+          44117,
+          44117,
+          44117
+        ],
+        "channels": 2,
+        "frames": [44117, 44117],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.251, 0.251]
+      },
+      {
+        "rate": 44117,
+        "fmt": "m4a",
+        "clock": [
+          48000,
+          48000,
+          48000
+        ],
+        "channels": 2,
+        "frames": [48000, 48000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 44117,
+        "fmt": "aac",
+        "clock": [
+          48000,
+          48000,
+          48000
+        ],
+        "channels": 2,
+        "frames": [50176, 50176],
+        "peaks": [
+          [2112, 2112],
+          [2112, 2112]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 47999,
+        "fmt": "wav",
+        "clock": [
+          47999,
+          47999,
+          47999
+        ],
+        "channels": 2,
+        "frames": [47999, 47999],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 47999,
+        "fmt": "flac",
+        "clock": [
+          47999,
+          47999,
+          47999
+        ],
+        "channels": 2,
+        "frames": [47999, 47999],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 47999,
+        "fmt": "mp3",
+        "clock": [
+          48000,
+          48000,
+          48000
+        ],
+        "channels": 2,
+        "frames": [48000, 48000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.243, 0.243]
+      },
+      {
+        "rate": 47999,
+        "fmt": "ogg",
+        "clock": [
+          47999,
+          47999,
+          47999
+        ],
+        "channels": 2,
+        "frames": [47999, 47999],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.252, 0.251]
+      },
+      {
+        "rate": 47999,
+        "fmt": "m4a",
+        "clock": [
+          48000,
+          48000,
+          48000
+        ],
+        "channels": 2,
+        "frames": [48000, 48000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 47999,
+        "fmt": "aac",
+        "clock": [
+          48000,
+          48000,
+          48000
+        ],
+        "channels": 2,
+        "frames": [50176, 50176],
+        "peaks": [
+          [2112, 2112],
+          [2112, 2112]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 50000,
+        "fmt": "wav",
+        "clock": [
+          50000,
+          50000,
+          50000
+        ],
+        "channels": 2,
+        "frames": [50000, 50000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 50000,
+        "fmt": "flac",
+        "clock": [
+          50000,
+          50000,
+          50000
+        ],
+        "channels": 2,
+        "frames": [50000, 50000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 50000,
+        "fmt": "mp3",
+        "clock": [
+          48000,
+          48000,
+          48000
+        ],
+        "channels": 2,
+        "frames": [48000, 48000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.243, 0.243]
+      },
+      {
+        "rate": 50000,
+        "fmt": "ogg",
+        "clock": [
+          50000,
+          50000,
+          50000
+        ],
+        "channels": 2,
+        "frames": [50000, 50000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.252, 0.252]
+      },
+      {
+        "rate": 50000,
+        "fmt": "m4a",
+        "clock": [
+          48000,
+          48000,
+          48000
+        ],
+        "channels": 2,
+        "frames": [48000, 48000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 50000,
+        "fmt": "aac",
+        "clock": [
+          48000,
+          48000,
+          48000
+        ],
+        "channels": 2,
+        "frames": [50176, 50176],
+        "peaks": [
+          [2112, 2112],
+          [2112, 2112]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 64000,
+        "fmt": "wav",
+        "clock": [
+          64000,
+          64000,
+          64000
+        ],
+        "channels": 2,
+        "frames": [64000, 64000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 64000,
+        "fmt": "flac",
+        "clock": [
+          64000,
+          64000,
+          64000
+        ],
+        "channels": 2,
+        "frames": [64000, 64000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 64000,
+        "fmt": "mp3",
+        "clock": [
+          48000,
+          48000,
+          48000
+        ],
+        "channels": 2,
+        "frames": [48000, 48000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.243, 0.243]
+      },
+      {
+        "rate": 64000,
+        "fmt": "ogg",
+        "clock": [
+          64000,
+          64000,
+          64000
+        ],
+        "channels": 2,
+        "frames": [64000, 64000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.252, 0.251]
+      },
+      {
+        "rate": 64000,
+        "fmt": "m4a",
+        "clock": [
+          48000,
+          48000,
+          48000
+        ],
+        "channels": 2,
+        "frames": [48000, 48000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 64000,
+        "fmt": "aac",
+        "clock": [
+          48000,
+          48000,
+          48000
+        ],
+        "channels": 2,
+        "frames": [50176, 50176],
+        "peaks": [
+          [2112, 2112],
+          [2112, 2112]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 96001,
+        "fmt": "wav",
+        "clock": [
+          96001,
+          96001,
+          96001
+        ],
+        "channels": 2,
+        "frames": [96001, 96001],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 96001,
+        "fmt": "flac",
+        "clock": [
+          96000,
+          96000,
+          96000
+        ],
+        "channels": 2,
+        "frames": [96000, 96000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 96001,
+        "fmt": "mp3",
+        "clock": [
+          48000,
+          48000,
+          48000
+        ],
+        "channels": 2,
+        "frames": [48000, 48000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.243, 0.243]
+      },
+      {
+        "rate": 96001,
+        "fmt": "ogg",
+        "clock": [
+          96001,
+          96001,
+          96001
+        ],
+        "channels": 2,
+        "frames": [96001, 96001],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.252, 0.251]
+      },
+      {
+        "rate": 96001,
+        "fmt": "m4a",
+        "clock": [
+          48000,
+          48000,
+          48000
+        ],
+        "channels": 2,
+        "frames": [48000, 48000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 96001,
+        "fmt": "aac",
+        "clock": [
+          48000,
+          48000,
+          48000
+        ],
+        "channels": 2,
+        "frames": [50176, 50176],
+        "peaks": [
+          [2112, 2112],
+          [2112, 2112]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 352800,
+        "fmt": "wav",
+        "clock": [
+          352800,
+          352800,
+          352800
+        ],
+        "channels": 2,
+        "frames": [352800, 352800],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 352800,
+        "fmt": "flac",
+        "clock": [
+          88200,
+          88200,
+          88200
+        ],
+        "channels": 2,
+        "frames": [88200, 88200],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 352800,
+        "fmt": "mp3",
+        "clock": [
+          44100,
+          44100,
+          44100
+        ],
+        "channels": 2,
+        "frames": [44100, 44100],
+        "peaks": [
+          [-1, -1],
+          [0, 0]
+        ],
+        "amplitudes": [0.242, 0.242]
+      },
+      {
+        "rate": 352800,
+        "fmt": "ogg",
+        "clock": [
+          176400,
+          176400,
+          176400
+        ],
+        "channels": 2,
+        "frames": [176400, 176400],
+        "peaks": [
+          [0, 0],
+          [1, 0]
+        ],
+        "amplitudes": [0.252, 0.251]
+      },
+      {
+        "rate": 352800,
+        "fmt": "m4a",
+        "clock": [
+          44100,
+          44100,
+          44100
+        ],
+        "channels": 2,
+        "frames": [44100, 44100],
+        "peaks": [
+          [0, 0],
+          [0, -1]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 352800,
+        "fmt": "aac",
+        "clock": [
+          44100,
+          44100,
+          44100
+        ],
+        "channels": 2,
+        "frames": [47104, 47104],
+        "peaks": [
+          [2112, 2112],
+          [2112, 2111]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 384000,
+        "fmt": "wav",
+        "clock": [
+          384000,
+          384000,
+          384000
+        ],
+        "channels": 2,
+        "frames": [384000, 384000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 384000,
+        "fmt": "flac",
+        "clock": [
+          96000,
+          96000,
+          96000
+        ],
+        "channels": 2,
+        "frames": [96000, 96000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 384000,
+        "fmt": "mp3",
+        "clock": [
+          48000,
+          48000,
+          48000
+        ],
+        "channels": 2,
+        "frames": [48000, 48000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.242, 0.242]
+      },
+      {
+        "rate": 384000,
+        "fmt": "ogg",
+        "clock": [
+          192000,
+          192000,
+          192000
+        ],
+        "channels": 2,
+        "frames": [192000, 192000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.252, 0.252]
+      },
+      {
+        "rate": 384000,
+        "fmt": "m4a",
+        "clock": [
+          48000,
+          48000,
+          48000
+        ],
+        "channels": 2,
+        "frames": [48000, 48000],
+        "peaks": [
+          [0, 0],
+          [0, 0]
+        ],
+        "amplitudes": [0.25, 0.25]
+      },
+      {
+        "rate": 384000,
+        "fmt": "aac",
+        "clock": [
+          48000,
+          48000,
+          48000
+        ],
+        "channels": 2,
+        "frames": [50176, 50176],
+        "peaks": [
+          [2112, 2112],
+          [2112, 2112]
+        ],
+        "amplitudes": [0.25, 0.25]
+      }
+    ]
+  },
+  "frequencyResponse": {
+    "frequencies": [
+      20,
+      32,
+      64,
+      126,
+      250,
+      500,
+      1000,
+      2000,
+      4000,
+      8000,
+      10000,
+      12000,
+      14000,
+      16000,
+      17000,
+      18000,
+      19000,
+      20000
+    ],
+    "amplitude": 0.018,
+    "units": "dB",
+    "channels": [
+      "left",
+      "right"
+    ],
+    "rangeOver": "min and max over both channels and all six project rates",
+    "rates": [
+      44100,
+      48000,
+      88200,
+      96000,
+      176400,
+      192000
+    ],
+    "reference": "WAV compared to synthetic source, all other formats compared to WAV at the project rate",
+    "byTarget": [
+      {
+        "target": {
+          "format": "wav",
+          "bitDepth": "float32"
+        },
+        "levelDeltaDbByFrequency": [
+          [0, 0],
+          [0, 0],
+          [0, 0],
+          [0, 0],
+          [0, 0],
+          [0, 0.001],
+          [0, 0.002],
+          [0.001, 0.002],
+          [0, 0.002],
+          [0, 0.002],
+          [0.001, 0.002],
+          [0, 0.002],
+          [0, 0.002],
+          [0, 0.002],
+          [0, 0.003],
+          [-0.001, 0.002],
+          [0, 0.002],
+          [-0.003, 0.002]
+        ]
+      },
+      {
+        "target": {
+          "format": "flac",
+          "bitDepth": 24
+        },
+        "levelDeltaDbByFrequency": [
+          [0, 0],
+          [0, 0],
+          [0, 0],
+          [0, 0],
+          [0, 0],
+          [0, 0],
+          [0, 0],
+          [0, 0],
+          [0, 0],
+          [0, 0],
+          [0, 0],
+          [0, 0],
+          [0, 0],
+          [0, 0],
+          [0, 0],
+          [0, 0],
+          [0, 0],
+          [0, 0]
+        ]
+      },
+      {
+        "target": {
+          "format": "mp3"
+        },
+        "levelDeltaDbByFrequency": [
+          [-0.278, -0.246],
+          [-0.287, -0.251],
+          [-0.286, -0.248],
+          [-0.278, -0.252],
+          [-0.275, -0.254],
+          [-0.276, -0.255],
+          [-0.287, -0.252],
+          [-0.283, -0.258],
+          [-0.269, -0.248],
+          [-0.279, -0.258],
+          [-0.284, -0.25],
+          [-0.279, -0.254],
+          [-0.278, -0.263],
+          [-0.276, -0.248],
+          [-0.285, -0.263],
+          [-0.28, -0.245],
+          [-116.197, -67.256],
+          [-119.074, -98.072]
+        ]
+      },
+      {
+        "target": {
+          "format": "mp3",
+          "quality": 0
+        },
+        "levelDeltaDbByFrequency": [
+          [-0.019, 0.01],
+          [-0.007, 0.014],
+          [-0.009, 0.01],
+          [-0.008, 0.012],
+          [-0.012, 0.008],
+          [-0.026, 0.009],
+          [-0.037, 0.012],
+          [-0.007, 0.027],
+          [0.001, 0.032],
+          [-0.066, 0.004],
+          [-0.027, 0.008],
+          [0, 0.039],
+          [-0.034, 0.023],
+          [-0.008, 0.056],
+          [-0.008, 0.022],
+          [-0.03, 0.007],
+          [-0.062, 0.039],
+          [-0.004, 0.022]
+        ]
+      },
+      {
+        "target": {
+          "format": "mp3",
+          "bitrateKbps": 320
+        },
+        "levelDeltaDbByFrequency": [
+          [-0.007, 0.003],
+          [-0.002, 0.003],
+          [-0.004, 0.005],
+          [-0.007, 0.003],
+          [-0.004, 0.001],
+          [-0.003, 0.004],
+          [-0.004, 0.007],
+          [-0.006, 0.003],
+          [-0.007, 0.004],
+          [-0.009, 0.003],
+          [-0.005, 0.005],
+          [0, 0.004],
+          [-0.007, 0.004],
+          [-0.001, 0.007],
+          [-0.007, 0.001],
+          [-0.009, 0],
+          [-0.006, 0.003],
+          [-7.83, -0.004]
+        ]
+      },
+      {
+        "target": {
+          "format": "ogg"
+        },
+        "levelDeltaDbByFrequency": [
+          [-0.062, 0.081],
+          [-0.025, 0.101],
+          [-0.06, 0.058],
+          [-0.057, 0.034],
+          [-0.076, 0.041],
+          [-0.05, 0.063],
+          [-0.047, 0.071],
+          [0.005, 0.062],
+          [-0.012, 0.049],
+          [-0.034, 0.063],
+          [-0.013, 0.081],
+          [-0.017, 0.101],
+          [-0.012, 0.107],
+          [-0.169, 0.079],
+          [-0.205, 0.141],
+          [-0.269, 0.328],
+          [-0.36, 0.161],
+          [-0.294, 0.144]
+        ]
+      },
+      {
+        "target": {
+          "format": "ogg",
+          "quality": 1
+        },
+        "levelDeltaDbByFrequency": [
+          [0.002, 0.072],
+          [0.009, 0.08],
+          [0.019, 0.094],
+          [0.02, 0.069],
+          [0.022, 0.059],
+          [0.031, 0.087],
+          [0.069, 0.099],
+          [0.077, 0.102],
+          [0.086, 0.11],
+          [0.066, 0.115],
+          [0.082, 0.12],
+          [0.086, 0.121],
+          [0.08, 0.12],
+          [0.065, 0.099],
+          [0.035, 0.186],
+          [-0.04, 0.252],
+          [0.066, 0.266],
+          [-0.045, 0.275]
+        ]
+      },
+      {
+        "target": {
+          "format": "m4a"
+        },
+        "levelDeltaDbByFrequency": [
+          [-0.033, 0.021],
+          [-0.029, 0.038],
+          [-0.024, 0.057],
+          [-0.019, 0.013],
+          [-0.012, 0.022],
+          [-0.011, 0.029],
+          [-0.015, 0.041],
+          [-0.027, 0.025],
+          [-0.01, 0.012],
+          [-0.015, -0.002],
+          [-0.075, 0.034],
+          [-0.025, 0.035],
+          [-0.028, 0.005],
+          [-0.052, 0.021],
+          [-0.1, 0.005],
+          [-0.051, 0.047],
+          [-0.158, -0.014],
+          [-113.59, -75.706]
+        ]
+      },
+      {
+        "target": {
+          "format": "m4a",
+          "bitrateKbps": 320
+        },
+        "levelDeltaDbByFrequency": [
+          [-0.006, 0.006],
+          [-0.003, 0.006],
+          [-0.007, 0.006],
+          [-0.005, 0.003],
+          [-0.002, 0.002],
+          [-0.002, 0.002],
+          [-0.004, 0.003],
+          [-0.003, 0.002],
+          [-0.004, 0.006],
+          [-0.008, -0.001],
+          [-0.006, 0.002],
+          [-0.007, 0.005],
+          [-0.008, 0.003],
+          [-0.012, 0.003],
+          [-0.013, 0.007],
+          [-0.012, 0.023],
+          [-0.022, 0.004],
+          [-0.018, 0.001]
+        ]
+      },
+      {
+        "target": {
+          "format": "aac"
+        },
+        "levelDeltaDbByFrequency": [
+          [-0.031, 0.022],
+          [-0.021, 0.036],
+          [-0.029, 0.064],
+          [-0.022, 0.014],
+          [-0.01, 0.023],
+          [-0.011, 0.029],
+          [-0.015, 0.045],
+          [-0.028, 0.025],
+          [-0.008, 0.012],
+          [-0.016, -0.001],
+          [-0.076, 0.034],
+          [-0.027, 0.037],
+          [-0.032, 0.008],
+          [-0.049, 0.02],
+          [-0.103, 0],
+          [-0.057, 0.045],
+          [-0.166, -0.023],
+          [-105.6, -75.392]
+        ]
+      },
+      {
+        "target": {
+          "format": "aac",
+          "bitrateKbps": 320
+        },
+        "levelDeltaDbByFrequency": [
+          [-0.008, 0.007],
+          [-0.004, 0.005],
+          [-0.007, 0.005],
+          [-0.004, 0.003],
+          [-0.002, 0.002],
+          [-0.002, 0.002],
+          [-0.004, 0.002],
+          [-0.004, 0.002],
+          [-0.004, 0.006],
+          [-0.009, -0.001],
+          [-0.007, 0],
+          [-0.008, 0.006],
+          [-0.008, 0.004],
+          [-0.013, 0.005],
+          [-0.014, 0.005],
+          [-0.014, 0.021],
+          [-0.023, 0.006],
+          [-0.02, 0.003]
+        ]
+      }
+    ]
+  },
+  "wasmOffline": {
+    "title": "After the Horizon / 地平线之后",
+    "slug": "after-the-horizon",
+    "seconds": 195,
+    "sampleRate": 48000,
+    "blockSize": 128,
+    "samples": 217,
+    "renderSeconds": 394.049253291,
+    "realtimeMultiple": 0.4948619959850429,
+    "p95Ms": 47.934625000008964,
+    "p99Ms": 85.25699999999779,
+    "processBlocks": 4000,
+    "processStartBar": 24,
+    "profiles": [
+      {
+        "bar": 24,
+        "budgetMs": 2.6666666666666665,
+        "processBlocks": 4000,
+        "wall": {
+          "meanMs": 7.269448004000038,
+          "p95Ms": 47.934625000008964,
+          "p99Ms": 85.25699999999779,
+          "overBudget": 970
+        },
+        "threadCpu": {
+          "meanMs": 1.3982555000000039,
+          "p95Ms": 1.666,
+          "p99Ms": 1.834,
+          "overBudget": 0
+        },
+        "memoryBefore": {
+          "bytes": 857604096,
+          "allocations": 482292,
+          "deallocations": 392599
+        },
+        "memoryAfter": {
+          "bytes": 857604096,
+          "allocations": 482292,
+          "deallocations": 392599
+        }
+      },
+      {
+        "bar": 40,
+        "budgetMs": 2.6666666666666665,
+        "processBlocks": 4000,
+        "wall": {
+          "meanMs": 9.22037520975,
+          "p95Ms": 51.948583000004874,
+          "p99Ms": 88.1866250000021,
+          "overBudget": 1363
+        },
+        "threadCpu": {
+          "meanMs": 1.898601999999998,
+          "p95Ms": 2.436,
+          "p99Ms": 2.624,
+          "overBudget": 24
+        },
+        "memoryBefore": {
+          "bytes": 857604096,
+          "allocations": 482342,
+          "deallocations": 392649
+        },
+        "memoryAfter": {
+          "bytes": 857604096,
+          "allocations": 482342,
+          "deallocations": 392649
+        }
+      },
+      {
+        "bar": 48,
+        "budgetMs": 2.6666666666666665,
+        "processBlocks": 4000,
+        "wall": {
+          "meanMs": 11.533794899499648,
+          "p95Ms": 52.03066600000602,
+          "p99Ms": 87.77595899999142,
+          "overBudget": 2085
+        },
+        "threadCpu": {
+          "meanMs": 2.1198200000000047,
+          "p95Ms": 2.622,
+          "p99Ms": 2.839,
+          "overBudget": 147
+        },
+        "memoryBefore": {
+          "bytes": 857604096,
+          "allocations": 482392,
+          "deallocations": 392699
+        },
+        "memoryAfter": {
+          "bytes": 857604096,
+          "allocations": 482392,
+          "deallocations": 392699
+        }
+      },
+      {
+        "bar": 56,
+        "budgetMs": 2.6666666666666665,
+        "processBlocks": 4000,
+        "wall": {
+          "meanMs": 11.162366394499884,
+          "p95Ms": 56.69962500000838,
+          "p99Ms": 93.81925000000047,
+          "overBudget": 2056
+        },
+        "threadCpu": {
+          "meanMs": 2.1011817499999994,
+          "p95Ms": 2.715,
+          "p99Ms": 2.9,
+          "overBudget": 260
+        },
+        "memoryBefore": {
+          "bytes": 857604096,
+          "allocations": 482442,
+          "deallocations": 392749
+        },
+        "memoryAfter": {
+          "bytes": 857604096,
+          "allocations": 482442,
+          "deallocations": 392749
+        }
+      }
+    ],
+    "pcmComparison": [
+      {
+        "maxDifferenceLsb": 6,
+        "rmsError": 5.8184886949050474e-8,
+        "signalToErrorDb": 131.28123130555423
+      },
+      {
+        "maxDifferenceLsb": 7,
+        "rmsError": 5.9167764211534966e-8,
+        "signalToErrorDb": 131.21514343458097
+      }
+    ],
+    "memoryBefore": {
+      "bytes": 857604096,
+      "allocations": 482292,
+      "deallocations": 392599
+    },
+    "memoryAfter": {
+      "bytes": 857604096,
+      "allocations": 482292,
+      "deallocations": 392599
+    },
+    "processAllocations": 0,
+    "processDeallocations": 0,
+    "peakDbfs": -1.2282477749982257,
+    "rmsDbfs": -13.382677594471211,
+    "maxPcmDifference": 8.344650268554688e-7,
+    "sectionLevels": [
+      {
+        "name": "First light / Intro",
+        "rmsDbfs": -18.791851736973864
+      },
+      {
+        "name": "Lift / Build I",
+        "rmsDbfs": -15.270009428757694
+      },
+      {
+        "name": "Open sky / Drop I",
+        "rmsDbfs": -10.656477287089315
+      },
+      {
+        "name": "Weightless / Break",
+        "rmsDbfs": -17.80062245993349
+      },
+      {
+        "name": "Signal / Build II",
+        "rmsDbfs": -15.043088255231956
+      },
+      {
+        "name": "Undertow / Drop II",
+        "rmsDbfs": -10.57594595214441
+      },
+      {
+        "name": "Beyond / Final chorus",
+        "rmsDbfs": -10.716837900712017
+      },
+      {
+        "name": "Afterglow / Reprise",
+        "rmsDbfs": -19.930852389658714
+      },
+      {
+        "name": "Horizon / Outro",
+        "rmsDbfs": -24.148034700029292
+      }
+    ],
+    "wavSha256": "2e088f091a54489bbbf15f32d8680e1609e59ee5fccf22086e03c08d7bcee7fa"
+  },
+  "wasmPlayback": {
+    "benchmark": "After the Horizon / scalar and SIMD128 Wasm playback",
+    "runtime": "v26.13.1",
+    "platform": "darwin",
+    "arch": "arm64",
+    "kernel": "27.3.0",
+    "cpu": "Apple M5 Max",
+    "clock": "thread CPU",
+    "builds": {
+      "simd": "da11112402f8932a2a1c3df8b826fd7df4af46089e4d1d9e665036c557cddbd2",
+      "scalar": "265e321f06b850b1a1e37c05186a0e6b999a2df1f8d9c8280b72d6118d5689bd",
+      "previous": "a6d2f61c55a02d0fa464f05295c3513bfc570309042b5f29748c92e834620fe8"
+    },
+    "samples": 217,
+    "sampleRate": 48000,
+    "blockSize": 128,
+    "channels": 2,
+    "tracks": 44,
+    "bpm": 150,
+    "warmup": 200,
+    "blocks": 4000,
+    "budgetUs": 2666.6666666666665,
+    "profiles": [
+      {
+        "bar": 40,
+        "frame": 3072000,
+        "peak": 0.6950360536575317,
+        "equalValues": 1024000,
+        "timing": {
+          "simd": {
+            "meanUs": 1897.245,
+            "medianUs": 1862,
+            "p95Us": 2392,
+            "p99Us": 2542,
+            "overBudget": 7,
+            "memoryBytes": 857604096
+          },
+          "scalar": {
+            "meanUs": 2253.7235,
+            "medianUs": 2248,
+            "p95Us": 2754,
+            "p99Us": 2924,
+            "overBudget": 377,
+            "memoryBytes": 857604096
+          },
+          "previous": {
+            "meanUs": 2587.6415,
+            "medianUs": 2556,
+            "p95Us": 3352,
+            "p99Us": 3582,
+            "overBudget": 1423,
+            "memoryBytes": 857604096
+          }
+        }
+      },
+      {
+        "bar": 48,
+        "frame": 3686400,
+        "peak": 0.8403053879737854,
+        "equalValues": 1024000,
+        "timing": {
+          "simd": {
+            "meanUs": 2140.00775,
+            "medianUs": 2112,
+            "p95Us": 2637,
+            "p99Us": 2819,
+            "overBudget": 164,
+            "memoryBytes": 857604096
+          },
+          "scalar": {
+            "meanUs": 2471.92475,
+            "medianUs": 2466,
+            "p95Us": 2983,
+            "p99Us": 3137,
+            "overBudget": 1037,
+            "memoryBytes": 857604096
+          },
+          "previous": {
+            "meanUs": 2825.845,
+            "medianUs": 2794,
+            "p95Us": 3628,
+            "p99Us": 3847,
+            "overBudget": 2525,
+            "memoryBytes": 857604096
+          }
+        }
+      },
+      {
+        "bar": 56,
+        "frame": 4300800,
+        "peak": 0.8582188487052917,
+        "equalValues": 1024000,
+        "timing": {
+          "simd": {
+            "meanUs": 2142.02325,
+            "medianUs": 2081,
+            "p95Us": 2759,
+            "p99Us": 3006,
+            "overBudget": 297,
+            "memoryBytes": 857604096
+          },
+          "scalar": {
+            "meanUs": 2504.82625,
+            "medianUs": 2462,
+            "p95Us": 3122,
+            "p99Us": 3392,
+            "overBudget": 1128,
+            "memoryBytes": 857604096
+          },
+          "previous": {
+            "meanUs": 2788.20675,
+            "medianUs": 2716,
+            "p95Us": 3591,
+            "p99Us": 3814,
+            "overBudget": 2234,
+            "memoryBytes": 857604096
+          }
+        }
+      },
+      {
+        "bar": 24,
+        "frame": 1843200,
+        "peak": 0.8634722232818604,
+        "equalValues": 1024000,
+        "timing": {
+          "simd": {
+            "meanUs": 1407.58,
+            "medianUs": 1411,
+            "p95Us": 1650,
+            "p99Us": 1809,
+            "overBudget": 0,
+            "memoryBytes": 857604096
+          },
+          "scalar": {
+            "meanUs": 1803.5255,
+            "medianUs": 1833,
+            "p95Us": 2073,
+            "p99Us": 2215,
+            "overBudget": 0,
+            "memoryBytes": 857604096
+          },
+          "previous": {
+            "meanUs": 1818.95375,
+            "medianUs": 1832,
+            "p95Us": 2111,
+            "p99Us": 2245,
+            "overBudget": 0,
+            "memoryBytes": 857604096
+          }
+        }
+      }
+    ]
+  },
+  "browser": {
+    "sink": "none",
+    "probes": [
+      {
+        "precision": {
+          "sampleRate": 44100,
+          "frames": 8192,
+          "channels": [
+            {
+              "peak": 9.538850918033859e-7,
+              "maxDifference": 0,
+              "snrDb": null
+            },
+            {
+              "peak": 7.451751216080993e-9,
+              "maxDifference": 0,
+              "snrDb": null
+            }
+          ],
+          "underruns": 0
+        },
+        "watch": {
+          "validUpdate": true,
+          "syntaxFailureRetainsGraph": true,
+          "runtimeFailureRetainsGraph": true,
+          "recovery": true,
+          "diagnostics": {
+            "underruns": 0,
+            "bufferedFrames": 2048,
+            "sampleRate": 44100,
+            "running": true
+          }
+        }
+      },
+      {
+        "precision": {
+          "sampleRate": 48000,
+          "frames": 8192,
+          "channels": [
+            {
+              "peak": 9.538787253404735e-7,
+              "maxDifference": 0,
+              "snrDb": null
+            },
+            {
+              "peak": 7.451897765520243e-9,
+              "maxDifference": 0,
+              "snrDb": null
+            }
+          ],
+          "underruns": 0
+        },
+        "largeBlock": {
+          "underruns": 0,
+          "bufferedFrames": 3968,
+          "sampleRate": 48000,
+          "running": true,
+          "newUnderruns": 0
+        },
+        "watch": {
+          "validUpdate": true,
+          "syntaxFailureRetainsGraph": true,
+          "runtimeFailureRetainsGraph": true,
+          "recovery": true,
+          "diagnostics": {
+            "underruns": 0,
+            "bufferedFrames": 1536,
+            "sampleRate": 48000,
+            "running": true
+          }
+        }
+      },
+      {
+        "precision": {
+          "sampleRate": 88200,
+          "frames": 8192,
+          "channels": [
+            {
+              "peak": 9.537761798128486e-7,
+              "maxDifference": 0,
+              "snrDb": null
+            },
+            {
+              "peak": 7.452034544996877e-9,
+              "maxDifference": 0,
+              "snrDb": null
+            }
+          ],
+          "underruns": 0
+        },
+        "watch": {
+          "validUpdate": true,
+          "syntaxFailureRetainsGraph": true,
+          "runtimeFailureRetainsGraph": true,
+          "recovery": true,
+          "diagnostics": {
+            "underruns": 0,
+            "bufferedFrames": 3840,
+            "sampleRate": 88200,
+            "running": true
+          }
+        }
+      },
+      {
+        "precision": {
+          "sampleRate": 96000,
+          "frames": 8192,
+          "channels": [
+            {
+              "peak": 9.537632195133483e-7,
+              "maxDifference": 0,
+              "snrDb": null
+            },
+            {
+              "peak": 7.451918193623897e-9,
+              "maxDifference": 0,
+              "snrDb": null
+            }
+          ],
+          "underruns": 0
+        },
+        "watch": {
+          "validUpdate": true,
+          "syntaxFailureRetainsGraph": true,
+          "runtimeFailureRetainsGraph": true,
+          "recovery": true,
+          "diagnostics": {
+            "underruns": 0,
+            "bufferedFrames": 4096,
+            "sampleRate": 96000,
+            "running": true
+          }
+        }
+      },
+      {
+        "precision": {
+          "sampleRate": 176400,
+          "frames": 8192,
+          "channels": [
+            {
+              "peak": 9.537043297314085e-7,
+              "maxDifference": 0,
+              "snrDb": null
+            },
+            {
+              "peak": 7.451133043900882e-9,
+              "maxDifference": 0,
+              "snrDb": null
+            }
+          ],
+          "underruns": 0
+        },
+        "watch": {
+          "validUpdate": true,
+          "syntaxFailureRetainsGraph": true,
+          "runtimeFailureRetainsGraph": true,
+          "recovery": true,
+          "diagnostics": {
+            "underruns": 0,
+            "bufferedFrames": 7680,
+            "sampleRate": 176400,
+            "running": true
+          }
+        }
+      },
+      {
+        "precision": {
+          "sampleRate": 192000,
+          "frames": 8192,
+          "channels": [
+            {
+              "peak": 9.536997822578996e-7,
+              "maxDifference": 0,
+              "snrDb": null
+            },
+            {
+              "peak": 7.451059325092046e-9,
+              "maxDifference": 0,
+              "snrDb": null
+            }
+          ],
+          "underruns": 0
+        },
+        "watch": {
+          "validUpdate": true,
+          "syntaxFailureRetainsGraph": true,
+          "runtimeFailureRetainsGraph": true,
+          "recovery": true,
+          "diagnostics": {
+            "underruns": 0,
+            "bufferedFrames": 7040,
+            "sampleRate": 192000,
+            "running": true
+          }
+        }
+      }
+    ],
+    "loops": [
+      {
+        "buffering": "interactive",
+        "capacityCheck": false,
+        "peak": 0.8518980741500854,
+        "duration": 192,
+        "elapsed": 192.28161266600003,
+        "newUnderruns": 9
+      },
+      {
+        "buffering": "playback",
+        "capacityCheck": false,
+        "peak": 0.8502760529518127,
+        "duration": 192,
+        "elapsed": 192.321899458,
+        "maxBufferedFrames": 4096,
+        "newUnderruns": 0
+      },
+      {
+        "buffering": "playback",
+        "capacityCheck": false,
+        "peak": 0.8450995683670044,
+        "duration": 192,
+        "elapsed": 192.13083875,
+        "maxBufferedFrames": 4096,
+        "newUnderruns": 0
+      },
+      {
+        "buffering": "playback",
+        "capacityCheck": true,
+        "peak": 0.8592959046363831,
+        "duration": 192,
+        "elapsed": 192.219252208,
+        "maxBufferedFrames": 4096,
+        "newUnderruns": 0
+      }
+    ]
+  },
+  "simulated": {
+    "config": {
+      "sampleRate": 48000,
+      "blockSize": 128,
+      "renderAheadBlocks": 4,
+      "latencyMode": "buffered",
+      "tracks": 8,
+      "automationLanes": 8,
+      "seed": 7,
+      "seconds": 600,
+      "metronome": false,
+      "metronomeToggles": 0,
+      "loopEndFrame": 768000,
+      "workerJitter": null
+    },
+    "results": [
+      {
+        "blocks": 209763,
+        "xruns": 0,
+        "deadlineMisses": 4,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 0,
+        "engineLoadEma": 0.022831267382423207,
+        "engineLoadMax": 0.07217934636363398,
+        "ringOccupancyMaxFrames": 512,
+        "blockTimeNs": {
+          "p50": 65536,
+          "p95": 131072,
+          "p99": 131072,
+          "max": 8388608,
+          "deadline": 2666666
+        },
+        "events": []
+      },
+      {
+        "blocks": 223484,
+        "xruns": 0,
+        "deadlineMisses": 1,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 0,
+        "engineLoadEma": 0.02256486292239038,
+        "engineLoadMax": 0.03253369358602009,
+        "ringOccupancyMaxFrames": 512,
+        "blockTimeNs": {
+          "p50": 65536,
+          "p95": 131072,
+          "p99": 131072,
+          "max": 4194304,
+          "deadline": 2666666
+        },
+        "events": []
+      },
+      {
+        "blocks": 224418,
+        "xruns": 0,
+        "deadlineMisses": 0,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 0,
+        "engineLoadEma": 0.022149232185249102,
+        "engineLoadMax": 0.031684953843306336,
+        "ringOccupancyMaxFrames": 512,
+        "blockTimeNs": {
+          "p50": 65536,
+          "p95": 131072,
+          "p99": 131072,
+          "max": 524288,
+          "deadline": 2666666
+        },
+        "events": []
+      }
+    ]
+  }
+}

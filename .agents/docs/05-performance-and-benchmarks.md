@@ -25,8 +25,30 @@
 0.5 ± 0.04 LSB 内，峰值不超过 1.5 LSB，均值绝对值小于 0.02 LSB。
 数值只描述这些测试信号。
 
+另以每声道 18 个频点（20 Hz 到 20 kHz）、不同初相的立体声信号检查输出频响。
+六档时钟各渲染 1 秒，分析中间 0.5 秒。float32 Master 与理论幅度的偏差须小于
+0.01 dB，FLAC 24 与 Master 的偏差须小于 0.001 dB。有损编码在 14 kHz 及以下
+的测试点须小于 0.75 dB，以上频点记录实际衰减。输出为各频点左右声道相对偏差。
+实测数据见[音频精度归档](../../benchmarks/results/2026-12-28-audio-quality.json)。
+
+另测 8/11.025/12/16/22.05/24/32/44.1/48/192 kHz 的 Vorbis 整曲与采样输出。
+以同次 float32 WAV 为参考，检查双声道主频电平、串音、脉冲定位和两条解码路径的准确帧数。
+8 与 48 kHz 同时验证 1/127/128/129/255/256/257/1025 帧片段。运行
+`cargo bench -p oxitone-bench --bench sample_import -- samples/encode_ogg`
+测量一秒立体声浮点 WAV 的解码、VBR 编码、摘要与原子写盘用时。
+
+对本地已有录音运行 `node scripts/smoke/check-song-sources.mjs <snapshot.json>`。
+快照中的单声道或立体声 WAV / FLAC 必须指向可用的本地文件。按内容哈希去重后核对
+位深、通道、帧数和采样率，在原始时钟逐样本比较 FFmpeg 与原生缓存。统计偏离
+16 位网格的样本数、每声道均值及整数满幅连续帧数。后两项供复核，不据此更改素材。
+
 - `cargo bench -p oxitone-bench --bench dsp -- dsp/resampler` 同时测动态步进和
-  固定采样率，吞吐按实际输出采样数计算。每次确认完整消费输入。
+  固定采样率，吞吐按实际输出采样数计算。每次确认完整消费输入。双声道以输出帧为单位，
+  对照相同时钟下的两个独立声道与配对读头，覆盖升调、降调和高八度。
+- `cargo test -p oxitone-dsp -p oxitone-patina --lib oversample -- --nocapture` 检查
+  归一化后的半带系数。以 5 Hz 步长扫过 0–20 kHz 和对应镜像，往返通带绝对偏差小于
+  0.01 dB，单级阻带抑制至少 70 dB。另测 5/16 采样率的正弦三次非线性在 1/16 采样率处的
+  折叠分量，并对照 float64 直接卷积检查分块计算误差。
 - `cargo bench -p oxitone-bench --bench mixer_routing --bench sample_playback`
   记录总线数、insert 数以及播放倍率。变更累加或重采样路径时同时复核相消、延迟、
   旁链和分轨测试。
@@ -285,6 +307,22 @@ FM、曲线包络及两条矩阵路由。Effects 单独测 distortion/multiband/
 1 kHz 输入和反复衰减至 subnormal 的语料，保持相同 buffer/event storage。
 此为 DSP microbench，device、CPU utilization、callback p95/p99、xruns 未测记 null；
 不能冒充系统输出或 soak 验收。全曲另测 native/Wasm PCM parity、process timings 和内存。
+`OXITONE_WASM_PROFILE_BARS=40,48,56 pnpm example:horizon:wasm` 在第一个 Drop 外
+增加三个零基小节。每处预热 200 块、记录 4000 块的墙钟时间和可用时的线程 CPU 时间，
+检查处理期内存、分配和释放计数稳定。两端都必须是相同长度、相同采样率的双声道 PCM24。
+全曲按声道计算误差，最大绝对差值小于 0.0002，信号与差值能量比至少 100 dB。
+差值全零时报告比值为 null。
+
+完整工程可另做 SIMD128 与标量版逐样本测试。先以 `pnpm build:wasm` 生成默认产物，
+再独立构建标量版，避免覆盖默认文件。两个版本使用相同的输入和预热方法，测试四个
+起点的 4000 个块，每块轮换计算顺序。比较 4,096,000 个 float32 数值，要求全部有限且
+相等，记录每版 Wasm 线性内存大小、均值、p95、p99 和超预算块数。可追加第三个历史版本路径
+仅用于计时。计时优先使用线程 CPU，不支持时使用墙钟，结果包含计时源和各产物哈希。
+
+```sh
+OXITONE_WASM_SIMD=0 node scripts/build-wasm.mjs --full --out target/oxitone-scalar.wasm
+node benchmarks/wasm-playback.mjs target/oxitone-scalar.wasm
+```
 
 [After the Horizon 尾奏与混音效果器基准](../../benchmarks/results/2026-12-12-horizon-exit.json)
 记录重编前、仅重编、重编并更换 DSP 的三份渲染。对同一份新编曲快照运行
