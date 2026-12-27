@@ -1,6 +1,7 @@
 //! Import-free memory ABI v1. One single-threaded engine per Wasm instance.
 //! Raw callers own valid alloc/len pairs and must never reenter an instance.
 mod assets;
+mod capacity;
 mod commands;
 pub mod engine;
 #[cfg(target_family = "wasm")]
@@ -31,7 +32,12 @@ pub extern "C" fn oxi_alloc(len: usize) -> *mut u8 {
     if len == 0 || len > 64 * 1024 * 1024 {
         return std::ptr::null_mut();
     }
-    Box::into_raw(vec![0u8; len].into_boxed_slice()) as *mut u8
+    let mut input = Vec::new();
+    if input.try_reserve_exact(len).is_err() {
+        return std::ptr::null_mut();
+    }
+    input.resize(len, 0_u8);
+    Box::into_raw(input.into_boxed_slice()) as *mut u8
 }
 
 /// # Safety

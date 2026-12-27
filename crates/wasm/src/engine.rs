@@ -64,17 +64,9 @@ impl Engine {
     ) -> Result<RenderGraph, OxitoneError> {
         oxitone_core::version::check_protocol_version(&snapshot.protocol_version)?;
         oxitone_graph::validate::validate(snapshot, &self.registry)?;
+        let assets = self.plan_samples(snapshot)?;
         let mut prepared = Vec::with_capacity(snapshot.samples.len());
-        for sample in &snapshot.samples {
-            let asset = self
-                .assets
-                .get(&sample.sha256.to_ascii_lowercase())
-                .ok_or_else(|| {
-                    OxitoneError::new(
-                        codes::ASSET_UNAVAILABLE,
-                        format!("upload sample bytes before compile: {}", sample.id),
-                    )
-                })?;
+        for (sample, asset) in snapshot.samples.iter().zip(assets) {
             prepared.push((
                 sample.id.clone(),
                 asset.prepare(&self.cache, sample, snapshot.sample_rate)?,

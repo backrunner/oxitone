@@ -34,13 +34,7 @@ impl ImportedAsset {
         Ok((sha256, asset, info))
     }
 
-    /// Prepared segment for `sample` at `sample_rate`, decoding only on a cache miss.
-    pub fn prepare(
-        &self,
-        cache: &SampleCache,
-        sample: &SampleRef,
-        sample_rate: u32,
-    ) -> Result<Arc<PreparedSample>, OxitoneError> {
+    pub(crate) fn validate(&self, sample: &SampleRef) -> Result<(), OxitoneError> {
         if self.sample_rate != sample.sample_rate
             || self.frames != sample.frames
             || self.channels != sample.channels as usize
@@ -51,6 +45,16 @@ impl ImportedAsset {
                 format!("sample metadata mismatch: {}", sample.id),
             ));
         }
+        Ok(())
+    }
+
+    /// Called after the whole project's metadata and memory requirements are checked.
+    pub(crate) fn prepare(
+        &self,
+        cache: &SampleCache,
+        sample: &SampleRef,
+        sample_rate: u32,
+    ) -> Result<Arc<PreparedSample>, OxitoneError> {
         if let Some(hit) = cache.get(&CacheKey::new(sample, sample_rate)?) {
             return Ok(hit);
         }

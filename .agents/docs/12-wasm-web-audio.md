@@ -72,7 +72,11 @@ ABI 导出（Wasm32 指针/长度均为 u32，所有调用均同步）：
 WAV convenience 导出输出 PCM ≤256 MiB，写入前一次性预留整个文件并释放上一次导出（不足时返回错误而非 trap），不改变 active graph/transport；构建产物设定
 1 GiB memory 上限。`importSample` 解码一次以校验并返回元数据，随后只保留编码字节；compile
 仅在 prepared cache（内容 hash、edit、引擎采样率）未命中时重新解码并立即释放该 PCM，因此
-已编译工程每个样本只常驻一份 prepared float 副本。普通 JSON/资源/graph 验证失败可恢复；Wasm trap/OOM 需要新实例，
+已编译工程每个缓存键只常驻一份 prepared float 副本。编译及 WAV 重建图前，Rust 以
+当前分配量为起点，按顺序计算未命中缓存的目标 PCM、当前解码和裁剪缓冲的同时占用。
+相同键只计一次。仅这些分配就超过 1 GiB 时，写入缓存前返回 `InvalidProject` 并保留原图，
+不自动降采样或降位深。该下界不包含堆碎片、解码器额外开销、静态数据和新建图的状态。
+普通 JSON/资源/graph 验证失败可恢复。Wasm trap/OOM 需要新实例，
 不能保证保留该实例的旧图。dispose 释放图和资产，原始 ABI 允许后续重新编译；TS dispose
 终止 wrapper 生命周期，后续调用报 InvalidProject。
 

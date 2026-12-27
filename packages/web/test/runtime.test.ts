@@ -42,6 +42,43 @@ afterEach(() => {
 });
 
 describe("schema-free WasmRuntime and packaging invariants", () => {
+  it.each(["oxitone", "oxitone-lite"])(
+    "%s rejects an oversized rate conversion before it can invalidate the current graph",
+    async (name) => {
+      const source = await createRuntime();
+      source.compileSnapshot(new Project({ sampleRate: 44100 }).snapshot());
+      const bytes = source.renderWav({ frames: 65536, bitDepth: 32 });
+      const runtime = await createRuntime(`../dist/${name}.wasm`);
+      const info = runtime.importSample(bytes, "wav");
+      const project = new Project({ sampleRate: 192000, blockSize: 128 });
+      runtime.compileSnapshot(project.snapshot());
+      runtime.transport({ command: "play", frame: 0 });
+      runtime.process();
+      const before = runtime.state();
+      const memory = runtime.memoryDiagnostics().bytes;
+      project.addSample({ ...info, frames: BigInt(info.frames), assetUri: "memory:probe" });
+      const snapshot = project.snapshot();
+      const sample = snapshot.samples[0]!;
+      // 512 distinct edits would retain more than 1 GiB at the target rate.
+      // Only a half-MiB file needs to be uploaded to exercise this boundary.
+      const samples = Array.from({ length: 512 }, (_, i) => ({
+        ...sample,
+        id: `smp_budget_${i}`,
+        edits: { endFrame: String(65536 - i) },
+      }));
+      expect(() => runtime.compileSnapshot({ ...snapshot, samples })).toThrowError(
+        expect.objectContaining({ code: "InvalidProject", message: expect.stringMatching(/192000 Hz.*memory/) }),
+      );
+      expect(runtime.memoryDiagnostics().bytes - memory).toBeLessThan(16 * 1024 * 1024);
+      expect(runtime.state()).toEqual(before);
+      runtime.process();
+      expect(runtime.state().cursor).toBe("256");
+      // Identical edits must reuse a single prepared segment.
+      const shared = samples.map(({ id }) => ({ ...sample, id }));
+      expect(runtime.compileSnapshot({ ...snapshot, samples: shared }).sampleRate).toBe(192000);
+    },
+  );
+
   it("compiles snapshots and relies on Rust validation without pulling Zod into worker code", async () => {
     const runtime = await createRuntime();
     const project = new Project({ seed: 11 });
