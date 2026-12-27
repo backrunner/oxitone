@@ -8,6 +8,8 @@ conventional commits (`type(scope): description`).
 
 ### Added
 
+- Select `{ buffering: "playback" }` on a Web Audio session update for a longer
+  render queue during continuous playback. Interactive updates keep the usual latency.
 - Press ⌘K in the DAW to search commands, views, tracks, inserts and markers, or to add an
   effect to the selected mixer strip.
 - Bundled devices have their own faceplates, knobs and colors, with live output meters.
@@ -16,6 +18,9 @@ conventional commits (`type(scope): description`).
 
 ### Changed
 
+- Share variable-rate filter weights between synchronized stereo channels and pack
+  the half-band filter history by phase. The default Wasm builds use SIMD128.
+  Set `OXITONE_WASM_SIMD=0` for a scalar build.
 - Bus, send, sidechain and master sums use double precision. Plugin and audio buffers remain
   float32. Fixed-rate converters share precomputed filter weights between channels.
 - The VST3 workbench follows the project sample rate and block size. The export dialog
@@ -32,6 +37,10 @@ conventional commits (`type(scope): description`).
 
 ### Fixed
 
+- Reject projects whose prepared samples alone would exceed Wasm memory before
+  changing the active graph. The Web demo restores the previous selection on failure.
+- Balance the 97-tap oversampling filter phases for true-peak metering and restore
+  at least 70 dB of image rejection at 44.1 kHz in the engine and Patina.
 - Preserve the first frame during device rate conversion and route stereo to the preferred
   output channels. Reserve space for future parameter events before they reach the audio thread.
 - Read valid PCM bits, speaker masks and float WAV/AIFF input consistently. Rebuild prepared

@@ -14,6 +14,7 @@ select.replaceChildren(
 const canvas = document.querySelector<HTMLCanvasElement>("#scope")!,
   ctx = canvas.getContext("2d")!;
 let session: WebAudioSession | undefined, project: ProjectInput | undefined, analyser: AnalyserNode | undefined;
+let activeSong: string | undefined;
 let end = 0,
   running = false;
 const waveform = new Float32Array(1024);
@@ -23,9 +24,10 @@ function report(error: unknown) {
 async function load() {
   if (!session) return;
   let candidate: ProjectInput;
-  if (select.value === "glass") candidate = createSong(session.context.sampleRate);
+  const song = select.value;
+  if (song === "glass") candidate = createSong(session.context.sampleRate);
   else {
-    const response = await fetch(`/songs/${select.value}.snapshot.json`);
+    const response = await fetch(`/songs/${song}.snapshot.json`);
     if (!response.ok) throw new Error("Run pnpm example:horizon first to render the full song.");
     const snapshot = (await response.json()) as ProjectSnapshot;
     snapshot.sampleRate = session.context.sampleRate;
@@ -36,8 +38,11 @@ async function load() {
     }
     candidate = snapshot;
   }
-  const state = await session.update(candidate);
+  const state = await session.update(candidate, {
+    buffering: song === "glass" ? "interactive" : "playback",
+  });
   project = candidate;
+  activeSong = song;
   end = Number(state.contentEndFrame);
   seek.max = String(end);
   status.textContent = "Ready · Rust engine";
@@ -45,6 +50,7 @@ async function load() {
 play.onclick = async () => {
   try {
     play.disabled = true;
+    select.disabled = true;
     if (!session) {
       const context = new AudioContext({ latencyHint: "interactive" });
       await context.resume();
@@ -58,7 +64,6 @@ play.onclick = async () => {
       analyser = context.createAnalyser();
       analyser.fftSize = 2048;
       session.output.connect(analyser);
-      await load();
       Object.assign(window, {
         oxitone: {
           session,
@@ -69,6 +74,7 @@ play.onclick = async () => {
         },
       });
     }
+    if (!project) await load();
     if (running) await session.pause();
     else await session.play(undefined, { startFrame: 0, endFrame: end });
     running = !running;
@@ -77,26 +83,41 @@ play.onclick = async () => {
     report(error);
   } finally {
     play.disabled = false;
+    select.disabled = false;
   }
 };
 document.querySelector<HTMLButtonElement>("#stop")!.onclick = () => {
-  void session?.stop().then(() => {
-    running = false;
-    play.textContent = "Play";
-  });
+  if (!project) return;
+  void session
+    ?.stop()
+    .then(() => {
+      running = false;
+      play.textContent = "Play";
+    })
+    .catch(report);
 };
 seek.onchange = () => {
+  if (!project) return;
   void session?.seek(Number(seek.value)).catch(report);
 };
-select.onchange = () => {
-  void (async () => {
-    if (session) {
+select.onchange = async () => {
+  if (!session) return;
+  play.disabled = true;
+  select.disabled = true;
+  try {
+    if (project) {
       await session.stop();
       running = false;
       play.textContent = "Play";
-      await load();
     }
-  })().catch(report);
+    await load();
+  } catch (error) {
+    if (activeSong) select.value = activeSong;
+    report(error);
+  } finally {
+    play.disabled = false;
+    select.disabled = false;
+  }
 };
 document.querySelector<HTMLButtonElement>("#update")!.onclick = () => {
   if (!session || select.value !== "glass") return;
@@ -150,7 +171,7 @@ document.addEventListener("keydown", (event) => {
   }
 });
 setInterval(() => {
-  if (!session) return;
+  if (!session || !project) return;
   void session
     .state()
     .then((state) => {

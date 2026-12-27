@@ -1,5 +1,5 @@
 import { WasmRuntime } from "./runtime.js";
-import { ACK, EPOCH, RUNNING, PcmRing, renderHorizon } from "./ring.js";
+import { ACK, EPOCH, RUNNING, PcmRing, renderTarget } from "./ring.js";
 import { PcmProducer } from "./producer.js";
 import { PresentationCursor } from "./presentation.js";
 import type { ProjectSnapshot } from "@oxitone/protocol";
@@ -17,6 +17,7 @@ let engine: WasmRuntime | undefined, ring: PcmRing | undefined;
 let producer: PcmProducer | undefined;
 let sampleRate = 0,
   horizon = 0,
+  targetFrames = 0,
   playing = false,
   primed = false;
 const cursor = new PresentationCursor();
@@ -34,7 +35,7 @@ function flush(at: bigint): void {
 }
 function pump(): void {
   timer = setTimeout(pump, 4);
-  fill(horizon);
+  fill(targetFrames);
 }
 function fill(target: number): void {
   if (!engine || !ring || !producer || !playing || Atomics.load(ring.header, ACK) !== Atomics.load(ring.header, EPOCH))
@@ -56,7 +57,8 @@ async function handle(request: Request): Promise<unknown> {
     engine = await WasmRuntime.create(request.wasmUrl as string);
     ring = new PcmRing(request.buffer as SharedArrayBuffer, request.frames as number);
     sampleRate = request.sampleRate as number;
-    horizon = Math.min(renderHorizon(sampleRate), ring.frames);
+    horizon = renderTarget(sampleRate, ring.frames);
+    targetFrames = horizon;
     pump();
     return null;
   }
@@ -67,11 +69,13 @@ async function handle(request: Request): Promise<unknown> {
       return engine.importSample(request.bytes as Uint8Array, request.format as SampleFormat);
     case "compile": {
       const snapshot = request.snapshot as ProjectSnapshot;
+      const nextTarget = renderTarget(sampleRate, ring.frames, request.buffering);
       if (snapshot.sampleRate !== sampleRate) throw new Error("Project sampleRate must match AudioContext.sampleRate");
       if (snapshot.blockSize > horizon) throw new Error("Project blockSize exceeds the Web Audio render horizon");
       fill(Math.min(ring.frames, horizon * 2));
       const state = engine.compileSnapshot(snapshot); // failure keeps previous graph and ring
       producer = new PcmProducer(state.blockSize);
+      targetFrames = nextTarget;
       const at = audibleFrame();
       flush(at);
       engine.transport({ command: "seek", frame: at });

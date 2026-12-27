@@ -5,6 +5,7 @@ import { snapshotOf } from "./wasm.js";
 import type {
   ProjectInput,
   WebAudioOptions,
+  WebAudioUpdateOptions,
   WasmState,
   WasmTransport,
   WasmSampleInfo,
@@ -126,9 +127,10 @@ export class WebAudioSession {
   importSample(bytes: Uint8Array, format: SampleFormat): Promise<WasmSampleInfo> {
     return this.request({ type: "importSample", bytes, format });
   }
-  update(input: ProjectInput): Promise<WasmState> {
+  /** Compile and replace a project. Each update selects its own prefill policy. */
+  update(input: ProjectInput, options: WebAudioUpdateOptions = {}): Promise<WasmState> {
     try {
-      return this.request({ type: "compile", snapshot: snapshotOf(input) });
+      return this.request({ type: "compile", snapshot: snapshotOf(input), buffering: options.buffering });
     } catch (error) {
       return Promise.reject(error);
     }

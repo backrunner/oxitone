@@ -24,7 +24,10 @@ for (let i = 0; i < args.length; i++) {
 
 const rustc = execFileSync("rustup", ["which", "--toolchain", "stable", "rustc"], { encoding: "utf8" }).trim();
 const cargoHome = (process.env.CARGO_HOME || join(homedir(), ".cargo")).replace(/\/$/, "");
+const useSimd = process.env.OXITONE_WASM_SIMD !== "0";
 const rustflags = [
+  "-C",
+  `target-feature=${useSimd ? "+" : "-"}simd128`,
   "-C",
   "link-arg=--max-memory=1073741824",
   "--remap-path-prefix",
@@ -80,6 +83,7 @@ function buildVariant({ label, cargoArgs, output }) {
         "--enable-nontrapping-float-to-int",
         "--enable-reference-types",
         "--enable-sign-ext",
+        ...(useSimd ? ["--enable-simd"] : []),
         built,
         "-o",
         output,
@@ -93,7 +97,7 @@ function buildVariant({ label, cargoArgs, output }) {
   const gzipBytes = gzipSync(bytes, { level: 9 }).length;
   const suffix = useWasmOpt ? " (wasm-opt -Os)" : " (wasm-opt not found; install binaryen for further savings)";
   console.log(
-    `${label}: ${(bytes.length / 1024).toFixed(1)} KiB raw, ${(gzipBytes / 1024).toFixed(1)} KiB gzip${suffix}`,
+    `${label} (${useSimd ? "SIMD128" : "scalar"}): ${(bytes.length / 1024).toFixed(1)} KiB raw, ${(gzipBytes / 1024).toFixed(1)} KiB gzip${suffix}`,
   );
 }
 

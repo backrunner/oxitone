@@ -46,6 +46,11 @@ export interface WebAudioOptions {
    * 8192 at 96 kHz and 16384 at 192 kHz. */
   ringFrames?: number;
 }
+export interface WebAudioUpdateOptions {
+  /** Interactive is the default. Playback queues up to twice as much PCM,
+   * trading a longer response to unscheduled parameter changes for jitter tolerance. */
+  buffering?: "interactive" | "playback";
+}
 export interface WebAudioDiagnostics {
   underruns: number;
   bufferedFrames: number;

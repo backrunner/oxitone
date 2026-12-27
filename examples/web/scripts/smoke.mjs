@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { measurePrecision } from "./measure-precision.mjs";
+import { measureLoop } from "./measure-loop.mjs";
 import { launchSilentBrowser, silentPage } from "./silent-browser.mjs";
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const output = new URL("../../../target/examples/wasm/", import.meta.url);
@@ -74,6 +76,17 @@ try {
   const initial = await measure();
   assert(initial.peak > 0.01);
   report.songs.push({ song: "glass", ...initial });
+  const policyError = await page.evaluate(async () => {
+    const { session, project } = window.oxitone;
+    try {
+      await session.update(project, { buffering: "unsupported" });
+      return null;
+    } catch (error) {
+      return { code: error.code, message: error.message };
+    }
+  });
+  assert.equal(policyError?.code, "InvalidProject");
+  assert.match(policyError.message, /buffering/);
   await page.click("#invalid");
   await page.waitForFunction(() => document.querySelector("#status").textContent.includes("rejected"));
   assert((await measure()).peak > 0.01);
@@ -115,7 +128,17 @@ try {
       newUnderruns: large.diagnostics.underruns - resumed.diagnostics.underruns,
     };
   }
-  if (process.env.OXITONE_WEB_FULL_SONGS === "1") {
+  const songUrl = "**/songs/after-the-horizon.snapshot.json";
+  await page.route(songUrl, (route) => route.fulfill({ status: 404 }));
+  await page.selectOption("#song", { value: "after-the-horizon" });
+  await page.waitForFunction(() => document.querySelector("#status").textContent.includes("example:horizon"));
+  await page.unroute(songUrl);
+  assert.equal(await page.inputValue("#song"), "glass");
+  await page.click("#play");
+  await page.waitForFunction(() => window.oxitone.session.diagnostics().running);
+  assert((await measure()).peak > 0.01);
+  const fullSong = process.env.OXITONE_WEB_FULL_SONGS;
+  if (fullSong === "1" || fullSong === "continuous") {
     for (const slug of ["after-the-horizon"]) {
       console.log(
         "Loading",
@@ -128,16 +151,24 @@ try {
           window.oxitone?.project?.name?.startsWith("After the Horizon") &&
           document.querySelector("#status").textContent === "Ready · Rust engine",
         slug,
-        { timeout: 60000 },
+        { timeout: 120000 },
       );
+      const baseline = await page.evaluate(() => window.oxitone.session.diagnostics().underruns);
       await page.click("#play");
-      await page.evaluate(() => window.oxitone.session.seek(window.oxitone.session.context.sampleRate * 60));
+      if (fullSong === "continuous") {
+        await page.waitForFunction(() => window.oxitone.session.diagnostics().running);
+        report.loop = await measureLoop(page, output, baseline);
+        if (initial.diagnostics.sampleRate === 48000) assert(report.loop.maxBufferedFrames > 2048);
+      } else {
+        await page.evaluate(() => window.oxitone.session.seek(window.oxitone.session.context.sampleRate * 60));
+      }
       await page.waitForTimeout(500);
       const result = await measure();
       assert(result.peak > 0.01);
       report.songs.push({ song: slug, ...result });
     }
   }
+  report.precision = await measurePrecision(page, initial.diagnostics.sampleRate);
   report.errors = errors;
   assert.deepEqual(errors, []);
   report.audioSinks = await page.evaluate(() => window.oxitoneTestAudioSinks);
@@ -156,6 +187,7 @@ try {
   assert(report.disposed);
   await writeFile(new URL("browser-report.json", output), JSON.stringify(report, null, 2) + "\n");
   console.log(JSON.stringify(report, null, 2));
+  if (report.loop) assert.equal(report.loop.newUnderruns, 0, "full-song playback underruns");
 } finally {
   await browser.close();
   server?.kill("SIGTERM");

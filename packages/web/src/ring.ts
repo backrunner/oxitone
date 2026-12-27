@@ -17,6 +17,14 @@ export function defaultRingFrames(rate: number): number {
   return 2 ** Math.ceil(Math.log2(2 * renderHorizon(rate)));
 }
 
+/** The policy only changes queued PCM. Keep the same maximum processing
+ * block and the same device clock at either setting. */
+export function renderTarget(rate: number, capacity: number, buffering: unknown = "interactive"): number {
+  if (buffering !== "interactive" && buffering !== "playback")
+    throw new RangeError("buffering must be interactive or playback");
+  return Math.min(capacity, renderHorizon(rate) * (buffering === "playback" ? 2 : 1));
+}
+
 export class PcmRing {
   readonly header: Int32Array;
   readonly left: Float32Array;

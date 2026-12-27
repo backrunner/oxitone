@@ -9,7 +9,9 @@ transport、DSP、samples、instruments、mixer、render；不创建第二套 Ja
   实时音频链路（`oxitone-dsp`/`instruments`/`mixer`/`render`/`transport`）保留 `opt-level=3`，
   外部依赖与冷路径控制/解码 crate（`oxitone-core`/`graph`/`samples`）使用 `opt-level="z"`，
   配合 `lto="fat"`、`panic="abort"`、`strip=true` 与 `--remap-path-prefix`；若环境安装了
-  Binaryen `wasm-opt`，`scripts/build-wasm.mjs` 自动执行 `-Os` 二次优化。支持两档预置与按需
+  Binaryen `wasm-opt`，`scripts/build-wasm.mjs` 自动执行 `-Os` 二次优化。默认启用标准
+  SIMD128，不使用 relaxed SIMD。无 SIMD 宿主通过 `OXITONE_WASM_SIMD=0 pnpm build:wasm`
+  构建标量版本。两者复用相同的滤波器与 PCM 精度。支持两档预置与按需
   Cargo feature 裁剪：默认 `full` 产出 `packages/web/dist/oxitone.wasm`（全量 40 效果器、
   7 乐器、5 visualizer、压缩解码、WAV/MIDI 导出与静态鼓机）；`lite` 产出
   `packages/web/dist/oxitone-lite.wasm`（纯实时播放：WAV/AIFF PCM 导入、11 个核心混音效果器、
@@ -90,7 +92,12 @@ underrun。pause/seek/换图必须 flush 旧 PCM，不能在新位置混入缓�
 ringFrames 为 512..65536 的 2 次幂。常规预渲染量在 48 kHz 及以下为 2048 帧，
 更高采样率按 2048/48000 秒向上对齐到 256 帧，最多 32768 帧。默认 ring 为
 预渲染量两倍向上取整的 2 次幂（48/96/192 kHz 分别 4096/8192/16384 帧）。
-指定 ring 时用其容量限制预渲染量，blockSize 必须放得下。Worker 在同步编译或
+指定 ring 时用其容量限制预渲染量。每次 `session.update(project, { buffering })`
+默认 `interactive`。可选的 `playback` 将稳定播放的目标水位翻倍，上限为 ring 容量，
+不改变图、采样率和处理精度；48 kHz 默认 ring 下可增加约 43 ms 调度余量和即时调参等待。
+blockSize 仍须放得下交互模式的预渲染窗口。非法模式返回 `InvalidProject`；只有成功
+编译后才替换先前的策略。完整歌曲示例采用 playback，Glass 保持 interactive。
+Worker 在同步编译或
 导入前尽量补足两倍预渲染量，按每轮开始时的剩余空间和目标水位限制工作量。
 不足目标时提前生成下一整块，可多排队至多一块减一帧。若 ring 放不下整块，Worker
 复制并保留未写入的部分，下次优先发布；flush 一并丢弃余帧。左右平面长度必须相等。
@@ -104,7 +111,14 @@ Rust 接受后更新展示；无限循环 authoring 需调用方的有界 Worker
 验收包括真实 Wasm 实例有声处理、native/wasm PCM 容差对拍、内存样本/效果链/MIDI/WAV、
 参数事件/seek/失败恢复、process 内存稳定、实际浏览器 AudioWorklet 输出与有声 demo。
 用 `OXITONE_WEB_TEST_SAMPLE_RATE` 分别运行 44100/48000/88200/96000/176400/192000 Hz 无设备浏览器测试。
-记录 Wasm/Worker microbench、浏览器 underrun 和运行环境；不把这些记录当成设备长测。
+每档另将 44.1 kHz float32 弱信号送过 Worker 与正式 AudioWorklet，在无设备输出之前用
+仅复制 PCM 的测试节点抓取 8192 帧。扣除启动前的整块零填充，两声道共用同一偏移，
+相对于相同构建的 Wasm 逐块参考，信号与差值能量比超过 100 dB，期间新增欠载为 0。
+示例切换失败时恢复先前选项，仍可播放原图。首次加载失败可重新选歌。
+记录 Wasm/Worker microbench、浏览器 underrun 和运行环境，不把这些记录当成设备长测。
+准备完整示例后，用 `OXITONE_WEB_FULL_SONGS=continuous node examples/web/scripts/smoke.mjs`
+连续播放一圈。检查游标从头前进到末尾并回绕，记录峰值、缓冲帧数和欠载时间线到
+`target/examples/wasm/full-browser-trace.json`，整圈新增欠载应为 0。
 
 测试约束：用户要求测试不走系统音频设备。浏览器自动化必须在任何图连接前使用
 AudioContext sinkId:{type:'none'}，不可用即失败；启动 Chromium 另加 --mute-audio。

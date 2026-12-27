@@ -43,7 +43,10 @@ The Wasm artifacts are generated at `packages/web/dist/oxitone.wasm` (full, expo
 player, exported as `@oxitone/web/oxitone-lite.wasm`). Package prepack builds both with the
 dedicated `wasm-release` profile (`opt-level = 3` for realtime DSP/render crates,
 `opt-level = "z"` for external dependencies and cold control/decode crates, fat LTO,
-`panic = "abort"`, symbol stripping, and path remapping). If Binaryen's `wasm-opt` is on
+`panic = "abort"`, symbol stripping, and path remapping). The default binaries use
+standard WebAssembly SIMD128. For hosts without SIMD128, build the scalar variants
+with `OXITONE_WASM_SIMD=0 pnpm build:wasm`. Both builds use the same filter lengths
+and sample precision. If Binaryen's `wasm-opt` is on
 `PATH`, `scripts/build-wasm.mjs` runs `wasm-opt -Os` automatically (set `OXITONE_WASM_OPT=0`
 to skip or `OXITONE_WASM_OPT=1` to require it). Use `pnpm build:wasm:lite` for the lite
 artifact only, or `node scripts/build-wasm.mjs --features <list> --out <path>` for custom
@@ -153,9 +156,21 @@ old PCM from surviving pause, seek or a graph replacement. The presentation curs
 advances only as the worklet consumes PCM, including pre-loop spans and cursor wrap.
 It excludes the final device/OS latency.
 
-`ringFrames` accepts powers of two from 512 through 65536 (default 4096); the render
-horizon is at most 2048 frames. Project block size must fit that horizon/ring. Use
-`diagnostics()` for buffered frames and underrun count. `onFault` reports fatal Worker
+`ringFrames` accepts powers of two from 512 through 65536. At 48, 96 and 192 kHz
+the default capacity is 4096, 8192 and 16384 frames respectively. The interactive
+prefill target is 2048 frames through 48 kHz. Above 48 kHz the target scales with
+the device rate and rounds up to a multiple of 256. The project block size must fit
+both the interactive target and the ring.
+
+For long arrangements, call `await session.update(project, { buffering: "playback" })`.
+This queues up to two interactive windows within the existing ring. At 48 kHz the
+target rises from 2048 to 4096 frames, giving the worker about 43 ms more tolerance
+for scheduling stalls. Unscheduled parameter changes can take that much longer to
+be heard. Seeking or pausing still flushes queued audio. Each update defaults to
+`"interactive"`. An invalid policy rejects with `InvalidProject` and leaves the
+previous graph and policy in place. Both modes use the same sample rate and DSP.
+
+Use `diagnostics()` for buffered frames and underrun count. `onFault` reports fatal Worker
 or worklet errors. Disposing terminates the Worker and disconnects output; an externally
 provided AudioContext stays caller-owned.
 
@@ -171,27 +186,47 @@ loop in user code; run untrusted authoring in your own bounded Worker.
 pnpm build:wasm
 pnpm --filter @oxitone/web test
 pnpm --filter @oxitone/example-web exec playwright install chromium
-# In a second terminal, while pnpm example:web is running:
 pnpm test:web
 ```
 
-The smoke defaults to the dev server's port 4173. Set `OXITONE_WEB_PORT` or
-`OXITONE_WEB_URL` when using another port; CI passes its isolated port explicitly.
+The smoke starts an isolated local server by default. Set `OXITONE_WEB_PORT` or
+`OXITONE_WEB_URL` to point it at an existing server. CI passes its isolated URL.
 
 Set `OXITONE_CHROME_PATH` to use an installed Chrome executable.
 Tests force a no-device AudioContext sink (`sinkId: {type: 'none'}`), verify it and
-also launch Chromium with `--mute-audio`. They fail if a no-device sink is unavailable;
-they never fall back to system output. DSP/worklet assertions inspect the real PCM
-before the silent sink. The interactive demo still plays only when you press Play.
+also launch Chromium with `--mute-audio`. They fail if a no-device sink is unavailable.
+A test tap copies 8192 frames from the production AudioWorklet before the silent sink.
+It compares two independent quiet signals against the direct Wasm output and checks
+for underruns. Set `OXITONE_WEB_TEST_SAMPLE_RATE` to test each supported clock.
+The interactive demo plays only when you press Play.
 `OXITONE_WEB_FULL_SONGS=1` also exercises the prepared melodic dubstep song in the browser.
+With the prepared native song and assets, run
+`OXITONE_WEB_FULL_SONGS=continuous node examples/web/scripts/smoke.mjs` to play a
+complete loop at the test context rate. It verifies that playback reaches the end,
+writes cursor, peak and buffering observations to `target/examples/wasm/full-browser-trace.json`
+and fails if the loop added any underruns. Run on an otherwise idle machine for timing comparisons.
+
 After preparing and rendering the native song, `pnpm example:horizon:wasm`
 renders the full piano/electronic arrangement, checks every section for sound,
 compares every PCM sample against native output, and records process p95/p99 and memory
-counters. Output/report files go into `target/examples/wasm`.
+counters. The report checks both PCM24 headers and records each channel's maximum
+error in LSB, RMS error and signal-to-error ratio. Equal channels have zero error
+and a null ratio. For extra zero-based starting bars, run
+`OXITONE_WASM_PROFILE_BARS=40,48,56 pnpm example:horizon:wasm`. Each region uses
+200 warmup blocks and 4000 measured blocks. The report separates wall time and
+thread CPU time where the runtime exposes `process.threadCpuUsage`. Timing includes
+the Wasm bridge. Output/report files go into `target/examples/wasm`.
 
-ABI limits: 16 MiB JSON, 64 MiB per asset upload, 256 MiB PCM per in-memory WAV export,
-1 GiB maximum Wasm linear memory. Long exports can be streamed by a raw host using
-`process`; the convenience WAV API is bounded. The current melodic dubstep song registers 127 samples across the two piano parts, guitar, strings and two drum kits (about 416 MiB of decoded PCM at 48 kHz), and uses 920 MB of the 1 GiB Wasm memory after compilation, so its sampled key ranges cannot grow much further. Browser verification uses desktop Chromium.
+The ABI limits JSON to 16 MiB, asset uploads to 64 MiB each, PCM per in-memory WAV
+export to 256 MiB and Wasm linear memory to 1 GiB. A raw host can stream long exports
+using `process`. Rust checks the minimum memory needed for sample preparation before
+compiling. If that exceeds the limit, the call returns `InvalidProject` and preserves
+the active graph. The estimate excludes fragmentation and new graph state.
+
+The full demo uses 217 recordings. It fits at 48 kHz, but preparing those same
+samples at 88.2 kHz or above exceeds the memory limit. Use the native renderer for
+that arrangement at high rates. The player never lowers precision or changes the
+context clock to make a project fit. Browser verification uses desktop Chromium.
 Wasm traps/OOM poison the instance and require recreation; they are distinct from
 recoverable validation errors. Mobile, Safari/Firefox, background-tab scheduling,
 multi-hour playback and device-loopback latency remain unverified. OXP defines

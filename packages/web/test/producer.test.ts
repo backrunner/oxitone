@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PcmProducer } from "../src/producer.js";
-import { PcmRing, RUNNING, UNDERRUNS } from "../src/ring.js";
+import { defaultRingFrames, PcmRing, renderTarget, RUNNING, UNDERRUNS } from "../src/ring.js";
 
 function stream(size: number) {
   const data = new Float32Array(size);
@@ -15,6 +15,38 @@ function stream(size: number) {
 }
 
 describe("Web Audio worker prefill", () => {
+  it("keeps contiguous stereo PCM through a 64 ms worker stall in playback mode", () => {
+    const rate = 48000;
+    const ring = PcmRing.create(defaultRingFrames(rate));
+    const producer = new PcmProducer(128);
+    const source = stream(128);
+    const target = renderTarget(rate, ring.frames, "playback");
+    producer.fill(source, ring, target);
+    expect(ring.buffered()).toBe(4096);
+    Atomics.store(ring.header, RUNNING, 1);
+    const l = new Float32Array(128),
+      r = new Float32Array(128);
+    for (let i = 0; i < 48; i++) {
+      if (i === 24) producer.fill(source, ring, target);
+      ring.read(l, r);
+      expect(l).toEqual(r);
+      expect(l[0]).toBe(i * 128 + 1);
+      expect(l.at(-1)).toBe((i + 1) * 128);
+    }
+    expect(Atomics.load(ring.header, UNDERRUNS)).toBe(0);
+  });
+
+  it("keeps the interactive default, caps playback at the ring and rejects unknown modes", () => {
+    for (const rate of [44100, 48000, 88200, 96000, 176400, 192000]) {
+      const capacity = defaultRingFrames(rate);
+      const normal = renderTarget(rate, capacity);
+      expect(renderTarget(rate, capacity, "interactive")).toBe(normal);
+      expect(renderTarget(rate, capacity, "playback")).toBe(2 * normal);
+      expect(renderTarget(rate, 512, "playback")).toBe(512);
+    }
+    expect(() => renderTarget(48000, 4096, "fast")).toThrow(/buffering/);
+  });
+
   it("queues another whole block before a horizon-sized block drains", () => {
     const source = stream(2048);
     const producer = new PcmProducer(2048);
