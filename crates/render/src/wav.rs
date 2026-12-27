@@ -10,34 +10,21 @@ use std::io::{BufWriter, Seek, SeekFrom, Write};
 use std::path::Path;
 
 use oxitone_core::error::{codes, OxitoneError};
+use oxitone_core::pcg32::{hash64, Hash64Part};
+pub use oxitone_core::wire::BitDepth as WavBitDepth;
+use oxitone_core::wire::Dither;
 use oxitone_dsp::dither::TpdfDither;
 
-/// Export bit depth (04-api-contracts.md §RenderOptions).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum WavBitDepth {
-    Pcm16,
-    Pcm24,
-    Float32,
-}
-
-impl WavBitDepth {
-    pub fn bytes_per_sample(self) -> u64 {
-        match self {
-            WavBitDepth::Pcm16 => 2,
-            WavBitDepth::Pcm24 => 3,
-            WavBitDepth::Float32 => 4,
-        }
-    }
-
-    fn format_tag(self) -> u16 {
-        match self {
-            WavBitDepth::Float32 => 3,
-            _ => 1,
-        }
-    }
-
-    fn bits(self) -> u16 {
-        (self.bytes_per_sample() * 8) as u16
+/// Native and memory-only export use the same stream for the same project
+/// seed and output position. Float writers ignore this stream.
+pub fn export_dither_seed(seed: u64, mode: Dither, index: u64) -> Option<u64> {
+    match mode {
+        Dither::None => None,
+        Dither::Tpdf => Some(hash64(&[
+            Hash64Part::Int(seed),
+            Hash64Part::Str("oxitone.render.dither".into()),
+            Hash64Part::Int(index),
+        ])),
     }
 }
 
@@ -238,12 +225,13 @@ fn write_header(
     writer.write_all(b"WAVE")?;
     writer.write_all(b"fmt ")?;
     writer.write_all(&16u32.to_le_bytes())?;
-    writer.write_all(&depth.format_tag().to_le_bytes())?;
+    let format_tag: u16 = if depth == WavBitDepth::Float32 { 3 } else { 1 };
+    writer.write_all(&format_tag.to_le_bytes())?;
     writer.write_all(&channels.to_le_bytes())?;
     writer.write_all(&sample_rate.to_le_bytes())?;
     writer.write_all(&byte_rate.to_le_bytes())?;
     writer.write_all(&block_align.to_le_bytes())?;
-    writer.write_all(&depth.bits().to_le_bytes())?;
+    writer.write_all(&((depth.bytes_per_sample() * 8) as u16).to_le_bytes())?;
     writer.write_all(b"data")?;
     writer.write_all(&data_bytes.to_le_bytes())?;
     Ok(())

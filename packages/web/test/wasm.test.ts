@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { Pattern, Project, wavetable, sampler, createAutomationNamespace } from "@oxitone/core";
+import { PROTOCOL_VERSION } from "@oxitone/protocol";
 import { WasmEngine } from "../src/wasm.js";
 
 const engines: WasmEngine[] = [];
@@ -120,7 +121,7 @@ describe("actual import-free Wasm engine", () => {
       e.compile(p);
       e.transport({ command: "play", frame: 1234 });
       const before = e.state();
-      const wav = e.renderWav({ frames: 96000, bitDepth: 32 });
+      const wav = e.renderWav({ frames: 96000, bitDepth: "float32" });
       await p.renderWav({
         path: join(dir, "native.wav"),
         end: { frames: "96000" },
@@ -167,6 +168,16 @@ describe("actual import-free Wasm engine", () => {
     e.compile(song());
     const bytes = e.renderWav({ frames: 24000 });
     const info = e.importSample(bytes, "wav");
+    expect(info).toMatchObject({
+      protocolVersion: PROTOCOL_VERSION,
+      format: "wav",
+      frames: "24000",
+      channels: 2,
+      sourceChannels: 2,
+      sourceBitDepth: 32,
+      decoder: "oxitone-wav-v1",
+      channelLayoutAction: "kept",
+    });
     const p = new Project(),
       sample = p.addSample({ ...info, frames: BigInt(info.frames), assetUri: "memory:keys" });
     const c = p.addChannel({ instrument: sampler(sample) });

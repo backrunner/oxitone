@@ -1,4 +1,4 @@
-import type { ProjectSnapshot, SampleRef } from "@oxitone/protocol";
+import type { ProjectSnapshot, RenderOptions, SampleInfo, SampleRef } from "@oxitone/protocol";
 export type SampleFormat = SampleRef["format"];
 
 export interface SnapshotSource {
@@ -24,19 +24,11 @@ export interface WasmTransport {
   frame?: bigint | number;
   loop?: { startFrame: bigint | number; endFrame: bigint | number };
 }
-export interface WasmRenderOptions {
+export interface WasmRenderOptions extends Pick<RenderOptions, "bitDepth" | "dither"> {
   frames: number;
   startFrame?: bigint | number;
-  bitDepth?: 16 | 24 | 32;
-  dither?: boolean;
 }
-export interface WasmSampleInfo {
-  sha256: string;
-  format: SampleFormat;
-  sampleRate: number;
-  channels: 1 | 2;
-  frames: string;
-}
+export type WasmSampleInfo = SampleInfo;
 export interface WebAudioOptions {
   wasmUrl: string | URL;
   context?: AudioContext;

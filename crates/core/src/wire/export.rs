@@ -33,11 +33,23 @@ pub enum RenderPosition {
 }
 
 /// PCM / float bit depth for WAV & FLAC export (`"float32"` on the wire).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum BitDepth {
     Pcm16,
     Pcm24,
+    #[default]
     Float32,
+}
+
+impl BitDepth {
+    /// Storage width of one channel sample in an uncompressed WAV.
+    pub fn bytes_per_sample(self) -> u64 {
+        match self {
+            Self::Pcm16 => 2,
+            Self::Pcm24 => 3,
+            Self::Float32 => 4,
+        }
+    }
 }
 
 impl Serialize for BitDepth {
@@ -67,9 +79,10 @@ impl<'de> Deserialize<'de> for BitDepth {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Dither {
+    #[default]
     Tpdf,
     None,
 }

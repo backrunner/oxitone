@@ -27,7 +27,7 @@ it("runs the production palette and custom IR on import-free Wasm with native PC
     project.master.addEffect(effect("limiter", { ceilingDb: -1 }));
     engine.compile(project);
     // Engine-generated PCM WAV supplies a small deterministic, hash-verified IR to both hosts.
-    const impulse = engine.renderWav({ frames: 4096, bitDepth: 32 });
+    const impulse = engine.renderWav({ frames: 4096, bitDepth: "float32" });
     const impulseView = new DataView(impulse.buffer, impulse.byteOffset);
     let impulsePeak = 0;
     for (let i = 44; i < impulse.length; i += 4)
@@ -52,7 +52,7 @@ it("runs the production palette and custom IR on import-free Wasm with native PC
     expect(peak).toBeGreaterThan(0.005);
     const after = engine.memoryDiagnostics();
     expect(after).toEqual(before);
-    const wasm = engine.renderWav({ frames: 16384, bitDepth: 32 });
+    const wasm = engine.renderWav({ frames: 16384, bitDepth: "float32" });
     const path = join(directory, "native.wav");
     await project.renderWav({ path, end: { frames: "16384" }, tailSeconds: 0, bitDepth: "float32", dither: "none" });
     const native = await readFile(path);
@@ -134,8 +134,8 @@ it("passes audio through untouched on Wasm when all five DAW visualizers are pre
 
     engineA.compile(baseSnapshot);
     engineB.compile(withVisualizers);
-    const wavA = engineA.renderWav({ frames: 8192, bitDepth: 32 });
-    const wavB = engineB.renderWav({ frames: 8192, bitDepth: 32 });
+    const wavA = engineA.renderWav({ frames: 8192, bitDepth: "float32" });
+    const wavB = engineB.renderWav({ frames: 8192, bitDepth: "float32" });
     expect(Buffer.from(wavB).equals(Buffer.from(wavA))).toBe(true);
 
     engineB.transport({ command: "play" });

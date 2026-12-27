@@ -9,39 +9,10 @@ use oxitone_graph::PluginRegistry;
 use crate::assets::SampleStore;
 use crate::render_audio::render_audio;
 use crate::transport::RangePoint;
-use crate::wav::WavBitDepth;
+pub use oxitone_core::wire::{BitDepth, Dither as DitherMode};
 
 /// Render range endpoint (`bar`/`beat`/timecode/`marker`, 四选一).
 pub type RenderPoint = RangePoint;
-
-/// Export bit depth (`float32` default).
-pub type BitDepth = WavBitDepth;
-
-impl BitDepth {
-    pub(crate) fn into_wire(self) -> Option<oxitone_core::wire::BitDepth> {
-        Some(match self {
-            Self::Pcm16 => oxitone_core::wire::BitDepth::Pcm16,
-            Self::Pcm24 => oxitone_core::wire::BitDepth::Pcm24,
-            Self::Float32 => oxitone_core::wire::BitDepth::Float32,
-        })
-    }
-}
-
-/// Dither mode for 16/24-bit export (default TPDF).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DitherMode {
-    Tpdf,
-    None,
-}
-
-impl DitherMode {
-    pub(crate) fn into_wire(self) -> Option<oxitone_core::wire::Dither> {
-        Some(match self {
-            Self::Tpdf => oxitone_core::wire::Dither::Tpdf,
-            Self::None => oxitone_core::wire::Dither::None,
-        })
-    }
-}
 
 /// Stem grouping (default `None`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,8 +69,8 @@ impl RenderOptions {
             tail_seconds: None,
             respect_solo: false,
             seed: None,
-            bit_depth: BitDepth::Float32,
-            dither: DitherMode::Tpdf,
+            bit_depth: BitDepth::default(),
+            dither: DitherMode::default(),
             stems: StemMode::None,
             include_metronome: false,
             metronome_level: None,

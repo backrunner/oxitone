@@ -39,7 +39,7 @@ for (const { genre, id } of catalog) {
     const before = engine.memoryDiagnostics();
     for (let block = 0; block < 512; block++) engine.process();
     assert.deepEqual(engine.memoryDiagnostics(), before, id);
-    const wasm = pcm(engine.renderWav({ frames: native.length / 2, bitDepth: 32, dither: false }));
+    const wasm = pcm(engine.renderWav({ frames: native.length / 2, bitDepth: "float32", dither: "none" }));
     assert.equal(wasm.length, native.length);
     let peak = 0,
       delta = 0,

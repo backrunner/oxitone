@@ -73,7 +73,7 @@ async function wasmParity() {
     const engine = await WasmEngine.create(module);
     try {
       engine.compile(snapshot);
-      const wasm = Buffer.from(engine.renderWav({ frames, bitDepth: 32, dither: false }));
+      const wasm = Buffer.from(engine.renderWav({ frames, bitDepth: "float32", dither: "none" }));
       assert.equal(wasm.length, native.length);
       let delta = 0,
         sum = 0,

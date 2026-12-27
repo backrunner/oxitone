@@ -2,7 +2,7 @@
 use crate::assets::ImportedAsset;
 use crate::engine::{invalid, Engine};
 use oxitone_core::{
-    wire::{ProjectSnapshot, SampleFormat},
+    wire::{BitDepth, Dither, ProjectSnapshot, SampleFormat},
     Beat, OxitoneError,
 };
 #[cfg(feature = "midi-export")]
@@ -47,8 +47,8 @@ enum Command {
     RenderWav {
         frames: u32,
         start_frame: Option<String>,
-        bit_depth: Option<u8>,
-        dither: Option<bool>,
+        bit_depth: Option<BitDepth>,
+        dither: Option<Dither>,
     },
     ExportMidi {
         #[cfg(feature = "midi-export")]
@@ -155,8 +155,8 @@ impl Engine {
                     self.wav(
                         frames,
                         frame(start_frame)?.unwrap_or(0),
-                        bit_depth.unwrap_or(32),
-                        dither.unwrap_or(true),
+                        bit_depth.unwrap_or_default(),
+                        dither.unwrap_or_default(),
                     )
                 }
                 #[cfg(not(feature = "wav-export"))]

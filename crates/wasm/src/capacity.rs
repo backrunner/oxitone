@@ -6,10 +6,21 @@ use crate::assets::ImportedAsset;
 use crate::engine::{invalid, Engine};
 use oxitone_core::wire::{ProjectSnapshot, SampleRef};
 use oxitone_core::{codes, rescale_frame, OxitoneError};
-use oxitone_samples::{CacheKey, SampleCache};
+use oxitone_samples::{decode_pcm_bytes, CacheKey, SampleCache};
 use std::collections::HashSet;
 
 const WASM_MEMORY_BYTES: u128 = 1024 * 1024 * 1024;
+
+fn live_bytes() -> usize {
+    #[cfg(target_family = "wasm")]
+    return crate::memory::live_bytes();
+    #[cfg(not(target_family = "wasm"))]
+    0
+}
+
+pub(crate) fn remaining_bytes() -> usize {
+    (WASM_MEMORY_BYTES as usize).saturating_sub(live_bytes())
+}
 
 struct SampleBudget {
     resident: u128,
@@ -28,6 +39,7 @@ impl SampleBudget {
         &mut self,
         cache: &SampleCache,
         sample: &SampleRef,
+        source_channels: u8,
         rate: u32,
     ) -> Result<(), OxitoneError> {
         let key = CacheKey::new(sample, rate)?;
@@ -44,16 +56,19 @@ impl SampleBudget {
             .ok_or_else(|| invalid("invalid prepared sample length"))?
             .max(1);
         let frame_bytes = u128::from(sample.channels) * size_of::<f32>() as u128;
-        self.resident += u128::from(frames) * frame_bytes;
+        let prepared = u128::from(frames) * frame_bytes;
+        let decode = decode_pcm_bytes(sample.frames, source_channels);
         // prepare_with_quality holds the original decoded planes and the edited
         // source segment while constructing the target-rate float32 planes. Only
         // the latter remain resident for the next sample.
         let temporary = (u128::from(sample.frames) + u128::from(end - start)) * frame_bytes;
-        if self.resident + temporary > WASM_MEMORY_BYTES {
+        // The stereo downmix and target-rate preparation occur in sequence.
+        if self.resident + decode.max(temporary + prepared) > WASM_MEMORY_BYTES {
             return Err(invalid(format!(
                 "Sample preparation at {rate} Hz exceeds the 1 GiB Wasm memory limit. Reduce the sample set, trim the recordings or render natively."
             )));
         }
+        self.resident += prepared;
         Ok(())
     }
 }
@@ -65,11 +80,7 @@ impl Engine {
     ) -> Result<Vec<&ImportedAsset>, OxitoneError> {
         // Existing allocations include imported bytes, the active graph, cached
         // PCM and the ABI payload. Native tests do not replace the host allocator.
-        #[cfg(target_family = "wasm")]
-        let live = crate::memory::live_bytes();
-        #[cfg(not(target_family = "wasm"))]
-        let live = 0;
-        let mut budget = SampleBudget::new(live);
+        let mut budget = SampleBudget::new(live_bytes());
         let mut assets = Vec::with_capacity(snapshot.samples.len());
         for sample in &snapshot.samples {
             let asset = self
@@ -82,7 +93,12 @@ impl Engine {
                     )
                 })?;
             asset.validate(sample)?;
-            budget.include(&self.cache, sample, snapshot.sample_rate)?;
+            budget.include(
+                &self.cache,
+                sample,
+                asset.source_channels,
+                snapshot.sample_rate,
+            )?;
             assets.push(asset);
         }
         Ok(assets)

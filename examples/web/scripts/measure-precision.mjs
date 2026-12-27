@@ -9,7 +9,7 @@ async function makeReference(sampleRate) {
   try {
     const sourceRate = 44100;
     engine.compile(new Project({ sampleRate: sourceRate }));
-    const bytes = Buffer.from(engine.renderWav({ frames, bitDepth: 32 }));
+    const bytes = Buffer.from(engine.renderWav({ frames, bitDepth: "float32" }));
     for (let i = 0; i < frames; i++) {
       const phase = (2 * Math.PI * i) / sourceRate;
       bytes.writeFloatLE(2 ** -20 * Math.sin(997 * phase), 44 + 8 * i);

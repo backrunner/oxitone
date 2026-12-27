@@ -97,11 +97,23 @@ allocation/deallocation or memory growth; `memoryDiagnostics()` exposes allocato
 counters for verification. Control calls invalidate borrowed PCM views because Wasm
 memory may grow while compiling/decoding.
 
-For a sample, call `engine.importSample(bytes, 'wav')` (also AIFF, FLAC, MP3, M4A,
-MP4). Register the returned hash/format/rate/channels/frames with
+`renderWav` uses the same options as native WAV export for bit depth and dither.
+Omit `bitDepth` for IEEE float32 or set it to `"float32"`, `16` or `24`.
+Integer PCM defaults to `dither: "tpdf"`. Use `"none"` to disable it.
+Float output never gets dither. Migrate numeric `32` to `"float32"` and boolean
+dither flags to the corresponding mode names.
+
+Call `engine.importSample(bytes, "wav")` to get the same `SampleInfo` as native
+inspection. The full build also accepts AIFF, FLAC, MP3, M4A, MP4, ADTS AAC and
+Ogg Vorbis. Check `sourceChannels`, `sourceBitDepth` (when known), `decoder` and
+`channelLayoutAction` for source details. Register the decoded sample with
 `project.addSample({ ...info, frames: BigInt(info.frames), assetUri: 'memory:keys' })`.
 All referenced source bytes must be uploaded to each instance before compiling.
 Rust verifies the declared hash and metadata and prepares each edit/rate variant.
+The declared format must match the file container. Leading ID3 tags are included
+in the file hash. Decoding accounts for the uncompressed source channels plus
+any simultaneous stereo downmix. If those PCM planes exceed the remaining Wasm
+memory budget, the import fails with `BudgetExceeded` and keeps the active graph.
 An `assetUri` is descriptive here; the Wasm engine performs no file/network reads.
 
 The raw ABI is described in

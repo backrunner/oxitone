@@ -7,8 +7,7 @@ use oxitone_core::wire::{self, check_snapshot_version, ProjectSnapshot};
 use oxitone_core::{codes, OxitoneError};
 use oxitone_render::midi::{export_midi, MidiExportError, MidiExportOptions, MidiExportResult};
 use oxitone_render::{
-    render_audio, BitDepth, DitherMode, RenderOptions, RenderPoint, RenderReport, SampleStore,
-    StemMode,
+    render_audio, RenderOptions, RenderPoint, RenderReport, SampleStore, StemMode,
 };
 
 use crate::engine::Engine;
@@ -183,15 +182,8 @@ impl Engine {
         render_options.tail_seconds = options.tail_seconds;
         render_options.respect_solo = options.respect_solo.unwrap_or(false);
         render_options.seed = options.seed;
-        render_options.bit_depth = match options.bit_depth {
-            Some(wire::BitDepth::Pcm16) => BitDepth::Pcm16,
-            Some(wire::BitDepth::Pcm24) => BitDepth::Pcm24,
-            Some(wire::BitDepth::Float32) | None => BitDepth::Float32,
-        };
-        render_options.dither = match options.dither {
-            Some(wire::Dither::None) => DitherMode::None,
-            Some(wire::Dither::Tpdf) | None => DitherMode::Tpdf,
-        };
+        render_options.bit_depth = options.bit_depth.unwrap_or_default();
+        render_options.dither = options.dither.unwrap_or_default();
         render_options.stems = match options.stems {
             Some(wire::StemMode::MixerChannels) => StemMode::MixerChannels,
             Some(wire::StemMode::Tracks) => StemMode::Tracks,

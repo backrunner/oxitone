@@ -64,18 +64,26 @@ ABI 导出（Wasm32 指针/长度均为 u32，所有调用均同步）：
 `importSample{format}`（外加 binary）、`state`、
 `transport{command:play|pause|stop|seek,frame?:decimalString,loopRegion?:[start,end]}`、
 `setParameter{entityId,parameterId,value,atFrame?:decimalString}`、
-`renderWav{frames:u32,startFrame?:decimalString,bitDepth?:16|24|32,dither?:boolean}`、
+`renderWav{frames:u32,startFrame?:decimalString,bitDepth?:16|24|"float32",dither?:"tpdf"|"none"}`、
 `exportMidi{options?:{ppq,tempoEventResolutionTicks}}`、
 `resolveBeatDuration{snapshot,startBeat:BeatWire,durationSeconds}`、`dispose`。
-位置范围为 0..2^53-1，loop 必须 end>start，默认 WAV 为 float32，无 float dither。
+位置范围为 0..2^53-1，loop 必须 end>start，默认 WAV 为 float32，始终不加抖动。
+整数输出默认 `"tpdf"`，`"none"` 关闭。首路输出与同种子的原生渲染共用抖动序列。
+Web 不再接受数字 32 或布尔抖动开关。控制消息使用 ABI 的 `"1.0"`，其中
+`importSample` 的返回值为原生 `SampleInfo`，使用共享协议的 `PROTOCOL_VERSION`。
+`sourceBitDepth` 来自实际文件，无法确定时省略。
 成功编译替换图时重置录制的参数事件，并把游标和循环按新采样率换算。循环边界
 距离先在 `u64` 下限制为当前块长，再转为 Wasm32 的 `usize`。渲染 WAV 重放本版
 捕获的宿主参数事件，最后一块按实际剩余长度处理。
 WAV convenience 导出输出 PCM ≤256 MiB，写入前一次性预留整个文件并释放上一次导出（不足时返回错误而非 trap），不改变 active graph/transport；构建产物设定
-1 GiB memory 上限。`importSample` 解码一次以校验并返回元数据，随后只保留编码字节；compile
-仅在 prepared cache（内容 hash、edit、引擎采样率）未命中时重新解码并立即释放该 PCM，因此
+1 GiB memory 上限。`importSample` 校验文件并返回元数据，释放解码 PCM 后保留编码字节。
+WAV/AIFF 和声明总帧数的 FLAC 在分配完整 PCM 前检查可用字节，未知总帧数的 FLAC
+先用单块缓冲计数，其他压缩格式逐包检查。原始声道和下混期间的立体声输出一起计入
+解码峰值。无法容纳时返回 `BudgetExceeded`，拒绝用错误的格式标记绕过容器校验。
+编译时仅在 prepared cache（内容 hash、edit、引擎采样率）未命中时重新解码并立即释放该 PCM，因此
 已编译工程每个缓存键只常驻一份 prepared float 副本。编译及 WAV 重建图前，Rust 以
-当前分配量为起点，按顺序计算未命中缓存的目标 PCM、当前解码和裁剪缓冲的同时占用。
+当前分配量为起点，逐个计算未命中缓存的临时峰值。原始声道解码与下混、裁剪和
+重采样两个阶段分别计量后取较大者，仅准备好的 PCM 持续占用容量。
 相同键只计一次。仅这些分配就超过 1 GiB 时，写入缓存前返回 `InvalidProject` 并保留原图，
 不自动降采样或降位深。该下界不包含堆碎片、解码器额外开销、静态数据和新建图的状态。
 普通 JSON/资源/graph 验证失败可恢复。Wasm trap/OOM 需要新实例，

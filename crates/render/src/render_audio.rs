@@ -17,9 +17,9 @@ use crate::export::track_stems::render_track_stems;
 use crate::export::{resolve_target_sample_rate, ExportSink, RateAdapter, SinkConfig};
 use crate::graph::RenderGraph;
 use crate::loudness::FileMeter;
-use crate::render_wav::{DitherMode, RenderFileReport, RenderOptions, RenderReport, StemMode};
+use crate::render_wav::{RenderFileReport, RenderOptions, RenderReport, StemMode};
 use crate::transport::resolve_range;
-use crate::wav::check_wav_size;
+use crate::wav::{check_wav_size, export_dither_seed};
 
 struct Output {
     stem: Option<String>,
@@ -151,14 +151,6 @@ pub(crate) fn render_pass(
     let dither_base = track.map_or(seed, |id| {
         hash64(&[Hash64Part::Int(seed), Hash64Part::Str(id.into())])
     });
-    let dither_seed = |mode: DitherMode, index: u64| match mode {
-        DitherMode::None => None,
-        DitherMode::Tpdf => Some(hash64(&[
-            Hash64Part::Int(dither_base),
-            Hash64Part::Str("oxitone.render.dither".to_string()),
-            Hash64Part::Int(index),
-        ])),
-    };
 
     let mut outputs = Vec::with_capacity(specs.len());
     for (index, (stem, buses, path, target)) in specs.into_iter().enumerate() {
@@ -184,7 +176,7 @@ pub(crate) fn render_pass(
                 compression_level: target.compression_level,
                 bitrate_kbps: target.bitrate_kbps,
                 quality: target.quality,
-                dither_seed: dither_seed(target.dither, index as u64),
+                dither_seed: export_dither_seed(dither_base, target.dither, index as u64),
                 serial,
                 max_block: meter_block,
             },

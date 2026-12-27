@@ -47,7 +47,7 @@ describe("schema-free WasmRuntime and packaging invariants", () => {
     async (name) => {
       const source = await createRuntime();
       source.compileSnapshot(new Project({ sampleRate: 44100 }).snapshot());
-      const bytes = source.renderWav({ frames: 65536, bitDepth: 32 });
+      const bytes = source.renderWav({ frames: 65536, bitDepth: "float32" });
       const runtime = await createRuntime(`../dist/${name}.wasm`);
       const info = runtime.importSample(bytes, "wav");
       const project = new Project({ sampleRate: 192000, blockSize: 128 });
@@ -135,10 +135,11 @@ describe("schema-free WasmRuntime and packaging invariants", () => {
       .add(new Pattern({ lengthBeats: 4, notes: [{ pitch: 60, start: 0, duration: 1, velocity: 0.8 }] }))
       .at({ bar: 1 });
     full.compileSnapshot(sourceProject.snapshot());
-    const wavBytes = full.renderWav({ frames: 8192, bitDepth: 32 });
+    const wavBytes = full.renderWav({ frames: 8192, bitDepth: "float32" });
 
     const lite = await createRuntime("../dist/oxitone-lite.wasm");
     const info = lite.importSample(wavBytes, "wav");
+    expect(info).toEqual(full.importSample(wavBytes, "wav"));
     const project = new Project({ seed: 19 });
     const sample = project.addSample({ ...info, frames: BigInt(info.frames), assetUri: "memory:lite-pad" });
     const channel = project.addChannel({

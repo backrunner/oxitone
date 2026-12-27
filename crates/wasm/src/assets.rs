@@ -1,8 +1,11 @@
 //! Imported sample assets. The instance keeps each asset's encoded bytes and
 //! decodes PCM only when the prepared-sample cache has no entry for it, so a
 //! compiled project holds one float copy per sample instead of two.
+use crate::capacity::remaining_bytes;
 use oxitone_core::{codes, wire::SampleFormat, wire::SampleRef, OxitoneError};
-use oxitone_samples::{decode_bytes, prepare_cached, CacheKey, PreparedSample, SampleCache};
+use oxitone_samples::{
+    decode_bytes_with_limit, prepare_cached, sample_info, CacheKey, PreparedSample, SampleCache,
+};
 use serde_json::{json, Value};
 use std::sync::Arc;
 
@@ -11,6 +14,7 @@ pub struct ImportedAsset {
     format: SampleFormat,
     sample_rate: u32,
     channels: usize,
+    pub(super) source_channels: u8,
     frames: u64,
 }
 
@@ -20,18 +24,27 @@ impl ImportedAsset {
         bytes: &[u8],
         format: SampleFormat,
     ) -> Result<(String, Self, Value), OxitoneError> {
-        let decoded = decode_bytes(bytes, format)?;
+        let decoded = decode_bytes_with_limit(bytes, format, remaining_bytes())?;
+        let info = sample_info(&decoded);
+        drop(decoded);
+        let mut encoded = Vec::new();
+        encoded.try_reserve_exact(bytes.len()).map_err(|_| {
+            OxitoneError::new(
+                codes::BUDGET_EXCEEDED,
+                "insufficient memory for imported bytes",
+            )
+        })?;
+        encoded.extend_from_slice(bytes);
         let asset = Self {
-            bytes: bytes.to_vec(),
+            bytes: encoded,
             format,
-            sample_rate: decoded.sample_rate,
-            channels: decoded.channels.len(),
-            frames: decoded.frames(),
+            sample_rate: info.sample_rate,
+            channels: usize::from(info.channels),
+            source_channels: info.source_channels,
+            frames: info.frames,
         };
-        let sha256 = decoded.metadata.sha256;
-        let info = json!({ "sha256": sha256, "format": format, "sampleRate": asset.sample_rate,
-            "channels": asset.channels, "frames": asset.frames.to_string() });
-        Ok((sha256, asset, info))
+        let value = json!(info);
+        Ok((info.sha256, asset, value))
     }
 
     pub(crate) fn validate(&self, sample: &SampleRef) -> Result<(), OxitoneError> {
@@ -58,7 +71,7 @@ impl ImportedAsset {
         if let Some(hit) = cache.get(&CacheKey::new(sample, sample_rate)?) {
             return Ok(hit);
         }
-        let decoded = decode_bytes(&self.bytes, self.format)?;
+        let decoded = decode_bytes_with_limit(&self.bytes, self.format, remaining_bytes())?;
         prepare_cached(cache, sample, &decoded, sample_rate)
     }
 }

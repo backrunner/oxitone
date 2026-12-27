@@ -19,7 +19,7 @@ afterAll(async () => {
 async function quietProject(sampleRate: number) {
   const sourceRate = 44_100;
   engine.compile(new Project({ sampleRate: sourceRate }));
-  const bytes = Buffer.from(engine.renderWav({ frames: 8192, bitDepth: 32 }));
+  const bytes = Buffer.from(engine.renderWav({ frames: 8192, bitDepth: "float32" }));
   // This signal would vanish if any intermediate step converted to PCM16.
   for (let frame = 0; frame < 8192; frame++) {
     const value = 2 ** -20 * Math.sin((2 * Math.PI * 997 * frame) / sourceRate);
@@ -47,20 +47,21 @@ it.each([44_100, 48_000, 96_000])(
     const { project } = await quietProject(sampleRate);
     const path = join(dir, "native.wav");
     const frames = 4097;
-    for (const bitDepth of [16, 24, 32] as const) {
-      const wasm = Buffer.from(engine.renderWav({ bitDepth, frames, dither: false }));
+    for (const bitDepth of [16, 24, "float32"] as const) {
+      const bits = bitDepth === "float32" ? 32 : bitDepth;
+      const wasm = Buffer.from(engine.renderWav({ bitDepth, frames, dither: "none" }));
       await project.renderWav({
         path,
-        bitDepth: bitDepth === 32 ? "float32" : bitDepth,
+        bitDepth,
         end: { frames: String(frames) },
         dither: "none",
       });
       const native = await readFile(path);
       expect(wasm.readUInt32LE(24)).toBe(sampleRate);
-      expect(wasm.readUInt16LE(34)).toBe(bitDepth);
-      expect(wasm.length).toBe(44 + frames * (bitDepth / 4));
+      expect(wasm.readUInt16LE(34)).toBe(bits);
+      expect(wasm.length).toBe(44 + frames * (bits / 4));
       expect(wasm.subarray(0, 44)).toEqual(native.subarray(0, 44));
-      if (bitDepth !== 32) {
+      if (bitDepth !== "float32") {
         expect(wasm.subarray(44).some((byte) => byte !== 0)).toBe(bitDepth === 24);
         expect(wasm.equals(native)).toBe(true);
         continue;
@@ -81,16 +82,53 @@ it.each([44_100, 48_000, 96_000])(
   },
 );
 
+it("rejects oversized source planes before decoding and preserves playback", () => {
+  engine.compile(new Project({ sampleRate: 48_000 }));
+  engine.transport({ command: "play", frame: 456 });
+  const before = engine.state();
+  // 3 min of eight-channel 24-bit FLAC at 192 kHz. The final stereo
+  // segment fits, but the eight source planes plus the downmix cannot.
+  const header = Buffer.alloc(42);
+  header.write("fLaC");
+  header[4] = 0x80;
+  header[7] = 34;
+  header.writeUInt16BE(4096, 8);
+  header.writeUInt16BE(4096, 10);
+  const frames = 180n * 192_000n;
+  header.writeBigUInt64BE((192_000n << 44n) | (7n << 41n) | (23n << 36n) | frames, 18);
+  expect(() => engine.importSample(header, "flac")).toThrow(expect.objectContaining({ code: "BudgetExceeded" }));
+  expect(engine.state()).toEqual(before);
+  engine.process();
+  expect(BigInt(engine.state().cursor)).toBeGreaterThan(456n);
+});
+
 it("matches the native dither stream on digital silence", async () => {
   const project = new Project({ sampleRate: 48_000, seed: 83 });
   engine.compile(project);
   for (const bitDepth of [16, 24] as const) {
     const path = join(dir, "dither.wav");
-    const wasm = Buffer.from(engine.renderWav({ frames: 257, bitDepth, dither: true }));
+    const wasm = Buffer.from(engine.renderWav({ frames: 257, bitDepth, dither: "tpdf" }));
+    expect(wasm.equals(engine.renderWav({ frames: 257, bitDepth }))).toBe(true);
     await project.renderWav({ path, end: { frames: "257" }, bitDepth, dither: "tpdf" });
     expect(wasm.subarray(44).some((byte) => byte !== 0)).toBe(true);
     expect(wasm.equals(await readFile(path))).toBe(true);
   }
+});
+
+it("defaults to float32 without dither and rejects ambiguous encodings", () => {
+  engine.compile(new Project());
+  const frames = 257;
+  const wav = Buffer.from(engine.renderWav({ frames }));
+  expect(wav.readUInt16LE(20)).toBe(3);
+  expect(wav.readUInt16LE(34)).toBe(32);
+  expect(wav.subarray(44).every((byte) => byte === 0)).toBe(true);
+  for (const dither of ["none", "tpdf"] as const) {
+    expect(wav.equals(engine.renderWav({ frames, bitDepth: "float32", dither }))).toBe(true);
+  }
+  // @ts-expect-error A number cannot distinguish integer PCM32 from IEEE float.
+  expect(() => engine.renderWav({ frames, bitDepth: 32 })).toThrow(/bitDepth/);
+  // @ts-expect-error The mode names match native RenderOptions.
+  expect(() => engine.renderWav({ frames, dither: false })).toThrow();
 });
 
 it("replays accepted host events offline without moving the live cursor", async () => {

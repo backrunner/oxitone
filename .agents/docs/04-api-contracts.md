@@ -67,6 +67,9 @@ VST3 stream 11 的 audioBuses 保留物理总线索引、通道数和激活状�
 提供 WasmEngine 和 WebAudioSession。内存资产、帧游标、WAV/MIDI bytes、生命周期、
 浏览器宿主约束和错误边界见 `12-wasm-web-audio.md` 与 `docs/web.md`；N-API 的
 路径/设备方法保持原生语义，不做隐式浏览器降级。
+`WasmRenderOptions` 复用 `RenderOptions` 的 `bitDepth` 和 `dither`。
+`WasmSampleInfo` 与原生 `SampleInfo` 为同一类型，提供原始声道数、可知的有效位深、
+实际解码器和声道处理结果。
 
 以下是 Phase 1 的公共形状。实现时建议用 zod/JSON schema 或等价的运行时校验生成 Rust 类型；手写类型必须与 schema 同步。
 

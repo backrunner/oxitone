@@ -18,6 +18,9 @@ conventional commits (`type(scope): description`).
 
 ### Changed
 
+- Web WAV rendering now takes `bitDepth: "float32"` instead of `32` and
+  `dither: "tpdf" | "none"` in place of `true | false`. The defaults are unchanged.
+  Web imports report the same source and channel metadata as native inspection.
 - Share variable-rate filter weights between synchronized stereo channels and pack
   the half-band filter history by phase. The default Wasm builds use SIMD128.
   Set `OXITONE_WASM_SIMD=0` for a scalar build.
@@ -37,10 +40,15 @@ conventional commits (`type(scope): description`).
 
 ### Fixed
 
+- Honor AIFF channel layouts, preserve 6.1 ALAC routing and identify ADTS AAC
+  behind ID3 tags. Reject incorrect compressed format declarations and incomplete
+  Ogg audio. Check the size of the source planes and stereo mix during Wasm import.
+- Restore stereo correctly for 32-bit FLAC, report ALAC source bit depth and trim
+  AAC priming and padding in MP4 and M4A using the selected audio track's timing.
+  Reimport affected files from the original source to refresh cached audio.
 - Preserve low-rate stereo tones and the exact length of short Vorbis exports.
   Both the sample and project encoders now use oxivorbis. Ogg bytes and hashes
   change. Quality values from −0.2 to 0 map to oggenc −1 to 0.
-
 - Reject projects whose prepared samples alone would exceed Wasm memory before
   changing the active graph. The Web demo restores the previous selection on failure.
 - Balance the 97-tap oversampling filter phases for true-peak metering and restore

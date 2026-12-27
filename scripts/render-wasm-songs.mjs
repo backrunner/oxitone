@@ -105,7 +105,7 @@ for (const song of nativeReport.songs) {
     const profiles = [...new Set(bars)].map((bar) => profileBar(engine, state, song, bar));
     const [first] = profiles;
     const start = performance.now(),
-      wav = engine.renderWav({ frames, bitDepth: 24, dither: true });
+      wav = engine.renderWav({ frames, bitDepth: 24, dither: "tpdf" });
     const renderSeconds = (performance.now() - start) / 1000;
     await writeFile(resolve(out, song.slug + ".wav"), wav);
     const native = await readFile(resolve(root, song.slug + ".wav"));

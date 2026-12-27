@@ -40,23 +40,6 @@ pub(crate) fn io_err(path: &Path, message: impl Into<String>) -> OxitoneError {
     )
 }
 
-fn wav_depth_from_wire(d: Option<oxitone_core::wire::BitDepth>, fallback: BitDepth) -> BitDepth {
-    match d {
-        Some(oxitone_core::wire::BitDepth::Pcm16) => BitDepth::Pcm16,
-        Some(oxitone_core::wire::BitDepth::Pcm24) => BitDepth::Pcm24,
-        Some(oxitone_core::wire::BitDepth::Float32) => BitDepth::Float32,
-        None => fallback,
-    }
-}
-
-fn dither_from_wire(d: Option<oxitone_core::wire::Dither>, fallback: DitherMode) -> DitherMode {
-    match d {
-        Some(oxitone_core::wire::Dither::None) => DitherMode::None,
-        Some(oxitone_core::wire::Dither::Tpdf) => DitherMode::Tpdf,
-        None => fallback,
-    }
-}
-
 pub(crate) fn resolve_targets(options: &RenderOptions) -> Vec<ResolvedTarget> {
     if !options.formats.is_empty() {
         return options
@@ -65,8 +48,8 @@ pub(crate) fn resolve_targets(options: &RenderOptions) -> Vec<ResolvedTarget> {
             .map(|t| ResolvedTarget {
                 format: t.format,
                 explicit_path: t.path.as_ref().map(PathBuf::from),
-                bit_depth: wav_depth_from_wire(t.bit_depth, options.bit_depth),
-                dither: dither_from_wire(t.dither, options.dither),
+                bit_depth: t.bit_depth.unwrap_or(options.bit_depth),
+                dither: t.dither.unwrap_or(options.dither),
                 bitrate_kbps: t.bitrate_kbps.or(options.bitrate_kbps),
                 quality: t.quality.or(options.quality),
                 compression_level: t.compression_level.or(options.compression_level),
@@ -144,8 +127,8 @@ pub(crate) fn build_stem_format_targets(
             RenderFormatTarget {
                 format: t.format,
                 path: Some(candidate.display().to_string()),
-                bit_depth: t.bit_depth.into_wire(),
-                dither: t.dither.into_wire(),
+                bit_depth: Some(t.bit_depth),
+                dither: Some(t.dither),
                 bitrate_kbps: t.bitrate_kbps,
                 quality: t.quality,
                 compression_level: t.compression_level,

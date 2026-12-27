@@ -1,8 +1,8 @@
 //! Memory-only offline rendering, independent of live playback and its cursor.
 use crate::engine::{invalid, Engine};
-use oxitone_core::pcg32::{hash64, Hash64Part};
+use oxitone_core::wire::{BitDepth, Dither};
 use oxitone_core::OxitoneError;
-use oxitone_render::wav::{WavBitDepth, WavWriter};
+use oxitone_render::wav::{export_dither_seed, WavWriter};
 use serde_json::{json, Value};
 use std::io::Cursor;
 use std::path::Path;
@@ -15,15 +15,9 @@ impl Engine {
         &mut self,
         frames: u32,
         start: u64,
-        bits: u8,
-        dither: bool,
+        depth: BitDepth,
+        dither: Dither,
     ) -> Result<Value, OxitoneError> {
-        let depth = match bits {
-            16 => WavBitDepth::Pcm16,
-            24 => WavBitDepth::Pcm24,
-            32 => WavBitDepth::Float32,
-            _ => return Err(invalid("bitDepth must be 16, 24 or 32")),
-        };
         if frames == 0 || u64::from(frames) * 2 * depth.bytes_per_sample() > 256 * 1024 * 1024 {
             return Err(invalid(
                 "Wasm WAV export must contain 1 frame through 256 MiB of PCM",
@@ -43,13 +37,7 @@ impl Engine {
         for event in &self.parameter_events {
             graph.enqueue_parameter(event)?;
         }
-        let dither_seed = dither.then(|| {
-            hash64(&[
-                Hash64Part::Int(snapshot.seed),
-                Hash64Part::Str("oxitone.render.dither".into()),
-                Hash64Part::Int(0),
-            ])
-        });
+        let dither_seed = export_dither_seed(snapshot.seed, dither, 0);
         // Reserve the whole file. Growing by doubling would briefly hold two copies of it beside the
         // render graph, which can exceed the memory limit of a long song.
         let bytes = u64::from(frames) * 2 * depth.bytes_per_sample() + WAV_HEADER_RESERVE;
