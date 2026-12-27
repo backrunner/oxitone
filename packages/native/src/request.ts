@@ -33,14 +33,17 @@ export function encodeRequestSnapshot(input: ProjectSnapshot | string): string {
 }
 
 /** Numbers must be exact; bigint covers the full u64 frame range. */
-export function parameterFrame(value: bigint | number | undefined): string | undefined {
+export function requestFrame(
+  value: bigint | number | undefined,
+  path: "atFrame" | "startFrame" | "frames",
+): string | undefined {
   if (value === undefined) return undefined;
   try {
     if (typeof value !== "bigint" && !Number.isSafeInteger(value)) throw new Error("unsafe frame number");
     return frameToWire(value);
   } catch {
-    throw new OxitoneError(ErrorCode.InvalidProject, "atFrame must be a safe integer or u64 bigint", {
-      details: { path: "atFrame" },
+    throw new OxitoneError(ErrorCode.InvalidProject, `${path} must be a safe integer or u64 bigint`, {
+      details: { path },
     });
   }
 }

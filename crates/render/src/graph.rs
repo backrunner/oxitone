@@ -6,7 +6,7 @@
 //! channel inserts → channel fader/pan → mixer buses → metronome (pre-
 //! limiter) → master limiter → meter/NaN guard.
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 
 use oxitone_dsp::gain_pan::stereo_balance_gains;
 use oxitone_graph::abi::PluginInstance;
@@ -19,7 +19,7 @@ use crate::channel::ChannelNode;
 use crate::clip::ClipNode;
 use crate::dispatch::Dispatcher;
 use crate::metronome::Metronome;
-use crate::params::QueuedParameterEvent;
+use crate::param_queue::ParameterQueue;
 use crate::transport::{Transport, TransportState};
 
 /// Beat-unit insert parameter converted by the renderer for a mixer bus
@@ -70,7 +70,7 @@ pub struct RenderGraph {
     pub(crate) has_audio_rate_binding: bool,
     /// Host `setParameter` events, sorted by target frame; drained at
     /// control rate in `process_block` (frame <= block start).
-    pub(crate) param_queue: VecDeque<QueuedParameterEvent>,
+    pub(crate) param_queue: ParameterQueue,
     respect_solo: bool,
     pub(crate) eval_ctx: EvalContext,
     faulted: bool,

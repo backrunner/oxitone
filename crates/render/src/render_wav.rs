@@ -81,7 +81,7 @@ pub struct RenderOptions {
     pub quality: Option<f64>,
     /// FLAC compression level (`0..=8`, default `5`).
     pub compression_level: Option<u8>,
-    /// Sample-preparation resampling quality (`None` defaults to `Sinc64`).
+    /// Sample-preparation resampling quality (`None` defaults to `Sinc256`).
     pub resample_quality: Option<ResampleQuality>,
     /// Host `setParameter` events applied to the compiled graph.
     pub parameter_events: Vec<crate::params::ParameterEventInput>,

@@ -41,7 +41,7 @@ fn queued_metronome_toggles_are_sample_accurate_in_direct_and_buffered_modes() {
         events,
         counters,
         mirror.clone(),
-        2,
+        super::layout::DeviceLayout::new(2, None),
     );
     let (worker_commands, events, _, counters, worker_mirror) = fresh_queues();
     let ring = Arc::new(SpscRing::new(512, 2));
@@ -56,7 +56,7 @@ fn queued_metronome_toggles_are_sample_accurate_in_direct_and_buffered_modes() {
         counters,
         worker_mirror.clone(),
         Arc::new(Mutex::new(None)),
-        2,
+        super::layout::DeviceLayout::new(2, None),
         128,
     );
     for (enabled, frame, audible) in [

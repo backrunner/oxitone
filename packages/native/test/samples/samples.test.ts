@@ -61,6 +61,16 @@ describe("versioned sample inspection command", () => {
       }
     }
   });
+  it("rejects unrepresentable Ogg frame positions before opening the input", () => {
+    for (const field of ["startFrame", "frames"] as const) {
+      for (const value of [1.25, Number.MAX_SAFE_INTEGER + 1, NaN, Infinity, -1n, 1n << 64n]) {
+        const options = { path: "never-open.wav", output: "never-create.ogg", [field]: value };
+        expect(() => encodeOggVorbis(options)).toThrow(
+          expect.objectContaining({ code: ErrorCode.InvalidProject, details: { path: field } }),
+        );
+      }
+    }
+  });
   it("encodes a frame range to Ogg Vorbis that reads back at its exact length", () => {
     const dir = mkdtempSync(join(tmpdir(), "oxitone-ogg-"));
     const input = join(dir, "tone.wav");

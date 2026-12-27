@@ -43,6 +43,7 @@ pub struct StreamInfo {
     pub sample_rate: f64,
     pub frames_per_slice: u32,
     pub channels: u32,
+    pub preferred_stereo: Option<[usize; 2]>,
     pub device_latency_frames: u32,
     pub safety_offset_frames: u32,
     pub rate_adapted: bool,

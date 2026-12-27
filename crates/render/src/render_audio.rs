@@ -1,6 +1,5 @@
 //! Multi-format single-pass offline audio export (`wav`, `flac`, `mp3`, `ogg`, `m4a`, `aac`).
 
-use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use oxitone_core::pcg32::{hash64, Hash64Part};
@@ -12,12 +11,10 @@ use oxitone_graph::PluginRegistry;
 use crate::assets::SampleStore;
 use crate::build::RenderGraphOptions;
 use crate::export::targets::{
-    io_err, resolve_single_path, resolve_targets, sanitize, ResolvedTarget,
+    io_err, resolve_single_path, resolve_targets, sanitize, OutputPaths, ResolvedTarget,
 };
 use crate::export::track_stems::render_track_stems;
-use crate::export::{
-    format_extension, resolve_target_sample_rate, ExportSink, RateAdapter, SinkConfig,
-};
+use crate::export::{resolve_target_sample_rate, ExportSink, RateAdapter, SinkConfig};
 use crate::graph::RenderGraph;
 use crate::loudness::FileMeter;
 use crate::render_wav::{DitherMode, RenderFileReport, RenderOptions, RenderReport, StemMode};
@@ -44,10 +41,20 @@ pub fn render_audio(
     samples: &SampleStore,
     options: &RenderOptions,
 ) -> Result<RenderReport, OxitoneError> {
+    render_pass(snapshot, registry, samples, options, None)
+}
+
+pub(crate) fn render_pass(
+    snapshot: &ProjectSnapshot,
+    registry: &PluginRegistry,
+    samples: &SampleStore,
+    options: &RenderOptions,
+    track: Option<&str>,
+) -> Result<RenderReport, OxitoneError> {
     let sample_rate = options.sample_rate.unwrap_or(snapshot.sample_rate);
     let block_size = options.block_size.unwrap_or(snapshot.block_size);
     let seed = options.seed.unwrap_or(snapshot.seed);
-    let tail_seconds = options.tail_seconds.unwrap_or(0.0).max(0.0);
+    let tail_seconds = options.tail_seconds.unwrap_or(0.0);
 
     let graph_options = RenderGraphOptions {
         compile: CompileOptions {
@@ -75,7 +82,12 @@ pub fn render_audio(
         &snapshot.markers,
     )?;
     let tail = (tail_seconds * f64::from(sample_rate) + 0.5).floor() as u64;
-    let total = end - start + tail;
+    let total = end.checked_add(tail).ok_or_else(|| {
+        OxitoneError::new(
+            oxitone_core::codes::INVALID_PROJECT,
+            "render end including tail overflows the frame counter",
+        )
+    })? - start;
     let targets = resolve_targets(options);
 
     if options.stems == StemMode::Tracks {
@@ -95,11 +107,11 @@ pub fn render_audio(
 
     let mut specs: Vec<(Option<String>, Vec<String>, PathBuf, &ResolvedTarget)> = Vec::new();
     let multi = targets.len() > 1;
-    let mut used_paths = BTreeSet::new();
+    let mut used_paths = OutputPaths::default();
     match options.stems {
         StemMode::None => {
-            for (idx, target) in targets.iter().enumerate() {
-                let p = resolve_single_path(&options.path, target, multi, &mut used_paths, idx);
+            for target in &targets {
+                let p = resolve_single_path(&options.path, target, multi, &mut used_paths);
                 specs.push((None, Vec::new(), p, target));
             }
         }
@@ -111,11 +123,10 @@ pub fn render_audio(
                 )
             })?;
             for target in &targets {
-                let ext = format_extension(target.format);
                 specs.push((
                     None,
                     Vec::new(),
-                    options.path.join(format!("master.{ext}")),
+                    used_paths.stem(&options.path, "master", target.format),
                     target,
                 ));
                 for bus in graph.mixer().bus_order() {
@@ -125,7 +136,7 @@ pub fn render_audio(
                     specs.push((
                         Some(bus.clone()),
                         vec![bus.clone()],
-                        options.path.join(format!("{}.{ext}", sanitize(&bus))),
+                        used_paths.stem(&options.path, &sanitize(&bus), target.format),
                         target,
                     ));
                 }
@@ -135,10 +146,15 @@ pub fn render_audio(
     }
 
     let block = block_size as usize;
+    // Per-track renders reuse the project seed for synthesis. Separate
+    // their quantizer sequences without changing the master or music.
+    let dither_base = track.map_or(seed, |id| {
+        hash64(&[Hash64Part::Int(seed), Hash64Part::Str(id.into())])
+    });
     let dither_seed = |mode: DitherMode, index: u64| match mode {
         DitherMode::None => None,
         DitherMode::Tpdf => Some(hash64(&[
-            Hash64Part::Int(seed),
+            Hash64Part::Int(dither_base),
             Hash64Part::Str("oxitone.render.dither".to_string()),
             Hash64Part::Int(index),
         ])),
@@ -148,10 +164,8 @@ pub fn render_audio(
     for (index, (stem, buses, path, target)) in specs.into_iter().enumerate() {
         let out_rate = resolve_target_sample_rate(target.format, sample_rate);
         if target.format == AudioExportFormat::Wav {
-            let expected = ((total as f64 * f64::from(out_rate) / f64::from(sample_rate)).round()
-                as u64)
-                .max(u64::from(total > 0));
-            check_wav_size(expected, 2, target.bit_depth)?;
+            debug_assert_eq!(out_rate, sample_rate);
+            check_wav_size(total, 2, target.bit_depth)?;
         }
         let meter_block =
             ((block as f64 * f64::from(out_rate) / f64::from(sample_rate)).ceil() as usize + 64)

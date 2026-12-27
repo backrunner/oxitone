@@ -73,6 +73,7 @@ pub(crate) fn get_vec(
         )
     };
     if status == 0 {
+        buffer.truncate(size as usize);
         Ok(buffer)
     } else {
         Err(status)

@@ -157,10 +157,8 @@ impl Mp3ExportSink {
             }
         }));
         let req = mp3lame_encoder::max_required_buffer_size(self.in_l.len());
-        if self.out_buf.capacity() < req {
-            self.out_buf.reserve(req - self.out_buf.capacity());
-        }
         self.out_buf.clear();
+        self.out_buf.reserve(req);
         let written = self
             .encoder
             .encode(
@@ -185,10 +183,8 @@ impl Mp3ExportSink {
 
     pub fn finish(mut self) -> Result<u64, OxitoneError> {
         let req = mp3lame_encoder::max_required_buffer_size(0);
-        if self.out_buf.capacity() < req {
-            self.out_buf.reserve(req - self.out_buf.capacity());
-        }
         self.out_buf.clear();
+        self.out_buf.reserve(req);
         let flushed = self
             .encoder
             .flush::<FlushGap>(self.out_buf.spare_capacity_mut())

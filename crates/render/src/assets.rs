@@ -14,6 +14,11 @@ use oxitone_samples::{
     load_asset, prepare_cached_with_quality, CacheKey, PreparedSample, SampleCache,
 };
 
+struct Binding {
+    source: SampleRef,
+    pcm: Arc<PreparedSample>,
+}
+
 /// Control-thread sample store shared by the plan compiler and instrument
 /// creation.
 pub struct SampleStore {
@@ -21,7 +26,8 @@ pub struct SampleStore {
     cache: Arc<SampleCache>,
     target_rate: Cell<u32>,
     resample_quality: Cell<ResampleQuality>,
-    prepared: RefCell<BTreeMap<String, Arc<PreparedSample>>>,
+    injected: Option<BTreeMap<String, Arc<PreparedSample>>>,
+    prepared: RefCell<BTreeMap<String, Binding>>,
 }
 
 impl SampleStore {
@@ -40,6 +46,7 @@ impl SampleStore {
             cache,
             target_rate: Cell::new(48_000),
             resample_quality: Cell::new(ResampleQuality::Sinc256),
+            injected: None,
             prepared: RefCell::new(BTreeMap::new()),
         }
     }
@@ -47,18 +54,18 @@ impl SampleStore {
     /// In-memory store for tests/renders that inject prepared samples
     /// directly; asset URIs are never read.
     pub fn from_prepared(samples: Vec<(String, Arc<PreparedSample>)>, sample_rate: u32) -> Self {
-        let store = Self::new(None);
+        let mut store = Self::new(None);
         store.target_rate.set(sample_rate);
-        for (id, sample) in samples {
-            store.prepared.borrow_mut().insert(id, sample);
-        }
+        store.injected = Some(samples.into_iter().collect());
         store
     }
 
     /// Engine sample rate prepared segments are converted to. Set by
     /// `RenderGraph::compile` before plan compilation.
     pub fn set_target_rate(&self, sample_rate: u32) {
-        self.target_rate.set(sample_rate);
+        if self.target_rate.replace(sample_rate) != sample_rate {
+            self.prepared.borrow_mut().clear();
+        }
     }
 
     /// Sinc quality tier used when resampling decoded assets.
@@ -76,6 +83,9 @@ impl SampleStore {
         sample_rate: u32,
     ) -> Result<(), OxitoneError> {
         self.set_target_rate(sample_rate);
+        // IDs belong to this revision. Only the content-addressed cache may
+        // survive a rebuild, and file-backed hits must recheck the file stamp.
+        self.prepared.borrow_mut().clear();
         for sample in &snapshot.samples {
             self.prepared_sample(sample)?;
         }
@@ -84,7 +94,16 @@ impl SampleStore {
 
     /// Return a previously prepared sample by ID (control thread).
     pub fn get_prepared(&self, sample_id: &str) -> Option<Arc<PreparedSample>> {
-        self.prepared.borrow().get(sample_id).cloned()
+        if let Some(injected) = &self.injected {
+            return injected
+                .get(sample_id)
+                .filter(|pcm| pcm.sample_rate == self.target_rate.get())
+                .cloned();
+        }
+        self.prepared
+            .borrow()
+            .get(sample_id)
+            .map(|binding| binding.pcm.clone())
     }
 
     /// Configured sinc resampling tier.
@@ -106,23 +125,49 @@ impl SampleStore {
 
 impl PlanSampleProvider for SampleStore {
     fn prepared_sample(&self, sample: &SampleRef) -> Result<Arc<PreparedSample>, OxitoneError> {
-        if let Some(hit) = self.prepared.borrow().get(&sample.id) {
-            return Ok(hit.clone());
-        }
         if self.target_rate.get() == 0 {
             return Err(OxitoneError::new(
                 codes::INVALID_PROJECT,
                 "sample store target rate is not set",
             ));
         }
+        if self.injected.is_some() {
+            return self.get_prepared(&sample.id).ok_or_else(|| {
+                OxitoneError::with_path(
+                    codes::ASSET_UNAVAILABLE,
+                    format!(
+                        "missing prepared PCM at {} Hz for {}",
+                        self.target_rate.get(),
+                        sample.id
+                    ),
+                    sample.asset_uri.clone(),
+                )
+            });
+        }
+        if let Some(binding) = self.prepared.borrow().get(&sample.id) {
+            if binding.source == *sample {
+                return Ok(binding.pcm.clone());
+            }
+        }
+        let pcm = self.prepare_file(sample)?;
+        self.prepared.borrow_mut().insert(
+            sample.id.clone(),
+            Binding {
+                source: sample.clone(),
+                pcm: pcm.clone(),
+            },
+        );
+        Ok(pcm)
+    }
+}
+
+impl SampleStore {
+    fn prepare_file(&self, sample: &SampleRef) -> Result<Arc<PreparedSample>, OxitoneError> {
         let path = self.resolve(&sample.asset_uri);
         let key =
             CacheKey::with_quality(sample, self.target_rate.get(), self.resample_quality.get())?;
         if let Some(hit) = self.cache.get(&key) {
             if self.cache.is_file_verified(&path, &sample.sha256)? {
-                self.prepared
-                    .borrow_mut()
-                    .insert(sample.id.clone(), hit.clone());
                 return Ok(hit);
             }
         }
@@ -135,9 +180,6 @@ impl PlanSampleProvider for SampleStore {
             self.resample_quality.get(),
         )?;
         self.cache.record_file_verified(path, &sample.sha256);
-        self.prepared
-            .borrow_mut()
-            .insert(sample.id.clone(), prepared.clone());
         Ok(prepared)
     }
 }
@@ -147,8 +189,7 @@ impl oxitone_mixer::effects::space::convolver::ImpulseProvider for SampleStore {
         &self,
         sample_id: &str,
     ) -> Result<oxitone_mixer::effects::space::convolver::Impulse, OxitoneError> {
-        let samples = self.prepared.borrow();
-        let sample = samples.get(sample_id).ok_or_else(|| {
+        let sample = self.get_prepared(sample_id).ok_or_else(|| {
             OxitoneError::with_path(
                 codes::ASSET_UNAVAILABLE,
                 "impulse sample is unavailable",
@@ -188,15 +229,11 @@ impl oxitone_mixer::effects::space::convolver::ImpulseProvider for SampleStore {
     }
 
     fn prepared_sample(&self, sample_id: &str) -> Result<Arc<PreparedSample>, OxitoneError> {
-        self.prepared
-            .borrow()
-            .get(sample_id)
-            .cloned()
-            .ok_or_else(|| {
-                OxitoneError::new(
-                    codes::ASSET_UNAVAILABLE,
-                    format!("prepared sample {sample_id:?} is unavailable"),
-                )
-            })
+        self.get_prepared(sample_id).ok_or_else(|| {
+            OxitoneError::new(
+                codes::ASSET_UNAVAILABLE,
+                format!("prepared sample {sample_id:?} is unavailable"),
+            )
+        })
     }
 }

@@ -106,7 +106,7 @@ impl Engine {
             &self.plugins,
             &store,
             options,
-            &self.parameter_events,
+            &self.events_at_rate(snapshot.sample_rate)?,
         )
     }
 
@@ -133,8 +133,9 @@ impl Engine {
         {
             resolved.master_limiter = false;
         }
-        if resolved.parameter_events.is_empty() && !self.parameter_events.is_empty() {
-            resolved.parameter_events = self.parameter_events.clone();
+        if resolved.parameter_events.is_empty() {
+            resolved.parameter_events =
+                self.events_at_rate(options.sample_rate.unwrap_or(snapshot.sample_rate))?;
         }
         let store = SampleStore::new(asset_base_dir.map(Path::to_path_buf));
         render_audio(snapshot, &self.plugins, &store, &resolved)

@@ -90,7 +90,9 @@ impl RenderGraph {
                             self.seek(start);
                             continue;
                         }
-                        count = count.min((end - cur) as usize);
+                        // Clamp in u64 first. On wasm32 a distant loop end
+                        // can otherwise wrap to a zero-length segment.
+                        count = (end - cur).min(count as u64) as usize;
                     }
                 }
             }
@@ -99,8 +101,8 @@ impl RenderGraph {
                     count = (step_frame - cur) as usize;
                 }
             }
-            if let Some(event) = self.param_queue.iter().find(|e| e.frame > cur) {
-                count = count.min(event.frame.saturating_sub(cur).min(count as u64) as usize);
+            if let Some(next) = self.param_queue.next_after(cur) {
+                count = (next - cur).min(count as u64) as usize;
             }
             if !self.rt_bindings.is_empty() && count > 1 {
                 if self.has_audio_rate_binding {

@@ -84,12 +84,41 @@ pub(crate) fn resolve_targets(options: &RenderOptions) -> Vec<ResolvedTarget> {
     }]
 }
 
+/// One reservation set spans the master, all formats and every stem. Compare
+/// names case-insensitively so a project is also safe on a default macOS volume.
+#[derive(Default)]
+pub(crate) struct OutputPaths(BTreeSet<String>);
+
+impl OutputPaths {
+    pub fn reserve(&mut self, candidate: PathBuf, format: AudioExportFormat) -> PathBuf {
+        let stem = candidate
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("output");
+        let ext = format_extension(format);
+        let mut path = candidate.clone();
+        let mut suffix = 0;
+        loop {
+            let normalized = std::path::absolute(&path).unwrap_or_else(|_| path.clone());
+            if self.0.insert(normalized.to_string_lossy().to_lowercase()) {
+                return path;
+            }
+            suffix += 1;
+            path = candidate.with_file_name(format!("{stem}_{suffix}.{ext}"));
+        }
+    }
+
+    pub fn stem(&mut self, dir: &Path, name: &str, format: AudioExportFormat) -> PathBuf {
+        let ext = format_extension(format);
+        self.reserve(dir.join(format!("{name}.{ext}")), format)
+    }
+}
+
 pub(crate) fn resolve_single_path(
     base: &Path,
     target: &ResolvedTarget,
     multi: bool,
-    used: &mut BTreeSet<PathBuf>,
-    idx: usize,
+    used: &mut OutputPaths,
 ) -> PathBuf {
     let ext = format_extension(target.format);
     let candidate = if let Some(p) = &target.explicit_path {
@@ -99,34 +128,19 @@ pub(crate) fn resolve_single_path(
     } else {
         base.with_extension(ext)
     };
-    if used.insert(candidate.clone()) {
-        return candidate;
-    }
-    let stem = candidate
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("output");
-    let unique = candidate.with_file_name(format!("{stem}_{idx}.{ext}"));
-    used.insert(unique.clone());
-    unique
+    used.reserve(candidate, target.format)
 }
 
 pub(crate) fn build_stem_format_targets(
     dir: &Path,
     stem_name: &str,
     targets: &[ResolvedTarget],
+    used: &mut OutputPaths,
 ) -> Vec<RenderFormatTarget> {
-    let mut used = BTreeSet::new();
     targets
         .iter()
-        .enumerate()
-        .map(|(i, t)| {
-            let ext = format_extension(t.format);
-            let mut candidate = dir.join(format!("{stem_name}.{ext}"));
-            if !used.insert(candidate.clone()) {
-                candidate = dir.join(format!("{stem_name}_{i}.{ext}"));
-                used.insert(candidate.clone());
-            }
+        .map(|t| {
+            let candidate = used.stem(dir, stem_name, t.format);
             RenderFormatTarget {
                 format: t.format,
                 path: Some(candidate.display().to_string()),

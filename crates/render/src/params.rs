@@ -228,16 +228,10 @@ impl RenderGraph {
         Ok(())
     }
 
-    /// Insert a pre-resolved event (realtime worker path: resolution
-    /// happened on the control thread against the session's
-    /// [`ParamTargetIndex`]). `frame` is used as-is.
+    /// Insert a pre-resolved event on a control-thread graph. Realtime sessions
+    /// reserve space before transferring the event to the audio thread.
     pub fn insert_queued_parameter(&mut self, event: QueuedParameterEvent) {
-        let position = self
-            .param_queue
-            .iter()
-            .position(|queued| queued.frame > event.frame)
-            .unwrap_or(self.param_queue.len());
-        self.param_queue.insert(position, event);
+        self.param_queue.insert(event);
     }
 
     /// Number of queued, not-yet-applied host parameter events.

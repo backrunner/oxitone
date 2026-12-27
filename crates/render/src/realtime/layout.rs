@@ -4,33 +4,53 @@
 //! Runs on the render worker (buffered mode) or, in direct mode, inside
 //! the callback as the final interleave step — allocation-free either way.
 
-/// Convert a stereo block to interleaved device layout. `out` must hold
-/// exactly `frames * channels` samples.
-pub fn stereo_to_device(left: &[f32], right: &[f32], out: &mut [f32], channels: usize) {
-    let frames = left.len().min(right.len());
-    debug_assert!(out.len() >= frames * channels);
-    match channels {
-        1 => {
-            for (i, slot) in out[..frames].iter_mut().enumerate() {
-                *slot = 0.5 * (left[i] + right[i]);
+/// Zero-based device routing selected on the control thread.
+#[derive(Clone, Copy)]
+pub struct DeviceLayout {
+    pub(super) channels: usize,
+    pair: [usize; 2],
+}
+
+impl DeviceLayout {
+    pub fn new(channels: usize, preferred: Option<[usize; 2]>) -> Self {
+        assert!(channels > 0);
+        let pair = preferred
+            .filter(|&[l, r]| l != r && l < channels && r < channels)
+            .unwrap_or([0, 1]);
+        Self { channels, pair }
+    }
+
+    /// Write an interleaved device block. Unrouted channels must be silent.
+    pub fn write(self, left: &[f32], right: &[f32], out: &mut [f32]) {
+        let frames = left.len().min(right.len());
+        debug_assert!(out.len() >= frames * self.channels);
+        let [l, r] = self.pair;
+        match self.channels {
+            1 => {
+                for (i, slot) in out[..frames].iter_mut().enumerate() {
+                    *slot = oxitone_dsp::gain_pan::stereo_to_mono(left[i], right[i]);
+                }
             }
-        }
-        2 => {
-            for i in 0..frames {
-                out[2 * i] = left[i];
-                out[2 * i + 1] = right[i];
+            2 => {
+                for i in 0..frames {
+                    out[2 * i + l] = left[i];
+                    out[2 * i + r] = right[i];
+                }
             }
-        }
-        n => {
-            for i in 0..frames {
-                let base = i * n;
-                out[base] = left[i];
-                out[base + 1] = right[i];
-                for slot in &mut out[base + 2..base + n] {
-                    *slot = 0.0;
+            n => {
+                for (i, frame) in out[..frames * n].chunks_exact_mut(n).enumerate() {
+                    frame.fill(0.);
+                    frame[l] = left[i];
+                    frame[r] = right[i];
                 }
             }
         }
+    }
+}
+
+impl From<&oxitone_io_macos::StreamInfo> for DeviceLayout {
+    fn from(info: &oxitone_io_macos::StreamInfo) -> Self {
+        Self::new(info.channels as usize, info.preferred_stereo)
     }
 }
 

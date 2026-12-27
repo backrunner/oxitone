@@ -45,6 +45,7 @@ impl SimulatedSink {
             sample_rate: config.sample_rate,
             frames_per_slice: config.frames_per_slice,
             channels: config.channels,
+            preferred_stereo: None,
             device_latency_frames: config.latency_frames,
             safety_offset_frames: config.safety_offset_frames,
             rate_adapted: false,

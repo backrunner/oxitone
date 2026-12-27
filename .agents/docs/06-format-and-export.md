@@ -60,7 +60,13 @@ CLI render/export-midi 同时接受这个工程目录或标准文件名 `oxitone
 
 ## Sample 导入策略
 
-导入阶段识别 WAV、AIFF（含 8/12/16/20/24-bit int 与 IEEE float32/float64）、FLAC、MP3/MP4/M4A 音频轨、ADTS AAC（解析 ADTS 帧头并向 AAC 解码器注入 MPEG-4 AudioSpecificConfig）和 Ogg Vorbis。压缩与低位深样本解码后统一提升到有限 `f32`，并与源采样率差异通过可配置 windowed-sinc（`64-sinc` / `256-sinc` / `512-sinc`，默认 `256-sinc`）高质量重采样对齐。大于 2 声道采用 ITU-R BS.775 矩阵下混为立体声（中置 C 按 `1/√2` 等功率混入 L/R，5.1 LFE 按 `0.5` 等量混入 L/R，Ls/Rs 分别混入 L/R）。不能静默覆盖用户原文件；失败时给出 asset path、format 和稳定错误码：容器/编码/位深/声道布局无法表示时报 `SampleFormatUnsupported`，content hash 不匹配或资产不可读时报 `AssetUnavailable`。
+导入阶段识别 WAV、AIFF/AIFC（含 8/12/16/20/24/32-bit int 与 IEEE float32/float64）、FLAC、MP3/MP4/M4A 音频轨、ADTS AAC（解析 ADTS 帧头并向 AAC 解码器注入 MPEG-4 AudioSpecificConfig）和 Ogg Vorbis。样本解码后统一转换到有限 `f32`，并与源采样率差异通过可配置 windowed-sinc（`64-sinc` / `256-sinc` / `512-sinc`，默认 `256-sinc`）高质量重采样对齐。大于 2 声道采用 ITU-R BS.775 矩阵下混为立体声（中置 C 按 `1/√2` 等功率混入 L/R，5.1 LFE 按 `0.5` 等量混入 L/R，Ls/Rs 分别混入 L/R）。不能静默覆盖用户原文件；失败时给出 asset path、format 和稳定错误码：容器/编码/位深/声道布局无法表示时报 `SampleFormatUnsupported`，content hash 不匹配或资产不可读时报 `AssetUnavailable`。
+
+WAVEFORMATEXTENSIBLE 按有效位数读取左对齐整数并屏蔽低位填充，包括 24-in-32。
+AIFF/AIFC 接受协议能表达的正整数 Hz，拒绝非整数采样率。IEEE 浮点输入保留有限
+`f32` 可表示的微弱和超满幅电平。不得跳过坏包、忽略截断帧、错误步长或流中途的
+采样率及声道布局变化。多通道优先用声明的 speaker mask，未标注时沿用约定通道
+顺序。下混在 `f64` 中补偿累加，拒绝无法识别的方位及超出有限 `f32` 的结果。
 
 ## 多格式离线音频导出（`renderAudio` / `renderWav`）
 
@@ -72,6 +78,10 @@ CLI render/export-midi 同时接受这个工程目录或标准文件名 `oxitone
 - **OGG Vorbis**：非 Wasm 原生宿主通过 `vorbis_rs` 支持 Quality VBR（`quality: -0.2..=1.0`，默认 0.5）。
 - **M4A / AAC（macOS）**：macOS 通过原生 `AudioToolbox` `ExtAudioFile` 编码 AAC-LC（MP4 `.m4a` 与 ADTS `.aac`）。
 - **超高采样率与编码上限适配**：当渲染 `sampleRate` 超过目标编码器支持的最高采样率（MP3 / M4A / AAC 上限 48 kHz / 44.1 kHz；FLAC Streamable Subset 上限 96 kHz / 88.2 kHz；OGG 上限 192 kHz / 176.4 kHz）时，导出管道自动在编码前插入 `Sinc512` `RateAdapter`（`prime_zeros` 无瞬态预热，并对 `|x| > 0.985` 的高陡度滤波 Gibbs 过冲施加连续可微的 `< 1.0` 软天花板保护，`<= 0.985` 逐 bit 线性直通）无混叠降采样，并在 `RenderFileReport.{format, sampleRate}` 返回实际格式与采样率，既保留工程高采样率 DSP 净空又保证多格式 `formats` 同 pass 成功导出。
+
+裸 ADTS AAC 按完整编码包写出，无法从文件准确得知原始音频的起止位置。解码保留
+编码延迟及尾填充。需要与其他轨道精确对齐时优先使用 WAV、FLAC 或包含时间信息
+的 M4A。导出报告的图延迟以工程渲染帧计，独立于编码器填充。
 
 编辑只写 `SampleEditSpec`，保持原始资源不可变。`trim → removeDc → declip → level → normalize → fadeIn/fadeOut → SRC` 在 prepare/offline cache 阶段顺序应用；实时播放引用已经准备好的 PCM segment。
 
@@ -122,6 +132,10 @@ prepare 资源查找。缓存导入后可删除源文件，保存/移动/恢复�
 
 - **Dither**：bit depth 降低只在导出边界发生。16/24-bit 导出默认加 1 LSB TPDF dither（`dither: 'none'` 可关闭）；32-bit float 不加 dither。dither 使用项目 seed 驱动的 versioned PRNG，保证相同快照导出字节一致。
 - **Stem 导出**：`stems: 'mixer-channels'|'tracks'` 时 `path` 是输出目录，master 文件始终附带。Mixer stems 使用同一 RenderGraph、seed 和 transport 区间，在各 bus 送入 Master 前、完成 PDC 后 tap；包含该 bus 实例直接送往 Master 的辅助输出，其余输出计入最终送入 Master 的目标 bus。求和重建的是这些 bus 对 Master 入口的贡献，不包含 Master inserts/fader 和最终 limiter；不能与经过非线性 Master 处理的文件直接逐样本相加比较。Track stems 分别关闭其他 Track 后通过完整图导出，保留辅助输入输出、侧链和效果路由；非线性/跨 Track 处理不承诺分轨求和等于总混音。
+- 单目标和多目标分轨同样继承每个目标的位深、压缩与 dither 选项。各轨以稳定 ID
+  区分噪声序列，重复导出可复现。Master 与全部分轨路径在一次导出内统一分配，
+  文件名大小写、清洗后重名、同格式多目标及已有编号之间的冲突按序消解。
+  RIFF 长度检查包括 36 字节的 chunk 开销。编码前拒绝非有限 PCM 与长度不同的平面。
 - **Render report**：每次导出返回每个文件的 `durationSeconds`、`peakDbfs`、4x oversampled `truePeakDbfs`（结束时 `flushed_true_peak` 排空多相 FIR 尾帧）、EBU R128 `integratedLufs`，以及图内部总延迟 `graphLatencyFrames`。loudness 计算与导出共用同一遍渲染，不允许二次渲染引入差异。
 - 导出和预览都调用 `oxitone_dsp::meter` 的 K 加权和综合响度计算。48 kHz 的两级滤波分别对照 [ITU-R BS.1770-5](https://www.itu.int/rec/R-REC-BS.1770/en) 附件 1 的表 1、表 2，其他采样率按工作频率双线性预畸变并归一化 Stage-2 RLB 高频通带增益（44.1–192 kHz 下 1 kHz 偏差 `< 0.01 dB`）。每 100 ms 统计一次左右声道加权能量，用完整的 400 ms 窗口做两轮筛选，先排除不高于 −70 LUFS 的窗口，再同时应用绝对门限和相对门限（第一轮均值减 10 LU）。预览按保留历史计算，导出按完整文件计算。计量不改变送给编码器的 PCM。
 - Metronome 默认不进导出，`includeMetronome: true` 时混入 master 与所有 stem。
@@ -135,6 +149,7 @@ prepare 资源查找。缓存导入后可删除源文件，保存/移动/恢复�
 PCM 不进入 JavaScript。样本先夹到 [-1, 1]。输出写入同目录临时文件、fsync 后 rename
 覆盖目标，失败不留下半写文件。Ogg stream serial 由输入 SHA-256 与区间派生，相同输入
 产生相同字节。返回 `{ path, sha256, format: 'ogg', sampleRate, channels, frames, encoder }`；
+`startFrame` 和 `frames` 只接受非负安全整数或 `u64` 范围的 bigint，调用原生接口前校验并定位错误字段。
 区间越界、空区间或 quality 越界报 `InvalidProject`，编码或写入失败报 `AssetUnavailable`。
 导出后由导入器读回得到相同帧数。渲染与编码分开：典型用法是 `renderWav` 写 float32
 WAV，再从其中截取所需帧编码。编码器仅在原生宿主（`oxitone-samples` 的 `ogg-encode`

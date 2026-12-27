@@ -39,6 +39,7 @@ fn direct_swaps_retire_plugins_without_destroying_them_in_pull() {
     let mut graph = compile_graph();
     graph.channels[0].instrument = Box::new(DropProbe(drops.clone()));
     graph.seek(1024);
+    let initial = graph.plugin_controls();
     let mut core = DirectCore::new(
         graph,
         slot,
@@ -47,16 +48,21 @@ fn direct_swaps_retire_plugins_without_destroying_them_in_pull() {
         events,
         counters,
         mirror.clone(),
-        2,
+        super::layout::DeviceLayout::new(2, None),
     );
+    assert!(initial.check(&initial.generation()).is_ok());
+    let mut controls = vec![];
     for _ in 0..3 {
-        assert!(commands
-            .push(WorkerMsg::ReplaceGraph(compile_graph()))
-            .is_ok());
+        let replacement = compile_graph();
+        controls.push(replacement.plugin_controls());
+        assert!(commands.push(WorkerMsg::ReplaceGraph(replacement)).is_ok());
     }
     core.pull(&mut [0.; 256]);
     assert_eq!(drops.load(Ordering::SeqCst), 0);
     assert!(retired.is_full());
+    assert!(initial.check(&initial.generation()).is_err());
+    assert!(controls[1].check(&controls[1].generation()).is_ok());
+    assert!(controls[2].check(&controls[2].generation()).is_err());
     assert_eq!(mirror.load().1, 1152, "swap retains cursor");
     let old = retired.pop().unwrap();
     assert_eq!(drops.load(Ordering::SeqCst), 0);
@@ -68,6 +74,7 @@ fn direct_swaps_retire_plugins_without_destroying_them_in_pull() {
         "pending swap resumes after reclamation"
     );
     assert_eq!(mirror.load().1, 1280);
+    assert!(controls[2].check(&controls[2].generation()).is_ok());
 }
 
 #[test]
@@ -91,7 +98,7 @@ fn worker_defers_graph_and_device_chain_destruction() {
         counters,
         mirror,
         slot,
-        2,
+        super::layout::DeviceLayout::new(2, None),
         128,
     );
     assert!(commands
@@ -102,7 +109,7 @@ fn worker_defers_graph_and_device_chain_destruction() {
             ring: Arc::new(SpscRing::new(512, 1)),
             resampler: None,
             dev_block_frames: 128,
-            channels: 1,
+            layout: super::layout::DeviceLayout::new(1, None),
             convert_buf: vec![0.; 128],
             resample_buf: vec![0.; 136],
             workgroup: None,
@@ -142,7 +149,7 @@ fn worker_shutdown_ignores_full_command_and_retirement_queues() {
         counters,
         mirror,
         slot.clone(),
-        2,
+        super::layout::DeviceLayout::new(2, None),
         128,
     );
     std::thread::spawn(move || core.run()).join().unwrap();

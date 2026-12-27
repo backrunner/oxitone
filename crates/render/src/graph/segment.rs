@@ -37,11 +37,7 @@ impl RenderGraph {
 
         // Host parameter events due at or before this block's start
         // (control rate, ahead of automation application).
-        while let Some(event) = self.param_queue.front() {
-            if event.frame > cur {
-                break;
-            }
-            let event = self.param_queue.pop_front().expect("front checked");
+        while let Some(event) = self.param_queue.pop_due(cur) {
             crate::bindings::apply_rt_target(self, &event.target, event.value);
         }
 

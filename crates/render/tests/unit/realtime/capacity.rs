@@ -6,6 +6,36 @@ use super::{
 };
 use std::sync::{atomic::AtomicBool, Arc, Mutex};
 
+#[test]
+fn a_full_callback_always_fits_before_the_worker_runs_out_of_space() {
+    for rate in [44_100.0, 48_000.0, 48_000.1, 96_000.0] {
+        let info = oxitone_io_macos::StreamInfo {
+            device: 0,
+            sample_rate: rate,
+            frames_per_slice: 513,
+            channels: 2,
+            preferred_stereo: None,
+            device_latency_frames: 0,
+            safety_offset_frames: 0,
+            rate_adapted: false,
+            diagnostics: Vec::new(),
+        };
+        let (ring, src, block) =
+            super::conversion::build_chain(&info, &super::RealtimeConfig::default(), 48_000.0, 128);
+        assert_eq!(src.is_some(), rate != 48_000.0);
+        assert_eq!(ring.write_frames(&[0.; 1024]), 512);
+        let slack = if src.is_some() {
+            super::conversion::SRC_SLACK
+        } else {
+            0
+        };
+        assert!(
+            ring.available_to_write_frames() >= block + slack,
+            "rate {rate}"
+        );
+    }
+}
+
 fn worker(ring: Arc<SpscRing>, resampler: Option<Box<ResamplerPair>>) -> WorkerCore {
     let (commands, events, _, counters, mirror) = fresh_queues();
     WorkerCore::new(
@@ -19,7 +49,7 @@ fn worker(ring: Arc<SpscRing>, resampler: Option<Box<ResamplerPair>>) -> WorkerC
         counters,
         mirror,
         Arc::new(Mutex::new(None)),
-        2,
+        super::layout::DeviceLayout::new(2, None),
         128,
     )
 }
@@ -55,4 +85,41 @@ fn resampling_still_reserves_its_extra_output_headroom() {
     assert!(!core.has_render_capacity()); // 128 free frames < 128 + 8.
     assert_eq!(ring.read_frames(&mut [0.; 16]), 8);
     assert!(core.has_render_capacity());
+}
+
+#[test]
+fn device_conversion_matches_offline_from_the_very_first_frame() {
+    for (from, to) in [(48_000, 44_100), (44_100, 48_000), (192_000, 48_000)] {
+        let block = 128;
+        let bound = (block as f64 * f64::from(to) / f64::from(from)).ceil() as usize;
+        let mut pair = ResamplerPair::new(f64::from(from), f64::from(to), block, bound);
+        let mut left = vec![0.; 2048];
+        let mut right = left.clone();
+        left[0] = 0.875;
+        right[1] = -0.625;
+        left[2047] = -0.25;
+        right[2046] = 0.125;
+        let expected_l = oxitone_samples::resample::resample_channel(&left, from, to);
+        let expected_r = oxitone_samples::resample::resample_channel(&right, from, to);
+        left.resize(4096, 0.);
+        right.resize(4096, 0.);
+        let mut got = Vec::new();
+        let mut scratch = vec![0.; (bound + 8) * 2];
+        for (l, r) in left.chunks(block).zip(right.chunks(block)) {
+            let n = pair.process_block(
+                l,
+                r,
+                &mut scratch,
+                super::layout::DeviceLayout::new(2, None),
+            );
+            got.extend_from_slice(&scratch[..2 * n]);
+        }
+        for i in 0..expected_l.len() {
+            assert_eq!(
+                [got[2 * i], got[2 * i + 1]],
+                [expected_l[i], expected_r[i]],
+                "{from}→{to} frame {i}"
+            );
+        }
+    }
 }

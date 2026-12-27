@@ -68,19 +68,17 @@ impl RenderGraph {
         samples: &SampleStore,
         options: &RenderGraphOptions,
     ) -> Result<Self, OxitoneError> {
-        let sample_rate = options.compile.sample_rate.unwrap_or(snapshot.sample_rate);
+        let (sample_rate, max_block_size) = options.compile.audio_config(snapshot)?;
         let configured_registry = configured_registry::prepare(
             snapshot,
             registry,
             &HostContext {
                 sample_rate: f64::from(sample_rate),
-                max_block_size: options.compile.block_size.unwrap_or(snapshot.block_size),
+                max_block_size,
             },
         )?;
         let registry = &configured_registry;
-        if let Some(quality) = options.compile.resample_quality {
-            samples.set_resample_quality(quality);
-        }
+        samples.set_resample_quality(options.compile.resample_quality.unwrap_or_default());
         samples.prepare_all(snapshot, sample_rate)?;
         let compile = CompileOptions {
             respect_solo: options.respect_solo,

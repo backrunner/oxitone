@@ -17,7 +17,7 @@ use std::sync::Arc;
 use oxitone_io_macos::Pull;
 
 use super::diagnostics::{event_codes, DiagnosticEvent, EventProducer, RtCounters, Severity};
-use super::layout::stereo_to_device;
+use super::layout::DeviceLayout;
 use super::ring::SpscQueue;
 use super::worker::{apply_transport, ReturnSlot, TransportMirror, WorkerMsg};
 use crate::graph::RenderGraph;
@@ -32,7 +32,7 @@ pub(crate) struct DirectCore {
     mirror: Arc<TransportMirror>,
     block_left: Vec<f32>,
     block_right: Vec<f32>,
-    channels: usize,
+    layout: DeviceLayout,
     block_size: usize,
     fault_latched: bool,
 }
@@ -47,8 +47,9 @@ impl DirectCore {
         events: Arc<SpscQueue<DiagnosticEvent>>,
         counters: Arc<RtCounters>,
         mirror: Arc<TransportMirror>,
-        channels: usize,
+        layout: DeviceLayout,
     ) -> Self {
+        graph.controls.activate();
         mirror.store_generation(graph.generation());
         let block_size = graph.block_size();
         Self {
@@ -61,7 +62,7 @@ impl DirectCore {
             mirror,
             block_left: vec![0.0; block_size],
             block_right: vec![0.0; block_size],
-            channels,
+            layout,
             block_size,
             fault_latched: false,
         }
@@ -81,19 +82,19 @@ impl DirectCore {
             }
             WorkerMsg::Param(event) => {
                 if let Some(graph) = self.graph.as_mut() {
-                    if event.generation.is_none_or(|gen| gen == graph.generation()) {
-                        graph.insert_queued_parameter(event);
-                    }
+                    graph.param_queue.accept_reserved(event, graph.generation());
                 }
             }
             WorkerMsg::ReplaceGraph(mut graph) => {
                 if let Some(old) = self.graph.as_ref() {
+                    old.controls.retire();
                     graph.transport.state = old.transport.state;
                     graph.seek(old.transport.cursor);
                     graph.eval_ctx = old.eval_ctx;
                     graph.transport.loop_region = old.transport.loop_region;
                 }
                 self.fault_latched = false;
+                graph.controls.activate();
                 let generation = graph.generation();
                 let state = graph.state();
                 let cursor = graph.transport().cursor;
@@ -127,7 +128,7 @@ impl DirectCore {
             out.fill(0.0);
             return;
         };
-        let frames = out.len() / self.channels;
+        let frames = out.len() / self.layout.channels;
         if frames != self.block_size {
             // The session guarantees frames_per_slice == block_size before
             // choosing direct mode; stay silent rather than corrupt state.
@@ -155,7 +156,7 @@ impl DirectCore {
             ));
             graph.transport_mut().stop();
         }
-        stereo_to_device(&self.block_left, &self.block_right, out, self.channels);
+        self.layout.write(&self.block_left, &self.block_right, out);
         self.mirror.store(graph.state(), graph.transport().cursor);
     }
 

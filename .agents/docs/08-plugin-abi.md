@@ -173,7 +173,7 @@ process/reset/tail/latency 不得分配或释放 heap、加锁、阻塞、I/O、
 
 - 音频是宿主拥有的 non-interleaved f32 buffer；所有表的 count 都是实际可访问长度。
   process 的指针只在该次调用期间有效，不得保留或越界访问。
-- 宿主图是 stereo。mono 输入取 (L+R)/2，mono 输出复制到 L/R；
+- 宿主图是 stereo。mono 输入以 `f64` 计算 (L+R)/2 后写入 `f32`，防止两个有限输入相加溢出。mono 输出复制到 L/R。
   sidechain 存在时固定提供两个声道，缺省时 count 为 0。
 - note 事件含 frame_offset、kind（0 on / 1 off）、pitch（0..127）和 velocity（0..1）。
 - 参数通过 descriptor 索引传递物理值，frame_offset 小于 frames；

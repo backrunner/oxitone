@@ -76,7 +76,7 @@ impl RenderGraph {
             dispatcher,
             rt_bindings: Vec::new(),
             has_audio_rate_binding: false,
-            param_queue: VecDeque::with_capacity(4096),
+            param_queue: ParameterQueue::new(),
             respect_solo,
             eval_ctx: EvalContext::default(),
             faulted: false,

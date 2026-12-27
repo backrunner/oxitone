@@ -14,7 +14,7 @@ use oxitone_core::PROTOCOL_VERSION;
 
 use super::diagnostics::RtCounters;
 use super::direct::DirectCore;
-use super::layout::stereo_to_device;
+use super::layout::DeviceLayout;
 use super::ring::{SpscQueue, SpscRing};
 use super::worker::{make_buffered_pull, ResamplerPair, TransportMirror, WorkerCore, WorkerMsg};
 use crate::realtime::diagnostics::DiagnosticEvent;
@@ -157,8 +157,16 @@ pub(super) fn fresh_queues() -> TestQueues {
 fn direct_and_buffered_modes_are_sample_accurate() {
     let blocks = 64;
     let block = 128;
-    let channels = 2;
+    for layout in [
+        DeviceLayout::new(2, None),
+        DeviceLayout::new(6, Some([5, 3])),
+    ] {
+        assert_layout_parity(blocks, block, layout);
+    }
+}
 
+fn assert_layout_parity(blocks: usize, block: usize, layout: DeviceLayout) {
+    let channels = layout.channels;
     // Reference: plain process_block + layout conversion.
     let mut reference = compile_graph();
     reference.transport_mut().play_from(0, None);
@@ -168,7 +176,7 @@ fn direct_and_buffered_modes_are_sample_accurate() {
         reference.process_block(&mut l, &mut r);
         let start = expected.len();
         expected.resize(start + block * channels, 0.0);
-        stereo_to_device(&l, &r, &mut expected[start..], channels);
+        layout.write(&l, &r, &mut expected[start..]);
     }
 
     // Direct mode.
@@ -182,7 +190,7 @@ fn direct_and_buffered_modes_are_sample_accurate() {
         worker_events,
         counters,
         mirror,
-        channels,
+        layout,
     );
     let mut direct_out = Vec::with_capacity(blocks * block * channels);
     let mut chunk = vec![0.0; block * channels];
@@ -207,7 +215,7 @@ fn direct_and_buffered_modes_are_sample_accurate() {
         counters.clone(),
         mirror.clone(),
         return_slot,
-        channels,
+        layout,
         block,
     );
     let mut pull = make_buffered_pull(ring, counters, callback_events, mirror, None);
@@ -251,32 +259,31 @@ fn resampler_pair_preserves_sine() {
             })
             .collect();
         let r = l.clone();
-        let frames = pair.process_block(&l, &r, &mut out, 2);
+        let frames = pair.process_block(&l, &r, &mut out, DeviceLayout::new(2, None));
         for f in 0..frames {
             produced.push(out[2 * f]);
         }
     }
-    // 1.7067 s of project audio → ~1.7067 s of device audio minus initial Sinc256 window fill.
+    // The output stream starts on input frame zero and waits for the right half-window.
     let step = project_rate / device_rate;
     let delay = pair.group_delay_project_frames();
-    let expected = (blocks * block) as f64 * device_rate / project_rate - 2.0 * delay / step;
+    let expected = (((blocks * block) as f64 - delay) / step).ceil();
     assert!(
-        (produced.len() as f64 - expected).abs() < 2.0 * block as f64,
+        (produced.len() as f64 - expected).abs() < 1.0,
         "produced {} frames, expected ≈{expected}",
         produced.len()
     );
-    // After the group delay, output frame j corresponds to project
-    // input position `latency + j * step`.
+    // Skip filter startup for the steady-state measurement.
     let start = (delay / step) as usize + 64;
     let check = &produced[start..start + 2048];
     let max_err = check
         .iter()
         .enumerate()
         .map(|(i, &x)| {
-            let input_pos = delay + (start + i) as f64 * step;
+            let input_pos = (start + i) as f64 * step;
             let t = input_pos / project_rate;
             (x - (2.0 * std::f64::consts::PI * 440.0 * t).sin() as f32).abs()
         })
         .fold(0.0f32, f32::max);
-    assert!(max_err < 0.02, "max sine deviation {max_err}");
+    assert!(max_err < 1e-5, "max sine deviation {max_err}");
 }

@@ -148,7 +148,8 @@ impl PluginInstance for CInstance {
             }
             if input_count == 1 {
                 for n in 0..ctx.frames {
-                    self.mono[n] = (ctx.inputs[0][n] + ctx.inputs[1][n]) * 0.5;
+                    self.mono[n] =
+                        oxitone_dsp::gain_pan::stereo_to_mono(ctx.inputs[0][n], ctx.inputs[1][n]);
                 }
                 inputs[0] = self.mono.as_ptr();
             } else {

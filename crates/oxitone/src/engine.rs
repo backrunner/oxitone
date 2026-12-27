@@ -42,7 +42,9 @@ pub struct Engine {
     #[cfg(not(target_family = "wasm"))]
     pub(crate) session: Option<RealtimeSession>,
     pub(crate) param_index: Option<ParamTargetIndex>,
-    pub(crate) parameter_events: Vec<ParameterEventInput>,
+    // The graph may have moved to a session. Host events remain in its frame domain.
+    event_sample_rate: Option<u32>,
+    parameter_events: Vec<ParameterEventInput>,
     pub(crate) sample_cache: Arc<SampleCache>,
 }
 
@@ -96,6 +98,7 @@ impl Engine {
             #[cfg(not(target_family = "wasm"))]
             session: None,
             param_index: None,
+            event_sample_rate: None,
             parameter_events: Vec::new(),
             sample_cache: Arc::new(SampleCache::new()),
         })
@@ -168,6 +171,7 @@ impl Engine {
             ),
             &options,
         )?;
+        let sample_rate = graph.plan().sample_rate;
         let param_index = ParamTargetIndex::from_graph(&graph);
         let controls = graph.plugin_controls();
 
@@ -177,9 +181,7 @@ impl Engine {
             self.graph = None;
         } else {
             if let Some(previous) = self.graph.as_ref() {
-                graph.seek(previous.transport().cursor);
-                graph.transport_mut().state = previous.transport().state;
-                graph.transport_mut().loop_region = previous.transport().loop_region;
+                graph.inherit_transport(previous)?;
             }
             graph.activate_plugin_controls();
             self.graph = Some(graph);
@@ -187,9 +189,7 @@ impl Engine {
         #[cfg(target_family = "wasm")]
         {
             if let Some(previous) = self.graph.as_ref() {
-                graph.seek(previous.transport().cursor);
-                graph.transport_mut().state = previous.transport().state;
-                graph.transport_mut().loop_region = previous.transport().loop_region;
+                graph.inherit_transport(previous)?;
             }
             graph.activate_plugin_controls();
             self.graph = Some(graph);
@@ -198,6 +198,7 @@ impl Engine {
         self.controls = Some(controls);
         self.last_revision = Some(snapshot.revision);
         self.param_index = Some(param_index);
+        self.event_sample_rate = Some(sample_rate);
         self.parameter_events.clear();
         Ok(())
     }
@@ -220,7 +221,7 @@ impl Engine {
         value: f64,
         at_frame: Option<u64>,
     ) -> Result<(), OxitoneError> {
-        let event = ParameterEventInput {
+        let mut event = ParameterEventInput {
             entity_id: entity_id.into(),
             parameter_id: parameter_id.into(),
             value,
@@ -230,13 +231,38 @@ impl Engine {
         if let Some(session) = self.session.as_ref() {
             let index = self.param_index.as_ref().ok_or_else(not_compiled)?;
             let resolved = resolve_parameter_event(index, &event, session.cursor())?;
+            event.at_frame = Some(resolved.frame);
             session.enqueue_parameter(resolved)?;
             self.parameter_events.push(event);
             return Ok(());
         }
         let graph = self.graph.as_mut().ok_or_else(not_compiled)?;
+        event.at_frame.get_or_insert(graph.transport().cursor);
         graph.enqueue_parameter(&event)?;
         self.parameter_events.push(event);
         Ok(())
+    }
+    /// Replay accepted events at the same elapsed time. Frame conversion never
+    /// changes the original schedule, even across multiple offline passes.
+    pub(crate) fn events_at_rate(
+        &self,
+        rate: u32,
+    ) -> Result<Vec<ParameterEventInput>, OxitoneError> {
+        let mut events = self.parameter_events.clone();
+        if let Some(from) = self.event_sample_rate.filter(|&from| from != rate) {
+            for event in &mut events {
+                if let Some(frame) = event.at_frame {
+                    event.at_frame = Some(
+                        oxitone_core::rescale_frame(frame, from, rate).ok_or_else(|| {
+                            OxitoneError::new(
+                                codes::INVALID_PROJECT,
+                                "invalid parameter frame at the requested sample rate",
+                            )
+                        })?,
+                    );
+                }
+            }
+        }
+        Ok(events)
     }
 }

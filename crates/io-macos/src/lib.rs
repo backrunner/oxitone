@@ -17,11 +17,15 @@
 //! session's control/monitor thread, where all rebuilds happen.
 
 #[cfg(target_os = "macos")]
+mod callback;
+#[cfg(target_os = "macos")]
 mod cf;
 #[cfg(target_os = "macos")]
 mod device;
 #[cfg(target_os = "macos")]
 mod events;
+#[cfg(target_os = "macos")]
+mod format;
 #[cfg(target_os = "macos")]
 mod props;
 #[cfg(target_os = "macos")]

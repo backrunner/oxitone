@@ -2,7 +2,7 @@
 
 use oxitone_core::wire::{AudioExportFormat, ResampleQuality};
 use oxitone_core::OxitoneError;
-use oxitone_dsp::resample::SincResampler;
+use oxitone_dsp::resample::{FixedRatePlan, FixedRateResampler};
 
 const MP3_AAC_RATES: [u32; 9] = [
     8_000, 11_025, 12_000, 16_000, 22_050, 24_000, 32_000, 44_100, 48_000,
@@ -51,10 +51,9 @@ pub fn resolve_target_sample_rate(format: AudioExportFormat, render_rate: u32) -
 }
 
 struct ResamplingState {
-    resamplers: [SincResampler; 2],
+    resamplers: [FixedRateResampler; 2],
     in_rate: u32,
     out_rate: u32,
-    step: f64,
     total_in: u64,
     total_out: u64,
     out_l: Vec<f32>,
@@ -93,19 +92,18 @@ impl RateAdapter {
         }
         let block = max_block.max(1);
         let step = f64::from(in_rate) / f64::from(out_rate);
-        let mut left = SincResampler::with_quality(ResampleQuality::Sinc512, step, block);
-        let mut right = SincResampler::with_quality(ResampleQuality::Sinc512, step, block);
-        let prefix = left.latency_input_frames(step).round().max(0.0) as u64;
-        left.prime_zeros(prefix);
-        right.prime_zeros(prefix);
+        let plan = FixedRatePlan::new(
+            ResampleQuality::Sinc512,
+            f64::from(in_rate),
+            f64::from(out_rate),
+        );
         let zeros = vec![0.0f32; block];
         let out_cap = ((block as f64 / step).ceil() as usize + 64).max(block);
         Self {
             inner: Some(ResamplingState {
-                resamplers: [left, right],
+                resamplers: [plan.channel(block), plan.channel(block)],
                 in_rate,
                 out_rate,
-                step,
                 total_in: 0,
                 total_out: 0,
                 out_l: vec![0.0; out_cap],
@@ -124,6 +122,12 @@ impl RateAdapter {
     where
         F: FnMut(&[f32], &[f32]) -> Result<(), OxitoneError>,
     {
+        if left.len() != right.len() || left.iter().chain(right).any(|v| !v.is_finite()) {
+            return Err(OxitoneError::new(
+                oxitone_core::codes::INVALID_PROJECT,
+                "export requires equal-length finite PCM planes",
+            ));
+        }
         let Some(state) = &mut self.inner else {
             return emit(left, right);
         };
@@ -131,10 +135,8 @@ impl RateAdapter {
         let mut pos = 0usize;
         while pos < left.len() {
             let chunk_end = (pos + state.zeros.len()).min(left.len());
-            let rl =
-                state.resamplers[0].process(&left[pos..chunk_end], &mut state.out_l, state.step);
-            let rr =
-                state.resamplers[1].process(&right[pos..chunk_end], &mut state.out_r, state.step);
+            let rl = state.resamplers[0].process(&left[pos..chunk_end], &mut state.out_l);
+            let rr = state.resamplers[1].process(&right[pos..chunk_end], &mut state.out_r);
             debug_assert_eq!(rl, rr);
             pos += rl.consumed;
             if rl.produced > 0 {
@@ -159,13 +161,18 @@ impl RateAdapter {
         let expected_out = if state.total_in == 0 {
             0
         } else {
-            ((state.total_in as f64 * f64::from(state.out_rate) / f64::from(state.in_rate)).round()
-                as u64)
+            oxitone_core::rescale_frame(state.total_in, state.in_rate, state.out_rate)
+                .ok_or_else(|| {
+                    OxitoneError::new(
+                        oxitone_core::codes::INVALID_PROJECT,
+                        "resampled frame count exceeds u64",
+                    )
+                })?
                 .max(1)
         };
         while state.total_out < expected_out {
-            let rl = state.resamplers[0].process(&state.zeros, &mut state.out_l, state.step);
-            let rr = state.resamplers[1].process(&state.zeros, &mut state.out_r, state.step);
+            let rl = state.resamplers[0].process(&state.zeros, &mut state.out_l);
+            let rr = state.resamplers[1].process(&state.zeros, &mut state.out_r);
             debug_assert_eq!(rl, rr);
             let take = rl.produced.min((expected_out - state.total_out) as usize);
             if take > 0 {

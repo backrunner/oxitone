@@ -165,3 +165,62 @@ fn rapid_hot_swaps_generation_tagged_previews_and_transport_stress_on_simulated_
     );
     drop(session);
 }
+
+#[test]
+fn a_full_schedule_rejects_before_the_audio_thread_and_recovers_on_swap() {
+    for mode in [
+        oxitone_core::wire::LatencyMode::Buffered,
+        oxitone_core::wire::LatencyMode::Direct,
+    ] {
+        let (mut graph, index) = build_graph(0.5);
+        let event = ParameterEventInput {
+            entity_id: "chn_a".into(),
+            parameter_id: "level".into(),
+            value: 0.25,
+            at_frame: Some(48_000),
+        };
+        // Keep one slot free. Neither the first command still in flight nor
+        // the entries compiled before session startup may be counted twice.
+        for _ in 0..4095 {
+            graph.enqueue_parameter(&event).unwrap();
+        }
+        let session = RealtimeSession::start_simulated(
+            graph,
+            RealtimeConfig {
+                latency_mode: mode,
+                ..Default::default()
+            },
+            SimulatedSinkConfig {
+                sample_rate: 48_000.,
+                frames_per_slice: 128,
+                channels: 2,
+                latency_frames: 0,
+                safety_offset_frames: 0,
+            },
+            None,
+        )
+        .map_err(|e| e.error)
+        .unwrap();
+        let send =
+            || session.enqueue_parameter(resolve_parameter_event(&index, &event, 0).unwrap());
+        send().unwrap();
+        assert_eq!(
+            send().unwrap_err().code,
+            oxitone_core::codes::REALTIME_FAULT
+        );
+        session
+            .transport(TransportCmd::Play {
+                from: Some(48_000),
+                loop_region: None,
+            })
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while session.cursor() <= 48_000 {
+            assert!(Instant::now() < deadline, "simulated playback stalled");
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        send().unwrap();
+        session.replace_graph(build_graph(0.5).0).unwrap();
+        send().unwrap();
+    }
+}

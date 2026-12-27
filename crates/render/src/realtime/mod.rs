@@ -2,6 +2,7 @@
 //! HAL output (03-audio-runtime-spec.md §低延迟和设备, §线程模型与平滑
 //! 播放, §CPU 尖峰防线). See `session` for the threading map.
 
+mod conversion;
 pub mod diagnostics;
 mod direct;
 pub mod layout;
@@ -21,6 +22,9 @@ mod tests;
 #[cfg(test)]
 #[path = "../../tests/unit/realtime/capacity.rs"]
 mod capacity_tests;
+#[cfg(test)]
+#[path = "../../tests/unit/realtime/profile.rs"]
+mod profile;
 pub(crate) mod wake;
 mod worker;
 

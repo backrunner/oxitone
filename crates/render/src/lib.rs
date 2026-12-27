@@ -31,6 +31,7 @@ pub mod midi;
 mod output_route;
 pub(crate) mod parallel;
 mod param_index;
+mod param_queue;
 pub mod params;
 pub mod player;
 pub mod plugin_controls;

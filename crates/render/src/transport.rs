@@ -192,8 +192,8 @@ impl Transport {
         self.cursor += frames;
         if self.state == TransportState::Playing {
             if let Some((start, end)) = self.loop_region {
-                while self.cursor >= end {
-                    self.cursor = start + (self.cursor - end);
+                if self.cursor >= end && start < end {
+                    self.cursor = start + (self.cursor - end) % (end - start);
                 }
             }
         }

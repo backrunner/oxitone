@@ -10,13 +10,14 @@ use oxitone_render::{builtin_registry, render_wav, RenderOptions, RenderPoint, S
 
 #[test]
 fn wav_size_limit_is_enforced_before_rendering() {
-    // float32 stereo: limit is (u32::MAX - 44) / 8 frames.
-    let max_frames = (u32::MAX as u64 - 44) / 8;
+    // float32 stereo: limit is (u32::MAX - 36) / 8 frames.
+    let max_frames = (u32::MAX as u64 - 36) / 8;
     assert!(check_wav_size(max_frames, 2, WavBitDepth::Float32).is_ok());
     let error = check_wav_size(max_frames + 1, 2, WavBitDepth::Float32).unwrap_err();
     assert_eq!(error.code, codes::WAV_TOO_LARGE);
+    assert!(check_wav_size(u64::MAX / 8, 2, WavBitDepth::Float32).is_err());
     // 16-bit stereo packs 4 bytes/frame: twice the byte budget per frame.
-    let max_frames_16 = (u32::MAX as u64 - 44) / 4;
+    let max_frames_16 = (u32::MAX as u64 - 36) / 4;
     assert!(check_wav_size(max_frames_16, 2, WavBitDepth::Pcm16).is_ok());
     let error = check_wav_size(max_frames_16 + 1, 2, WavBitDepth::Pcm16).unwrap_err();
     assert_eq!(error.code, codes::WAV_TOO_LARGE);
@@ -129,4 +130,38 @@ fn marker_range_renders_between_markers() {
     // 4 beats at 120 BPM = 2 s.
     assert!((report.files[0].duration_seconds - 2.0).abs() < 0.001);
     assert!(report.files[0].peak_dbfs.is_finite());
+}
+
+#[test]
+fn invalid_render_clocks_and_absolute_end_overflow_fail_before_writing() {
+    let store = SampleStore::new(None);
+    let reg = builtin_registry().unwrap();
+    for (rate, block, tail) in [
+        (0, 128, 0.0),
+        (48_000, 0, 0.0),
+        (48_000, 128, -1.0),
+        (48_000, 128, f64::NAN),
+        (48_000, 128, f64::INFINITY),
+        (48_000, 128, 1.0),
+    ] {
+        let mut options = RenderOptions::new(out_dir("invalid_clocks").join("invalid.wav"));
+        options.sample_rate = Some(rate);
+        options.block_size = Some(block);
+        options.start = Some(RenderPoint::Frames(u64::MAX - 256));
+        options.end = Some(RenderPoint::Frames(u64::MAX - 128));
+        options.tail_seconds = Some(tail);
+        let err = render_wav(&base_snapshot(), &reg, &store, &options).unwrap_err();
+        assert_eq!(err.code, codes::INVALID_PROJECT);
+        assert!(!options.path.exists());
+    }
+    let mut snapshot = base_snapshot();
+    snapshot.sample_rate = 0;
+    let mut options = RenderOptions::new(out_dir("invalid_clocks").join("invalid.wav"));
+    options.sample_rate = Some(48_000);
+    assert_eq!(
+        render_wav(&snapshot, &reg, &store, &options)
+            .unwrap_err()
+            .code,
+        codes::INVALID_PROJECT
+    );
 }

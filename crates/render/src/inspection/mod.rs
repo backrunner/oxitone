@@ -78,7 +78,8 @@ pub fn inspect_audio(
     let (mut project, events) =
         if let Selection::Probe { channel_id, notes } = &mut settings.selection {
             if notes.is_none() {
-                store.set_target_rate(snapshot.sample_rate);
+                store.set_resample_quality(ResampleQuality::Sinc256);
+                store.prepare_all(snapshot, snapshot.sample_rate)?;
                 let plan = oxitone_graph::compile::compile_plan(
                     snapshot,
                     registry,

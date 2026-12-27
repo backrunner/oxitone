@@ -113,7 +113,10 @@ impl AacMacOsExportSink {
             )
         };
         if conv_status == 0 && !converter.is_null() {
-            let target_bps = bitrate_kbps.unwrap_or(DEFAULT_AAC_BITRATE_KBPS).max(8) * 1000;
+            let target_bps = bitrate_kbps
+                .unwrap_or(DEFAULT_AAC_BITRATE_KBPS)
+                .clamp(8, 320)
+                * 1000;
             if let Some(clamped) = select_applicable_bitrate(converter, target_bps) {
                 let set_status = unsafe {
                     AudioConverterSetProperty(

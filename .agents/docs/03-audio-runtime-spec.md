@@ -113,6 +113,12 @@ engine 持有的图、不启动设备。新查询不增加 callback 工作。
 
 Graph 节点包括 instrument、sample player、effect、mixer bus、meter 和 output sink。节点不通过全局单例互相查找，依赖在编译时以索引/句柄解析。
 
+实时参数队列在控制线程预分配，每次提交先为该图预留一个事件位置。等待 worker
+接收的命令和已按帧排序的未来事件共用容量。发送失败、事件失效或执行后返还位置。
+切图命令和生产者切换在控制线程串行发布。回调只读取有界消息并操作原子计数，
+禁止在回调内扩容、销毁旧图或等待生产者。Direct 和 buffered 两种执行模式都要
+激活当前图的插件控制对象，并在替换时撤销旧对象。
+
 ## DSP 处理顺序
 
 Wavetable 的 A/B/C 各支持六种 source cycle（sine/saw/square/triangle/organ/glass，均由解析谐波级数零直流合成；默认 `spectral_warp` 八帧库同样逐谐波带限），
@@ -168,7 +174,10 @@ compiler 依据各 plugin 上报的 `latencyFrames` 执行全图 PDC（plugin de
 
 ## 数值精度与保真
 
-- 内部音频通路统一 non-interleaved `f32` buffer；所有 summing 的顺序由 graph compiler 的拓扑序固定，任何重构不得改变求和顺序，保证 bitwise deterministic。
+- 插件、声道、效果和最终输出使用 non-interleaved `f32` PCM。总线入口、send、辅助输入、
+  侧链与 Master 的多个贡献按固定拓扑顺序用 `f64` 累加，直接输入和补偿延迟的中间和
+  保持双精度，到插件、推子或最终输出边界才转为 `f32`。分轨 tap 不改变 Master 求和顺序。
+  线性和指数增益平滑的内部状态及步进使用 `f64`，避免高采样率下微小步进停滞。
 - 滤波器系数用 `f64` 计算；低 cutoff biquad 的 state 用 `f64`（防止低频系数发散），其余 DSP state 可用 `f32`。相位累加（oscillator、LFO、automation wave phase）一律用 `f64` 或从绝对整数 sample frame 推导，禁止累加 `f32` phase。
 - Headroom 依赖 `f32` 动态范围；`flush_denormal` / `flush_denormal_f64` 同时将次正规数与非有限值（`NaN`/`±Inf`）冲刷为 `0.0`。Master 出口前有默认启用的最终 `oxitone.limiter`（4x lookahead，`ceilingDb: 0` dB 配 `0.985` 线性重建余量，约 `-0.13 dB`）保护节点（仅诊断场景可显式关闭），实时设备输出与 WAV export 共用该保护。
 - 立体声平衡法则：Channel、Mixer Bus、SampleClip 与 Sampler/Drumkit/Slicer 居中平衡（`pan/balance = 0`）保持 `(1.0, 1.0)`（`0.00 dB` 单位增益），向左右偏移时保持等功率声道比（`stereo_balance_gains`），避免多级总线串联产生 `-3.01 dB/级` 级联衰减。
@@ -177,7 +186,12 @@ compiler 依据各 plugin 上报的 `latencyFrames` 执行全图 PDC（plugin de
 - Limiter/Maximizer 的增益不允许阶跃：peak-hold 求得的目标增益经两级整数滑动平均（总跨度等于 lookahead）后再作用于延迟信号，下降沿在峰值离开延迟线的同一采样到位，且任何时刻不高于该采样所需的增益。平滑器在 prepare 分配，回调内无分配。
 - Reverb 为 8 线 feedback delay network：每声道 4 级 allpass 扩散，Hadamard 反馈矩阵，线长互质并以 0.31–0.97 Hz 作 ±0.2 ms 漂移（三阶 Lagrange 读取，任何频率增益不超过 1）；每条线按自身长度换算 RT60 增益与 4 kHz 处的阻尼损耗，使整条尾音在每个频率只有一个衰减时间。左输出只读取左输入馈入的四条线，右输出读取另外四条。Delay 与 Chorus 的分数延迟读取同样采用三阶 Lagrange 插值以避免高频滚降。
 - 所有重采样（sample decode、device rate 适配、rate/pitch 播放）默认档位为 `Sinc256`（`256-sinc`，44.1→48 kHz 通带平坦至 20 kHz，目标质量 ≥ 100 dB SNR）；`step == 1.0 && frac == 0.0` 时走逐样本直通路径避免单位倍速冗余低通；质量和成本都进 benchmark。
-- 格式 bit depth 降低只发生在导出边界：16/24-bit WAV export 默认加 1 LSB TPDF dither（可用 render option 关闭）；32-bit float 导出与实时设备输出不 dither。显式 Bitcrush insert 的量化/降采样是创作效果，内部通路仍为 f32，与导出格式和 dither 分开。
+- 固定采样率转换在控制线程准备滤波器。常用整数比按约分后分子建立共享双精度系数表，
+  单通道以整数商和余数推进相位。上限 512 相位、2 MiB 系数。超过预算、非整数设备
+  时钟以及动态变速使用带舍入补偿的双精度相位和卷积累加。降采样按倍率增加 taps。
+  负时间半窗补零，首个输出与输入第 0 帧对齐，离线末尾补零至按最近整数取整的目标
+  帧数，非空片段至少保留 1 帧。设备延迟计右半窗所需的前瞻。
+- 整数 PCM 量化仅在导出边界进行。16/24-bit WAV 和 FLAC export 默认加 1 LSB TPDF dither（可用 render option 关闭）；32-bit float 导出与实时设备输出不 dither。显式 Bitcrush insert 的量化/降采样是创作效果，内部通路仍为 f32，与导出格式和 dither 分开。
 - Meter：每个 MixerChannel 提供 peak/RMS，Master 额外提供 4x oversampled true-peak 估计（`reset` 清空多相历史，离线结算时 `flushed_true_peak` 排空 FIR 尾帧）；离线 EBU R128 `FileMeter` 的 K-weighting 预滤波与 Stage-2 RLB 高通使用采样率高频增益归一化的 `BiquadF64`，保证 44.1–192 kHz 下 1 kHz 参考偏差 `< 0.01 dB`；meter 在音频线程只写 atomic/ring，展示层自行节流。
 
 默认内部格式为 non-interleaved `f32`，headroom 至少 6 dB。动态 C 插件边界逐样本检查 NaN/Inf，故障只静音该实例并累计插件 fault；该额外开销必须由插件适配层 benchmark 验证。其余数值检查的开销同样需要符合 block 预算。
@@ -228,6 +242,12 @@ Sampler/Slicer 共享 voice pool 在 seek/loop 清零 ADSR 状态，保留参数
 
 目标默认配置为 48 kHz / 128 frames / stereo；允许 44.1/96 kHz 和 64/256 frames。实时 deadline 是 `blockSize / sampleRate`，它约束 render worker 的单 block 耗时：目标 p99 < 70% deadline；HAL callback 的 copy 路径开销必须远低于此。Hard failure 是任何 ring underrun，或 worker 连续 3 次超过 deadline（预示即将 underrun，必须先产生 `PerformanceWarning` 诊断）。
 
+设备协商后逐个检查实际输出 stream 的 virtual format，要求同一采样率、每包一帧、
+packed little-endian float32 及一致的通道和字节跨度。支持分组输出。首选立体声
+通道对按 HAL 的 1-based 编号换算，无效时按前两个输出通道。单声道下混以双精度
+相加后取均值。遇空指针、异常 buffer 长度或超长回调时将可写输出清零，不推进图。
+设备与项目时钟有任何差异（包括不足 0.5 Hz）都需转换。
+
 ## 线程模型与平滑播放
 
 Phase 1 没有音频输入，延迟敏感点只有 transport 响应和参数变化，因此默认采用 render-ahead 架构换取对调度抖动的免疫：
@@ -248,8 +268,9 @@ Phase 1 没有音频输入，延迟敏感点只有 transport 响应和参数变�
 一个完整 period 再拉取，禁止连续补拉旧 period；测试机器的 consumer 延迟不能被
 转换成人造的 producer underrun。真实 HAL callback 仍由设备时钟驱动。
 
-Worker 仅在设备重采样开启时保留 SRC 额外输出帧余量；相同采样率每次写入恰好
-blockSize 帧，必须使用完整配置的 ring horizon，不能因额外余量损失一整块缓冲。
+Ring 至少能容纳一个设备 slice。重采样或 slice 不是 blockSize 整倍数时，须额外
+容纳读满一个 slice 前最后一块的余量。仅 SRC 需要额外的输出安全帧。等速、整倍数
+时完整使用配置的 ring horizon。启动及重连预填目标至少覆盖一个设备 slice。
 
 ## CPU 尖峰防线
 

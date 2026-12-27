@@ -59,6 +59,22 @@ fn mono_adapter_and_faults_are_contained() {
     let plugin = fixture::load(&opts);
     let samples = fixture::process(&mut *fixture::instance(&plugin), &[]);
     assert_eq!(samples, vec![4.75; 16]);
+    let extreme = [f32::MAX, -f32::MAX, 1.5, 2f32.powi(-42)];
+    let mut left = [0.; 4];
+    let mut right = [0.; 4];
+    fixture::instance(&plugin).process(&mut ProcessContext {
+        frames: 4,
+        sample_rate: 48000.,
+        inputs: &[&extreme, &extreme],
+        outputs: &mut [&mut left, &mut right],
+        note_events: &[],
+        parameter_events: &[],
+        sidechain: None,
+        transport: None,
+    });
+    assert_eq!(left, extreme);
+    assert_eq!(right, extreme);
+    assert_eq!(plugin.fault_count(), 0);
     for fault in 1..=3 {
         let path = fixture::build_c(
             &format!("fault-{fault}"),

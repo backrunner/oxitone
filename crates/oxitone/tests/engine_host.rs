@@ -128,3 +128,17 @@ fn wav_render_midi_export_timing_and_devices() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn recompilation_preserves_preplay_time_at_a_new_rate() {
+    let mut engine = common::simulated_engine();
+    let mut snap = common::playable_snapshot("oxitone.wavetable", "1.0.0");
+    engine.compile(&snap).unwrap();
+    engine.seek(Position::Frame(48_001)).unwrap();
+    for (rate, expected) in [(96_000, 96_002), (44_100, 44_101), (48_000, 48_001)] {
+        snap.revision += 1;
+        snap.sample_rate = rate;
+        engine.compile(&snap).unwrap();
+        assert_eq!(engine.pause().unwrap().cursor, expected);
+    }
+}

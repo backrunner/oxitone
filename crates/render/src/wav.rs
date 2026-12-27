@@ -52,7 +52,7 @@ pub fn check_wav_size(frames: u64, channels: u16, depth: WavBitDepth) -> Result<
         .checked_mul(u64::from(channels))
         .and_then(|v| v.checked_mul(depth.bytes_per_sample()))
         .ok_or_else(|| too_large("data size overflows u64"))?;
-    if HEADER_BYTES + data > RIFF_LIMIT {
+    if data > RIFF_LIMIT - (HEADER_BYTES - 8) {
         return Err(too_large(format!(
             "{frames} frames x {channels} ch x {} B = {} data bytes exceeds the RIFF limit",
             depth.bytes_per_sample(),
@@ -84,8 +84,6 @@ pub struct WavWriter<W: Write + Seek = BufWriter<File>> {
     frames: u64,
     /// Interleave/quantize scratch, reused per block.
     interleaved: Vec<u8>,
-    left: Vec<f32>,
-    right: Vec<f32>,
 }
 
 impl WavWriter {
@@ -132,16 +130,23 @@ impl<W: Write + Seek> WavWriter<W> {
             dither,
             frames: 0,
             interleaved: Vec::with_capacity(max_block * 2 * depth.bytes_per_sample() as usize),
-            left: Vec::with_capacity(max_block),
-            right: Vec::with_capacity(max_block),
         })
     }
 
     /// Append one stereo block. RT-tolerant (file I/O is control-side for
     /// offline export).
     pub fn write_block(&mut self, left: &[f32], right: &[f32]) -> Result<(), OxitoneError> {
-        debug_assert_eq!(left.len(), right.len());
-        let _ = (&mut self.left, &mut self.right);
+        if left.len() != right.len() || left.iter().chain(right).any(|x| !x.is_finite()) {
+            return Err(io_err(
+                &self.path,
+                "expected equal-length finite PCM planes",
+            ));
+        }
+        let frames = self
+            .frames
+            .checked_add(left.len() as u64)
+            .ok_or_else(|| too_large("WAV frame count overflows u64"))?;
+        check_wav_size(frames, 2, self.depth)?;
         self.interleaved.clear();
         for (&l, &r) in left.iter().zip(right.iter()) {
             self.encode(l);
@@ -150,7 +155,7 @@ impl<W: Write + Seek> WavWriter<W> {
         self.writer
             .write_all(&self.interleaved)
             .map_err(|e| io_err(&self.path, e))?;
-        self.frames += left.len() as u64;
+        self.frames = frames;
         Ok(())
     }
 
@@ -222,7 +227,12 @@ fn write_header(
 ) -> std::io::Result<()> {
     let channels = 2u16;
     let block_align = channels * depth.bytes_per_sample() as u16;
-    let byte_rate = sample_rate * u32::from(block_align);
+    let byte_rate = sample_rate
+        .checked_mul(u32::from(block_align))
+        .filter(|v| *v > 0)
+        .ok_or_else(|| {
+            std::io::Error::new(std::io::ErrorKind::InvalidInput, "invalid WAV byte rate")
+        })?;
     writer.write_all(b"RIFF")?;
     writer.write_all(&(HEADER_BYTES as u32 - 8 + data_bytes).to_le_bytes())?;
     writer.write_all(b"WAVE")?;
