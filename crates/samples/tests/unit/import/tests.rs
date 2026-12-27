@@ -124,14 +124,14 @@ fn rejects_corruption_symlinks_and_invalid_requests_without_overwriting() {
     let request = &mut fixture.request;
     request.protocol_version = "99.0".into();
     assert_eq!(
-        cache_sample(&request).unwrap_err().code,
+        cache_sample(request).unwrap_err().code,
         codes::PROTOCOL_VERSION_UNSUPPORTED
     );
     request.protocol_version = PROTOCOL_VERSION.into();
     for path in ["", "bad\0path"] {
         request.cache_dir = path.into();
         assert_eq!(
-            cache_sample(&request).unwrap_err().code,
+            cache_sample(request).unwrap_err().code,
             codes::INVALID_PROJECT
         );
     }

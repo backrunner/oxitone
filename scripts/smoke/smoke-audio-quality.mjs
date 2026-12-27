@@ -7,6 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Project } from "../../packages/core/dist/index.js";
 import { cacheSample, createEngine, dispose, inspectSample, renderAudio } from "../../packages/native/dist/index.js";
+import { checkBandwidth } from "./check-bandwidth.mjs";
+import { checkVorbis } from "./check-vorbis.mjs";
 
 const sourceRate = 44_100;
 const frequencies = [998, 1592];
@@ -218,6 +220,8 @@ try {
     check(path, sourceRate);
   }
   for (const rate of [44100, 48000, 88200, 96000, 176400, 192000]) render(engine, input, rate);
+  checkVorbis({ engine, input, file, decode, frequencies });
+  checkBandwidth({ engine, ffmpeg, file, decode });
 } finally {
   dispose(engine);
   rmSync(dir, { recursive: true, force: true });

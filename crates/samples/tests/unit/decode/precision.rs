@@ -130,7 +130,7 @@ fn downmix_rejects_overflow_but_preserves_cancellation() {
         result.channels[0][0],
         2f32.powi(-30) * std::f32::consts::FRAC_1_SQRT_2
     );
-    for part in wav[44..].chunks_exact_mut(4) {
+    for part in wav[44..].as_chunks_mut::<4>().0 {
         part.copy_from_slice(&f32::MAX.to_le_bytes());
     }
     assert!(decode_bytes(&wav, SampleFormat::Wav).is_err());
