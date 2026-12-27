@@ -20,7 +20,10 @@
 88.2/96/176.4/192 kHz 渲染，检查 WAV、FLAC、MP3、Vorbis 和 macOS M4A、ADTS AAC。
 用 Oxitone 导入缓存和 FFmpeg 分别解码，比较位深、帧数、主频电平、另一声道主频
 泄漏与脉冲间隔。将 Master 图延迟按目标采样率换算后再检查对齐。无损格式
-逐样本比较两条解码路径，ADTS 单列编码延迟与填充。数值只描述这些测试信号。
+逐样本比较两条解码路径，ADTS 单列编码延迟与填充。对未转换时钟的整数 WAV/FLAC，
+逐样本检查位深网格与默认 TPDF 误差。相对于同次 float32 母带，RMS 须落在
+0.5 ± 0.04 LSB 内，峰值不超过 1.5 LSB，均值绝对值小于 0.02 LSB。
+数值只描述这些测试信号。
 
 - `cargo bench -p oxitone-bench --bench dsp -- dsp/resampler` 同时测动态步进和
   固定采样率，吞吐按实际输出采样数计算。每次确认完整消费输入。
