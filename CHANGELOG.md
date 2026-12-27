@@ -8,6 +8,10 @@ conventional commits (`type(scope): description`).
 
 ### Added
 
+- Check final file levels from the workspace with `pnpm check:delivery [--ceiling dBTP] files...`
+  using FFmpeg and ffprobe. The DAW labels its existing export readings as pre-encode levels.
+- Web sample imports accept files larger than 64 MiB, including long float WAVs.
+  Each file can use up to 256 MiB plus the 44-byte header, subject to Wasm memory limits.
 - Select `{ buffering: "playback" }` on a Web Audio session update for a longer
   render queue during continuous playback. Interactive updates keep the usual latency.
 - Press ⌘K in the DAW to search commands, views, tracks, inserts and markers, or to add an

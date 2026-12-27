@@ -71,6 +71,8 @@ export const renderOptionsSchema = z.object({
 });
 export type RenderOptions = z.infer<typeof renderOptionsSchema>;
 
+/** Levels describe the encoder input after sample-rate conversion. Quantization
+ * and lossy encoding can change peaks and loudness in the decoded file. */
 export const renderFileReportSchema = z.object({
   path: z.string(),
   format: audioExportFormatSchema,

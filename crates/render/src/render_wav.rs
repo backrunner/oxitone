@@ -86,7 +86,7 @@ impl RenderOptions {
     }
 }
 
-/// Per-file loudness report entry.
+/// Per-file levels after rate conversion, before quantization or lossy encoding.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RenderFileReport {
     pub path: String,

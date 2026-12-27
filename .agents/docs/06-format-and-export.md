@@ -175,7 +175,8 @@ prepare 资源查找。缓存导入后可删除源文件，保存/移动/恢复�
   区分噪声序列，重复导出可复现。Master 与全部分轨路径在一次导出内统一分配，
   文件名大小写、清洗后重名、同格式多目标及已有编号之间的冲突按序消解。
   RIFF 长度检查包括 36 字节的 chunk 开销。编码前拒绝非有限 PCM 与长度不同的平面。
-- **Render report**：每次导出返回每个文件的 `durationSeconds`、`peakDbfs`、4x oversampled `truePeakDbfs`（结束时 `flushed_true_peak` 排空多相 FIR 尾帧）、EBU R128 `integratedLufs`，以及图内部总延迟 `graphLatencyFrames`。loudness 计算与导出共用同一遍渲染，不允许二次渲染引入差异。
+- **Render report**：每次导出返回每个文件的 `durationSeconds`、`peakDbfs`、4x oversampled `truePeakDbfs`（结束时 `flushed_true_peak` 排空多相 FIR 尾帧）、EBU R128 `integratedLufs`，以及图内部总延迟 `graphLatencyFrames`。电平取自目标采样率转换之后、量化和编码之前的 PCM。loudness 计算与导出共用同一遍渲染，不允许二次渲染引入差异。
+  DAW 明示编码前电平，多文件显示母带，真峰值使用 dBTP。整数饱和、抖动和有损编码均可能改变成品，交付前应解码文件复测。
 - 导出和预览都调用 `oxitone_dsp::meter` 的 K 加权和综合响度计算。48 kHz 的两级滤波分别对照 [ITU-R BS.1770-5](https://www.itu.int/rec/R-REC-BS.1770/en) 附件 1 的表 1、表 2，其他采样率按工作频率双线性预畸变并归一化 Stage-2 RLB 高频通带增益（44.1–192 kHz 下 1 kHz 偏差 `< 0.01 dB`）。每 100 ms 统计一次左右声道加权能量，用完整的 400 ms 窗口做两轮筛选，先排除不高于 −70 LUFS 的窗口，再同时应用绝对门限和相对门限（第一轮均值减 10 LU）。预览按保留历史计算，导出按完整文件计算。计量不改变送给编码器的 PCM。
 - Metronome 默认不进导出，`includeMetronome: true` 时混入 master 与所有 stem。
 

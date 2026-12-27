@@ -856,8 +856,9 @@ export interface RenderReport {
     sampleRate: number; // 若有损编码上限低于渲染采样率，返回 Sinc512 降采样后的实际输出采样率
     stem?: EntityId;
     durationSeconds: number;
+    // 以下三项在目标采样率下测量编码器输入，量化及有损压缩可能改变成品电平
     peakDbfs: number;
-    truePeakDbfs: number;
+    truePeakDbfs: number; // dBTP
     integratedLufs: number;
   }[];
   graphLatencyFrames: FrameWire; // PDC 引入的图内部总延迟

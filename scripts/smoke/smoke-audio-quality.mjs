@@ -235,11 +235,17 @@ function render(engine, input, rate) {
   const delay = Number(report.graphLatencyFrames) / rate;
   assert.equal(markers(master, rate, 0)[0], Number(report.graphLatencyFrames), "master latency at " + rate);
   const family = rate % 44100 === 0 ? 44100 : 48000;
+  const inputLevels = new Map();
   for (const [index, output] of report.files.entries()) {
     const { format, bitDepth } = formats[index];
     const ceiling = { wav: rate, flac: rate, ogg: 192000 }[format] ?? family;
     const targetRate = Math.min(rate, ceiling);
     assert.equal(output.sampleRate, targetRate);
+    // The file meters see the same PCM before quantization and encoding.
+    const levels = [output.peakDbfs, output.truePeakDbfs, output.integratedLufs];
+    assert.ok(levels.every(Number.isFinite));
+    if (inputLevels.has(targetRate)) assert.deepEqual(levels, inputLevels.get(targetRate));
+    else inputLevels.set(targetRate, levels);
     if (bitDepth) assert.equal(inspectSample(output.path).sourceBitDepth, bitDepth === "float32" ? 32 : bitDepth);
     const compareBits = typeof bitDepth === "number" && targetRate === rate;
     check(output.path, targetRate, reference, delay, compareBits ? master : undefined);

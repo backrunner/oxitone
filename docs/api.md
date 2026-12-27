@@ -301,6 +301,26 @@ you no longer use. Device playback is separate from offline rendering.
 `project.renderAudio({path, ...})`, `session.renderAudio(...)`, `project.renderWav({path, ...})` and `session.renderWav(...)` use the Rust offline
 renderer, including sample decoding (`8/12/16/20/24/32`-bit PCM and IEEE float32/float64 converted to float32, `64-sinc`/`256-sinc`/`512-sinc` resampling), PDC, effects, and single-pass multi-format export (`wav`, `flac`, `mp3`, `ogg`, and macOS `m4a`/`aac`, plus simultaneous multi-target `formats`). When the render `sampleRate` exceeds a lossy codec's ceiling (`48 kHz` for MP3/M4A/AAC, `192 kHz` for OGG), export downsamples via `Sinc512` automatically and reports the actual `{ format, sampleRate }` per file alongside duration, peak, true peak, LUFS, and graph latency.
 
+Report levels (`peakDbfs`, `truePeakDbfs` in dBTP and `integratedLufs`) measure
+the encoder input after sample-rate conversion. Quantization or lossy coding can
+change these levels. A file with all samples below full scale can still have an
+intersample peak above 0 dBTP.
+
+From the repository root, use FFmpeg and ffprobe to check the actual files without
+opening an audio device or changing the mix.
+
+```sh
+pnpm check:delivery master.wav release.mp3
+pnpm check:delivery --ceiling -1 release.m4a release.ogg
+```
+
+The command prints one JSON object per input. It decodes the first audio stream,
+counts individual channel values above full scale and estimates true peak using
+4× oversampling. The default reports peaks above 0 dBTP. With `--ceiling`, a peak
+above the requested dBTP limit also causes a nonzero exit. Unreadable files fail
+the check. Each file is checked independently. Different decoders or reconstruction
+filters can yield slightly different peaks.
+
 `exportMidi({path, ...})` produces deterministic SMF Type 1 without importing MIDI.
 Unmapped audio parameters are reported as skipped automation. The 16-channel limit
 applies only during MIDI export; arrangement, audio compilation, preview and WAV

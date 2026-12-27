@@ -8,7 +8,7 @@ use crate::{
 };
 use gpui::{prelude::*, *};
 use oxitone_core::wire::{AudioExportFormat, ResampleQuality};
-use oxitone_render::StemMode;
+use oxitone_render::{RenderReport, StemMode};
 
 const FORMATS: [AudioExportFormat; 6] = [
     AudioExportFormat::Wav,
@@ -193,23 +193,14 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                 .text_color(rgb(t.danger))
                 .child(err.clone()),
         );
-    } else if let Some(report) = &exp.report {
-        if let Some(first) = report.files.first() {
-            let msg = format!(
-                "Exported {} file(s) ({} Hz) · Peak {:.1} dBFS · True peak {:.1} dBFS · {:.1} LUFS",
-                report.files.len(),
-                first.sample_rate,
-                first.peak_dbfs,
-                first.true_peak_dbfs,
-                first.integrated_lufs,
-            );
-            body = body.child(
-                div()
-                    .text_size(px(font::SMALL))
-                    .text_color(rgb(t.accent))
-                    .child(msg),
-            );
-        }
+    } else if let Some((status, levels)) = exp.report.as_ref().and_then(report_labels) {
+        body = body.child(
+            div()
+                .text_size(px(font::SMALL))
+                .text_color(rgb(t.accent))
+                .child(div().child(status))
+                .child(div().child(levels)),
+        );
     }
 
     let footer = div()
@@ -260,3 +251,24 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                 .child(footer),
         )
 }
+
+fn report_labels(report: &RenderReport) -> Option<(String, String)> {
+    let master = report.files.iter().find(|file| file.stem.is_none())?;
+    let format = format_label(master.format);
+    let rate = master.sample_rate;
+    let count = report.files.len();
+    let status = if count == 1 {
+        format!("Last export · {format} · {rate} Hz")
+    } else {
+        format!("Last export · {count} files · {format} master · {rate} Hz")
+    };
+    let levels = format!(
+        "Before encoding · Peak {:.1} dBFS · True peak {:.1} dBTP · {:.1} LUFS",
+        master.peak_dbfs, master.true_peak_dbfs, master.integrated_lufs,
+    );
+    Some((status, levels))
+}
+
+#[cfg(test)]
+#[path = "../../tests/unit/export/dialog.rs"]
+mod tests;

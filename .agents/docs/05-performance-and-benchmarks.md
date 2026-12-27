@@ -13,6 +13,16 @@
 
 预算不是跨硬件的绝对承诺；每次 benchmark 必须记录 CPU 型号、OS、Rust/LLVM 版本、sample rate、block size、channel/voice 数、插件参数、warmup 和测量时长。
 
+## 编码后文件检查
+
+安装 FFmpeg 与 ffprobe 后，从仓库运行 `pnpm check:delivery a.wav b.mp3`。
+逐文件离线读取第一个音频流，每个文件一行 JSON，读失败继续检查其余文件并以非零状态退出。
+原采样率的 float64 PCM 分支统计帧数、采样峰值、绝对值大于 1 的声道样本数和 EBU R128
+综合响度。另一分支首尾补 64 帧零，用 FFmpeg 的 Kaiser 窗 sinc 转成四倍采样率。
+真峰值估计取两支峰值的较大者。数字静音的电平标为 null。文件保持原样，不打开播放设备。
+默认只标注超过 0 dBTP 的风险。加 `--ceiling -1` 时，超过 −1 dBTP 的文件也会使检查失败。
+阈值是交付方的选择，不能将一首工程的余量外推到其他混音。
+
 ## 固定采样率与混音精度
 
 先运行 `pnpm build`，安装 FFmpeg 与 ffprobe 后运行 `pnpm test:audio-quality`。
