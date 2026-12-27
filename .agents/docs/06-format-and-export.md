@@ -75,7 +75,7 @@ AIFF/AIFC 接受协议能表达的正整数 Hz，拒绝非整数采样率。IEEE
 - **WAV**：16-bit PCM、24-bit PCM 或 32-bit float little-endian，默认 32-bit float；超 4 GB 限制报 `WavTooLarge`。
 - **FLAC**：通过 `flacenc` 流式编码 16-bit / 24-bit 无损压缩（`float32` 输入自动量化为 24-bit + TPDF dither），支持 `compressionLevel: 0..=8`（默认 5）。
 - **MP3**：非 Wasm 原生宿主通过 `mp3lame-encoder` 支持 CBR（`bitrateKbps`，默认 192 kbps）和 MTRH VBR（`quality: 0..=9`）；结束使用 `FlushGap` 刷出全部编码尾并回写 Xing/LAME Info VBR tag，保证无缝解码不截断尾音。
-- **OGG Vorbis**：非 Wasm 原生宿主通过 `vorbis_rs` 支持 Quality VBR（`quality: -0.2..=1.0`，默认 0.5）。
+- **OGG Vorbis**：非 Wasm 原生宿主与采样编码共用 `oxivorbis` 的 Quality VBR 写入器（`quality: -0.2..=1.0`，默认 0.5）。
 - **M4A / AAC（macOS）**：macOS 通过原生 `AudioToolbox` `ExtAudioFile` 编码 AAC-LC（MP4 `.m4a` 与 ADTS `.aac`）。
 - **超高采样率与编码上限适配**：当渲染 `sampleRate` 超过目标编码器支持的最高采样率（MP3 / M4A / AAC 上限 48 kHz / 44.1 kHz；FLAC Streamable Subset 上限 96 kHz / 88.2 kHz；OGG 上限 192 kHz / 176.4 kHz）时，导出管道自动在编码前插入 `Sinc512` `RateAdapter`（`prime_zeros` 无瞬态预热，并对 `|x| > 0.985` 的高陡度滤波 Gibbs 过冲施加连续可微的 `< 1.0` 软天花板保护，`<= 0.985` 逐 bit 线性直通）无混叠降采样，并在 `RenderFileReport.{format, sampleRate}` 返回实际格式与采样率，既保留工程高采样率 DSP 净空又保证多格式 `formats` 同 pass 成功导出。
 
@@ -144,16 +144,22 @@ prepare 资源查找。缓存导入后可删除源文件，保存/移动/恢复�
 
 `encodeOggVorbis({ path, output, quality?, startFrame?, frames? })`（`@oxitone/native`，
 由 `oxitone` 与 `@oxitone/samples` 重新导出）在控制线程把任意可导入文件或其帧区间
-`[startFrame, startFrame + frames)` 编码为 Ogg Vorbis：aoTuV libvorbis（`vorbis_rs`，
-随包编译 C 源码），quality VBR，范围 -0.2..1，默认 0.4。输入经与导入相同的解码器读取；
-PCM 不进入 JavaScript。样本先夹到 [-1, 1]。输出写入同目录临时文件、fsync 后 rename
-覆盖目标，失败不留下半写文件。Ogg stream serial 由输入 SHA-256 与区间派生，相同输入
-产生相同字节。返回 `{ path, sha256, format: 'ogg', sampleRate, channels, frames, encoder }`；
+`[startFrame, startFrame + frames)` 通过 [oxivorbis](https://docs.rs/oxivorbis/0.1.0/oxivorbis/) 编码为 Ogg Vorbis。
+采样转换保留原时钟，超过 200 kHz 时拒绝编码。quality VBR 范围 -0.2..1，采样默认 0.4、
+整曲默认 0.5。非负值乘以 10，负值乘以 5，连续映射到 oggenc 的 -1..10。
+输入经与导入相同的解码器读取。PCM 不进入 JavaScript。两条路径在编码边界将非有限值
+替换为零，有限值夹到 [-1, 1] 后直接以 f32 分块送入编码器。已有非结尾音频页时直接流式输出。
+短流单独把首个仅用于重叠的音频包写到粒度位置为 0 的页上，保留结尾页的实际帧数，
+使 FFmpeg 与原生导入器都可正确裁剪。长流不缓存整个文件。
+
+采样转换在同目录独立临时文件内边写边计算 SHA-256，flush、fsync 后原子覆盖目标，
+失败不留下半写文件。Ogg stream serial 由输入 SHA-256 与区间派生。相同编码器版本、
+输入和设置产生相同字节，升级编码器可能改变哈希。`encoder` 为 `oxivorbis`。返回 `{ path, sha256, format: 'ogg', sampleRate, channels, frames, encoder }`；
 `startFrame` 和 `frames` 只接受非负安全整数或 `u64` 范围的 bigint，调用原生接口前校验并定位错误字段。
 区间越界、空区间或 quality 越界报 `InvalidProject`，编码或写入失败报 `AssetUnavailable`。
 导出后由导入器读回得到相同帧数。渲染与编码分开：典型用法是 `renderWav` 写 float32
 WAV，再从其中截取所需帧编码。编码器仅在原生宿主（`oxitone-samples` 的 `ogg-encode`
-feature，由 napi 开启）；Wasm 与浏览器入口不提供该函数（browser 入口抛 unavailable）。
+feature，由原生 render 与 napi 开启）；Wasm 与浏览器入口不提供该函数（browser 入口抛 unavailable）。
 
 ## MIDI 导出
 

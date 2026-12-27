@@ -38,7 +38,7 @@ oxitone-instruments = { path = "../instruments" }
 oxitone-io-macos = { path = "../io-macos" }
 oxitone-mixer = { path = "../mixer" }
 oxitone-render = { path = "../render" }
-oxitone-samples = { path = "../samples" }
+oxitone-samples = { path = "../samples", features = ["ogg-encode"] }
 oxitone-transport = { path = "../transport" }
 serde = { workspace = true }
 serde_json = { workspace = true }

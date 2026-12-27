@@ -62,5 +62,46 @@ fn sample_import(c: &mut Criterion) {
     std::fs::remove_dir_all(directory).unwrap();
 }
 
-criterion_group!(benches, sample_import);
+// Shared control-thread encoder, including page finalization and publication.
+fn sample_ogg(c: &mut Criterion) {
+    use oxitone_core::wire::EncodeOggVorbisRequest;
+    use oxitone_samples::encode_ogg_vorbis;
+
+    let directory = std::env::temp_dir().join(format!("oxitone-ogg-bench-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).unwrap();
+    let path = directory.join("source.wav");
+    let mut group = c.benchmark_group("samples/encode_ogg");
+    for rate in [8000, 48000, 192000] {
+        let [l, r] = [998.0, 1592.0].map(|hz| {
+            (0..rate)
+                .map(|i| {
+                    (std::f64::consts::TAU * hz * f64::from(i) / f64::from(rate)).sin() as f32
+                        * 0.25
+                })
+                .collect::<Vec<_>>()
+        });
+        let mut writer = WavWriter::create(&path, rate, BitDepth::Float32, None, 128).unwrap();
+        for (l, r) in l.chunks(128).zip(r.chunks(128)) {
+            writer.write_block(l, r).unwrap();
+        }
+        writer.finish().unwrap();
+        let request = EncodeOggVorbisRequest {
+            protocol_version: PROTOCOL_VERSION.into(),
+            path: path.display().to_string(),
+            output: directory.join("out.ogg").display().to_string(),
+            quality: Some(0.5),
+            start_frame: None,
+            frames: None,
+        };
+        assert_eq!(encode_ogg_vorbis(&request).unwrap().frames, u64::from(rate));
+        group.throughput(Throughput::Elements(u64::from(rate)));
+        group.bench_function(format!("stereo_float32_1s_{rate}"), |b| {
+            b.iter(|| black_box(encode_ogg_vorbis(black_box(&request)).unwrap()));
+        });
+    }
+    group.finish();
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+criterion_group!(benches, sample_import, sample_ogg);
 criterion_main!(benches);

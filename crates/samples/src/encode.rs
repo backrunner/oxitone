@@ -1,24 +1,22 @@
 //! Ogg Vorbis export (06-format-and-export.md §Ogg Vorbis 导出): decode any
-//! importable file, take a frame range, encode with aoTuV libvorbis in
+//! importable file, take a frame range, encode with oxivorbis in
 //! quality VBR, and publish the file atomically. Control thread only; the
 //! output is reproducible (the stream serial comes from the encoded audio).
 
 use std::fs;
-use std::io::Write;
-use std::num::{NonZeroU32, NonZeroU8};
+use std::io::{self, BufWriter, Write};
 use std::path::Path;
 
 use oxitone_core::wire::{EncodeOggVorbisRequest, EncodedAudioInfo, SampleFormat};
 use oxitone_core::{codes, version::check_protocol_version, OxitoneError, PROTOCOL_VERSION};
 use sha2::{Digest, Sha256};
-use vorbis_rs::{VorbisBitrateManagementStrategy, VorbisEncoderBuilder};
+use tempfile::NamedTempFile;
 
 use crate::inspect::{read_sample, validate_path};
+use crate::VorbisWriter;
 
 /// Default quality when the request leaves it out.
 pub const DEFAULT_QUALITY: f32 = 0.4;
-/// Frames handed to libvorbis at a time (its documented sweet spot is ~1024).
-const BLOCK: usize = 4096;
 
 fn invalid(message: impl Into<String>, path: &str) -> OxitoneError {
     OxitoneError::with_path(codes::INVALID_PROJECT, message, path.to_string())
@@ -52,7 +50,7 @@ pub fn encode_ogg_vorbis(
         return Err(invalid(
             format!(
                 "frames {start}..{} lie outside the {total} frames of the input",
-                start + frames
+                u128::from(start) + u128::from(frames)
             ),
             "frames",
         ));
@@ -74,76 +72,65 @@ pub fn encode_ogg_vorbis(
     hash.update(start.to_le_bytes());
     hash.update(frames.to_le_bytes());
     let digest = hash.finalize();
-    let serial = i32::from_le_bytes([digest[0], digest[1], digest[2], digest[3]]);
-
-    let bytes =
-        encode(&channels, rate, quality, serial).map_err(|e| encode_failed(e, &request.output))?;
-    publish(Path::new(&request.output), &bytes).map_err(|e| encode_failed(e, &request.output))?;
+    let serial = u32::from_le_bytes([digest[0], digest[1], digest[2], digest[3]]);
+    let sha256 = encode_file(Path::new(&request.output), &channels, rate, quality, serial)
+        .map_err(|e| encode_failed(e, &request.output))?;
     Ok(EncodedAudioInfo {
         protocol_version: PROTOCOL_VERSION.into(),
         path: request.output.clone(),
-        sha256: oxitone_core::digest::sha256_text(Sha256::digest(&bytes)),
+        sha256,
         format: SampleFormat::Ogg,
         sample_rate: rate,
         channels: channels.len() as u8,
         frames,
-        encoder: "aotuv-lancer-libvorbis".into(),
+        encoder: "oxivorbis".into(),
     })
 }
 
-fn encode(channels: &[&[f32]], rate: u32, quality: f32, serial: i32) -> Result<Vec<u8>, String> {
-    let rate = NonZeroU32::new(rate).ok_or("sample rate is zero")?;
-    let count = NonZeroU8::new(channels.len() as u8).ok_or("no channels")?;
-    let mut encoder = VorbisEncoderBuilder::new_with_serial(rate, count, Vec::new(), serial)
-        .bitrate_management_strategy(VorbisBitrateManagementStrategy::QualityVbr {
-            target_quality: quality,
-        })
-        .build()
-        .map_err(|e| e.to_string())?;
-    let frames = channels[0].len();
-    // Out-of-range samples would wrap in the codec's integer stages; the
-    // delivered loudness never reaches them, but a stray peak must not crack.
-    let mut block: Vec<Vec<f32>> = vec![Vec::with_capacity(BLOCK); channels.len()];
-    let mut at = 0;
-    while at < frames {
-        let end = (at + BLOCK).min(frames);
-        for (out, ch) in block.iter_mut().zip(channels) {
-            out.clear();
-            out.extend(ch[at..end].iter().map(|v| v.clamp(-1.0, 1.0)));
-        }
-        encoder
-            .encode_audio_block(&block)
-            .map_err(|e| e.to_string())?;
-        at = end;
-    }
-    encoder.finish().map_err(|e| e.to_string())
+// Hash the bytes as they reach the file instead of retaining the entire stream.
+struct HashedFile<'a> {
+    file: &'a mut NamedTempFile,
+    hash: Sha256,
 }
 
-/// Write beside the destination and rename over it, so a reader never sees
-/// a half-written file.
-fn publish(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+impl Write for HashedFile<'_> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        let written = self.file.write(bytes)?;
+        self.hash.update(&bytes[..written]);
+        Ok(written)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.file.flush()
+    }
+}
+
+fn encode_file(
+    path: &Path,
+    channels: &[&[f32]],
+    rate: u32,
+    quality: f32,
+    serial: u32,
+) -> io::Result<String> {
     let path = std::path::absolute(path)?;
     let directory = path
         .parent()
-        .ok_or_else(|| std::io::Error::other("output has no directory"))?;
+        .ok_or_else(|| io::Error::other("output has no directory"))?;
     fs::create_dir_all(directory)?;
-    let temp = directory.join(format!(
-        ".{}.oxitone-{}.tmp",
-        path.file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("encode"),
-        std::process::id()
-    ));
-    let result = (|| {
-        let mut file = fs::File::create(&temp)?;
-        file.write_all(bytes)?;
-        file.sync_all()?;
-        fs::rename(&temp, &path)
-    })();
-    if result.is_err() {
-        let _ = fs::remove_file(&temp);
-    }
-    result
+    // Concurrent encodes to the same destination must not share a staging file.
+    let mut temp = NamedTempFile::new_in(directory)?;
+    let file = HashedFile {
+        file: &mut temp,
+        hash: Sha256::new(),
+    };
+    let mut encoder =
+        VorbisWriter::new(BufWriter::new(file), rate, channels.len(), quality, serial)?;
+    encoder.write_planar(channels)?;
+    let writer = encoder.finish()?.into_inner().map_err(|e| e.into_error())?;
+    let hash = writer.hash.finalize();
+    temp.as_file().sync_all()?;
+    temp.persist(path).map_err(|e| e.error)?;
+    Ok(oxitone_core::digest::sha256_text(hash))
 }
 
 #[cfg(test)]

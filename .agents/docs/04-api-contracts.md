@@ -822,7 +822,7 @@ export interface RenderFormatTarget {
   bitDepth?: 16 | 24 | "float32";
   dither?: "tpdf" | "none";
   bitrateKbps?: number; // 8..320（CBR 目标，MP3/M4A/AAC）
-  quality?: number; // OGG Vorbis -0.2..1.0；MP3 VBR 0..9
+  quality?: number; // Ogg Vorbis -0.2..1.0，默认 0.5，负值映射到 oggenc -1..0；MP3 VBR 0..9
   compressionLevel?: number; // FLAC 0..8，default 5
 }
 export interface RenderOptions {

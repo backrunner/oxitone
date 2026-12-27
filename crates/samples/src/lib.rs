@@ -24,9 +24,13 @@ mod preprocess;
 pub mod resample;
 mod types;
 #[cfg(feature = "ogg-encode")]
+mod vorbis;
+#[cfg(feature = "ogg-encode")]
 pub use encode::encode_ogg_vorbis;
 pub use import::cache_sample;
 pub use inspect::{inspect_sample, read_sample};
+#[cfg(feature = "ogg-encode")]
+pub use vorbis::VorbisWriter;
 
 #[cfg(test)]
 #[path = "../tests/unit/fixtures.rs"]

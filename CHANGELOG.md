@@ -37,6 +37,10 @@ conventional commits (`type(scope): description`).
 
 ### Fixed
 
+- Preserve low-rate stereo tones and the exact length of short Vorbis exports.
+  Both the sample and project encoders now use oxivorbis. Ogg bytes and hashes
+  change. Quality values from −0.2 to 0 map to oggenc −1 to 0.
+
 - Reject projects whose prepared samples alone would exceed Wasm memory before
   changing the active graph. The Web demo restores the previous selection on failure.
 - Balance the 97-tap oversampling filter phases for true-peak metering and restore

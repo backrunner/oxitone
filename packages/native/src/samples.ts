@@ -47,16 +47,16 @@ export interface EncodeOggVorbisOptions {
   /** Any file the sample importer decodes (WAV, AIFF, FLAC, MP3, MP4/M4A, Ogg). */
   path: string;
   output: string;
-  /** Vorbis VBR quality, -0.2..1 (default 0.4). */
+  /** VBR quality from -0.2 to 1 (default 0.4). Negative values map to oggenc -1..0. */
   quality?: number;
   startFrame?: bigint | number;
   frames?: bigint | number;
 }
 
 /**
- * Encode a file, or a frame range of it, to Ogg Vorbis (aoTuV libvorbis,
- * quality VBR) and publish it atomically. Control thread; no PCM crosses
- * into JavaScript; the same input gives the same bytes.
+ * Encode a file or frame range with oxivorbis and publish it atomically.
+ * PCM stays on the native control thread. Identical inputs and settings
+ * produce identical bytes with the same encoder version.
  */
 export function encodeOggVorbis(options: EncodeOggVorbisOptions): EncodedAudioInfo {
   const request = encodeOggVorbisRequestSchema.safeParse({

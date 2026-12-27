@@ -34,6 +34,7 @@ fn tone(dir: &Path, frames: usize) -> std::path::PathBuf {
     path
 }
 
+#[cfg(feature = "decode-ogg")]
 #[test]
 fn round_trips_through_the_importer_at_the_exact_length() {
     let dir = temp_dir("encode-roundtrip");
@@ -79,6 +80,8 @@ fn is_reproducible() {
     let a = encode_ogg_vorbis(&request(&input, &dir.join("a.ogg"))).unwrap();
     let b = encode_ogg_vorbis(&request(&input, &dir.join("b.ogg"))).unwrap();
     assert_eq!(a.sha256, b.sha256);
+    assert_eq!(a.encoder, "oxivorbis");
+    assert_eq!(a.sha256, crate::sha256_hex(&fs::read(&a.path).unwrap()));
 }
 
 #[test]
@@ -92,6 +95,11 @@ fn rejects_bad_ranges_and_quality() {
         encode_ogg_vorbis(&req).unwrap_err().code,
         codes::INVALID_PROJECT
     );
+    req.frames = Some(u64::MAX);
+    assert_eq!(
+        encode_ogg_vorbis(&req).unwrap_err().code,
+        codes::INVALID_PROJECT
+    );
     let mut req = request(&input, &dir.join("x.ogg"));
     req.quality = Some(1.5);
     assert_eq!(
@@ -99,4 +107,21 @@ fn rejects_bad_ranges_and_quality() {
         codes::INVALID_PROJECT
     );
     assert!(!dir.join("x.ogg").exists());
+}
+
+#[test]
+fn failed_encode_leaves_the_existing_file_untouched() {
+    let dir = temp_dir("encode-recovery");
+    let input = dir.join("in.wav");
+    let output = dir.join("out.ogg");
+    fs::write(
+        &input,
+        fixtures::build_wav(1, 384_000, 32, true, &[0.0; 128], None),
+    )
+    .unwrap();
+    fs::write(&output, b"previous").unwrap();
+    let error = encode_ogg_vorbis(&request(&input, &output)).unwrap_err();
+    assert_eq!(error.code, codes::ASSET_UNAVAILABLE);
+    assert_eq!(fs::read(output).unwrap(), b"previous");
+    assert_eq!(fs::read_dir(dir).unwrap().count(), 2);
 }

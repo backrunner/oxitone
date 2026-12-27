@@ -206,6 +206,22 @@ returns `{snapshot, assetBaseDir}`; `saveProject` accepts a snapshot directly.
 Missing or changed assets fail with `AssetUnavailable`; incompatible major versions
 fail with `ProtocolVersionUnsupported`. Preset files are still a planned feature.
 
+### Choosing a render format
+
+Use the default float32 WAV for intermediate mixes and stems. It preserves the
+engine's PCM precision. Bus sums use float64, while the engine and plugin buffers
+use float32. Importing float64 or integer PCM32 rounds to float32. Increasing the
+project sample rate cannot restore detail missing from the source.
+
+For integer delivery, choose 24-bit WAV or FLAC. Integer outputs apply TPDF dither
+by default. WAV keeps the render rate. FLAC tops out at 88.2 or 96 kHz depending
+on the rate family. For compressed delivery, MP3 and AAC top out at 44.1 or
+48 kHz. Their default 192 kbps settings can attenuate the upper treble. Try
+`{ format: "mp3", quality: 0 }` for VBR or
+`{ format: "m4a", bitrateKbps: 320 }` for AAC on macOS.
+Raw ADTS AAC carries encoder delay and padding. For frame alignment, use WAV,
+FLAC or the M4A container.
+
 ### Ogg Vorbis export
 
 ```ts
@@ -216,10 +232,14 @@ const info = encodeOggVorbis({ path: "mix.wav", output: "mix.ogg", quality: 0.4 
 // or a frame range of it: { startFrame: 44_100n, frames: 441_000n }
 ```
 
-`encodeOggVorbis` encodes any importable file (or a frame range of it) to Ogg Vorbis with
-aoTuV libvorbis in quality VBR (-0.2..1, default 0.4) and publishes it atomically. The
-same input gives the same bytes, and the importer reads the file back at exactly its
-encoded length. Native hosts only. The importer also reads Ogg Vorbis files now.
+`encodeOggVorbis` converts an importable file or frame range on a native host and
+publishes the Ogg file atomically. It preserves the source rate up to 200 kHz and
+rejects higher rates. Project renders can resample to 176.4 or 192 kHz.
+Both paths pass float32 PCM to [oxivorbis](https://docs.rs/oxivorbis/0.1.0/oxivorbis/).
+Quality defaults to 0.4 for a sample and 0.5 for a project render. Values from
+0 to 1 map to oggenc 0 to 10. Values from −0.2 to 0 map to oggenc −1 to 0.
+Identical input and settings produce reproducible bytes within an encoder version.
+The result reports `encoder: "oxivorbis"`. Existing Ogg files remain readable.
 
 ## Automation and live changes
 
