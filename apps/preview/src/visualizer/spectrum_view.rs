@@ -11,8 +11,11 @@ use crate::{
     plugin::{
         panel::window::PluginWindow,
         plot::{
-            graph::{labels::text, paint::area},
-            visuals::trace,
+            graph::{
+                labels::text,
+                paint::{area, light},
+            },
+            visuals::{beam, trace},
         },
     },
     ui::theme::Theme,
@@ -33,7 +36,7 @@ pub fn view(
     this: &PluginWindow,
     cx: &Context<PluginWindow>,
 ) -> Div {
-    let t = this.theme;
+    let t = this.screen_theme();
     let hover = this.visualizer_hover;
     let span = (-p.v("floorDb", -90.) as f32).max(12.);
     let freq = Frequency::new(sample_rate, p.v("tiltDb", 3.));
@@ -106,14 +109,19 @@ pub fn view(
                 scale(at, span, t, w, cx);
                 w.with_content_mask(Some(ContentMask { bounds: at }), |w| {
                     if !primary.is_empty() {
-                        area(at, &primary, 1., alpha(t.accent, 0.14).into(), w);
+                        area(at, &primary, 1., light(t.accent, 0.34, 1.), w);
                     }
                     for (line, color, weight) in [
                         (&secondary, t.secondary, 1.45),
                         (&held, t.gold, 1.),
                         (&primary, t.accent, 1.55),
                     ] {
-                        if !line.is_empty() {
+                        if line.is_empty() {
+                            continue;
+                        }
+                        if color == t.accent {
+                            beam(at, line.iter().copied(), color, weight, w);
+                        } else {
                             trace(at, line.iter().copied(), rgb(color).into(), weight, w);
                         }
                     }

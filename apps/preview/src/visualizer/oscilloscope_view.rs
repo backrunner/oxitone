@@ -16,7 +16,7 @@ pub fn view(
     this: &PluginWindow,
     cx: &Context<PluginWindow>,
 ) -> Div {
-    let t = this.theme;
+    let t = this.screen_theme();
     let sync_mode = p.i("syncMode", 0);
     let channel_mode = p.i("channelMode", 0);
     let gain_lin = 10.0_f32.powf(p.v("gainDb", 0.0) as f32 / 20.0);

@@ -46,10 +46,17 @@ impl Preview {
         state.select_all = true;
         state.error = None;
     }
+    pub(super) fn vst3_render_clock(&self) -> (u32, u32) {
+        self.project.as_ref().map_or((48_000, 128), |p| {
+            (p.snapshot.sample_rate, p.snapshot.block_size)
+        })
+    }
+
     pub fn submit_vst3(&mut self, render: bool) {
         if !self.commit_vst3_field() {
             return;
         }
+        let (rate, block_size) = self.vst3_render_clock();
         let manager = &mut self.document.manager;
         let command = if !render {
             let class_id = manager.vst3.class_id.trim().to_ascii_lowercase();
@@ -94,7 +101,7 @@ impl Preview {
                 .drafts
                 .entry(handle.clone())
                 .or_default()
-                .options(catalog)
+                .options(catalog, rate, block_size)
             {
                 Ok(options) => Command::Render {
                     plugin: handle,

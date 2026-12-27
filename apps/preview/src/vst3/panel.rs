@@ -93,6 +93,7 @@ pub fn add(this: &Preview, cx: &Context<Preview>) -> AnyElement {
 }
 pub fn workbench(this: &Preview, entry: &CatalogEntry, cx: &Context<Preview>) -> AnyElement {
     let catalog = entry.vst3.as_ref().unwrap();
+    let (rate, block) = this.vst3_render_clock();
     let t = this.theme;
     let state = &this.document.manager.vst3;
     let draft = state.drafts.get(&entry.handle).cloned().unwrap_or_default();
@@ -112,9 +113,9 @@ pub fn workbench(this: &Preview, entry: &CatalogEntry, cx: &Context<Preview>) ->
             div()
                 .text_size(px(font::SMALL))
                 .text_color(rgb(t.muted))
-                .child(
-                "Offline WAV · 48 kHz · 128 frames · 4/4 · Parameters use normalized values (0–1).",
-            ),
+                .child(format!(
+                    "Float32 WAV · {rate} Hz · {block} frames · 4/4 · Normalized parameters (0–1)"
+                )),
         )
         .when(verified, |d| {
             d.child(div().text_size(px(font::SMALL)).child(format!(

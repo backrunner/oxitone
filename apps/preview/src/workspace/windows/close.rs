@@ -98,6 +98,19 @@ impl Preview {
                 self.request_close(window, cx);
             }
             cx.stop_propagation();
+        } else if self.palette.open {
+            self.palette_key(event, window, cx);
+            cx.stop_propagation();
+        } else if key.key == "k"
+            && (key.modifiers.platform || key.modifiers.control)
+            && !key.modifiers.alt
+            && !key.modifiers.shift
+            && self.project.is_some()
+        {
+            if !event.is_held {
+                self.open_palette(window, cx);
+            }
+            cx.stop_propagation();
         } else if self.view_menu.selected.is_some() {
             self.view_menu_key(event, window, cx);
         } else if self.pattern_picker.selected.is_some() {

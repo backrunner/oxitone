@@ -1,5 +1,5 @@
 use crate::{
-    app::preview::Preview,
+    app::preview::{alpha, Preview},
     workspace::layout::{PanelLayout, DIVIDER},
     workspace::state::{Axis, Gesture},
 };
@@ -61,24 +61,31 @@ pub fn divider(
                 .h_full()
                 .cursor(CursorStyle::ResizeLeftRight),
         })
-        .hover(move |d| d.bg(rgb(theme.selected)))
+        .rounded(px(3.))
+        .hover(move |d| d.bg(alpha(theme.accent, 0.10)))
         .child(
             canvas(
                 move |area, _, _| {
                     bounds.borrow_mut().insert(id, area);
                 },
                 move |area, _, window, _| {
-                    let (origin, size) = match axis {
-                        Axis::Vertical => (
-                            area.origin + point(px(0.), px(3.)),
-                            size(area.size.width, px(1.)),
-                        ),
-                        Axis::Horizontal => (
-                            area.origin + point(px(3.), px(0.)),
-                            size(px(1.), area.size.height),
-                        ),
+                    // The gap itself separates the islands; a short grip marks it as movable.
+                    let grip = match axis {
+                        Axis::Vertical => size(px(36.), px(3.)),
+                        Axis::Horizontal => size(px(3.), px(36.)),
                     };
-                    window.paint_quad(fill(Bounds::new(origin, size), rgb(theme.border)));
+                    let hot = area.contains(&window.mouse_position());
+                    window.paint_quad(
+                        fill(
+                            Bounds::centered_at(area.center(), grip),
+                            rgb(if hot {
+                                theme.accent
+                            } else {
+                                theme.border_strong
+                            }),
+                        )
+                        .corner_radii(px(1.5)),
+                    );
                 },
             )
             .absolute()

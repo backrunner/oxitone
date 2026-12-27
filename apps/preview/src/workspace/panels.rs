@@ -1,4 +1,4 @@
-use crate::ui::tokens::font;
+use crate::ui::{island::GUTTER, tokens::font};
 use crate::{
     app::preview::Preview,
     workspace::layout::{DockMode, EditorMode, PanelLayout, ANALYSIS_BAR},
@@ -12,6 +12,7 @@ pub fn panels(this: &mut Preview, window: &Window, cx: &mut Context<Preview>) ->
     let bounds = this.workspace.bounds.clone();
     let measured = bounds.get().size;
     let width = f32::from(window.viewport_size().width)
+        - 2. * GUTTER
         - if this.document.browser_open && this.workspace.browser_docked {
             this.workspace.browser_width + crate::workspace::layout::DIVIDER
         } else {
@@ -53,7 +54,14 @@ pub fn panels(this: &mut Preview, window: &Window, cx: &mut Context<Preview>) ->
             let mixer = !this.document.windows.mixer_open && this.workspace.dock != DockMode::Piano;
             let docked = this.workspace.dock_open && (piano || mixer);
             let limit = layout.arrangement_limit(f32::from(window.viewport_size().height), docked);
-            content = content.child(crate::playlist::arrangement::view(this, width, limit, cx));
+            content = content.child(
+                island(
+                    t,
+                    crate::playlist::arrangement::view(this, width, limit, cx),
+                )
+                .flex_1()
+                .min_h_0(),
+            );
             if docked {
                 content = content.child(divider(
                     "editor-height-divider",
@@ -78,9 +86,15 @@ pub fn panels(this: &mut Preview, window: &Window, cx: &mut Context<Preview>) ->
                     DockMode::Mixer
                 };
                 match dock_mode {
-                    DockMode::Piano => dock = dock.child(crate::piano::view::view(this, width, cx)),
+                    DockMode::Piano => {
+                        dock = dock
+                            .child(island(t, crate::piano::view::view(this, width, cx)).flex_1())
+                    }
                     DockMode::Mixer => {
-                        dock = dock.child(crate::mixer::view::view(this, layout.editor, width, cx))
+                        dock = dock.child(
+                            island(t, crate::mixer::view::view(this, layout.editor, width, cx))
+                                .flex_1(),
+                        )
                     }
                     DockMode::Split => {
                         dock = dock.child(
@@ -90,13 +104,11 @@ pub fn panels(this: &mut Preview, window: &Window, cx: &mut Context<Preview>) ->
                                 .flex()
                                 .overflow_hidden()
                                 .child(
-                                    div()
+                                    island(t, crate::piano::view::view(this, layout.piano, cx))
                                         .w(px(layout.piano))
                                         .flex_shrink_0()
                                         .min_w_0()
-                                        .h_full()
-                                        .flex()
-                                        .child(crate::piano::view::view(this, layout.piano, cx)),
+                                        .h_full(),
                                 )
                                 .child(divider(
                                     "editor-width-divider",
@@ -108,12 +120,20 @@ pub fn panels(this: &mut Preview, window: &Window, cx: &mut Context<Preview>) ->
                                     this,
                                     cx,
                                 ))
-                                .child(crate::mixer::view::view(
-                                    this,
-                                    layout.editor,
-                                    layout.mixer,
-                                    cx,
-                                )),
+                                .child(
+                                    island(
+                                        t,
+                                        crate::mixer::view::view(
+                                            this,
+                                            layout.editor,
+                                            layout.mixer,
+                                            cx,
+                                        ),
+                                    )
+                                    .flex_1()
+                                    .min_w_0()
+                                    .h_full(),
+                                ),
                         )
                     }
                 }
@@ -122,20 +142,16 @@ pub fn panels(this: &mut Preview, window: &Window, cx: &mut Context<Preview>) ->
         }
         EditorMode::Piano => {
             content = content.child(
-                div()
+                island(t, crate::piano::view::view(this, width, cx))
                     .flex_1()
-                    .min_h_0()
-                    .flex()
-                    .child(crate::piano::view::view(this, width, cx)),
+                    .min_h_0(),
             )
         }
         EditorMode::Mixer => {
             content = content.child(
-                div()
+                island(t, crate::mixer::view::view(this, layout.height, width, cx))
                     .flex_1()
-                    .min_h_0()
-                    .flex()
-                    .child(crate::mixer::view::view(this, layout.height, width, cx)),
+                    .min_h_0(),
             )
         }
     }
@@ -186,86 +202,17 @@ pub fn panels(this: &mut Preview, window: &Window, cx: &mut Context<Preview>) ->
         })
 }
 
-pub fn dock_tabs(this: &Preview, cx: &mut Context<Preview>) -> Div {
-    let t = this.theme;
-    let mut tabs = div().flex().items_center().gap_1().flex_shrink_0();
-    for (id, icon, tip, mode) in [
-        (
-            "dock-piano",
-            crate::ui::icons::Icon::Piano,
-            "Dock piano roll",
-            DockMode::Piano,
-        ),
-        (
-            "dock-mixer",
-            crate::ui::icons::Icon::Effect,
-            "Dock mixer",
-            DockMode::Mixer,
-        ),
-        (
-            "dock-split",
-            crate::ui::icons::Icon::Split,
-            "Dock piano and mixer",
-            DockMode::Split,
-        ),
-    ] {
-        tabs = tabs.child(
-            t.icon_tool(
-                id,
-                icon,
-                tip,
-                this.workspace.dock_open && this.workspace.dock == mode,
-            )
-            .size(px(24.))
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.workspace.dock_open = !this.workspace.dock_open || this.workspace.dock != mode;
-                this.workspace.dock = mode;
-                this.workspace.gesture = None;
-                this.document.gesture = None;
-                this.document.notes.marquee = None;
-                cx.notify();
-            })),
-        );
-    }
-    tabs
-}
-
-impl Preview {
-    pub fn toggle_editor(&mut self, mode: EditorMode, window: &mut Window, cx: &mut gpui::App) {
-        if mode == EditorMode::Split {
-            self.document.windows.hidden = true;
-        }
-        let floating = match mode {
-            EditorMode::Piano => self
-                .document
-                .windows
-                .piano_open
-                .then_some(crate::workspace::windows::manager::WindowId::Piano),
-            EditorMode::Mixer => self
-                .document
-                .windows
-                .mixer_open
-                .then_some(crate::workspace::windows::manager::WindowId::Mixer),
-            EditorMode::Split => None,
-        };
-        if let Some(id) = floating {
-            self.document.windows.toggle_maximize(id);
-            return;
-        }
-        self.workspace.mode = if self.workspace.mode == mode {
-            EditorMode::Split
-        } else {
-            mode
-        };
-        self.workspace.gesture = None;
-        self.piano.snap_menu = None;
-        self.document.gesture = None;
-        self.document.notes.marquee = None;
-        self.document.manager.searching = false;
-        match self.workspace.mode {
-            EditorMode::Piano => self.piano_focus.focus(window, cx),
-            EditorMode::Mixer => self.mixer_focus.focus(window, cx),
-            EditorMode::Split => self.workspace_focus.focus(window, cx),
-        }
-    }
+/// A docked editor fills its island from edge to edge.
+fn island(t: crate::ui::theme::Theme, content: impl IntoElement) -> Div {
+    t.island()
+        .child(
+            div()
+                .flex_1()
+                .min_h_0()
+                .min_w_0()
+                .flex()
+                .overflow_hidden()
+                .child(content),
+        )
+        .child(t.rim())
 }

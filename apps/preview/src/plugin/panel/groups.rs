@@ -119,7 +119,9 @@ pub fn view(
         let mut rows = Vec::new();
         if synth && matches!(group.id.as_str(), "lfo3" | "lfo4") {
             rows.push(crate::plugin::plot::response_view::drawn_lfo(
-                &group.id, details, t,
+                &group.id,
+                details,
+                this.screen_theme(),
             ));
         }
         let mut cells = Vec::new();
@@ -227,7 +229,7 @@ pub fn view(
                 .flex_1()
                 .flex_basis(px((cols as f32 * 82. + 18.).max((width - 48.) * 0.5)))
                 .min_w(px(cols as f32 * 82. + 18.))
-                .bg(rgb(t.panel))
+                .when(!builtin, |d| d.bg(rgb(t.panel)))
                 .border_color(rgb(t.border))
                 .when(builtin, |d| {
                     d.flex_none()

@@ -1,12 +1,15 @@
 mod disclosure;
 pub(crate) mod fit;
 pub(crate) mod groups;
+mod keybed;
+pub(crate) mod levels;
 pub(crate) mod navigation;
 pub(crate) mod oscillators;
 pub(crate) mod resolve;
 mod rows;
 pub(crate) mod sections;
 mod selector;
+pub(crate) mod sizing;
 mod style;
 pub(crate) mod view;
 pub(crate) mod window;

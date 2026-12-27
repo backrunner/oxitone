@@ -29,3 +29,18 @@ fn changing_plot_count_clamps_a_previously_selected_page() {
     assert_eq!(one.adjacent(true), 0);
     assert!(!Layout::new(440., 0, false, 0).visible(0));
 }
+
+#[test]
+fn a_hardware_display_never_squeezes_the_diagrams() {
+    use crate::plugin::panel::fit::WIDE;
+    let one = Layout::new(760., 1, false, 0).with_companion(760., true);
+    assert!(one.companion && one.columns == 2);
+    // Two diagrams need the wide panel before a third column joins them.
+    let two = |width| Layout::new(width, 2, false, 0).with_companion(width, true);
+    assert!(!two(WIDE - 1.).companion && two(WIDE - 1.).columns == 2);
+    assert!(two(WIDE).companion && two(WIDE).columns == 3);
+    for (width, wanted) in [(500., true), (760., false)] {
+        let layout = Layout::new(width, 1, false, 0).with_companion(width, wanted);
+        assert!(!layout.companion);
+    }
+}

@@ -67,7 +67,7 @@ pub fn overlay(handles: &[Handle], this: &PluginWindow, cx: &mut Context<PluginW
         let owner = o.read(cx);
         owner.document_ready() && owner.plugin_configuration_target(&this.target).is_some()
     });
-    let theme = this.panel_theme();
+    let theme = this.screen_theme();
     let hint = super::readout::hint(handles);
     for handle in handles {
         let parameters: Vec<_> = [&handle.x, &handle.y]

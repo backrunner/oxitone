@@ -47,6 +47,7 @@ pub fn overlay(this: &mut Preview, cx: &mut Context<Preview>) -> Div {
         let bounds = this.document.windows.bounds(id);
         let width = (bounds.width - 2.).max(1.);
         let height = (bounds.height - super::internal_frame::FRAME_HEIGHT).max(1.);
+        let mut skin = None;
         let (title, content): (String, AnyElement) = match id {
             WindowId::Patterns => (
                 "Patterns".into(),
@@ -90,7 +91,6 @@ pub fn overlay(this: &mut Preview, cx: &mut Context<Preview>) -> Div {
                     .find(|entity| entity.entity_id().as_u64() == serial)
                     .unwrap()
                     .clone();
-                let title = entity.read(cx).title();
                 entity.update(cx, |plugin, cx| {
                     if plugin.width != width || plugin.height != height {
                         plugin.width = width;
@@ -98,11 +98,13 @@ pub fn overlay(this: &mut Preview, cx: &mut Context<Preview>) -> Div {
                         cx.notify();
                     }
                 });
-                (title, entity.into_any_element())
+                let plugin = entity.read(cx);
+                skin = plugin.identity().map(|_| plugin.panel_theme());
+                (plugin.title(), entity.into_any_element())
             }
         };
         layer = layer.child(crate::workspace::windows::internal_frame::view(
-            this, id, title, content, cx,
+            this, id, title, content, skin, cx,
         ));
     }
     layer

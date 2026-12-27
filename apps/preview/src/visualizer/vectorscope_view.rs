@@ -7,7 +7,7 @@ use crate::ui::tokens::font;
 use gpui::{prelude::*, *};
 
 pub fn view(state: Option<&VectorscopeState>, p: &Params<'_>, this: &PluginWindow) -> Div {
-    let t = this.theme;
+    let t = this.screen_theme();
     let xy = p.i("mode", 0) == 1;
     let signal = state.is_some_and(|s| s.signal);
     let persistence = p.v("persistence", 0.6) as f32;

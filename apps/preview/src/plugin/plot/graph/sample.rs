@@ -88,7 +88,7 @@ pub(crate) fn keys(
     enabled: bool,
     cx: &mut Context<PluginWindow>,
 ) -> Div {
-    let t = this.panel_theme();
+    let t = this.screen_theme();
     let bounds = this.parameter_bounds.clone();
     let area = div()
         .id("sample-root")

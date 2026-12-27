@@ -1,3 +1,4 @@
+pub(crate) mod card;
 pub(crate) mod input;
 pub(crate) mod manager;
 pub(crate) mod manager_detail;

@@ -1,5 +1,5 @@
 //! Compose the desktop, diagnostics and modal layers; state is owned by Preview.
-use crate::app::preview::Preview;
+use crate::{app::preview::Preview, ui::island::GUTTER};
 use gpui::{prelude::*, *};
 
 impl Render for Preview {
@@ -7,6 +7,7 @@ impl Render for Preview {
         if self.close.open || self.document.export.open || self.show_shortcuts || self.show_about {
             self.view_menu.selected = None;
             self.pattern_picker.selected = None;
+            self.palette.open = false;
             crate::app::pointer_capture::cancel(self);
         }
         let theme = self.theme;
@@ -30,6 +31,7 @@ impl Render for Preview {
             .on_action(cx.listener(Self::undo_edit_action))
             .on_action(cx.listener(Self::redo_edit_action))
             .on_action(cx.listener(Self::loop_action))
+            .on_action(cx.listener(Self::palette_action))
             .capture_key_down(cx.listener(Self::modal_key))
             .on_key_down(cx.listener(Self::workspace_key))
             .relative()
@@ -61,10 +63,23 @@ impl Render for Preview {
         }
         if self.project.is_some() {
             let desktop = self.document.windows.desktop.clone();
-            let mut row = div().flex_1().min_h_0().flex().overflow_hidden();
+            let mut row = div()
+                .flex_1()
+                .min_h_0()
+                .px(px(GUTTER))
+                .flex()
+                .overflow_hidden();
             if self.document.browser_open && self.workspace.browser_docked {
-                row = row.child(crate::browser::sidebar::view(self, cx)).child(
-                    crate::workspace::resize::divider(
+                row = row
+                    .child(
+                        theme
+                            .island()
+                            .h_full()
+                            .flex_shrink_0()
+                            .child(crate::browser::sidebar::view(self, cx))
+                            .child(theme.rim()),
+                    )
+                    .child(crate::workspace::resize::divider(
                         "browser-width-divider",
                         crate::workspace::state::Axis::Horizontal,
                         crate::workspace::resize::Resize::Browser {
@@ -72,8 +87,7 @@ impl Render for Preview {
                         },
                         self,
                         cx,
-                    ),
-                );
+                    ));
             }
             row = row.child(
                 div()
@@ -103,7 +117,14 @@ impl Render for Preview {
                         self,
                         cx,
                     ))
-                    .child(crate::document::code::panel::view(self, window, cx));
+                    .child(
+                        theme
+                            .island()
+                            .h_full()
+                            .flex_shrink_0()
+                            .child(crate::document::code::panel::view(self, window, cx))
+                            .child(theme.rim()),
+                    );
             }
             root = root.child(row);
         } else if self.code_open() {
@@ -151,6 +172,9 @@ impl Render for Preview {
             })
             .when(self.pattern_picker.selected.is_some(), |d| {
                 d.child(crate::pattern::picker::menu(self, cx))
+            })
+            .when(self.palette.open, |d| {
+                d.child(crate::app::palette::view::view(self, cx))
             })
             .when(self.show_about, |d| {
                 d.child(crate::app::about::view(self, cx))

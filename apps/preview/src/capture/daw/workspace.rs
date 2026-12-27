@@ -109,7 +109,7 @@ impl Smoke {
             6 => {
                 let s = view.read(cx);
                 let l = s.piano_layout().unwrap();
-                assert!(l.width > f32::from(window.viewport_size().width) - 5.);
+                assert!(l.width > full_width(window));
                 assert!(
                     l.height > f32::from(s.workspace.bounds.get().size.height) - 145.,
                     "piano canvas must occupy the workspace below its two toolbars and footer"
@@ -230,10 +230,7 @@ impl Smoke {
                 });
             }
             13 => {
-                assert!(
-                    view.read(cx).piano_layout().unwrap().width
-                        > f32::from(window.viewport_size().width) - 5.
-                );
+                assert!(view.read(cx).piano_layout().unwrap().width > full_width(window));
                 view.update(cx, |s, cx| {
                     s.workspace.dock = crate::workspace::layout::DockMode::Mixer;
                     cx.notify();
@@ -275,4 +272,9 @@ impl Smoke {
         }
         self.stage += 1;
     }
+}
+
+/// A maximized editor spans the window between the outer margins.
+fn full_width(window: &Window) -> f32 {
+    f32::from(window.viewport_size().width) - 2. * crate::ui::island::GUTTER - 5.
 }

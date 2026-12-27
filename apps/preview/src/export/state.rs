@@ -21,7 +21,8 @@ pub struct ExportUi {
     pub open: bool,
     pub format: AudioExportFormat,
     pub sample_rate: u32,
-    pub bit_depth: BitDepth,
+    wav_depth: BitDepth,
+    flac_depth: BitDepth,
     pub dither: DitherMode,
     pub bitrate_kbps: u32,
     pub ogg_quality: f64,
@@ -43,7 +44,8 @@ impl Default for ExportUi {
             open: false,
             format: AudioExportFormat::Wav,
             sample_rate: 48_000,
-            bit_depth: BitDepth::Float32,
+            wav_depth: BitDepth::Float32,
+            flac_depth: BitDepth::Pcm24,
             dither: DitherMode::Tpdf,
             bitrate_kbps: 320,
             ogg_quality: 0.6,
@@ -89,7 +91,7 @@ impl ExportUi {
         self.error = None;
         self.editing_path = false;
         if let Some(p) = project {
-            self.sample_rate = p.snapshot.sample_rate.max(8_000);
+            self.sample_rate = p.snapshot.sample_rate;
             let path = super::destination::default_path(
                 archive,
                 &p.export_source.asset_base_dir,
@@ -100,11 +102,24 @@ impl ExportUi {
         }
     }
 
+    pub fn bit_depth(&self) -> BitDepth {
+        if self.format == AudioExportFormat::Flac {
+            self.flac_depth
+        } else {
+            self.wav_depth
+        }
+    }
+
+    pub fn set_bit_depth(&mut self, depth: BitDepth) {
+        match self.format {
+            AudioExportFormat::Wav => self.wav_depth = depth,
+            AudioExportFormat::Flac if depth != BitDepth::Float32 => self.flac_depth = depth,
+            _ => {}
+        }
+    }
+
     pub fn set_format(&mut self, format: AudioExportFormat) {
         self.format = format;
-        if format == AudioExportFormat::Flac && self.bit_depth == BitDepth::Float32 {
-            self.bit_depth = BitDepth::Pcm24;
-        }
         if self.stems == StemMode::None {
             let p = PathBuf::from(&self.output_path);
             self.output_path = p
@@ -133,7 +148,7 @@ impl ExportUi {
     pub fn to_render_options(&self) -> RenderOptions {
         let mut opts = RenderOptions::new(PathBuf::from(self.output_path.trim()));
         opts.sample_rate = Some(self.sample_rate);
-        opts.bit_depth = self.bit_depth;
+        opts.bit_depth = self.bit_depth();
         opts.dither = self.dither;
         opts.stems = self.stems;
         opts.include_metronome = self.include_metronome;

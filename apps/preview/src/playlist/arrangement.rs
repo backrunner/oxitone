@@ -71,7 +71,7 @@ pub fn view(
                     ))
                 })
                 .when(window_width < 670., |bar| bar.child(div().flex_1()))
-                .child(crate::workspace::panels::dock_tabs(this, cx))
+                .child(crate::workspace::dock::dock_tabs(this, cx))
                 .child(this.playlist_zoom(cx)),
         )
         .child(

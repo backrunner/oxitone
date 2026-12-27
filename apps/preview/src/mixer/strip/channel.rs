@@ -5,7 +5,10 @@ use crate::{
     app::preview::{alpha, Preview},
     mixer::inserts::insert::{Surface, Zone},
     mixer::model::{db, Strip, STRIP_WIDTH},
-    ui::icons::{icon, Icon},
+    ui::{
+        icons::{icon, Icon},
+        theme::mix,
+    },
 };
 use gpui::{prelude::*, *};
 
@@ -44,11 +47,17 @@ pub fn view(
         .flex_col()
         .border_r_1()
         .border_color(rgb(theme.border))
-        .bg(rgb(if selected {
-            crate::ui::theme::mix(theme.panel, tint, if theme.dark { 0.075 } else { 0.06 })
-        } else {
-            theme.panel
-        }))
+        .bg(linear_gradient(
+            180.,
+            linear_color_stop(
+                rgb(mix(theme.panel, tint, if selected { 0.24 } else { 0.10 })),
+                0.,
+            ),
+            linear_color_stop(
+                rgb(mix(theme.panel, tint, if selected { 0.08 } else { 0. })),
+                0.6,
+            ),
+        ))
         .cursor_pointer()
         .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
             this.select_mixer(&id);

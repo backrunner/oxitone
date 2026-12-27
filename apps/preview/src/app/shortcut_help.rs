@@ -42,6 +42,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
         ("Track device icon", "Open the instrument"),
         ("Click timeline / piano ruler", "Set cue position"),
         ("Double-click / ⌥ click", "Play from pointer position"),
+        ("⌘ K", "Command palette: commands, tracks and plugins"),
         ("Space", "Play / pause"),
         ("Enter", "Replay from the cue"),
         ("Shift Space / Stop", "Stop and return to cue"),

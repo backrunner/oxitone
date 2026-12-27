@@ -64,6 +64,11 @@ pub struct PluginWindow {
     pub source_button: std::rc::Rc<std::cell::Cell<Bounds<Pixels>>>,
     pub sample_slots:
         std::rc::Rc<std::cell::RefCell<std::collections::HashMap<String, Bounds<Pixels>>>>,
+    pub(crate) levels: super::levels::Levels,
+    /// Nominal phase of a modulation effect while the transport runs.
+    pub(crate) sweep: Option<f32>,
+    /// Pitches the owning channel is playing, one bit each.
+    pub(crate) sounding: [u64; 2],
     pub(crate) reels: crate::plugin::plot::reel_motion::Reels,
     pub monitor: crate::plugin::plot::graph::monitor::Monitor,
     pub visualizer_tick: u64,
@@ -134,6 +139,9 @@ impl PluginWindow {
             }
             changed |= this.observe_output(owner);
             changed |= this.observe_reels(owner, cx);
+            changed |= this.observe_levels(owner);
+            changed |= this.observe_sweep(owner, cx);
+            changed |= this.observe_notes(owner);
             if changed || parameters_changed {
                 cx.notify();
             }
@@ -177,6 +185,9 @@ impl PluginWindow {
             request_focus: true,
             source_button: Default::default(),
             sample_slots: Default::default(),
+            levels: Default::default(),
+            sweep: None,
+            sounding: [0; 2],
             reels: Default::default(),
             monitor: Default::default(),
             visualizer_tick: 0,

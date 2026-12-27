@@ -145,6 +145,13 @@ fn playhead(theme: Theme, cursor: f32) -> Div {
         .w(px(1.))
         .h_full()
         .bg(rgb(theme.playhead))
+        .shadow(vec![BoxShadow {
+            color: alpha(theme.playhead, 0.55).into(),
+            offset: point(px(0.), px(0.)),
+            blur_radius: px(7.),
+            spread_radius: px(0.),
+            inset: false,
+        }])
 }
 
 /// Bar bands, bar/beat lines, the loop tint and the wash past `song_end` for one lane;

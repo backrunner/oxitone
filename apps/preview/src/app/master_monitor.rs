@@ -109,17 +109,18 @@ pub fn view(this: &Preview, wide: bool) -> impl IntoElement {
                                 div()
                                     .flex_1()
                                     .h(px(4.))
+                                    .rounded_full()
                                     .overflow_hidden()
                                     .bg(rgb(t.border))
-                                    .child(div().w(relative(level)).h_full().bg(rgb(
-                                        if value >= 1. {
+                                    .child(div().w(relative(level)).h_full().rounded_full().bg(
+                                        rgb(if value >= 1. {
                                             t.danger
                                         } else if value >= 0.5 {
                                             t.gold
                                         } else {
                                             t.accent
-                                        },
-                                    ))),
+                                        }),
+                                    )),
                             )
                     }),
             ),

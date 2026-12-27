@@ -39,7 +39,7 @@ pub(crate) fn overlay(
     this: &PluginWindow,
     cx: &mut Context<PluginWindow>,
 ) -> Div {
-    let t = this.panel_theme();
+    let t = this.screen_theme();
     let recorded = this.parameter_bounds.clone();
     let mut root = div().absolute().inset_0().child(
         canvas(

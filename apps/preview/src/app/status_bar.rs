@@ -52,9 +52,7 @@ impl Preview {
             .items_center()
             .justify_between()
             .gap_4()
-            .bg(rgb(t.panel))
-            .border_t_1()
-            .border_color(rgb(t.border))
+            .bg(rgb(t.bg))
             .text_size(px(font::CAPTION))
             .child(
                 div()

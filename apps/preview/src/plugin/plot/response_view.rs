@@ -72,10 +72,16 @@ pub fn filter(values: &[f64], theme: Theme, sample_rate: f64) -> Div {
                         at,
                         &points,
                         1. / 3.,
-                        alpha(theme.accent, 0.13).into(),
+                        alpha(theme.accent, 0.13),
                         window,
                     );
-                    trace(at, points.into_iter(), rgb(theme.accent).into(), 2., window);
+                    crate::plugin::plot::visuals::beam(
+                        at,
+                        points.into_iter(),
+                        theme.accent,
+                        1.9,
+                        window,
+                    );
                 },
             )
             .w_full()
@@ -143,7 +149,7 @@ fn shape_view(samples: Vec<f32>, rate: String, duration: String, theme: Theme) -
                         at,
                         &points,
                         0.5,
-                        alpha(theme.tracks[2], 0.14).into(),
+                        alpha(theme.tracks[2], 0.14),
                         window,
                     );
                     trace(

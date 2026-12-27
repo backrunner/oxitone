@@ -14,7 +14,8 @@ actions!(
         ExportAudio,
         UndoEdit,
         RedoEdit,
-        ToggleLoop
+        ToggleLoop,
+        CommandPalette
     ]
 );
 
@@ -58,6 +59,8 @@ pub fn install(standalone: bool, cx: &mut App) {
             items: vec![
                 MenuItem::action("Undo", UndoEdit),
                 MenuItem::action("Redo", RedoEdit),
+                MenuItem::separator(),
+                MenuItem::action("Command Palette…", CommandPalette),
             ],
         },
         Menu {
@@ -79,6 +82,7 @@ impl Preview {
             && !self.document.export.open
             && !self.show_about
             && !self.show_shortcuts
+            && !self.palette.open
             && self.view_menu.selected.is_none()
             && self.pattern_picker.selected.is_none()
             && self.document.tempo.input.is_none()
@@ -158,6 +162,15 @@ impl Preview {
 
     pub fn redo_edit_action(&mut self, _: &RedoEdit, _: &mut Window, cx: &mut Context<Self>) {
         self.menu_document_operation(DocumentOperation::Redo, cx);
+    }
+
+    pub fn palette_action(
+        &mut self,
+        _: &CommandPalette,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_palette(window, cx);
     }
 
     pub fn loop_action(&mut self, _: &ToggleLoop, _: &mut Window, cx: &mut Context<Self>) {

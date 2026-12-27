@@ -9,6 +9,7 @@ use gpui::{prelude::*, *};
 pub(super) struct Layout {
     pub columns: usize,
     pub narrow: bool,
+    pub companion: bool,
     page: usize,
     count: usize,
 }
@@ -26,9 +27,19 @@ impl Layout {
         Self {
             columns,
             narrow: width < 720.,
+            companion: false,
             page: selected.min(count.saturating_sub(1)),
             count,
         }
+    }
+
+    /// Add a column for a hardware display when every diagram keeps a useful width.
+    pub fn with_companion(mut self, width: f32, wanted: bool) -> Self {
+        if wanted && !self.narrow && (self.count == 1 || width >= crate::plugin::panel::fit::WIDE) {
+            self.columns = self.count + 1;
+            self.companion = true;
+        }
+        self
     }
 
     pub fn visible(self, index: usize) -> bool {
@@ -49,7 +60,7 @@ impl Layout {
         this: &PluginWindow,
         cx: &mut Context<PluginWindow>,
     ) -> Div {
-        let t = this.panel_theme();
+        let t = this.screen_theme();
         let paged = self.narrow && self.count > 1;
         let heading = div()
             .px_3()
@@ -98,7 +109,7 @@ impl Layout {
             ("plot-prev", Icon::Left, "Previous source view")
         };
         let bounds = this.parameter_bounds.clone();
-        this.panel_theme()
+        this.screen_theme()
             .icon_button(key, icon, label)
             .relative()
             .child(

@@ -6,13 +6,20 @@ use oxitone_core::wire::ParameterUnit;
 pub(crate) const CELL_INSET: f32 = 1.;
 pub(crate) const VALUE_INSET: f32 = 3.;
 
-pub fn control_view(control: &Control, parameter: &ParameterDetail, theme: Theme) -> Div {
+pub fn control_view(
+    control: &Control,
+    parameter: &ParameterDetail,
+    theme: Theme,
+    cap: crate::plugin::skin::cap::Cap,
+    scale: f32,
+) -> Div {
     let label = control.label().unwrap_or(&parameter.spec.label);
     if matches!(control, Control::Fader { .. }) {
         return fader(label, parameter, theme);
     }
+    let body = px(58. * scale);
     let mut root = div()
-        .h(px(102.))
+        .h(px(44.) + body)
         .px(px(CELL_INSET))
         .flex()
         .flex_col()
@@ -32,12 +39,14 @@ pub fn control_view(control: &Control, parameter: &ParameterDetail, theme: Theme
     let mut text = value(parameter);
     match control {
         Control::Knob { .. } => {
-            root = root.child(crate::plugin::controls::dial::dial(parameter, theme))
+            root = root.child(crate::plugin::controls::dial::dial(
+                parameter, theme, cap, scale,
+            ))
         }
         Control::Toggle { .. } => {
             text = if parameter.value >= 0.5 { "On" } else { "Off" }.into();
             root = root.child(
-                div().h(px(58.)).flex().items_center().child(
+                div().h(body).flex().items_center().child(
                     div()
                         .w(px(38.))
                         .h(px(18.))
@@ -67,7 +76,7 @@ pub fn control_view(control: &Control, parameter: &ParameterDetail, theme: Theme
                 .map_or_else(|| value(parameter), |o| o.label.clone());
             root = root.child(
                 div()
-                    .h(px(58.))
+                    .h(body)
                     .w_full()
                     .flex()
                     .items_center()
@@ -87,7 +96,7 @@ pub fn control_view(control: &Control, parameter: &ParameterDetail, theme: Theme
         _ => {
             root = root.child(
                 div()
-                    .h(px(58.))
+                    .h(body)
                     .flex()
                     .items_center()
                     .text_size(px(font::HEADING))

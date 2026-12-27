@@ -1,7 +1,6 @@
-//! Search, direct type filters and single-line plugin rows.
+//! Search, package input and direct type filters.
 use crate::{
     app::preview::Preview,
-    plugin::library::manager::CatalogEntry,
     ui::icons::{icon, Icon},
 };
 use gpui::{prelude::*, *};
@@ -18,7 +17,9 @@ pub fn search(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
         .flex()
         .items_center()
         .gap_2()
-        .border_b_1()
+        .rounded(px(crate::ui::tokens::radius::MD))
+        .bg(rgb(t.inset))
+        .border_1()
         .border_color(rgb(if state.searching && !state.adding {
             t.accent
         } else {
@@ -38,7 +39,7 @@ pub fn search(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                     t.text
                 }))
                 .child(if state.query.is_empty() {
-                    "Search".into()
+                    "Search plugins".into()
                 } else {
                     state.query.clone()
                 }),
@@ -167,124 +168,4 @@ pub fn filters(this: &Preview, cx: &mut Context<Preview>) -> Div {
         );
     }
     row
-}
-
-pub fn list(this: &Preview, entries: &[&CatalogEntry], cx: &mut Context<Preview>) -> Stateful<Div> {
-    let t = this.theme;
-    let mut names = std::collections::HashMap::new();
-    for entry in entries {
-        *names.entry(entry.title()).or_insert(0) += 1;
-    }
-    let mut list = div()
-        .id("plugin-list")
-        .flex_1()
-        .min_h_0()
-        .overflow_y_scroll()
-        .track_scroll(&this.document.manager.list_scroll);
-    for entry in entries {
-        let handle = entry.handle.clone();
-        let selected = this.document.manager.selected.as_ref() == Some(&handle);
-        let unavailable = entry.availability != "available";
-        let device = entry.device();
-        let title = entry.title();
-        let label = if names[&title] > 1 {
-            format!("{title} · {} {}", entry.vendor, entry.plugin_version)
-        } else {
-            title
-        };
-        let tint = if unavailable { t.faint } else { device.tint(t) };
-        let (rows, key) = (this.document.manager.rows.clone(), handle.clone());
-        list = list.child(
-            div()
-                .id(SharedString::from(handle.clone()))
-                .relative()
-                .h(px(30.))
-                .flex_shrink_0()
-                .px_3()
-                .flex()
-                .items_center()
-                .gap_3()
-                .cursor_pointer()
-                .bg(rgb(if selected { t.selected } else { t.panel }))
-                .hover(move |d| d.bg(rgb(if selected { t.selected } else { t.button })))
-                .child(
-                    canvas(
-                        move |area, _, _| {
-                            rows.borrow_mut().insert(key.clone(), area);
-                        },
-                        |_, _, _, _| {},
-                    )
-                    .absolute()
-                    .inset_0()
-                    .size_full(),
-                )
-                .child(
-                    div()
-                        .size(px(22.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .flex_shrink_0()
-                        .child(device.glyph(tint, 15.)),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .text_size(px(12.))
-                        .font_weight(if selected {
-                            FontWeight::SEMIBOLD
-                        } else {
-                            FontWeight::MEDIUM
-                        })
-                        .child(label),
-                )
-                .when(!unavailable && !entry.usages.is_empty(), |d| {
-                    d.child(
-                        div()
-                            .flex_shrink_0()
-                            .text_size(px(10.))
-                            .text_color(rgb(t.muted))
-                            .child(format!("{} in use", entry.usages.len())),
-                    )
-                })
-                .when(unavailable, |d| {
-                    d.child(
-                        div()
-                            .text_size(px(10.))
-                            .text_color(rgb(t.danger))
-                            .child("Unavailable"),
-                    )
-                })
-                .child(
-                    div()
-                        .w(px(88.))
-                        .flex_shrink_0()
-                        .text_size(px(11.))
-                        .text_color(rgb(t.muted))
-                        .child(entry.family()),
-                )
-                // Press selects (double press opens usages) and arms a drag onto the mixer.
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                        this.press_library_row(handle.clone(), event, window, cx);
-                        cx.stop_propagation();
-                        cx.notify();
-                    }),
-                ),
-        );
-    }
-    if entries.is_empty() {
-        list = list.child(
-            div()
-                .px_3()
-                .py_4()
-                .text_size(px(12.))
-                .text_color(rgb(t.muted))
-                .child("No matching plugins"),
-        );
-    }
-    list
 }

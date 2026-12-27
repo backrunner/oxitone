@@ -87,7 +87,7 @@ pub fn view(
                                 at,
                                 &points,
                                 1.,
-                                alpha(theme.accent, 0.13).into(),
+                                alpha(theme.accent, 0.13),
                                 window,
                             );
                             crate::plugin::plot::visuals::trace(

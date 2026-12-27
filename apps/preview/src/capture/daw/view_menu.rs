@@ -149,6 +149,8 @@ impl Smoke {
                 assert!(s.view_menu.selected.is_some());
                 assert_eq!(s.document.view.as_ref().unwrap().revision, self.revision);
                 assert_eq!(cx.windows().len(), 1);
+                press("escape", window, cx);
+                super::palette::check(view, window, cx);
                 eprintln!("View menu smoke passed: {} native menu targets including Source, current-view selection, keyboard navigation, Escape/Tab/trigger dismissal, outside dismissal without editing or seeking, F5/F7/F9, unchanged source, one native window", VIEWS.len());
             }
             _ => unreachable!(),

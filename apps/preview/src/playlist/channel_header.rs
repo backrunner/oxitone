@@ -3,7 +3,7 @@ use crate::{
     app::preview::{alpha, Preview},
     document::project_edit::ProjectEdit,
     document::wire::DocumentOperation,
-    ui::tokens::font,
+    ui::{theme::mix, tokens::font},
 };
 use gpui::{prelude::*, *};
 use oxitone_core::wire::TrackSpec;
@@ -109,11 +109,17 @@ pub fn view(
         .h(px(crate::playlist::lane::ROW))
         .flex_shrink_0()
         .flex()
-        .bg(rgb(if focused {
-            crate::ui::theme::mix(theme.panel, tint, 0.11)
-        } else {
-            theme.panel
-        }))
+        .bg(linear_gradient(
+            90.,
+            linear_color_stop(
+                rgb(mix(theme.panel, tint, if focused { 0.26 } else { 0.10 })),
+                0.,
+            ),
+            linear_color_stop(
+                rgb(mix(theme.panel, tint, if focused { 0.09 } else { 0. })),
+                0.85,
+            ),
+        ))
         .border_b_1()
         .border_r_1()
         .border_color(rgb(theme.border))
@@ -123,13 +129,15 @@ pub fn view(
                 .w(px(9.))
                 .mr(px(3.))
                 .h_full()
-                .py(px(1.))
+                .py(px(5.))
+                .pl(px(3.))
                 .flex_shrink_0()
                 .cursor_pointer()
                 .child(
                     div()
-                        .w(px(4.))
+                        .w(px(3.))
                         .h_full()
+                        .rounded_full()
                         .bg(alpha(tint, if enabled { 1. } else { 0.22 })),
                 )
                 .tooltip(move |_, cx| crate::ui::controls::tip(theme, "Enable track", cx))
@@ -222,18 +230,21 @@ pub fn view(
         .child(
             div().h_full().py(px(8.)).pr(px(6.)).flex_shrink_0().child(
                 div()
-                    .w(px(3.))
+                    .w(px(4.))
                     .h_full()
+                    .rounded_full()
                     .flex()
                     .flex_col()
                     .justify_end()
                     .overflow_hidden()
                     .bg(rgb(theme.inset))
-                    .child(div().w_full().h(relative(activity)).bg(rgb(if peak >= 1. {
-                        theme.danger
-                    } else {
-                        theme.accent
-                    }))),
+                    .child(
+                        div()
+                            .w_full()
+                            .rounded_full()
+                            .h(relative(activity))
+                            .bg(rgb(if peak >= 1. { theme.danger } else { tint })),
+                    ),
             ),
         )
 }

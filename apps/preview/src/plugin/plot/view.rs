@@ -1,4 +1,5 @@
 //! Large response surfaces with calibrated axes and direct parameter handles.
+use super::companion::{self, Companion};
 use crate::plugin::{
     panel::window::PluginWindow,
     plot::dispatch::{Diagram, Plot},
@@ -7,7 +8,7 @@ use crate::ui::tokens::font;
 use gpui::{prelude::*, *};
 
 pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> Div {
-    let theme = this.panel_theme();
+    let theme = this.screen_theme();
     let plots = &this.plots;
     let editable = this.owner.upgrade().is_some_and(|owner| {
         let owner = owner.read(cx);
@@ -21,7 +22,12 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
             .details
             .as_ref()
             .is_some_and(|d| d.info.descriptor.plugin_id == "oxitone.dynamic-eq");
-    let layout = super::navigation::Layout::new(width, plots.len(), tape, this.compact_plot);
+    let companion = this
+        .identity()
+        .zip(this.details.as_ref())
+        .and_then(|(_, d)| Companion::for_plugin(&d.info.descriptor.plugin_id));
+    let layout = super::navigation::Layout::new(width, plots.len(), tape, this.compact_plot)
+        .with_companion(width, companion.is_some());
     let columns = layout.columns;
     let key_row = !layout.narrow && plots.iter().any(has_legend);
     let keyboard_row = !layout.narrow
@@ -39,9 +45,11 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
         .flex_wrap()
         .flex_grow(1.)
         .flex_shrink_0()
-        .bg(rgb(theme.scope));
+        .px(px(display_gap(layout.narrow)))
+        .when(this.identity().is_none(), |d| d.px_0().bg(rgb(theme.scope)));
     if tape && layout.visible(0) {
-        row = row.child(super::tape::view(this, layout, editable, cx));
+        let deck = super::tape::view(this, layout, editable, cx);
+        row = row.child(display(this, deck, layout));
     }
     for (index, plot) in plots.iter().enumerate() {
         if !layout.visible(index + usize::from(tape)) {
@@ -68,7 +76,7 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
             (true, false) => (158., 128.),
             _ if plot.diagram == Diagram::KitTone => (118., 100.),
             _ if dynamic_bands => (150., 128.),
-            _ if columns == 1 => (252., 138.),
+            _ if columns == 1 || plots.len() == 1 => (252., 138.),
             _ => (208., 128.),
         };
         let meter = this.output_available() && index == 0;
@@ -78,6 +86,7 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
             None
         };
         let right = if meter { 40. } else { 18. };
+        let sweep = this.sweep;
         let chart = div()
             .relative()
             .w_full()
@@ -97,6 +106,10 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
                             window,
                             cx,
                         );
+                        if let Some(phase) = sweep {
+                            let area = crate::plugin::plot::graph::paint::area_in(bounds, right);
+                            super::sweep::paint(&data[index], phase, area, theme, window);
+                        }
                     },
                 )
                 .size_full(),
@@ -143,14 +156,10 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
             format!("Source · {}", plot.detail)
         };
         let part = div()
-            .flex_1()
-            .min_w_0()
-            .flex_basis(relative(1. / columns as f32))
+            .size_full()
+            .flex_grow(1.)
             .flex()
             .flex_col()
-            .when((index + usize::from(tape)) % columns != 0, |d| {
-                d.border_l_1().border_color(rgb(theme.border))
-            })
             .overflow_hidden()
             .child(
                 layout
@@ -170,9 +179,46 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
                 d.child(super::graph::kit::view(this, editable, cx))
             })
             .children(legend(plot, theme, key_row));
-        row = row.child(part);
+        row = row.child(display(this, part, layout));
+    }
+    if let Some(kind) = companion.filter(|_| layout.companion) {
+        row = row.child(display(
+            this,
+            companion::view(kind, this, layout, cx),
+            layout,
+        ));
     }
     row
+}
+
+fn display_gap(narrow: bool) -> f32 {
+    if narrow {
+        3.
+    } else {
+        5.
+    }
+}
+
+/// One plot per display. The cell owns the gutters, so columns still divide the full width.
+fn display(this: &PluginWindow, content: Div, layout: super::navigation::Layout) -> Div {
+    let cell = div()
+        .flex_1()
+        .min_w_0()
+        .flex_basis(relative(1. / layout.columns as f32))
+        .flex()
+        .flex_col();
+    let Some(identity) = this.identity() else {
+        return cell.child(content);
+    };
+    let glass = this.screen_theme();
+    cell.p(px(display_gap(layout.narrow))).child(
+        crate::plugin::skin::screen::screen(identity, glass.scope, this.theme.dark)
+            .flex_grow(1.)
+            .flex()
+            .flex_col()
+            .text_color(rgb(glass.text))
+            .child(content),
+    )
 }
 
 /// Only keys needed to distinguish multiple traces get a legend. In the EQ

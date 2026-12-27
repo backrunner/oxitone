@@ -68,7 +68,7 @@ pub fn view(
         .px_2()
         .flex()
         .items_center()
-        .gap_2()
+        .gap(px(if width < 560. { 2. } else { 8. }))
         .overflow_x_scroll()
         .border_b_1()
         .border_color(crate::app::preview::alpha(t.border, 0.8));

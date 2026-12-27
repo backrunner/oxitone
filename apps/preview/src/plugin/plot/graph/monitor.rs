@@ -20,6 +20,14 @@ pub struct Monitor {
 }
 
 impl PluginWindow {
+    pub fn output_label(&self) -> &'static str {
+        match self.target {
+            DetailTarget::BusInsert(ref id, _) if id == "mix_master" => "Master out",
+            DetailTarget::BusInsert(_, _) => "Bus out",
+            _ => "Channel out",
+        }
+    }
+
     pub fn output_available(&self) -> bool {
         self.device == Device::Tone
             && self.tab == DetailTab::Panel
@@ -55,14 +63,10 @@ impl PluginWindow {
 }
 
 pub fn toggle(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Stateful<Div> {
-    let t = this.panel_theme();
+    let t = this.screen_theme();
     let active = !this.monitor.hidden;
     let color = if active { t.secondary } else { t.muted };
-    let label = match this.target {
-        DetailTarget::BusInsert(ref id, _) if id == "mix_master" => "Master out",
-        DetailTarget::BusInsert(_, _) => "Bus out",
-        _ => "Channel out",
-    };
+    let label = this.output_label();
     let bounds = this.parameter_bounds.clone();
     t.ghost("output-spectrum", "")
         .h(px(26.))
@@ -122,7 +126,7 @@ pub fn paint(curve: &Curve, at: Bounds<Pixels>, theme: Theme, window: &mut Windo
             at,
             curve,
             1.,
-            alpha(color, if theme.dark { 0.16 } else { 0.12 }).into(),
+            alpha(color, if theme.dark { 0.16 } else { 0.12 }),
             window,
         );
         crate::plugin::plot::visuals::trace(

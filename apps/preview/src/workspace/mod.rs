@@ -1,3 +1,4 @@
+pub(crate) mod dock;
 pub(crate) mod layout;
 pub(crate) mod panels;
 pub(crate) mod resize;

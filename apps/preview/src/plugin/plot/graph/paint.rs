@@ -4,6 +4,17 @@ use crate::plugin::plot::dispatch::Diagram;
 use crate::{app::preview::alpha, plugin::plot::dispatch::Plot, ui::theme::Theme};
 use gpui::*;
 
+/// Chart area inside the axis labels.
+pub fn area_in(bounds: Bounds<Pixels>, right: f32) -> Bounds<Pixels> {
+    Bounds::new(
+        bounds.origin + point(px(40.), px(18.)),
+        size(
+            (bounds.size.width - px(40. + right)).max(px(1.)),
+            (bounds.size.height - px(48.)).max(px(1.)),
+        ),
+    )
+}
+
 pub fn plot(
     plot: &Plot,
     bounds: Bounds<Pixels>,
@@ -13,13 +24,7 @@ pub fn plot(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let at = Bounds::new(
-        bounds.origin + point(px(40.), px(18.)),
-        size(
-            (bounds.size.width - px(40. + right)).max(px(1.)),
-            (bounds.size.height - px(48.)).max(px(1.)),
-        ),
-    );
+    let at = area_in(bounds, right);
     let at = if plot.diagram == Diagram::Stereo {
         super::diagram::field(at, theme, window)
     } else {
@@ -139,16 +144,16 @@ pub fn plot(
                         at,
                         &trace.points,
                         plot.baseline,
-                        alpha(
+                        light(
                             color,
                             match (plot.diagram, trace.color) {
                                 (Diagram::Equalizer, 0) => 0.09,
-                                (Diagram::Equalizer, _) => 0.37,
-                                (_, 0) => 0.16,
-                                _ => 0.10,
+                                (Diagram::Equalizer, _) => 0.42,
+                                (_, 0) => 0.36,
+                                _ => 0.16,
                             },
-                        )
-                        .into(),
+                            plot.baseline,
+                        ),
                         window,
                     );
                 }
@@ -168,32 +173,39 @@ pub fn plot(
                         window.paint_path(form, alpha(color, 0.08));
                     }
                 }
+                let points = trace.points.iter().copied();
                 if primary {
+                    crate::plugin::plot::visuals::beam(at, points, color, 2., window);
+                } else {
                     crate::plugin::plot::visuals::trace(
                         at,
-                        trace.points.iter().copied(),
-                        alpha(color, 0.12).into(),
-                        6.,
+                        points,
+                        alpha(color, 0.8).into(),
+                        1.3,
                         window,
                     );
                 }
-                crate::plugin::plot::visuals::trace(
-                    at,
-                    trace.points.iter().copied(),
-                    alpha(color, if primary { 1. } else { 0.75 }).into(),
-                    if primary { 2.2 } else { 1.3 },
-                    window,
-                );
             }
         });
     });
+}
+
+/// Light under a curve fades toward its baseline. A centered baseline has a fill on both
+/// sides, where one gradient would favor the upper half.
+pub fn light(color: u32, strength: f32, baseline: f32) -> Background {
+    let foot = if baseline > 0.95 { 0.08 } else { 0.62 };
+    linear_gradient(
+        180.,
+        linear_color_stop(alpha(color, strength), 0.),
+        linear_color_stop(alpha(color, strength * foot), 1.),
+    )
 }
 
 pub fn area(
     at: Bounds<Pixels>,
     points: &[(f32, f32)],
     baseline: f32,
-    color: Hsla,
+    color: impl Into<Background>,
     window: &mut Window,
 ) {
     let Some(first) = points.first() else {

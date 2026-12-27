@@ -1,6 +1,9 @@
 //! Playlist caption and trim affordances for the current zoom.
 use super::{actions::Clip, edit::ResourceKind};
-use crate::{app::preview::Preview, ui::tokens::font};
+use crate::{
+    app::preview::Preview,
+    ui::tokens::{font, radius},
+};
 use gpui::{prelude::*, *};
 
 const TITLE_WIDTH: f32 = 40.;
@@ -48,7 +51,7 @@ impl ClipLayout {
         } else if selected {
             theme.clip_header(color)
         } else {
-            theme.clip_body(color, selected, clip.enabled)
+            theme.clip_band(color)
         };
         let title = match clip.kind {
             ResourceKind::Pattern => project.pattern_label(&clip.resource),
@@ -88,10 +91,8 @@ impl ClipLayout {
         let strip = div()
             .h(px(self.header))
             .flex_shrink_0()
-            .bg(rgb(header))
-            .when(clip.enabled && !selected, |d| {
-                d.border_t_1().border_color(rgb(color))
-            });
+            .rounded_t(px(radius::SM - 1.))
+            .bg(rgb(header));
         if self.width < TITLE_WIDTH {
             return (strip, tip);
         }

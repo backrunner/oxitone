@@ -21,7 +21,7 @@ impl PlotArea {
         label: String,
         height: f32,
     ) -> Div {
-        let t = this.theme;
+        let t = this.screen_theme();
         let y = (1. - axis.range.fraction(value)) as f32;
         let color = t.gold;
         let out = !(0. ..=1.).contains(&y);

@@ -19,11 +19,12 @@ const FORMATS: [AudioExportFormat; 6] = [
     AudioExportFormat::Aac,
 ];
 
-const SAMPLE_RATES: [(u32, &str); 5] = [
+const SAMPLE_RATES: [(u32, &str); 6] = [
     (44_100, "44.1 kHz"),
     (48_000, "48 kHz"),
     (88_200, "88.2 kHz"),
     (96_000, "96 kHz"),
+    (176_400, "176.4 kHz"),
     (192_000, "192 kHz"),
 ];
 
@@ -80,7 +81,14 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
         .items_center()
         .gap_2()
         .child(field_label(t, "Sample rate"));
-    for (sr, lbl) in SAMPLE_RATES {
+    rate_row = rate_row.flex_wrap();
+    let project_rate = this.project.as_ref().map(|p| p.snapshot.sample_rate);
+    let custom = project_rate.filter(|rate| !SAMPLE_RATES.iter().any(|(sr, _)| sr == rate));
+    let rates = SAMPLE_RATES
+        .into_iter()
+        .map(|(sr, label)| (sr, label.to_owned()))
+        .chain(custom.map(|sr| (sr, format!("{sr} Hz"))));
+    for (sr, lbl) in rates {
         rate_row = rate_row.child(
             t.tool(format!("export-sr-{sr}"), lbl, exp.sample_rate == sr)
                 .on_click(cx.listener(move |this, _, _, cx| {

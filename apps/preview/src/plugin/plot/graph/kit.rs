@@ -17,7 +17,7 @@ pub(crate) const ROLES: [(&str, &str); 6] = [
 ];
 
 pub(crate) fn view(this: &PluginWindow, enabled: bool, cx: &mut Context<PluginWindow>) -> Div {
-    let t = this.panel_theme();
+    let t = this.screen_theme();
     let mut row = div()
         .flex()
         .flex_shrink_0()

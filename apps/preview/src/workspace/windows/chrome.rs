@@ -3,14 +3,12 @@ use crate::app::preview::Preview;
 use crate::ui::tokens::{font, size as token_size};
 use gpui::{prelude::*, *};
 
-const TITLEBAR_BORDER: f32 = 1.;
 const MACOS_TRAFFIC_LIGHT_PADDING: f32 = 92.;
 
 /// Compute the top-left origin GPUI uses to place macOS traffic lights so they
-/// share the vertical midline of the titlebar's content interior (above the 1px
-/// bottom divider) and sit symmetrically in the top-left corner.
+/// share the vertical midline of the titlebar's content interior and sit symmetrically in the top-left corner.
 pub(crate) fn traffic_light_position_for(button: Size<Pixels>) -> Point<Pixels> {
-    let inner = token_size::TITLEBAR - TITLEBAR_BORDER;
+    let inner = token_size::TITLEBAR;
     point(
         px((inner - f32::from(button.width)) * 0.5),
         px((inner - f32::from(button.height)) * 0.5),
@@ -43,9 +41,7 @@ impl Preview {
             .items_center()
             .pr_3()
             .gap(px(10.))
-            .bg(rgb(theme.panel))
-            .border_b_1()
-            .border_color(rgb(theme.border))
+            .bg(rgb(theme.bg))
             .child(
                 div()
                     .id("window-drag-region")

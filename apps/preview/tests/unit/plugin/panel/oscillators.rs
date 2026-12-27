@@ -23,7 +23,7 @@ fn chooser_fits_nine_tiles_in_exactly_the_waveform_slot_at_every_height() {
     assert!(!compact.three_across && compact.inline_wave);
     assert_eq!(compact.canvas, 110.);
     assert_eq!(compact.tile, 34.);
-    for (width, height) in [(438., 641.), (1118., 641.)] {
+    for (width, height) in [(438., 677.), (1118., 677.)] {
         let panel = Oscillators::new(width, height);
         assert_eq!(panel.display(), 274.);
         assert_eq!(panel.tile, 58.);

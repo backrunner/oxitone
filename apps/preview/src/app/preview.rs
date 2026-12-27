@@ -19,6 +19,7 @@ pub struct Preview {
     pub requested_playing: Option<bool>,
     pub requested_position: Option<(u64, u64)>,
     pub show_shortcuts: bool,
+    pub palette: crate::app::palette::Palette,
     pub view_menu: crate::app::view_menu::ViewMenu,
     pub pattern_picker: crate::pattern::navigation::PatternPicker,
     pub metronome: bool,
@@ -100,6 +101,7 @@ impl Preview {
             requested_playing: None,
             requested_position: None,
             show_shortcuts: false,
+            palette: Default::default(),
             view_menu: Default::default(),
             pattern_picker: Default::default(),
             metronome: false,
@@ -117,7 +119,7 @@ impl Preview {
             piano: crate::piano::layout::PianoState::default(),
             workspace: crate::workspace::state::Workspace {
                 piano_fraction: crate::workspace::layout::initial_split(f32::from(
-                    window.viewport_size().width,
+                    window.viewport_size().width - px(2. * crate::ui::island::GUTTER),
                 )),
                 ..Default::default()
             },

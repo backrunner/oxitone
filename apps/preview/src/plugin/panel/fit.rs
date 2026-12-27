@@ -5,7 +5,11 @@ use crate::plugin::appearance::Device;
 use crate::workspace::windows::internal_frame::{FRAME_HEIGHT, TITLE_HEIGHT};
 
 // Three cards with four 76 pt controls each, card chrome and two gutters.
-pub(crate) const WIDE: f32 = 1024.;
+pub(crate) const WIDE: f32 = 1000.;
+/// Nameplate and display bezels, added to the height of the controls themselves.
+pub(crate) const CASE: f32 = 36.;
+/// From here on a device shows its nameplate, enclosure and side-by-side modules.
+pub(crate) const ROOMY: f32 = 720.;
 const INSET: f32 = 12.;
 
 pub(crate) fn initial_size(panel: (f32, f32), desktop: (f32, f32), device: Device) -> (f32, f32) {
@@ -27,6 +31,7 @@ pub(super) fn pinned(plugin_id: &str, width: f32, height: f32) -> bool {
     if width < 720. {
         return true;
     }
+    let height = height - CASE;
     match plugin_id {
         "oxitone.wavetable" => width < super::oscillators::TRIO_WIDTH,
         "oxitone.eq" => width < WIDE && height < 740.,
@@ -61,7 +66,7 @@ impl PluginWindow {
         self.device != Device::External
             && self.height < 610.
             && self.panel.as_ref().is_some_and(|layout| {
-                self.height < layout.size.height as f32 + TITLE_HEIGHT - FRAME_HEIGHT
+                self.height < self.preferred_height(layout) + TITLE_HEIGHT - FRAME_HEIGHT
             })
     }
 
@@ -85,7 +90,7 @@ impl PluginWindow {
             } else {
                 390.
             };
-            return (self.height - fixed).clamp(minimum, full);
+            return (self.height - fixed - CASE - self.keybed()).clamp(minimum, full);
         }
         // Narrow meters also have a pinned control row. Keep about 150 pt of
         // signal after allowing for the horizontal and vertical axis labels.
@@ -95,7 +100,7 @@ impl PluginWindow {
             } else {
                 minimum
             };
-        shrink(layout.size.height as f32, self.height, full, minimum)
+        shrink(self.preferred_height(layout), self.height, full, minimum)
     }
 }
 

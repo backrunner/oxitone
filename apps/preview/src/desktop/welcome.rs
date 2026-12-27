@@ -2,6 +2,7 @@
 use super::{project_name, Action, Desktop};
 use crate::{
     app::preview::Preview,
+    plugin::skin::glow,
     ui::{
         icons::{icon, Icon},
         theme::Theme,
@@ -63,7 +64,9 @@ pub fn view(t: Theme, desktop: &Desktop, cx: &mut Context<Preview>) -> impl Into
         .flex()
         .flex_col()
         .text_size(px(font::TITLE))
-        .bg(rgb(t.panel))
+        .relative()
+        .bg(rgb(t.bg))
+        .child(aurora(t))
         .child(title)
         .child(
             div()
@@ -74,6 +77,25 @@ pub fn view(t: Theme, desktop: &Desktop, cx: &mut Context<Preview>) -> impl Into
                 .pb(px(size::TITLEBAR))
                 .child(body),
         )
+}
+
+/// Slow light behind the launch card, in the brand's two colors.
+fn aurora(t: Theme) -> impl IntoElement {
+    let strength = if t.dark { 0.20 } else { 0.16 };
+    canvas(
+        |_, _, _| {},
+        move |at, _, w, _| {
+            let wide = f32::from(at.size.width);
+            let spot = |x: f32, y: f32| at.origin + point(at.size.width * x, at.size.height * y);
+            w.with_content_mask(Some(ContentMask { bounds: at }), |w| {
+                glow::pool(spot(0.18, 0.86), wide * 0.42, t.accent, strength, w);
+                glow::pool(spot(0.84, 0.16), wide * 0.40, t.secondary, strength, w);
+            });
+        },
+    )
+    .absolute()
+    .inset_0()
+    .size_full()
 }
 
 fn trust(t: Theme, path: &std::path::Path, cx: &mut Context<Preview>) -> impl IntoElement {

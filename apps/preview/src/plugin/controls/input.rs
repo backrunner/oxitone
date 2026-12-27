@@ -56,7 +56,15 @@ pub fn view(
     let horizontal = matches!(control, Control::Fader { .. });
     let toggle = matches!(control, Control::Toggle { .. });
     let editable = enabled && !matches!(control, Control::Readout { .. });
-    let root = crate::plugin::controls::render::control_view(control, parameter, theme)
+    let cap = this
+        .identity()
+        .map_or(crate::plugin::skin::cap::Cap::Halo, |skin| skin.cap);
+    let scale = if this.hero() {
+        crate::plugin::controls::dial::LARGE
+    } else {
+        1.
+    };
+    let root = crate::plugin::controls::render::control_view(control, parameter, theme, cap, scale)
         .when(editable, |d| {
             d.cursor(if toggle {
                 CursorStyle::PointingHand

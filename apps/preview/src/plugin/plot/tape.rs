@@ -16,7 +16,7 @@ pub(super) fn view(
     editable: bool,
     cx: &mut Context<PluginWindow>,
 ) -> Div {
-    let t = this.panel_theme();
+    let t = this.screen_theme();
     let compact = layout.columns != 3;
     let Some(details) = this.details.as_ref() else {
         return div();
@@ -107,11 +107,8 @@ pub(super) fn view(
         rolls = rolls.child(horizontal_surface(roll, id, this, cx));
     }
     div()
-        .when(compact, |d| d.w_full())
-        .when(!compact, |d| {
-            d.flex_1().min_w_0().flex_basis(relative(1. / 3.))
-        })
-        .bg(rgb(t.scope))
+        .w_full()
+        .flex_grow(1.)
         .pb_2()
         .flex()
         .flex_col()

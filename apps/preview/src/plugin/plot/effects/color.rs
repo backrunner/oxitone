@@ -6,7 +6,8 @@ pub fn build(p: &Input<'_>) -> Vec<Plot> {
     match p.id() {
         "oxitone.pitch-shifter" | "oxitone.frequency-shifter" => vec![shift(p)],
         "oxitone.bitcrush" => vec![crush(p)],
-        _ => vec![transfer(p)],
+        "oxitone.saturator" => vec![transfer(p)],
+        _ => vec![transfer(p), shaped(p)],
     }
 }
 pub fn shape(p: &Input<'_>, sample: f64) -> f64 {
@@ -58,6 +59,22 @@ fn transfer(p: &Input<'_>) -> Plot {
     ];
     plot.curve("", 2, |x| 0.5 - (x * 2. - 1.) / 4.);
     plot.curve("Output", 0, |x| 0.5 - shape(p, x * 2. - 1.) / 4.);
+    plot
+}
+/// The same curve applied to a sine at 0 dBFS.
+fn shaped(p: &Input<'_>) -> Plot {
+    let mut plot = Plot::new(
+        "Shaped sine",
+        "0 dBFS reference · before bandwidth filtering",
+    );
+    plot.baseline = 0.5;
+    plot.x = [0., 0.5, 1.]
+        .map(|x| (x, format!("{:.0}°", x * 720.)))
+        .to_vec();
+    plot.y = vec![(0., "+1.5".into()), (0.5, "0".into()), (1., "−1.5".into())];
+    let sine = |x: f64| (TAU * 2. * x).sin();
+    plot.curve("Input", 2, |x| 0.5 - sine(x) / 3.);
+    plot.curve("Output", 0, |x| 0.5 - shape(p, sine(x)) / 3.);
     plot
 }
 fn crush(p: &Input<'_>) -> Plot {

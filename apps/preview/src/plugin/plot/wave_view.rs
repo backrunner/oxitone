@@ -1,7 +1,7 @@
 use super::wave_source::WaveSource;
 use crate::{
     app::preview::alpha,
-    plugin::plot::visuals::{caption, grid, trace},
+    plugin::plot::visuals::{caption, grid},
     ui::theme::Theme,
 };
 use gpui::{prelude::*, *};
@@ -22,8 +22,9 @@ pub fn oscillator(source: WaveSource<'_>, theme: Theme, stacked: bool, height: f
     div()
         .w_full()
         .bg(rgb(theme.scope))
+        .rounded(px(crate::ui::tokens::radius::LG))
         .border_1()
-        .border_color(alpha(theme.border, 0.5))
+        .border_color(rgb(0x000000))
         .mb_2()
         .overflow_hidden()
         .child(caption(
@@ -85,10 +86,16 @@ pub fn sub(values: &[f64], theme: Theme) -> Div {
                         at,
                         &points,
                         0.5,
-                        alpha(theme.accent, 0.13).into(),
+                        alpha(theme.accent, 0.13),
                         window,
                     );
-                    trace(at, points.into_iter(), rgb(theme.accent).into(), 2., window);
+                    crate::plugin::plot::visuals::beam(
+                        at,
+                        points.into_iter(),
+                        theme.accent,
+                        1.9,
+                        window,
+                    );
                 },
             )
             .w_full()

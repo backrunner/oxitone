@@ -81,7 +81,8 @@ pub fn instrument(
     let tile = div()
         .size(px(30.))
         .flex_shrink_0()
-        .rounded(px(4.))
+        .rounded(px(8.))
+        .bg(alpha(tint, if t.dark { 0.15 } else { 0.12 }))
         .flex()
         .items_center()
         .justify_center();
@@ -120,7 +121,7 @@ pub fn instrument(
             .size_full(),
         )
         .cursor_pointer()
-        .hover(move |d| d.bg(alpha(tint, 0.13)))
+        .hover(move |d| d.bg(alpha(tint, 0.28)))
         .tooltip(move |_, cx| crate::ui::controls::tip(t, tooltip.clone(), cx))
         .on_click(cx.listener(move |this, _, _, cx| {
             this.select_mixer(&owner);

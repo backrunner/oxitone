@@ -18,5 +18,6 @@ pub(crate) mod plot;
 pub(crate) mod resources;
 pub(crate) mod sample_map;
 pub(crate) mod scroll;
+pub(crate) mod skin;
 pub(crate) mod source_navigation;
 pub(crate) mod usage_list;

@@ -7,6 +7,7 @@ pub(crate) mod editing_bench;
 pub(crate) mod header_workflow;
 pub(crate) mod master_monitor;
 pub(crate) mod native_menu;
+pub(crate) mod palette;
 pub(crate) mod pointer_capture;
 pub(crate) mod preview;
 pub(crate) mod scopes;

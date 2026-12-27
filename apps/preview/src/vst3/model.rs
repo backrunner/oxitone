@@ -183,7 +183,12 @@ pub struct WorkbenchUi {
     pub bounds: std::rc::Rc<std::cell::RefCell<BTreeMap<String, gpui::Bounds<gpui::Pixels>>>>,
 }
 impl Draft {
-    pub fn options(&self, catalog: &Catalog) -> Result<RenderOptions, String> {
+    pub fn options(
+        &self,
+        catalog: &Catalog,
+        sample_rate: u32,
+        block_size: u32,
+    ) -> Result<RenderOptions, String> {
         fn number(text: &str, min: f64, max: f64, label: &str) -> Result<f64, String> {
             text.parse::<f64>()
                 .ok()
@@ -196,7 +201,14 @@ impl Draft {
         if catalog.input_channels.unwrap_or(0) > 0 && self.input.trim().is_empty() {
             return Err("Choose an input WAV for this effect".into());
         }
-        let frames = (number(&self.seconds, 0.001, 600., "Duration")? * 48000.).round() as u64;
+        if !(8_000..=192_000).contains(&sample_rate) || !(16..=4096).contains(&block_size) {
+            return Err(
+                "VST3 rendering requires a project rate of 8–192 kHz and blocks of 16–4096 frames"
+                    .into(),
+            );
+        }
+        let rate = f64::from(sample_rate);
+        let frames = (number(&self.seconds, 0.001, 600., "Duration")? * rate).round() as u64;
         let events = if catalog.note_input == Some(true) {
             let pitch = number(&self.pitch, 0., 127., "Note")?;
             if pitch.fract() != 0. {
@@ -213,9 +225,9 @@ impl Draft {
             path: self.output.clone(),
             input_path: (!self.input.trim().is_empty()).then(|| self.input.clone()),
             frames,
-            tail_frames: (number(&self.tail, 0., 60., "Tail")? * 48000.).round() as u64,
-            sample_rate: 48000,
-            block_size: 128,
+            tail_frames: (number(&self.tail, 0., 60., "Tail")? * rate).round() as u64,
+            sample_rate,
+            block_size: block_size as usize,
             tempo: number(&self.tempo, 20., 999., "Tempo")?,
             time_signature: [4, 4],
             parameters: self.parameters.clone(),

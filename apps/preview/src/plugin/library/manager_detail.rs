@@ -14,14 +14,15 @@ impl Preview {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let t = self.theme;
+        let window = self
+            .document
+            .windows
+            .bounds(crate::workspace::windows::manager::WindowId::Plugins)
+            .height;
+        // The selected card stays fully visible above the drawer, even in the smallest window.
+        let height = (window * 0.35).min(window - 224.).clamp(72., 190.);
         let frame = div()
-            .h(px((self
-                .document
-                .windows
-                .bounds(crate::workspace::windows::manager::WindowId::Plugins)
-                .height
-                * 0.35)
-                .clamp(90., 190.)))
+            .h(px(height))
             .flex_shrink_0()
             .flex()
             .border_t_1()

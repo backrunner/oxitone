@@ -80,7 +80,7 @@ impl Preview {
             })
             .child(crate::plugin::library::view::filters(self, cx))
             .child(crate::plugin::picker::bar(self, cx))
-            .child(crate::plugin::library::view::list(self, &entries, cx))
+            .child(crate::plugin::library::card::list(self, &entries, cx))
             .child(
                 div()
                     .h(px(36.))

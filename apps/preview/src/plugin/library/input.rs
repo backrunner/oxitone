@@ -84,15 +84,20 @@ impl Preview {
                 return false;
             }
             match key.key.as_str() {
-                "up" | "down" | "home" | "end" => {
+                "up" | "down" | "left" | "right" | "home" | "end" => {
+                    let step = if matches!(key.key.as_str(), "up" | "down") {
+                        self.library_columns()
+                    } else {
+                        1
+                    };
                     let entries = self.library_entries();
                     let current = entries.iter().position(|entry| {
                         self.document.manager.selected.as_ref() == Some(&entry.handle)
                     });
                     let index = match key.key.as_str() {
-                        "up" => current.unwrap_or(1).saturating_sub(1),
-                        "down" => current
-                            .map_or(0, |i| i + 1)
+                        "up" | "left" => current.map_or(0, |i| i.checked_sub(step).unwrap_or(i)),
+                        "down" | "right" => current
+                            .map_or(0, |i| i + step)
                             .min(entries.len().saturating_sub(1)),
                         "home" => 0,
                         _ => entries.len().saturating_sub(1),

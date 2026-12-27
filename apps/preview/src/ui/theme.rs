@@ -59,48 +59,48 @@ impl Theme {
         match appearance {
             WindowAppearance::Dark | WindowAppearance::VibrantDark => Self {
                 dark: true,
-                bg: 0x0c0d0f,
-                panel: 0x16171a,
-                raised: 0x1e2024,
-                inset: 0x0a0b0d,
-                border: 0x26282e,
-                border_strong: 0x373a42,
-                text: 0xe8eaed,
-                muted: 0x989ea9,
-                faint: 0x6a707b,
-                accent: 0x69c7b8,
-                on_accent: 0x0c2622,
-                gold: 0xf0b357,
-                playhead: 0xff9f43,
-                danger: 0xff7d6e,
-                button: 0x23262c,
-                button_hover: 0x2e3239,
-                selected: 0x1c3833,
+                bg: 0x07080b,
+                panel: 0x14161b,
+                raised: 0x1d2027,
+                inset: 0x0a0b0f,
+                border: 0x242832,
+                border_strong: 0x373d4a,
+                text: 0xeceef3,
+                muted: 0x9aa2b1,
+                faint: 0x6c7484,
+                accent: 0x5ee0c4,
+                on_accent: 0x06241e,
+                gold: 0xffbd5c,
+                playhead: 0xffa24d,
+                danger: 0xff7a6b,
+                button: 0x21252d,
+                button_hover: 0x2c313b,
+                selected: 0x173a35,
                 mute: 0x5aa9ff,
                 solo: 0xf5c84c,
-                lanes: [0x141518, 0x111214],
-                piano_rows: [0x1a1c20, 0x141518],
-                keys: [0xd0d3d9, 0x16171a],
+                lanes: [0x101217, 0x0d0f13],
+                piano_rows: [0x191c22, 0x12141a],
+                keys: [0xd6d9e0, 0x14161b],
                 key_text: [0x2a2e35, 0xc6ccd6],
-                scope: 0x0f1013,
-                meter: 0x08090b,
-                secondary: 0x7baad4,
+                scope: 0x0c0e12,
+                meter: 0x07080a,
+                secondary: 0x7fb4ff,
                 tracks: [
-                    0x68c4b6, 0xdead65, 0xafa1de, 0x78aae0, 0xe4858e, 0x99bd82, 0xdc9365, 0x5cbbcf,
+                    0x4fd8c0, 0xf4b860, 0xb49cff, 0x6fb2ff, 0xff8297, 0xa2dc74, 0xff9d62, 0x4fcbea,
                 ],
                 shadow: 0.5,
             },
             WindowAppearance::Light | WindowAppearance::VibrantLight => Self {
                 dark: false,
-                bg: 0xe6e9ee,
-                panel: 0xf7f8fa,
+                bg: 0xdfe3ea,
+                panel: 0xfafbfd,
                 raised: 0xffffff,
-                inset: 0xebeef2,
-                border: 0xd3d8df,
+                inset: 0xe9edf3,
+                border: 0xd0d6df,
                 border_strong: 0xbac1cb,
                 text: 0x1c2330,
                 muted: 0x536072,
-                faint: 0x768090,
+                faint: 0x6f7a8b,
                 accent: 0x096452,
                 on_accent: 0xffffff,
                 gold: 0x8a5a06,
@@ -115,7 +115,7 @@ impl Theme {
                 piano_rows: [0xffffff, 0xeef1f5],
                 keys: [0xffffff, 0x2b313b],
                 key_text: [0x4a5565, 0xe4ebf4],
-                scope: 0xf6f8fa,
+                scope: 0xf4f6fa,
                 meter: 0xdde3ea,
                 secondary: 0x276394,
                 tracks: [
@@ -166,7 +166,7 @@ impl Theme {
             return self.button;
         }
         let amount = match (self.dark, selected) {
-            (true, false) => 0.22,
+            (true, false) => 0.20,
             (true, true) => 0.34,
             (false, false) => 0.16,
             (false, true) => 0.23,
@@ -174,8 +174,13 @@ impl Theme {
         mix(self.lanes[0], tint, amount)
     }
 
+    /// Title band of an unselected clip, between its body and the solid selected header.
+    pub fn clip_band(self, tint: u32) -> u32 {
+        mix(self.lanes[0], tint, if self.dark { 0.36 } else { 0.26 })
+    }
+
     pub fn clip_title(self, tint: u32) -> u32 {
-        mix(tint, self.text, 0.52)
+        mix(tint, self.text, 0.62)
     }
 
     /// Clip header fill: a softened band in dark mode, a deepened band in light mode.

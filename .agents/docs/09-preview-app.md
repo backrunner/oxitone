@@ -205,6 +205,9 @@ Engine 1.4 的乐器辅助输出也进入 Mixer 的 Routing/Signal Flow 和目�
   并取消活动手势。源码错误与 native 图诊断分别持有，迟到的 native Accepted 不清除源码失败；
   底栏区分 Saved、Modified、Syncing、Updating audio、Saving、Invalid code、Conflict、Error 与 Disconnected。
 - Patterns、浮动 Browser、Piano、Mixer、Automation、Plugin Library、实例配置和插件面板共用一个内部窗口管理器。
+  音频导出初始采用工程的实际采样率，保留自定义值，选项包含 176.4 kHz。WAV
+  和 FLAC 的位深选择独立保存，首次分别为 float32 与 PCM24。VST3 离线工作台
+  用同一工程时钟换算内容、尾音和音符的帧位置，范围约束见 [24](24-vst3-sdk.md)。
   Plugin Library 的 Add VST3 / Offline tools 提供本地检查、参数和 WAV 渲染；Files / project
   保存/加载独立预设，并把最近渲染冻结为可 Undo/Save 的 Playlist 音轨。所有操作经过
   Document Service；能力与测试边界见 [24-vst3-sdk.md](24-vst3-sdk.md)。
@@ -227,9 +230,10 @@ Engine 1.4 的乐器辅助输出也进入 Mixer 的 Routing/Signal Flow 和目�
   Inspect 的紧凑行表显示全部参数，Specs 展开 ID、mapping/rate/smoothing 和完整自动化绑定。
   DAW 钢琴标题/编辑工具分两行，窄面板工具可横向滚动；只读 preview 无编辑工具时缩放组并入标题行；正常宽度分屏保留 Piano ≥360 px、Mixer ≥340 px，
   极窄窗口按比例夹紧。界面使用中性色分层、克制边界与选中状态。
-  插件库统一为 30 px 列表行：名称与 Instrument/Effect，直接 All/Instruments/Effects 筛选及搜索。
-  同名条目补充 vendor/version 以区分；不可用插件保留异常提示。单击/方向键只选择，
-  Used in project 与 Details 按需展开；不常驻参数、计数、卡片或技术元数据。
+  插件库统一为设备卡片：图标、名称、一句用途说明和工程内的使用次数，直接 All/Instruments/Effects/Visualizers
+  筛选及搜索。列数随窗口宽度取 1…5，每张至少 230 px。同名条目补充 vendor/version 以区分；
+  不可用插件保留异常提示。单击只选择，↑/↓ 按行、←/→ 逐张移动，Home/End 到首尾，双击或 Enter 展开使用位置。
+  Used in project 与 Details 按需展开；不常驻参数或技术元数据。
   包安装入口保留于顶部，验证/修复/升级/卸载与来源信息位于 Details。
   实例配置通过使用位置 Edit 或插件面板 Configure 打开独立窗口，标题标明归属和槽位；
   浏览插件库不改变正在编辑的实例。配置保留初始值输入、作用范围、Mix/bypass、重排和拆散 review。

@@ -60,25 +60,29 @@ pub fn view(
             .top(px(3.))
             .w(px(width))
             .h(px(height))
-            .rounded(px(radius::XS))
+            .rounded(px(radius::SM))
             .overflow_hidden()
             .border_1()
             .border_color(if selected {
                 rgb(theme.text)
             } else {
-                rgb(theme.clip_body(color, selected, clip.enabled))
+                alpha(color, if clip.enabled { 0.42 } else { 0.18 })
             })
             // Selection adds an outer ring so it reads at any zoom and on any track hue.
             .when(selected, |d| {
                 d.shadow(vec![BoxShadow {
                     inset: false,
-                    color: alpha(theme.text, 0.35).into(),
+                    color: alpha(color, 0.60).into(),
                     offset: point(px(0.), px(0.)),
-                    blur_radius: px(0.),
+                    blur_radius: px(8.),
                     spread_radius: px(1.),
                 }])
             })
-            .bg(rgb(theme.clip_body(color, selected, clip.enabled)))
+            .bg(linear_gradient(
+                180.,
+                linear_color_stop(rgb(theme.clip_body(color, true, clip.enabled)), 0.),
+                linear_color_stop(rgb(theme.clip_body(color, false, clip.enabled)), 1.),
+            ))
             .hover(move |style| style.border_color(rgb(color)))
             .cursor_pointer();
         let (caption, tip) = layout.caption(this, &clip, color, selected);

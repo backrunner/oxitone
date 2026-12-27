@@ -15,7 +15,7 @@ impl Theme {
             .items_center()
             .justify_center()
             .flex_shrink_0()
-            .rounded(px(radius::SM))
+            .rounded(px(radius::MD))
             .bg(rgb(self.button))
             .text_color(rgb(self.text))
             .text_size(px(font::SMALL))
@@ -85,6 +85,37 @@ impl Theme {
             .tooltip(move |_, cx| tip_view(self, tip, cx))
     }
 
+    /// Primary transport key, filled while its state is active.
+    pub fn lamp_button(
+        self,
+        id: impl Into<SharedString>,
+        kind: crate::ui::icons::Icon,
+        tip: &'static str,
+        lit: bool,
+    ) -> Stateful<Div> {
+        let (fill, hover, ink) = if lit {
+            (rgb(self.accent), alpha(self.accent, 0.85), self.on_accent)
+        } else {
+            (rgb(self.button), rgb(self.button_hover), self.text)
+        };
+        self.control(id, "")
+            .px_0()
+            .w(px(34.))
+            .bg(fill)
+            .hover(move |s| s.bg(hover))
+            .when(lit, |d| {
+                d.shadow(vec![BoxShadow {
+                    color: alpha(self.accent, 0.40).into(),
+                    offset: point(px(0.), px(0.)),
+                    blur_radius: px(9.),
+                    spread_radius: px(0.),
+                    inset: false,
+                }])
+            })
+            .child(crate::ui::icons::icon(kind, ink))
+            .tooltip(move |_, cx| tip_view(self, tip, cx))
+    }
+
     /// Keep related tools on the same baseline. Only active controls have a fill.
     pub fn tool_group(self) -> Div {
         div()
@@ -101,10 +132,10 @@ impl Theme {
             .flex()
             .items_center()
             .flex_shrink_0()
-            .rounded(px(radius::SM))
+            .rounded(px(radius::LG))
             .bg(rgb(self.inset))
             .border_1()
-            .border_color(alpha(self.border, 0.5))
+            .border_color(rgb(self.border))
     }
 
     /// Hairline separating toolbar groups.
@@ -169,7 +200,7 @@ impl Theme {
             .items_center()
             .justify_center()
             .flex_shrink_0()
-            .rounded(px(radius::XS))
+            .rounded(px(radius::SM))
             .text_size(px(font::CAPTION))
             .font_weight(FontWeight::BOLD)
             .cursor_pointer()

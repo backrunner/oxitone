@@ -3,6 +3,7 @@ use crate::{
     plugin::{
         controls::sample_slots,
         panel::window::{DetailTab, PluginWindow},
+        skin::nameplate,
     },
     ui::icons::Icon,
 };
@@ -11,18 +12,24 @@ use gpui::{prelude::*, *};
 pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
     let t = this.panel_theme();
     let builtin = this.device != crate::plugin::appearance::Device::External;
+    let plate = this.identity().filter(|_| this.nameplate());
     let mut tabs = div()
         .flex()
         .items_center()
         .gap_1()
         .px_2()
-        .min_h(px(33.))
+        .min_h(px(if plate.is_some() {
+            nameplate::HEIGHT
+        } else {
+            33.
+        }))
         .flex_wrap()
         .flex_shrink_0()
-        .border_b_1()
+        .when(plate.is_none(), |d| d.border_b_1())
         .border_color(rgb(t.border))
-        .bg(rgb(t.panel))
-        .when(builtin && !this.single_page(), |d| {
+        .when(!builtin, |d| d.bg(rgb(t.panel)))
+        .children(plate.map(|skin| nameplate::brand(this, skin, t)))
+        .when(builtin && plate.is_none() && !this.single_page(), |d| {
             d.child(
                 div()
                     .mx_1()
@@ -46,7 +53,7 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
             } else if let Some(details) = this
                 .details
                 .as_ref()
-                .filter(|d| !d.parameters.iter().any(|p| p.host))
+                .filter(|d| plate.is_none() && !d.parameters.iter().any(|p| p.host))
             {
                 tabs = tabs.child(
                     div()
@@ -111,7 +118,9 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
         .items_center()
         .gap_1()
         .flex_shrink_0()
-        .min_h(px(30.));
+        .min_h(px(30.))
+        .gap_2()
+        .children(plate.and_then(|skin| nameplate::output(this, skin)));
     let oscillator = this.tab == DetailTab::Panel
         && this.panel.as_ref().is_some_and(|p| {
             p.pages

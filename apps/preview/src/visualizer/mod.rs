@@ -143,7 +143,7 @@ impl<'a> Params<'a> {
 }
 
 pub fn panel_view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
-    let t = this.theme;
+    let t = this.screen_theme();
     let Some(details) = &this.details else {
         return div();
     };
@@ -204,15 +204,26 @@ pub fn panel_view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
         }
     };
 
+    let display = match this.identity() {
+        Some(identity) => crate::plugin::skin::screen::screen(identity, t.scope, this.theme.dark),
+        None => div().bg(rgb(t.scope)),
+    };
+    let gap = if this.width < 720. { 3. } else { 5. };
     div()
         .w_full()
         .flex()
         .flex_col()
         .flex_grow(1.)
-        .bg(rgb(t.scope))
-        .border_b_1()
-        .border_color(rgb(t.border))
-        .child(body)
+        .p(px(gap))
+        .child(
+            display
+                .w_full()
+                .flex_grow(1.)
+                .flex()
+                .flex_col()
+                .text_color(rgb(t.text))
+                .child(body),
+        )
 }
 
 /// Show the actual analyzer state next to its power switch. The host bypass

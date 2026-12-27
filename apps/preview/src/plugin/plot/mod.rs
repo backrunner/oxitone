@@ -1,3 +1,4 @@
+mod companion;
 mod deck;
 pub(crate) mod dispatch;
 pub(crate) mod effects;
@@ -14,6 +15,7 @@ pub(crate) mod response_view;
 #[cfg(test)]
 #[path = "../../../tests/unit/plugin/plot/space.rs"]
 mod space_tests;
+pub(crate) mod sweep;
 mod tape;
 #[cfg(test)]
 #[path = "../../../tests/unit/plugin/plot/tests.rs"]

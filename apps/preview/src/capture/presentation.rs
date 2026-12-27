@@ -54,6 +54,9 @@ fn device_on(song: &ProjectSnapshot, id: &str, plugin: &str) -> Option<DetailTar
 
 fn performance(view: &mut Preview, cx: &mut Context<Preview>, start: f64) {
     let project = view.project.as_ref().unwrap();
+    // Short examples end before the usual cue. Stay inside their music.
+    let end = project.plan.content_end_beat.to_f64();
+    let start = if start < end { start } else { end * 0.25 };
     let position = crate::transport::playback::frame(project, start);
     if let Ok(device) = std::env::var("OXITONE_PREVIEW_CAPTURE_DEVICE") {
         let plugin = format!("oxitone.{device}");
@@ -136,6 +139,13 @@ pub fn prepare(view: &mut Preview, cx: &mut Context<Preview>, start: f64) {
     let layout = std::env::var("OXITONE_PREVIEW_CAPTURE_LAYOUT").unwrap_or_default();
     if layout == "performance" {
         return performance(view, cx, start);
+    }
+    if layout == "library" || layout == "palette" {
+        view.document.manager.open = layout == "library";
+        view.palette.open = layout == "palette";
+        view.palette.query = std::env::var("OXITONE_PREVIEW_CAPTURE_QUERY").unwrap_or_default();
+        cx.notify();
+        return;
     }
     if layout == "status" {
         view.status_details = true;

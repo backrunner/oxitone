@@ -80,6 +80,7 @@ fn clip_headers_and_contents_stay_legible() {
             let header = t.clip_header(tint);
             readable(t.on_color(header), header, 4.5);
             readable(t.clip_title(tint), t.clip_body(tint, false, true), 4.5);
+            readable(t.clip_title(tint), t.clip_band(tint), 4.5);
             readable(t.muted, t.clip_body(tint, false, false), 4.5);
             for selected in [false, true] {
                 readable(t.clip_content(tint), t.clip_body(tint, selected, true), 3.);

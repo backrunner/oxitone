@@ -6,16 +6,20 @@ use crate::{
 use gpui::{prelude::*, *};
 
 impl PluginWindow {
+    /// Owner and slot. The name leads only where no nameplate shows it.
     pub fn title(&self) -> String {
-        self.details.as_ref().map_or_else(
-            || format!("{} — Not attached", self.target.label()),
-            |d| {
-                d.target.slot().map_or_else(
-                    || format!("{} — {}", d.name, d.owner_name),
-                    |slot| format!("{} — {}, insert {}", d.name, d.owner_name, slot + 1),
-                )
-            },
-        )
+        let Some(d) = &self.details else {
+            return format!("{} — Not attached", self.target.label());
+        };
+        let place = d.target.slot().map_or_else(
+            || d.owner_name.clone(),
+            |slot| format!("{}, insert {}", d.owner_name, slot + 1),
+        );
+        if self.nameplate() {
+            place
+        } else {
+            format!("{} — {place}", d.name)
+        }
     }
 }
 
@@ -40,7 +44,10 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
     let tabs = crate::plugin::panel::navigation::view(this, cx);
     let mut content = div().w_full().flex().flex_col();
     match this.tab {
-        DetailTab::Panel => content = crate::plugin::panel::view::view(this, width, cx),
+        DetailTab::Panel => {
+            let width = width - 2. * this.cheeks();
+            content = crate::plugin::panel::view::view(this, width, cx);
+        }
         DetailTab::Parameters => content = crate::plugin::parameters::view(this, cx),
         DetailTab::Resources => content = crate::plugin::resources::view(this),
         DetailTab::Plugin => {
@@ -128,10 +135,13 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
         .min_h_0()
         .flex()
         .flex_col()
-        .when(
-            this.device != crate::plugin::appearance::Device::External,
-            |d| d.bg(rgb(theme.panel)),
+        .relative()
+        .text_color(rgb(this.panel_theme().text))
+        .children(
+            this.identity()
+                .map(|skin| crate::plugin::skin::faceplate::view(skin, theme.dark, this.cheeks())),
         )
+        .px(px(this.cheeks()))
         .when(this.sync_status != "Synced", |d| {
             d.child(
                 div()
@@ -169,6 +179,7 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
                 )
                 .child(crate::plugin::scroll::view(this, cx)),
         )
+        .children(super::keybed::view(this))
 }
 
 pub fn field(theme: Theme, label: &str, value: String) -> Div {

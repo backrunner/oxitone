@@ -152,6 +152,19 @@ pub fn grid(at: Bounds<Pixels>, theme: Theme, window: &mut Window) {
         ));
     }
 }
+/// A luminous source trace. Reference and secondary lines keep the plain stroke below.
+pub fn beam(
+    at: Bounds<Pixels>,
+    points: impl Iterator<Item = (f32, f32)>,
+    color: u32,
+    stroke: f32,
+    window: &mut Window,
+) {
+    let points: Vec<_> = points
+        .map(|(x, y)| at.origin + point(at.size.width * x, at.size.height * y))
+        .collect();
+    crate::plugin::skin::glow::beam(&points, color, stroke, window);
+}
 pub fn trace(
     at: Bounds<Pixels>,
     points: impl Iterator<Item = (f32, f32)>,

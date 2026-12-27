@@ -2,7 +2,7 @@
 use crate::ui::tokens::{font, radius};
 use crate::{
     app::preview::Preview,
-    ui::icons::Icon,
+    ui::{icons::Icon, theme::Theme},
     workspace::windows::manager::{GestureKind, WindowId},
 };
 use gpui::{prelude::*, *};
@@ -17,9 +17,11 @@ pub fn view(
     id: WindowId,
     title: String,
     content: AnyElement,
+    // A bundled device extends its own finish to the frame.
+    skin: Option<Theme>,
     cx: &mut Context<Preview>,
 ) -> impl IntoElement {
-    let t = this.theme;
+    let t = skin.unwrap_or(this.theme);
     let bounds = this.document.windows.bounds(id);
     let state = this.document.windows.state(id);
     let mut header = div()
@@ -112,7 +114,7 @@ pub fn view(
         .flex_col()
         .overflow_hidden()
         .rounded(px(radius::LG))
-        .bg(rgb(t.bg))
+        .bg(rgb(if skin.is_some() { t.panel } else { t.bg }))
         .border_1()
         .border_color(if state.z == this.document.windows.next_z {
             crate::app::preview::alpha(t.accent, 0.75)

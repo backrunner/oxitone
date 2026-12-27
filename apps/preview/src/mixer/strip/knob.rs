@@ -36,27 +36,14 @@ pub fn knob(fraction: f32, bipolar: bool, color: Rgba, theme: Theme, diameter: f
                     window.paint_path(path, color);
                 }
             }
-            let cap = 6.5 * scale;
-            window.paint_quad(
-                fill(
-                    Bounds::new(
-                        center - point(px(cap), px(cap)),
-                        size(px(cap * 2.), px(cap * 2.)),
-                    ),
-                    rgb(theme.raised),
-                )
-                .corner_radii(px(cap))
-                .border_widths(px(1.))
-                .border_color(rgb(theme.border_strong)),
-            );
             let radians = angle(fraction).to_radians();
-            let mut needle = PathBuilder::stroke(px(1.75 * scale));
-            let (inner, outer) = (1.5 * scale, 6. * scale);
-            needle.move_to(center + point(px(radians.cos() * inner), px(radians.sin() * inner)));
-            needle.line_to(center + point(px(radians.cos() * outer), px(radians.sin() * outer)));
-            if let Ok(path) = needle.build() {
-                window.paint_path(path, rgb(theme.text));
-            }
+            crate::plugin::skin::cap::Cap::Halo.paint(
+                center,
+                7.6 * scale,
+                radians,
+                theme.accent,
+                window,
+            );
         },
     )
     .size(px(diameter))

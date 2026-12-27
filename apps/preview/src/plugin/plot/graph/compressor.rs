@@ -70,7 +70,7 @@ pub(super) fn transfer(plot: &Plot, knee: f32, at: Bounds<Pixels>, t: Theme, w: 
             w,
         );
     }
-    trace(at, output.points.iter().copied(), rgb(tint).into(), 2.25, w);
+    crate::plugin::plot::visuals::beam(at, output.points.iter().copied(), tint, 2.1, w);
 }
 
 pub(super) fn step(plot: &Plot, at: Bounds<Pixels>, t: Theme, w: &mut Window, cx: &mut App) {

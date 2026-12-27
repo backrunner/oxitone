@@ -2,7 +2,7 @@
 //! The shaded ribbons connect adjacent samples of the actual morph bank.
 use super::{
     graph::paint::area,
-    visuals::{grid, trace},
+    visuals::{beam, grid, trace},
 };
 use crate::{
     app::preview::alpha,
@@ -135,13 +135,15 @@ pub(super) fn table(
             window,
         );
     } else {
-        area(at, &points, 0.5, alpha(theme.accent, 0.18).into(), window);
+        area(at, &points, 0.5, alpha(theme.accent, 0.18), window);
     }
-    for (stroke, color) in [
-        (5., alpha(theme.accent, 0.12)),
-        (3.8, alpha(theme.scope, 0.80)),
-        (2.5, alpha(mix(theme.accent, theme.text, 0.25), 1.)),
-    ] {
-        trace(at, points.iter().copied(), color.into(), stroke, window);
-    }
+    // A dark outline separates the play plane from the slices it passes through.
+    trace(
+        at,
+        points.iter().copied(),
+        alpha(theme.scope, 0.8).into(),
+        4.2,
+        window,
+    );
+    beam(at, points.iter().copied(), theme.accent, 2.2, window);
 }

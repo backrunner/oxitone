@@ -15,8 +15,8 @@ pub(super) fn append(
     if control.visual() {
         flush_row(rows, cells);
         let visual_theme = match control {
-            Control::Oscillator { position, .. } => this.oscillator_theme(position),
-            _ => this.panel_theme(),
+            Control::Oscillator { position, .. } => this.oscillator_screen(position),
+            _ => this.screen_theme(),
         };
         if let Control::Envelope {
             attack,

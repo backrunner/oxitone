@@ -93,7 +93,7 @@ pub fn panel(details: &PluginDetails) -> Layout {
     let count = descriptor.parameters.len();
     let wide =
         pages.iter().any(|page| page.groups.len() > 1) || descriptor.plugin_id == "oxitone.limiter";
-    Layout {
+    let mut layout = Layout {
         ui_version: "1.0".into(),
         plugin_id: descriptor.plugin_id.clone(),
         plugin_version: descriptor.plugin_version.clone(),
@@ -148,6 +148,12 @@ pub fn panel(details: &PluginDetails) -> Layout {
             PanelSize {
                 width: if !bundled {
                     700
+                } else if matches!(
+                    descriptor.plugin_id.as_str(),
+                    "oxitone.warmth" | "oxitone.maximizer"
+                ) {
+                    // Two diagrams and the valves or needle meter share one row.
+                    1120
                 } else if count > 8 {
                     840
                 } else if count > 4 || wide {
@@ -178,5 +184,17 @@ pub fn panel(details: &PluginDetails) -> Layout {
             }
         },
         pages,
+    };
+    // Every bundled 1.0 device has room for its nameplate and display bezels.
+    if bundled && descriptor.plugin_version == "1.0.0" {
+        layout.size.width = layout.size.width.max(760);
+        let device = crate::plugin::appearance::Device::for_plugin(
+            &descriptor.plugin_id,
+            &descriptor.plugin_version,
+            true,
+        );
+        let extras = crate::plugin::panel::sizing::extras(&layout, device);
+        layout.size.height += (crate::plugin::panel::fit::CASE + extras) as u32;
     }
+    layout
 }

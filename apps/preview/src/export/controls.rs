@@ -30,16 +30,16 @@ pub(crate) fn codec_row(exp: &ExportUi, t: Theme, cx: &mut Context<Preview>) -> 
                     continue;
                 }
                 row = row.child(
-                    t.tool(format!("export-bd-{lbl}"), lbl, exp.bit_depth == bd)
+                    t.tool(format!("export-bd-{lbl}"), lbl, exp.bit_depth() == bd)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if !this.document.export.running {
-                                this.document.export.bit_depth = bd;
+                                this.document.export.set_bit_depth(bd);
                                 cx.notify();
                             }
                         })),
                 );
             }
-            if exp.bit_depth != BitDepth::Float32 {
+            if exp.bit_depth() != BitDepth::Float32 {
                 row = row.child(
                     t.tool(
                         "export-dither",

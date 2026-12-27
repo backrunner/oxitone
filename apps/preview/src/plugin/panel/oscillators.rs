@@ -6,7 +6,7 @@ use crate::plugin::appearance::Device;
 pub(super) const TRIO_WIDTH: f32 = 940.;
 const FULL_CANVAS: f32 = 224.;
 // The tab bar, two selector rows, position, knobs, disclosure and module padding.
-const FIXED_HEIGHT: f32 = 416.;
+const FIXED_HEIGHT: f32 = 431.;
 const CAPTIONS: f32 = 2. * 24. + 2.;
 const PICKER_CHROME: f32 = 36. + 2. + 4. + 8. + 8.;
 
@@ -39,7 +39,7 @@ impl Oscillators {
 impl PluginWindow {
     pub(crate) fn oscillators(&self) -> Oscillators {
         let height = if self.device == Device::Wave {
-            self.height
+            self.height - self.keybed()
         } else {
             f32::INFINITY
         };

@@ -24,7 +24,7 @@ pub fn view(handles: &[Handle], this: &PluginWindow) -> Option<Div> {
         .find(|h| Some(h.key().as_str()) == this.graph_selected.as_deref())?;
     let mut row = div().min_w_0().flex().items_center().gap_2().child(
         div()
-            .text_color(rgb(this.panel_theme().track(handle.color)))
+            .text_color(rgb(this.screen_theme().track(handle.color)))
             .font_weight(FontWeight::SEMIBOLD)
             .child(handle.label.clone()),
     );
@@ -54,7 +54,7 @@ pub fn view(handles: &[Handle], this: &PluginWindow) -> Option<Div> {
                         .gap_1()
                         .child(
                             div()
-                                .text_color(rgb(this.theme.muted))
+                                .text_color(rgb(this.screen_theme().muted))
                                 .child(label.to_string()),
                         )
                         .child(

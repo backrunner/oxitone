@@ -80,7 +80,7 @@ pub fn view(
     this: &PluginWindow,
     cx: &Context<PluginWindow>,
 ) -> Div {
-    let t = this.theme;
+    let t = this.screen_theme();
     let hover = this.visualizer_hover;
     let a = state
         .and_then(SpectrogramState::settings)

@@ -1,6 +1,6 @@
 //! A device keeps the same pictogram in the playlist, mixer, library and editor.
 //! Only known, built-in 1.0 devices receive a family color or dedicated controls.
-use crate::{app::preview::Preview, ui::theme::Theme};
+use crate::app::preview::Preview;
 use gpui::{prelude::*, *};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -98,15 +98,6 @@ impl Device {
             Self::Tone => 5,
             Self::Drive => 6,
             Self::Delay | Self::Noise => 7,
-        }
-    }
-
-    pub fn tint(self, theme: Theme) -> u32 {
-        let index = self.palette_index();
-        if theme.dark {
-            theme.track(index)
-        } else {
-            crate::ui::theme::mix(theme.track(index), theme.text, 0.23)
         }
     }
 

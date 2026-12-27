@@ -30,7 +30,7 @@ fn dial_rows_keep_pairs_together_without_oversized_last_cells() {
 
 #[test]
 fn dense_groups_use_the_available_width_and_height() {
-    assert!(!pinned("oxitone.dynamic-eq", 1120., 743.));
+    assert!(!pinned("oxitone.dynamic-eq", 1120., 743. + CASE));
     assert!(pinned("oxitone.dynamic-eq", 1034., 585.));
     assert!(pinned("oxitone.noise", 1034., 585.));
     assert!(!pinned("oxitone.eq", 1034., 585.));

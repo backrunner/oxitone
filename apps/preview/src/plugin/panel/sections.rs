@@ -60,7 +60,7 @@ impl PluginWindow {
             return None;
         }
         let layout = self.panel.as_ref()?;
-        if !super::fit::pinned(&layout.plugin_id, self.width, self.height) {
+        if !super::fit::pinned(&layout.plugin_id, self.width, self.height - self.keybed()) {
             return None;
         }
         first_with_groups(layout, &self.page)
@@ -141,7 +141,6 @@ impl PluginWindow {
                 .w_full()
                 .min_w_0()
                 .flex_shrink_0()
-                .bg(rgb(t.panel))
                 .border_b_1()
                 .border_color(rgb(t.border))
                 .child(row)

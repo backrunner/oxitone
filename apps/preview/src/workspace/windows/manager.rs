@@ -104,7 +104,7 @@ impl WindowManager {
                 WindowId::Browser => (12., 12., 244., 420.),
                 WindowId::Patterns => (290., 28., 560., 300.),
                 WindowId::Automation => (270., 28., 760., 420.),
-                WindowId::Plugins => (160., 44., 540., 480.),
+                WindowId::Plugins => (160., 44., 724., 560.),
                 WindowId::Generators => (210., 48., 620., 520.),
                 WindowId::Configuration => (560., 44., 460., 480.),
                 WindowId::Piano => (260., 64., 900., 460.),

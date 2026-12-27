@@ -21,19 +21,35 @@ impl Preview {
         });
         let playing = self.is_playing();
         let bounds = self.transport_bounds.clone();
-        let mut display = t.display().h(px(32.)).px_3().gap_3().child(
-            div()
-                .min_w(px(84.))
-                .font(numeric_font(FontWeight::SEMIBOLD))
-                .text_size(px(font::DISPLAY))
-                .text_color(rgb(if playing { t.accent } else { t.text }))
-                .child(format!(
-                    "{:03}.{:02}.{:03}",
-                    bar,
-                    within.to_f64().floor() as u32 + 1,
-                    (within.to_f64().fract() * 960.) as u32
-                )),
-        );
+        let mut display = t
+            .display()
+            .h(px(32.))
+            .px_3()
+            .gap_3()
+            // A lit counter while the transport runs.
+            .when(playing, |d| {
+                d.border_color(alpha(t.accent, 0.45))
+                    .shadow(vec![BoxShadow {
+                        color: alpha(t.accent, 0.22).into(),
+                        offset: point(px(0.), px(0.)),
+                        blur_radius: px(10.),
+                        spread_radius: px(0.),
+                        inset: false,
+                    }])
+            })
+            .child(
+                div()
+                    .min_w(px(84.))
+                    .font(numeric_font(FontWeight::SEMIBOLD))
+                    .text_size(px(font::DISPLAY))
+                    .text_color(rgb(if playing { t.accent } else { t.text }))
+                    .child(format!(
+                        "{:03}.{:02}.{:03}",
+                        bar,
+                        within.to_f64().floor() as u32 + 1,
+                        (within.to_f64().fract() * 960.) as u32
+                    )),
+            );
         if wide {
             display = display.child(t.separator()).child(
                 div()
@@ -65,13 +81,12 @@ impl Preview {
                 t.tool_group()
                     .h(px(32.))
                     .child(
-                        t.icon_tool(
+                        t.lamp_button(
                             "play",
                             if playing { Icon::Pause } else { Icon::Play },
                             "Play / pause · Space",
                             playing,
                         )
-                        .h(px(26.))
                         .opacity(if self.project.is_some() { 1. } else { 0.4 })
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.workspace_focus.focus(window, cx);

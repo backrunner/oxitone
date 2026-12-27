@@ -110,7 +110,8 @@ fn all_five_visualizer_layouts_validate_cleanly() {
         };
         let layout = panel(&details);
         assert_eq!(layout.size.width, 920);
-        assert_eq!(layout.size.height, 660);
+        // The nameplate and case add 36 px to the 660 px panel.
+        assert_eq!(layout.size.height, 696);
         if id == "oxitone.spectrogram" {
             let display = &layout.pages[0].groups[1];
             // Keep Freeze on the same row as the two knobs below the full-width picker.

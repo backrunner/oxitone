@@ -162,6 +162,12 @@ impl Preview {
             .items_center()
             .gap_1()
             .flex_shrink_0()
+            .when(self.project.is_some(), |d| {
+                d.child(
+                    t.icon_button("command-palette-button", Icon::Search, "Commands · ⌘K")
+                        .on_click(cx.listener(|this, _, window, cx| this.open_palette(window, cx))),
+                )
+            })
             .when(self.document.view.is_some(), |d| {
                 d.child(
                     t.icon_tool(

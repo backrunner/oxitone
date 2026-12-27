@@ -34,7 +34,7 @@ pub fn view(
     this: &PluginWindow,
     cx: &Context<PluginWindow>,
 ) -> Div {
-    let t = this.theme;
+    let t = this.screen_theme();
     let target = p.v("targetLufs", -14.);
     let span = p.v("rangeDb", 48.).max(12.);
     let max_pts = (p.v("historySeconds", 15.) * 10.)
@@ -226,7 +226,7 @@ fn draw(
         for short in [false, true] {
             for part in segments(history, max_pts, span, short) {
                 if !short {
-                    area(at, &part, 1., alpha(t.accent, 0.13).into(), w);
+                    area(at, &part, 1., alpha(t.accent, 0.13), w);
                 }
                 let color = if short { t.secondary } else { t.accent };
                 trace(

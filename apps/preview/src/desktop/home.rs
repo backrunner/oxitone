@@ -1,17 +1,17 @@
 //! The launch window presents the three project commands, the bundled song and local history.
 use super::{project_name, Action, Desktop};
 use crate::{
-    app::preview::Preview,
+    app::preview::{alpha, Preview},
     ui::{
         icons::{icon, Icon},
         theme::Theme,
-        tokens::{font, radius},
+        tokens::{elevation, font, radius, Elevation},
     },
 };
 use gpui::{prelude::*, *};
 
 pub fn view(t: Theme, desktop: &Desktop, cx: &mut Context<Preview>) -> Div {
-    let mut body = div().w(px(718.)).flex().flex_col().gap_6().child(
+    let mut body = card(t).child(
         div()
             .flex()
             .justify_between()
@@ -33,6 +33,20 @@ pub fn view(t: Theme, desktop: &Desktop, cx: &mut Context<Preview>) -> Div {
         body = body.child(history(t, desktop, cx));
     }
     body
+}
+
+fn card(t: Theme) -> Div {
+    div()
+        .w(px(782.))
+        .p(px(32.))
+        .flex()
+        .flex_col()
+        .gap_6()
+        .rounded(px(18.))
+        .bg(alpha(t.panel, 0.88))
+        .border_1()
+        .border_color(rgb(t.border_strong))
+        .shadow(elevation(t, Elevation::Modal))
 }
 
 fn commands(t: Theme, cx: &Context<Preview>) -> Div {
@@ -68,17 +82,25 @@ fn commands(t: Theme, cx: &Context<Preview>) -> Div {
         list = list.child(
             div()
                 .id(id)
-                .h(px(42.))
+                .h(px(44.))
+                .rounded(px(radius::LG))
                 .flex()
                 .items_center()
                 .gap_3()
                 .px_2()
-                .border_t_1()
-                .border_color(rgb(t.border))
                 .cursor_pointer()
                 .hover(move |d| d.bg(rgb(t.button_hover)))
                 .on_click(cx.listener(move |this, _, _, cx| this.choose_project(action, cx)))
-                .child(icon(kind, t.accent))
+                .child(
+                    div()
+                        .size(px(30.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(radius::LG))
+                        .bg(alpha(t.accent, 0.14))
+                        .child(icon(kind, t.accent)),
+                )
                 .child(div().flex_1().font_weight(FontWeight::MEDIUM).child(label))
                 .child(
                     div()
@@ -90,8 +112,6 @@ fn commands(t: Theme, cx: &Context<Preview>) -> Div {
     }
     list.child(
         div()
-            .border_t_1()
-            .border_color(rgb(t.border))
             .pt_3()
             .px_2()
             .text_size(px(font::BODY))
@@ -110,6 +130,7 @@ fn demo(t: Theme, cx: &Context<Preview>) -> Stateful<Div> {
             div()
                 .w_full()
                 .h(px(176.))
+                .rounded(px(radius::XL))
                 .overflow_hidden()
                 .child(super::cover::sleeve()),
         )
@@ -141,11 +162,12 @@ fn demo(t: Theme, cx: &Context<Preview>) -> Stateful<Div> {
                 )
                 .child(
                     div()
-                        .rounded(px(radius::SM))
+                        .rounded(px(radius::LG))
                         .px_3()
                         .py_2()
-                        .bg(rgb(t.button))
-                        .group_hover("open-demo", move |s| s.bg(rgb(t.button_hover)))
+                        .bg(rgb(t.accent))
+                        .text_color(rgb(t.on_accent))
+                        .group_hover("open-demo", move |s| s.bg(alpha(t.accent, 0.85)))
                         .text_size(px(font::BODY))
                         .font_weight(FontWeight::MEDIUM)
                         .child("Open demo copy…"),
