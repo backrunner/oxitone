@@ -135,6 +135,277 @@
     "comparedValues": 318617821,
     "disagreementsWithFfmpeg": 0
   },
+  "externalImports": {
+    "generator": "FFmpeg 9.0.2, stereo source at 998 and 1592 Hz, pulses at 0.2 and 0.8 s, one second plus 37 frames",
+    "reference": "Float32 FFmpeg decode of each actual file. Power ratios compare decoders. Null denotes no difference.",
+    "inputsPerRate": ["FLAC 16, 24 and 32", "ALAC 16 and 24 in M4A, 24 in MP4", "AAC in M4A and MP4 with default and custom timescales", "MP3 VBR 0", "experimental FFmpeg Vorbis"],
+    "clocks": [8000, 11025, 22050, 44100, 47999, 48000, 88200, 96000, 176400, 192000, 352800, 384000],
+    "flac": {
+      "files": 36,
+      "stereoValues": 8826108,
+      "mismatchedFrames": 0,
+      "unequalValues": 0,
+      "maxAbsError": 0,
+      "minSignalToResidualDb": null
+    },
+    "alac": {
+      "files": 36,
+      "stereoValues": 8826108,
+      "mismatchedFrames": 0,
+      "unequalValues": 0,
+      "maxAbsError": 0,
+      "minSignalToResidualDb": null
+    },
+    "aac": {
+      "files": 36,
+      "stereoValues": 4498380,
+      "mismatchedFrames": 0,
+      "unequalValues": 3880041,
+      "maxAbsError": 0.000010363757610321045,
+      "minSignalToResidualDb": 125.6,
+      "byRate": [
+        [8000, 8000, 8037, 9216, 8037, 0, 0, 132.03],
+        [11025, 11025, 11062, 12288, 11062, 0, 0, 131.92],
+        [22050, 22050, 22087, 23552, 22087, 0, 0, 131.44],
+        [44100, 44100, 44137, 46080, 44137, 0, 0, 131.38],
+        [47999, 48000, 48038, 49152, 48038, 0, 0, 130.82],
+        [48000, 48000, 48037, 49152, 48037, 0, 0, 130.58],
+        [88200, 88200, 88237, 90112, 88237, 0, 0, 125.6],
+        [96000, 96000, 96037, 97280, 96037, 0, 0, 133.53],
+        [176400, 96000, 96020, 97280, 96020, 0, 0, 133.56],
+        [192000, 96000, 96019, 97280, 96019, 0, 0, 133.5],
+        [352800, 96000, 96010, 97280, 96010, 0, 0, 133.47],
+        [384000, 96000, 96009, 97280, 96009, 0, 0, 133.64]
+      ]
+    },
+    "mp3": {
+      "files": 12,
+      "stereoValues": 938932,
+      "mismatchedFrames": 0,
+      "unequalValues": 886739,
+      "maxAbsError": 7.748603820800781e-7,
+      "minSignalToResidualDb": 124.97
+    },
+    "timelineFields": [
+      "sourceHz",
+      "fileHz",
+      "referenceFrames",
+      "oldNativeFrames",
+      "newNativeFrames",
+      "newFirstMarkerErrorFrames",
+      "newSecondMarkerErrorFrames",
+      "minimumDecoderAgreementDb"
+    ],
+    "flac32Fields": ["fileHz", "oldUnequalValues", "oldMaxAbsError", "oldSignalToResidualDb", "newUnequalValues"],
+    "flac32Repaired": [
+      [88200, 11763, 1.6235482692718506, 10.16, 0],
+      [96000, 10223, 0.38402771949768066, 25.76, 0],
+      [176400, 29686, 0.4107092618942261, 22.75, 0],
+      [192000, 24485, 0.3350062817335129, 26.07, 0],
+      [352800, 43863, 0.4039503186941147, 21.05, 0],
+      [384000, 19431, 0.28689225018024445, 29.77, 0]
+    ],
+    "vorbis": {
+      "reference": "Xiph libvorbisfile",
+      "fields": ["fileHz", "encoder", "frames", "OxitoneLeftDb", "OxitoneRightDb", "FFmpegLeftDb", "FFmpegRightDb"],
+      "decoderAgreement": [
+        [44100, "ffmpeg", 44160, 136.2, 135.8, 136.7, -2.2],
+        [44100, "oxitone", 44137, 136.2, 136.1, 136.8, 136.6],
+        [48000, "ffmpeg", 48064, 136.4, 135.6, 136.9, -2.2],
+        [48000, "oxitone", 48037, 136.5, 136.2, 137.1, 137],
+        [88200, "ffmpeg", 88256, 136.5, 136, 137.1, 0.6],
+        [88200, "oxitone", 88237, 136.6, 136.3, 136.9, 137],
+        [96000, "ffmpeg", 96064, 136.3, 135.9, 136.7, 0],
+        [96000, "oxitone", 96037, 136.4, 136.3, 136.9, 136.6],
+        [176400, "ffmpeg", 176448, 136.7, 136.5, 137.6, -2.1],
+        [176400, "oxitone", 176437, 136.7, 136.5, 137.6, 137.3],
+        [192000, "ffmpeg", 192064, 136.7, 135.9, 137.2, -0.7],
+        [192000, "oxitone", 192037, 137, 136.2, 137.5, 137.4],
+        [8000, "ffmpeg", 8064, 137, 135.9, 137.4, 9.8],
+        [8000, "oxitone", 8037, 138.2, 137, 138.5, 137.4],
+        [11025, "ffmpeg", 11072, 136.1, 135.7, 136.6, -0.7],
+        [11025, "oxitone", 11062, 136.7, 136.6, 137.6, 137.4],
+        [22050, "ffmpeg", 22144, 136.4, 136.1, 136.9, -3],
+        [22050, "oxitone", 22087, 137, 136.8, 137.7, 137.2],
+        [47999, "ffmpeg", 48064, 136.4, 135.9, 137, -2.2],
+        [47999, "oxitone", 48036, 136.5, 136.1, 137, 136.9],
+        [352800, "ffmpeg", 352896, 136, 136.4, 137.1, 5.4],
+        [384000, "ffmpeg", 384064, 136, 136.9, 137.7, -2]
+      ]
+    }
+  },
+  "speakerLayouts": {
+    "reference": "Per-channel 0.5 impulses at 128-frame intervals, decoded source planes times Oxitone fold coefficients. Absolute errors relative to full scale.",
+    "probes": ["WAV PCM24", "AIFF PCM24", "FLAC", "ALAC"],
+    "requested": ["2.1", "3.0", "quad", "4.0", "5.0", "5.0(side)", "5.1", "5.1(side)", "6.1", "7.1", "7.1(wide)", "7.1(wide-side)"],
+    "files": 48,
+    "actualPlanes": 267,
+    "maxAbsError": 6.59e-9,
+    "changedFields": ["codec", "requestedLayout", "fileLayout", "oldMaxAbsError", "newMaxAbsError"],
+    "corrected": [
+      ["pcm_s24be", "2.1", "2.1", 0.104, 0],
+      ["pcm_s24be", "4.0", "4.0", 0.354, 6.05e-9],
+      ["alac", "6.1", "6.1(back)", 0.354, 6.05e-9],
+      ["pcm_s24be", "6.1", "6.1", 0.354, 6.05e-9],
+      ["alac", "7.1", "6.1(back)", 0.207, 6.59e-9]
+    ],
+    "appleAiff": {
+      "reference": "AudioFormatGetProperty ChannelLayoutForTag",
+      "tags": 106,
+      "descriptions": 106,
+      "channelChecks": 1530,
+      "maxAbsError": 6.050808576407718e-9
+    }
+  },
+  "shortClips": {
+    "command": "OXITONE_TEST_LENGTHS=1 OXITONE_TEST_WASM=1 pnpm test:audio-quality",
+    "formats": ["wav", "flac", "mp3", "ogg", "m4a", "aac"],
+    "files": 3168,
+    "framesPerClock": [1, 2, 3, 4, 5, 7, 15, 16, 31, 63, 301, 127, 128, 129, 511, 512, 513, 575, 576, 577, 1023, 1024, 1025, 1151, 1152, 1153, 2047, 2048, 2049, 4095, 4096, 4097, "rate + 37"],
+    "expected": "max(1, round(source frames * actual file rate / project rate)), report duration without ADTS padding",
+    "nativeVsFfmpegLengthErrors": 0,
+    "mp3Input": "Forced MP3 demuxer for length sweep. FFmpeg 9.0.2 at 47999 Hz / 4096 frames scored MP3 and H.263 both 25. Decoded frames FFmpeg, mpg123 and afinfo all 4096.",
+    "adtsFields": ["projectHz", "minExtraFrames", "maxExtraFrames"],
+    "adts": [
+      [8000, 2203, 3073],
+      [11025, 2250, 3073],
+      [12000, 2299, 3073],
+      [16000, 2395, 3073],
+      [22050, 2489, 3073],
+      [24000, 2495, 3073],
+      [32000, 2495, 3073],
+      [44100, 2495, 3073],
+      [47999, 2139, 3073],
+      [48000, 2139, 3073],
+      [88200, 2495, 3072],
+      [96000, 2157, 3072],
+      [176400, 2560, 3072],
+      [192000, 2167, 3072],
+      [352800, 2560, 3071],
+      [384000, 2171, 3071]
+    ]
+  },
+  "importCost": {
+    "bench": "sample_import",
+    "metric": "samples/inspect",
+    "rate": 48000,
+    "channels": 2,
+    "seconds": 1,
+    "samples": 15,
+    "warmupSeconds": 1,
+    "measurementSeconds": 4,
+    "units": "ms",
+    "estimates": ["lower", "point", "upper"],
+    "flac16": [1.3179, 1.3659, 1.4323],
+    "flac24": [1.699, 1.8226, 1.903],
+    "flac32": [2.1658, 2.2342, 2.2959]
+  },
+  "verification": {
+    "code": "204fefe5f1d0fe3bab4eb7dbe1dd93b40b5abfef",
+    "smoke": "880072d8e157aa48593deafb19f3b7fd4cd44bc6",
+    "previousArchive": "792f2170dc006f90292204ecb2c60f48f97d1f95",
+    "wasm": [
+      {
+        "profile": "full",
+        "raw": 2957911,
+        "sha256": "714003b2af37b55917fe45cef0a0ff40e17542c65b9d844aa6bee9f97d7a7b2f",
+        "imports": 0
+      },
+      {
+        "profile": "lite",
+        "raw": 1729408,
+        "sha256": "bad334983a06835093c4772b97ac3aa3d56ad5a2b78b40cf9c5a3839f2c03087",
+        "imports": 0
+      }
+    ],
+    "sourceRecheckMatches": true,
+    "browserProbeFields": ["sampleRate", "frames", "maxErrorLeft", "maxErrorRight", "underruns", "watchUnderruns", "noDevice"],
+    "browserProbes": [
+      [44100, 8192, 0, 0, 0, 0, true],
+      [48000, 8192, 0, 0, 0, 0, true],
+      [88200, 8192, 0, 0, 0, 0, true],
+      [96000, 8192, 0, 0, 0, 0, true],
+      [176400, 8192, 0, 0, 0, 0, true],
+      [192000, 8192, 0, 0, 0, 0, true]
+    ],
+    "offline": {
+      "sampleRate": 48000,
+      "frames": 9360000,
+      "bitDepth": 24,
+      "blockSize": 128,
+      "seconds": 195,
+      "renderSeconds": 227.49624583300002,
+      "realtimeMultiple": 0.8571570018045274,
+      "pcmComparison": [
+        {
+          "maxDifferenceLsb": 6,
+          "rmsError": 5.8184886949050474e-8,
+          "signalToErrorDb": 131.28123130555423
+        },
+        {
+          "maxDifferenceLsb": 7,
+          "rmsError": 5.9167764211534966e-8,
+          "signalToErrorDb": 131.21514343458097
+        }
+      ],
+      "unchangedWavSha256": "2e088f091a54489bbbf15f32d8680e1609e59ee5fccf22086e03c08d7bcee7fa",
+      "profileFields": [
+        "bar",
+        "cpuMeanMs",
+        "cpuP95Ms",
+        "cpuP99Ms",
+        "cpuOverBudget",
+        "wallP95Ms",
+        "wallP99Ms",
+        "wallOverBudget",
+        "measuredBlocks",
+        "memoryBytes",
+        "allocationsDelta",
+        "deallocationsDelta"
+      ],
+      "profiles": [
+        [24, 1.3055170000000023, 1.548, 1.666, 0, 19.472624999994878, 54.730916000000434, 599, 4000, 857604096, 0, 0],
+        [40, 1.883683500000003, 2.409, 2.632, 29, 16.77100000000064, 35.82441700000345, 945, 4000, 857604096, 0, 0],
+        [48, 2.043381750000001, 2.569, 2.74, 75, 16.307749999992666, 29.474541000003228, 1040, 4000, 857604096, 0, 0],
+        [56, 1.9397410000000028, 2.617, 2.823, 145, 14.47408399998676, 32.16320799999812, 938, 4000, 857604096, 0, 0]
+      ]
+    },
+    "regularFileChanges": {
+      "fields": ["filesArrayIndex", "field", "oldValue", "newValue"],
+      "rows": [
+        [13, "isolationDb", 97.357, 97.351],
+        [14, "isolationDb", 96.395, 96.662],
+        [31, "isolationDb", 97.169, 97.17],
+        [41, "isolationDb", 101.873, 101.874],
+        [59, "isolationDb", 101.911, 101.912]
+      ]
+    },
+    "loop": {
+      "buffering": "playback",
+      "sampleRate": 48000,
+      "sink": "none",
+      "peak": 0.8406713008880615,
+      "duration": 192,
+      "elapsed": 192.00774354200001,
+      "maxBufferedFrames": 4096,
+      "newUnderruns": 0
+    },
+    "importChecks": {
+      "wasmImports": 3293,
+      "mismatchesRejected": ["aac", "m4a", "mp3", "mp4", "ogg"],
+      "renderedFiles": 125,
+      "renderedFrames": 5228502,
+      "maxError": 3.2782554626464844e-7,
+      "worstPowerRatio": 2.47232925286999e-14,
+      "comparedValues": 10457004,
+      "signalToResidualDb": 136.06893692489928,
+      "projectRate": 48000,
+      "blockSize": 128,
+      "regular": 60,
+      "external": 44,
+      "layouts": 21
+    }
+  },
   "files": [
     {
       "format": "wav",
