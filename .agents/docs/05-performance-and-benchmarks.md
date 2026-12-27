@@ -29,6 +29,9 @@
   旁链和分轨测试。
 - `cargo test --release -p oxitone-samples passband_snr -- --nocapture` 验证
   256/512 抽头的通带与阻带。记录频率、输入与输出采样率以及去掉边界后的结果。
+- `cargo test --release -p oxitone-samples default_conversion_matches -- --nocapture`
+  用 50 Hz 至 20 kHz 的多音信号验证六档常用采样率之间的全部 30 个转换方向。
+  降采样时同时注入阻带信号，按输出时钟直接比较波形，误差信噪比必须超过 100 dB。
 - `cargo test --release -p oxitone-render --lib profile_simulated_callbacks -- --ignored --nocapture`
   在模拟输出上分别计时 direct、buffered 回调和 worker，包含 44.1/48/96/192 kHz
   设备时钟。该测试连续调用 pull，调度抖动会影响尾部耗时。配合按时钟运行的

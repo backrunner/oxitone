@@ -72,3 +72,54 @@ fn passband_snr_and_alias_rejection_at_audio_rates() {
         }
     }
 }
+
+#[test]
+fn default_conversion_matches_the_clock_at_every_standard_rate_pair() {
+    const RATES: [u32; 6] = [44_100, 48_000, 88_200, 96_000, 176_400, 192_000];
+    let phase = |n: usize, rate: u32| std::f64::consts::TAU * n as f64 / f64::from(rate);
+    let signal = |t: f64| {
+        [50., 997., 10_007., 19_001., 20_000.]
+            .map(|f| (f * t).sin())
+            .iter()
+            .sum::<f64>()
+            * 0.15
+    };
+    for from in RATES {
+        for to in RATES {
+            if from == to {
+                continue;
+            }
+            // For every downward conversion, also inject a strong tone
+            // just above the new Nyquist frequency. It must not fold back.
+            let input: Vec<_> = (0..from as usize / 20)
+                .map(|n| {
+                    let t = phase(n, from);
+                    let stop = if from > to {
+                        0.65 * (0.52 * f64::from(to) * t).sin()
+                    } else {
+                        0.
+                    };
+                    (signal(t) + stop) as f32
+                })
+                .collect();
+            let output = resample_channel(&input, from, to);
+            assert_eq!(output.len(), to as usize / 20);
+            let edge = 160 * to.div_ceil(from) as usize;
+            let (mut power, mut error) = (0., 0.);
+            for (n, &sample) in output
+                .iter()
+                .enumerate()
+                .skip(edge)
+                .take(output.len() - 2 * edge)
+            {
+                // Compare directly at the target clock without fitting delay or gain.
+                let reference = signal(phase(n, to));
+                power += reference * reference;
+                error += (f64::from(sample) - reference).powi(2);
+            }
+            let snr = 10. * (power / error).log10();
+            eprintln!("multitone {from} -> {to}: {snr:.2} dB");
+            assert!(snr > 100., "{from} -> {to}: {snr:.2} dB");
+        }
+    }
+}
