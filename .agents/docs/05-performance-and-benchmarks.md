@@ -335,6 +335,10 @@ builder 恢复与快照生成；不含 native compile、素材 I/O、设备或 D
 
 callback 只更新 atomic counters：`blocks`, `deadlineMisses`, `xruns`, `nanBlocks`, `queueDrops`；render worker 额外维护 `engineLoad`（block 耗时 / deadline 的 EMA）和 ring occupancy 水位。控制线程定期采样并输出结构化 JSON。性能日志不能使用每 block 一条日志的方式。
 
+worker 的处理时间直方图按纳秒的 2 次幂分桶。百分位和最大值返回所在桶的
+上界。相同计时器刻度产生的 0 ns 与 1 ns 同属第一桶，上界 2 ns；没有样本时返回 0。
+超出期限次数直接按实测值比较，不从直方图推导。
+
 ## Profiling 和验收
 
 开发阶段使用 Instruments Time Profiler、Audio Unit/ CoreAudio diagnostics 和 `cargo flamegraph`（离线）。发布前至少进行 10 分钟实时测试、重复 seek/loop 测试、设备切换测试和 60 分钟 soak；报告必须归档到 `benchmarks/results/<date>-<machine>.json`，不提交大型音频产物。

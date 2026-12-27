@@ -8,6 +8,16 @@ fn event_truncates_long_messages() {
 }
 
 #[test]
+fn a_block_shorter_than_one_clock_tick_stays_in_the_first_bucket() {
+    let counters = RtCounters::new();
+    assert_eq!(counters.block_time_max(), 0);
+    counters.record_block_time(0);
+    assert_eq!(counters.block_time_percentile(99.0), 2);
+    counters.record_block_time(100);
+    assert_eq!(counters.block_time_max(), 128);
+}
+
+#[test]
 fn histogram_percentiles() {
     let counters = RtCounters::new();
     for _ in 0..90 {

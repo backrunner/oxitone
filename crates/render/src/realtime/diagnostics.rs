@@ -134,7 +134,8 @@ impl RtCounters {
     }
 
     pub fn record_block_time(&self, nanos: u64) {
-        let bucket = (63 - nanos.leading_zeros()).min(62) as usize;
+        // Two reads can share a clock tick. Zero belongs in the first bucket.
+        let bucket = nanos.max(1).ilog2().min(62) as usize;
         self.block_time_histogram[bucket].fetch_add(1, Ordering::Relaxed);
     }
 
