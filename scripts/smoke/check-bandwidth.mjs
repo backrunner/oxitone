@@ -1,5 +1,6 @@
 // Keep the master response separate from each codec's choice of bandwidth.
 import assert from "node:assert/strict";
+import { writePcmFixture } from "./fixtures/pcm.mjs";
 import { Project } from "../../packages/core/dist/index.js";
 import { inspectSample, renderAudio } from "../../packages/native/dist/index.js";
 
@@ -22,7 +23,7 @@ function source(rate, { file, ffmpeg }) {
     }
   }
   const path = file(`spectrum-${rate}.wav`);
-  ffmpeg(["-f", "f32le", "-ar", String(rate), "-ac", "2", "-i", "pipe:0", "-c:a", "pcm_f32le", path], data);
+  writePcmFixture(ffmpeg, path, rate, data);
   return path;
 }
 

@@ -1,6 +1,8 @@
 // Extended offline check. Exercise both sides of common encoder packet and
 // DSP block boundaries, including clips shorter than one resampled frame.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { Project } from "../../packages/core/dist/index.js";
 import { inspectSample, renderAudio } from "../../packages/native/dist/index.js";
 
@@ -48,6 +50,12 @@ export function checkCodecLengths({ engine, input, inspect, file, decode }) {
         // clip. Keep automatic format detection above and select the audio demuxer here.
         const pcm = decode(path, format === "mp3" ? "mp3" : undefined);
         assert.equal(pcm.length, actual * 2, label);
+        if (format === "mp3" && rate === 47_999 && frames === 4096) {
+          const script = fileURLToPath(new URL("./check-delivery.mjs", import.meta.url));
+          const delivery = JSON.parse(execFileSync(process.execPath, [script, path], { encoding: "utf8" }));
+          assert.equal(delivery.frames, actual, label);
+          assert.equal(delivery.sampleRate, sampleRate, label);
+        }
         if (format === "aac") {
           assert(actual >= expected && actual <= expected + 4096, label);
           padding.push(actual - expected);

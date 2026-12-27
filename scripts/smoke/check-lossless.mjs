@@ -1,6 +1,7 @@
 // High-rate tones exercise the part of the file that a 96 kHz intermediate
 // cannot carry. Generate synthetic samples offline and compare both channels.
 import assert from "node:assert/strict";
+import { writePcmFixture } from "./fixtures/pcm.mjs";
 import { Project } from "../../packages/core/dist/index.js";
 import { inspectSample, renderAudio } from "../../packages/native/dist/index.js";
 
@@ -16,7 +17,7 @@ function source(rate, frames, { ffmpeg, file }) {
     }
   }
   const path = file(`high-${rate}.wav`);
-  ffmpeg(["-f", "f32le", "-ar", String(rate), "-ac", "2", "-i", "pipe:0", "-c:a", "pcm_f32le", path], data);
+  writePcmFixture(ffmpeg, path, rate, data);
   return path;
 }
 

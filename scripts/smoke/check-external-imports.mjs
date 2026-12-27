@@ -1,5 +1,6 @@
 // External files catch assumptions shared by the engine's own encoder and importer.
 import assert from "node:assert/strict";
+import { writePcmFixture } from "./fixtures/pcm.mjs";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { cacheSample } from "../../packages/native/dist/index.js";
@@ -22,7 +23,7 @@ function source(rate, { file, ffmpeg }) {
     }
   }
   const path = file(`external-${rate}.wav`);
-  ffmpeg(["-f", "f32le", "-ar", String(rate), "-ac", "2", "-i", "pipe:0", "-c:a", "pcm_f32le", path], data);
+  writePcmFixture(ffmpeg, path, rate, data);
   return { path, frames, rate, anchors };
 }
 

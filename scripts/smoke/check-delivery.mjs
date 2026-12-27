@@ -7,14 +7,13 @@ import { once } from "node:events";
 
 const localInput = ["-protocol_whitelist", "file", "-format_whitelist", "wav,aiff,flac,mp3,ogg,mov,aac"];
 
-function probe(file) {
-  if (!statSync(file).isFile()) throw new Error("Expected a regular file");
+function probe(file, inputOptions) {
   const json = execFileSync(
     "ffprobe",
     [
       "-v",
       "error",
-      ...localInput,
+      ...inputOptions,
       "-select_streams",
       "a:0",
       "-show_entries",
@@ -72,7 +71,18 @@ function level(log, pattern) {
 
 async function checkFile(path, ceilingDbtp) {
   const file = resolve(path);
-  const metadata = probe(file);
+  if (!statSync(file).isFile()) throw new Error("Expected a regular file");
+  let inputOptions = localInput;
+  let metadata;
+  try {
+    metadata = probe(file, inputOptions);
+  } catch (error) {
+    // FFmpeg can tie the MP3 and H.263 probe scores on a five-packet MP3.
+    // Retry only an explicitly named MP3. The decoder must still accept it.
+    if (!/\.mp3$/i.test(file) || error.code === "ENOENT") throw error;
+    inputOptions = [...localInput, "-f", "mp3"];
+    metadata = probe(file, inputOptions);
+  }
   const { sampleRate, channels } = metadata;
   // Keep the original sample clock and float64 precision on the counting branch.
   // Pad both ends of the independent 4x branch so short transients are included.
@@ -91,7 +101,7 @@ async function checkFile(path, ceilingDbtp) {
       "-hide_banner",
       "-nostats",
       "-xerror",
-      ...localInput,
+      ...inputOptions,
       "-i",
       file,
       "-filter_complex",

@@ -1,6 +1,7 @@
 // Offline only. Cross-check native files with a second decoder and measure
 // the two channels independently. No AudioContext or playback transport.
 import assert from "node:assert/strict";
+import { writePcmFixture } from "./fixtures/pcm.mjs";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -51,9 +52,10 @@ const dir = mkdtempSync(join(tmpdir(), "oxitone-audio-"));
 const file = (name) => join(dir, name);
 const db = (ratio) => 20 * Math.log10(Math.max(ratio, 1e-10));
 const round = (n) => Math.round(n * 1000) / 1000;
-const ffmpeg = (args, input) =>
+const ffmpeg = (args) =>
   execFileSync("ffmpeg", ["-v", "error", "-nostdin", ...args], {
-    input,
+    timeout: 60_000,
+    killSignal: "SIGKILL",
     maxBuffer: 16 << 20,
   });
 function source() {
@@ -68,7 +70,7 @@ function source() {
     }
   }
   const path = file("input.wav");
-  ffmpeg(["-f", "f32le", "-ar", String(sourceRate), "-ac", "2", "-i", "pipe:0", "-c:a", "pcm_f32le", path], data);
+  writePcmFixture(ffmpeg, path, sourceRate, data);
   return path;
 }
 

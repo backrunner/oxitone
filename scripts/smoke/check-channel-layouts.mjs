@@ -1,6 +1,7 @@
 // Position a separate impulse on every speaker so a valid frame count and
 // matching stereo RMS cannot conceal a permutation or an incorrect LFE gain.
 import assert from "node:assert/strict";
+import { writePcmFixture } from "./fixtures/pcm.mjs";
 import { cacheSample } from "../../packages/native/dist/index.js";
 
 const f = Math.SQRT1_2;
@@ -37,7 +38,7 @@ function check(layout, extension, codec, { ffmpeg, inspect, file, decode }) {
   }
 
   const path = file(`impulses-${layout}.${extension}`);
-  ffmpeg(["-f", "f32le", "-ar", "48000", "-channel_layout", layout, "-i", "pipe:0", "-c:a", codec, path], data);
+  writePcmFixture(ffmpeg, path, 48_000, data, layout, codec);
   const info = inspect(path);
   assert.equal(info.sourceChannels, channels, path);
   assert.equal(info.channels, 2, path);
