@@ -245,3 +245,22 @@ fn declip_reconstructs_clipped_flat_tops_smoothly() {
         .count();
     assert_eq!(max_flat, 0, "flat-top clipping should be restored");
 }
+
+#[test]
+fn normalization_handles_tiny_samples_and_edits_reject_overflow() {
+    let (bytes, mut decoded) = constant_decoded(2, 0., 48_000);
+    decoded.channels[0] = vec![f32::from_bits(128), 0.];
+    let mut reference = sample_ref_for(&bytes, SampleFormat::Wav, 48_000, 1, 2);
+    let mut spec = edits();
+    spec.normalize = Some(NormalizeSpec { peak_db: 0. });
+    reference.edits = Some(spec);
+    assert_eq!(
+        prepare(&reference, &decoded, 48_000).unwrap().channels[0],
+        [1., 0.]
+    );
+    decoded.channels[0][0] = f32::MAX;
+    let mut spec = edits();
+    spec.level = Some(2.);
+    reference.edits = Some(spec);
+    assert!(prepare(&reference, &decoded, 48_000).is_err());
+}

@@ -2,6 +2,7 @@
 pub(in crate::bus) mod build;
 pub(in crate::bus) mod process;
 
+use super::{StereoSum, SumDelay};
 use crate::DelayLine;
 use oxitone_core::OxitoneError;
 use oxitone_graph::PluginInstance;
@@ -14,15 +15,15 @@ pub(in crate::bus) fn delay(frames: usize, block: usize) -> DelayLine {
 
 pub(in crate::bus) struct InputRoute {
     pub bus_index: usize,
-    pub incoming: [Vec<f32>; 2],
-    pub delay: DelayLine,
+    pub incoming: StereoSum,
+    pub delay: SumDelay,
 }
 impl InputRoute {
     pub fn new(bus_index: usize, prefix: usize, block: usize) -> Self {
         Self {
             bus_index,
-            incoming: [vec![0.; block], vec![0.; block]],
-            delay: delay(prefix, block),
+            incoming: StereoSum::new(block),
+            delay: SumDelay::new(prefix),
         }
     }
     pub fn stage(
@@ -39,47 +40,25 @@ impl InputRoute {
                 "insert auxiliary input is too short",
             ));
         }
-        if self.delay.delay_frames() == 0 {
-            left[..frames].copy_from_slice(&self.incoming[0][..frames]);
-            right[..frames].copy_from_slice(&self.incoming[1][..frames]);
-            return Ok(());
-        }
-        left[..frames].fill(0.);
-        right[..frames].fill(0.);
-        self.delay.process_add(
-            &self.incoming[0][..frames],
-            &self.incoming[1][..frames],
-            1.,
-            &mut left[..frames],
-            &mut right[..frames],
-        );
+        self.delay.stage(&self.incoming, left, right, frames);
         Ok(())
     }
 }
 
 pub(in crate::bus) struct SidechainInput {
     pub aligned: [Vec<f32>; 2],
-    pub delay: DelayLine,
+    pub delay: SumDelay,
 }
 impl SidechainInput {
     pub fn new(prefix: usize, block: usize) -> Self {
         Self {
             aligned: [vec![0.; block], vec![0.; block]],
-            delay: delay(prefix, block),
+            delay: SumDelay::new(prefix),
         }
     }
-    pub fn stage(&mut self, left: &[f32], right: &[f32]) {
-        let frames = left.len();
-        let [out_l, out_r] = &mut self.aligned;
-        if self.delay.delay_frames() == 0 {
-            out_l[..frames].copy_from_slice(left);
-            out_r[..frames].copy_from_slice(right);
-            return;
-        }
-        out_l[..frames].fill(0.);
-        out_r[..frames].fill(0.);
-        self.delay
-            .process_add(left, right, 1., &mut out_l[..frames], &mut out_r[..frames]);
+    pub fn stage(&mut self, sum: &StereoSum, frames: usize) {
+        let [left, right] = &mut self.aligned;
+        self.delay.stage(sum, left, right, frames);
     }
 }
 

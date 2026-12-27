@@ -37,7 +37,7 @@ pub(in crate::bus) fn process<E: Execution>(
             route.stage(slot.instance.as_mut(), frames)?;
         }
         if let Some(sidechain) = &mut slot.sidechain {
-            sidechain.stage(&bus.sc_l[..frames], &bus.sc_r[..frames]);
+            sidechain.stage(&bus.detector, frames);
         }
         let sc = slot
             .sidechain

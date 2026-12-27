@@ -7,6 +7,7 @@ pub mod beat;
 pub mod canonical;
 pub mod digest;
 pub mod error;
+mod frame;
 pub mod id;
 pub mod midi_bytes;
 pub mod pcg32;
@@ -16,6 +17,7 @@ pub mod wire;
 
 pub use beat::Beat;
 pub use error::{codes, OxitoneError};
+pub use frame::rescale_frame;
 pub use pcg32::{hash64, Hash64Part, Pcg32, PCG32_INCREMENT, PCG32_MULTIPLIER};
 pub use version::{
     check_project_format_version, check_protocol_version, PROJECT_FORMAT_VERSION, PROTOCOL_VERSION,

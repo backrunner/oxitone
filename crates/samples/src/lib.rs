@@ -9,7 +9,7 @@
 //! [`prepare`] bakes the [`SampleEditSpec`](oxitone_core::wire::SampleEditSpec)
 //! (trim, level, normalize, fades) and converts to the engine sample rate,
 //! and [`SampleCache`] memoizes prepared segments by
-//! (content hash, edit spec hash, target rate).
+//! source, musical length, edits, target rate and quality.
 
 pub mod cache;
 mod cache_file;
@@ -26,14 +26,14 @@ mod types;
 #[cfg(feature = "ogg-encode")]
 pub use encode::encode_ogg_vorbis;
 pub use import::cache_sample;
-pub use inspect::inspect_sample;
+pub use inspect::{inspect_sample, read_sample};
 
 #[cfg(test)]
 #[path = "../tests/unit/fixtures.rs"]
 mod fixtures;
 
 pub use cache::{prepare_cached, prepare_cached_with_quality, CacheKey, SampleCache};
-pub use decode::{decode_asset, decode_bytes, load_asset, sha256_hex};
+pub use decode::{decode_asset, decode_bytes, load_asset, sha256_hex, PcmWavReader};
 pub use edit::{prepare, prepare_with_quality};
 pub use types::{ChannelLayoutAction, DecodedSample, LoopPoints, PreparedSample, SampleMetadata};
 

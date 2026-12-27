@@ -5,12 +5,12 @@ use std::sync::OnceLock;
 
 use oxitone_core::wire::ResampleQuality;
 
-/// Default base kernel taps (64-tap realtime tier, half-support 32 samples).
-pub const SINC_TAPS: usize = 64;
+/// Base kernel size for default realtime and offline resampling.
+pub const SINC_TAPS: usize = 256;
 /// Kernel table resolution: entries per input-sample interval.
 pub const SINC_PHASES: usize = 512;
-/// Default kernel cutoff, cycles per input sample (0.45 = 90% of Nyquist).
-pub const CUTOFF: f64 = 0.45;
+/// Default kernel cutoff in cycles per input sample (97% of Nyquist).
+pub const CUTOFF: f64 = 0.485;
 
 #[derive(Clone, Copy)]
 pub(crate) struct KernelSpec {
@@ -101,8 +101,8 @@ pub(crate) fn kernel_spec(quality: ResampleQuality) -> KernelSpec {
     let (taps, cached) = match quality {
         ResampleQuality::Sinc64 => (64, TABLE_64.get_or_init(|| build_kernel(64, 0.45, 10.0))),
         ResampleQuality::Sinc256 => (
-            256,
-            TABLE_256.get_or_init(|| build_kernel(256, 0.485, 10.5)),
+            SINC_TAPS,
+            TABLE_256.get_or_init(|| build_kernel(SINC_TAPS, CUTOFF, 10.5)),
         ),
         ResampleQuality::Sinc512 => (
             512,
@@ -117,32 +117,26 @@ pub(crate) fn kernel_spec(quality: ResampleQuality) -> KernelSpec {
     }
 }
 
-/// Fused 4-way unrolled dual dot product of a contiguous sample window against
-/// two adjacent polyphase tap rows. Auto-vectorizes cleanly to 4-wide NEON FMA.
+/// Accumulate both adjacent phase rows in double precision. Independent lanes
+/// bound the dependency chain without changing the order across block sizes.
 #[inline(always)]
-pub(crate) fn dot_dual_f32(window: &[f32], taps_a: &[f32], taps_b: &[f32]) -> (f64, f64) {
+pub(crate) fn dot_dual(window: &[f32], taps_a: &[f32], taps_b: &[f32]) -> (f64, f64) {
     debug_assert_eq!(window.len(), taps_a.len());
     debug_assert_eq!(window.len(), taps_b.len());
-    let (mut a0, mut a1, mut a2, mut a3) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
-    let (mut b0, mut b1, mut b2, mut b3) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+    let mut a = [0.0_f64; 4];
+    let mut b = [0.0_f64; 4];
     let chunks = window.len() / 4;
     for i in 0..chunks {
         let base = i * 4;
-        let x0 = window[base];
-        let x1 = window[base + 1];
-        let x2 = window[base + 2];
-        let x3 = window[base + 3];
-        a0 += x0 * taps_a[base];
-        a1 += x1 * taps_a[base + 1];
-        a2 += x2 * taps_a[base + 2];
-        a3 += x3 * taps_a[base + 3];
-        b0 += x0 * taps_b[base];
-        b1 += x1 * taps_b[base + 1];
-        b2 += x2 * taps_b[base + 2];
-        b3 += x3 * taps_b[base + 3];
+        for lane in 0..4 {
+            let index = base + lane;
+            let x = f64::from(window[index]);
+            a[lane] += x * f64::from(taps_a[index]);
+            b[lane] += x * f64::from(taps_b[index]);
+        }
     }
-    let mut sum_a = f64::from((a0 + a1) + (a2 + a3));
-    let mut sum_b = f64::from((b0 + b1) + (b2 + b3));
+    let mut sum_a = (a[0] + a[1]) + (a[2] + a[3]);
+    let mut sum_b = (b[0] + b[1]) + (b[2] + b[3]);
     for i in (chunks * 4)..window.len() {
         let x = f64::from(window[i]);
         sum_a += x * f64::from(taps_a[i]);

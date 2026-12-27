@@ -110,7 +110,21 @@ pub(super) fn check_clip_length(
     Ok(())
 }
 
+pub(crate) fn audio_clock(sample_rate: u32, block_size: u32) -> Result<(), OxitoneError> {
+    for (value, path) in [(sample_rate, "sampleRate"), (block_size, "blockSize")] {
+        if value == 0 {
+            return Err(OxitoneError::with_path(
+                codes::INVALID_PROJECT,
+                format!("{path} must be positive"),
+                path,
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn validate_numeric(snapshot: &ProjectSnapshot) -> Result<(), OxitoneError> {
+    audio_clock(snapshot.sample_rate, snapshot.block_size)?;
     let tempo = &snapshot.tempo_map;
     if tempo.is_empty() || tempo[0].start_beat.numerator() != 0 {
         return Err(OxitoneError::with_path(

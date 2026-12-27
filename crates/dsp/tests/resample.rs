@@ -3,7 +3,7 @@
 
 use core::f64::consts::TAU;
 
-use oxitone_dsp::resample::{SincResampler, VarispeedReader};
+use oxitone_dsp::resample::{SincResampler, VarispeedReader, SINC_TAPS};
 
 fn sine(freq: f64, sr: f64, len: usize, amp: f64) -> Vec<f32> {
     (0..len)
@@ -97,7 +97,7 @@ fn varispeed_2x_snr_above_100db() {
 #[test]
 fn unity_ratio_is_transparent_with_known_delay() {
     let mut input = vec![0.0f32; 4096];
-    input[100] = 1.0;
+    input[512] = 1.0;
     let (out, _) = run_fixed_ratio(&input, 1.0, 1024);
     let peak = out
         .iter()
@@ -105,9 +105,8 @@ fn unity_ratio_is_transparent_with_known_delay() {
         .max_by(|a, b| a.1.abs().total_cmp(&b.1.abs()))
         .map(|(i, _)| i)
         .unwrap();
-    // taps/2 - 1 = 31 input frames of latency.
-    assert!((peak as i64 - 69).abs() <= 1, "peak at {peak}");
-    assert!((out[peak] - 1.0).abs() < 0.1, "peak {}", out[peak]);
+    assert_eq!(peak, 512 - (SINC_TAPS / 2 - 1));
+    assert_eq!(out[peak], 1.0);
 }
 
 #[test]
@@ -131,8 +130,7 @@ fn output_is_chunk_size_invariant() {
 fn unity_ratio_passes_20khz_bit_identically() {
     let input = sine(20_000.0, 48_000.0, 4096, 0.75);
     let (out, _) = run_fixed_ratio(&input, 1.0, 512);
-    // Exact unity passthrough: output[i] == input[i + 31] (delay = taps/2 - 1) with zero LPF loss.
-    let delay = 31usize;
+    let delay = SINC_TAPS / 2 - 1;
     let body = 200..2000;
     let max_err = body
         .map(|i| (out[i] - input[i + delay]).abs())

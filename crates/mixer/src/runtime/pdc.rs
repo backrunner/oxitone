@@ -131,6 +131,21 @@ impl DelayLine {
         out_left: &mut [f32],
         out_right: &mut [f32],
     ) {
+        self.process_add_to(in_left, in_right, gain, out_left, out_right);
+    }
+
+    /// Widen before multiplying when the destination is a mixing accumulator.
+    /// Delay history contains the unscaled source, already planar float32.
+    pub(crate) fn process_add_to<T>(
+        &mut self,
+        in_left: &[f32],
+        in_right: &[f32],
+        gain: f32,
+        out_left: &mut [T],
+        out_right: &mut [T],
+    ) where
+        T: Copy + From<f32> + std::ops::AddAssign + std::ops::Mul<Output = T>,
+    {
         let frames = in_left.len();
         if frames == 0 {
             return;
@@ -139,13 +154,13 @@ impl DelayLine {
         if delay == 0 {
             if gain == 1.0 {
                 for n in 0..frames {
-                    out_left[n] += in_left[n];
-                    out_right[n] += in_right[n];
+                    out_left[n] += T::from(in_left[n]);
+                    out_right[n] += T::from(in_right[n]);
                 }
             } else if gain != 0.0 {
                 for n in 0..frames {
-                    out_left[n] += in_left[n] * gain;
-                    out_right[n] += in_right[n] * gain;
+                    out_left[n] += T::from(in_left[n]) * T::from(gain);
+                    out_right[n] += T::from(in_right[n]) * T::from(gain);
                 }
             }
             return;
@@ -168,13 +183,13 @@ impl DelayLine {
             let dst_r = &mut out_right[done..done + chunk];
             if gain == 1.0 {
                 for i in 0..chunk {
-                    dst_l[i] += self.left[read + i];
-                    dst_r[i] += self.right[read + i];
+                    dst_l[i] += T::from(self.left[read + i]);
+                    dst_r[i] += T::from(self.right[read + i]);
                 }
             } else if gain != 0.0 {
                 for i in 0..chunk {
-                    dst_l[i] += self.left[read + i] * gain;
-                    dst_r[i] += self.right[read + i] * gain;
+                    dst_l[i] += T::from(self.left[read + i]) * T::from(gain);
+                    dst_r[i] += T::from(self.right[read + i]) * T::from(gain);
                 }
             }
             for i in 0..chunk {

@@ -61,10 +61,10 @@ fn apply_normalize(planes: &mut [Vec<f32>], peak_db: f64) -> Result<(), OxitoneE
         .flat_map(|p| p.iter())
         .fold(0.0f32, |a, &b| a.max(b.abs()));
     if peak > 0.0 {
-        let gain = (10f64.powf(peak_db / 20.0) / peak as f64) as f32;
+        let gain = 10f64.powf(peak_db / 20.0) / f64::from(peak);
         for plane in planes.iter_mut() {
             for sample in plane.iter_mut() {
-                *sample *= gain;
+                *sample = (f64::from(*sample) * gain) as f32;
             }
         }
     }
@@ -87,19 +87,9 @@ fn remap_loop(
     if trim_start >= trim_end {
         return None;
     }
-    if source_rate == target_rate {
-        return Some(LoopPoints {
-            start_frame: trim_start,
-            end_frame: trim_end,
-        });
-    }
-    let scale = |frame: u64| {
-        ((frame as u128 * target_rate as u128 + source_rate as u128 / 2) / source_rate as u128)
-            as u64
-    };
     let out = LoopPoints {
-        start_frame: scale(trim_start),
-        end_frame: scale(trim_end),
+        start_frame: oxitone_core::rescale_frame(trim_start, source_rate, target_rate)?,
+        end_frame: oxitone_core::rescale_frame(trim_end, source_rate, target_rate)?,
     };
     (out.start_frame < out.end_frame).then_some(out)
 }
@@ -137,6 +127,15 @@ pub fn prepare_with_quality(
         ));
     }
     let source_frames = decoded.frames();
+    if decoded.sample_rate == 0
+        || !(1..=2).contains(&decoded.channels.len())
+        || decoded
+            .channels
+            .iter()
+            .any(|p| p.len() as u64 != source_frames)
+    {
+        return Err(edit_err("invalid source PCM dimensions", "$.samples"));
+    }
     let edits = sample_ref.edits.clone().unwrap_or_default();
     let start = edits.start_frame.unwrap_or(0);
     let end = edits.end_frame.unwrap_or(source_frames);
@@ -169,7 +168,7 @@ pub fn prepare_with_quality(
     if let Some(level) = edits.level {
         for plane in planes.iter_mut() {
             for sample in plane.iter_mut() {
-                *sample *= level as f32;
+                *sample = (f64::from(*sample) * level) as f32;
             }
         }
     }
@@ -197,6 +196,12 @@ pub fn prepare_with_quality(
         target_sample_rate,
         resample_quality,
     );
+    if planes.iter().flatten().any(|x| !x.is_finite()) {
+        return Err(edit_err(
+            "prepared audio exceeds finite float32 range",
+            "$.edits",
+        ));
+    }
     Ok(PreparedSample {
         channels: planes,
         sample_rate: target_sample_rate,

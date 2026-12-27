@@ -96,8 +96,7 @@ pub enum AudioExportFormat {
     Aac,
 }
 
-/// Windowed-sinc resampling quality tier (64-tap realtime default vs
-/// 256/512-tap high-fidelity offline tiers aligned with FL Studio).
+/// Windowed-sinc tier. Realtime and offline playback default to 256 taps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum ResampleQuality {
     #[serde(rename = "64-sinc")]

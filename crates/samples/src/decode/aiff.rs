@@ -48,10 +48,14 @@ fn parse_comm(body: &[u8], aifc: bool) -> Result<Comm, OxitoneError> {
     let frames = be_u32(&body[2..6]) as u64;
     let bits = be_u16(&body[6..8]);
     let rate = parse_extended80(&body[8..18]);
-    if channels == 0 || !(rate.is_finite() && rate > 0.0) {
+    if channels == 0
+        || channels > u8::MAX as usize
+        || !(1.0..=u32::MAX as f64).contains(&rate)
+        || rate.fract() != 0.0
+    {
         return Err(asset_err(
             codes::ASSET_UNAVAILABLE,
-            "AIFF COMM chunk with zero channels or invalid sample rate",
+            "AIFF COMM chunk with unsupported channels or non-integral sample rate",
         ));
     }
     let mut little_endian = false;
@@ -64,10 +68,10 @@ fn parse_comm(body: &[u8], aifc: bool) -> Result<Comm, OxitoneError> {
             ));
         }
         match &body[18..22] {
-            b"NONE" => {}
+            b"NONE" | b"twos" => {}
             b"sowt" => little_endian = true,
-            b"fl32" if bits == 32 => float = true,
-            b"fl64" if bits == 64 => float = true,
+            b"fl32" | b"FL32" if bits == 32 => float = true,
+            b"fl64" | b"FL64" if bits == 64 => float = true,
             other => {
                 return Err(unsupported(format!(
                     "unsupported AIFC compression {:?}",
@@ -83,7 +87,7 @@ fn parse_comm(body: &[u8], aifc: bool) -> Result<Comm, OxitoneError> {
         channels,
         frames,
         bits,
-        sample_rate: rate.round() as u32,
+        sample_rate: rate as u32,
         little_endian,
         float,
     })
@@ -91,25 +95,13 @@ fn parse_comm(body: &[u8], aifc: bool) -> Result<Comm, OxitoneError> {
 
 fn decode_samples(comm: &Comm, data: &[u8]) -> Result<Vec<Vec<f32>>, OxitoneError> {
     let bytes_per = comm.bits.div_ceil(8) as usize;
-    let frames = (data.len() / (bytes_per * comm.channels)).min(comm.frames as usize);
-    let read_int = |b: &[u8]| -> i32 {
-        match bytes_per {
-            1 => b[0] as i8 as i32,
-            2..=4 => {
-                let mut raw = [0u8; 4];
-                for i in 0..bytes_per {
-                    raw[i] = if comm.little_endian {
-                        b[bytes_per - 1 - i]
-                    } else {
-                        b[i]
-                    };
-                }
-                i32::from_be_bytes(raw) >> (8 * (4 - bytes_per))
-            }
-            _ => unreachable!("bits validated in parse_comm"),
-        }
-    };
-    let scale = (1u64 << (bytes_per * 8 - 1)) as f32;
+    let frames = comm.frames as usize;
+    if data.len() / (bytes_per * comm.channels) < frames {
+        return Err(asset_err(
+            codes::ASSET_UNAVAILABLE,
+            "truncated AIFF PCM frames",
+        ));
+    }
     let mut out = vec![vec![0.0f32; frames]; comm.channels];
     for frame in 0..frames {
         for (ch, plane) in out.iter_mut().enumerate() {
@@ -124,7 +116,7 @@ fn decode_samples(comm: &Comm, data: &[u8]) -> Result<Vec<Vec<f32>>, OxitoneErro
                     _ => unreachable!("float bits validated in parse_comm"),
                 }
             } else {
-                read_int(b) as f32 / scale
+                super::pcm::integer(b, comm.bits, comm.little_endian, false)
             };
             if !sample.is_finite() {
                 return Err(unsupported("AIFC contains non-finite float samples"));
@@ -150,7 +142,7 @@ pub(crate) fn decode_aiff(bytes: &[u8]) -> Result<DecodedSample, OxitoneError> {
     while offset + 8 <= bytes.len() {
         let id = &bytes[offset..offset + 4];
         let size = be_u32(&bytes[offset + 4..offset + 8]) as usize;
-        let end = offset + 8 + size;
+        let end = (offset + 8).saturating_add(size);
         if end > bytes.len() {
             return Err(asset_err(
                 codes::ASSET_UNAVAILABLE,
@@ -169,14 +161,14 @@ pub(crate) fn decode_aiff(bytes: &[u8]) -> Result<DecodedSample, OxitoneError> {
                         "truncated AIFF SSND chunk",
                     ));
                 }
-                let skip = 8 + be_u32(&bytes[offset + 8..offset + 12]) as usize;
-                if offset + 8 + skip > end {
+                let skip = be_u32(&bytes[offset + 8..offset + 12]) as usize;
+                if skip > size - 8 {
                     return Err(asset_err(
                         codes::ASSET_UNAVAILABLE,
                         "AIFF SSND offset out of range",
                     ));
                 }
-                ssnd = Some(&bytes[offset + 8 + skip..end]);
+                ssnd = Some(&bytes[offset + 16 + skip..end]);
             }
             _ => {}
         }

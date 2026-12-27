@@ -13,6 +13,27 @@
 
 预算不是跨硬件的绝对承诺；每次 benchmark 必须记录 CPU 型号、OS、Rust/LLVM 版本、sample rate、block size、channel/voice 数、插件参数、warmup 和测量时长。
 
+## 固定采样率与混音精度
+
+先运行 `pnpm build`，安装 FFmpeg 与 ffprobe 后运行 `pnpm test:audio-quality`。
+脚本全程离线，临时目录内生成双声道异频测试音和两个定位脉冲，以 44.1/48/
+88.2/96/176.4/192 kHz 渲染，检查 WAV、FLAC、MP3、Vorbis 和 macOS M4A、ADTS AAC。
+用 Oxitone 导入缓存和 FFmpeg 分别解码，比较位深、帧数、主频电平、另一声道主频
+泄漏与脉冲间隔。将 Master 图延迟按目标采样率换算后再检查对齐。无损格式
+逐样本比较两条解码路径，ADTS 单列编码延迟与填充。数值只描述这些测试信号。
+
+- `cargo bench -p oxitone-bench --bench dsp -- dsp/resampler` 同时测动态步进和
+  固定采样率，吞吐按实际输出采样数计算。每次确认完整消费输入。
+- `cargo bench -p oxitone-bench --bench mixer_routing --bench sample_playback`
+  记录总线数、insert 数以及播放倍率。变更累加或重采样路径时同时复核相消、延迟、
+  旁链和分轨测试。
+- `cargo test --release -p oxitone-samples passband_snr -- --nocapture` 验证
+  256/512 抽头的通带与阻带。记录频率、输入与输出采样率以及去掉边界后的结果。
+- `cargo test --release -p oxitone-render --lib profile_simulated_callbacks -- --ignored --nocapture`
+  在模拟输出上分别计时 direct、buffered 回调和 worker，包含 44.1/48/96/192 kHz
+  设备时钟。该测试连续调用 pull，调度抖动会影响尾部耗时。配合按时钟运行的
+  `realtime-soak --simulated` 检查 xruns 和 deadline misses。
+
 ## 必备 benchmark
 
 - `vst3-midi`：`node scripts/vst3/smoke-vst3-midi.mjs` 使用真实 VST3 fixture 和 400 次原生

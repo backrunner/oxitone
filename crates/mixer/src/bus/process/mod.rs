@@ -70,7 +70,7 @@ impl MixerEngine {
         position: &ProcessPosition,
     ) -> Result<(), OxitoneError> {
         let frames = out_left.len().min(self.max_block);
-        self.clear_bus_inputs(frames);
+        self.clear_bus_inputs();
         for input in inputs {
             if let Some(&index) = self.index.get(input.bus_id) {
                 self.accumulate_bus_input(index, input.left, input.right, frames);
@@ -110,7 +110,7 @@ impl MixerEngine {
         runner: &dyn ParallelRunner,
     ) -> Result<(), OxitoneError> {
         let frames = out_left.len().min(self.max_block);
-        self.clear_bus_inputs(frames);
+        self.clear_bus_inputs();
         for input in inputs {
             if input.bus_index < self.buses.len() {
                 self.accumulate_bus_input(input.bus_index, input.left, input.right, frames);
@@ -119,20 +119,13 @@ impl MixerEngine {
         self.finish_process::<E>(frames, out_left, out_right, position, runner)
     }
 
-    fn clear_bus_inputs(&mut self, frames: usize) {
+    fn clear_bus_inputs(&mut self) {
         for bus in &mut self.buses {
-            bus.sum_l[..frames].fill(0.0);
-            bus.sum_r[..frames].fill(0.0);
-            bus.sc_l[..frames].fill(0.0);
-            bus.sc_r[..frames].fill(0.0);
-            if bus.input_delay.delay_frames() != 0 {
-                bus.work_l[..frames].fill(0.0);
-                bus.work_r[..frames].fill(0.0);
-            }
+            bus.input.clear();
+            bus.detector.clear();
             for slot in &mut bus.inserts {
                 for input in &mut slot.inputs {
-                    input.incoming[0][..frames].fill(0.);
-                    input.incoming[1][..frames].fill(0.);
+                    input.incoming.clear();
                 }
             }
         }
@@ -146,16 +139,7 @@ impl MixerEngine {
         in_right: &[f32],
         frames: usize,
     ) {
-        let bus = &mut self.buses[index];
-        let (left, right) = if bus.input_delay.delay_frames() == 0 {
-            (&mut bus.sum_l, &mut bus.sum_r)
-        } else {
-            (&mut bus.work_l, &mut bus.work_r)
-        };
-        for n in 0..frames {
-            left[n] += in_left[n];
-            right[n] += in_right[n];
-        }
+        self.buses[index].input.add(in_left, in_right, frames);
     }
 
     fn finish_process<E: Execution>(
@@ -167,16 +151,7 @@ impl MixerEngine {
         runner: &dyn ParallelRunner,
     ) -> Result<(), OxitoneError> {
         for bus in &mut self.buses {
-            if bus.input_delay.delay_frames() == 0 {
-                continue;
-            }
-            bus.input_delay.process_add(
-                &bus.work_l[..frames],
-                &bus.work_r[..frames],
-                1.,
-                &mut bus.sum_l[..frames],
-                &mut bus.sum_r[..frames],
-            );
+            bus.input_delay.align(&mut bus.input, frames);
         }
         let any_solo = self.respect_solo && self.buses.iter().any(|b| b.solo && !b.is_master);
         let sample_rate = self.sample_rate;

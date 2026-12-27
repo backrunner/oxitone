@@ -40,3 +40,23 @@ fn linear_smoother_hits_target_exactly() {
     assert!((s.value() - 0.7).abs() < 1e-6);
     assert_eq!(s.next_sample(), s.value());
 }
+
+#[test]
+fn slow_gain_at_high_rate_settles_and_preserves_the_ramp_shape() {
+    let mut pole = OnePoleSmoother::new(192_000., 100.);
+    pole.set_target(1.);
+    for _ in 0..384_000 {
+        pole.next_sample();
+    }
+    assert!(pole.is_settled(), "stalled at {}", pole.value());
+    let mut ramp = LinearSmoother::new(1.);
+    ramp.set_target(1.001, 192_000);
+    for _ in 0..96_000 {
+        ramp.next_sample();
+    }
+    assert!(
+        (ramp.value() - 1.0005).abs() < 2e-7,
+        "stalled at {}",
+        ramp.value()
+    );
+}

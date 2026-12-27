@@ -9,10 +9,16 @@ mod aiff;
     feature = "decode-aac",
 ))]
 mod compressed;
+mod layout;
+mod pcm;
+#[cfg(test)]
+#[path = "../../tests/unit/decode/precision.rs"]
+mod precision;
 #[cfg(test)]
 #[path = "../../tests/unit/decode/tests.rs"]
 mod tests;
 mod wav;
+pub use wav::PcmWavReader;
 
 use std::path::Path;
 
@@ -60,8 +66,23 @@ pub fn decode_asset(bytes: &[u8], sample_ref: &SampleRef) -> Result<DecodedSampl
             sample_ref.asset_uri.clone(),
         ));
     }
-    decode_impl(bytes, sample_ref.format)
-        .map_err(|e| OxitoneError::with_path(e.code, e.message, sample_ref.asset_uri.clone()))
+    let decoded = decode_impl(bytes, sample_ref.format)
+        .map_err(|e| OxitoneError::with_path(e.code, e.message, sample_ref.asset_uri.clone()))?;
+    if decoded.sample_rate != sample_ref.sample_rate
+        || decoded.channels.len() != usize::from(sample_ref.channels)
+        || decoded.frames() != sample_ref.frames
+    {
+        return Err(OxitoneError::with_path(
+            codes::ASSET_UNAVAILABLE,
+            format!(
+                "sample metadata mismatch: decoded {} Hz, {} channels, {} frames, expected {} Hz, {} channels, {} frames",
+                decoded.sample_rate, decoded.channels.len(), decoded.frames(),
+                sample_ref.sample_rate, sample_ref.channels, sample_ref.frames,
+            ),
+            sample_ref.asset_uri.clone(),
+        ));
+    }
+    Ok(decoded)
 }
 
 /// Read `path` and decode against `sample_ref`. I/O failure reports
@@ -78,9 +99,9 @@ pub fn load_asset(path: &Path, sample_ref: &SampleRef) -> Result<DecodedSample, 
 }
 
 fn decode_impl(bytes: &[u8], format: SampleFormat) -> Result<DecodedSample, OxitoneError> {
-    let mut decoded = match format {
+    let (mut decoded, mask) = match format {
         SampleFormat::Wav => wav::decode_wav(bytes)?,
-        SampleFormat::Aiff => aiff::decode_aiff(bytes)?,
+        SampleFormat::Aiff => (aiff::decode_aiff(bytes)?, 0),
         SampleFormat::Flac => {
             #[cfg(feature = "decode-flac")]
             {
@@ -137,67 +158,19 @@ fn decode_impl(bytes: &[u8], format: SampleFormat) -> Result<DecodedSample, Oxit
     decoded.metadata.sha256 = sha256_hex(bytes);
     decoded.metadata.format = format;
     let channels = decoded.channels.len();
+    if decoded.frames() == 0 || decoded.sample_rate == 0 || channels > u8::MAX as usize {
+        return Err(unsupported(
+            "invalid sample rate, channel count or empty PCM",
+        ));
+    }
+    if mask != 0 && mask.count_ones() as usize != channels {
+        return Err(unsupported("channel mask does not match PCM planes"));
+    }
     if channels > 2 {
-        decoded.channels = downmix_to_stereo(&decoded.channels);
+        decoded.channels = layout::downmix(&decoded.channels, mask)?;
         decoded.metadata.channel_layout_action = ChannelLayoutAction::DownmixedToStereo;
     }
     Ok(decoded)
-}
-
-/// ITU-R BS.775-style fold of multi-channel audio (> 2 planar channels) to stereo:
-/// - 3ch (L, R, C): C folds equally to L and R at 1/√2.
-/// - 4ch (L, R, Ls, Rs): Ls → L, Rs → R at 1/√2.
-/// - 5ch (L, R, C, Ls, Rs): C equally to L/R, Ls → L, Rs → R at 1/√2.
-/// - 6ch (5.1: L, R, C, LFE, Ls, Rs) & 7+ch: C equally at 1/√2, LFE equally at 0.5,
-///   remaining surround pairs fold left/right at 1/√2 (odd trailing channel equally).
-pub(crate) fn downmix_to_stereo(channels: &[Vec<f32>]) -> Vec<Vec<f32>> {
-    const FOLD: f32 = std::f32::consts::FRAC_1_SQRT_2;
-    const LFE_FOLD: f32 = 0.5;
-    let frames = channels[0].len();
-    let mut left = channels[0].clone();
-    let mut right = channels
-        .get(1)
-        .cloned()
-        .unwrap_or_else(|| vec![0.0; frames]);
-    let add_both = |l: &mut [f32], r: &mut [f32], src: &[f32], gain: f32| {
-        for ((dl, dr), &s) in l.iter_mut().zip(r.iter_mut()).zip(src.iter()) {
-            let v = s * gain;
-            *dl += v;
-            *dr += v;
-        }
-    };
-    let add_one = |dst: &mut [f32], src: &[f32], gain: f32| {
-        for (d, &s) in dst.iter_mut().zip(src.iter()) {
-            *d += s * gain;
-        }
-    };
-    match channels.len() {
-        3 => add_both(&mut left, &mut right, &channels[2], FOLD),
-        4 => {
-            add_one(&mut left, &channels[2], FOLD);
-            add_one(&mut right, &channels[3], FOLD);
-        }
-        5 => {
-            add_both(&mut left, &mut right, &channels[2], FOLD);
-            add_one(&mut left, &channels[3], FOLD);
-            add_one(&mut right, &channels[4], FOLD);
-        }
-        n if n >= 6 => {
-            add_both(&mut left, &mut right, &channels[2], FOLD);
-            add_both(&mut left, &mut right, &channels[3], LFE_FOLD);
-            let mut idx = 4;
-            while idx + 1 < n {
-                add_one(&mut left, &channels[idx], FOLD);
-                add_one(&mut right, &channels[idx + 1], FOLD);
-                idx += 2;
-            }
-            if idx < n {
-                add_both(&mut left, &mut right, &channels[idx], FOLD);
-            }
-        }
-        _ => {}
-    }
-    vec![left, right]
 }
 
 /// Split interleaved samples into per-channel planes.

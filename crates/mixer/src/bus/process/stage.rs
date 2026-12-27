@@ -17,6 +17,7 @@ pub(super) fn process_bus_local<E: Execution>(
     sample_rate: f64,
     position: &ProcessPosition,
 ) -> Result<(), OxitoneError> {
+    bus.input.write(&mut bus.sum_l, &mut bus.sum_r, frames);
     insert::process::process::<E>(bus, frames, sample_rate, position)?;
 
     // Fader: smoothed level, smoothed unity-center stereo balance, click-free mute/solo gate.
@@ -86,47 +87,43 @@ pub(super) fn deliver_bus_outputs(
     buses: &mut [Bus],
     i: usize,
     frames: usize,
-    mut stem_tap: Option<&mut [Vec<f32>; 2]>,
+    stem_tap: Option<&mut [Vec<f32>; 2]>,
 ) {
     // Pre-fader send taps (post-insert signal in `sum_l`/`sum_r`).
     deliver_sends(buses, i, frames, true);
     // Post-fader sends and the masterSendRatio route to Master.
     deliver_sends(buses, i, frames, false);
-    if let Some(tap) = stem_tap.as_deref_mut() {
-        tap[0][..frames].fill(0.);
-        tap[1][..frames].fill(0.);
+    // The bus input has already been consumed. Reuse its preallocated
+    // storage for this bus's contribution to master, including auxiliary
+    // outputs. Tapping a stem never changes the master summation path.
+    if buses[i].is_master {
+        return;
     }
-    route::process::deliver(buses, i, frames, stem_tap.as_deref_mut());
-    if !buses[i].is_master {
-        let master = buses.len() - 1;
-        let (head, tail) = buses.split_at_mut(master);
-        let bus = &mut head[i];
-        let ratio = bus.master_send_ratio;
-        match stem_tap {
-            Some(tap) => {
-                let [tap_l, tap_r] = tap;
-                bus.master_delay.process_add(
-                    &bus.out_l[..frames],
-                    &bus.out_r[..frames],
-                    ratio,
-                    &mut tap_l[..frames],
-                    &mut tap_r[..frames],
-                );
-                for n in 0..frames {
-                    tail[0].sum_l[n] += tap_l[n];
-                    tail[0].sum_r[n] += tap_r[n];
-                }
-            }
-            None => {
-                bus.master_delay.process_add(
-                    &bus.out_l[..frames],
-                    &bus.out_r[..frames],
-                    ratio,
-                    &mut tail[0].sum_l[..frames],
-                    &mut tail[0].sum_r[..frames],
-                );
-            }
-        }
+    buses[i].input.clear();
+    route::process::deliver(buses, i, frames);
+    let master = buses.len() - 1;
+    let (head, tail) = buses.split_at_mut(master);
+    let bus = &mut head[i];
+    // A single route has no intermediate sum to preserve. Deliver it
+    // straight to master unless the caller requested a copy for a stem.
+    let direct = bus.input.is_empty() && stem_tap.is_none();
+    let dest = if direct {
+        &mut tail[0].input
+    } else {
+        &mut bus.input
+    };
+    dest.add_delayed(
+        &mut bus.master_delay,
+        &bus.out_l,
+        &bus.out_r,
+        bus.master_send_ratio,
+        frames,
+    );
+    if !direct {
+        tail[0].input.add_sum(&bus.input, frames);
+    }
+    if let Some([l, r]) = stem_tap {
+        bus.input.write(l, r, frames);
     }
 }
 
@@ -156,17 +153,11 @@ fn deliver_sends(buses: &mut [Bus], i: usize, frames: usize, pre_fader: bool) {
         } else {
             (&bus.out_l, &bus.out_r)
         };
-        let (out_l, out_r) = if slot.sidechain {
-            (&mut tail[0].sc_l, &mut tail[0].sc_r)
+        let dest = if slot.sidechain {
+            &mut tail[0].detector
         } else {
-            (&mut tail[0].sum_l, &mut tail[0].sum_r)
+            &mut tail[0].input
         };
-        slot.delay.process_add(
-            &tap_l[..frames],
-            &tap_r[..frames],
-            slot.ratio,
-            &mut out_l[..frames],
-            &mut out_r[..frames],
-        );
+        dest.add_delayed(&mut slot.delay, tap_l, tap_r, slot.ratio, frames);
     }
 }

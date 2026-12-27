@@ -2,8 +2,6 @@
 
 use oxitone_core::wire::ResampleQuality;
 
-use crate::gain_pan::OnePoleSmoother;
-
 use super::sinc::{Processed, SincResampler};
 
 /// Varispeed playback path for `rate`/`repitch`: identical kernel to
@@ -13,7 +11,9 @@ use super::sinc::{Processed, SincResampler};
 /// player). RT-safe after `new`.
 pub struct VarispeedReader {
     core: SincResampler,
-    rate: OnePoleSmoother,
+    rate: f64,
+    target_rate: f64,
+    coefficient: f64,
     max_rate: f64,
 }
 
@@ -21,7 +21,7 @@ impl VarispeedReader {
     /// `max_rate` bounds the rate parameter (spec range 0.25..4).
     pub fn new(max_rate: f64, max_input_block: usize, sample_rate: f64, smoothing_ms: f64) -> Self {
         Self::with_quality(
-            ResampleQuality::Sinc64,
+            ResampleQuality::default(),
             max_rate,
             max_input_block,
             sample_rate,
@@ -36,11 +36,12 @@ impl VarispeedReader {
         sample_rate: f64,
         smoothing_ms: f64,
     ) -> Self {
-        let mut rate = OnePoleSmoother::new(sample_rate, smoothing_ms);
-        rate.snap(1.0);
+        let time_constant = smoothing_ms.max(0.01) / 1000.;
         Self {
             core: SincResampler::with_quality(quality, max_rate.max(1.0), max_input_block),
-            rate,
+            rate: 1.,
+            target_rate: 1.,
+            coefficient: -(-1. / (time_constant * sample_rate)).exp_m1(),
             max_rate: max_rate.max(1.0),
         }
     }
@@ -52,18 +53,19 @@ impl VarispeedReader {
 
     /// Block-boundary (control-rate) rate update.
     pub fn set_rate(&mut self, rate: f64) {
-        self.rate.set_target(rate.clamp(1e-3, self.max_rate) as f32);
+        self.target_rate = rate.clamp(1e-3, self.max_rate);
     }
 
     /// Initialize a pre-rolled stream at its known starting rate without a ramp.
     /// Caller must provide enough history for the target kernel before producing.
     pub fn snap_rate(&mut self, rate: f64) {
-        self.rate.snap(rate.clamp(1e-3, self.max_rate) as f32);
+        self.set_rate(rate);
+        self.rate = self.target_rate;
     }
 
     pub fn reset(&mut self) {
         self.core.reset();
-        self.rate.snap(1.0);
+        self.snap_rate(1.0);
     }
 
     /// Prime with `preroll` leading zeros and snap directly to `initial_rate`
@@ -85,12 +87,17 @@ impl VarispeedReader {
         let mut produced = 0;
         loop {
             while produced < output.len() {
-                let step = self.rate.value() as f64;
+                let step = self.rate;
                 if !self.core.can_produce(step) {
                     break;
                 }
                 output[produced] = self.core.produce(step);
-                self.rate.next_sample();
+                let delta = self.target_rate - step;
+                self.rate = if delta.abs() < 1e-10 {
+                    self.target_rate
+                } else {
+                    step + delta * self.coefficient
+                };
                 produced += 1;
             }
             if produced == output.len() || consumed == input.len() {

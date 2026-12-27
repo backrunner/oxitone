@@ -1,5 +1,5 @@
-//! Prepared-sample cache keyed by (content hash, edit spec hash, target
-//! rate). Control thread only: a plain `Mutex<HashMap>` behind `Arc`, never
+//! Prepared-sample cache keyed by source, edits, musical length and SRC settings.
+//! Control thread only: a plain `Mutex<HashMap>` behind `Arc`, never
 //! touched from the audio callback.
 
 use std::collections::HashMap;
@@ -9,8 +9,8 @@ use std::time::SystemTime;
 
 use oxitone_core::canonical::to_canonical_json;
 use oxitone_core::error::codes;
-use oxitone_core::wire::{ResampleQuality, SampleRef};
-use oxitone_core::OxitoneError;
+use oxitone_core::wire::{ResampleQuality, SampleFormat, SampleRef};
+use oxitone_core::{Beat, OxitoneError};
 
 use crate::edit::prepare_with_quality;
 use crate::types::{DecodedSample, PreparedSample};
@@ -21,6 +21,12 @@ use crate::types::{DecodedSample, PreparedSample};
 pub struct CacheKey {
     /// Lowercase hex SHA-256 of the original asset bytes.
     pub content_sha256: String,
+    // A hit skips decoding. A different declaration must still pass source validation.
+    pub source_format: SampleFormat,
+    pub source_sample_rate: u32,
+    pub source_channels: u8,
+    pub source_frames: u64,
+    pub musical_length_beats: Option<Beat>,
     /// Lowercase hex SHA-256 of the canonical JSON of the edit spec.
     pub edit_sha256: String,
     pub target_sample_rate: u32,
@@ -39,6 +45,11 @@ impl CacheKey {
     ) -> Result<Self, OxitoneError> {
         Ok(Self {
             content_sha256: sample_ref.sha256.to_ascii_lowercase(),
+            source_format: sample_ref.format,
+            source_sample_rate: sample_ref.sample_rate,
+            source_channels: sample_ref.channels,
+            source_frames: sample_ref.frames,
+            musical_length_beats: sample_ref.musical_length_beats,
             edit_sha256: edit_spec_hash(sample_ref)?,
             target_sample_rate,
             resample_quality,
@@ -155,7 +166,7 @@ impl SampleCache {
 }
 
 /// Cache-aware [`prepare`]: returns the shared prepared segment when the
-/// (content, edits, rate) triple was prepared before.
+/// source, musical length, edits and target format were prepared before.
 pub fn prepare_cached(
     cache: &SampleCache,
     sample_ref: &SampleRef,

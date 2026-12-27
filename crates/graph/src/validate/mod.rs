@@ -17,6 +17,7 @@ use oxitone_core::wire::ProjectSnapshot;
 
 use crate::registry::PluginRegistry;
 use crate::topology::build_mixer_routing;
+pub(crate) use numeric::audio_clock;
 
 /// Validate a decoded snapshot against the domain rules and the plugin
 /// registry. Checks run in a fixed order (ID structure → numeric domains →

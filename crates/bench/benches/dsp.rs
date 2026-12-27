@@ -7,6 +7,9 @@
 //! the warmup requirement. Throughput is samples/sec unless noted.
 
 mod common;
+#[path = "dsp/time_scaling.rs"]
+mod time_scaling;
+use time_scaling::{bench_resampler, bench_wsola};
 
 use criterion::{criterion_group, criterion_main, BatchSize, Criterion, Throughput};
 use std::hint::black_box;
@@ -16,8 +19,6 @@ use oxitone_dsp::envelope::Adsr;
 use oxitone_dsp::ftz;
 use oxitone_dsp::meter::{self, Meter};
 use oxitone_dsp::oscillator::{Oscillator, Waveform, Wavetable, WavetableReader};
-use oxitone_dsp::resample::SincResampler;
-use oxitone_dsp::wsola::Wsola;
 
 use common::{denormal_tail, noise_buffer, SAMPLE_RATE, SEED};
 
@@ -137,46 +138,6 @@ fn bench_biquad(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
-    group.finish();
-}
-
-fn bench_resampler(c: &mut Criterion) {
-    let mut group = c.benchmark_group("dsp/resampler");
-    let input = noise_buffer(SEED, FRAMES);
-    for step in [0.5f64, 1.0, 2.0] {
-        let out_len = (FRAMES as f64 * step) as usize + 128;
-        // Throughput in produced (output) samples per call.
-        group.throughput(Throughput::Elements((FRAMES as f64 * step) as u64));
-        group.bench_function(format!("sinc_step_{step}"), |b| {
-            let mut rs = SincResampler::new(2.0, FRAMES);
-            let mut out = vec![0.0f32; out_len];
-            b.iter(|| {
-                let done = rs.process(black_box(&input), black_box(&mut out), step);
-                black_box(done.produced)
-            });
-        });
-    }
-    group.finish();
-}
-
-fn bench_wsola(c: &mut Criterion) {
-    let mut group = c.benchmark_group("dsp/wsola");
-    // Burst-train content keeps the correlation search representative.
-    let input = noise_buffer(SEED ^ 0xA5, 1024);
-    for ratio in [0.75f64, 1.5] {
-        let out_len = (1024.0 * ratio) as usize + 2 * oxitone_dsp::wsola::DEFAULT_WINDOW;
-        group.throughput(Throughput::Elements(1024));
-        group.bench_function(format!("ratio_{ratio}"), |b| {
-            let mut wsola = Wsola::new(oxitone_dsp::wsola::DEFAULT_WINDOW, 1024);
-            let mut out = vec![0.0f32; out_len];
-            b.iter(|| {
-                let done = wsola
-                    .process(black_box(&input), black_box(&mut out), ratio)
-                    .unwrap();
-                black_box(done.produced)
-            });
-        });
-    }
     group.finish();
 }
 

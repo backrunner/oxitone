@@ -27,7 +27,8 @@ pub(crate) fn validate_path(value: &str, field: &str) -> Result<(), OxitoneError
     Ok(())
 }
 
-pub(crate) fn read_sample(path: &Path) -> Result<DecodedSample, OxitoneError> {
+/// Decode a local asset using the same content sniffing as inspection and caching.
+pub fn read_sample(path: &Path) -> Result<DecodedSample, OxitoneError> {
     let bytes = std::fs::read(path).map_err(|error| {
         OxitoneError::with_path(
             codes::ASSET_UNAVAILABLE,

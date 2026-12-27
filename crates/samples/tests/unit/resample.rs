@@ -15,37 +15,60 @@ fn output_length_matches_rounded_ratio() {
 }
 
 #[test]
-fn upsample_snr_is_high() {
-    let frames = 48000;
-    let input = sine(frames, 48000, 997.0);
-    let out = resample_channel(&input, 48000, 44100);
-    let skip = 200;
-    let mut signal = 0.0f64;
-    let mut error = 0.0f64;
+fn short_nonempty_inputs_survive_downsampling() {
+    assert_eq!(resample_channel(&[1.0], 192_000, 44_100).len(), 1);
+    assert!(resample_channel(&[], 192_000, 44_100).is_empty());
+    assert!(resample_channel(&[1.0], 0, 48_000).is_empty());
+}
+
+fn conversion_error_db(
+    from: u32,
+    to: u32,
+    frequency: f64,
+    quality: ResampleQuality,
+    stop_band: bool,
+) -> f64 {
+    let input = sine(from as usize / 4, from, frequency);
+    let out = resample_channel_with_quality(&input, from, to, quality);
+    assert_eq!(out.len(), to as usize / 4);
+    // Leave a complete stretched filter on either side of the tone.
+    let skip = 320 * to.div_ceil(from) as usize;
+    let mut signal = 0.0;
+    let mut error = 0.0;
     for (k, &y) in out.iter().enumerate().skip(skip).take(out.len() - 2 * skip) {
-        let ideal = (2.0 * std::f64::consts::PI * 997.0 * k as f64 / 44100.0).sin();
-        signal += ideal * ideal;
-        let d = y as f64 - ideal;
+        let ideal = (std::f64::consts::TAU * frequency * k as f64 / to as f64).sin();
+        signal += if stop_band { 0.5 } else { ideal * ideal };
+        let d = f64::from(y) - if stop_band { 0.0 } else { ideal };
         error += d * d;
     }
-    let snr_db = 10.0 * (signal / error).log10();
-    assert!(snr_db > 60.0, "SNR {snr_db:.1} dB below 60 dB floor");
+    10.0 * (signal / error).log10()
 }
 
 #[test]
-fn downsample_snr_is_high() {
-    let frames = 48000;
-    let input = sine(frames, 48000, 2000.0);
-    let out = resample_channel(&input, 48000, 24000);
-    let skip = 500;
-    let mut signal = 0.0f64;
-    let mut error = 0.0f64;
-    for (k, &y) in out.iter().enumerate().skip(skip).take(out.len() - 2 * skip) {
-        let ideal = (2.0 * std::f64::consts::PI * 2000.0 * k as f64 / 24000.0).sin();
-        signal += ideal * ideal;
-        let d = y as f64 - ideal;
-        error += d * d;
+fn passband_snr_and_alias_rejection_at_audio_rates() {
+    for quality in [ResampleQuality::Sinc256, ResampleQuality::Sinc512] {
+        for (from, to, hz, stop) in [
+            (44_100, 48_000, 997., false),
+            (44_100, 48_000, 20_000., false),
+            (48_000, 44_100, 997., false),
+            (48_000, 44_100, 20_000., false),
+            (48_000, 96_000, 15_000., false),
+            (96_000, 48_000, 20_000., false),
+            (192_000, 48_000, 997., false),
+            (192_000, 44_100, 20_000., false),
+            (48_000, 8_000, 3_500., false),
+            (8_000, 48_000, 3_500., false),
+            (48_000, 44_100, 23_000., true),
+            (96_000, 48_000, 25_500., true),
+            (192_000, 44_100, 30_000., true),
+            (48_000, 8_000, 5_000., true),
+        ] {
+            let db = conversion_error_db(from, to, hz, quality, stop);
+            eprintln!("{quality:?} {from} -> {to}, {hz} Hz, stop={stop}: {db:.2} dB");
+            assert!(
+                db >= 100.,
+                "{quality:?} {from} -> {to} at {hz} Hz: {db:.2} dB"
+            );
+        }
     }
-    let snr_db = 10.0 * (signal / error).log10();
-    assert!(snr_db > 60.0, "SNR {snr_db:.1} dB below 60 dB floor");
 }

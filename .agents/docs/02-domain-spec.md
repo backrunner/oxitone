@@ -202,7 +202,13 @@ clip.fitToContent(); // 反向：按内容原始长度折算 beat 长度
 - fit 只设置 beat 域长度；音频行为由 `tempoSync` 决定：`stretch`/`repitch` 时内容缩放到该长度，`off` 时截断或 loop。
 - helper 在 TS 端计算并写入快照，Rust 侧只看到最终的 `durationBeats` 与 `tempoSync`，不重复实现换算逻辑。
 
-WAV/AIFF 可以直接解码（含 8/12/16/20/24-bit int 与 IEEE float32/float64 提升至内部 `f32` 并拒绝非有限值）。FLAC/MP3/MP4/M4A/OGG/AAC 在导入/prepare 阶段解码并使用可选 `64-sinc`/`256-sinc`/`512-sinc` 重采样至目标采样率，记录原始 hash 与 decoder 版本；实时 callback 不读压缩数据。
+WAV/AIFF（含 AIFC）可以直接解码 8/12/16/20/24/32-bit 整数与 IEEE float32/float64。
+内部 PCM 为有限 `f32`，保留可表示的超满幅信号。32-bit 整数和 float64 输入会舍入到
+单精度，源位深描述文件的有效位数。解码格式、采样率、下混后的声道数和帧数必须与声明
+一致。准备缓存按源 hash、这四项声明、音乐长度、编辑、目标采样率及重采样质量区分。
+同一个 Sample ID 在新版本上重新解析，注入的 prepared PCM 也必须匹配目标时钟。
+
+FLAC/MP3/MP4/M4A/OGG/AAC 在导入/prepare 阶段解码并使用可选 `64-sinc`/`256-sinc`/`512-sinc` 重采样至目标采样率，记录原始 hash 与 decoder 版本；实时 callback 不读压缩数据。
 
 TS authoring 提供 `project.addSample(options)` 和 `track.sample(sample).at(position, options)`。
 Sample 只保存资源 URI/hash/格式/帧数/编辑描述；SampleClip 保存 beat 位置、gain/pan/rate、

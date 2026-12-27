@@ -1,8 +1,11 @@
 //! Streaming windowed-sinc resampler over a mono `f32` stream.
 
+mod fixed;
+pub use fixed::{FixedRatePlan, FixedRateResampler};
+
 use oxitone_core::wire::ResampleQuality;
 
-use super::kernel::{dot_dual_f32, kernel_spec, KernelSpec, SINC_PHASES};
+use super::kernel::{dot_dual, kernel_spec, KernelSpec, SINC_PHASES};
 
 /// Frames consumed/produced by a streaming call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,15 +29,16 @@ pub struct SincResampler {
     mask: u64,
     written: u64,
     read_pos: f64,
+    phase_error: f64,
     max_taps: usize,
     started: bool,
 }
 
 impl SincResampler {
-    /// Allocate ring/scratch buffers for the default 64-tap kernel,
+    /// Allocate ring/scratch buffers for the default 256-tap kernel,
     /// `step <= max_step`, and pushes of at most `max_input_block` frames.
     pub fn new(max_step: f64, max_input_block: usize) -> Self {
-        Self::with_quality(ResampleQuality::Sinc64, max_step, max_input_block)
+        Self::with_quality(ResampleQuality::default(), max_step, max_input_block)
     }
 
     /// Allocate ring/scratch buffers for the selected quality tier. Control thread only.
@@ -49,6 +53,7 @@ impl SincResampler {
             mask: capacity as u64 - 1,
             written: 0,
             read_pos: 0.0,
+            phase_error: 0.0,
             max_taps,
             started: false,
         }
@@ -64,6 +69,7 @@ impl SincResampler {
         self.ring.fill(0.0);
         self.written = 0;
         self.read_pos = 0.0;
+        self.phase_error = 0.0;
         self.started = false;
     }
 
@@ -76,6 +82,7 @@ impl SincResampler {
         self.ring[self.capacity..self.capacity + n].fill(0.0);
         self.written = n as u64;
         self.read_pos = n as f64;
+        self.phase_error = 0.0;
         self.started = true;
     }
 
@@ -129,7 +136,12 @@ impl SincResampler {
         }
         let m = self.read_pos.floor() as u64;
         let frac = self.read_pos - m as f64;
-        self.read_pos += step;
+        // Carry the rounding residual into the next step. At non-integer
+        // ratios plain addition otherwise drifts as a long song progresses.
+        let advance = step - self.phase_error;
+        let next = self.read_pos + advance;
+        self.phase_error = (next - self.read_pos) - advance;
+        self.read_pos = next;
 
         if step == 1.0 && frac == 0.0 {
             return self.ring[(m & self.mask) as usize];
@@ -147,14 +159,14 @@ impl SincResampler {
                 let window = &self.ring[start..start + taps];
                 let row_a = &self.spec.phase_taps[p * taps..(p + 1) * taps];
                 let row_b = &self.spec.phase_taps[(p + 1) * taps..(p + 2) * taps];
-                dot_dual_f32(window, row_a, row_b)
+                dot_dual(window, row_a, row_b)
             } else {
                 let missing = (half - (m + 1)) as usize;
                 let avail = taps - missing;
                 let window = &self.ring[..avail];
                 let row_a = &self.spec.phase_taps[p * taps + missing..(p + 1) * taps];
                 let row_b = &self.spec.phase_taps[(p + 1) * taps + missing..(p + 2) * taps];
-                dot_dual_f32(window, row_a, row_b)
+                dot_dual(window, row_a, row_b)
             };
             let acc = dot_a + (dot_b - dot_a) * alpha;
             let sum_a = self.spec.phase_sums[p];

@@ -54,20 +54,8 @@ pub trait PlanSampleProvider {
     fn prepared_sample(&self, sample: &SampleRef) -> Result<Arc<PreparedSample>, OxitoneError>;
 }
 
-/// Compile-time overrides; unset fields fall back to the snapshot values.
-#[derive(Debug, Clone, Default)]
-pub struct CompileOptions {
-    pub sample_rate: Option<u32>,
-    pub block_size: Option<u32>,
-    pub seed: Option<u64>,
-    /// Extra seconds the tempo-lane bake covers past the project timeline
-    /// (03-audio-runtime-spec.md §Tempo automation 烘焙). Default 0.
-    pub tail_seconds: Option<f64>,
-    /// Honor Track solo during playback; exports default to all unmuted Tracks.
-    pub respect_solo: bool,
-    /// Optional resampling quality tier for sample preparation.
-    pub resample_quality: Option<oxitone_core::wire::ResampleQuality>,
-}
+mod options;
+pub use options::CompileOptions;
 
 /// Immutable output of [`compile_plan`]: every compiled structure the
 /// runtime needs, in deterministic order.
@@ -104,15 +92,8 @@ pub fn compile_plan(
     options: &CompileOptions,
 ) -> Result<RenderPlan, OxitoneError> {
     validate(snapshot, registry)?;
-    let sample_rate = options.sample_rate.unwrap_or(snapshot.sample_rate);
-    let block_size = options.block_size.unwrap_or(snapshot.block_size);
+    let (sample_rate, block_size) = options.audio_config(snapshot)?;
     let seed = options.seed.unwrap_or(snapshot.seed);
-    if sample_rate == 0 || block_size == 0 {
-        return Err(OxitoneError::new(
-            codes::INVALID_PROJECT,
-            "sampleRate and blockSize must be > 0",
-        ));
-    }
     let tail_seconds = options.tail_seconds.unwrap_or(0.0);
 
     let mut channel_specs: Vec<&_> = snapshot.channels.iter().collect();

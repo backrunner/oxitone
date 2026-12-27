@@ -16,7 +16,9 @@ mod insert;
 mod parameters;
 mod process;
 mod route;
+mod sum;
 mod taps;
+use sum::{StereoSum, SumDelay};
 
 pub use taps::BusInsertTap;
 
@@ -92,12 +94,12 @@ pub(self) struct Bus {
     pub(self) master_send_ratio: f32,
     pub(self) sends: Vec<SendSlot>,
     pub(self) input_sends: Vec<route::InputSend>,
-    pub(self) input_delay: DelayLine,
+    pub(self) input_delay: SumDelay,
+    pub(self) input: StereoSum,
+    pub(self) detector: StereoSum,
     pub(self) master_delay: DelayLine,
     pub(self) sum_l: Vec<f32>,
     pub(self) sum_r: Vec<f32>,
-    pub(self) sc_l: Vec<f32>,
-    pub(self) sc_r: Vec<f32>,
     pub(self) work_l: Vec<f32>,
     pub(self) work_r: Vec<f32>,
     pub(self) out_l: Vec<f32>,

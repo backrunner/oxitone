@@ -8,8 +8,8 @@ use std::io::Cursor;
 use oxitone_core::error::codes;
 use oxitone_core::wire::SampleFormat;
 use oxitone_core::OxitoneError;
+use symphonia::core::audio::Channels;
 use symphonia::core::codecs::audio::AudioDecoderOptions;
-use symphonia::core::errors::Error as SymphoniaError;
 use symphonia::core::formats::probe::Hint;
 use symphonia::core::formats::{FormatOptions, TrackType};
 use symphonia::core::io::MediaSourceStream;
@@ -32,7 +32,7 @@ fn corrupt(message: impl Into<String>) -> OxitoneError {
 pub(crate) fn decode_compressed(
     bytes: &[u8],
     format_kind: SampleFormat,
-) -> Result<DecodedSample, OxitoneError> {
+) -> Result<(DecodedSample, u64), OxitoneError> {
     let mut hint = Hint::new();
     match format_kind {
         SampleFormat::Flac => {
@@ -89,6 +89,7 @@ pub(crate) fn decode_compressed(
     let mut interleaved: Vec<f32> = Vec::new();
     let mut channels = 0usize;
     let mut sample_rate = 0u32;
+    let mut layout = Channels::None;
     while let Some(packet) = format
         .next_packet()
         .map_err(|e| corrupt(format!("container demux failed: {e}")))?
@@ -98,16 +99,19 @@ pub(crate) fn decode_compressed(
         }
         let audio = match decoder.decode(&packet) {
             Ok(audio) => audio,
-            Err(SymphoniaError::DecodeError(_)) => continue,
             Err(e) => return Err(corrupt(format!("codec decode failed: {e}"))),
         };
         let spec = audio.spec();
         if channels == 0 {
-            channels = spec.channels().count();
+            layout = spec.channels().clone();
+            channels = layout.count();
+            if !(1..=u8::MAX as usize).contains(&channels) {
+                return Err(unsupported("invalid compressed channel count"));
+            }
             sample_rate = spec.rate();
-        } else if spec.channels().count() != channels || spec.rate() != sample_rate {
+        } else if spec.channels() != &layout || spec.rate() != sample_rate {
             return Err(corrupt(
-                "stream changes channel count or sample rate mid-file",
+                "stream changes channel layout or sample rate mid-file",
             ));
         }
         let start = interleaved.len();
@@ -159,20 +163,28 @@ pub(crate) fn decode_compressed(
             }
         }
     }
-    Ok(DecodedSample {
-        channels: deinterleave(&interleaved, channels),
-        sample_rate,
-        loop_points: None,
-        metadata: SampleMetadata {
-            sha256: String::new(),
-            format: format_kind,
-            source_sample_rate: sample_rate,
-            source_channels: channels as u8,
-            source_bit_depth,
-            channel_layout_action: ChannelLayoutAction::Kept,
-            decoder: Some(format!("symphonia {SYMPHONIA_VERSION}/{decoder_name}")),
+    let mask = match layout {
+        Channels::Positioned(positions) => positions.bits(),
+        Channels::Discrete(_) => 0,
+        _ => return Err(unsupported("unsupported compressed channel layout")),
+    };
+    Ok((
+        DecodedSample {
+            channels: deinterleave(&interleaved, channels),
+            sample_rate,
+            loop_points: None,
+            metadata: SampleMetadata {
+                sha256: String::new(),
+                format: format_kind,
+                source_sample_rate: sample_rate,
+                source_channels: channels as u8,
+                source_bit_depth,
+                channel_layout_action: ChannelLayoutAction::Kept,
+                decoder: Some(format!("symphonia {SYMPHONIA_VERSION}/{decoder_name}")),
+            },
         },
-    })
+        mask,
+    ))
 }
 
 /// The absolute granule position of the last Ogg page (`OggS`, version 0),

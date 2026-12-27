@@ -26,22 +26,21 @@ struct Rig {
 
 impl Rig {
     fn run(&mut self, out_l: &mut [f32], out_r: &mut [f32]) {
-        let inputs: Vec<ChannelInput> = self
-            .inputs
+        // Keep per-block host allocations out of the measurement.
+        let inputs = black_box(&self.inputs)
             .iter()
             .map(|(bus, l, r)| ChannelInput {
                 bus_id: bus,
                 left: l,
                 right: r,
-            })
-            .collect();
+            });
         self.engine
-            .process_block(black_box(&inputs), black_box(out_l), black_box(out_r));
+            .process_block_with(inputs, black_box(out_l), black_box(out_r));
     }
 }
 
 /// `buses` content buses + one FX bus; each content bus gets `inserts`
-/// EQs, `sends` sends to the FX bus (half sidechain when `sidechain`),
+/// EQs, `sends` sends to the FX bus (detector only when `sidechain`),
 /// and a noise input.
 fn rig(buses: usize, inserts: usize, sends_per_bus: usize, sidechain: bool, seed: u64) -> Rig {
     let registry = oxitone_render::builtin_registry().unwrap();
