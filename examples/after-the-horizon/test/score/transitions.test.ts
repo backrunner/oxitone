@@ -4,11 +4,12 @@ import { dropPhrases, dropStarts, form, seams } from "../../src/score/form.js";
 import { createDubstepSong } from "../../src/song.js";
 import { events, lane, laneCurves, score } from "../helpers/score.js";
 
+const s = createDubstepSong().snapshot();
+
 /** Every 20 Hz…20 kHz cutoff is automated on a logarithmic 0…1 scale. */
 const hertz = (normalized: number) => 20 * 1000 ** normalized;
 
 it("opens the low-pass of the kit as it enters and keeps it open until a drop has landed", () => {
-  const s = createDubstepSong().snapshot();
   const bus = (name: string) => s.mixerChannels.find((m) => m.name === name)!;
   const shells = ["Kick · detector", "Snare · backbeat", "Fills · toms and ghost snares", "Percussion · rim click"];
   for (const name of shells) {
@@ -69,7 +70,6 @@ it("opens the low-pass of the kit as it enters and keeps it open until a drop ha
 });
 
 it("lands the drop on the downbeat of the break and brings the pulse back on the bar lines", () => {
-  const s = createDubstepSong().snapshot();
   const inBreak = (name: string) => score(s, name).filter((c) => c.bar >= form.breakdown && c.bar < form.buildII);
   const bridge = [0, 1, 2, 3].map((i) => form.buildII - 4 + i);
 
@@ -129,7 +129,6 @@ it("lands the drop on the downbeat of the break and brings the pulse back on the
 });
 
 it("peels the landing chord away in stages under the piano's F#–E–D", () => {
-  const s = createDubstepSong().snapshot();
   const start = form.breakdown * 4;
   const landing = (name: string) => events(s, name).filter((n) => n.t >= start && n.t < start + 4);
   const melody = landing("Grand Piano · breakdown").filter((n) => n.pitch >= 74);
@@ -165,7 +164,6 @@ it("peels the landing chord away in stages under the piano's F#–E–D", () => 
 });
 
 it("holds A and E under the first piano phrase and releases the pad into the cello", () => {
-  const s = createDubstepSong().snapshot();
   const pads = score(s, "Mist · break pad");
   expect(pads).toHaveLength(1);
   expect(pads[0]!.bar).toBe(form.breakdown);
@@ -189,7 +187,6 @@ it("holds A and E under the first piano phrase and releases the pad into the cel
 });
 
 it("holds the pedal through each harmony of the break and plays the melody legato in the loud dynamics", () => {
-  const s = createDubstepSong().snapshot();
   const clips = score(s, "Grand Piano · breakdown").filter((c) => c.bar >= form.breakdown && c.bar < form.buildII);
   expect(clips).toHaveLength(8);
   for (const clip of clips) {
@@ -213,7 +210,6 @@ it("holds the pedal through each harmony of the break and plays the melody legat
 });
 
 it("throws the last chord of a drop into the long hall and clears both returns before each drop", () => {
-  const s = createDubstepSong().snapshot();
   const bus = (name: string) => s.mixerChannels.find((m) => m.name === name)!;
   const space = bus("Space · long hall");
   for (const name of ["Chords · rhythmic duck", "Hook · center"]) {
@@ -244,7 +240,6 @@ it("throws the last chord of a drop into the long hall and clears both returns b
 });
 
 it("lands both drops on kick, crash, sub, bass and impact out of a cleared beat", () => {
-  const s = createDubstepSong().snapshot();
   for (const start of dropStarts) {
     const beat = start * 4;
     const starts = (name: string) => events(s, name).filter((n) => n.t >= beat && n.t < beat + 0.1);

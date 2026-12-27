@@ -2,8 +2,9 @@ import { expect, it } from "vitest";
 import { beatFromWire, drumkitStateSchema, multisamplerStateSchema } from "@oxitone/protocol";
 import { createDubstepSong } from "../../src/song.js";
 
+const s = createDubstepSong().snapshot();
+
 it("puts the layered kick on the downbeat and the layered snare on its backbeat in both drops", () => {
-  const s = createDubstepSong().snapshot();
   const clips = (name: string, layers: readonly string[]) => {
     const track = s.tracks.find((t) => t.name === name)!;
     expect(track.channelIds.map((id) => s.channels.find((c) => c.id === id)!.name)).toEqual(layers);
@@ -36,7 +37,6 @@ it("puts the layered kick on the downbeat and the layered snare on its backbeat 
 });
 
 it("maps every played acoustic key and sampled drum hit to one real key/velocity region", () => {
-  const s = createDubstepSong().snapshot();
   const expectedRoles = new Map([
     [36, "kick"],
     [37, "snare"],

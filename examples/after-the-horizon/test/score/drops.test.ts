@@ -6,6 +6,8 @@ import { createDubstepSong } from "../../src/song.js";
 import { dropMelody, type MelodicKind } from "../../src/score/themes.js";
 import { at, events, lane, laneCurves, score } from "../helpers/score.js";
 
+const s = createDubstepSong().snapshot();
+
 const melodic = dropPhrases.filter(({ kind }) => kind !== "cutup");
 const rack = [
   "Maw · talking growl",
@@ -16,7 +18,6 @@ const rack = [
 ];
 
 it("states the hook in Drop I and the final chorus, answers it higher and saves the top note for the climax", () => {
-  const s = createDubstepSong().snapshot();
   const lead = score(s, "Lead · horizon theme");
   for (const { start, kind } of melodic)
     expect(lead.find((c) => c.bar === start)!.notes).toEqual(dropMelody(kind as MelodicKind));
@@ -31,7 +32,6 @@ it("states the hook in Drop I and the final chorus, answers it higher and saves 
 });
 
 it("plays one mono sine with a quiet octave under both drops and ducks it at every kick and backbeat", () => {
-  const s = createDubstepSong().snapshot();
   const curves = laneCurves(s, "Sub · short kick duck", "level");
   const gain = (beat: number) => curves.reduce((value, c) => value * at(c.points, beat), 1);
   const sub = s.channels.find((c) => c.name === "Foundation · pure mono sub")!;
@@ -40,12 +40,17 @@ it("plays one mono sine with a quiet octave under both drops and ducks it at eve
   expect(sub.mixerChannelId).toBe(s.mixerChannels.find((b) => b.name === "Sub · short kick duck")!.id);
   const drops = (name: string) =>
     events(s, name).filter((n) => dropPhrases.some(({ start }) => n.t >= start * 4 && n.t < (start + 8) * 4));
-  for (const n of drops("Kick")) expect(gain(n.t), `kick at ${n.t}`).toBeLessThan(0.2);
-  for (const n of drops("Half-time snare")) expect(gain(n.t), `snare at ${n.t}`).toBeLessThan(0.5);
+  for (const [name, limit] of [
+    ["Kick", 0.2],
+    ["Half-time snare", 0.5],
+  ] as const) {
+    const hits = drops(name);
+    expect(hits.length, name).toBeGreaterThan(0);
+    for (const { t } of hits) expect(gain(t), `${name} at ${t}`).toBeLessThan(limit);
+  }
 });
 
 it("keeps both saw stacks at written pitch and expands the octave layer in the final chorus", () => {
-  const s = createDubstepSong().snapshot();
   const sky = s.channels.find((c) => c.name === "Sky · wide supersaw")!.instrument.parameters;
   expect(sky["oscA.octave"] ?? 0).toBe(0);
   expect(sky["oscB.octave"] ?? 0).toBe(0);
@@ -58,7 +63,6 @@ it("keeps both saw stacks at written pitch and expands the octave layer in the f
 });
 
 it("lets the rack reply only where the bassline rests in the melodic phrases", () => {
-  const s = createDubstepSong().snapshot();
   const bassline = events(s, "Bassline · harmonic weight");
   const chords = events(s, "Supersaw chords");
   const replies = rack
@@ -80,7 +84,6 @@ it("lets the rack reply only where the bassline rests in the melodic phrases", (
 });
 
 it("opens the last chorus with the arpeggio and adds the octave lead on D", () => {
-  const s = createDubstepSong().snapshot();
   const bars = (name: string) => [...new Set(score(s, name).map((c) => c.bar))];
   expect(bars("Lead · octave layer")).toEqual([form.dropI + 8, form.finale, form.finale + 8]);
   expect(bars("Orbit · final arpeggio")).toEqual(Array.from({ length: 8 }, (_, i) => form.finale + i * 2));
@@ -93,7 +96,6 @@ it("opens the last chorus with the arpeggio and adds the octave lead on D", () =
 });
 
 it("groups the kit, keys the growls from the kick and ends the master on clipper, maximizer and limiter", () => {
-  const s = createDubstepSong().snapshot();
   const bus = (name: string) => s.mixerChannels.find((m) => m.name === name)!;
   const group = bus("Drums · glue");
   for (const name of [
@@ -132,7 +134,6 @@ it("groups the kit, keys the growls from the kick and ends the master on clipper
 });
 
 it("keeps the saw stack open through both answers and hands the turns to the bass", () => {
-  const s = createDubstepSong().snapshot();
   const tone = lane(s, "Sky · wide supersaw", "filter.cutoff");
   const chords = events(s, "Supersaw chords");
   for (const { start, kind } of dropPhrases) {
@@ -147,7 +148,6 @@ it("keeps the saw stack open through both answers and hands the turns to the bas
 });
 
 it("gives the arpeggio of the last chorus rests for the snare and the high lead", () => {
-  const s = createDubstepSong().snapshot();
   const arp = events(s, "Orbit · final arpeggio");
   expect(new Set(arp.map((n) => n.velocity)).size).toBeGreaterThan(3);
   for (const n of arp) {
@@ -160,7 +160,6 @@ it("gives the arpeggio of the last chorus rests for the snare and the high lead"
 });
 
 it("resolves the final build suspension to G sharp in the pluck, voice and exposed upbeat", () => {
-  const s = createDubstepSong().snapshot();
   for (const end of [form.dropI, form.dropII]) {
     for (const track of ["Orbit · signature pulse", "Voice · build calls", "Lead · horizon theme"]) {
       const pitches = events(s, track)
@@ -173,7 +172,6 @@ it("resolves the final build suspension to G sharp in the pluck, voice and expos
 });
 
 it("clears the returning lead's G#5 in the upper saws and arpeggio", () => {
-  const s = createDubstepSong().snapshot();
   const start = form.finale * 4;
   const lead = events(s, "Lead · horizon theme");
   const turns = lead.filter((n) => n.pitch === 80 && n.t >= start && n.t < start + 24);

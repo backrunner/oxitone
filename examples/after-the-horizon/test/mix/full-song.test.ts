@@ -5,8 +5,9 @@ import { createDubstepSong, dubstep } from "../../src/song.js";
 import { midiSnapshot } from "../../src/export/midi-export.js";
 import { events as trackEvents, score } from "../helpers/score.js";
 
+const s = createDubstepSong().snapshot();
+
 it("builds a deterministic full song with a role for every channel and every section", () => {
-  const s = createDubstepSong().snapshot();
   expect(s).toEqual(createDubstepSong().snapshot());
   expect(new Set(s.channels.map((c) => c.instrument.pluginId))).toEqual(
     new Set([
@@ -45,7 +46,6 @@ it("builds a deterministic full song with a role for every channel and every sec
 });
 
 it("hands the melody to piano and sustains inner voices across the break, its build and the reprise", () => {
-  const s = createDubstepSong().snapshot();
   const events = (name: string) => trackEvents(s, name);
   const crossing = (name: string, at: number) => events(name).filter((n) => n.t < at * 4 && n.t + n.duration > at * 4);
   for (const at of [form.breakdown, form.buildII, form.reprise])
@@ -90,7 +90,6 @@ it("hands the melody to piano and sustains inner voices across the break, its bu
 });
 
 it("keeps a single piano performance per bar and preserves the first hammer attack", () => {
-  const s = createDubstepSong().snapshot();
   const piano = s.channels.filter((c) => c.name?.startsWith("Soft Piano") || c.name?.startsWith("Grand Piano"));
   const pianoTracks = s.tracks.filter((t) => piano.some((c) => t.channelIds.includes(c.id)));
   const clips = s.patternClips.filter((c) => pianoTracks.some((t) => t.id === c.trackId));
@@ -135,7 +134,6 @@ it("keeps a single piano performance per bar and preserves the first hammer atta
 });
 
 it("establishes F# minor, hands the pulse to the piano and brings the half-time kit in one piece at a time", () => {
-  const s = createDubstepSong().snapshot();
   const pulse = score(s, "Orbit · signature pulse");
   expect(pulse[0]!.notes.map((n) => [n.start, n.pitch])).toEqual([
     [0, 61],
@@ -160,7 +158,6 @@ it("establishes F# minor, hands the pulse to the piano and brings the half-time 
 });
 
 it("resolves the E suspension in both builds, then clears the last beat before each drop", () => {
-  const s = createDubstepSong().snapshot();
   const saw = score(s, "Supersaw · build swell");
   for (const start of dropStarts) {
     const notes = saw.find((c) => c.bar === start - 2)!.notes;
@@ -182,10 +179,9 @@ it("resolves the E suspension in both builds, then clears the last beat before e
 });
 
 it("assigns GM percussion to channel 10 only in the MIDI export copy", () => {
-  const source = createDubstepSong().snapshot(),
-    original = structuredClone(source);
+  const source = structuredClone(s);
   const midi = midiSnapshot(source);
-  expect(source).toEqual(original);
+  expect(source).toEqual(s);
   expect(source.tracks.every((t) => t.midiChannel === undefined)).toBe(true);
   for (const t of midi.tracks) {
     const c = midi.channels.find((c) => t.channelIds.includes(c.id))!;

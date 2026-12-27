@@ -57,8 +57,17 @@ export function laneCurves(s: ProjectSnapshot, busName: string, parameterId: str
 
 /** Read a straight-line curve at any beat. */
 export function at(points: readonly Point[], beat: number): number {
-  const next = points.findIndex((p) => p.beat > beat);
-  if (next <= 0) return (next < 0 ? points.at(-1)! : points[0]!).value;
+  // Automation points are ordered. Seek to the first point strictly after
+  // the hit so an onset exactly on a breakpoint retains its written value.
+  let next = 0,
+    end = points.length;
+  while (next < end) {
+    const mid = Math.floor((next + end) / 2);
+    if (points[mid]!.beat <= beat) next = mid + 1;
+    else end = mid;
+  }
+  if (next === 0) return points[0]!.value;
+  if (next === points.length) return points.at(-1)!.value;
   const a = points[next - 1]!,
     b = points[next]!;
   return a.value + ((b.value - a.value) * (beat - a.beat)) / (b.beat - a.beat);
