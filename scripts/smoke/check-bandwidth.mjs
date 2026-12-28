@@ -90,7 +90,68 @@ function measure(rate, targets, options) {
   }
 }
 
+// Use a whole number of cycles in the middle 100 ms, excluding both filter tails.
+// Reference each channel to a sine with peak amplitude 0.25, including the stop band.
+function centerLevel(samples, rate, channel) {
+  let energy = 0;
+  for (let i = rate / 20; i < (3 * rate) / 20; i++) {
+    energy += samples[2 * i + channel] ** 2;
+  }
+  return 10 * Math.log10(energy / ((rate / 10) * (0.25 ** 2 / 2)));
+}
+
+function checkResampleTiers(from, to, { engine, file, ffmpeg, decode }) {
+  const rightHz = from > to ? 23000 : 21500;
+  const data = Buffer.alloc((from / 5) * 8);
+  for (let i = 0; i < from / 5; i++) {
+    data.writeFloatLE(0.25 * Math.sin((2 * Math.PI * 20000 * i) / from), 8 * i);
+    data.writeFloatLE(0.25 * Math.sin((2 * Math.PI * rightHz * i) / from), 8 * i + 4);
+  }
+  const input = file(`tier-${from}.wav`);
+  writePcmFixture(ffmpeg, input, from, data);
+  const project = new Project({ sampleRate: to, blockSize: 128, seed: 142 });
+  const info = inspectSample(input);
+  const sample = project.addSample({ ...info, frames: BigInt(info.frames), assetUri: input });
+  project.addTrack().use(project.addChannel()).sample(sample).at({ bar: 1 });
+  const snapshot = project.snapshot();
+
+  // Change quality on a single engine and snapshot to exercise cache invalidation.
+  const renders = ["default", "64-sinc", "512-sinc", "256-sinc", "64-sinc"].map((tier, i) => {
+    const path = file(`tier-${from}-${i}.wav`);
+    const report = renderAudio(engine, snapshot, {
+      path,
+      end: { frames: String(to / 5) },
+      bitDepth: "float32",
+      tailSeconds: 0,
+      ...(tier === "default" ? {} : { resampleQuality: tier }),
+    });
+    assert.equal(report.files[0].sampleRate, to);
+    const pcm = decode(path);
+    assert.equal(pcm.length, (to / 5) * 2);
+    const leftDb = centerLevel(pcm, to, 0);
+    const rightDb = centerLevel(pcm, to, 1);
+    const id = `${from}→${to} ${tier}`;
+    // 20 kHz is inside the short filter’s transition band at 44.1 kHz.
+    assert(Math.abs(leftDb) < (tier === "64-sinc" ? 8 : 0.01), `${id} 20 kHz: ${leftDb} dB`);
+    if (from > to) assert(rightDb < -100, `${id} 23 kHz leakage: ${rightDb} dB`);
+    else if (tier === "512-sinc") assert(Math.abs(rightDb) < 1, `${id} 21.5 kHz: ${rightDb} dB`);
+    console.log(JSON.stringify({ tier, from, to, leftHz: 20000, rightHz, leftDb, rightDb }));
+    return Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength);
+  });
+  assert(renders[0].equals(renders[3]), "default and 256-sinc PCM must match");
+  assert(renders[1].equals(renders[4]), "returning to 64-sinc must restore its PCM");
+  for (const [a, b] of [
+    [1, 2],
+    [1, 3],
+    [2, 3],
+  ]) {
+    assert(!renders[a].equals(renders[b]), "tier selection ignored");
+  }
+}
+
 export function checkBandwidth(options) {
+  checkResampleTiers(44100, 48000, options);
+  checkResampleTiers(48000, 44100, options);
   const targets = [
     { format: "wav", bitDepth: "float32" },
     { format: "flac", bitDepth: 24 },

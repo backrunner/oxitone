@@ -62,6 +62,13 @@ CLI render/export-midi 同时接受这个工程目录或标准文件名 `oxitone
 
 导入阶段识别 WAV、AIFF/AIFC（含 8/12/16/20/24/32-bit int 与 IEEE float32/float64）、FLAC、MP3/MP4/M4A 音频轨、ADTS AAC（解析 ADTS 帧头并向 AAC 解码器注入 MPEG-4 AudioSpecificConfig）和 Ogg Vorbis。样本解码后统一转换到有限 `f32`，并与源采样率差异通过可配置 windowed-sinc（`64-sinc` / `256-sinc` / `512-sinc`，默认 `256-sinc`）高质量重采样对齐。大于 2 声道采用 Oxitone 矩阵下混为立体声（中置 C 按 `1/√2` 等功率混入 L/R，5.1 LFE 按 `0.5` 等量混入 L/R，Ls/Rs 各按 `1/√2` 分别混入 L/R）。不能静默覆盖用户原文件；失败时给出 asset path、format 和稳定错误码：容器/编码/位深/声道布局无法表示时报 `SampleFormatUnsupported`，content hash 不匹配或资产不可读时报 `AssetUnavailable`。
 
+原生离线渲染的 `resampleQuality` 控制录音转到渲染时钟以及采样播放、变速时的插值。
+未指定时使用 `256-sinc`。同速、整数位置的播放可逐样本直通。切换档位必须重新准备依赖
+该设置的样本。编码器另需改变时钟时，文件输出适配器独立使用 `512-sinc`。
+档位不改变 PCM 字长。以 44.1 与 48 kHz 互转为例，`64-sinc` 在 20 kHz 已有明显衰减，
+`256-sinc` 和 `512-sinc` 在此处接近单位增益，后者的通带更接近奈奎斯特频率。
+`pnpm test:audio-quality` 用公开接口切换这三个档位，检查实际写出文件的高频响应与混叠残留。
+
 WAVEFORMATEXTENSIBLE 按有效位数读取左对齐整数并屏蔽低位填充，包括 24-in-32。
 AIFF/AIFC 接受协议能表达的正整数 Hz，拒绝非整数采样率。IEEE 浮点输入保留有限
 `f32` 可表示的微弱和超满幅电平。不得跳过坏包、忽略截断帧、错误步长或流中途的
