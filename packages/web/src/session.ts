@@ -20,10 +20,8 @@ export class WebAudioSession {
   private id = 0;
   private disposed = false;
   private failed: WebRuntimeError | undefined;
-  private pending = new Map<
-    number,
-    { resolve(value: unknown): void; reject(error: unknown): void; timer: ReturnType<typeof setTimeout> }
-  >();
+  private pending = new Map<number, { resolve(value: unknown): void; reject(error: unknown): void }>();
+  private watchdog: ReturnType<typeof setTimeout> | undefined;
   onFault: ((error: WebRuntimeError) => void) | undefined;
   private constructor(
     private worker: Worker,
@@ -50,7 +48,7 @@ export class WebAudioSession {
       const pending = this.pending.get(data.id);
       if (!pending) return;
       this.pending.delete(data.id);
-      clearTimeout(pending.timer);
+      this.watchNextRequest();
       if (data.ok) pending.resolve(data.value);
       else pending.reject(new WebRuntimeError(data.error!.code, data.error!.message));
     };
@@ -95,15 +93,23 @@ export class WebAudioSession {
       throw error;
     }
   }
+  // The Worker handles requests in order. Only the head can make progress.
+  // Start its timeout on the previous reply, never on a later enqueue.
+  private watchNextRequest(): void {
+    clearTimeout(this.watchdog);
+    if (this.pending.size === 0) return;
+    this.watchdog = setTimeout(() => {
+      this.fail(new WebRuntimeError("RealtimeFault", "Audio worker request timed out"));
+    }, 60_000);
+  }
   private fail(error: WebRuntimeError): void {
+    if (this.disposed || this.failed) return;
     this.failed = error;
+    clearTimeout(this.watchdog);
     Atomics.store(this.ring.header, RUNNING, 0);
     this.worker.terminate();
     this.output.disconnect();
-    for (const item of this.pending.values()) {
-      clearTimeout(item.timer);
-      item.reject(error);
-    }
+    for (const item of this.pending.values()) item.reject(error);
     this.pending.clear();
     this.onFault?.(error);
   }
@@ -112,14 +118,11 @@ export class WebAudioSession {
       return Promise.reject(this.failed ?? new WebRuntimeError("InvalidProject", "Web Audio session is disposed"));
     const id = ++this.id;
     return new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.fail(new WebRuntimeError("RealtimeFault", "Audio worker request timed out"));
-      }, 60000);
-      this.pending.set(id, { resolve: (value) => resolve(value as T), reject, timer });
+      this.pending.set(id, { resolve: (value) => resolve(value as T), reject });
       try {
         this.worker.postMessage({ ...message, id }, transfer);
+        if (this.pending.size === 1) this.watchNextRequest();
       } catch (error) {
-        clearTimeout(timer);
         this.pending.delete(id);
         reject(error);
       }
@@ -172,11 +175,11 @@ export class WebAudioSession {
   async dispose(): Promise<void> {
     if (this.disposed) return;
     this.disposed = true;
+    clearTimeout(this.watchdog);
     Atomics.store(this.ring.header, RUNNING, 0);
     this.worker.terminate();
     this.output.disconnect();
     for (const item of this.pending.values()) {
-      clearTimeout(item.timer);
       item.reject(new WebRuntimeError("InvalidProject", "Web Audio session disposed"));
     }
     this.pending.clear();

@@ -48,6 +48,8 @@ conventional commits (`type(scope): description`).
 
 ### Fixed
 
+- Count the Web Audio response timeout from the front of the queue so multiple
+  slow sample imports do not terminate a responsive playback session.
 - Avoid stalling native rendering for DSP helpers that never joined a batch.
   A late helper must claim the current batch before accessing its buffers.
 - Allow a Web project to refer to identical ISO container bytes as both M4A

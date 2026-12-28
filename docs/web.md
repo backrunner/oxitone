@@ -194,6 +194,10 @@ caller keeps its original buffer. Control requests stay in order, so commands
 issued during import wait for it to finish. Keep the Worker URL accessible. If
 the nested Worker is unavailable or takes more than 45 seconds, the import rejects
 with `DeviceUnavailable`. Pause playback and retry to use the direct importer.
+Each control request has 60 seconds to respond once it reaches the front of the
+queue. Both success and recoverable failure start the next timeout. Adding more
+requests cannot extend it. If the Worker stops responding, the session raises
+`RealtimeFault` and rejects all pending requests.
 
 Ordinary invalid updates retain the last valid graph. Compiling a large graph
 still runs on the playback Worker and can exhaust its PCM buffer. Stop playback
