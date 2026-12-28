@@ -8,9 +8,13 @@ This section covers Oxitone's verification checks, CI workflow, engineering conv
 
 ## Required Local Checks
 
-Before submitting implementation changes, run:
+Build the workspace before building Wasm and running the checks.
+The workspace build replaces `packages/web/dist`, where the web tests look for
+both the full and lite engines.
 
 ```sh
+pnpm build
+pnpm build:wasm
 pnpm format:check
 pnpm lint
 pnpm typecheck

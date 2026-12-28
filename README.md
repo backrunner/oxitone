@@ -277,13 +277,18 @@ renders and compares its complete Wasm output under `target/examples/wasm`.
 
 ## Development checks
 
+Run the Wasm build after the workspace build. The web package build replaces
+`packages/web/dist`, and the tests load both the full and lite engines from there.
+
 ```sh
+pnpm build
+pnpm build:wasm
 pnpm format:check
 pnpm lint
 pnpm typecheck
 cargo build -p oxitone-preview
 pnpm test
-pnpm build:wasm && pnpm test:runtimes
+pnpm test:runtimes
 cargo fmt --all --check
 cargo test --workspace
 cargo bench -p oxitone-bench --bench slicer_tempo

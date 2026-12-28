@@ -8,9 +8,12 @@ order: 1
 
 ## 本地必跑检查
 
-提交代码改动前，请确保以下 TypeScript 和 Rust 检查全部通过：
+提交代码改动前，先构建工作区，再构建 Wasm，随后运行 TypeScript 和 Rust 检查。
+工作区构建会重建 `packages/web/dist`，Web 测试从这里读取完整版和轻量版引擎。
 
 ```sh
+pnpm build
+pnpm build:wasm
 pnpm format:check
 pnpm lint
 pnpm typecheck
