@@ -7,77 +7,25 @@
 //!
 //! Usage:
 //!   cargo run -p oxitone-bench --release --bin realtime-soak -- \
-//!       [--seconds 600] [--tracks 8] [--simulated] [--metronome] \
+//!       [--seconds 600] [--tracks 8] [--simulated | --simulated-rate HZ] [--metronome] \
 //!       [--jitter <probability:max-extra-periods:seed>] [--out PATH]
 //!
 //! The default run plays on the system default output device. The project
 //! is audible (quiet synth patterns); use --simulated for a silent harness
 //! (macOS has no null output device).
 
+#[path = "realtime_soak/args.rs"]
+mod args;
+use args::{parse_args, Args};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use oxitone_bench::common::{typical_snapshot, BLOCK_SIZE, SAMPLE_RATE, SEED};
 use oxitone_render::realtime::{
-    JitterConfig, RealtimeConfig, RealtimeSession, SessionStartError, SimulatedSinkConfig,
-    TransportCmd,
+    RealtimeConfig, RealtimeSession, SessionStartError, SimulatedSinkConfig, TransportCmd,
 };
 use oxitone_render::{builtin_registry, RenderGraph, RenderGraphOptions, SampleStore};
 use serde_json::json;
-
-struct Args {
-    seconds: u64,
-    tracks: usize,
-    simulated: bool,
-    metronome: bool,
-    jitter: Option<JitterConfig>,
-    out: Option<PathBuf>,
-    plugin: Option<PathBuf>,
-    plugin_manifest: Option<PathBuf>,
-}
-
-fn parse_args() -> Args {
-    let mut args = Args {
-        seconds: 600,
-        tracks: 8,
-        simulated: false,
-        metronome: false,
-        jitter: None,
-        out: None,
-        plugin: None,
-        plugin_manifest: None,
-    };
-    let mut argv = std::env::args().skip(1);
-    while let Some(arg) = argv.next() {
-        match arg.as_str() {
-            "--seconds" => args.seconds = argv.next().expect("--seconds value").parse().unwrap(),
-            "--tracks" => args.tracks = argv.next().expect("--tracks value").parse().unwrap(),
-            "--simulated" => args.simulated = true,
-            "--metronome" => args.metronome = true,
-            "--jitter" => {
-                let spec = argv.next().expect("--jitter p:max:seed");
-                let parts: Vec<&str> = spec.split(':').collect();
-                assert!(
-                    parts.len() == 3,
-                    "--jitter expects probability:max_extra:seed"
-                );
-                args.jitter = Some(JitterConfig {
-                    probability: parts[0].parse().unwrap(),
-                    max_extra_periods: parts[1].parse().unwrap(),
-                    seed: parts[2].parse().unwrap(),
-                });
-            }
-            "--plugin" => args.plugin = Some(PathBuf::from(argv.next().expect("--plugin path"))),
-            "--plugin-manifest" => {
-                args.plugin_manifest =
-                    Some(PathBuf::from(argv.next().expect("--plugin-manifest path")))
-            }
-            "--out" => args.out = Some(PathBuf::from(argv.next().expect("--out value"))),
-            other => panic!("unknown argument {other}"),
-        }
-    }
-    args
-}
 
 fn sysctl(key: &str) -> String {
     std::process::Command::new("sysctl")
@@ -109,9 +57,9 @@ fn start_session(
     config: RealtimeConfig,
     args: &Args,
 ) -> Result<RealtimeSession, SessionStartError> {
-    if args.simulated {
+    if let Some(sample_rate) = args.simulated_rate {
         let sink = SimulatedSinkConfig {
-            sample_rate: f64::from(SAMPLE_RATE),
+            sample_rate,
             frames_per_slice: BLOCK_SIZE,
             channels: 2,
             latency_frames: 24,
@@ -124,7 +72,7 @@ fn start_session(
 }
 
 fn main() {
-    let args = parse_args();
+    let args = parse_args(std::env::args().skip(1));
     // Each track exposes four distinct lane targets in this fixture.
     let mut snapshot = typical_snapshot(args.tracks, 32, 8.min(args.tracks.saturating_mul(4)));
     // Keep the real-device run unobtrusive: the workload is audible on the
@@ -227,8 +175,14 @@ fn main() {
     let diagnostics = session.snapshot_diagnostics();
     session.transport(TransportCmd::Stop).unwrap();
 
-    let devices = oxitone_io_macos::list_output_devices().unwrap_or_default();
-    let default_device = devices.iter().find(|d| d.is_default && !args.simulated);
+    let default_device = if args.simulated_rate.is_none() {
+        oxitone_io_macos::list_output_devices()
+            .unwrap_or_default()
+            .into_iter()
+            .find(|d| d.is_default)
+    } else {
+        None
+    };
     let date = std::process::Command::new("date")
         .arg("+%Y-%m-%d")
         .output()
@@ -243,7 +197,7 @@ fn main() {
         "pluginFaults": plugin.as_ref().map(|p| p.fault_count()),
         "date": date,
         "machine": machine_info(),
-        "sink": if args.simulated { "simulated" } else { "coreaudio" },
+        "sink": if args.simulated_rate.is_some() { "simulated" } else { "coreaudio" },
         "device": default_device.map(|d| json!({
             "id": d.id,
             "name": d.name,
@@ -252,6 +206,7 @@ fn main() {
         })),
         "config": {
             "sampleRate": SAMPLE_RATE,
+            "simulatedSampleRate": args.simulated_rate,
             "blockSize": BLOCK_SIZE,
             "renderAheadBlocks": 4,
             "latencyMode": "buffered",

@@ -104,6 +104,11 @@ MP3 同时测默认和最低 CBR 目标，macOS 在一秒处用 `afconvert` 核�
 - `cargo test --release -p oxitone-samples default_conversion_matches -- --nocapture`
   用 50 Hz 至 20 kHz 的多音信号验证六档常用采样率之间的全部 30 个转换方向。
   降采样时同时注入阻带信号，按输出时钟直接比较波形，误差信噪比必须超过 100 dB。
+- `cargo test -p oxitone-render --lib fractional_ring_survives` 在 48 → 44.1 kHz、
+  128 帧、默认四块缓冲下，每次填满可用空间后连续拉取两块。两个完整相位周期中
+  294 次请求必须无欠载，双声道 PCM 与离线转换逐值相同。另用
+  `cargo test -p oxitone-render --test realtime` 以真实时间驱动模拟设备，重采样用例
+  等待播放游标至少前进 400 ms，保持零欠载要求。失败时检查块耗时、负载及事件位置。
 - `cargo test --release -p oxitone-render --lib profile_simulated_callbacks -- --ignored --nocapture`
   在模拟输出上分别计时 direct、buffered 回调和 worker，包含 44.1/48/96/192 kHz
   设备时钟。该测试连续调用 pull，调度抖动会影响尾部耗时。配合按时钟运行的
@@ -345,6 +350,13 @@ horizon 后按 probability 决定是否暂停，并避免连续 block 暂停。�
 长于 horizon 的单次暂停仍由 extreme-jitter 测试验证 underrun 和 transport 连续性。
 
 使用 Criterion 或等价 Rust harness；microbench 固定 seed 与输入 buffer，并包含 warmup。Realtime benchmark 采用独立高优先级线程、真实 block size 和预热后的 graph，禁止用仅测函数调用的 microbench 代替。realtime-soak 会循环完整 timeline，避免长测试在内容结束后只测静音；可用 `--plugin PATH --plugin-manifest PATH` 给每个 channel 添加已信任的动态效果器，并记录 hash 与 fault 数。
+
+`realtime-soak --simulated` 模拟与工程相同的设备采样率。`--simulated-rate 44100`
+直接选择模拟输出并指定设备 Hz，单独使用或与 `--simulated` 组合均不枚举或打开设备。
+允许 8000 至 384000 Hz 的有限数值，保留小数部分。工程仍按 48000 Hz 运行。
+JSON 的 `config.sampleRate` 是工程时钟，`config.simulatedSampleRate` 是模拟设备时钟。
+延迟分项以工程帧计，ring 占用以设备帧计。跨采样率长测使用
+`cargo run -p oxitone-bench --release --bin realtime-soak -- --simulated-rate 44100 --seconds 600 --tracks 16 --metronome`。
 
 `realtime-soak --simulated --metronome` 预先合成 click buffer，播放期间每 250 ms
 通过有界命令队列切换节拍器，JSON 记录开关次数。blockTimeNs 是 buffered worker 的
