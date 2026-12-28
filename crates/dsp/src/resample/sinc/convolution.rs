@@ -48,23 +48,14 @@ fn decimate<const N: usize>(
     frac: f64,
 ) -> [f32; N] {
     let taps = windows[0].len() + missing;
-    let table = spec.table;
-    let max_idx = (table.len() - 2) as f64;
     let inv_d = 1.0 / step;
     let step_idx = SINC_PHASES as f64 * inv_d;
     let mut idx =
         ((1.0 - taps as f64 * 0.5 - frac) * inv_d + spec.taps as f64 * 0.5) * SINC_PHASES as f64;
     let mut sum = 0.0;
     let mut weight = || {
-        let p = idx;
+        let w = spec.weight(idx);
         idx += step_idx;
-        if !(0.0..=max_idx).contains(&p) {
-            return 0.0;
-        }
-        let i = p as usize;
-        let f = p - i as f64;
-        let a = f64::from(table[i]);
-        let w = a + (f64::from(table[i + 1]) - a) * f;
         sum += w;
         w
     };

@@ -1,4 +1,5 @@
 //! The default tier, fixed-rate clock and fractional pitch must agree across hosts.
+use oxitone_core::wire::ResampleQuality;
 use oxitone_dsp::resample::{
     FixedRatePlan, RationalSincBank, SincResampler, VarispeedReader, SINC_TAPS,
 };
@@ -136,4 +137,71 @@ fn fixed_clock_is_independent_of_packet_boundaries_and_matches_streaming_audio()
             .fold(0.0, f32::max);
         assert!(max_error < 2e-6, "{from} → {to}, peak error {max_error}");
     }
+}
+
+// At 192 kHz -> 44.1 kHz, the reduced step is 640/147. These impulses
+// sit one 147th of an input frame either side of an exact output position:
+// 1637 * 147 = 376 * 640 - 1 and 923 * 147 = 212 * 640 + 1.
+// At the outer tap this puts the lookup 512/640 = 0.8 cells inside the table.
+fn edge_pair(quality: ResampleQuality, mut process: impl FnMut(&[f32], &mut [f32]) -> usize) {
+    let half = match quality {
+        ResampleQuality::Sinc64 => 32,
+        ResampleQuality::Sinc256 => 128,
+        ResampleQuality::Sinc512 => 256,
+    };
+    let mut impulse = |index, frame| {
+        let mut input = vec![0.; 4096];
+        input[index] = 1.;
+        let mut output = vec![0.; 768];
+        assert!(process(&input, &mut output) > frame);
+        output[frame]
+    };
+    let last = impulse(1637, 376 - half);
+    let first = impulse(923, 212 + half);
+    assert!(first.abs() > 1e-10);
+    assert!(
+        (last - first).abs() < first.abs() * 2e-6,
+        "{quality:?}: {last} vs {first}"
+    );
+}
+
+#[test]
+fn streaming_keeps_the_final_fractional_sinc_interval() {
+    let step = 192_000. / 44_100.;
+    for quality in [
+        ResampleQuality::Sinc64,
+        ResampleQuality::Sinc256,
+        ResampleQuality::Sinc512,
+    ] {
+        edge_pair(quality, |input, output| {
+            let mut stream = SincResampler::with_quality(quality, step, input.len());
+            stream.prime_zeros(stream.latency_input_frames(step) as u64);
+            stream.process(input, output, step).produced
+        });
+    }
+}
+
+#[test]
+fn precomputed_clocks_keep_the_final_fractional_sinc_interval() {
+    for quality in [
+        ResampleQuality::Sinc64,
+        ResampleQuality::Sinc256,
+        ResampleQuality::Sinc512,
+    ] {
+        let plan = FixedRatePlan::new(quality, 192_000., 44_100.);
+        edge_pair(quality, |input, output| {
+            plan.channel(input.len()).process(input, output).produced
+        });
+    }
+}
+
+#[test]
+fn device_bank_keeps_the_final_fractional_sinc_interval() {
+    let bank = RationalSincBank::new(147, 640, 1 << 20).unwrap();
+    let taps = bank.taps as usize;
+    let row = |frame: usize| frame * 640 % 147 * taps;
+    let last = bank.weights[row(376 - SINC_TAPS / 2) + taps - 1];
+    let first = bank.weights[row(212 + SINC_TAPS / 2)];
+    assert!(first.abs() > 1e-10);
+    assert_eq!(last, first);
 }

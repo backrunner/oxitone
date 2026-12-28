@@ -23,6 +23,20 @@ pub(crate) struct KernelSpec {
     pub phase_sums: &'static [f64],
 }
 
+impl KernelSpec {
+    /// The table ends at a zero of the window. Keep the full interval
+    /// between the last two entries, including the fractional positions.
+    #[inline]
+    pub(super) fn weight(&self, index: f64) -> f64 {
+        if !(0.0..(self.table.len() - 1) as f64).contains(&index) {
+            return 0.;
+        }
+        let i = index as usize;
+        let a = f64::from(self.table[i]);
+        a + (f64::from(self.table[i + 1]) - a) * (index - i as f64)
+    }
+}
+
 struct CachedKernel {
     table: Vec<f32>,
     phase_taps: Vec<f32>,

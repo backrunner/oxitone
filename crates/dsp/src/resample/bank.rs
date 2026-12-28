@@ -55,13 +55,7 @@ pub(super) fn build_rows<T>(
         for (k, weight) in row.iter_mut().enumerate() {
             let x = (k as f64 + 1. - (taps / 2) as f64 - frac) / step.max(1.);
             let index = (x + spec.taps as f64 / 2.) * SINC_PHASES as f64;
-            *weight = if (0.0..=(spec.table.len() - 2) as f64).contains(&index) {
-                let i = index as usize;
-                let a = f64::from(spec.table[i]);
-                a + (f64::from(spec.table[i + 1]) - a) * (index - i as f64)
-            } else {
-                0.0
-            };
+            *weight = spec.weight(index);
             sum += *weight;
         }
         weights.extend(row.iter().map(|w| store(w / sum)));
