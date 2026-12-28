@@ -1,4 +1,4 @@
-//! Parameter table, descriptor, and fast Padé saturator for `oxitone.exciter`.
+//! Parameter table and descriptor for `oxitone.exciter`.
 
 use std::sync::OnceLock;
 
@@ -28,14 +28,4 @@ pub(super) fn exciter_descriptor() -> &'static PluginDescriptor {
         &TABLE,
         PluginCapabilities::default(),
     )
-}
-
-/// Fast C²-smooth rational Padé approximation of `tanh(x)` clamped to `[-1, 1]`
-/// at `|x| = 3` (where `f(3) = 1`, `f'(3) = 0`, `f''(3) = 0`). Auto-vectorizes
-/// to 4-wide NEON/SSE without scalar libm calls.
-#[inline(always)]
-pub(super) fn fast_tanh(x: f32) -> f32 {
-    let x = x.clamp(-3.0, 3.0);
-    let x2 = x * x;
-    x * (27.0 + x2) / (27.0 + 9.0 * x2)
 }

@@ -33,14 +33,35 @@ with compile-time `<name>Beats -> <name>Seconds` conversion at initial BPM on bo
 mixer-bus inserts). Prepare and reset align internal smoothers to the configured targets on frame 0
 without first-block parameter replay, while subsequent runtime automation retains per-control smoothing.
 Non-finite input samples are sanitized before oversamplers, feedback loops, and lookahead delay lines.
-Utility, Balance, Chorus, Bass Contour and the shared wet-return stage use the same
+Utility, Balance, Chorus, Bass Contour, each Stereo Imager band and the shared wet-return stage use the same
 double-precision M/S width calculation. Unity width passes the two values through directly.
 Near unity, add only the change in the side signal to the left and subtract it from the right.
 At narrow widths scale the side signal before adding it back to the mid. Keep the configured
 coefficient even within a float32 rounding step of unity. Mono and side folds widen both inputs
-before adding or subtracting, including ping-pong injection and chorus tap averaging.
+before adding or subtracting, including ping-pong injection, flanger and chorus tap averaging.
 This preserves representable results throughout the float32 headroom range. A subsequent
 gain or widening stage can still exceed that range.
+Stereo Imager sums the widened bands independently for each channel before adding the
+opposite-polarity decorrelated signal. With all widths at 1 and stereoize off, the LR4
+crossover still shifts phase. A loud input on one side must not change the other side.
+Bus Compressor applies parallel compression and makeup as one double-precision gain so
+zero gain reduction with makeup at 0 dB is transparent at every mix. Warmth retains the
+double-precision dry/wet proportion and output gain through the final sum.
+
+Fractional delay taps split integer and fractional offsets before addressing the buffer.
+Retain the float64 fractional weight even near whole frames, use linear interpolation below
+two frames and third-order Lagrange otherwise, then round the interpolated value to float32.
+Predelay crossfades use double-precision weights and end on the new tap.
+
+Biased Distortion, Tape and Warmth use the tanh addition identity to remove the DC bias
+without cancelling the small-signal response. The Exciter factors the input out of its
+biased Padé curve, keeping the original saturation points and harmonic blend. Three
+phase-compensated dry bands, the oversampled returns after DC filtering, band amounts and
+output gain are combined in float64, with float32 buffers at the oversampler boundaries.
+Tape combines crosstalk and output gain before rounding. A speed change must update
+the head-bump filter on the next sample, including after a short block and during a
+continuous control ramp. The 32-frame coefficient update interval applies to moving
+continuous controls. Final targets take effect when their smoothers settle.
 Shared three-band LR4 crossovers (`Crossover3`) use a single `BiquadKind::Allpass` section for mid/high
 phase alignment, and harmonic/tape saturation stages (`Distortion`, `Warmth`, `Exciter`, `Bass Enhancer`,
 `Tape`) use `f64` DC blockers for sub-Hz precision across 44.1–192 kHz.

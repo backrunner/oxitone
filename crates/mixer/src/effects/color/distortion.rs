@@ -1,12 +1,9 @@
 //! Four-times-oversampled distortion, independent input/output smoothing and DC rejection.
-use crate::effects::{db_to_linear, descriptor, enum_param, oversample::Oversampler4x, param};
+use crate::effects::{db_to_linear_f64, descriptor, enum_param, oversample::Oversampler4x, param};
 use oxitone_core::wire::{
     ParameterMapping as Map, ParameterSmoothing as Smooth, ParameterUnit as Unit,
 };
-use oxitone_dsp::{
-    ftz::{flush_denormal, flush_denormal_f64},
-    gain_pan::OnePoleSmoother,
-};
+use oxitone_dsp::{ftz::flush_denormal_f64, gain_pan::OnePoleSmoother};
 use oxitone_graph::{
     HostContext, Plugin, PluginCapabilities, PluginDescriptor, PluginInstance, ProcessContext,
 };
@@ -86,26 +83,26 @@ impl Plugin for DistortionPlugin {
 struct Instance {
     rate: f64,
     mode: usize,
-    bias: f32,
+    bias: f64,
     tone: f64,
     drive_db: f64,
     out_db: f64,
     drive: OnePoleSmoother,
     output: OnePoleSmoother,
     os: [Oversampler4x; 2],
-    gains: Vec<f32>,
-    out_gains: Vec<f32>,
+    gains: Vec<f64>,
+    out_gains: Vec<f64>,
     max_block: usize,
     dc: [f64; 2],
-    low: [f32; 2],
+    low: [f64; 2],
 }
 impl Instance {
     fn new(rate: f64, block: u32) -> Self {
         let max_block = (block as usize).max(1);
         let mut drive = OnePoleSmoother::new(rate, 5.);
-        drive.snap(db_to_linear(6.));
+        drive.snap(db_to_linear_f64(6.));
         let mut output = OnePoleSmoother::new(rate, 5.);
-        output.snap(db_to_linear(-6.));
+        output.snap(db_to_linear_f64(-6.));
         Self {
             rate,
             mode: 0,
@@ -129,15 +126,15 @@ impl Instance {
         }
         match id {
             "mode" => self.mode = value.round().clamp(0., 3.) as usize,
-            "bias" => self.bias = value.clamp(-1., 1.) as f32,
+            "bias" => self.bias = value.clamp(-1., 1.),
             "toneHz" => self.tone = value.clamp(200., 20000.),
             "driveDb" => {
                 self.drive_db = value.clamp(0., 36.);
-                self.drive.set_target(db_to_linear(self.drive_db));
+                self.drive.set_target(db_to_linear_f64(self.drive_db));
             }
             "outputDb" => {
                 self.out_db = value.clamp(-36., 12.);
-                self.output.set_target(db_to_linear(self.out_db));
+                self.output.set_target(db_to_linear_f64(self.out_db));
             }
             _ => {}
         }
@@ -164,9 +161,8 @@ impl PluginInstance for Instance {
             self.parameter(event.parameter_id, event.value);
         }
         let mode = self.mode;
-        let bias = self.bias;
-        let bias_tanh = bias.tanh();
-        let tone = (1. - (-std::f64::consts::TAU * self.tone / self.rate).exp()) as f32;
+        let bias_tanh = self.bias.tanh();
+        let tone = 1. - (-std::f64::consts::TAU * self.tone / self.rate).exp();
         let dc = 1. - (-std::f64::consts::TAU * 8. / self.rate).exp();
         crate::effects::pass_inputs(ctx);
         let mut offset = 0;
@@ -174,16 +170,16 @@ impl PluginInstance for Instance {
             let chunk = (ctx.frames - offset).min(self.max_block);
             let drive_settled = self.drive.is_settled();
             let out_settled = self.output.is_settled();
-            let drive_const = self.drive.value();
-            let out_const = self.output.value();
+            let drive_const = self.drive.value_f64();
+            let out_const = self.output.value_f64();
             if !drive_settled {
                 for n in 0..chunk {
-                    self.gains[n] = self.drive.next_sample();
+                    self.gains[n] = self.drive.next_f64();
                 }
             }
             if !out_settled {
                 for n in 0..chunk {
-                    self.out_gains[n] = self.output.next_sample();
+                    self.out_gains[n] = self.output.next_f64();
                 }
             }
             let gains = &self.gains[..chunk];
@@ -198,27 +194,27 @@ impl PluginInstance for Instance {
                             } else {
                                 gains[i / 4]
                             };
-                            let x = *value * g;
+                            let x = f64::from(*value) * g;
                             *value = match mode {
                                 1 => x.clamp(-1., 1.),
-                                2 => (x * std::f32::consts::FRAC_PI_2).sin(),
-                                3 => (x + bias).tanh() - bias_tanh,
+                                2 => (x * std::f64::consts::FRAC_PI_2).sin(),
+                                3 => super::centered_tanh(x.tanh(), bias_tanh),
                                 _ => x.tanh(),
-                            };
+                            } as f32;
                         }
                     },
                 );
                 for (n, &value) in wet.iter().enumerate() {
                     let v64 = f64::from(value);
                     self.dc[ch] = flush_denormal_f64(self.dc[ch] + (v64 - self.dc[ch]) * dc);
-                    let clean = (v64 - self.dc[ch]) as f32;
-                    self.low[ch] = flush_denormal(self.low[ch] + (clean - self.low[ch]) * tone);
+                    let clean = v64 - self.dc[ch];
+                    self.low[ch] = flush_denormal_f64(self.low[ch] + (clean - self.low[ch]) * tone);
                     let og = if out_settled {
                         out_const
                     } else {
                         self.out_gains[n]
                     };
-                    ctx.outputs[ch][offset + n] = self.low[ch] * og;
+                    ctx.outputs[ch][offset + n] = (self.low[ch] * og) as f32;
                 }
             }
             offset += chunk;
@@ -230,8 +226,8 @@ impl PluginInstance for Instance {
         }
         self.dc = [0.; 2];
         self.low = [0.; 2];
-        self.drive.snap(db_to_linear(self.drive_db));
-        self.output.snap(db_to_linear(self.out_db));
+        self.drive.snap(db_to_linear_f64(self.drive_db));
+        self.output.snap(db_to_linear_f64(self.out_db));
     }
     fn latency_frames(&self) -> u64 {
         crate::effects::oversample::LATENCY_4X as u64

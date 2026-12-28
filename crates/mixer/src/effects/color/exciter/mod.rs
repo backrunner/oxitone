@@ -1,12 +1,14 @@
 //! 3-band LR4 phase-compensated 4x-oversampled even/odd harmonic exciter.
 
 mod descriptor;
+mod shape;
 
-use oxitone_dsp::ftz::{flush_denormal, flush_denormal_f64};
+use oxitone_dsp::ftz::flush_denormal_f64;
 use oxitone_graph::{HostContext, Plugin, PluginDescriptor, PluginInstance, ProcessContext};
 
 use crate::effects::{controls::Controls, crossover::Crossover, oversample::Oversampler4x};
-use descriptor::{exciter_descriptor, fast_tanh, TABLE};
+use descriptor::{exciter_descriptor, TABLE};
+use shape::shape;
 
 const LATENCY: usize = crate::effects::oversample::LATENCY_4X;
 
@@ -40,18 +42,18 @@ struct Instance {
     controls: Controls<11>,
     split: [Crossover; 2],
     os: [[Oversampler4x; 3]; 2],
-    dry_delay: [[f32; LATENCY]; 2],
+    dry_delay: [[f64; LATENCY]; 2],
     delay_pos: usize,
     band_buf: [[Vec<f32>; 3]; 2],
-    delayed_dry: [Vec<f32>; 2],
-    wet_acc: [Vec<f32>; 2],
-    drive_buf: [Vec<f32>; 3],
-    amount_buf: [Vec<f32>; 3],
-    color_buf: Vec<f32>,
-    lp_coeff_buf: Vec<f32>,
-    out_buf: Vec<f32>,
+    delayed_dry: [Vec<f64>; 2],
+    wet_acc: [Vec<f64>; 2],
+    drive_buf: [Vec<f64>; 3],
+    amount_buf: [Vec<f64>; 3],
+    color_buf: Vec<f64>,
+    lp_coeff_buf: Vec<f64>,
+    out_buf: Vec<f64>,
     dc_state: [[f64; 3]; 2],
-    lp_state: [f32; 2],
+    lp_state: [f64; 2],
     band_active: [bool; 3],
     split_hz: [f64; 2],
     tick: u8,
@@ -115,13 +117,12 @@ impl PluginInstance for Instance {
         }
         let max_chunk = self.color_buf.len().max(1);
         let dc_c = 1. - (-std::f64::consts::TAU * 20. / self.rate).exp();
-        let bias_offset = fast_tanh(0.5);
         let mut offset = 0usize;
         while offset < ctx.frames {
             let frames = max_chunk.min(ctx.frames - offset);
             let settled = self.controls.is_settled();
-            let (mut const_drive, mut const_amount) = ([1.0f32; 3], [0.0f32; 3]);
-            let (mut const_color, mut const_lp_coeff, mut const_out) = (0.0f32, 0.0f32, 1.0f32);
+            let (mut const_drive, mut const_amount) = ([1.0f64; 3], [0.0f64; 3]);
+            let (mut const_color, mut const_lp_coeff, mut const_out) = (0.0f64, 0.0f64, 1.0f64);
             if settled {
                 let v = *self.controls.current();
                 let low_hz = v[0].min(v[1] * 0.8);
@@ -133,12 +134,12 @@ impl PluginInstance for Instance {
                 }
                 self.tick = (self.tick.wrapping_add(frames as u8)) & 31;
                 for b in 0..3 {
-                    const_drive[b] = crate::effects::db_to_linear(v[2 + b * 2]);
-                    const_amount[b] = v[3 + b * 2] as f32;
+                    const_drive[b] = crate::effects::db_to_linear_f64(v[2 + b * 2]);
+                    const_amount[b] = v[3 + b * 2];
                 }
-                const_color = v[8] as f32;
-                const_lp_coeff = (1. - (-std::f64::consts::TAU * v[9] / self.rate).exp()) as f32;
-                const_out = crate::effects::db_to_linear(v[10]);
+                const_color = v[8];
+                const_lp_coeff = 1. - (-std::f64::consts::TAU * v[9] / self.rate).exp();
+                const_out = crate::effects::db_to_linear_f64(v[10]);
             }
             for n in 0..frames {
                 if !settled {
@@ -152,13 +153,12 @@ impl PluginInstance for Instance {
                     }
                     self.tick = (self.tick + 1) & 31;
                     for b in 0..3 {
-                        self.drive_buf[b][n] = crate::effects::db_to_linear(v[2 + b * 2]);
-                        self.amount_buf[b][n] = v[3 + b * 2] as f32;
+                        self.drive_buf[b][n] = crate::effects::db_to_linear_f64(v[2 + b * 2]);
+                        self.amount_buf[b][n] = v[3 + b * 2];
                     }
-                    self.color_buf[n] = v[8] as f32;
-                    self.lp_coeff_buf[n] =
-                        (1. - (-std::f64::consts::TAU * v[9] / self.rate).exp()) as f32;
-                    self.out_buf[n] = crate::effects::db_to_linear(v[10]);
+                    self.color_buf[n] = v[8];
+                    self.lp_coeff_buf[n] = 1. - (-std::f64::consts::TAU * v[9] / self.rate).exp();
+                    self.out_buf[n] = crate::effects::db_to_linear_f64(v[10]);
                 }
                 for ch in 0..2 {
                     let raw = ctx.inputs[ch][offset + n];
@@ -168,7 +168,7 @@ impl PluginInstance for Instance {
                         self.band_buf[ch][b][n] = bands[b];
                     }
                     self.delayed_dry[ch][n] = self.dry_delay[ch][self.delay_pos];
-                    self.dry_delay[ch][self.delay_pos] = bands[0] + bands[1] + bands[2];
+                    self.dry_delay[ch][self.delay_pos] = bands.into_iter().map(f64::from).sum();
                     self.wet_acc[ch][n] = 0.;
                 }
                 self.delay_pos += 1;
@@ -201,19 +201,14 @@ impl PluginInstance for Instance {
                         true,
                         &mut |band| {
                             if settled {
-                                let inv_t = 1. - t_c;
                                 for sample in band.iter_mut() {
-                                    let xd = *sample * drive_c;
-                                    *sample = (fast_tanh(xd + 0.5) - bias_offset) * inv_t
-                                        + fast_tanh(xd) * t_c;
+                                    *sample = shape(f64::from(*sample) * drive_c, t_c);
                                 }
                             } else {
                                 for (i, sample) in band.iter_mut().enumerate() {
                                     let idx = i / 4;
-                                    let xd = *sample * drive_buf[idx];
-                                    let t = 0.5 * (color_buf[idx] + 1.);
-                                    *sample = (fast_tanh(xd + 0.5) - bias_offset) * (1. - t)
-                                        + fast_tanh(xd) * t;
+                                    let odd = 0.5 * (color_buf[idx] + 1.);
+                                    *sample = shape(f64::from(*sample) * drive_buf[idx], odd);
                                 }
                             }
                         },
@@ -223,14 +218,14 @@ impl PluginInstance for Instance {
                         self.dc_state[ch][b] = flush_denormal_f64(
                             self.dc_state[ch][b] + (v64 - self.dc_state[ch][b]) * dc_c,
                         );
-                        let clean = (v64 - self.dc_state[ch][b]) as f32;
+                        let clean = v64 - self.dc_state[ch][b];
                         let shaped = if b == 2 {
                             let lp_c = if settled {
                                 const_lp_coeff
                             } else {
                                 self.lp_coeff_buf[n]
                             };
-                            self.lp_state[ch] = flush_denormal(
+                            self.lp_state[ch] = flush_denormal_f64(
                                 self.lp_state[ch] + (clean - self.lp_state[ch]) * lp_c,
                             );
                             self.lp_state[ch]
@@ -250,7 +245,7 @@ impl PluginInstance for Instance {
                 for n in 0..frames {
                     let out_g = if settled { const_out } else { self.out_buf[n] };
                     ctx.outputs[ch][offset + n] =
-                        (self.delayed_dry[ch][n] + self.wet_acc[ch][n]) * out_g;
+                        ((self.delayed_dry[ch][n] + self.wet_acc[ch][n]) * out_g) as f32;
                 }
             }
             offset += frames;

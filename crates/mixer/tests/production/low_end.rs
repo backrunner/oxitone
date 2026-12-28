@@ -152,3 +152,64 @@ fn tape_machine_adds_head_bump_bias_even_harmonics_and_crosstalk() {
     let x_out = render(xtalk.as_mut(), &left, &right, 128);
     assert!(rms(&x_out[1][8000..]) > 0.02);
 }
+
+#[test]
+fn tape_speed_updates_the_head_filter_after_a_partial_block() {
+    let input = sine(70., 0.125, 8192);
+    let render_speed = |initial, prefix: usize, block, drive| {
+        let mut fx = configured(
+            "oxitone.tape",
+            &[
+                ("driveDb", 0.),
+                ("headBumpDb", 6.),
+                ("headBumpHz", 70.),
+                ("speed", initial),
+                ("wow", 0.),
+                ("flutter", 0.),
+            ],
+        );
+        let silence = vec![0.; prefix];
+        render(fx.as_mut(), &silence, &silence, block);
+        set(fx.as_mut(), &[("speed", 0.), ("driveDb", drive)]);
+        render(fx.as_mut(), &input, &input, block)
+    };
+    // A simultaneous drive change exercises the path for moving controls.
+    for (prefix, block, drive) in [
+        (1, 128, 0.),
+        (31, 256, 0.),
+        (32, 128, 0.),
+        (93, 127, 0.),
+        (7, 128, 6.),
+        (129, 256, 6.),
+    ] {
+        let reference = render_speed(0., prefix, block, drive);
+        let switched = render_speed(1., prefix, block, drive);
+        let error = reference[0]
+            .iter()
+            .zip(&switched[0])
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0_f32, f32::max);
+        assert_eq!(error, 0., "prefix={prefix} block={block} drive={drive}");
+    }
+}
+
+#[test]
+fn tape_crosstalk_and_output_gain_round_only_once() {
+    let input_l = sine(997., 0.25, 4096);
+    let input_r = sine(1592., 0.125, 4096);
+    let process = |bleed, db| {
+        let mut fx = configured("oxitone.tape", &[("crosstalk", bleed), ("outputDb", db)]);
+        render(fx.as_mut(), &input_l, &input_r, 128)
+    };
+    let channels = process(0., 0.);
+    let bleed = 0.17;
+    let gain = 10f64.powf(-3. / 20.);
+    let mixed = process(bleed, -3.);
+    for ch in 0..2 {
+        for (i, &sample) in mixed[ch].iter().enumerate() {
+            let same = f64::from(channels[ch][i]) * (1. - bleed * 0.5);
+            let other = f64::from(channels[1 - ch][i]) * bleed;
+            assert_eq!(sample, ((same + other) * gain) as f32);
+        }
+    }
+}

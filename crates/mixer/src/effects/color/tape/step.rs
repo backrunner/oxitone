@@ -36,7 +36,6 @@ pub(super) struct TapeStepParams {
     pub latency: f64,
     pub rate2x: f64,
     pub drv: f64,
-    pub bias: f64,
     pub bias_tanh: f64,
     pub hf_c: f64,
     pub base_tone: f64,
@@ -73,7 +72,7 @@ pub(super) fn step_tape_2x(
         0.0
     };
     let delayed = line.read(p.latency + p.rate2x * (p.w_amt * w + p.fl_amt * fl));
-    let raw_driven = (*x as f64 * p.drv + p.bias).tanh() - p.bias_tanh;
+    let raw_driven = super::super::centered_tanh((f64::from(*x) * p.drv).tanh(), p.bias_tanh);
     *dc_low += p.dc_c * (raw_driven - *dc_low);
     if dc_low.abs() < 1e-20 {
         *dc_low = 0.;
@@ -112,7 +111,7 @@ pub(super) fn step_tape_2x(
 
 pub(super) struct UnsettledTapeSlices<'a> {
     pub drive: &'a [f64],
-    pub bias: &'a [f64],
+    pub bias_tanh: &'a [f64],
     pub hf_comp: &'a [f64],
     pub tone: &'a [f64],
     pub wow: &'a [f64],
@@ -141,7 +140,6 @@ pub(super) fn process_tape_channel_2x(
                 step_tape_2x(x, phase, line, dc_low, low, hf_det, hf_env, settled_params);
             } else {
                 let idx = i / 2;
-                let b = slices.bias[idx];
                 let bt = slices.tone[idx] * if slices.speed15[idx] { 0.82 } else { 1. };
                 let cc = if slices.hf_comp[idx] == 0.0 {
                     1. - (-std::f64::consts::TAU * bt.clamp(600., rate2x * 0.225) / rate2x).exp()
@@ -150,8 +148,7 @@ pub(super) fn process_tape_channel_2x(
                 };
                 let p = TapeStepParams {
                     drv: slices.drive[idx],
-                    bias: b,
-                    bias_tanh: b.tanh(),
+                    bias_tanh: slices.bias_tanh[idx],
                     hf_c: slices.hf_comp[idx],
                     base_tone: bt,
                     const_coeff: cc,

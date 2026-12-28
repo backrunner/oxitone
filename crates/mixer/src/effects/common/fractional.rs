@@ -2,36 +2,40 @@
 //! interpolation (|H(w)| <= 1 across the band, safe inside feedback loops).
 //! Writes and reads never allocate.
 
-/// Passive third-order Lagrange interpolation at offset `d ∈ [0, 1]` between
-/// `y0` (at 0) and `y1` (at 1), with neighbors `ym1` (at -1) and `y2` (at +2).
-#[inline]
-pub(crate) fn lagrange3(ym1: f32, y0: f32, y1: f32, y2: f32, d: f32) -> f32 {
-    let (a, b, c, e) = (d + 1.0, d, d - 1.0, d - 2.0);
-    ym1 * (-b * c * e / 6.0)
-        + y0 * (a * c * e / 2.0)
-        + y1 * (-a * b * e / 2.0)
-        + y2 * (a * b * c / 6.0)
-}
-
-/// Read a circular delay line (write head `pos`) at `delay` frames in
-/// the past using third-order Lagrange interpolation (falling back to linear
-/// when `delay < 2`). Wrap indices by capacity, including after a reset.
-/// Only the written prefix may be read. Each tap outside it is silence.
+/// Read a fractional delay before the current sample is written. Only the
+/// written prefix is valid after reset, but offsets wrap at full capacity.
+/// Keep the fractional phase independent of the ring address and length.
 #[inline]
 pub(crate) fn read_ring_lagrange3(written: &[f32], len: usize, pos: usize, delay: f64) -> f32 {
     let tap = |i: usize| written.get(i).copied().unwrap_or(0.);
-    let max_d = (len.saturating_sub(3)).max(1) as f64;
-    let delay = delay.clamp(1.0, max_d);
-    let read = pos as f64 - delay + len as f64;
-    let i0 = read as usize % len;
-    let d = read.fract() as f32;
-    let i1 = (i0 + 1) % len;
-    if delay < 2.0 || len < 4 {
-        return tap(i0) * (1.0 - d) + tap(i1) * d;
+    let prev = |i: usize| if i == 0 { len - 1 } else { i - 1 };
+    let delay = delay.clamp(1., len.saturating_sub(3).max(1) as f64);
+    let whole = delay as usize;
+    let d = delay - whole as f64;
+    let i0 = if whole <= pos {
+        pos - whole
+    } else {
+        len - (whole - pos)
+    };
+    let y0 = tap(i0);
+    if d == 0. {
+        return y0;
     }
-    let im1 = (i0 + len - 1) % len;
-    let i2 = (i0 + 2) % len;
-    lagrange3(tap(im1), tap(i0), tap(i1), tap(i2), d)
+    let i1 = prev(i0);
+    let y1 = tap(i1);
+    if whole < 2 {
+        return oxitone_dsp::gain_pan::mix_dry_wet(y0, y1, d);
+    }
+
+    // Third-order Lagrange interpolation between offsets 0 and 1, using
+    // neighbors at -1 and 2. Accumulate in f64 and round the result once.
+    let im1 = if i0 + 1 == len { 0 } else { i0 + 1 };
+    let ym1 = f64::from(tap(im1));
+    let y2 = f64::from(tap(prev(i1)));
+    let (a, b, c) = (d + 1., 1. - d, 2. - d);
+    let center = (f64::from(y0) * b + f64::from(y1) * d) * (a * c * 0.5);
+    let edges = (ym1 * c + y2 * a) * (d * b / 6.);
+    (center - edges) as f32
 }
 
 #[cfg(feature = "effects-full")]
@@ -52,20 +56,7 @@ impl FractionalDelay {
     /// exceeding unity gain in feedback).
     #[inline]
     pub fn read(&self, delay: f64) -> f32 {
-        let len = self.data.len();
-        let delay = delay.clamp(1., (len - 3) as f64);
-        let whole = delay as usize;
-        let frac = (delay - whole as f64) as f32;
-        if whole < 2 {
-            let a = (self.position + len - whole) % len;
-            let b = (a + len - 1) % len;
-            return self.data[a] + (self.data[b] - self.data[a]) * frac;
-        }
-        let ym1 = self.data[(self.position + len - (whole - 1)) % len];
-        let y0 = self.data[(self.position + len - whole) % len];
-        let y1 = self.data[(self.position + len - (whole + 1)) % len];
-        let y2 = self.data[(self.position + len - (whole + 2)) % len];
-        lagrange3(ym1, y0, y1, y2, frac)
+        read_ring_lagrange3(&self.data, self.data.len(), self.position, delay)
     }
     #[inline]
     pub fn push(&mut self, value: f32) {
@@ -77,3 +68,7 @@ impl FractionalDelay {
         self.position = 0;
     }
 }
+
+#[cfg(test)]
+#[path = "../../../tests/unit/effects/common/fractional.rs"]
+mod tests;

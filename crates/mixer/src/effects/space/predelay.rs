@@ -46,10 +46,10 @@ impl Predelay {
         if self.from != self.to {
             let b = self.tap(self.to);
             self.step += 1;
-            let t = self.step as f32 / self.length as f32;
+            let t = self.step as f64 / self.length as f64;
             let mix = t * t * (3. - 2. * t);
             for ch in 0..2 {
-                y[ch] += mix * (b[ch] - y[ch]);
+                y[ch] = oxitone_dsp::gain_pan::mix_dry_wet(y[ch], b[ch], mix);
             }
             if self.step == self.length {
                 self.from = self.to;
@@ -72,3 +72,7 @@ impl Predelay {
         self.first = true;
     }
 }
+
+#[cfg(test)]
+#[path = "../../../tests/unit/effects/space/predelay.rs"]
+mod tests;

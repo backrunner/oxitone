@@ -16,6 +16,15 @@ pub mod tape;
 #[cfg(feature = "effects-full")]
 pub mod warmth;
 
+/// Evaluate tanh(x + bias) - tanh(bias) from the two tanh values.
+/// Factoring out tanh(x) preserves the slope near silence. All callers
+/// bound the bias to [-1, 1], so the denominator stays away from zero.
+#[cfg(feature = "effects-full")]
+#[inline]
+fn centered_tanh(signal: f64, offset: f64) -> f64 {
+    signal * (1. - offset * offset) / (1. + signal * offset)
+}
+
 fn validate_gain_config(
     ctx: &oxitone_graph::CreateContext<'_>,
 ) -> Result<(), oxitone_core::OxitoneError> {

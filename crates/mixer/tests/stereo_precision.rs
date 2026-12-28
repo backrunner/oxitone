@@ -1,6 +1,7 @@
 //! Stereo utility paths must preserve asymmetric float32 channels and
 //! representable results even when an intermediate sum exceeds float32.
-use oxitone_graph::{HostContext, ProcessContext};
+use oxitone_core::wire::ResampleQuality;
+use oxitone_graph::{CreateContext, HostContext, PluginResources, ProcessContext};
 use oxitone_mixer::builtin_effect_plugins;
 
 fn run(id: &str, params: &[(&str, f64)], input: &[[f32; 2]]) -> Vec<[f32; 2]> {
@@ -16,7 +17,17 @@ fn run(id: &str, params: &[(&str, f64)], input: &[[f32; 2]]) -> Vec<[f32; 2]> {
         .iter()
         .map(|&(key, value)| (key.to_owned(), value))
         .collect();
-    let mut instance = plugin.try_create_configured(&host, &params, None).unwrap();
+    let mut instance = plugin
+        .try_create_v3(&CreateContext {
+            host: &host,
+            resample_quality: ResampleQuality::Sinc256,
+            parameters: &params,
+            state: None,
+            resources: &PluginResources::new(),
+            callbacks: None,
+        })
+        .unwrap();
+    instance.prepare(host.sample_rate, host.max_block_size);
     let mut output = Vec::with_capacity(input.len());
     for block in input.chunks(128) {
         let frames = block.len();
@@ -128,3 +139,50 @@ fn bass_contour_at_zero_mono_strength_keeps_low_band_channels_independent() {
         assert_eq!(out[1], expected[1]);
     }
 }
+
+#[cfg(feature = "effects-full")]
+#[test]
+fn uncompressed_bus_is_bitwise_transparent_at_partial_parallel_mix() {
+    let samples: Vec<_> = (1..=4096)
+        .map(|n| {
+            let v = n as f32 / 1_000_000.;
+            [v, -v]
+        })
+        .collect();
+    for mix in [0.35, 0.37, 1. - 2.0f64.powi(-25)] {
+        let got = run("oxitone.bus-compressor", &[("parallelMix", mix)], &samples);
+        let changed = got.iter().zip(&samples).filter(|(a, b)| a != b).count();
+        assert_eq!(changed, 0, "mix={mix}");
+    }
+}
+
+#[cfg(feature = "effects-full")]
+#[test]
+fn neutral_imager_keeps_quiet_bands_independent_through_the_crossover() {
+    let settings = [("lowWidth", 1.), ("midWidth", 1.), ("highWidth", 1.)];
+    let mut impulse = [[0.; 2]; 512];
+    impulse[0][1] = 2.0f32.powi(-62);
+    let isolated = run("oxitone.stereo-imager", &settings, &impulse);
+    impulse[0][0] = 1.;
+    let both = run("oxitone.stereo-imager", &settings, &impulse);
+    assert_ne!(isolated[0][1], 0.);
+    for (v, single) in both.iter().zip(isolated) {
+        assert_eq!(v[1], single[1]);
+    }
+}
+
+#[cfg(feature = "effects-full")]
+#[test]
+fn flanger_can_average_correlated_high_headroom_taps() {
+    let input = [f32::MAX * 0.625; 2];
+    let got = run(
+        "oxitone.flanger",
+        &[("delayMs", 2.), ("depthMs", 0.), ("feedback", 0.)],
+        &[input; 128],
+    );
+    assert_eq!(got[96], input);
+}
+
+#[cfg(feature = "effects-full")]
+#[path = "stereo_precision/harmonics.rs"]
+mod harmonics;

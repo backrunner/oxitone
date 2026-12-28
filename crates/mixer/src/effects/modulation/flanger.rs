@@ -2,7 +2,7 @@ use crate::effects::{
     controls::{Control as C, Controls},
     fractional::FractionalDelay,
 };
-use oxitone_dsp::ftz::flush_denormal;
+use oxitone_dsp::gain_pan::stereo_to_mono;
 use oxitone_graph::{
     HostContext, Plugin, PluginCapabilities, PluginDescriptor, PluginInstance, ProcessContext,
 };
@@ -84,9 +84,9 @@ impl PluginInstance for Instance {
                 let y = self.lines[ch].read(delay);
                 let raw = ctx.inputs[ch][n];
                 let x = if raw.is_finite() { raw } else { 0.0 };
-                self.lines[ch].push(flush_denormal(x + y * v[3] as f32));
+                self.lines[ch].push((f64::from(x) + f64::from(y) * v[3]) as f32);
                 // Standard feed-forward comb at full insert mix, host can blend further.
-                ctx.outputs[ch][n] = 0.5 * (x + y);
+                ctx.outputs[ch][n] = stereo_to_mono(x, y);
                 active |= x.abs() > 1e-9;
             }
             self.tail = if active {

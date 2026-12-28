@@ -35,6 +35,7 @@ struct Instance {
     rate: f64,
     controls: Controls<11>,
     head_bump: [BiquadF64; 2],
+    bump_settings: Option<(bool, f64, f64)>,
     os: [Oversampler2x; 2],
     lines: [FractionalDelay; 2],
     phase: [[f64; 2]; 2],
@@ -44,13 +45,13 @@ struct Instance {
     hf_env: [f64; 2],
     ch_buf: [Vec<f32>; 2],
     drive_buf: Vec<f64>,
-    bias_buf: Vec<f64>,
+    bias_tanh_buf: Vec<f64>,
     hf_comp_buf: Vec<f64>,
     tone_buf: Vec<f64>,
     wow_buf: Vec<f64>,
     flutter_buf: Vec<f64>,
-    crosstalk_buf: Vec<f32>,
-    out_buf: Vec<f32>,
+    crosstalk_buf: Vec<f64>,
+    out_buf: Vec<f64>,
     speed15_buf: Vec<bool>,
     latency: usize,
     tick: u8,
@@ -64,6 +65,7 @@ impl Instance {
             rate,
             controls: Controls::new(&TABLE, rate),
             head_bump: [BiquadF64::new(unity), BiquadF64::new(unity)],
+            bump_settings: None,
             os: std::array::from_fn(|_| Oversampler2x::new(len)),
             lines: std::array::from_fn(|_| FractionalDelay::new((rate * 0.02) as usize + 8)),
             phase: [[0.; 2]; 2],
@@ -73,7 +75,7 @@ impl Instance {
             hf_env: [0.; 2],
             ch_buf: [vec![0.; len], vec![0.; len]],
             drive_buf: vec![1.; len],
-            bias_buf: vec![0.; len],
+            bias_tanh_buf: vec![0.; len],
             hf_comp_buf: vec![0.; len],
             tone_buf: vec![12000.; len],
             wow_buf: vec![0.15; len],
@@ -87,6 +89,11 @@ impl Instance {
     }
 
     fn update_head_bump(&mut self, speed15: bool, bump_db_raw: f64, bump_hz_raw: f64) {
+        let settings = (speed15, bump_db_raw, bump_hz_raw);
+        if self.bump_settings == Some(settings) {
+            return;
+        }
+        self.bump_settings = Some(settings);
         let bump_hz = bump_hz_raw * if speed15 { 0.85 } else { 1. };
         let bump_db = bump_db_raw + if speed15 && bump_db_raw > 0. { 1.2 } else { 0. };
         let c = design(BiquadKind::Peak, self.rate, bump_hz, 1.1, bump_db);
@@ -109,7 +116,7 @@ impl PluginInstance for Instance {
         self.lines = std::array::from_fn(|_| FractionalDelay::new((rate * 0.02) as usize + 8));
         self.ch_buf = [vec![0.; len], vec![0.; len]];
         self.drive_buf = vec![1.; len];
-        self.bias_buf = vec![0.; len];
+        self.bias_tanh_buf = vec![0.; len];
         self.hf_comp_buf = vec![0.; len];
         self.tone_buf = vec![12000.; len];
         self.wow_buf = vec![0.15; len];
@@ -141,7 +148,6 @@ impl PluginInstance for Instance {
                 latency,
                 rate2x,
                 drv: 1.0,
-                bias: 0.0,
                 bias_tanh: 0.0,
                 hf_c: 0.0,
                 base_tone: 12000.0,
@@ -153,13 +159,13 @@ impl PluginInstance for Instance {
                 hf_rel,
                 dc_c,
             };
-            let (mut bleed_c, mut gain_c) = (0.0f32, 1.0f32);
+            let (mut bleed_c, mut gain_c) = (0.0f64, 1.0f64);
             if settled {
                 let v = *self.controls.current();
                 let sp15 = v[0] < 0.5;
-                if self.tick == 0 {
-                    self.update_head_bump(sp15, v[3], v[4]);
-                }
+                // A partial block can leave every later block start off the
+                // 32-frame control grid. Apply any changed settings now.
+                self.update_head_bump(sp15, v[3], v[4]);
                 self.tick = (self.tick.wrapping_add(frames as u8)) & 31;
                 let bypass =
                     v[3] == 0.0 && self.head_bump[0].is_silent() && self.head_bump[1].is_silent();
@@ -177,8 +183,7 @@ impl PluginInstance for Instance {
                     }
                 }
                 settled_params.drv = 10f64.powf(v[1] / 20.);
-                settled_params.bias = v[2] * 0.45;
-                settled_params.bias_tanh = settled_params.bias.tanh();
+                settled_params.bias_tanh = (v[2] * 0.45).tanh();
                 settled_params.hf_c = v[5];
                 settled_params.base_tone = v[6] * if sp15 { 0.82 } else { 1. };
                 if settled_params.hf_c == 0.0 {
@@ -188,25 +193,30 @@ impl PluginInstance for Instance {
                 }
                 settled_params.w_amt = 0.001 * v[7];
                 settled_params.fl_amt = 0.00012 * v[8];
-                bleed_c = v[9] as f32;
-                gain_c = crate::effects::db_to_linear(v[10]);
+                bleed_c = v[9];
+                gain_c = crate::effects::db_to_linear_f64(v[10]);
             } else {
                 for n in 0..frames {
                     let v = self.controls.next();
                     let speed15 = v[0] < 0.5;
-                    if self.tick == 0 {
+                    if self.tick == 0
+                        || self.controls.is_settled()
+                        || self
+                            .bump_settings
+                            .is_none_or(|(speed, ..)| speed != speed15)
+                    {
                         self.update_head_bump(speed15, v[3], v[4]);
                     }
                     self.tick = (self.tick + 1) & 31;
                     self.speed15_buf[n] = speed15;
                     self.drive_buf[n] = 10f64.powf(v[1] / 20.);
-                    self.bias_buf[n] = v[2] * 0.45;
+                    self.bias_tanh_buf[n] = (v[2] * 0.45).tanh();
                     self.hf_comp_buf[n] = v[5];
                     self.tone_buf[n] = v[6];
                     self.wow_buf[n] = v[7];
                     self.flutter_buf[n] = v[8];
-                    self.crosstalk_buf[n] = v[9] as f32;
-                    self.out_buf[n] = crate::effects::db_to_linear(v[10]);
+                    self.crosstalk_buf[n] = v[9];
+                    self.out_buf[n] = crate::effects::db_to_linear_f64(v[10]);
                     for ch in 0..2 {
                         let raw = ctx.inputs[ch][offset + n];
                         let clean = if raw.is_finite() { raw } else { 0.0 };
@@ -216,7 +226,7 @@ impl PluginInstance for Instance {
             }
             let slices = UnsettledTapeSlices {
                 drive: &self.drive_buf[..frames],
-                bias: &self.bias_buf[..frames],
+                bias_tanh: &self.bias_tanh_buf[..frames],
                 hf_comp: &self.hf_comp_buf[..frames],
                 tone: &self.tone_buf[..frames],
                 wow: &self.wow_buf[..frames],
@@ -239,15 +249,15 @@ impl PluginInstance for Instance {
                 );
             }
             for n in 0..frames {
-                let (l, r) = (self.ch_buf[0][n], self.ch_buf[1][n]);
+                let (l, r) = (f64::from(self.ch_buf[0][n]), f64::from(self.ch_buf[1][n]));
                 let bleed = if settled {
                     bleed_c
                 } else {
                     self.crosstalk_buf[n]
                 };
                 let gain = if settled { gain_c } else { self.out_buf[n] };
-                ctx.outputs[0][offset + n] = (l * (1. - bleed * 0.5) + r * bleed) * gain;
-                ctx.outputs[1][offset + n] = (r * (1. - bleed * 0.5) + l * bleed) * gain;
+                ctx.outputs[0][offset + n] = ((l * (1. - bleed * 0.5) + r * bleed) * gain) as f32;
+                ctx.outputs[1][offset + n] = ((r * (1. - bleed * 0.5) + l * bleed) * gain) as f32;
             }
             offset += frames;
         }
@@ -255,6 +265,7 @@ impl PluginInstance for Instance {
 
     fn reset(&mut self) {
         self.controls.reset();
+        self.bump_settings = None;
         for b in &mut self.head_bump {
             b.reset();
         }

@@ -62,8 +62,8 @@ struct Instance {
     drive_buf: Vec<f64>,
     char_buf: Vec<u8>,
     silk_buf: Vec<f64>,
-    amount_buf: Vec<f32>,
-    out_buf: Vec<f32>,
+    amount_buf: Vec<f64>,
+    out_buf: Vec<f64>,
     flux_low: [f64; 2],
     dc_state: [f64; 2],
     tick: u8,
@@ -113,9 +113,12 @@ impl Instance {
 #[inline]
 fn shape(xd: f64, mode: u8, flux: f64) -> f64 {
     match mode {
-        1 => (xd + 0.22 * flux).tanh() + 0.12 * (((xd + 0.3).tanh() - 0.3f64.tanh()) - xd.tanh()),
+        1 => {
+            let t = xd.tanh();
+            (xd + 0.22 * flux).tanh() + 0.12 * (super::centered_tanh(t, 0.3f64.tanh()) - t)
+        }
         2 => 0.65 * xd.tanh() + 0.35 * (xd / (1. + xd.abs())),
-        _ => ((xd + 0.35).tanh() - 0.35f64.tanh()) / 0.8866,
+        _ => super::centered_tanh(xd.tanh(), 0.35f64.tanh()) / 0.8866,
     }
 }
 
@@ -169,8 +172,8 @@ impl PluginInstance for Instance {
                 self.drive_buf[n] = 10f64.powf(v[0] / 20.);
                 self.char_buf[n] = v[1].round().clamp(0., 2.) as u8;
                 self.silk_buf[n] = v[4] * 4.5;
-                self.amount_buf[n] = v[5] as f32;
-                self.out_buf[n] = crate::effects::db_to_linear(v[6]);
+                self.amount_buf[n] = v[5];
+                self.out_buf[n] = crate::effects::db_to_linear_f64(v[6]);
                 for ch in 0..2 {
                     let raw = ctx.inputs[ch][offset + n];
                     let x = if raw.is_finite() { raw } else { 0.0 };
@@ -213,8 +216,9 @@ impl PluginInstance for Instance {
                         flush_denormal_f64(self.dc_state[ch] + (v64 - self.dc_state[ch]) * dc_c);
                     let shaped = self.silk[ch].next((v64 - self.dc_state[ch]) as f32);
                     let amt = self.amount_buf[n];
-                    ctx.outputs[ch][offset + n] =
-                        (self.delayed_dry[ch][n] * (1. - amt) + shaped * amt) * self.out_buf[n];
+                    let mix =
+                        f64::from(self.delayed_dry[ch][n]) * (1. - amt) + f64::from(shaped) * amt;
+                    ctx.outputs[ch][offset + n] = (mix * self.out_buf[n]) as f32;
                 }
             }
             offset += frames;

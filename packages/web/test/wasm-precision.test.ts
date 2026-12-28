@@ -139,6 +139,41 @@ it("keeps asymmetric stereo PCM intact through neutral channel and master insert
   }
 });
 
+it.each([
+  ["oxitone.distortion", { mode: 3, bias: 0.5 }],
+  ["oxitone.exciter", { color: -1, midAmount: 0, highAmount: 1 }],
+] as const)("preserves the small-signal response of %s across native and Wasm", async (pluginId, parameters) => {
+  const frames = 4097;
+  async function response(level: number) {
+    const { project, channel } = await quietProject(96_000, (phase) => [
+      level * Math.sin(phase),
+      level * Math.cos(phase),
+    ]);
+    channel.addEffect({ pluginId, pluginVersion: "1.0.0", parameters });
+    const path = join(dir, "biased.wav");
+    await project.renderWav({ path, end: { frames: String(frames) }, bitDepth: "float32" });
+    engine.compile(project);
+    const wasm = Buffer.from(engine.renderWav({ frames, bitDepth: "float32" }));
+    return [await readFile(path), wasm].map((wav) => {
+      expect(wav.length).toBe(44 + frames * 8);
+      return Float64Array.from({ length: frames * 2 }, (_, i) => wav.readFloatLE(44 + 4 * i) / level);
+    });
+  }
+  // Compare scaled responses at the same operating point near silence.
+  // Allow small changes from the nonlinear transfer curve itself.
+  const reference = await response(2 ** -17);
+  for (const level of [2 ** -23, 2 ** -27]) {
+    const signals = await response(level);
+    for (const [i, signal] of signals.entries()) {
+      const original = reference[i]!;
+      const power = original.reduce((sum, x) => sum + x * x, 0);
+      const error = signal.reduce((sum, x, n) => sum + (x - original[n]!) ** 2, 0);
+      expect(power).toBeGreaterThan(1);
+      expect(error / power).toBeLessThan(1e-8);
+    }
+  }
+});
+
 it("rejects oversized source planes before decoding and preserves playback", () => {
   engine.compile(new Project({ sampleRate: 48_000 }));
   engine.transport({ command: "play", frame: 456 });

@@ -155,8 +155,8 @@ impl PluginInstance for Instance {
             }
             let linked = ch_lvl[0].max(ch_lvl[1]);
             let link = v[7];
-            let mix = v[8] as f32;
-            let makeup = crate::effects::db_to_linear(v[9]);
+            let mix = v[8];
+            let makeup = crate::effects::db_to_linear_f64(v[9]);
             for ch in 0..2 {
                 let det = linked * link + ch_lvl[ch] * (1. - link);
                 let lvl_db = 20. * det.max(1e-12).log10();
@@ -189,8 +189,9 @@ impl PluginInstance for Instance {
                 } else {
                     0.
                 };
-                let wet = dry * crate::effects::db_to_linear(gr_db);
-                ctx.outputs[ch][n] = (dry * (1. - mix) + wet * mix) * makeup;
+                let wet_gain = crate::effects::db_to_linear_f64(gr_db);
+                let gain = (1. - mix) + wet_gain * mix;
+                ctx.outputs[ch][n] = (f64::from(dry) * gain * makeup) as f32;
             }
         }
     }

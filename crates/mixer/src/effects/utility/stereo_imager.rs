@@ -4,6 +4,7 @@ use crate::effects::{
     crossover::Crossover,
     fractional::FractionalDelay,
 };
+use oxitone_dsp::gain_pan::stereo_width;
 use oxitone_graph::{
     HostContext, Plugin, PluginCapabilities, PluginDescriptor, PluginInstance, ProcessContext,
 };
@@ -134,16 +135,16 @@ impl PluginInstance for Instance {
             let active = in0.abs() > 1e-9 || in1.abs() > 1e-9;
             let bands_l = self.split[0].next(in0);
             let bands_r = self.split[1].next(in1);
-            let mut mid_sum = 0.0f64;
-            let mut side_sum = 0.0f64;
+            let mut left = 0.0;
+            let mut right = 0.0;
             let mut mid_hi = 0.0f64;
             for b in 0..3 {
                 let l = bands_l[b] as f64;
                 let r = bands_r[b] as f64;
                 let mid = 0.5 * (l + r);
-                let side = 0.5 * (l - r) * v[2 + b];
-                mid_sum += mid;
-                side_sum += side;
+                let [wide_l, wide_r] = stereo_width(l, r, v[2 + b]);
+                left += wide_l;
+                right += wide_r;
                 if b == 1 {
                     mid_hi += mid * 0.5;
                 } else if b == 2 {
@@ -161,10 +162,10 @@ impl PluginInstance for Instance {
                 }
                 decor = y;
             }
-            side_sum += decor * v[5] * 0.45;
-            let gain = crate::effects::db_to_linear(v[7]) as f64;
-            ctx.outputs[0][n] = ((mid_sum + side_sum) * gain) as f32;
-            ctx.outputs[1][n] = ((mid_sum - side_sum) * gain) as f32;
+            let spread = decor * v[5] * 0.45;
+            let gain = crate::effects::db_to_linear_f64(v[7]);
+            ctx.outputs[0][n] = ((left + spread) * gain) as f32;
+            ctx.outputs[1][n] = ((right - spread) * gain) as f32;
             self.tail = if active && v[5] > 1e-4 {
                 delay_frames.ceil() as u64 + ((self.rate * 0.015).ceil() as u64).max(64)
             } else {
