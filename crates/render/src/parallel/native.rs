@@ -1,14 +1,18 @@
 //! Native lock-free fork-join dispatcher for `RtPool`.
 
-use std::cell::UnsafeCell;
+use crossbeam_queue::ArrayQueue;
+use std::any::Any;
 use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
-use std::thread::{self, Thread};
+#[cfg(target_os = "macos")]
+use std::sync::Mutex;
+use std::sync::{Arc, OnceLock};
+use std::thread::{self, JoinHandle};
 
 use oxitone_core::OxitoneError;
 #[cfg(target_os = "macos")]
 use oxitone_io_macos::AudioWorkgroup;
 
+use super::batch::Batch;
 use super::worker::{desired_helpers, worker_loop};
 
 /// Cache-line padding (128 bytes for Apple Silicon L1/L2 lines).
@@ -17,68 +21,70 @@ pub(super) struct CachePadded<T>(pub(super) T);
 
 pub(super) type ErasedFn = unsafe fn(*const (), usize) -> Result<(), OxitoneError>;
 
+pub(super) enum Failure {
+    Error(OxitoneError),
+    Panic(Box<dyn Any + Send>),
+}
+
 pub(super) struct PoolInner {
     pub(super) in_use: CachePadded<AtomicBool>,
-    pub(super) epoch: CachePadded<AtomicU64>,
+    pub(super) batch: Batch,
     pub(super) next_item: CachePadded<AtomicUsize>,
-    pub(super) active_workers: CachePadded<AtomicUsize>,
     pub(super) parked_mask: CachePadded<AtomicU64>,
     pub(super) item_count: AtomicUsize,
-    pub(super) worker_limit: AtomicUsize,
     pub(super) task_fn: AtomicPtr<()>,
     pub(super) task_data: AtomicPtr<()>,
     pub(super) has_error: AtomicBool,
-    pub(super) error: Mutex<Option<OxitoneError>>,
+    pub(super) failures: ArrayQueue<Failure>,
     pub(super) shutdown: AtomicBool,
     pub(super) ready_workers: AtomicUsize,
     #[cfg(target_os = "macos")]
     pub(super) workgroup_gen: AtomicU64,
     #[cfg(target_os = "macos")]
     pub(super) workgroup: Mutex<Option<AudioWorkgroup>>,
-    /// Threads are written once at pool creation and read-only afterwards.
-    pub(super) threads: UnsafeCell<Vec<Thread>>,
 }
-
-// SAFETY: `threads` is initialized before any thread reads it and never
-// mutated afterwards; all mutable fields use atomics or cold-path mutexes.
-unsafe impl Send for PoolInner {}
-unsafe impl Sync for PoolInner {}
 
 pub struct RtPool {
     inner: Arc<PoolInner>,
-    helper_count: usize,
+    threads: Vec<JoinHandle<()>>,
 }
 
-struct ClaimGuard<'a>(&'a AtomicBool);
+struct ClaimGuard<'a>(&'a PoolInner);
 
 impl Drop for ClaimGuard<'_> {
     fn drop(&mut self) {
-        self.0.store(false, Ordering::Release);
+        // The publication guard drops first, including on caller unwind.
+        self.0
+            .task_fn
+            .store(std::ptr::null_mut(), Ordering::Relaxed);
+        self.0
+            .task_data
+            .store(std::ptr::null_mut(), Ordering::Relaxed);
+        if self.0.has_error.load(Ordering::Relaxed) {
+            while self.0.failures.pop().is_some() {}
+        }
+        self.0.in_use.0.store(false, Ordering::Release);
     }
 }
 
 impl RtPool {
-    fn new() -> Self {
-        let helper_count = desired_helpers();
+    fn new(helper_count: usize) -> Self {
         let inner = Arc::new(PoolInner {
             in_use: CachePadded(AtomicBool::new(false)),
-            epoch: CachePadded(AtomicU64::new(0)),
+            batch: Batch::default(),
             next_item: CachePadded(AtomicUsize::new(0)),
-            active_workers: CachePadded(AtomicUsize::new(0)),
             parked_mask: CachePadded(AtomicU64::new(0)),
             item_count: AtomicUsize::new(0),
-            worker_limit: AtomicUsize::new(0),
             task_fn: AtomicPtr::new(std::ptr::null_mut()),
             task_data: AtomicPtr::new(std::ptr::null_mut()),
             has_error: AtomicBool::new(false),
-            error: Mutex::new(None),
+            failures: ArrayQueue::new(helper_count.max(1)),
             shutdown: AtomicBool::new(false),
             ready_workers: AtomicUsize::new(0),
             #[cfg(target_os = "macos")]
             workgroup_gen: AtomicU64::new(0),
             #[cfg(target_os = "macos")]
             workgroup: Mutex::new(None),
-            threads: UnsafeCell::new(Vec::with_capacity(helper_count)),
         });
         let mut handles = Vec::with_capacity(helper_count);
         for id in 0..helper_count {
@@ -87,18 +93,14 @@ impl RtPool {
                 .name(format!("oxitone-dsp-{id}"))
                 .spawn(move || worker_loop(id, worker_inner))
                 .expect("failed to spawn DSP worker");
-            handles.push(join.thread().clone());
-        }
-        // SAFETY: no dispatch can occur before `Self::new` returns.
-        unsafe {
-            *inner.threads.get() = handles;
+            handles.push(join);
         }
         while inner.ready_workers.load(Ordering::Acquire) < helper_count {
             thread::yield_now();
         }
         Self {
             inner,
-            helper_count,
+            threads: handles,
         }
     }
 
@@ -110,7 +112,7 @@ impl RtPool {
 
     pub fn global() -> &'static Self {
         static POOL: OnceLock<RtPool> = OnceLock::new();
-        POOL.get_or_init(RtPool::new)
+        POOL.get_or_init(|| RtPool::new(desired_helpers()))
     }
 
     /// Attach or clear the CoreAudio Audio Workgroup for all helper threads.
@@ -122,11 +124,9 @@ impl RtPool {
         }
         self.inner.workgroup_gen.fetch_add(1, Ordering::Release);
         let parked = self.inner.parked_mask.0.load(Ordering::SeqCst);
-        // SAFETY: `threads` is immutable after construction.
-        let threads = unsafe { &*self.inner.threads.get() };
-        for (id, thread) in threads.iter().enumerate() {
+        for (id, handle) in self.threads.iter().enumerate() {
             if parked & (1u64 << id) != 0 {
-                thread.unpark();
+                handle.thread().unpark();
             }
         }
     }
@@ -139,7 +139,7 @@ impl RtPool {
     where
         F: Fn(usize) -> Result<(), OxitoneError> + Sync,
     {
-        if count <= 1 || self.helper_count == 0 {
+        if count <= 1 || self.threads.is_empty() {
             for i in 0..count {
                 f(i)?;
             }
@@ -157,14 +157,14 @@ impl RtPool {
             }
             return Ok(());
         }
-        let _claim = ClaimGuard(&self.inner.in_use.0);
-        let helpers_needed = (count - 1).min(self.helper_count);
+        let _claim = ClaimGuard(&self.inner);
+        let helpers_needed = (count - 1).min(self.threads.len());
         unsafe fn trampoline<F: Fn(usize) -> Result<(), OxitoneError> + Sync>(
             data: *const (),
             index: usize,
         ) -> Result<(), OxitoneError> {
             // SAFETY: `data` points to `&F` on the caller's stack, which
-            // outlives every participating worker via `active_workers`.
+            // outlives every participant via the publication guard.
             let f = unsafe { &*(data as *const F) };
             f(index)
         }
@@ -177,24 +177,15 @@ impl RtPool {
             .store((f as *const F).cast::<()>().cast_mut(), Ordering::Relaxed);
         self.inner.item_count.store(count, Ordering::Relaxed);
         self.inner.next_item.0.store(0, Ordering::Relaxed);
-        self.inner
-            .worker_limit
-            .store(helpers_needed, Ordering::Relaxed);
-        self.inner
-            .active_workers
-            .0
-            .store(helpers_needed, Ordering::Relaxed);
         self.inner.has_error.store(false, Ordering::Relaxed);
 
         // Publish batch to helpers and wake any participating helper that parked.
-        self.inner.epoch.0.fetch_add(1, Ordering::SeqCst);
+        let published = self.inner.batch.publish(helpers_needed);
         let parked = self.inner.parked_mask.0.load(Ordering::SeqCst);
         if parked != 0 {
-            // SAFETY: `threads` is immutable after `RtPool::new`.
-            let threads = unsafe { &*self.inner.threads.get() };
-            for (id, thread) in threads.iter().enumerate().take(helpers_needed) {
+            for (id, handle) in self.threads.iter().enumerate().take(helpers_needed) {
                 if parked & (1u64 << id) != 0 {
-                    thread.unpark();
+                    handle.thread().unpark();
                 }
             }
         }
@@ -202,42 +193,44 @@ impl RtPool {
         let mut local_err: Option<OxitoneError> = None;
         loop {
             let idx = self.inner.next_item.0.fetch_add(1, Ordering::Relaxed);
-            if idx >= count {
+            if idx >= count || self.inner.has_error.load(Ordering::Relaxed) {
                 break;
             }
-            if local_err.is_none() && !self.inner.has_error.load(Ordering::Relaxed) {
-                if let Err(err) = f(idx) {
-                    self.inner.has_error.store(true, Ordering::Relaxed);
-                    local_err = Some(err);
+            if let Err(err) = f(idx) {
+                self.inner.has_error.store(true, Ordering::Relaxed);
+                local_err = Some(err);
+                break;
+            }
+        }
+
+        // No new helper may take a task pointer once this returns.
+        drop(published);
+        if self.inner.has_error.load(Ordering::Relaxed) {
+            while let Some(failure) = self.inner.failures.pop() {
+                match failure {
+                    Failure::Error(error) => {
+                        local_err.get_or_insert(error);
+                    }
+                    Failure::Panic(payload) => std::panic::resume_unwind(payload),
                 }
             }
         }
-
-        // Wait until every participating helper finishes before `f` goes out of scope.
-        while self.inner.active_workers.0.load(Ordering::Acquire) != 0 {
-            core::hint::spin_loop();
-        }
-
-        self.inner
-            .task_fn
-            .store(std::ptr::null_mut(), Ordering::Relaxed);
-        self.inner
-            .task_data
-            .store(std::ptr::null_mut(), Ordering::Relaxed);
-
-        if let Some(err) = local_err {
-            if let Ok(mut slot) = self.inner.error.lock() {
-                *slot = None;
-            }
-            return Err(err);
-        }
-        if self.inner.has_error.load(Ordering::Acquire) {
-            if let Ok(mut slot) = self.inner.error.lock() {
-                if let Some(err) = slot.take() {
-                    return Err(err);
-                }
-            }
-        }
-        Ok(())
+        local_err.map_or(Ok(()), Err)
     }
 }
+
+impl Drop for RtPool {
+    fn drop(&mut self) {
+        self.inner.shutdown.store(true, Ordering::Release);
+        for worker in &self.threads {
+            worker.thread().unpark();
+        }
+        for worker in self.threads.drain(..) {
+            let _ = worker.join();
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "../../tests/unit/parallel/native.rs"]
+mod tests;

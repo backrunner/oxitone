@@ -1,5 +1,6 @@
 //! Realtime DSP helper worker loop and P-core sizing for `RtPool`.
 
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::thread;
@@ -8,7 +9,7 @@ use std::time::Duration;
 #[cfg(target_os = "macos")]
 use oxitone_io_macos::AudioWorkgroup;
 
-use super::native::{ErasedFn, PoolInner};
+use super::native::{ErasedFn, Failure, PoolInner};
 
 /// Brief spin before parking so consecutive phases within one audio block
 /// (instruments -> chains -> mixer levels) dispatch in sub-microsecond time
@@ -66,7 +67,6 @@ pub(super) fn worker_loop(id: usize, inner: Arc<PoolInner>) {
         let _ = oxitone_io_macos::thread::set_time_constraint(period, period / 2, period);
     }
     let bit = 1u64 << id;
-    let mut last_epoch = 0u64;
     let mut spins: u32 = 0;
     #[cfg(target_os = "macos")]
     let mut wg_gen = inner.workgroup_gen.load(Ordering::Acquire);
@@ -80,35 +80,33 @@ pub(super) fn worker_loop(id: usize, inner: Arc<PoolInner>) {
         let _wg_guard = active_wg.as_ref().and_then(|wg| wg.join());
 
         loop {
-            let current_epoch = inner.epoch.0.load(Ordering::Acquire);
-            if current_epoch != last_epoch {
-                last_epoch = current_epoch;
+            if let Some(_participant) = inner.batch.try_join(bit) {
                 spins = 0;
-                if id < inner.worker_limit.load(Ordering::Relaxed) {
+                let result = catch_unwind(AssertUnwindSafe(|| {
                     let count = inner.item_count.load(Ordering::Relaxed);
                     let raw_fn = inner.task_fn.load(Ordering::Relaxed);
                     let data = inner.task_data.load(Ordering::Relaxed) as *const ();
-                    // SAFETY: caller published `task_fn`/`task_data` before
-                    // bumping `epoch` and waits for `active_workers == 0`.
+                    // SAFETY: the acquired participation bit keeps this
+                    // batch's function and stack data live until we leave.
                     let func: ErasedFn = unsafe { std::mem::transmute(raw_fn) };
                     loop {
                         let idx = inner.next_item.0.fetch_add(1, Ordering::Relaxed);
-                        if idx >= count {
-                            break;
+                        if idx >= count || inner.has_error.load(Ordering::Relaxed) {
+                            return Ok(());
                         }
-                        if !inner.has_error.load(Ordering::Relaxed) {
-                            if let Err(err) = unsafe { func(data, idx) } {
-                                inner.has_error.store(true, Ordering::Release);
-                                if let Ok(mut slot) = inner.error.lock() {
-                                    if slot.is_none() {
-                                        *slot = Some(err);
-                                    }
-                                }
-                            }
-                        }
+                        // SAFETY: each index is claimed once in this batch.
+                        unsafe { func(data, idx) }?;
                     }
-                    inner.active_workers.0.fetch_sub(1, Ordering::Release);
-                }
+                }));
+                let failure = match result {
+                    Ok(Ok(())) => continue,
+                    Ok(Err(err)) => Failure::Error(err),
+                    Err(payload) => Failure::Panic(payload),
+                };
+                inner.has_error.store(true, Ordering::Relaxed);
+                // At most one failure per helper per publication.
+                let queued = inner.failures.push(failure);
+                debug_assert!(queued.is_ok());
                 continue;
             }
 
@@ -134,7 +132,7 @@ pub(super) fn worker_loop(id: usize, inner: Arc<PoolInner>) {
                 let wg_unchanged = inner.workgroup_gen.load(Ordering::SeqCst) == wg_gen;
                 #[cfg(not(target_os = "macos"))]
                 let wg_unchanged = true;
-                if inner.epoch.0.load(Ordering::SeqCst) == last_epoch
+                if !inner.batch.invited(bit)
                     && !inner.shutdown.load(Ordering::Acquire)
                     && wg_unchanged
                 {

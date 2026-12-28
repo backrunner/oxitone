@@ -99,6 +99,11 @@ ALAC，先独立解码确认编码器保留输入平面，再验证每个声道�
   在模拟输出上分别计时 direct、buffered 回调和 worker，包含 44.1/48/96/192 kHz
   设备时钟。该测试连续调用 pull，调度抖动会影响尾部耗时。配合按时钟运行的
   `realtime-soak --simulated` 检查 xruns 和 deadline misses。
+- `cargo test -p oxitone-render --lib parallel::` 验证批次大小切换、迟到的 helper、
+  嵌套调用、已加入者的写入可见性和异常恢复。`cargo test -p oxitone-render --test parallel_determinism`
+  检查并行图的输出和零分配。使用 `realtime-soak --simulated --seconds 600 --tracks 16 --metronome`
+  压测默认四块缓冲，记录单次停顿、连续超时告警和实际欠载。保留失败轮次。
+  人工延迟须注明注入点，尚未领取的任务可以由其他线程完成，正在写 PCM 的任务必须等其退出。
 
 ## 必备 benchmark
 

@@ -260,10 +260,10 @@ packed little-endian float32 及一致的通道和字节跨度。支持分组输
 
 ## 线程模型与平滑播放
 
-Phase 1 没有音频输入，延迟敏感点只有 transport 响应和参数变化，因此默认采用 render-ahead 架构换取对调度抖动的免疫：
+Phase 1 没有音频输入，延迟敏感点只有 transport 响应和参数变化，因此默认采用 render-ahead 架构吸收短时调度抖动：
 
 - 专用 realtime render worker 线程把 graph 渲染进预分配的 SPSC ring buffer（缓存行填充游标、按精确逻辑帧容量限深以避免非 2 的幂 `renderAheadBlocks` 隐式增加延迟）；CoreAudio HAL callback 在交错输出对齐时直接零拷贝拉取到 HAL buffer，不做 DSP，拉取后通过无锁 `WorkerWake` 仅在 worker 真正停泊时立即唤醒。worker 与并行 DSP helper 线程使用 time-constraint 策略，并在 macOS 上加入目标设备的 CoreAudio `AudioWorkgroup`（`kAudioDevicePropertyIOThreadOSWorkgroup`），不与控制线程共享任何锁。
-- `renderAheadBlocks` 默认 4（48 kHz/128 frames 下约 10.7 ms 安全垫），可配 2..16。只要平均 CPU 占用低于容量，单点调度抖动被 ring 吸收，不产生爆音。
+- `renderAheadBlocks` 默认 4（48 kHz/128 frames 下约 10.7 ms 安全垫），可配 2..16。生产者暂停超过已排队 PCM 的时长仍会欠载，平均 CPU 占用不能说明最长停顿。
 - 控制延迟语义：transport/parameter 命令在 ring horizon 生效，`controlLatency ≈ renderAheadBlocks * blockSize / sampleRate + 设备输出延迟`；facade 暴露当前 horizon frame 供调用方对齐 UI。
 - Preview 在控制线程预生成 metronome click，默认禁用；标题栏开关经同一有界 worker
   队列传递 boolean，direct/buffered 均在 block boundary 更新已准备的 click 状态。
@@ -288,6 +288,7 @@ Ring 至少能容纳一个设备 slice。重采样或 slice 不是 blockSize 整
 - Voice pool 在 prepare 阶段预分配并有编译期上限；超限按 quietest-then-oldest 策略 steal，steal 过程不分配内存。
 - 每 block 更新一次 atomic `engineLoad`（block 渲染耗时 / deadline 的 EMA）；控制线程采样上抛，接近预算时先产生 `PerformanceWarning` 诊断，让调用方有机会降级（减 voice/效果），而不是等到 xrun。
 - 并行图执行（`RtPool`）：在无跨轨 MIDI 路由且轨道数 `>= 4`（或含隔离插件且 `>= 2`）、或 Mixer 存在同层多 bus 的 DAG 层时，使用预热的无锁、零分配 fork-join 线程池并行执行彼此独立的 Channel instrument/chain 与同层 Mixer bus 本地处理，所有汇总（bus 输入累加、send/aux 路由、Master 求和）仍按编译期固定 ID 顺序串行完成，确保与单线程逐 bit 一致。工作线程数按性能核上限配置（macOS `hw.perflevel0.physicalcpu - 1`，避免 E-core 尾延迟），启动时开启 FTZ/DAZ 并加入设备 Audio Workgroup；若池已被并发图占用或处于 `wasm32` 目标，无锁退回串行执行。
+- 每批在同一个原子字中记录获邀和已加入的 helper。只有领取成功后才能读取本批任务和借用指针。调用线程做完可领取的工作后原子撤销剩余邀请，等待所有已加入者退出，确保汇总时可以看见其 PCM 写入。迟到的 helper 可以加入后续批次，不能继续使用上一批的指针。异常展开也要等待已加入者并清理借用。每个 helper 每批至多报告一次错误，使用启动阶段预分配的有界队列。
 
 ## 错误与恢复
 

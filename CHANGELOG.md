@@ -48,6 +48,8 @@ conventional commits (`type(scope): description`).
 
 ### Fixed
 
+- Avoid stalling native rendering for DSP helpers that never joined a batch.
+  A late helper must claim the current batch before accessing its buffers.
 - Allow a Web project to refer to identical ISO container bytes as both M4A
   and MP4, regardless of import order.
 - Keep rendering Web Audio while importing samples. The browser checks the

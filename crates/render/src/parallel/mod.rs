@@ -8,7 +8,8 @@
 //! - Zero heap allocation and zero mutex acquisition on the dispatch path:
 //!   work items are distributed via an atomic work-stealing counter and
 //!   stack-borrowed type-erased closures whose lifetime is strictly bounded
-//!   by the completion barrier (`active_workers == 0`).
+//!   by the completion barrier. Only helpers that claimed the batch can
+//!   access the closure. The owner withdraws unused invitations.
 //! - Single-owner `try_claim`: if another graph in the process is already
 //!   executing a batch concurrently, the caller falls back immediately to
 //!   sequential execution without blocking or deadlocking.
@@ -18,6 +19,8 @@
 use oxitone_core::OxitoneError;
 use oxitone_mixer::ParallelRunner;
 
+#[cfg(not(target_family = "wasm"))]
+mod batch;
 #[cfg(not(target_family = "wasm"))]
 mod native;
 #[cfg(not(target_family = "wasm"))]
