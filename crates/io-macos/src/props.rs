@@ -3,8 +3,8 @@
 //! setup, rebuild); none of it is reachable from the HAL callback.
 
 use coreaudio_sys::{
-    AudioObjectGetPropertyData, AudioObjectGetPropertyDataSize, AudioObjectID,
-    AudioObjectPropertyAddress, AudioObjectSetPropertyData, OSStatus,
+    kAudioHardwareBadPropertySizeError, AudioObjectGetPropertyData, AudioObjectGetPropertyDataSize,
+    AudioObjectID, AudioObjectPropertyAddress, AudioObjectSetPropertyData, OSStatus,
 };
 
 pub(crate) fn address(selector: u32, scope: u32) -> AudioObjectPropertyAddress {
@@ -41,11 +41,14 @@ pub(crate) fn get<T: Copy + Default>(
             &mut value as *mut T as *mut _,
         )
     };
-    if status == 0 {
-        Ok(value)
-    } else {
-        Err(status)
+    if status != 0 {
+        return Err(status);
     }
+    // Never interpret a short property as a partially defaulted clock or format.
+    if size as usize != std::mem::size_of::<T>() {
+        return Err(kAudioHardwareBadPropertySizeError as OSStatus);
+    }
+    Ok(value)
 }
 
 /// Read a variable-length property as raw bytes.
@@ -72,12 +75,14 @@ pub(crate) fn get_vec(
             buffer.as_mut_ptr() as *mut _,
         )
     };
-    if status == 0 {
-        buffer.truncate(size as usize);
-        Ok(buffer)
-    } else {
-        Err(status)
+    if status != 0 {
+        return Err(status);
     }
+    if size as usize > buffer.len() {
+        return Err(kAudioHardwareBadPropertySizeError as OSStatus);
+    }
+    buffer.truncate(size as usize);
+    Ok(buffer)
 }
 
 /// Write a single POD value.

@@ -206,6 +206,44 @@ impl RunningSink for ManualSink {
 }
 
 #[test]
+fn paused_format_change_rebuilds_the_channel_layout() {
+    let (session, monitor) = setup(LatencyMode::Direct, DeviceChangePolicy::Pause);
+    wait_until(|| session.cursor() >= 256);
+    let (prepared, mut pull) = monitor
+        .rebuild(DeviceEvent::OutputFormatChanged, |target| {
+            assert_eq!(target, OutputTarget::Current(0));
+            Ok(Prepared::Simulated(SimulatedSinkConfig {
+                channels: 4,
+                ..sink(48_000., 128)
+            }))
+        })
+        .unwrap()
+        .unwrap();
+    *session.shared.sink.lock().unwrap() = Some(Box::new(ManualSink(prepared.info())));
+    let mut pcm = [1.0f32; 512];
+    pull(&mut pcm);
+    assert_eq!(session.transport_state(), TransportState::Paused);
+    assert_eq!(pcm, [0.; 512]);
+    session
+        .transport(TransportCmd::Play {
+            from: Some(0),
+            loop_region: None,
+        })
+        .unwrap();
+    let mut audible = false;
+    for _ in 0..12 {
+        pcm.fill(1.);
+        pull(&mut pcm);
+        for &[l, r, a, b] in pcm.as_chunks::<4>().0 {
+            assert_eq!([a, b], [0., 0.]);
+            audible |= l.abs() > 0.01 && r.abs() > 0.01;
+        }
+    }
+    assert!(audible);
+    assert_eq!(session.cursor(), 12 * 128);
+}
+
+#[test]
 fn resumed_device_pcm_matches_offline_after_changing_clocks() {
     // Exercise the real output chain. Only the driver clock is manual.
     let (session, monitor) = setup(LatencyMode::Direct, DeviceChangePolicy::Pause);

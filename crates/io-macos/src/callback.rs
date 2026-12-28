@@ -2,6 +2,10 @@
 use crate::stream::Pull;
 use coreaudio_sys::{AudioBuffer, AudioBufferList, AudioDeviceID, AudioTimeStamp, OSStatus};
 use std::ptr;
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
 
 pub(crate) struct CallbackState {
     pull: Pull,
@@ -9,6 +13,7 @@ pub(crate) struct CallbackState {
     max_frames: usize,
     scratch: Vec<f32>,
     ftz_done: bool,
+    pub(crate) invalidated: Arc<AtomicBool>,
 }
 
 impl CallbackState {
@@ -19,6 +24,7 @@ impl CallbackState {
             max_frames,
             scratch: vec![0.0; max_frames * channels],
             ftz_done: false,
+            invalidated: Arc::new(AtomicBool::new(false)),
         }
     }
 
@@ -26,6 +32,11 @@ impl CallbackState {
     // the special case of one channel per buffer. Validate before consuming
     // any audio so a device format transition cannot leak stale samples.
     fn frames(&self, buffers: &[AudioBuffer]) -> Option<usize> {
+        // A change from float32 to integer PCM can preserve the byte layout.
+        // Once notified, only a freshly validated callback may pull more PCM.
+        if self.invalidated.load(Ordering::Acquire) {
+            return None;
+        }
         let mut frames = None;
         let mut channels = 0;
         for buf in buffers {

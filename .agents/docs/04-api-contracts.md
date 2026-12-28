@@ -799,8 +799,9 @@ export interface EngineOptions {
 }
 // 注意: adapt-device 会把设备 nominal rate 设为项目采样率,该修改对全系统生效;
 // 不支持或设置失败时自动回落 resample 并产生诊断。
-// pause 策略在设备变更时暂停。当前设备原地改变采样率或缓冲大小时，会按实际
-// 配置刷新转换器与输出延迟。默认设备变化不会自动改道。需要显式 play 恢复。
+// pause 策略在设备变更时暂停。当前设备原地改变采样率、缓冲、输出流、虚拟格式
+// 或首选立体声通道时，按实际配置刷新转换器、映射与延迟。需要显式 play 恢复。
+// 默认设备变化不会自动改道。原设备移除或格式不受支持时，play 返回 DeviceUnavailable。
 export interface OutputDeviceInfo {
   id: string;
   name: string;

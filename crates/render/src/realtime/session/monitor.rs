@@ -105,7 +105,9 @@ impl MonitorCtx {
                 DeviceEvent::DeviceRemoved => {
                     return Err(device_unavailable("the selected output device was removed"));
                 }
-                DeviceEvent::NominalRateChanged | DeviceEvent::BufferSizeChanged => {}
+                DeviceEvent::NominalRateChanged
+                | DeviceEvent::BufferSizeChanged
+                | DeviceEvent::OutputFormatChanged => {}
             }
         } else {
             self.shared.push_pending(DiagnosticEvent::new(

@@ -106,13 +106,8 @@ pub(crate) fn safety_offset_frames(device: AudioDeviceID) -> u32 {
     .unwrap_or(0)
 }
 
-/// Sum of `mNumberChannels` over all output-stream buffers. The variable-
-/// length `AudioBufferList` layout on 64-bit is `u32 count` (padded to 8)
-/// followed by packed `AudioBuffer { u32 channels, u32 bytes, *mut data }`
-/// entries (16 bytes each, 8-byte aligned).
+/// Count only complete stream configurations, even during a route change.
 pub(crate) fn output_channels(device: AudioDeviceID) -> u32 {
-    const BUFFER_LEN: usize = 16;
-    const BUFFERS_OFFSET: usize = 8;
     let raw = match props::get_vec(
         device,
         &address(
@@ -123,24 +118,22 @@ pub(crate) fn output_channels(device: AudioDeviceID) -> u32 {
         Ok(raw) => raw,
         Err(_) => return 0,
     };
-    if raw.len() < 4 {
-        return 0;
-    }
-    let count = u32::from_le_bytes([raw[0], raw[1], raw[2], raw[3]]) as usize;
-    let mut channels = 0;
-    for index in 0..count {
-        let offset = BUFFERS_OFFSET + index * BUFFER_LEN;
-        if raw.len() < offset + BUFFER_LEN {
-            break;
-        }
-        channels += u32::from_le_bytes([
-            raw[offset],
-            raw[offset + 1],
-            raw[offset + 2],
-            raw[offset + 3],
-        ]);
-    }
-    channels
+    channel_count(&raw).unwrap_or(0)
+}
+
+fn channel_count(raw: &[u8]) -> Option<u32> {
+    use coreaudio_sys::{AudioBuffer, AudioBufferList};
+    let count = u32::from_ne_bytes(*raw.first_chunk()?) as usize;
+    let data = raw.get(std::mem::offset_of!(AudioBufferList, mBuffers)..)?;
+    let (buffers, _) = data.as_chunks::<{ std::mem::size_of::<AudioBuffer>() }>();
+    // The configuration may be unaligned. Read mNumberChannels at the start
+    // of each complete record without materializing or following data pointers.
+    buffers
+        .get(..count)?
+        .iter()
+        .try_fold(0u32, |total, buffer| {
+            total.checked_add(u32::from_ne_bytes(*buffer.first_chunk()?))
+        })
 }
 
 pub fn device_is_alive(device: AudioDeviceID) -> bool {
@@ -228,3 +221,7 @@ pub fn device_for_uid(uid: Option<&str>) -> Result<AudioDeviceID, OxitoneError> 
             .ok_or_else(|| device_unavailable("no default audio output device is available")),
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/device.rs"]
+mod tests;

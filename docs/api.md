@@ -317,9 +317,11 @@ the system-wide output rate. Choose `"resample"` to keep the device clock and
 convert on the render worker. `session.outputLatency()` reports project frames.
 
 With `deviceChangePolicy: "pause"`, a change of default output pauses transport
-and retains the original route. If the current device changes rate or buffer size,
-Oxitone reads its new settings, updates the converter and latency, and falls back
-to buffered playback when direct mode is incompatible. Call `session.play()` to
+and retains the original route. If the current device changes its rate, buffer
+size, output streams, virtual format or preferred stereo pair, Oxitone silences
+the old callback on notification and reads the new settings without changing
+them. It updates the converter, channel mapping and latency, and falls back to
+buffered playback when direct mode is incompatible. Call `session.play()` to
 resume. If the device is removed or the new format is unavailable, playback and
 latency queries return `DeviceUnavailable`. Compile a fresh session with a usable
 output device before resuming.

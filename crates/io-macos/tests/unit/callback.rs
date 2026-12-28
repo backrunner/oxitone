@@ -10,9 +10,9 @@ fn buffer(data: &mut [u8], width: u32) -> AudioBuffer {
 }
 
 fn numbers(data: &[u8]) -> Vec<f32> {
-    data.chunks_exact(4)
-        .map(|b| f32::from_ne_bytes(b.try_into().unwrap()))
-        .collect()
+    let (samples, remainder) = data.as_chunks::<4>();
+    assert!(remainder.is_empty());
+    samples.iter().copied().map(f32::from_ne_bytes).collect()
 }
 
 fn state(channels: usize) -> CallbackState {
@@ -71,4 +71,15 @@ fn mismatched_oversized_or_incomplete_buffers_are_cleared_without_pull() {
     // SAFETY: the declared size is valid even though it exceeds the prepared slice.
     unsafe { core.fill(&mut [buffer(&mut huge, 2)]) };
     assert_eq!(huge, [0; 24]);
+}
+
+#[test]
+fn invalidated_stream_does_not_pull_or_leave_planar_data() {
+    let mut core = CallbackState::new(Box::new(|_| panic!("stale stream consumed PCM")), 2, 2);
+    core.invalidated.store(true, Ordering::Release);
+    let mut l = [0xffu8; 8];
+    let mut r = [0xffu8; 8];
+    // SAFETY: buffers are live, distinct and exclusive.
+    unsafe { core.fill(&mut [buffer(&mut l, 1), buffer(&mut r, 1)]) };
+    assert_eq!((l, r), ([0; 8], [0; 8]));
 }

@@ -22,6 +22,7 @@ pub enum DeviceEvent {
     DeviceRemoved,
     NominalRateChanged,
     BufferSizeChanged,
+    OutputFormatChanged,
 }
 
 #[derive(Debug, Clone)]

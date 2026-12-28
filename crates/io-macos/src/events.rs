@@ -1,15 +1,20 @@
-//! Device-change listeners. Listener procs run on HAL notification threads
-//! (never on the audio callback thread); they only classify the changed
-//! property and forward a `DeviceEvent` over an `mpsc` channel to the
-//! session monitor thread, where all rebuild work happens
-//! (03-audio-runtime-spec.md §低延迟和设备: 回调只置 atomic/发控制线程队列).
+//! Device-change notifications invalidate stale PCM and wake the monitor.
+//! Notifications for these settings run off the audio thread. IOProc only
+//! reads its own atomic flag and never consults the listener registry.
 
-use std::sync::mpsc::Sender;
+use std::collections::BTreeMap;
+use std::sync::{
+    atomic::{AtomicBool, AtomicUsize, Ordering},
+    mpsc::Sender,
+    Arc, Mutex, MutexGuard,
+};
 
 use coreaudio_sys::{
     kAudioDevicePropertyBufferFrameSize, kAudioDevicePropertyDeviceIsAlive,
-    kAudioDevicePropertyNominalSampleRate, kAudioHardwarePropertyDefaultOutputDevice,
-    kAudioObjectPropertyScopeGlobal, kAudioObjectSystemObject, AudioObjectAddPropertyListener,
+    kAudioDevicePropertyNominalSampleRate, kAudioDevicePropertyPreferredChannelsForStereo,
+    kAudioDevicePropertyStreams, kAudioHardwarePropertyDefaultOutputDevice,
+    kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyScopeOutput, kAudioObjectSystemObject,
+    kAudioStreamPropertyVirtualFormat, AudioObjectAddPropertyListener, AudioObjectHasProperty,
     AudioObjectID, AudioObjectPropertyAddress, AudioObjectRemovePropertyListener, OSStatus,
 };
 use oxitone_core::error::{codes, OxitoneError};
@@ -24,24 +29,38 @@ pub enum DeviceEvent {
     DeviceRemoved,
     NominalRateChanged,
     BufferSizeChanged,
+    OutputFormatChanged,
 }
 
+#[derive(Clone)]
 struct ListenerClient {
     sender: Sender<DeviceEvent>,
+    invalidated: Arc<AtomicBool>,
 }
 
-/// SAFETY: `client` is a leaked `Box<ListenerClient>` owned by the
-/// accompanying `ListenerGuard`, which removes every registration before
-/// reclaiming the box, so the pointer is valid for the registration's
-/// lifetime. Runs on an HAL notification thread; the channel send is the
-/// only effect (bounded work, no locks on the audio path).
+// A stream object can disappear before unregistering its listener. Pass an
+// opaque, never-reused key, so even a late notification cannot dereference
+// freed state or invalidate the replacement. Never call HAL with this lock.
+fn clients() -> MutexGuard<'static, BTreeMap<usize, ListenerClient>> {
+    static CLIENTS: Mutex<BTreeMap<usize, ListenerClient>> = Mutex::new(BTreeMap::new());
+    CLIENTS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// SAFETY: HAL supplies a readable array for this call. The client value
+/// identifies a registration and is never dereferenced.
 unsafe extern "C" fn listener_proc(
     _object: AudioObjectID,
     count: u32,
     addresses: *const AudioObjectPropertyAddress,
     client: *mut std::ffi::c_void,
 ) -> OSStatus {
-    let client = unsafe { &*(client as *const ListenerClient) };
+    if count == 0 || addresses.is_null() {
+        return 0;
+    }
+    let registrations = clients();
+    let Some(client) = registrations.get(&client.addr()) else {
+        return 0;
+    };
     let addresses = unsafe { std::slice::from_raw_parts(addresses, count as usize) };
     for address in addresses {
         let event = if address.mSelector == kAudioHardwarePropertyDefaultOutputDevice {
@@ -52,11 +71,20 @@ unsafe extern "C" fn listener_proc(
             DeviceEvent::NominalRateChanged
         } else if address.mSelector == kAudioDevicePropertyBufferFrameSize {
             DeviceEvent::BufferSizeChanged
+        } else if (address.mSelector == kAudioStreamPropertyVirtualFormat
+            && address.mScope == kAudioObjectPropertyScopeGlobal)
+            || (address.mScope == kAudioObjectPropertyScopeOutput
+                && (address.mSelector == kAudioDevicePropertyStreams
+                    || address.mSelector == kAudioDevicePropertyPreferredChannelsForStereo))
+        {
+            DeviceEvent::OutputFormatChanged
         } else {
             continue;
         };
-        // A full/closed channel only loses a hint; the monitor also
-        // re-reads live device state on every rebuild.
+        // The previous device can remain usable when only the default changes.
+        if event != DeviceEvent::DefaultDeviceChanged {
+            client.invalidated.store(true, Ordering::Release);
+        }
         let _ = client.sender.send(event);
     }
     0
@@ -67,42 +95,98 @@ struct Registration {
     address: AudioObjectPropertyAddress,
 }
 
-/// Owns a set of property listeners; removes them on drop before the
-/// client box is reclaimed.
+fn stereo_property() -> AudioObjectPropertyAddress {
+    address(
+        kAudioDevicePropertyPreferredChannelsForStereo,
+        kAudioObjectPropertyScopeOutput,
+    )
+}
+
+fn registrations(
+    device: AudioObjectID,
+    streams: &[AudioObjectID],
+    has_stereo: bool,
+) -> Vec<Registration> {
+    let mut registrations = vec![
+        Registration {
+            object: kAudioObjectSystemObject,
+            address: global(kAudioHardwarePropertyDefaultOutputDevice),
+        },
+        Registration {
+            object: device,
+            address: address(kAudioDevicePropertyStreams, kAudioObjectPropertyScopeOutput),
+        },
+    ];
+    if has_stereo {
+        registrations.push(Registration {
+            object: device,
+            address: stereo_property(),
+        });
+    }
+    for selector in [
+        kAudioDevicePropertyDeviceIsAlive,
+        kAudioDevicePropertyNominalSampleRate,
+        kAudioDevicePropertyBufferFrameSize,
+    ] {
+        registrations.push(Registration {
+            object: device,
+            address: global(selector),
+        });
+    }
+    for &stream in streams {
+        registrations.push(Registration {
+            object: stream,
+            address: global(kAudioStreamPropertyVirtualFormat),
+        });
+    }
+    registrations
+}
+
+/// Owns the notification context and all HAL registrations for one output.
 pub(crate) struct ListenerGuard {
     registrations: Vec<Registration>,
-    client: *mut ListenerClient,
+    key: usize,
 }
 
 impl ListenerGuard {
+    fn track(client: ListenerClient) -> Result<Self, OxitoneError> {
+        static NEXT: AtomicUsize = AtomicUsize::new(1);
+        let key = NEXT
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+            .map_err(|_| OxitoneError::new(codes::DEVICE_UNAVAILABLE, "exhausted listener IDs"))?;
+        clients().insert(key, client);
+        Ok(Self {
+            registrations: Vec::new(),
+            key,
+        })
+    }
+
+    fn handle(&self) -> *mut std::ffi::c_void {
+        std::ptr::without_provenance_mut(self.key)
+    }
+
     pub(crate) fn new(
         device: AudioObjectID,
+        streams: &[AudioObjectID],
         sender: Sender<DeviceEvent>,
+        invalidated: Arc<AtomicBool>,
     ) -> Result<Self, OxitoneError> {
-        let client = Box::into_raw(Box::new(ListenerClient { sender }));
-        let selectors = [
-            (
-                kAudioObjectSystemObject,
-                kAudioHardwarePropertyDefaultOutputDevice,
-            ),
-            (device, kAudioDevicePropertyDeviceIsAlive),
-            (device, kAudioDevicePropertyNominalSampleRate),
-            (device, kAudioDevicePropertyBufferFrameSize),
-        ];
-        let mut guard = Self {
-            registrations: Vec::new(),
-            client,
-        };
-        for (object, selector) in selectors {
-            let address = if object == kAudioObjectSystemObject {
-                global(selector)
-            } else {
-                address(selector, kAudioObjectPropertyScopeGlobal)
-            };
-            // SAFETY: `address` and `client` outlive the registration; the
-            // registration is removed in `drop` before either is freed.
+        let mut guard = Self::track(ListenerClient {
+            sender,
+            invalidated,
+        })?;
+        // SAFETY: The address is valid for this synchronous query. The
+        // preferred channel pair is optional, including on mono devices.
+        let has_stereo = unsafe { AudioObjectHasProperty(device, &stereo_property()) } != 0;
+        for Registration { object, address } in registrations(device, streams, has_stereo) {
+            // SAFETY: HAL copies the address and returns our opaque key to listener_proc.
             let status = unsafe {
-                AudioObjectAddPropertyListener(object, &address, Some(listener_proc), client as _)
+                AudioObjectAddPropertyListener(
+                    object,
+                    &address,
+                    Some(listener_proc),
+                    guard.handle(),
+                )
             };
             if status != 0 {
                 drop(guard);
@@ -119,6 +203,7 @@ impl ListenerGuard {
 
 impl Drop for ListenerGuard {
     fn drop(&mut self) {
+        clients().remove(&self.key);
         for registration in &self.registrations {
             // SAFETY: pairs each successful `AudioObjectAddPropertyListener`.
             unsafe {
@@ -126,16 +211,13 @@ impl Drop for ListenerGuard {
                     registration.object,
                     &registration.address,
                     Some(listener_proc),
-                    self.client as _,
+                    self.handle(),
                 );
             }
         }
-        // SAFETY: all registrations using this pointer were removed above,
-        // so no callback can observe the box being reclaimed.
-        drop(unsafe { Box::from_raw(self.client) });
     }
 }
 
-// The raw client pointer is only dereferenced by HAL listener threads while
-// a registration is alive; the guard is moved between control threads only.
-unsafe impl Send for ListenerGuard {}
+#[cfg(test)]
+#[path = "../tests/unit/events.rs"]
+mod tests;

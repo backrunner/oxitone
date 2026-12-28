@@ -10,14 +10,12 @@
 use std::sync::mpsc::Sender;
 
 use crate::callback::{io_proc, CallbackState};
-use crate::format::{configure_format, preferred_stereo};
 use coreaudio_sys::{
     AudioDeviceCreateIOProcID, AudioDeviceDestroyIOProcID, AudioDeviceID, AudioDeviceIOProcID,
     AudioDeviceStart, AudioDeviceStop,
 };
 use oxitone_core::error::{codes, OxitoneError};
 
-use crate::device;
 use crate::events::{DeviceEvent, ListenerGuard};
 
 /// Frame producer invoked from the HAL callback. Must fill the whole
@@ -61,55 +59,7 @@ fn device_unavailable(message: impl Into<String>) -> OxitoneError {
     OxitoneError::new(codes::DEVICE_UNAVAILABLE, message)
 }
 
-fn adapt_rate(
-    request: &StreamRequest,
-    diagnostics: &mut Vec<String>,
-) -> Result<bool, OxitoneError> {
-    let Some(project_rate) = request.adapt_sample_rate else {
-        return Ok(false);
-    };
-    let current = device::nominal_sample_rate(request.device)?;
-    if current == project_rate {
-        return Ok(true);
-    }
-    if !device::supports_rate(request.device, project_rate) {
-        diagnostics.push(format!(
-            "device does not support {project_rate} Hz natively; falling back to resample"
-        ));
-        return Ok(false);
-    }
-    match device::set_nominal_sample_rate(request.device, project_rate) {
-        Ok(()) => Ok(true),
-        Err(status) => {
-            diagnostics.push(format!(
-                "failed to set device nominal rate to {project_rate} Hz (OSStatus {status}); falling back to resample"
-            ));
-            Ok(false)
-        }
-    }
-}
-
-fn negotiate_buffer_frames(
-    request: &StreamRequest,
-    diagnostics: &mut Vec<String>,
-) -> Result<u32, OxitoneError> {
-    let (min, max) = device::buffer_frame_size_range(request.device);
-    let floor = min.max(request.min_buffer_frames);
-    if max < floor {
-        return Err(device_unavailable(
-            "device buffer range is below the minimum supported size",
-        ));
-    }
-    let target = request.target_buffer_frames.clamp(floor, max);
-    if device::set_buffer_frame_size(request.device, target).is_ok() {
-        return device::buffer_frame_size(request.device);
-    }
-    let current = device::buffer_frame_size(request.device)?;
-    diagnostics.push(format!(
-        "failed to set buffer frame size to {target}; keeping device value {current}"
-    ));
-    Ok(current)
-}
+mod prepare;
 
 /// A device negotiated for output but not yet streaming. Splitting
 /// negotiation from `start` lets the caller size the render-ahead ring
@@ -118,64 +68,11 @@ pub struct PreparedStream {
     device: AudioDeviceID,
     info: StreamInfo,
     max_frames: usize,
+    streams: Vec<u32>,
     events: Sender<DeviceEvent>,
 }
 
 impl PreparedStream {
-    pub fn prepare(request: StreamRequest) -> Result<Self, OxitoneError> {
-        Self::open(request, true)
-    }
-
-    /// Re-read a running device after an external clock or slice-size change.
-    /// Keep the user's new settings and validate them without any property writes.
-    pub fn refresh(request: StreamRequest) -> Result<Self, OxitoneError> {
-        Self::open(request, false)
-    }
-
-    fn open(request: StreamRequest, negotiate: bool) -> Result<Self, OxitoneError> {
-        let mut diagnostics = Vec::new();
-        let rate_adapted = negotiate && adapt_rate(&request, &mut diagnostics)?;
-        let sample_rate = device::nominal_sample_rate(request.device)?;
-        if !sample_rate.is_finite() || sample_rate < 1.0 {
-            return Err(device_unavailable("invalid device nominal sample rate"));
-        }
-        let rate_adapted = rate_adapted && request.adapt_sample_rate == Some(sample_rate);
-        let frames_per_slice = if negotiate {
-            negotiate_buffer_frames(&request, &mut diagnostics)?
-        } else {
-            device::buffer_frame_size(request.device)?
-        };
-        if !(request.min_buffer_frames..=16_384).contains(&frames_per_slice) {
-            return Err(device_unavailable("unsupported device buffer size"));
-        }
-        let channels = device::output_channels(request.device);
-        if channels == 0 || channels > u32::MAX / 4 {
-            return Err(device_unavailable(
-                "output device reports no output channels",
-            ));
-        }
-
-        configure_format(request.device, channels, sample_rate, negotiate)?;
-        let (_, max_frames) = device::buffer_frame_size_range(request.device);
-        let max_frames = (max_frames.max(frames_per_slice) as usize).min(16_384);
-        Ok(Self {
-            device: request.device,
-            info: StreamInfo {
-                device: request.device,
-                sample_rate,
-                frames_per_slice,
-                channels,
-                preferred_stereo: preferred_stereo(request.device, channels),
-                device_latency_frames: device::device_latency_frames(request.device),
-                safety_offset_frames: device::safety_offset_frames(request.device),
-                rate_adapted,
-                diagnostics,
-            },
-            max_frames,
-            events: request.events,
-        })
-    }
-
     pub fn info(&self) -> &StreamInfo {
         &self.info
     }
@@ -187,11 +84,19 @@ impl PreparedStream {
     }
 
     pub fn start(self, pull: Pull) -> Result<OutputStream, OxitoneError> {
-        let state = Box::into_raw(Box::new(CallbackState::new(
+        let state = Box::new(CallbackState::new(
             pull,
             self.info.channels as usize,
             self.max_frames,
-        )));
+        ));
+        let listeners = ListenerGuard::new(
+            self.device,
+            &self.streams,
+            self.events.clone(),
+            state.invalidated.clone(),
+        )?;
+        self.validate_current()?;
+        let state = Box::into_raw(state);
         let mut proc_id: AudioDeviceIOProcID = None;
         // SAFETY: `state` is a live Box reclaimed in `drop` after the proc
         // is destroyed; `proc_id` is a valid out-pointer.
@@ -205,15 +110,6 @@ impl PreparedStream {
                 "AudioDeviceCreateIOProcID failed (OSStatus {status})"
             )));
         }
-        let listeners = match ListenerGuard::new(self.device, self.events.clone()) {
-            Ok(listeners) => listeners,
-            Err(error) => {
-                // SAFETY: the proc was created but never started.
-                unsafe { AudioDeviceDestroyIOProcID(self.device, proc_id) };
-                unsafe { drop(Box::from_raw(state)) };
-                return Err(error);
-            }
-        };
         // SAFETY: `proc_id` was just created for this device.
         let status = unsafe { AudioDeviceStart(self.device, proc_id) };
         if status != 0 {

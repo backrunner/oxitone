@@ -8,13 +8,10 @@
 //! input stream and no input permission request (input scope is never
 //! touched — every property address here uses the output/global scope).
 //!
-//! The HAL callback runs on a CoreAudio realtime thread and obeys the
-//! realtime callback invariants of 03: it only calls the user `pull`
-//! closure (a ring read + zero-fill owned by `oxitone-render`), copies the
-//! result into the output buffers, and never allocates, locks, or touches
-//! the clock. Device-property listeners run on HAL notification threads
-//! (not the audio thread); they only forward a `DeviceEvent` to the
-//! session's control/monitor thread, where all rebuilds happen.
+//! The HAL callback reads an atomic validity flag, runs the supplied
+//! realtime pull (buffered or direct) and copies into the output layout.
+//! Property notifications on HAL control threads invalidate stale callbacks
+//! and forward device events to the session monitor for rebuilds.
 
 #[cfg(target_os = "macos")]
 mod callback;

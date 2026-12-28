@@ -245,7 +245,7 @@ Wavetable、Additive、Noise 的固定容量声部池在构建或重新准备采
 
 1. 解析目标设备（默认系统输出或显式 `deviceId`），查询其支持的 nominal sample rates、buffer frame size 范围、`kAudioDevicePropertyLatency` 和 safety offset。
 2. 把 buffer frame size 设为允许范围内最接近 `blockSize` 的受支持值（目标 128，不低于 64）；设置失败则回落到设备当前值并产生诊断。
-3. 注册监听：默认输出设备变化、设备移除、nominal sample rate 变化、buffer size 变化；所有重建都在控制线程完成，HAL callback 只读 atomic 状态。
+3. 监听默认设备、设备存活状态、nominal sample rate、buffer size、[输出流列表](https://developer.apple.com/documentation/coreaudio/kaudiodevicepropertystreams)、各输出流的 [virtual format](https://developer.apple.com/documentation/coreaudio/kaudiostreampropertyvirtualformat) 及设备支持的[首选立体声通道](https://developer.apple.com/documentation/coreaudio/kaudiodevicepropertypreferredchannelsforstereo)。只监听输出侧和全局属性。
 
 公开 API：`listOutputDevices()`、`getDefaultOutputDevice()`、`setOutputDevice(deviceId)`（Phase 1 可返回 unsupported/requiresRestart）。无 input stream、无 input permission 请求。
 
@@ -256,18 +256,26 @@ Wavetable、Additive、Noise 的固定容量声部池在构建或重新准备采
 - **声道与格式**：图内部为 stereo non-interleaved f32；worker 写 ring 前转成设备原生布局（interleaved f32，按 `PreferredChannelsForStereo` 映射；mono 设备输出 `(L+R)*0.5`；声道数大于 2 的设备其余声道写 0）。HAL callback 不做格式转换。
 - **设备热切换**由 `deviceChangePolicy: 'follow-default'|'pause'` 控制。在默认的 `follow-default` 策略下，默认设备变化或被拔出时，在控制线程重建输出链路，transport 保持播放并产生诊断事件。无法打开任何设备时 transport 置为 paused，报 `DeviceUnavailable`。
 
-`pause` 收到默认输出变化通知时暂停并保留原路由。当前设备原地变更 nominal rate 或
-buffer size 时，暂停后按原设备 ID 只读复核实际时钟、slice、声道布局、格式和延迟。
+`pause` 收到默认输出变化通知时暂停并保留原路由。当前设备原地变更时钟、缓冲、
+输出流、虚拟格式或立体声映射时，暂停后按原设备 ID 只读复核实际配置和延迟。
 不写回系统采样率、缓冲大小或交错格式。重新准备环形缓冲与转换器，保留已编译图和
 游标。若不再满足 direct 条件，自动切换为 buffered 并报告 `ModeFallback`。恢复播放需
 显式发出 `play`。设备移除或新配置不可用时关闭失效的输出，已经停止的 direct 回调
 由控制线程收回图并暂停。无活动输出时 `play` 与延迟查询均返回 `DeviceUnavailable`。
 只合并重新读取设备属性前的旧通知，新 stream 安装监听器后的变化要继续处理。
 
+注册[属性监听器](https://developer.apple.com/documentation/coreaudio/audioobjectaddpropertylistener%28_%3A_%3A_%3A_%3A%29)
+后、启用 IOProc 前，再核对设备时钟、缓冲、声道、首选通道对、输出流 ID 顺序和逐流格式。
+设备自身的变更通知先将旧回调标为失效，再通知控制线程重建。IOProc 读到失效标志后
+将可写字节清零并停止拉取，即使整数和浮点 PCM 的字节跨度相同。仅默认设备变化时
+原设备仍可用。属性通知按不复用的注册号查找接收者，注销后的迟到通知无效。
+查表和重建均在非音频线程上完成，实时回调仅为此增加一次原子读取。
+
 **延迟口径**：对外报告的输出延迟 = ring horizon + resampler 群延迟 + 设备 buffer + safety offset + `kAudioDevicePropertyLatency`，以 frame 和秒双表示；`doctor` CLI 必须能逐项解释该构成。
 
 目标默认配置为 48 kHz / 128 frames / stereo；允许 44.1/96 kHz 和 64/256 frames。实时 deadline 是 `blockSize / sampleRate`，它约束 render worker 的单 block 耗时：目标 p99 < 70% deadline；HAL callback 的 copy 路径开销必须远低于此。Hard failure 是任何 ring underrun，或 worker 连续 3 次超过 deadline（预示即将 underrun，必须先产生 `PerformanceWarning` 诊断）。
 
+只接受完整的固定长度属性和声道配置，拒绝截断或合计溢出的缓冲列表。
 设备协商后逐个检查实际输出 stream 的 virtual format，要求同一采样率、每包一帧、
 packed little-endian float32 及一致的通道和字节跨度。支持分组输出。首选立体声
 通道对按 HAL 的 1-based 编号换算，无效时按前两个输出通道。单声道下混以双精度

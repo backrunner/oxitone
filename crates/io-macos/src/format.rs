@@ -64,36 +64,41 @@ fn native_float(fmt: &AudioStreamBasicDescription, rate: f64) -> bool {
         && fmt.mBytesPerPacket == fmt.mBytesPerFrame
 }
 
-pub(crate) fn configure_format(
-    device: AudioDeviceID,
-    channels: u32,
-    rate: f64,
-    negotiate: bool,
-) -> Result<(), OxitoneError> {
+/// Retain the ordered stream IDs used during negotiation. Replacing streams
+/// can leave the channel count and every byte stride unchanged.
+fn parse_streams(raw: &[u8]) -> Result<Vec<u32>, OxitoneError> {
+    let (words, trailing) = raw.as_chunks::<4>();
+    if words.is_empty() || !trailing.is_empty() {
+        return Err(unavailable("invalid list of output streams"));
+    }
+    Ok(words.iter().copied().map(u32::from_ne_bytes).collect())
+}
+
+fn output_streams(device: AudioDeviceID) -> Result<Vec<u32>, OxitoneError> {
     let ids = props::get_vec(
         device,
         &address(kAudioDevicePropertyStreams, kAudioObjectPropertyScopeOutput),
     )
     .map_err(|s| unavailable(format!("failed to enumerate output streams (OSStatus {s})")))?;
-    if ids.is_empty() || !ids.len().is_multiple_of(4) {
-        return Err(unavailable("invalid list of output streams"));
-    }
-    if negotiate && ids.len() == 4 {
-        // A device can reject interleaving. Planar float32 is also supported.
-        let _ = device::set_stream_format(device, &interleaved(channels, rate));
-    }
+    parse_streams(&ids)
+}
+
+fn validate_streams(
+    ids: &[u32],
+    channels: u32,
+    rate: f64,
+    mut read_format: impl FnMut(u32) -> Result<AudioStreamBasicDescription, i32>,
+) -> Result<(), OxitoneError> {
     let mut total = 0u64;
-    for stream in ids.chunks_exact(4) {
-        let id = u32::from_ne_bytes(stream.try_into().expect("one AudioStreamID"));
-        let fmt = props::get::<AudioStreamBasicDescription>(
-            id,
-            &global(kAudioStreamPropertyVirtualFormat),
-        )
-        .map_err(|s| unavailable(format!("failed to read output stream {id} (OSStatus {s})")))?;
+    for &id in ids {
+        let fmt = read_format(id).map_err(|s| {
+            unavailable(format!("failed to read output stream {id} (OSStatus {s})"))
+        })?;
         if !native_float(&fmt, rate) {
             return Err(unavailable(format!(
                 "expected native float32 PCM at {rate} Hz, got {} Hz, {} bits, flags {:#x}, {} bytes/frame on stream {id}",
-                fmt.mSampleRate, fmt.mBitsPerChannel,fmt.mFormatFlags,fmt.mBytesPerFrame)));
+                fmt.mSampleRate, fmt.mBitsPerChannel, fmt.mFormatFlags, fmt.mBytesPerFrame
+            )));
         }
         total += u64::from(fmt.mChannelsPerFrame);
     }
@@ -103,6 +108,27 @@ pub(crate) fn configure_format(
         ));
     }
     Ok(())
+}
+
+pub(crate) fn configure_format(
+    device: AudioDeviceID,
+    channels: u32,
+    rate: f64,
+    negotiate: bool,
+) -> Result<Vec<u32>, OxitoneError> {
+    let read = |id| props::get(id, &global(kAudioStreamPropertyVirtualFormat));
+    let mut ids = output_streams(device)?;
+    if let Err(error) = validate_streams(&ids, channels, rate, read) {
+        if !negotiate || ids.len() != 1 {
+            return Err(error);
+        }
+        // Keep already valid planar and interleaved outputs untouched.
+        // A setter may fail or replace the stream, so read everything back.
+        let _ = device::set_stream_format(device, &interleaved(channels, rate));
+        ids = output_streams(device)?;
+        validate_streams(&ids, channels, rate, read)?;
+    }
+    Ok(ids)
 }
 
 #[cfg(test)]
