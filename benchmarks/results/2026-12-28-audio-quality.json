@@ -260,8 +260,9 @@
   "shortClips": {
     "command": "OXITONE_TEST_LENGTHS=1 OXITONE_TEST_WASM=1 pnpm test:audio-quality",
     "formats": ["wav", "flac", "mp3", "ogg", "m4a", "aac"],
-    "files": 3168,
-    "framesPerClock": [1, 2, 3, 4, 5, 7, 15, 16, 31, 63, 301, 127, 128, 129, 511, 512, 513, 575, 576, 577, 1023, 1024, 1025, 1151, 1152, 1153, 2047, 2048, 2049, 4095, 4096, 4097, "rate + 37"],
+    "additionalMp3RequestKbps": 8,
+    "files": 3808,
+    "framesPerClock": [1, 2, 3, 4, 5, 7, 15, 16, 31, 63, 301, 127, 128, 129, 511, 512, 513, 575, 576, 577, 1023, 1024, 1025, 1151, 1152, 1153, 2047, 2048, 2049, 4095, 4096, 4097, "rate", "rate + 37"],
     "expected": "max(1, round(source frames * actual file rate / project rate)), report duration without ADTS padding",
     "nativeVsFfmpegLengthErrors": 0,
     "mp3Input": "Forced MP3 demuxer for length sweep. FFmpeg 9.0.2 at 47999 Hz / 4096 frames scored MP3 and H.263 both 25. Decoded frames FFmpeg, mpg123 and afinfo all 4096.",
@@ -580,6 +581,2161 @@
     ]
   },
   "latestVerification": {
+    "sourceRevision": "0fe64b5045f94f137355489f5185570355f1064c",
+    "renderRevision": "0025424c6e8f239e9061b01cd57a24732822fc11",
+    "audioQualityCommand": "OXITONE_TEST_LENGTHS=1 OXITONE_TEST_WASM=1 pnpm test:audio-quality",
+    "adtsAndOtherShortFiles": 3808,
+    "lengthsPerRate": 34,
+    "filesPerRate": 238,
+    "coreAudioOneSecondCbrExportsChecked": 32,
+    "formats": ["wav", "flac", "mp3", "ogg", "m4a", "aac"],
+    "additionalMp3RequestKbps": 8,
+    "fields": ["renderRate", "adtsExtraMin", "adtsExtraMax"],
+    "lengths": [
+      [8000, 2203, 3073],
+      [11025, 2250, 3073],
+      [12000, 2299, 3073],
+      [16000, 2395, 3073],
+      [22050, 2489, 3073],
+      [24000, 2495, 3073],
+      [32000, 2495, 3073],
+      [44100, 2495, 3073],
+      [47999, 2139, 3073],
+      [48000, 2139, 3073],
+      [88200, 2495, 3072],
+      [96000, 2157, 3072],
+      [176400, 2560, 3072],
+      [192000, 2167, 3072],
+      [352800, 2560, 3071],
+      [384000, 2171, 3071]
+    ],
+    "precisionFields": ["format", "fileRate", "nonzero", "off16", "off24", "signalToFFmpegDifferenceDb"],
+    "precision": [
+      ["mp3", 44100, 88200, 88175, 79685, 125.024],
+      ["ogg", 44100, 87944, 87893, 77072, 138.034],
+      ["m4a", 44100, 87944, 87908, 77081, 132.647],
+      ["aac", 44100, 88320, 88284, 77454, 132.647],
+      ["mp3", 48000, 96000, 95971, 86805, 124.112],
+      ["ogg", 48000, 95744, 95698, 83868, 138.823],
+      ["m4a", 48000, 95744, 95695, 83966, 132.948],
+      ["aac", 48000, 95872, 95823, 84094, 132.947],
+      ["mp3", 44100, 88200, 88163, 79764, 125.149],
+      ["ogg", 88200, 175632, 175560, 153821, 138.672],
+      ["m4a", 44100, 87944, 87893, 77168, 132.447],
+      ["aac", 44100, 88320, 88269, 77541, 132.446],
+      ["mp3", 48000, 96000, 95967, 86826, 124.348],
+      ["ogg", 96000, 191232, 191140, 167189, 138.371],
+      ["m4a", 48000, 95744, 95702, 83835, 133.039],
+      ["aac", 48000, 95872, 95830, 83962, 133.036],
+      ["mp3", 44100, 88200, 88164, 79671, 124.935],
+      ["ogg", 176400, 351264, 351091, 307224, 138.93],
+      ["m4a", 44100, 88200, 88153, 77185, 132.65],
+      ["aac", 44100, 88576, 88529, 77557, 132.649],
+      ["mp3", 48000, 96000, 95972, 86713, 124.498],
+      ["ogg", 192000, 382208, 382016, 334535, 139.096],
+      ["m4a", 48000, 95744, 95703, 83779, 133.192],
+      ["aac", 48000, 95872, 95831, 83906, 133.19]
+    ],
+    "wasm": {
+      "wasmImports": 3933,
+      "mismatchesRejected": ["aac", "m4a", "mp3", "mp4", "ogg"],
+      "renderedFiles": 125,
+      "renderedFrames": 5228502,
+      "maxError": 3.27825546e-7,
+      "worstPowerRatio": 2.47232925e-14
+    },
+    "mp3": {
+      "sourceRevision": "978811551a1e46ca92b07482102c7d51e8bb4e93",
+      "decoderLabels": ["Oxitone", "FFmpeg", "mpg123", "ExtAudioFileRead (macOS)"],
+      "rates": [8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000],
+      "oneSecondTargets": [8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 96, 112, 120, 128, 144, 160, 192, 224, 256, 320, "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9"],
+      "additionalFrames": [1, 2, 31, 47, 48, 127, 128, 129, 575, 576, 577, 1023, 1024, 1025, 1151, 1152, 1153, 1728, 2303, 2304, 4096, 4097, "rate + 37", "3 * rate + 13"],
+      "additionalTargets": [8, 48, 192, "v0"],
+      "encodedFiles": 1134,
+      "prefixBytesCBR": 150,
+      "gridCount": {
+        "oneSecondFiles": 270,
+        "columns": ["decoder", "framesStereo", "nonzeroValues", "nonzeroBelow1Lsb16", "offPcm16Grid", "offPcm24Grid", "minSignalToFFmpegDiffDbPerFile", "maxAbsDiffFromFFmpeg"],
+        "samples": [
+          ["ff", 6515250, 12977633, 8163, 12972548, 11711449, null, 0],
+          ["native", 6515250, 12977633, 8165, 12972739, 11712225, 122.762478, 0.00000122189522],
+          ["mac", 6515250, 12973046, 0, 0, 0, 82.5301774, 0.0000262781978]
+        ]
+      },
+      "fields": [
+        "rate",
+        "previousWrongFramesOf20",
+        "coreAudioInfoOnlyWrongOf8",
+        "filesChecked",
+        "cbrFiles",
+        "largerInfoFrames",
+        "nativeWrong",
+        "ffmpegWrong",
+        "mpg123Wrong",
+        "coreAudioWrong",
+        "clockOrPacketMismatch",
+        "minNativeVsFFmpegDb",
+        "minCoreAudioVsFFmpegDb"
+      ],
+      "rows": [
+        [8000, 2, 0, 126, 92, 26, 0, 0, 0, 0, 0, 125.013166, 85.033917],
+        [11025, 3, 3, 126, 92, 27, 0, 0, 0, 0, 0, 126.206031, 85.1974531],
+        [12000, 3, 0, 126, 92, 27, 0, 0, 0, 0, 0, 125.150168, 85.1692348],
+        [16000, 4, 8, 126, 92, 28, 0, 0, 0, 0, 0, 125.098977, 85.0428755],
+        [22050, 7, 0, 126, 92, 55, 0, 0, 0, 0, 0, 126.190343, 84.376627],
+        [24000, 7, 0, 126, 92, 55, 0, 0, 0, 0, 0, 125.886042, 82.5301774],
+        [32000, 5, 8, 126, 92, 29, 0, 0, 0, 0, 0, 122.762478, 85.2010997],
+        [44100, 7, 4, 126, 92, 55, 0, 0, 0, 0, 0, 124.821863, 85.262871],
+        [48000, 7, 0, 126, 92, 55, 0, 0, 0, 0, 0, 124.111675, 85.1808085]
+      ]
+    },
+    "aac": {
+      "sourceRevision": "978811551a1e46ca92b07482102c7d51e8bb4e93",
+      "configs": 648,
+      "probes": ["default mode versus CBR", "long-term average versus CBR, quality 64", "long-term average versus CBR, quality 96"],
+      "requestedKbps": [8, 96, 123, 160, 192, 320],
+      "errors": 0,
+      "rangeFields": ["rate", "defaultKbps", "minimumKbps", "maximumKbps", "pickedKbpsInRequestOrder"],
+      "ranges": [
+        [
+          8000,
+          32,
+          16,
+          48,
+          [16, 48, 48, 48, 48, 48]
+        ],
+        [
+          11025,
+          40,
+          16,
+          64,
+          [16, 64, 64, 64, 64, 64]
+        ],
+        [
+          12000,
+          40,
+          24,
+          64,
+          [24, 64, 64, 64, 64, 64]
+        ],
+        [
+          16000,
+          48,
+          24,
+          96,
+          [24, 96, 96, 96, 96, 96]
+        ],
+        [
+          22050,
+          64,
+          32,
+          128,
+          [32, 96, 128, 128, 128, 128]
+        ],
+        [
+          24000,
+          64,
+          32,
+          128,
+          [32, 96, 128, 128, 128, 128]
+        ],
+        [
+          32000,
+          96,
+          48,
+          192,
+          [48, 96, 128, 160, 192, 192]
+        ],
+        [
+          44100,
+          128,
+          64,
+          320,
+          [64, 96, 128, 160, 192, 320]
+        ],
+        [
+          48000,
+          128,
+          64,
+          320,
+          [64, 96, 128, 160, 192, 320]
+        ]
+      ],
+      "modes": {
+        "0": "constant",
+        "1": "long-term average",
+        "2": "variable constrained",
+        "-1": "default"
+      },
+      "sampleRate": 48000,
+      "frames": 9360000,
+      "fields": [
+        "requestedKbps",
+        "selectedMode",
+        "readBackMode",
+        "confirmedKbps",
+        "codecQuality",
+        "containerBytes",
+        "signalToPcmDifferenceDb",
+        "worstSecondDb",
+        "medianSecondDb",
+        "truePeakDbtp",
+        "aboveFullScaleSamples",
+        "ffmpegFloatSha256"
+      ],
+      "m4a": [
+        [192, -1, 1, 192, 64, 4708342, 19.6300394, 15.8694684, 22.5694711, 0.162084, 0, "e7d456f32a4c4d9b68c9de8faee66b0b3054981746a22bc19feea15b4e925a96"],
+        [192, 0, 0, 192, 64, 4742698, 19.4454571, 15.9705674, 21.9503682, 0.162084, 1, "4971d0875e9eb73ebb4d3f4016c908aafc52a2c90768e4a5929da9aa7ceab6e1"],
+        [192, 0, 0, 192, 96, 4742699, 19.2621102, 15.9242662, 21.5373649, 0.07388, 0, "62417e8fcbf9bb951fe763bf2e585ab2297169708ac4c8c8f457c1646d124f0c"],
+        [192, 1, 1, 192, 64, 4708342, 19.6300394, 15.8694684, 22.5694711, 0.162084, 0, "e7d456f32a4c4d9b68c9de8faee66b0b3054981746a22bc19feea15b4e925a96"],
+        [192, 1, 1, 192, 96, 4693050, 19.4033031, 15.234919, 21.9698306, 0.350453, 3, "08309ce4c29d71a09be4f578472a856a311317787a4340292a811b5f63136e30"],
+        [192, 2, 2, 192, 64, 4855282, 19.9465425, 16.9609343, 23.0480182, -0.085654, 0, "049538001e50359bfd2420965a28f230a890d807a30fa8faf476e2a0d12f92fe"],
+        [192, 2, 2, 192, 96, 4818279, 19.5930162, 16.7773774, 22.6182365, 0.350453, 1, "246790a55d3fc600f76bf385463d9c6be94734e07ef1859013140485bbbf0246"],
+        [320, -1, 1, 320, 64, 7888339, 26.7294436, 21.9560812, 30.1261501, -0.743711, 0, "bdb24e4be21120927d619ca0834cdd226c8b734da3cef912bfe8829d42652b37"],
+        [320, 0, 0, 320, 64, 7863590, 26.7982307, 23.4851487, 28.9109875, -0.706492, 0, "e66fb4440e699f3afde0df9edef56a0b5b252a0223ca184b522420ea781fd38f"],
+        [320, 0, 0, 320, 96, 7863417, 26.7111144, 23.2990794, 28.5364898, -0.47553, 0, "4b59ef76f47762e1f32fd7d4993149f4a9abf6a5e19b02f131f30c45ae8c0f99"],
+        [320, 1, 1, 320, 64, 7888339, 26.7294436, 21.9560812, 30.1261501, -0.743711, 0, "bdb24e4be21120927d619ca0834cdd226c8b734da3cef912bfe8829d42652b37"],
+        [320, 1, 1, 320, 96, 7896090, 26.5902135, 21.5878941, 29.7197351, -0.602409, 0, "5f3a86dbad958e318d23344b30eb5e0ecadbc8ae4925c17f31e7c83d4138763d"],
+        [320, 2, 2, 320, 64, 8412003, 28.6138082, 25.0739536, 31.3756217, -0.852877, 0, "6039f47e3841a4273a7f477a1ecfbcb8264f045e0e367e6f09be44ae0956593e"],
+        [320, 2, 2, 320, 96, 8402215, 28.1848004, 24.7051364, 30.9822591, -0.734894, 0, "3722ee1cb9c63b33fbe7e3a945ce09ca65446b8d5502feb0c4f6e836c95fbcc9"]
+      ],
+      "repeatAdts192": {
+        "source": "same float32 master, first three seconds, direct AudioToolbox C, 128 frames per write, FPCR 0",
+        "comparedPrefixBytes": 59000,
+        "variants": [
+          {
+            "sha256": "2eb130eadbf919b36affcf93b371b22511cd5b750570164824069c62333e3101",
+            "independentRuns": 12,
+            "extendedRunsIncludingControls": 28
+          },
+          {
+            "sha256": "2d68606d5f6b0f54953d1620d0f0bb57e875e59fab4a9c15ad8d498c367c08a8",
+            "independentRuns": 18,
+            "extendedRunsIncludingControls": 100
+          }
+        ],
+        "extendedChanges": ["client block 128 or 1024", "PCM memory offset", "FPCR flush-to-zero settings", "repeated encodes"]
+      }
+    },
+    "liveImports": {
+      "sourceRevision": "725df1f67f97d8ccc043287984f9bcbc1693a526",
+      "watchdogRevision": "b646b370cb955629cbffa7edcfebd9ad9364951c",
+      "sink": "none",
+      "sampleRate": 48000,
+      "masterBytes": 74880044,
+      "masterFields": ["session", "importMs", "addedUnderruns", "advancedFrames", "initialUnderruns", "controlUnderruns", "recoveryUnderruns"],
+      "before": [
+        ["same", 1005.475, 335, 5632, 0, 0, 0],
+        ["second", 998.785, 0, 48000, 0, 0, 0],
+        ["second", 1051.57, 0, 50304, 0, 0, 0],
+        ["same", 988.98, 331, 5120, 0, 0, 0]
+      ],
+      "after": [
+        ["same", 1583.96, 0, 75776, 0, 0, 0],
+        ["second", 1310.005, 0, 62976, 0, 0, 0],
+        ["second", 1303.46, 0, 62848, 0, 0, 0],
+        ["same", 1408.185, 0, 67712, 0, 0, 0]
+      ],
+      "testWindowFrames": 8192,
+      "channels": 2,
+      "quietFields": ["rate", "bytes", "importMs", "advancedFrames", "importUnderruns", "maxErrorLeft", "maxErrorRight", "captureUnderruns", "watchUnderruns"],
+      "quiet": [
+        [44100, 67108908, 1350.285, 59520, 0, 0, 0, 0, 0],
+        [48000, 67108908, 1425.71, 68096, 0, 0, 0, 0, 0],
+        [88200, 67108908, 1082.28, 96128, 0, 0, 0, 0, 0],
+        [96000, 67108908, 1179.455, 113280, 0, 0, 0, 0, 0],
+        [176400, 67108908, 1279.04, 225792, 0, 0, 0, 0, 0],
+        [192000, 67108908, 1259.32, 241920, 0, 0, 0, 0, 0]
+      ],
+      "preloadedMasterFields": ["rate", "bytes", "importMs", "compileMs", "maxErrorLeft", "maxErrorRight", "underruns", "noDevice"],
+      "preloadedMaster": [
+        [48000, 74880044, 1165.075, 299.53, 0, 0, 0, true],
+        [44100, 74880044, 1143.29, 3803.37, 0, 0, 0, true],
+        [88200, 74880044, 1190.1, 6925.845, 0, 0, 0, true],
+        [96000, 74880044, 1182.325, 6763.37, 0, 0, 0, true],
+        [176400, 74880044, 1157.66, 12865.355, 0, 0, 0, true],
+        [192000, 74880044, 1166.73, 11923.41, 0, 0, 0, true]
+      ],
+      "mixedFields": ["file", "sourceRate", "channels", "bytes", "importMs", "addedUnderruns"],
+      "mixed": [
+        ["wav24.wav", 48000, 2, 56160044, 1302.045, 0],
+        ["float.wav", 48000, 2, 74880044, 575.485, 0],
+        ["flac24.flac", 48000, 2, 42413313, 842.26, 0],
+        ["flac16.flac", 48000, 2, 23970973, 645.955, 0],
+        ["mp3192.mp3", 48000, 2, 4681152, 642.465, 0],
+        ["mp3q0.mp3", 48000, 2, 6222960, 615.345, 0],
+        ["ogg50.ogg", 48000, 2, 3688708, 532.785, 0],
+        ["m4a192.m4a", 48000, 2, 4708337, 388.25, 0],
+        ["adts192.aac", 48000, 2, 4710898, 372.4, 0],
+        ["m4a320.m4a", 48000, 2, 7888374, 446.13, 0],
+        ["5.1.aiff", 48000, 6, 86474, 7.81, 0],
+        ["5.1.wav", 48000, 6, 86502, 9.065, 0],
+        ["5.1.flac", 48000, 6, 11493, 7.36, 0],
+        ["5.1.m4a", 48000, 6, 30318, 9.70999999, 0],
+        ["6.1.aiff", 48000, 7, 100874, 9.72999999, 0],
+        ["6.1.wav", 48000, 7, 100902, 8.425, 0],
+        ["6.1.flac", 48000, 7, 11975, 9.08500001, 0],
+        ["6.1.m4a", 48000, 7, 35251, 9.11, 0],
+        ["7.1.aiff", 48000, 8, 115274, 11.275, 0],
+        ["7.1.wav", 48000, 8, 115302, 8.98999999, 0],
+        ["7.1.flac", 48000, 8, 12499, 7.96000001, 0],
+        ["7.1.m4a", 48000, 7, 35275, 10.835, 0],
+        ["192000-flac32.flac", 192000, 2, 820372, 26.59, 0],
+        ["11025-alac24.mp4", 11025, 2, 44616, 11.27, 0],
+        ["44100-ext.ogg", 44100, 2, 12717, 12.105, 0],
+        ["48000-alac24.m4a", 48000, 2, 165180, 11.4, 0],
+        ["48000-alac24.mp4", 48000, 2, 165200, 14.685, 0],
+        ["6.1-matching.mp4", 48000, 7, 35251, 9.19, 0],
+        ["matching.mp4", 48000, 2, 4708337, 375.14, 0]
+      ],
+      "mixedCompilation": {
+        "stopped": true,
+        "references": 29,
+        "framesPerReference": 8192,
+        "elapsedMs": 4817.71,
+        "addedUnderruns": 0
+      },
+      "failedWorker": {
+        "units": "ms",
+        "cases": [
+          {
+            "mode": "blocked",
+            "code": "DeviceUnavailable",
+            "elapsed": 16.78,
+            "cursorAdvance": 20096,
+            "underruns": 0,
+            "ok": true,
+            "sinks": ["none"],
+            "hits": 1,
+            "errors": []
+          },
+          {
+            "mode": "stall",
+            "code": "DeviceUnavailable",
+            "elapsed": 45012.345,
+            "cursorAdvance": 336896,
+            "underruns": 0,
+            "ok": true,
+            "sinks": ["none"],
+            "hits": 1,
+            "errors": []
+          }
+        ],
+        "queuedBefore": [
+          {
+            "mode": "stall",
+            "ok": false,
+            "outcomes": [
+              {
+                "code": "DeviceUnavailable",
+                "elapsed": 45017.755
+              },
+              {
+                "code": "RealtimeFault",
+                "elapsed": 60019.825
+              },
+              {
+                "code": "RealtimeFault",
+                "elapsed": 60019.75
+              }
+            ],
+            "running": false,
+            "sinks": ["none"],
+            "hits": 2,
+            "errors": []
+          }
+        ],
+        "queuedAfter": [
+          {
+            "mode": "blocked",
+            "outcomes": [
+              {
+                "code": "DeviceUnavailable",
+                "elapsed": 20.145
+              },
+              {
+                "code": "DeviceUnavailable",
+                "elapsed": 25.19
+              },
+              {
+                "code": "playing",
+                "elapsed": 25.315
+              }
+            ],
+            "elapsed": 25.33,
+            "cursorAdvance": 20608,
+            "underruns": 0,
+            "ok": true,
+            "sinks": ["none"],
+            "hits": 2,
+            "errors": []
+          },
+          {
+            "mode": "stall",
+            "outcomes": [
+              {
+                "code": "DeviceUnavailable",
+                "elapsed": 45014.765
+              },
+              {
+                "code": "DeviceUnavailable",
+                "elapsed": 90021.935
+              },
+              {
+                "code": "playing",
+                "elapsed": 90022.09
+              }
+            ],
+            "elapsed": 90022.105,
+            "cursorAdvance": 653824,
+            "underruns": 0,
+            "ok": true,
+            "sinks": ["none"],
+            "hits": 2,
+            "errors": []
+          }
+        ]
+      },
+      "offline": {
+        "sampleRate": 48000,
+        "frames": 9360000,
+        "bitDepth": 24,
+        "blockSize": 128,
+        "seconds": 195,
+        "renderSeconds": 214.505566,
+        "realtimeMultiple": 0.909067318,
+        "pcmComparison": [
+          {
+            "maxDifferenceLsb": 6,
+            "rmsError": 5.81848869e-8,
+            "signalToErrorDb": 131.281231
+          },
+          {
+            "maxDifferenceLsb": 7,
+            "rmsError": 5.91677642e-8,
+            "signalToErrorDb": 131.215143
+          }
+        ],
+        "unchangedWavSha256": "2e088f091a54489bbbf15f32d8680e1609e59ee5fccf22086e03c08d7bcee7fa",
+        "profileFields": [
+          "bar",
+          "cpuMeanMs",
+          "cpuP95Ms",
+          "cpuP99Ms",
+          "cpuOverBudget",
+          "wallP95Ms",
+          "wallP99Ms",
+          "wallOverBudget",
+          "measuredBlocks",
+          "memoryBytes",
+          "allocationsDelta",
+          "deallocationsDelta"
+        ],
+        "profiles": [
+          [24, 1.6594325, 1.932, 2.067, 0, 19.20425, 35.714667, 1437, 4000, 857604096, 0, 0],
+          [40, 2.32776025, 2.952, 3.257, 672, 24.300625, 40.347083, 2270, 4000, 857604096, 0, 0],
+          [48, 2.52232525, 3.181, 3.419, 1298, 32.9345, 54.516959, 2832, 4000, 857604096, 0, 0],
+          [56, 2.4275445, 3.123, 3.348, 949, 18.2035, 30.240583, 2370, 4000, 857604096, 0, 0]
+        ]
+      },
+      "quietSourceRate": 44100
+    },
+    "nativeDispatch": {
+      "sourceRevision": "55d5dce6dc956d7d09dc1c7e4d085709b95f6cd4",
+      "sampleRate": 48000,
+      "blockSize": 128,
+      "simulated": true,
+      "seed": 7,
+      "automationLanes": 8,
+      "renderAheadBlocks": 4,
+      "metronome": "16-track trials only",
+      "seconds": 600,
+      "soakFields": ["build", "tracks", "metronomeToggles", "blocks", "p95Ns", "p99Ns", "maxNs", "deadlineMisses", "xruns", "nanBlocks", "queueDrops"],
+      "soaks": [
+        ["before", 8, 0, 221669, 131072, 131072, 524288, 0, 0, 0, 0],
+        ["before", 16, 2345, 221956, 131072, 131072, 16777216, 3, 1, 0, 0],
+        ["before", 16, 2344, 223880, 131072, 262144, 16777216, 4, 1, 0, 0],
+        ["prototype", 16, 2331, 223577, 131072, 262144, 1048576, 0, 0, 0, 0],
+        ["before paired", 16, 2324, 218516, 262144, 262144, 2097152, 0, 0, 0, 0],
+        ["after paired", 16, 2325, 218472, 262144, 262144, 1048576, 0, 0, 0, 0],
+        ["after", 8, 0, 210833, 131072, 131072, 524288, 0, 0, 0, 0]
+      ],
+      "injection": {
+        "tracks": 16,
+        "seconds": 12,
+        "helper": 0,
+        "delayMs": 20,
+        "intervalMs": 1000,
+        "definitions": {
+          "control": "prior dispatcher before work",
+          "dispatch": "new dispatcher before work",
+          "active": "new dispatcher after claiming an item"
+        },
+        "fields": ["trial", "pauses", "blocks", "p95Ns", "p99Ns", "maxNs", "deadlineMisses", "xruns"],
+        "trials": [
+          ["control", 10, 4494, 262144, 262144, 33554432, 10, 40],
+          ["dispatch", 10, 4572, 131072, 262144, 262144, 0, 0],
+          ["dispatch", 10, 4415, 131072, 262144, 262144, 0, 0],
+          ["control", 10, 4431, 131072, 262144, 33554432, 10, 40],
+          ["control", 10, 4524, 131072, 262144, 33554432, 10, 40],
+          ["dispatch", 10, 4349, 131072, 262144, 262144, 0, 0],
+          ["active", 10, 4514, 262144, 262144, 33554432, 10, 40],
+          ["active", 10, 4514, 262144, 262144, 33554432, 10, 40],
+          ["active", 10, 4521, 262144, 262144, 33554432, 10, 40]
+        ]
+      },
+      "determinism": {
+        "parallelEqual": true,
+        "allocationsInProcess": 0,
+        "changingWidthBatches": 5000
+      },
+      "model": {
+        "loom": "0.7.3",
+        "scope": "invitation gate, synthetic borrowed task and PCM cell only",
+        "fields": ["helpers", "epochs", "preemptionBound", "schedules"],
+        "cases": [
+          [1, 2, 4, 77],
+          [2, 1, 3, 6020],
+          [2, 2, 3, 19793]
+        ],
+        "missingWaitDetected": true
+      },
+      "graphBlock8Tracks": {
+        "unit": "us",
+        "samples": 20,
+        "interval": [153.71, 161.45, 170.16]
+      },
+      "unpacedFields": ["path", "rate", "pulls", "p95Ns", "p99Ns", "maxNs"],
+      "unpaced": [
+        ["direct", 48000, 8192, 63000, 421917, 37836500],
+        ["worker", 48000, 8192, 55042, 257584, 62000333],
+        ["buffered", 48000, 8192, 125, 291, 8167],
+        ["worker", 44100, 8918, 139166, 870041, 59678292],
+        ["buffered", 44100, 8192, 250, 417, 89333],
+        ["worker", 96000, 4097, 184209, 626750, 45831875],
+        ["buffered", 96000, 8192, 166, 334, 123250],
+        ["worker", 192000, 2049, 312166, 1664375, 32801250],
+        ["buffered", 192000, 8192, 125, 416, 27917]
+      ]
+    },
+    "vector": {
+      "sourceRevision": "5ca137790021adf65bd97cc8bbe3a3183e26db8b",
+      "pitch": {
+        "builds": [
+          {
+            "id": "paired-scalar",
+            "sha256": "76aa53e0456239caf273ced6090535be3431011119ae291ec334ff87360a6fdc",
+            "bytes": 3032279,
+            "imports": 0
+          },
+          {
+            "id": "paired-vector",
+            "sha256": "f3d333338891198088087b9145e9e233f95d7aded0ac2eea5a48cc115bfcae21",
+            "bytes": 2986110,
+            "imports": 0
+          },
+          {
+            "id": "paired-scalar-lite",
+            "sha256": "acca159a6f65ee9719e8a125c3216e4a8ec6c25fdbf428dcc51cc512bbc49317",
+            "bytes": 1786613,
+            "imports": 0
+          },
+          {
+            "id": "paired-vector-lite",
+            "sha256": "14919005eac7abd8f069e686cc7dd83eb8db2c71b580bbcc296c32d5c0bc2afb",
+            "bytes": 1757685,
+            "imports": 0
+          },
+          {
+            "id": "live-control",
+            "sha256": "cf84b2c0d233acf5692f1d716e0a618844a02db4cbf019189fde2a8fe0065f62",
+            "bytes": 2986424,
+            "imports": 0
+          }
+        ],
+        "rates": [44100, 48000, 88200, 96000, 176400, 192000],
+        "pitches": [24, 36, 42, 47, 48, 51, 54, 55, 56, 57, 58, 59, 60, 61, 64, 65, 67, 70, 72, 84, 96],
+        "cases": 252,
+        "frames": 4608,
+        "blockSize": 128,
+        "channels": [1, 2],
+        "seed": 7415,
+        "values": 2322432,
+        "comparisons": 9289728,
+        "mismatches": 0,
+        "allocationsInProcess": 0
+      },
+      "bench": {
+        "benchmark": "After the Horizon / scalar and SIMD128 Wasm playback",
+        "runtime": "v26.13.1",
+        "platform": "darwin",
+        "arch": "arm64",
+        "kernel": "27.3.0",
+        "cpu": "Apple M5 Max",
+        "clock": "thread CPU",
+        "builds": {
+          "simd": "f3d333338891198088087b9145e9e233f95d7aded0ac2eea5a48cc115bfcae21",
+          "scalar": "76aa53e0456239caf273ced6090535be3431011119ae291ec334ff87360a6fdc",
+          "previous": "cf84b2c0d233acf5692f1d716e0a618844a02db4cbf019189fde2a8fe0065f62"
+        },
+        "samples": 217,
+        "sampleRate": 48000,
+        "blockSize": 128,
+        "channels": 2,
+        "tracks": 44,
+        "bpm": 150,
+        "warmup": 200,
+        "blocks": 4000,
+        "budgetUs": 2666.66667,
+        "profiles": [
+          {
+            "bar": 40,
+            "frame": 3072000,
+            "peak": 0.695036054,
+            "equalValues": 1024000,
+            "timing": {
+              "simd": {
+                "meanUs": 1971.75975,
+                "medianUs": 1932,
+                "p95Us": 2480,
+                "p99Us": 2670,
+                "overBudget": 41,
+                "memoryBytes": 857604096
+              },
+              "scalar": {
+                "meanUs": 2523.18525,
+                "medianUs": 2476,
+                "p95Us": 3041,
+                "p99Us": 3261,
+                "overBudget": 1016,
+                "memoryBytes": 857604096
+              },
+              "previous": {
+                "meanUs": 2121.10425,
+                "medianUs": 2069,
+                "p95Us": 2652,
+                "p99Us": 2820,
+                "overBudget": 176,
+                "memoryBytes": 857604096
+              }
+            }
+          },
+          {
+            "bar": 48,
+            "frame": 3686400,
+            "peak": 0.840305388,
+            "equalValues": 1024000,
+            "timing": {
+              "simd": {
+                "meanUs": 2049.069,
+                "medianUs": 2031,
+                "p95Us": 2589,
+                "p99Us": 2779,
+                "overBudget": 104,
+                "memoryBytes": 857604096
+              },
+              "scalar": {
+                "meanUs": 2712.3565,
+                "medianUs": 2701,
+                "p95Us": 3230,
+                "p99Us": 3440,
+                "overBudget": 2183,
+                "memoryBytes": 857604096
+              },
+              "previous": {
+                "meanUs": 2343.8405,
+                "medianUs": 2328,
+                "p95Us": 2862,
+                "p99Us": 3049,
+                "overBudget": 587,
+                "memoryBytes": 857604096
+              }
+            }
+          },
+          {
+            "bar": 56,
+            "frame": 4300800,
+            "peak": 0.858218849,
+            "equalValues": 1024000,
+            "timing": {
+              "simd": {
+                "meanUs": 2202.0215,
+                "medianUs": 2162,
+                "p95Us": 2797,
+                "p99Us": 3061,
+                "overBudget": 350,
+                "memoryBytes": 857604096
+              },
+              "scalar": {
+                "meanUs": 2787.549,
+                "medianUs": 2742,
+                "p95Us": 3430,
+                "p99Us": 3701,
+                "overBudget": 2376,
+                "memoryBytes": 857604096
+              },
+              "previous": {
+                "meanUs": 2377.2675,
+                "medianUs": 2324,
+                "p95Us": 3050,
+                "p99Us": 3313,
+                "overBudget": 803,
+                "memoryBytes": 857604096
+              }
+            }
+          },
+          {
+            "bar": 24,
+            "frame": 1843200,
+            "peak": 0.863472223,
+            "equalValues": 1024000,
+            "timing": {
+              "simd": {
+                "meanUs": 1566.28175,
+                "medianUs": 1564,
+                "p95Us": 1812,
+                "p99Us": 1951,
+                "overBudget": 0,
+                "memoryBytes": 857604096
+              },
+              "scalar": {
+                "meanUs": 2023.27475,
+                "medianUs": 2027,
+                "p95Us": 2291,
+                "p99Us": 2439,
+                "overBudget": 4,
+                "memoryBytes": 857604096
+              },
+              "previous": {
+                "meanUs": 1569.63925,
+                "medianUs": 1569,
+                "p95Us": 1815,
+                "p99Us": 1951,
+                "overBudget": 0,
+                "memoryBytes": 857604096
+              }
+            }
+          }
+        ]
+      },
+      "offline": {
+        "sampleRate": 48000,
+        "frames": 9360000,
+        "bitDepth": 24,
+        "blockSize": 128,
+        "seconds": 195,
+        "renderSeconds": 189.23068,
+        "realtimeMultiple": 1.03048829,
+        "pcmComparison": [
+          {
+            "maxDifferenceLsb": 6,
+            "rmsError": 5.81848869e-8,
+            "signalToErrorDb": 131.281231
+          },
+          {
+            "maxDifferenceLsb": 7,
+            "rmsError": 5.91677642e-8,
+            "signalToErrorDb": 131.215143
+          }
+        ],
+        "unchangedWavSha256": "2e088f091a54489bbbf15f32d8680e1609e59ee5fccf22086e03c08d7bcee7fa",
+        "profileFields": [
+          "bar",
+          "cpuMeanMs",
+          "cpuP95Ms",
+          "cpuP99Ms",
+          "cpuOverBudget",
+          "wallP95Ms",
+          "wallP99Ms",
+          "wallOverBudget",
+          "measuredBlocks",
+          "memoryBytes",
+          "allocationsDelta",
+          "deallocationsDelta"
+        ],
+        "profiles": [
+          [24, 1.435581, 1.694, 1.831, 0, 9.676459, 19.930417, 730, 4000, 857604096, 0, 0],
+          [40, 1.92419225, 2.441, 2.578, 13, 13.247334, 24.457584, 1218, 4000, 857604096, 0, 0],
+          [48, 2.037598, 2.597, 2.825, 123, 13.9875, 22.817541, 1332, 4000, 857604096, 0, 0],
+          [56, 2.179931, 2.796, 3.065, 321, 14.729584, 25.255958, 1535, 4000, 857604096, 0, 0]
+        ]
+      },
+      "quietFields": ["rate", "bytes", "importMs", "advancedFrames", "importUnderruns", "maxErrorLeft", "maxErrorRight", "captureUnderruns", "watchUnderruns"],
+      "quiet": [
+        [44100, 67108908, 1051.8, 46336, 0, 0, 0, 0, 0],
+        [48000, 67108908, 1222.595, 59136, 0, 0, 0, 0, 0],
+        [88200, 67108908, 1342.645, 118272, 0, 0, 0, 0, 0],
+        [96000, 67108908, 1287.725, 123776, 0, 0, 0, 0, 0],
+        [176400, 67108908, 1333.31, 236288, 0, 0, 0, 0, 0],
+        [192000, 67108908, 1362.945, 263040, 0, 0, 0, 0, 0]
+      ],
+      "loopOrder": ["previous", "previous", "prototype", "SIMD", "previous", "SIMD"],
+      "loops": [
+        {
+          "peak": 0.859295905,
+          "duration": 192,
+          "elapsed": 194.297255,
+          "maxBufferedFrames": 4096,
+          "newUnderruns": 760
+        },
+        {
+          "peak": 0.845782757,
+          "duration": 192,
+          "elapsed": 195.430155,
+          "maxBufferedFrames": 4096,
+          "newUnderruns": 1288
+        },
+        {
+          "peak": 0.844061613,
+          "duration": 192,
+          "elapsed": 192.007869,
+          "maxBufferedFrames": 4096,
+          "newUnderruns": 0
+        },
+        {
+          "peak": 0.849459171,
+          "duration": 192,
+          "elapsed": 192.364941,
+          "maxBufferedFrames": 4096,
+          "newUnderruns": 0
+        },
+        {
+          "peak": 0.853307843,
+          "duration": 192,
+          "elapsed": 192.287,
+          "maxBufferedFrames": 4096,
+          "newUnderruns": 0
+        },
+        {
+          "peak": 0.843901873,
+          "duration": 192,
+          "elapsed": 192.356009,
+          "maxBufferedFrames": 4096,
+          "newUnderruns": 0
+        }
+      ],
+      "nativeMaster": {
+        "durationSeconds": 195,
+        "offlineSeconds": 169.489653,
+        "synthesizedFiles": [
+          {
+            "file": "wav24.wav",
+            "sha256": "36af86efda5464e4e3c1f2933e42c71ea6434126e4cb0f2c8911df9157d062a2",
+            "identical": true
+          },
+          {
+            "file": "float.wav",
+            "sha256": "3814f211a3f24e3a20f3015cd7606d96cb8499b0aa271d7ff5ca7c43cebfe923",
+            "identical": true
+          },
+          {
+            "file": "flac24.flac",
+            "sha256": "3c0f6a3159e745e9014d00755eab589a879f7ebe53f5cc74bcba3e6d00ef41c3",
+            "identical": true
+          },
+          {
+            "file": "flac16.flac",
+            "sha256": "cabc6ff35cd07c42261a2b5e1400ae0bdd7b70bd5b5b9c03f1c3c65e0744f3ba",
+            "identical": true
+          },
+          {
+            "file": "mp3192.mp3",
+            "sha256": "4c7c21bc1928f9c37d6c3991f8760cba6071455fe964937b8618a6f897ca7690",
+            "identical": true
+          },
+          {
+            "file": "mp3q0.mp3",
+            "sha256": "c31434acf1d302d87a3c67d617a69ed7e92b0784e9356fe8a79081b6171a0bcf",
+            "identical": true
+          },
+          {
+            "file": "ogg50.ogg",
+            "sha256": "1574a3827e8713d97e6defe22209c60b4e293febf8faecb70d056fbb57a02541",
+            "identical": true
+          },
+          {
+            "file": "m4a192.m4a",
+            "sha256": "7d3f36653d32fbc98fc5c2a558e0ce1c22086281e21cd4fa12ca09e1851c1b12",
+            "identical": false
+          },
+          {
+            "file": "adts192.aac",
+            "sha256": "702f92c3bea8169596ee4bbb70edb58bd6536c5d4e4e6ffb17cc634d9c836509",
+            "identical": false
+          },
+          {
+            "file": "m4a320.m4a",
+            "sha256": "028cce2466fea36ea65c1f07eb95dfb9903a6b7ddd160b2e7a0889179a2e5ec1",
+            "identical": false
+          }
+        ],
+        "aac": [
+          {
+            "revision": "55d5dce6dc956d7d09dc1c7e4d085709b95f6cd4",
+            "id": "m4a192.m4a",
+            "sha": "e7d456f32a4c4d9b68c9de8faee66b0b3054981746a22bc19feea15b4e925a96",
+            "matched": false,
+            "first": 58305,
+            "last": 9338815,
+            "diff": 507705,
+            "peak": 0.0129089057,
+            "signalToDiffDb": 68.9696729,
+            "over": 0,
+            "samplePeakDbfs": -0.0029773966
+          },
+          {
+            "revision": "5ca137790021adf65bd97cc8bbe3a3183e26db8b",
+            "id": "m4a192.m4a",
+            "sha": "e7d456f32a4c4d9b68c9de8faee66b0b3054981746a22bc19feea15b4e925a96",
+            "matched": false,
+            "first": 58305,
+            "last": 9338815,
+            "diff": 507705,
+            "peak": 0.0129089057,
+            "signalToDiffDb": 68.9696729,
+            "over": 0,
+            "samplePeakDbfs": -0.0029773966
+          },
+          {
+            "revision": "55d5dce6dc956d7d09dc1c7e4d085709b95f6cd4",
+            "id": "adts192.aac",
+            "sha": "6503dc795d171cbef5a8e1217a416e647784407819fd23d9e220a9e57dadc0a7",
+            "matched": false,
+            "first": 60417,
+            "last": 9340927,
+            "diff": 507705,
+            "peak": 0.0129089057,
+            "signalToDiffDb": 68.9696729,
+            "over": 0,
+            "samplePeakDbfs": -0.0029773966
+          },
+          {
+            "revision": "5ca137790021adf65bd97cc8bbe3a3183e26db8b",
+            "id": "adts192.aac",
+            "sha": "6503dc795d171cbef5a8e1217a416e647784407819fd23d9e220a9e57dadc0a7",
+            "matched": false,
+            "first": 60417,
+            "last": 9340927,
+            "diff": 507705,
+            "peak": 0.0129089057,
+            "signalToDiffDb": 68.9696729,
+            "over": 0,
+            "samplePeakDbfs": -0.0029773966
+          },
+          {
+            "revision": "55d5dce6dc956d7d09dc1c7e4d085709b95f6cd4",
+            "id": "m4a320.m4a",
+            "sha": "bdb24e4be21120927d619ca0834cdd226c8b734da3cef912bfe8829d42652b37",
+            "matched": false,
+            "first": 9155,
+            "last": 9235391,
+            "diff": 2455550,
+            "peak": 0.00267386436,
+            "signalToDiffDb": 78.3727849,
+            "over": 0,
+            "samplePeakDbfs": -0.743711085
+          },
+          {
+            "revision": "5ca137790021adf65bd97cc8bbe3a3183e26db8b",
+            "id": "m4a320.m4a",
+            "sha": "bdb24e4be21120927d619ca0834cdd226c8b734da3cef912bfe8829d42652b37",
+            "matched": false,
+            "first": 9155,
+            "last": 9235391,
+            "diff": 2455550,
+            "peak": 0.00267386436,
+            "signalToDiffDb": 78.3727849,
+            "over": 0,
+            "samplePeakDbfs": -0.743711085
+          }
+        ],
+        "decoded": [
+          {
+            "file": "adts192.aac",
+            "codec": "aac",
+            "sampleRate": 48000,
+            "channels": 2,
+            "frames": 9362432,
+            "aboveFullScaleSamples": 0,
+            "samplePeakDbfs": -0.0029773966,
+            "durationSeconds": 195.050667,
+            "integratedLufs": -10,
+            "truePeakDbtp": 0.162084,
+            "ceilingDbtp": -1,
+            "exceedsCeiling": true
+          },
+          {
+            "file": "flac16.flac",
+            "codec": "flac",
+            "sampleRate": 48000,
+            "channels": 2,
+            "sourceBitDepth": 16,
+            "frames": 9360000,
+            "aboveFullScaleSamples": 0,
+            "samplePeakDbfs": -1.22826924,
+            "durationSeconds": 195,
+            "integratedLufs": -9.9,
+            "truePeakDbtp": -1.206413,
+            "ceilingDbtp": -1,
+            "exceedsCeiling": false
+          },
+          {
+            "file": "flac24.flac",
+            "codec": "flac",
+            "sampleRate": 48000,
+            "channels": 2,
+            "sourceBitDepth": 24,
+            "frames": 9360000,
+            "aboveFullScaleSamples": 0,
+            "samplePeakDbfs": -1.22824777,
+            "durationSeconds": 195,
+            "integratedLufs": -9.9,
+            "truePeakDbtp": -1.206349,
+            "ceilingDbtp": -1,
+            "exceedsCeiling": false
+          },
+          {
+            "file": "float.wav",
+            "codec": "pcm_f32le",
+            "sampleRate": 48000,
+            "channels": 2,
+            "sourceBitDepth": 32,
+            "frames": 9360000,
+            "aboveFullScaleSamples": 0,
+            "samplePeakDbfs": -1.22824777,
+            "durationSeconds": 195,
+            "integratedLufs": -9.9,
+            "truePeakDbtp": -1.206348,
+            "ceilingDbtp": -1,
+            "exceedsCeiling": false
+          },
+          {
+            "file": "m4a192.m4a",
+            "codec": "aac",
+            "sampleRate": 48000,
+            "channels": 2,
+            "frames": 9360000,
+            "aboveFullScaleSamples": 0,
+            "samplePeakDbfs": -0.0029773966,
+            "durationSeconds": 195,
+            "integratedLufs": -10,
+            "truePeakDbtp": 0.162084,
+            "ceilingDbtp": -1,
+            "exceedsCeiling": true
+          },
+          {
+            "file": "m4a320.m4a",
+            "codec": "aac",
+            "sampleRate": 48000,
+            "channels": 2,
+            "frames": 9360000,
+            "aboveFullScaleSamples": 0,
+            "samplePeakDbfs": -0.743711085,
+            "durationSeconds": 195,
+            "integratedLufs": -10,
+            "truePeakDbtp": -0.743711,
+            "ceilingDbtp": -1,
+            "exceedsCeiling": true
+          },
+          {
+            "file": "mp3192.mp3",
+            "codec": "mp3",
+            "sampleRate": 48000,
+            "channels": 2,
+            "frames": 9360000,
+            "aboveFullScaleSamples": 0,
+            "samplePeakDbfs": -0.230549805,
+            "durationSeconds": 195,
+            "integratedLufs": -10.2,
+            "truePeakDbtp": 0.067977,
+            "ceilingDbtp": -1,
+            "exceedsCeiling": true
+          },
+          {
+            "file": "mp3q0.mp3",
+            "codec": "mp3",
+            "sampleRate": 48000,
+            "channels": 2,
+            "frames": 9360000,
+            "aboveFullScaleSamples": 1,
+            "samplePeakDbfs": 0.0721501908,
+            "durationSeconds": 195,
+            "integratedLufs": -9.9,
+            "truePeakDbtp": 0.192941,
+            "ceilingDbtp": -1,
+            "exceedsCeiling": true
+          },
+          {
+            "file": "ogg50.ogg",
+            "codec": "vorbis",
+            "sampleRate": 48000,
+            "channels": 2,
+            "frames": 9360000,
+            "aboveFullScaleSamples": 17,
+            "samplePeakDbfs": 0.585230258,
+            "durationSeconds": 195,
+            "integratedLufs": -10.1,
+            "truePeakDbtp": 0.704317,
+            "ceilingDbtp": -1,
+            "exceedsCeiling": true
+          },
+          {
+            "file": "wav24.wav",
+            "codec": "pcm_s24le",
+            "sampleRate": 48000,
+            "channels": 2,
+            "sourceBitDepth": 24,
+            "frames": 9360000,
+            "aboveFullScaleSamples": 0,
+            "samplePeakDbfs": -1.22824777,
+            "durationSeconds": 195,
+            "integratedLufs": -9.9,
+            "truePeakDbtp": -1.206348,
+            "ceilingDbtp": -1,
+            "exceedsCeiling": false
+          }
+        ]
+      }
+    },
+    "synthVoicePools": {
+      "sourceRevision": "0025424c6e8f239e9061b01cd57a24732822fc11",
+      "stackFrameFields": ["instanceConfiguredBytes", "pluginTryCreateBytes"],
+      "debugArm64": {
+        "before": [336400, 171920],
+        "after": [3616, 5520],
+        "threadTestBytes": 524288
+      },
+      "nativePaired": {
+        "sampleRate": 48000,
+        "framesPerBlock": 128,
+        "rounds": 10,
+        "warmupBlocks": 64,
+        "blockPairs": 638000,
+        "hashMatchedSampleValues": 165621760,
+        "meanCpuUs": [82.7336714, 82.0716097],
+        "pairedCpuMedianPercent": -0.597912994,
+        "columns": [
+          "patch",
+          "blocks",
+          "hashIncludingWarmup",
+          "previousMedianCpuUs",
+          "newMedianCpuUs",
+          "previousMedianWallUs",
+          "newMedianWallUs",
+          "medianCpuChangePercent",
+          "medianWallChangePercent"
+        ],
+        "cases": [
+          ["default_8", 35000, "3c2f21aa462fd751", 11.6440411, 11.6551095, 13.642128, 12.9474845, 0.567946635, -0.590929573],
+          ["full_8", 6000, "2ba4a1e950984e57", 63.1084027, 63.3600313, 74.2075313, 69.7654167, 0.196008516, -1.24597991],
+          ["electronic_8", 2800, "2dae3bb176ccba0b", 136.633973, 134.724472, 152.846481, 152.627173, -1.18299649, -0.702087858],
+          ["layers_8", 2400, "e72edfd1c7018db6", 154.347135, 150.521024, 168.114575, 164.82908, -2.16843208, 0.644666153],
+          ["layers_2x_8", 1200, "6278424df55699d8", 308.081354, 308.43783, 366.189063, 348.700504, -1.15181388, -3.01087528],
+          ["layers_4x_8", 640, "4313a4b02772fb45", 613.285222, 597.732976, 676.798665, 665.104687, -1.4278499, 0.968086802],
+          ["hybrid_8", 3000, "358f92855a453733", 108.448764, 109.294993, 123.165111, 129.056229, 0.562200638, 0.548454488],
+          ["default_32", 8750, "914a903db6df7187", 46.9301428, 46.9177857, 52.463031, 52.3149786, -0.359661618, -3.27290102],
+          ["full_32", 1500, "a55b5641503d7221", 259.586111, 259.424264, 294.897972, 297.703181, 0.0432654078, -1.27594195],
+          ["electronic_32", 700, "77241efa6bd5d258", 563.505833, 554.985268, 638.521339, 615.487946, -1.42403132, -5.66491624],
+          ["layers_32", 600, "c7beb7dc26e3a20d", 626.789757, 616.773576, 709.526737, 690.571319, -1.05910849, -2.42386446],
+          ["layers_2x_32", 300, "8ca9e871d415390e", 1237.95298, 1229.35132, 1394.69701, 1339.43951, -1.59636317, -2.26101699],
+          ["layers_4x_32", 160, "f8edea457a1ed14e", 2445.78724, 2427.79701, 2845.88867, 2687.79648, -0.256357489, -1.7570272],
+          ["hybrid_32", 750, "2737eb0609b4ca34", 446.252751, 443.242278, 500.621055, 489.704083, -0.14408371, -2.59633959]
+        ]
+      },
+      "soak": {
+        "benchmark": "render/realtime soak",
+        "plugin": null,
+        "pluginFaults": null,
+        "date": "2026-12-28",
+        "machine": {
+          "cpu": "Apple M5 Max",
+          "os": "macOS 27.3",
+          "arch": "aarch64",
+          "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)"
+        },
+        "sink": "simulated",
+        "device": null,
+        "config": {
+          "sampleRate": 48000,
+          "blockSize": 128,
+          "renderAheadBlocks": 4,
+          "latencyMode": "buffered",
+          "tracks": 16,
+          "automationLanes": 8,
+          "seed": 7,
+          "seconds": 600,
+          "metronome": true,
+          "metronomeToggles": 2352,
+          "loopEndFrame": 768000,
+          "workerJitter": null
+        },
+        "latency": {
+          "frames": 674,
+          "seconds": 0.0140416667,
+          "breakdown": {
+            "ring": 512,
+            "resampler": 0,
+            "deviceBuffer": 128,
+            "safetyOffset": 10,
+            "deviceLatency": 24
+          }
+        },
+        "results": {
+          "blocks": 224662,
+          "xruns": 0,
+          "deadlineMisses": 0,
+          "nanBlocks": 0,
+          "queueDrops": 0,
+          "performanceWarnings": 0,
+          "engineLoadEma": 0.0330718348,
+          "engineLoadMax": 0.121815666,
+          "ringOccupancyMaxFrames": 512,
+          "blockTimeNs": {
+            "p50": 131072,
+            "p95": 131072,
+            "p99": 262144,
+            "max": 2097152,
+            "deadline": 2666666
+          },
+          "events": []
+        }
+      },
+      "nativeMaster": {
+        "sourceRevision": "0025424c6e8f239e9061b01cd57a24732822fc11",
+        "comparisonRevision": "5ca137790021adf65bd97cc8bbe3a3183e26db8b",
+        "durationSeconds": 195,
+        "offlineSeconds": 122.156471,
+        "pluginsRebuilt": 28,
+        "samples": 217,
+        "synthesizedFiles": [
+          {
+            "file": "wav24.wav",
+            "sha256": "36af86efda5464e4e3c1f2933e42c71ea6434126e4cb0f2c8911df9157d062a2",
+            "identical": true
+          },
+          {
+            "file": "float.wav",
+            "sha256": "3814f211a3f24e3a20f3015cd7606d96cb8499b0aa271d7ff5ca7c43cebfe923",
+            "identical": true
+          },
+          {
+            "file": "flac24.flac",
+            "sha256": "3c0f6a3159e745e9014d00755eab589a879f7ebe53f5cc74bcba3e6d00ef41c3",
+            "identical": true
+          },
+          {
+            "file": "flac16.flac",
+            "sha256": "cabc6ff35cd07c42261a2b5e1400ae0bdd7b70bd5b5b9c03f1c3c65e0744f3ba",
+            "identical": true
+          },
+          {
+            "file": "mp3192.mp3",
+            "sha256": "13f237b4c0474395a462520e4dee6d212c7889fc86a82ed6227e7156b6f2b54a",
+            "identical": false
+          },
+          {
+            "file": "mp3q0.mp3",
+            "sha256": "c31434acf1d302d87a3c67d617a69ed7e92b0784e9356fe8a79081b6171a0bcf",
+            "identical": true
+          },
+          {
+            "file": "ogg50.ogg",
+            "sha256": "1574a3827e8713d97e6defe22209c60b4e293febf8faecb70d056fbb57a02541",
+            "identical": true
+          },
+          {
+            "file": "m4a192.m4a",
+            "sha256": "629dc874e8ad7b262c9c06ccc8388050487ae9edfd45b9394057aedcc89271df",
+            "identical": false
+          },
+          {
+            "file": "adts192.aac",
+            "sha256": "6edbcbe84edca8f5e9eead624cb96f295f3600444295d8f584bec0a6668986ac",
+            "identical": false
+          },
+          {
+            "file": "m4a320.m4a",
+            "sha256": "0b8a87b9ab23a2c827667e132c494f2005fa3a46151cb6c3c171bb5f4286a357",
+            "identical": false
+          }
+        ],
+        "mp3CbrUnchangedAfterPrefixBytes": 150,
+        "files": [
+          {
+            "file": "wav24.wav",
+            "format": "wav",
+            "sampleRate": 48000,
+            "bitDepth": 24,
+            "dither": "tpdf",
+            "durationSeconds": 195,
+            "peakDbfs": -1.22824777,
+            "truePeakDbfs": -1.2051244,
+            "integratedLufs": -9.89478758
+          },
+          {
+            "file": "float.wav",
+            "format": "wav",
+            "sampleRate": 48000,
+            "bitDepth": "float32",
+            "dither": "none",
+            "durationSeconds": 195,
+            "peakDbfs": -1.22824777,
+            "truePeakDbfs": -1.2051244,
+            "integratedLufs": -9.89478758
+          },
+          {
+            "file": "flac24.flac",
+            "format": "flac",
+            "sampleRate": 48000,
+            "bitDepth": 24,
+            "dither": "tpdf",
+            "durationSeconds": 195,
+            "peakDbfs": -1.22824777,
+            "truePeakDbfs": -1.2051244,
+            "integratedLufs": -9.89478758
+          },
+          {
+            "file": "flac16.flac",
+            "format": "flac",
+            "sampleRate": 48000,
+            "bitDepth": 16,
+            "dither": "tpdf",
+            "durationSeconds": 195,
+            "peakDbfs": -1.22824777,
+            "truePeakDbfs": -1.2051244,
+            "integratedLufs": -9.89478758
+          },
+          {
+            "file": "mp3192.mp3",
+            "format": "mp3",
+            "sampleRate": 48000,
+            "targetBitrateKbps": 192,
+            "durationSeconds": 195,
+            "peakDbfs": -1.22824777,
+            "truePeakDbfs": -1.2051244,
+            "integratedLufs": -9.89478758
+          },
+          {
+            "file": "mp3q0.mp3",
+            "format": "mp3",
+            "sampleRate": 48000,
+            "durationSeconds": 195,
+            "peakDbfs": -1.22824777,
+            "truePeakDbfs": -1.2051244,
+            "integratedLufs": -9.89478758
+          },
+          {
+            "file": "ogg50.ogg",
+            "format": "ogg",
+            "sampleRate": 48000,
+            "durationSeconds": 195,
+            "peakDbfs": -1.22824777,
+            "truePeakDbfs": -1.2051244,
+            "integratedLufs": -9.89478758
+          },
+          {
+            "file": "m4a192.m4a",
+            "format": "m4a",
+            "sampleRate": 48000,
+            "targetBitrateKbps": 192,
+            "durationSeconds": 195,
+            "peakDbfs": -1.22824777,
+            "truePeakDbfs": -1.2051244,
+            "integratedLufs": -9.89478758
+          },
+          {
+            "file": "adts192.aac",
+            "format": "aac",
+            "sampleRate": 48000,
+            "targetBitrateKbps": 192,
+            "durationSeconds": 195,
+            "peakDbfs": -1.22824777,
+            "truePeakDbfs": -1.2051244,
+            "integratedLufs": -9.89478758
+          },
+          {
+            "file": "m4a320.m4a",
+            "format": "m4a",
+            "sampleRate": 48000,
+            "targetBitrateKbps": 320,
+            "durationSeconds": 195,
+            "peakDbfs": -1.22824777,
+            "truePeakDbfs": -1.2051244,
+            "integratedLufs": -9.89478758
+          }
+        ],
+        "comparedDecoded": [
+          {
+            "id": "mp3192.mp3",
+            "sha": "4b79b5d105454bf285e83b84ee2915fc22b83f1ff8467cf7650a3cf93ac58469",
+            "matched": true,
+            "first": -1,
+            "last": -1,
+            "diff": 0,
+            "peak": 0,
+            "signalToDiffDb": null,
+            "over": 0,
+            "samplePeakDbfs": -0.230549805
+          },
+          {
+            "id": "m4a192.m4a",
+            "sha": "1d79590d0e8b44360785052b5d1371dcf560d9bbca847aa26b63c0f97389e915",
+            "matched": false,
+            "first": 58305,
+            "last": 9338815,
+            "diff": 507705,
+            "peak": 0.0129089057,
+            "signalToDiffDb": 68.9696712,
+            "over": 0,
+            "samplePeakDbfs": -0.0029773966
+          },
+          {
+            "id": "adts192.aac",
+            "sha": "ce75cad29ba72f91db2bb6ffd07e1b722be0de644259843fb6088fdc29d41e2f",
+            "matched": false,
+            "first": 60417,
+            "last": 9340927,
+            "diff": 507705,
+            "peak": 0.0129089057,
+            "signalToDiffDb": 68.9696712,
+            "over": 0,
+            "samplePeakDbfs": -0.0029773966
+          },
+          {
+            "id": "m4a320.m4a",
+            "sha": "a1eef2b1c800ddb87e493ec2bff21af4eded99a396740649856570052dc700d3",
+            "matched": false,
+            "first": 9155,
+            "last": 9235391,
+            "diff": 2455550,
+            "peak": 0.00267386436,
+            "signalToDiffDb": 78.3727843,
+            "over": 0,
+            "samplePeakDbfs": -0.743711085
+          }
+        ],
+        "decoded": [
+          {
+            "file": "adts192.aac",
+            "codec": "aac",
+            "sampleRate": 48000,
+            "channels": 2,
+            "frames": 9362432,
+            "aboveFullScaleSamples": 0,
+            "samplePeakDbfs": -0.0029773966,
+            "durationSeconds": 195.050667,
+            "integratedLufs": -10,
+            "truePeakDbtp": 0.162084,
+            "ceilingDbtp": -1,
+            "exceedsCeiling": true
+          },
+          {
+            "file": "flac16.flac",
+            "codec": "flac",
+            "sampleRate": 48000,
+            "channels": 2,
+            "sourceBitDepth": 16,
+            "frames": 9360000,
+            "aboveFullScaleSamples": 0,
+            "samplePeakDbfs": -1.22826924,
+            "durationSeconds": 195,
+            "integratedLufs": -9.9,
+            "truePeakDbtp": -1.206413,
+            "ceilingDbtp": -1,
+            "exceedsCeiling": false
+          },
+          {
+            "file": "flac24.flac",
+            "codec": "flac",
+            "sampleRate": 48000,
+            "channels": 2,
+            "sourceBitDepth": 24,
+            "frames": 9360000,
+            "aboveFullScaleSamples": 0,
+            "samplePeakDbfs": -1.22824777,
+            "durationSeconds": 195,
+            "integratedLufs": -9.9,
+            "truePeakDbtp": -1.206349,
+            "ceilingDbtp": -1,
+            "exceedsCeiling": false
+          },
+          {
+            "file": "float.wav",
+            "codec": "pcm_f32le",
+            "sampleRate": 48000,
+            "channels": 2,
+            "sourceBitDepth": 32,
+            "frames": 9360000,
+            "aboveFullScaleSamples": 0,
+            "samplePeakDbfs": -1.22824777,
+            "durationSeconds": 195,
+            "integratedLufs": -9.9,
+            "truePeakDbtp": -1.206348,
+            "ceilingDbtp": -1,
+            "exceedsCeiling": false
+          },
+          {
+            "file": "m4a192.m4a",
+            "codec": "aac",
+            "sampleRate": 48000,
+            "channels": 2,
+            "frames": 9360000,
+            "aboveFullScaleSamples": 0,
+            "samplePeakDbfs": -0.0029773966,
+            "durationSeconds": 195,
+            "integratedLufs": -10,
+            "truePeakDbtp": 0.162084,
+            "ceilingDbtp": -1,
+            "exceedsCeiling": true
+          },
+          {
+            "file": "m4a320.m4a",
+            "codec": "aac",
+            "sampleRate": 48000,
+            "channels": 2,
+            "frames": 9360000,
+            "aboveFullScaleSamples": 0,
+            "samplePeakDbfs": -0.743711085,
+            "durationSeconds": 195,
+            "integratedLufs": -10,
+            "truePeakDbtp": -0.743711,
+            "ceilingDbtp": -1,
+            "exceedsCeiling": true
+          },
+          {
+            "file": "mp3192.mp3",
+            "codec": "mp3",
+            "sampleRate": 48000,
+            "channels": 2,
+            "frames": 9360000,
+            "aboveFullScaleSamples": 0,
+            "samplePeakDbfs": -0.230549805,
+            "durationSeconds": 195,
+            "integratedLufs": -10.2,
+            "truePeakDbtp": 0.067977,
+            "ceilingDbtp": -1,
+            "exceedsCeiling": true
+          },
+          {
+            "file": "mp3q0.mp3",
+            "codec": "mp3",
+            "sampleRate": 48000,
+            "channels": 2,
+            "frames": 9360000,
+            "aboveFullScaleSamples": 1,
+            "samplePeakDbfs": 0.0721501908,
+            "durationSeconds": 195,
+            "integratedLufs": -9.9,
+            "truePeakDbtp": 0.192941,
+            "ceilingDbtp": -1,
+            "exceedsCeiling": true
+          },
+          {
+            "file": "ogg50.ogg",
+            "codec": "vorbis",
+            "sampleRate": 48000,
+            "channels": 2,
+            "frames": 9360000,
+            "aboveFullScaleSamples": 17,
+            "samplePeakDbfs": 0.585230258,
+            "durationSeconds": 195,
+            "integratedLufs": -10.1,
+            "truePeakDbtp": 0.704317,
+            "ceilingDbtp": -1,
+            "exceedsCeiling": true
+          },
+          {
+            "file": "wav24.wav",
+            "codec": "pcm_s24le",
+            "sampleRate": 48000,
+            "channels": 2,
+            "sourceBitDepth": 24,
+            "frames": 9360000,
+            "aboveFullScaleSamples": 0,
+            "samplePeakDbfs": -1.22824777,
+            "durationSeconds": 195,
+            "integratedLufs": -9.9,
+            "truePeakDbtp": -1.206348,
+            "ceilingDbtp": -1,
+            "exceedsCeiling": false
+          }
+        ],
+        "macDecoderCheck": [
+          {
+            "file": "adts192.aac",
+            "native": {
+              "frames": 9362432,
+              "n": 18717568,
+              "weak": 100929,
+              "off16": 18707567,
+              "off24": 16150981,
+              "over": 0,
+              "db": 134.161155,
+              "peak": 0.00000110268593
+            },
+            "ff": {
+              "frames": 9362432,
+              "n": 18717568,
+              "weak": 100928,
+              "off16": 18709356,
+              "off24": 16619610,
+              "over": 0,
+              "db": null,
+              "peak": 0
+            },
+            "mac": {
+              "frames": 9362432,
+              "n": 18717568,
+              "weak": 100928,
+              "off16": 18707770,
+              "off24": 16174170,
+              "over": 0,
+              "db": 135.931943,
+              "peak": 8.94069672e-7
+            }
+          },
+          {
+            "file": "flac16.flac",
+            "native": {
+              "frames": 9360000,
+              "n": 18662892,
+              "weak": 0,
+              "off16": 0,
+              "off24": 0,
+              "over": 0,
+              "db": null,
+              "peak": 0
+            },
+            "ff": {
+              "frames": 9360000,
+              "n": 18662892,
+              "weak": 0,
+              "off16": 0,
+              "off24": 0,
+              "over": 0,
+              "db": null,
+              "peak": 0
+            },
+            "mac": {
+              "frames": 9360000,
+              "n": 18662892,
+              "weak": 0,
+              "off16": 0,
+              "off24": 0,
+              "over": 0,
+              "db": null,
+              "peak": 0
+            }
+          },
+          {
+            "file": "flac24.flac",
+            "native": {
+              "frames": 9360000,
+              "n": 18717209,
+              "weak": 100425,
+              "off16": 18644782,
+              "off24": 0,
+              "over": 0,
+              "db": null,
+              "peak": 0
+            },
+            "ff": {
+              "frames": 9360000,
+              "n": 18717209,
+              "weak": 100425,
+              "off16": 18644782,
+              "off24": 0,
+              "over": 0,
+              "db": null,
+              "peak": 0
+            },
+            "mac": {
+              "frames": 9360000,
+              "n": 18717209,
+              "weak": 100425,
+              "off16": 18644782,
+              "off24": 0,
+              "over": 0,
+              "db": null,
+              "peak": 0
+            }
+          },
+          {
+            "file": "float.wav",
+            "native": {
+              "frames": 9360000,
+              "n": 18717084,
+              "weak": 100416,
+              "off16": 18705486,
+              "off24": 15736807,
+              "over": 0,
+              "db": null,
+              "peak": 0
+            },
+            "ff": {
+              "frames": 9360000,
+              "n": 18717084,
+              "weak": 100416,
+              "off16": 18705486,
+              "off24": 15736807,
+              "over": 0,
+              "db": null,
+              "peak": 0
+            },
+            "mac": {
+              "frames": 9360000,
+              "n": 18717084,
+              "weak": 100416,
+              "off16": 18705486,
+              "off24": 15736807,
+              "over": 0,
+              "db": null,
+              "peak": 0
+            }
+          },
+          {
+            "file": "m4a192.m4a",
+            "native": {
+              "frames": 9360000,
+              "n": 18716928,
+              "weak": 100289,
+              "off16": 18706927,
+              "off24": 16150341,
+              "over": 0,
+              "db": 134.161155,
+              "peak": 0.00000110268593
+            },
+            "ff": {
+              "frames": 9360000,
+              "n": 18716928,
+              "weak": 100288,
+              "off16": 18708716,
+              "off24": 16618970,
+              "over": 0,
+              "db": null,
+              "peak": 0
+            },
+            "mac": {
+              "frames": 9360000,
+              "n": 18716928,
+              "weak": 100288,
+              "off16": 18707130,
+              "off24": 16173530,
+              "over": 0,
+              "db": 135.931943,
+              "peak": 8.94069672e-7
+            }
+          },
+          {
+            "file": "m4a320.m4a",
+            "native": {
+              "frames": 9360000,
+              "n": 18716928,
+              "weak": 100166,
+              "off16": 18706734,
+              "off24": 16142262,
+              "over": 0,
+              "db": 132.669932,
+              "peak": 8.94069672e-7
+            },
+            "ff": {
+              "frames": 9360000,
+              "n": 18716928,
+              "weak": 100167,
+              "off16": 18708555,
+              "off24": 16614403,
+              "over": 0,
+              "db": null,
+              "peak": 0
+            },
+            "mac": {
+              "frames": 9360000,
+              "n": 18716928,
+              "weak": 100167,
+              "off16": 18706793,
+              "off24": 16166664,
+              "over": 0,
+              "db": 135.980372,
+              "peak": 8.94069672e-7
+            }
+          },
+          {
+            "file": "mp3192.mp3",
+            "native": {
+              "frames": 9360000,
+              "n": 18717982,
+              "weak": 102686,
+              "off16": 18710019,
+              "off24": 16676154,
+              "over": 0,
+              "db": 124.996852,
+              "peak": 0.00000218674541
+            },
+            "ff": {
+              "frames": 9360000,
+              "n": 18717982,
+              "weak": 102691,
+              "off16": 18709835,
+              "off24": 16676720,
+              "over": 0,
+              "db": null,
+              "peak": 0
+            },
+            "mac": {
+              "frames": 9360000,
+              "n": 18653694,
+              "weak": 0,
+              "off16": 0,
+              "off24": 0,
+              "over": 0,
+              "db": 86.9424403,
+              "peak": 0.0000393390656
+            }
+          },
+          {
+            "file": "mp3q0.mp3",
+            "native": {
+              "frames": 9360000,
+              "n": 18717982,
+              "weak": 100935,
+              "off16": 18709763,
+              "off24": 16606483,
+              "over": 1,
+              "db": 124.995786,
+              "peak": 0.00000223517418
+            },
+            "ff": {
+              "frames": 9360000,
+              "n": 18717982,
+              "weak": 100931,
+              "off16": 18709703,
+              "off24": 16606571,
+              "over": 1,
+              "db": null,
+              "peak": 0
+            },
+            "mac": {
+              "frames": 9360000,
+              "n": 18655207,
+              "weak": 0,
+              "off16": 0,
+              "off24": 0,
+              "over": 0,
+              "db": 87.00247,
+              "peak": 0.0083411932
+            }
+          },
+          {
+            "file": "wav24.wav",
+            "native": {
+              "frames": 9360000,
+              "n": 18717195,
+              "weak": 100402,
+              "off16": 18644464,
+              "off24": 0,
+              "over": 0,
+              "db": null,
+              "peak": 0
+            },
+            "ff": {
+              "frames": 9360000,
+              "n": 18717195,
+              "weak": 100402,
+              "off16": 18644464,
+              "off24": 0,
+              "over": 0,
+              "db": null,
+              "peak": 0
+            },
+            "mac": {
+              "frames": 9360000,
+              "n": 18717195,
+              "weak": 100402,
+              "off16": 18644464,
+              "off24": 0,
+              "over": 0,
+              "db": null,
+              "peak": 0
+            }
+          }
+        ]
+      },
+      "daw": {
+        "width": 1060,
+        "height": 720,
+        "sink": "simulated",
+        "formatFields": ["format", "renderRate", "fileRate", "bitDepth", "dither", "targetBitrateKbps"],
+        "files": [
+          ["wav", 96000, 96000, "float32", "none", null],
+          ["flac", 96000, 96000, 24, "tpdf", null],
+          ["mp3", 96000, 48000, null, null, 320],
+          ["ogg", 96000, 96000, null, null, null],
+          ["m4a", 96000, 48000, null, null, 320],
+          ["aac", 96000, 48000, null, null, 320]
+        ]
+      }
+    },
+    "wasmFinal": {
+      "pitch": {
+        "builds": [
+          {
+            "id": "voice-scalar",
+            "sha256": "f87b24cd20539c9712cf8b95b4b4bb88421cbdca11f94d7f2e897ca45e5d6a5c",
+            "bytes": 3034153,
+            "imports": 0
+          },
+          {
+            "id": "voice-vector",
+            "sha256": "741edeb4c2fa2c29e999b04075b8d24d408f48c1ae085526a64f4c86d88e3328",
+            "bytes": 2992037,
+            "imports": 0
+          },
+          {
+            "id": "voice-scalar-lite",
+            "sha256": "dc15bddd3126bec795526530a24f31be3f7983e39e6e0d1039d4d54c3bca366a",
+            "bytes": 1788055,
+            "imports": 0
+          },
+          {
+            "id": "voice-vector-lite",
+            "sha256": "ebd3451a7b5e28044d63187ebec779f9dc4f5a5dfaf7ef0ed103bc43d25bb94e",
+            "bytes": 1760881,
+            "imports": 0
+          },
+          {
+            "id": "paired-vector",
+            "sha256": "f3d333338891198088087b9145e9e233f95d7aded0ac2eea5a48cc115bfcae21",
+            "bytes": 2986110,
+            "imports": 0
+          }
+        ],
+        "rates": [44100, 48000, 88200, 96000, 176400, 192000],
+        "pitches": [24, 36, 42, 47, 48, 51, 54, 55, 56, 57, 58, 59, 60, 61, 64, 65, 67, 70, 72, 84, 96],
+        "cases": 252,
+        "frames": 4608,
+        "blockSize": 128,
+        "channels": [1, 2],
+        "seed": 7415,
+        "values": 2322432,
+        "comparisons": 9289728,
+        "mismatches": 0,
+        "allocationsInProcess": 0
+      },
+      "bench": {
+        "benchmark": "After the Horizon / scalar and SIMD128 Wasm playback",
+        "runtime": "v26.13.1",
+        "platform": "darwin",
+        "arch": "arm64",
+        "kernel": "27.3.0",
+        "cpu": "Apple M5 Max",
+        "clock": "thread CPU",
+        "builds": {
+          "simd": "741edeb4c2fa2c29e999b04075b8d24d408f48c1ae085526a64f4c86d88e3328",
+          "scalar": "f87b24cd20539c9712cf8b95b4b4bb88421cbdca11f94d7f2e897ca45e5d6a5c",
+          "previous": "f3d333338891198088087b9145e9e233f95d7aded0ac2eea5a48cc115bfcae21"
+        },
+        "samples": 217,
+        "sampleRate": 48000,
+        "blockSize": 128,
+        "channels": 2,
+        "tracks": 44,
+        "bpm": 150,
+        "warmup": 200,
+        "blocks": 4000,
+        "budgetUs": 2666.66667,
+        "profiles": [
+          {
+            "bar": 40,
+            "frame": 3072000,
+            "peak": 0.695036054,
+            "equalValues": 1024000,
+            "timing": {
+              "simd": {
+                "meanUs": 1978.21025,
+                "medianUs": 1937,
+                "p95Us": 2471,
+                "p99Us": 2624,
+                "overBudget": 21,
+                "memoryBytes": 857604096
+              },
+              "scalar": {
+                "meanUs": 2532.13825,
+                "medianUs": 2476,
+                "p95Us": 3041,
+                "p99Us": 3176,
+                "overBudget": 1028,
+                "memoryBytes": 857604096
+              },
+              "previous": {
+                "meanUs": 1971.17925,
+                "medianUs": 1935,
+                "p95Us": 2469,
+                "p99Us": 2629,
+                "overBudget": 22,
+                "memoryBytes": 857604096
+              }
+            }
+          },
+          {
+            "bar": 48,
+            "frame": 3686400,
+            "peak": 0.840305388,
+            "equalValues": 1024000,
+            "timing": {
+              "simd": {
+                "meanUs": 2089.894,
+                "medianUs": 2059,
+                "p95Us": 2668,
+                "p99Us": 2840,
+                "overBudget": 206,
+                "memoryBytes": 857604096
+              },
+              "scalar": {
+                "meanUs": 2777.25825,
+                "medianUs": 2737,
+                "p95Us": 3301,
+                "p99Us": 3455,
+                "overBudget": 2425,
+                "memoryBytes": 857604096
+              },
+              "previous": {
+                "meanUs": 2086.98325,
+                "medianUs": 2054,
+                "p95Us": 2656,
+                "p99Us": 2839,
+                "overBudget": 187,
+                "memoryBytes": 857604096
+              }
+            }
+          },
+          {
+            "bar": 56,
+            "frame": 4300800,
+            "peak": 0.858218849,
+            "equalValues": 1024000,
+            "timing": {
+              "simd": {
+                "meanUs": 2192.9865,
+                "medianUs": 2140,
+                "p95Us": 2775,
+                "p99Us": 3014,
+                "overBudget": 332,
+                "memoryBytes": 857604096
+              },
+              "scalar": {
+                "meanUs": 2776.39625,
+                "medianUs": 2715,
+                "p95Us": 3407,
+                "p99Us": 3672,
+                "overBudget": 2280,
+                "memoryBytes": 857604096
+              },
+              "previous": {
+                "meanUs": 2189.389,
+                "medianUs": 2142,
+                "p95Us": 2769,
+                "p99Us": 3002,
+                "overBudget": 328,
+                "memoryBytes": 857604096
+              }
+            }
+          },
+          {
+            "bar": 24,
+            "frame": 1843200,
+            "peak": 0.863472223,
+            "equalValues": 1024000,
+            "timing": {
+              "simd": {
+                "meanUs": 1532.08875,
+                "medianUs": 1536,
+                "p95Us": 1776,
+                "p99Us": 1915,
+                "overBudget": 0,
+                "memoryBytes": 857604096
+              },
+              "scalar": {
+                "meanUs": 1979.85525,
+                "medianUs": 1994,
+                "p95Us": 2241,
+                "p99Us": 2393,
+                "overBudget": 2,
+                "memoryBytes": 857604096
+              },
+              "previous": {
+                "meanUs": 1529.9265,
+                "medianUs": 1535,
+                "p95Us": 1771,
+                "p99Us": 1908,
+                "overBudget": 0,
+                "memoryBytes": 857604096
+              }
+            }
+          }
+        ]
+      },
+      "offline": {
+        "sampleRate": 48000,
+        "frames": 9360000,
+        "bitDepth": 24,
+        "blockSize": 128,
+        "seconds": 195,
+        "renderSeconds": 130.588202,
+        "realtimeMultiple": 1.49324362,
+        "pcmComparison": [
+          {
+            "maxDifferenceLsb": 6,
+            "rmsError": 5.81848869e-8,
+            "signalToErrorDb": 131.281231
+          },
+          {
+            "maxDifferenceLsb": 7,
+            "rmsError": 5.91677642e-8,
+            "signalToErrorDb": 131.215143
+          }
+        ],
+        "unchangedWavSha256": "2e088f091a54489bbbf15f32d8680e1609e59ee5fccf22086e03c08d7bcee7fa",
+        "profileFields": [
+          "bar",
+          "cpuMeanMs",
+          "cpuP95Ms",
+          "cpuP99Ms",
+          "cpuOverBudget",
+          "wallP95Ms",
+          "wallP99Ms",
+          "wallOverBudget",
+          "measuredBlocks",
+          "memoryBytes",
+          "allocationsDelta",
+          "deallocationsDelta"
+        ],
+        "profiles": [
+          [24, 1.537494, 1.764, 1.926, 1, 2.868042, 4.781792, 277, 4000, 857604096, 0, 0],
+          [40, 1.947358, 2.445, 2.579, 10, 3.026834, 4.217125, 416, 4000, 857604096, 0, 0],
+          [48, 2.0315445, 2.572, 2.776, 98, 3.523625, 6.513125, 550, 4000, 857604096, 0, 0],
+          [56, 2.11755125, 2.682, 2.917, 214, 3.776208, 6.094208, 772, 4000, 857604096, 0, 0]
+        ]
+      },
+      "quietFields": ["rate", "bytes", "importMs", "advancedFrames", "importUnderruns", "maxErrorLeft", "maxErrorRight", "captureUnderruns", "watchUnderruns", "songUnderruns"],
+      "quiet": [
+        [44100, 67108908, 1351.575, 59520, 0, 0, 0, 0, 0, 0],
+        [48000, 67108908, 1344.435, 64768, 0, 0, 0, 0, 0, 0],
+        [88200, 67108908, 1356.11, 119168, 0, 0, 0, 0, 0, 0],
+        [96000, 67108908, 1171.835, 112256, 0, 0, 0, 0, 0, 0],
+        [176400, 67108908, 1185.905, 209920, 0, 0, 0, 0, 0, 0],
+        [192000, 67108908, 1132.665, 216960, 0, 0, 0, 0, 0, 0]
+      ],
+      "loop": {
+        "peak": 0.851376474,
+        "duration": 192,
+        "elapsed": 192.139277,
+        "maxBufferedFrames": 4096,
+        "newUnderruns": 0
+      },
+      "sink": "none"
+    }
+  },
+  "largeFileVerification": {
     "sourceRevision": "c926df593d38914bc98d0154df5f26ec8d8d5704",
     "wasmUpload": "1642e5b33270d2a74f6a7fc7edf0d3edb661d762",
     "code": "03376015f4ffb2263d6c6a6cf8b1a8132d179a02",
