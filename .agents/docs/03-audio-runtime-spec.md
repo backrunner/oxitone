@@ -181,6 +181,10 @@ compiler 依据各 plugin 上报的 `latencyFrames` 执行全图 PDC（plugin de
   侧链与 Master 的多个贡献按固定拓扑顺序用 `f64` 累加，直接输入和补偿延迟的中间和
   保持双精度，到插件、推子或最终输出边界才转为 `f32`。分轨 tap 不改变 Master 求和顺序。
   线性和指数增益平滑的内部状态及步进使用 `f64`，避免高采样率下微小步进停滞。
+  Channel、Mixer Bus 和 Master 的 insert 保留 `f64` 的 `mix` 目标、平滑值和旁路淡化系数。
+  用 `dry × (1 − mix) + wet × mix` 双精度求和，结果只在写回 PCM 时舍入一次。
+  同相同值的干湿信号在部分混合和旁路渐变期间保持原值。反相混合接近 50% 时，
+  不得提前把仍可表示的系数差额舍入成零。干声仍走原有插件延迟补偿。
 - 滤波器系数用 `f64` 计算；低 cutoff biquad 的 state 用 `f64`（防止低频系数发散），其余 DSP state 可用 `f32`。相位累加（oscillator、LFO、automation wave phase）一律用 `f64` 或从绝对整数 sample frame 推导，禁止累加 `f32` phase。
 - Headroom 依赖 `f32` 动态范围；`flush_denormal` / `flush_denormal_f64` 同时将次正规数与非有限值（`NaN`/`±Inf`）冲刷为 `0.0`。Master 出口前有默认启用的最终 `oxitone.limiter`（4x lookahead，`ceilingDb: 0` dB 配 `0.985` 线性重建余量，约 `-0.13 dB`）保护节点（仅诊断场景可显式关闭），实时设备输出与 WAV export 共用该保护。
 - 立体声平衡法则：Channel、Mixer Bus、SampleClip 与 Sampler/Drumkit/Slicer 居中平衡（`pan/balance = 0`）保持 `(1.0, 1.0)`（`0.00 dB` 单位增益），向左右偏移时保持等功率声道比（`stereo_balance_gains`），避免多级总线串联产生 `-3.01 dB/级` 级联衰减。

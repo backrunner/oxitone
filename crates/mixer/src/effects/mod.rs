@@ -227,5 +227,9 @@ pub(crate) fn pass_inputs(ctx: &mut oxitone_graph::ProcessContext<'_>) {
 
 /// dB → linear amplitude.
 pub(crate) fn db_to_linear(db: f64) -> f32 {
-    10f64.powf(db / 20.0) as f32
+    db_to_linear_f64(db) as f32
+}
+
+pub(crate) fn db_to_linear_f64(db: f64) -> f64 {
+    10f64.powf(db / 20.0)
 }

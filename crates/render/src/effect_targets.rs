@@ -126,7 +126,7 @@ pub(crate) fn apply(
         EffectOwner::Channel(channel) => {
             let node = &mut channels[channel].inserts[target.insert];
             match target.parameter {
-                EffectParameter::Mix => node.mix.set_target(value as f32),
+                EffectParameter::Mix => node.mix.set_target(value),
                 EffectParameter::Bypass => node.bypass = value >= 0.5,
                 EffectParameter::Plugin(index) => node.set_parameter(index, value),
             }

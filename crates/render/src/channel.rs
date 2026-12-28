@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 use oxitone_core::{wire::ParameterSpec, OxitoneError};
-use oxitone_dsp::gain_pan::{stereo_balance_gains, OnePoleSmoother};
+use oxitone_dsp::gain_pan::{mix_dry_wet, stereo_balance_gains, OnePoleSmoother};
 use oxitone_graph::abi::{NoteEvent, PluginInstance, ProcessContext, TransportInfo};
 use oxitone_graph::execution::{Execution, ProcessPosition};
 use oxitone_mixer::DelayLine;
@@ -174,7 +174,7 @@ impl ChannelNode {
             if !insert.bypass
                 && insert.bypass_gain.is_settled()
                 && insert.mix.is_settled()
-                && insert.mix.value() >= 1.0
+                && insert.mix.value_f64() >= 1.0
                 && insert.dry_delay.delay_frames() == 0
             {
                 std::mem::swap(&mut self.dry_l, &mut self.wet_l);
@@ -192,7 +192,7 @@ impl ChannelNode {
             );
             // Preserve the plugin latency in both dry and bypass paths.
             if insert.mix.is_settled() && insert.bypass_gain.is_settled() {
-                let mix = insert.mix.value() * insert.bypass_gain.value();
+                let mix = insert.mix.value_f64() * f64::from(insert.bypass_gain.value());
                 if mix <= 0.0 {
                     self.dry_l[..frames].copy_from_slice(&insert.delayed_l[..frames]);
                     self.dry_r[..frames].copy_from_slice(&insert.delayed_r[..frames]);
@@ -200,21 +200,20 @@ impl ChannelNode {
                     std::mem::swap(&mut self.dry_l, &mut self.wet_l);
                     std::mem::swap(&mut self.dry_r, &mut self.wet_r);
                 } else {
-                    let dry_mix = 1.0 - mix;
                     for n in 0..frames {
-                        self.dry_l[n] = insert.delayed_l[n] * dry_mix + self.wet_l[n] * mix;
-                        self.dry_r[n] = insert.delayed_r[n] * dry_mix + self.wet_r[n] * mix;
+                        self.dry_l[n] = mix_dry_wet(insert.delayed_l[n], self.wet_l[n], mix);
+                        self.dry_r[n] = mix_dry_wet(insert.delayed_r[n], self.wet_r[n], mix);
                     }
                 }
             } else {
                 for n in 0..frames {
-                    let mix = insert.mix.next_sample() * insert.bypass_gain.next_sample();
+                    let mix = insert.mix.next_f64() * insert.bypass_gain.next_f64();
                     if mix <= 0.0 {
                         self.dry_l[n] = insert.delayed_l[n];
                         self.dry_r[n] = insert.delayed_r[n];
                     } else {
-                        self.dry_l[n] = insert.delayed_l[n] * (1.0 - mix) + self.wet_l[n] * mix;
-                        self.dry_r[n] = insert.delayed_r[n] * (1.0 - mix) + self.wet_r[n] * mix;
+                        self.dry_l[n] = mix_dry_wet(insert.delayed_l[n], self.wet_l[n], mix);
+                        self.dry_r[n] = mix_dry_wet(insert.delayed_r[n], self.wet_r[n], mix);
                     }
                 }
             }

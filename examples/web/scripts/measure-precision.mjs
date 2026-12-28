@@ -18,7 +18,8 @@ async function makeReference(sampleRate) {
     if (large) bytes.writeFloatLE(1.125, bytes.length - 4);
     for (let i = 0; i < frames; i++) {
       const phase = (2 * Math.PI * i) / sourceRate;
-      bytes.writeFloatLE(2 ** -20 * Math.sin(997 * phase), 44 + 8 * i);
+      const scale = large ? 0.5 : 2 ** -20;
+      bytes.writeFloatLE(scale * Math.sin(997 * phase), 44 + 8 * i);
       bytes.writeFloatLE(2 ** -27 * Math.sin(1592 * phase), 48 + 8 * i);
     }
     const info = engine.importSample(bytes, "wav");
@@ -48,6 +49,11 @@ async function makeReference(sampleRate) {
       pcm[0].set(block[0], offset);
       pcm[1].set(block[1], offset);
     }
+    // Compare the dry reference with a partial channel mix and a full
+    // master insert in the browser. Neither should change either plane.
+    const neutral = { pluginId: "oxitone.utility", pluginVersion: "1.0.0", parameters: {} };
+    channel.addEffect({ ...neutral, mix: 0.37 });
+    project.master.addEffect(neutral);
     return { snapshot: project.snapshot(), base64: bytes.subarray(0, prefix.length).toString("base64"), pcm };
   } finally {
     engine.dispose();
@@ -157,9 +163,14 @@ export async function measurePrecision(page, sampleRate) {
       signal += x * x;
       error += delta * delta;
     }
-    assert(peak > 0 && peak < (c ? 2 ** -24 : 2 ** -16));
-    assert(error < signal * 1e-10, `Channel ${c} lost precision in the Web Audio path`);
-    return { peak, maxDifference, snrDb: error === 0 ? null : 10 * Math.log10(signal / error) };
+    if (large && c === 0) assert(peak > 0.1 && peak < 1);
+    else assert(peak > 0 && peak < (c ? 2 ** -24 : 2 ** -16));
+    const snrDb = error === 0 ? null : 10 * Math.log10(signal / error);
+    assert(
+      error < signal * 1e-10,
+      `Web Audio channel ${c} at ${sampleRate} Hz lost precision (SNR ${snrDb} dB, peak error ${maxDifference})`,
+    );
+    return { peak, maxDifference, snrDb };
   });
   return { sampleRate, frames, channels, underruns: actual.underruns, liveImport: actual.liveImport };
 }

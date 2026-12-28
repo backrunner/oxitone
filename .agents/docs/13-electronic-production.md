@@ -186,6 +186,9 @@ Optional `performance` settings are stored with the patch.
 - `buses` replaces default grouping with two parallel stereo buses. Each
   sends array holds four gains 0…1 for A, B, C and noise after oscillator
   balance. Each bus offers gain and width 0…2, pan ±1 and soft drive 0…1.
+  Keep send weights and controls in double precision. Sum A, B, C and noise
+  in that order per channel, then apply width, drive, gain and pan before
+  writing float32. Unity width preserves the independent channel sums.
   Split routes each bus to its own filter. Other modes combine the buses.
   The centered Sub continues to bypass the filters.
 - `arp` takes up to 32 held keys. order is up, down, bounce, played or root

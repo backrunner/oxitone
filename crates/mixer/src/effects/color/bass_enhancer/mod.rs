@@ -4,6 +4,7 @@ mod descriptor;
 
 use oxitone_dsp::biquad::{design, BiquadF64, BiquadKind};
 use oxitone_dsp::ftz::flush_denormal_f64;
+use oxitone_dsp::gain_pan::stereo_to_mono;
 use oxitone_graph::{HostContext, Plugin, PluginDescriptor, PluginInstance, ProcessContext};
 
 use crate::effects::{controls::Controls, crossover::Split, oversample::Oversampler2x};
@@ -188,7 +189,7 @@ impl PluginInstance for Instance {
                     0.0
                 };
                 let split_bands = [self.split[0].next(in0), self.split[1].next(in1)];
-                let low_mono = 0.5 * (split_bands[0][0] + split_bands[1][0]);
+                let low_mono = stereo_to_mono(split_bands[0][0], split_bands[1][0]);
                 if self.sub_armed && low_mono > 1e-4 {
                     self.sub_sign = -self.sub_sign;
                     self.sub_armed = false;

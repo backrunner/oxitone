@@ -5,6 +5,8 @@ mod common;
 mod discrete;
 #[path = "insert_automation/dynamics.rs"]
 mod dynamics;
+#[path = "insert_automation/precision.rs"]
+mod precision;
 #[path = "insert_automation/tempo.rs"]
 mod tempo;
 

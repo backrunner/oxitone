@@ -2,6 +2,7 @@
 //! independent L/R polarity, and cascaded allpass phase alignment.
 use crate::effects::controls::{Control as C, Controls};
 use oxitone_dsp::ftz::flush_denormal_f64;
+use oxitone_dsp::gain_pan::stereo_width;
 use oxitone_graph::{
     HostContext, Plugin, PluginCapabilities, PluginDescriptor, PluginInstance, ProcessContext,
 };
@@ -80,15 +81,15 @@ impl Instance {
     }
 
     #[inline]
-    fn step_allpass(stages: &mut [f64; 2], g: f64, input: f32) -> f32 {
-        let mut x = f64::from(input);
+    fn step_allpass(stages: &mut [f64; 2], g: f64, input: f64) -> f64 {
+        let mut x = input;
         for s in stages.iter_mut() {
             let y = g * x + *s;
             let next_s = x - g * y;
             *s = flush_denormal_f64(if next_s.abs() < 1e-20 { 0. } else { next_s });
             x = y;
         }
-        x as f32
+        x
     }
 }
 
@@ -124,12 +125,12 @@ impl PluginInstance for Instance {
             }
             self.tick = (self.tick + 1) & 31;
             let in_l = if ctx.inputs[0][n].is_finite() {
-                ctx.inputs[0][n]
+                f64::from(ctx.inputs[0][n])
             } else {
                 0.0
             };
             let in_r = if ctx.inputs[1][n].is_finite() {
-                ctx.inputs[1][n]
+                f64::from(ctx.inputs[1][n])
             } else {
                 0.0
             };
@@ -159,31 +160,25 @@ impl PluginInstance for Instance {
                 r = Self::step_allpass(&mut self.ap_r, self.ap_g, r);
                 self.ap_l = [0.; 2];
             }
-            let w = v[2] as f32;
-            if (w - 1.).abs() > 1e-7 {
-                let m = 0.5 * (l + r);
-                let s = 0.5 * (l - r) * w;
-                l = m + s;
-                r = m - s;
-            }
-            let p = v[1] as f32;
+            [l, r] = stereo_width(l, r, v[2]);
+            let p = v[1];
             if p < 0. {
                 let r_keep = (1. + p).sqrt();
-                let r_cross = (-p).sqrt() * std::f32::consts::FRAC_1_SQRT_2;
+                let r_cross = (-p).sqrt() * std::f64::consts::FRAC_1_SQRT_2;
                 l += r * r_cross;
                 r *= r_keep;
             } else if p > 0. {
                 let l_keep = (1. - p).sqrt();
-                let l_cross = p.sqrt() * std::f32::consts::FRAC_1_SQRT_2;
+                let l_cross = p.sqrt() * std::f64::consts::FRAC_1_SQRT_2;
                 r += l * l_cross;
                 l *= l_keep;
             }
-            let b = v[0] as f32;
+            let b = v[0];
             let bal_l = (1. - b.max(0.)).sqrt();
             let bal_r = (1. + b.min(0.)).sqrt();
-            let g = crate::effects::db_to_linear(v[3]);
-            ctx.outputs[0][n] = l * bal_l * g;
-            ctx.outputs[1][n] = r * bal_r * g;
+            let g = crate::effects::db_to_linear_f64(v[3]);
+            ctx.outputs[0][n] = (l * bal_l * g) as f32;
+            ctx.outputs[1][n] = (r * bal_r * g) as f32;
         }
     }
     fn reset(&mut self) {

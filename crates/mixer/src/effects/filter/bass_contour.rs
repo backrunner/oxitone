@@ -4,6 +4,7 @@ use crate::effects::{
     crossover::Split,
 };
 use oxitone_dsp::biquad::{design, BiquadF64, BiquadKind};
+use oxitone_dsp::gain_pan::stereo_width;
 use oxitone_graph::{
     HostContext, Plugin, PluginCapabilities, PluginDescriptor, PluginInstance, ProcessContext,
 };
@@ -155,14 +156,15 @@ impl PluginInstance for Instance {
             let p_gain = crate::effects::db_to_linear(self.gain_db);
             let pl = self.cut_peak[0].next(self.boost_shelf[0].next(low_l * p_gain));
             let pr = self.cut_peak[1].next(self.boost_shelf[1].next(low_r * p_gain));
-            let mid = 0.5 * (pl + pr);
-            let side = 0.5 * (pl - pr) * (1. - v[5] as f32);
-            let out_l = mid + side;
-            let out_r = mid - side;
+            let [out_l, out_r] = stereo_width(f64::from(pl), f64::from(pr), 1. - v[5]);
             let solo = v[6] >= 0.5;
-            let out_gain = crate::effects::db_to_linear(v[7]);
-            ctx.outputs[0][n] = (if solo { out_l } else { out_l + high_l }) * out_gain;
-            ctx.outputs[1][n] = (if solo { out_r } else { out_r + high_r }) * out_gain;
+            let out_gain = crate::effects::db_to_linear_f64(v[7]);
+            let output = |low: f64, high: f32| {
+                let value = if solo { low } else { low + f64::from(high) };
+                (value * out_gain) as f32
+            };
+            ctx.outputs[0][n] = output(out_l, high_l);
+            ctx.outputs[1][n] = output(out_r, high_r);
         }
     }
 

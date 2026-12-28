@@ -5,12 +5,12 @@
 use std::sync::OnceLock;
 
 use oxitone_core::wire::{ParameterMapping, ParameterSmoothing, ParameterUnit};
-use oxitone_dsp::gain_pan::OnePoleSmoother;
+use oxitone_dsp::gain_pan::{stereo_width, OnePoleSmoother};
 use oxitone_graph::{
     HostContext, Plugin, PluginCapabilities, PluginDescriptor, PluginInstance, ProcessContext,
 };
 
-use crate::effects::{db_to_linear, descriptor, enum_param, param};
+use crate::effects::{db_to_linear_f64, descriptor, enum_param, param};
 
 pub struct UtilityPlugin;
 
@@ -102,11 +102,11 @@ impl UtilityInstance {
         match id {
             "gainDb" => {
                 self.gain_db = value.clamp(-24.0, 24.0);
-                self.gain_smooth.set_target(db_to_linear(self.gain_db));
+                self.gain_smooth.set_target(db_to_linear_f64(self.gain_db));
             }
             "width" => {
                 self.width = value.clamp(0.0, 2.0);
-                self.width_smooth.set_target(self.width as f32);
+                self.width_smooth.set_target(self.width);
             }
             "mono" => self.mono = value.round() >= 1.0,
             "polarity" => self.inverted = value.round() >= 1.0,
@@ -132,28 +132,26 @@ impl PluginInstance for UtilityInstance {
         }
         crate::effects::pass_inputs(ctx);
         let frames = ctx.frames;
-        let sign = if self.inverted { -1.0f32 } else { 1.0 };
+        let sign = if self.inverted { -1.0f64 } else { 1.0 };
         let (left, right) = ctx.outputs.split_at_mut(1);
         let left = &mut left[0][..frames];
         let right = &mut right[0][..frames];
         for n in 0..frames {
-            let gain = self.gain_smooth.next_sample() * sign;
-            let width = self.width_smooth.next_sample();
-            let mid = 0.5 * (left[n] + right[n]);
-            let side = 0.5 * (left[n] - right[n]) * width;
-            if self.mono {
-                left[n] = mid * gain;
-                right[n] = mid * gain;
-            } else {
-                left[n] = (mid + side) * gain;
-                right[n] = (mid - side) * gain;
-            }
+            let gain = self.gain_smooth.next_f64() * sign;
+            let width = self.width_smooth.next_f64();
+            let [l, r] = stereo_width(
+                f64::from(left[n]),
+                f64::from(right[n]),
+                if self.mono { 0. } else { width },
+            );
+            left[n] = (l * gain) as f32;
+            right[n] = (r * gain) as f32;
         }
     }
 
     fn reset(&mut self) {
-        self.gain_smooth.snap(db_to_linear(self.gain_db));
-        self.width_smooth.snap(self.width as f32);
+        self.gain_smooth.snap(db_to_linear_f64(self.gain_db));
+        self.width_smooth.snap(self.width);
     }
 
     fn tail_frames(&self) -> u64 {

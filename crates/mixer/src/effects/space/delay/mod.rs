@@ -9,6 +9,7 @@ mod descriptor;
 
 use crate::effects::common::{glide::Glide, wet_tone::WetTone};
 use oxitone_dsp::ftz::flush_denormal;
+use oxitone_dsp::gain_pan::stereo_to_mono;
 use oxitone_graph::{HostContext, Plugin, PluginDescriptor, PluginInstance, ProcessContext};
 
 use crate::effects::controls::Controls;
@@ -217,7 +218,7 @@ impl PluginInstance for DelayInstance {
                 let source = if ping_pong { 1 - ch } else { ch };
                 let input = if ping_pong {
                     if ch == 0 {
-                        (ctx.inputs[0][n] + ctx.inputs[1][n]) * 0.5
+                        stereo_to_mono(ctx.inputs[0][n], ctx.inputs[1][n])
                     } else {
                         0.
                     }
@@ -225,10 +226,10 @@ impl PluginInstance for DelayInstance {
                     ctx.inputs[ch][n]
                 };
                 channel.push(flush_denormal(
-                    if input.is_finite() { input } else { 0. }
-                        + feedback_signal[source] * feedback as f32,
+                    (f64::from(if input.is_finite() { input } else { 0. })
+                        + f64::from(feedback_signal[source]) * feedback) as f32,
                 ));
-                ctx.outputs[ch][n] = wet[ch] * self.duck_gain as f32;
+                ctx.outputs[ch][n] = (f64::from(wet[ch]) * self.duck_gain) as f32;
             }
         }
         if block_peak > 1e-6 {

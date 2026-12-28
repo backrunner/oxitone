@@ -86,7 +86,7 @@ pub(in crate::bus) fn build(
             }
         }
         let mut mix = OnePoleSmoother::new(host.sample_rate, 20.);
-        mix.snap(effect.mix.unwrap_or(1.) as f32);
+        mix.snap(effect.mix.unwrap_or(1.));
         let bypass = effect.bypass.unwrap_or(false);
         let bypass_target = if bypass { 0.0 } else { 1.0 };
         let bypass_ramp_samples = ((host.sample_rate * 0.002).round() as u32).max(1);

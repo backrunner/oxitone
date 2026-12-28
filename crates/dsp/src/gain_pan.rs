@@ -8,6 +8,33 @@ pub fn stereo_to_mono(left: f32, right: f32) -> f32 {
     ((f64::from(left) + f64::from(right)) * 0.5) as f32
 }
 
+/// Apply mid/side width to a stereo pair in widened PCM precision.
+/// At unity avoid cancellation even when one channel is below the other
+/// channel's f64 rounding threshold. Near unity add only the change in
+/// side gain. For narrow widths retain the side of an anti-phase input.
+#[inline]
+pub fn stereo_width(left: f64, right: f64, width: f64) -> [f64; 2] {
+    if width == 1.0 {
+        return [left, right];
+    }
+    let side = 0.5 * (left - right);
+    if width < 0.5 {
+        let mid = 0.5 * (left + right);
+        let scaled = side * width;
+        [mid + scaled, mid - scaled]
+    } else {
+        let change = side * (width - 1.0);
+        [left + change, right - change]
+    }
+}
+
+/// Crossfade finite dry and wet PCM, rounding once at the insert boundary.
+/// Evaluate both weights independently to retain a quiet wet endpoint.
+#[inline]
+pub fn mix_dry_wet(dry: f32, wet: f32, mix: f64) -> f32 {
+    (f64::from(dry) * (1.0 - mix) + f64::from(wet) * mix) as f32
+}
+
 /// Multiply `buf` by a constant linear gain. RT-safe.
 pub fn apply_gain(buf: &mut [f32], gain: f32) {
     for x in buf.iter_mut() {
@@ -76,18 +103,23 @@ impl OnePoleSmoother {
     }
 
     /// Set both value and target without smoothing (e.g. on graph swap).
-    pub fn snap(&mut self, value: f32) {
-        self.value = f64::from(value);
-        self.target = f64::from(value);
+    pub fn snap(&mut self, value: impl Into<f64>) {
+        self.value = value.into();
+        self.target = self.value;
     }
 
     /// Block-boundary (control-rate) target update.
-    pub fn set_target(&mut self, target: f32) {
-        self.target = f64::from(target);
+    pub fn set_target(&mut self, target: impl Into<f64>) {
+        self.target = target.into();
     }
 
     pub fn value(&self) -> f32 {
         self.value as f32
+    }
+
+    /// Current coefficient before PCM rounding.
+    pub fn value_f64(&self) -> f64 {
+        self.value
     }
 
     /// True once the smoother has reached its target (allows block loops to
@@ -101,13 +133,19 @@ impl OnePoleSmoother {
     /// 1e-5 so the tail never decays into the denormal range. RT-safe.
     #[inline]
     pub fn next_sample(&mut self) -> f32 {
+        self.next_f64() as f32
+    }
+
+    /// Advance one sample and retain the coefficient for a wider sum.
+    #[inline]
+    pub fn next_f64(&mut self) -> f64 {
         let d = self.target - self.value;
         if d.abs() < 1e-5 {
             self.value = self.target;
         } else {
             self.value += d * self.coeff;
         }
-        self.value as f32
+        self.value
     }
 
     /// Multiply `buf` by the smoothed gain. RT-safe.
@@ -163,6 +201,12 @@ impl LinearSmoother {
     /// RT-safe. Lands bit-exactly on `target` on the final ramp sample.
     #[inline]
     pub fn next_sample(&mut self) -> f32 {
+        self.next_f64() as f32
+    }
+
+    /// Advance one sample and retain the coefficient for a wider sum.
+    #[inline]
+    pub fn next_f64(&mut self) -> f64 {
         if self.remaining > 1 {
             self.value += self.step;
             self.remaining -= 1;
@@ -170,7 +214,7 @@ impl LinearSmoother {
             self.value = self.target;
             self.remaining = 0;
         }
-        self.value as f32
+        self.value
     }
 
     /// Multiply `buf` by the smoothed gain. RT-safe.

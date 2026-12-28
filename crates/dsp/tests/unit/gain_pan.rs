@@ -60,3 +60,30 @@ fn slow_gain_at_high_rate_settles_and_preserves_the_ramp_shape() {
         ramp.value()
     );
 }
+
+#[test]
+fn width_preserves_unity_near_unity_and_narrow_anti_phase_signals() {
+    let small = 2.0f64.powi(-80);
+    assert_eq!(stereo_width(1., small, 1.), [1., small]);
+    assert_eq!(stereo_width(1., -1., small), [small, -small]);
+    assert_eq!(stereo_width(0.75, -0.25, 0.), [0.25, 0.25]);
+    assert_eq!(stereo_width(0.75, -0.25, 2.), [1.25, -0.75]);
+    let delta = 2.0f64.powi(-40);
+    assert_eq!(
+        stereo_width(0., 1., 1. + delta),
+        [-delta * 0.5, 1. + delta * 0.5]
+    );
+}
+
+#[test]
+fn dry_wet_keeps_identical_signal_and_does_not_subtract_the_wet_endpoint() {
+    let quiet = 2.0f32.powi(-80);
+    assert_eq!(mix_dry_wet(1., quiet, 1.), quiet);
+    for mix in [0., 0.000_001, 0.1, 0.37, 0.75, 1.] {
+        for value in [-1., -0.7, quiet, 0.3, f32::MAX] {
+            assert_eq!(mix_dry_wet(value, value, mix), value);
+        }
+    }
+    let delta = 2.0f64.powi(-30);
+    assert_eq!(mix_dry_wet(1., -1., 0.5 + delta), (-2. * delta) as f32);
+}

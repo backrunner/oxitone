@@ -7,6 +7,7 @@ use std::sync::OnceLock;
 
 use oxitone_dsp::biquad::{design, BiquadF64, BiquadKind};
 use oxitone_dsp::ftz::flush_denormal;
+use oxitone_dsp::gain_pan::{mix_dry_wet, stereo_to_mono, stereo_width};
 use oxitone_graph::{
     HostContext, Plugin, PluginCapabilities, PluginDescriptor, PluginInstance, ProcessContext,
 };
@@ -180,11 +181,11 @@ impl PluginInstance for ChorusInstance {
 
             let base_delay = v[2] * 0.001 * sr;
             let mod_depth = v[1] * 0.008 * sr;
-            let fb = v[3] as f32;
-            let width = v[4] as f32;
+            let fb = v[3];
+            let width = v[4];
             let ensemble = v[5] >= 0.5;
-            let hp_mix = ((v[6] - 20.0) / 2.0).clamp(0.0, 1.0) as f32;
-            let lp_mix = ((20_000.0 - v[7]) / 500.0).clamp(0.0, 1.0) as f32;
+            let hp_mix = ((v[6] - 20.0) / 2.0).clamp(0.0, 1.0);
+            let lp_mix = ((20_000.0 - v[7]) / 500.0).clamp(0.0, 1.0);
 
             let p0 = phase * core::f64::consts::TAU;
             let lfo_l = p0.sin();
@@ -201,21 +202,21 @@ impl PluginInstance for ChorusInstance {
                     (base_delay * 1.37 + mod_depth * 0.82 * (1.0 - lfo_l)).clamp(1.0, max_tap);
                 let d_r2 =
                     (base_delay * 1.37 + mod_depth * 0.82 * (1.0 - lfo_r)).clamp(1.0, max_tap);
-                wet_l = 0.5 * (wet_l + read_tap(&self.lines[0], pos, d_l2));
-                wet_r = 0.5 * (wet_r + read_tap(&self.lines[1], pos, d_r2));
+                wet_l = stereo_to_mono(wet_l, read_tap(&self.lines[0], pos, d_l2));
+                wet_r = stereo_to_mono(wet_r, read_tap(&self.lines[1], pos, d_r2));
             }
 
             let hp_l = self.hp[0].next(wet_l);
             let hp_r = self.hp[1].next(wet_r);
             if hp_mix > 0.0 {
-                wet_l += (hp_l - wet_l) * hp_mix;
-                wet_r += (hp_r - wet_r) * hp_mix;
+                wet_l = mix_dry_wet(wet_l, hp_l, hp_mix);
+                wet_r = mix_dry_wet(wet_r, hp_r, hp_mix);
             }
             let lp_l = self.lp[0].next(wet_l);
             let lp_r = self.lp[1].next(wet_r);
             if lp_mix > 0.0 {
-                wet_l += (lp_l - wet_l) * lp_mix;
-                wet_r += (lp_r - wet_r) * lp_mix;
+                wet_l = mix_dry_wet(wet_l, lp_l, lp_mix);
+                wet_r = mix_dry_wet(wet_r, lp_r, lp_mix);
             }
 
             let dry_l = out_l[n];
@@ -225,24 +226,18 @@ impl PluginInstance for ChorusInstance {
             self.lines[0][pos] = if fb == 0.0 {
                 dry_l
             } else {
-                flush_denormal(dry_l + wet_l * fb)
+                flush_denormal((f64::from(dry_l) + f64::from(wet_l) * fb) as f32)
             };
             self.lines[1][pos] = if fb == 0.0 {
                 dry_r
             } else {
-                flush_denormal(dry_r + wet_r * fb)
+                flush_denormal((f64::from(dry_r) + f64::from(wet_r) * fb) as f32)
             };
             pos = (pos + 1) % len;
 
-            let (wl, wr) = if (width - 1.0).abs() > 1e-6 {
-                let mid = 0.5 * (wet_l + wet_r);
-                let side = 0.5 * (wet_l - wet_r) * width;
-                (mid + side, mid - side)
-            } else {
-                (wet_l, wet_r)
-            };
-            out_l[n] = 0.5 * (dry_l + wl);
-            out_r[n] = 0.5 * (dry_r + wr);
+            let [wl, wr] = stereo_width(f64::from(wet_l), f64::from(wet_r), width);
+            out_l[n] = (0.5 * (f64::from(dry_l) + wl)) as f32;
+            out_r[n] = (0.5 * (f64::from(dry_r) + wr)) as f32;
         }
 
         self.pos = pos;

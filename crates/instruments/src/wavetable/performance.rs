@@ -1,5 +1,6 @@
 //! Structural patch controls and pre-filter routing.
 use super::{instance::arpeggiator::Pattern, modulation::matrix::MACROS};
+use oxitone_dsp::gain_pan::stereo_width;
 use oxitone_graph::abi::InsertLink;
 use serde::Deserialize;
 
@@ -29,11 +30,11 @@ struct Link {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Bus {
-    sends: [f32; 4],
-    gain: Option<f32>,
-    drive: Option<f32>,
-    width: Option<f32>,
-    pan: Option<f32>,
+    sends: [f64; 4],
+    gain: Option<f64>,
+    drive: Option<f64>,
+    width: Option<f64>,
+    pan: Option<f64>,
 }
 
 #[derive(Deserialize)]
@@ -97,24 +98,23 @@ impl Bus {
     pub fn process(&self, sources: [[f32; 2]; 4]) -> [f32; 2] {
         let mut x = [0.; 2];
         for (send, s) in self.sends.iter().zip(sources) {
-            x[0] += send * s[0];
-            x[1] += send * s[1];
+            x[0] += send * f64::from(s[0]);
+            x[1] += send * f64::from(s[1]);
         }
-        let mid = (x[0] + x[1]) * 0.5;
-        let side = (x[0] - x[1]) * 0.5 * self.width.unwrap_or(1.);
+        let [l, r] = stereo_width(x[0], x[1], self.width.unwrap_or(1.));
         let drive = self.drive.unwrap_or(0.);
-        let shape = |s: f32| {
+        let shape = |s: f64| {
             if drive == 0. {
                 s
             } else {
-                s + drive * ((s * (1. + drive * 7.)).tanh() - s)
+                s * (1. - drive) + drive * (s * (1. + drive * 7.)).tanh()
             }
         };
         let gain = self.gain.unwrap_or(1.);
         let pan = self.pan.unwrap_or(0.);
         [
-            shape(mid + side) * gain * (1. - pan.max(0.)),
-            shape(mid - side) * gain * (1. + pan.min(0.)),
+            (shape(l) * gain * (1. - pan.max(0.))) as f32,
+            (shape(r) * gain * (1. + pan.min(0.))) as f32,
         ]
     }
 }

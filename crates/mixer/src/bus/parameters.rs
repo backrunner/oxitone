@@ -51,7 +51,7 @@ impl MixerEngine {
 
     /// Resolved indices and validated values only; allocation-free.
     pub fn set_insert_mix_at(&mut self, bus: usize, insert: usize, mix: f64) {
-        self.buses[bus].inserts[insert].mix.set_target(mix as f32);
+        self.buses[bus].inserts[insert].mix.set_target(mix);
     }
 
     pub fn set_insert_bypass_at(&mut self, bus: usize, insert: usize, bypass: bool) {

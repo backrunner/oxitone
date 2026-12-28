@@ -1,6 +1,7 @@
 //! One serial insert chain, with preallocated auxiliary buses and sample-aligned sidechain inputs.
 use super::super::Bus;
 use oxitone_core::OxitoneError;
+use oxitone_dsp::gain_pan::mix_dry_wet;
 use oxitone_graph::{
     execution::{Execution, ProcessPosition},
     ProcessContext,
@@ -76,7 +77,7 @@ pub(in crate::bus) fn process<E: Execution>(
         if !slot.bypass
             && slot.bypass_gain.is_settled()
             && slot.mix.is_settled()
-            && slot.mix.value() >= 1.0
+            && slot.mix.value_f64() >= 1.0
             && slot.dry_delay.delay_frames() == 0
             && slot.outputs.is_empty()
         {
@@ -95,20 +96,19 @@ pub(in crate::bus) fn process<E: Execution>(
             &mut slot.dry_r[..frames],
         );
         if slot.mix.is_settled() && slot.bypass_gain.is_settled() && slot.outputs.is_empty() {
-            let mix = slot.mix.value() * slot.bypass_gain.value();
+            let mix = slot.mix.value_f64() * f64::from(slot.bypass_gain.value());
             if mix <= 0. {
                 output_l[..frames].copy_from_slice(&slot.dry_l[..frames]);
                 output_r[..frames].copy_from_slice(&slot.dry_r[..frames]);
             } else if mix < 1.0 {
-                let dry_mix = 1. - mix;
                 for n in 0..frames {
-                    output_l[n] = output_l[n] * mix + slot.dry_l[n] * dry_mix;
-                    output_r[n] = output_r[n] * mix + slot.dry_r[n] * dry_mix;
+                    output_l[n] = mix_dry_wet(slot.dry_l[n], output_l[n], mix);
+                    output_r[n] = mix_dry_wet(slot.dry_r[n], output_r[n], mix);
                 }
             }
         } else {
             for n in 0..frames {
-                let mix = slot.mix.next_sample() * slot.bypass_gain.next_sample();
+                let mix = slot.mix.next_f64() * slot.bypass_gain.next_f64();
                 if mix <= 0. {
                     output_l[n] = slot.dry_l[n];
                     output_r[n] = slot.dry_r[n];
@@ -117,11 +117,11 @@ pub(in crate::bus) fn process<E: Execution>(
                         route.wet[1][n] = 0.;
                     }
                 } else {
-                    output_l[n] = output_l[n] * mix + slot.dry_l[n] * (1. - mix);
-                    output_r[n] = output_r[n] * mix + slot.dry_r[n] * (1. - mix);
+                    output_l[n] = mix_dry_wet(slot.dry_l[n], output_l[n], mix);
+                    output_r[n] = mix_dry_wet(slot.dry_r[n], output_r[n], mix);
                     for route in &mut slot.outputs {
-                        route.wet[0][n] *= mix;
-                        route.wet[1][n] *= mix;
+                        route.wet[0][n] = (f64::from(route.wet[0][n]) * mix) as f32;
+                        route.wet[1][n] = (f64::from(route.wet[1][n]) * mix) as f32;
                     }
                 }
             }

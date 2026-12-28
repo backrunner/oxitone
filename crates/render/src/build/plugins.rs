@@ -161,7 +161,7 @@ pub(super) fn create_insert(
         }
     }
     let mut mix = oxitone_dsp::gain_pan::OnePoleSmoother::new(sample_rate, 20.0);
-    mix.snap(effect.mix.unwrap_or(1.0) as f32);
+    mix.snap(effect.mix.unwrap_or(1.0));
     let bypass = effect.bypass.unwrap_or(false);
     let bypass_target = if bypass { 0.0 } else { 1.0 };
     let bypass_ramp_samples = ((sample_rate * 0.002).round() as u32).max(1);

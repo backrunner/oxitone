@@ -192,3 +192,32 @@ fn stereo_remap_and_bus_sends_are_independent() {
     assert!(amplitude(&l[24000..], 220.) > 0.06);
     assert_eq!(rms(&r), 0.);
 }
+
+#[test]
+fn pre_filter_bus_preserves_cancellation_and_independent_channels() {
+    let bus: super::performance::Bus = serde_json::from_value(json!({
+        "sends": [1., 1., 1., 1.]
+    }))
+    .unwrap();
+    let quiet = 2.0f32.powi(-26);
+    assert_eq!(
+        bus.process([[1., 0.], [quiet, 0.], [-1., 0.], [0., 0.]]),
+        [quiet, 0.]
+    );
+    let independent = [1., 2.0f32.powi(-80)];
+    assert_eq!(
+        bus.process([independent, [0.; 2], [0.; 2], [0.; 2]]),
+        independent
+    );
+}
+
+#[test]
+fn pre_filter_bus_applies_configured_send_and_width_before_pcm_rounding() {
+    let small = 2.0f64.powi(-26);
+    let bus: super::performance::Bus = serde_json::from_value(json!({
+        "sends": [1., 1. - small, 0., 0.], "width": 1. + small
+    }))
+    .unwrap();
+    let out = bus.process([[1., 0.], [-1., 0.], [0.; 2], [0.; 2]]);
+    assert_eq!(out, [small as f32, (-small * small * 0.5) as f32]);
+}

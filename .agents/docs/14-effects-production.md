@@ -33,6 +33,14 @@ with compile-time `<name>Beats -> <name>Seconds` conversion at initial BPM on bo
 mixer-bus inserts). Prepare and reset align internal smoothers to the configured targets on frame 0
 without first-block parameter replay, while subsequent runtime automation retains per-control smoothing.
 Non-finite input samples are sanitized before oversamplers, feedback loops, and lookahead delay lines.
+Utility, Balance, Chorus, Bass Contour and the shared wet-return stage use the same
+double-precision M/S width calculation. Unity width passes the two values through directly.
+Near unity, add only the change in the side signal to the left and subtract it from the right.
+At narrow widths scale the side signal before adding it back to the mid. Keep the configured
+coefficient even within a float32 rounding step of unity. Mono and side folds widen both inputs
+before adding or subtracting, including ping-pong injection and chorus tap averaging.
+This preserves representable results throughout the float32 headroom range. A subsequent
+gain or widening stage can still exceed that range.
 Shared three-band LR4 crossovers (`Crossover3`) use a single `BiquadKind::Allpass` section for mid/high
 phase alignment, and harmonic/tape saturation stages (`Distortion`, `Warmth`, `Exciter`, `Bass Enhancer`,
 `Tape`) use `f64` DC blockers for sub-Hz precision across 44.1–192 kHz.

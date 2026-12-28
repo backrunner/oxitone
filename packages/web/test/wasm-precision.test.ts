@@ -16,15 +16,21 @@ afterAll(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-async function quietProject(sampleRate: number) {
+async function quietProject(
+  sampleRate: number,
+  signal = (phase: number): readonly [number, number] => {
+    // This signal would vanish if any intermediate step converted to PCM16.
+    const value = 2 ** -20 * Math.sin(phase);
+    return [value, -value];
+  },
+) {
   const sourceRate = 44_100;
   engine.compile(new Project({ sampleRate: sourceRate }));
   const bytes = Buffer.from(engine.renderWav({ frames: 8192, bitDepth: "float32" }));
-  // This signal would vanish if any intermediate step converted to PCM16.
   for (let frame = 0; frame < 8192; frame++) {
-    const value = 2 ** -20 * Math.sin((2 * Math.PI * 997 * frame) / sourceRate);
-    bytes.writeFloatLE(value, 44 + frame * 8);
-    bytes.writeFloatLE(-value, 48 + frame * 8);
+    const [left, right] = signal((2 * Math.PI * 997 * frame) / sourceRate);
+    bytes.writeFloatLE(left, 44 + frame * 8);
+    bytes.writeFloatLE(right, 48 + frame * 8);
   }
   const path = join(dir, "quiet.wav");
   await writeFile(path, bytes);
@@ -38,7 +44,7 @@ async function quietProject(sampleRate: number) {
     .add(new Pattern({ lengthBeats: 1, notes: [{ pitch: 60, start: 0, duration: 1, velocity: 1 }] }))
     .at({ bar: 1 });
   engine.compile(project);
-  return { project, channel };
+  return { project, channel, bytes };
 }
 
 it.each([44_100, 48_000, 96_000])(
@@ -81,6 +87,57 @@ it.each([44_100, 48_000, 96_000])(
     }
   },
 );
+
+it("keeps asymmetric stereo PCM intact through neutral channel and master inserts", async () => {
+  const frames = 4097;
+  const signal = (phase: number) => [0.5 * Math.sin(phase), 2 ** -27 * Math.cos(phase)] as const;
+  const { project, channel, bytes } = await quietProject(44_100, signal);
+  const lite = await WasmEngine.create(await readFile(new URL("../dist/oxitone-lite.wasm", import.meta.url)));
+  const render = async () => {
+    const path = join(dir, "asymmetric.wav");
+    await project.renderWav({ path, end: { frames: String(frames) }, bitDepth: "float32" });
+    const outputs = [(await readFile(path)).subarray(44)];
+    for (const runtime of [engine, lite]) {
+      runtime.compile(project);
+      runtime.transport({ command: "play", frame: 0 });
+      // Lite supports live PCM without the WAV exporter.
+      const pcm = Buffer.alloc(frames * 8);
+      let frame = 0;
+      while (frame < frames) {
+        const [left, right] = runtime.process();
+        for (let i = 0; i < left.length && frame < frames; i++, frame++) {
+          pcm.writeFloatLE(left[i]!, frame * 8);
+          pcm.writeFloatLE(right[i]!, frame * 8 + 4);
+        }
+      }
+      runtime.transport({ command: "stop" });
+      outputs.push(pcm);
+    }
+    return outputs;
+  };
+  try {
+    lite.importSample(bytes, "wav");
+    const before = await render();
+    const neutral = { pluginId: "oxitone.utility", pluginVersion: "1.0.0", parameters: {} };
+    channel.addEffect({ ...neutral, mix: 0.37 });
+    project.master.addEffect(neutral);
+    const after = await render();
+    for (const [index, original] of before.entries()) {
+      let left = 0;
+      let right = 0;
+      for (let i = 0; i < original.length; i += 8) {
+        left = Math.max(left, Math.abs(original.readFloatLE(i)));
+        right = Math.max(right, Math.abs(original.readFloatLE(i + 4)));
+      }
+      expect(left).toBeGreaterThan(0.1);
+      expect(right).toBeGreaterThan(2 ** -31);
+      expect(right).toBeLessThan(2 ** -25);
+      expect.soft(after[index]!.equals(original), ["native", "full", "lite"][index]).toBe(true);
+    }
+  } finally {
+    lite.dispose();
+  }
+});
 
 it("rejects oversized source planes before decoding and preserves playback", () => {
   engine.compile(new Project({ sampleRate: 48_000 }));
