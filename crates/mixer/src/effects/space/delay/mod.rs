@@ -44,6 +44,7 @@ impl Plugin for DelayPlugin {
 struct DelayChannel {
     line: Vec<f32>,
     pos: usize,
+    written: usize,
 }
 
 impl DelayChannel {
@@ -51,7 +52,33 @@ impl DelayChannel {
         Self {
             line: vec![0.0; len],
             pos: 0,
+            written: 0,
         }
+    }
+
+    #[inline]
+    fn read(&self, delay: f64) -> f32 {
+        crate::effects::fractional::read_ring_lagrange3(
+            &self.line[..self.written],
+            self.line.len(),
+            self.pos,
+            delay,
+        )
+    }
+
+    #[inline]
+    fn push(&mut self, value: f32) {
+        self.line[self.pos] = value;
+        self.pos += 1;
+        self.written = self.written.max(self.pos);
+        if self.pos == self.line.len() {
+            self.pos = 0;
+        }
+    }
+
+    fn reset(&mut self) {
+        self.pos = 0;
+        self.written = 0;
     }
 }
 
@@ -132,7 +159,6 @@ impl PluginInstance for DelayInstance {
             self.base.reset();
             self.first = false;
         }
-        let len = self.channels[0].line.len();
         let sr = self.sample_rate;
         let max_delay = MAX_DELAY_SECONDS * sr;
         let mut block_peak = 0.0f32;
@@ -178,11 +204,7 @@ impl PluginInstance for DelayInstance {
             self.duck_gain += attack * (target - self.duck_gain);
 
             for (ch, channel) in self.channels.iter_mut().enumerate() {
-                wet[ch] = crate::effects::fractional::read_ring_lagrange3(
-                    &channel.line,
-                    channel.pos,
-                    delays[ch],
-                );
+                wet[ch] = channel.read(delays[ch]);
                 let mut fb_sig = self.tone.next(ch, wet[ch]);
                 if sat > 0.0 {
                     let drive = 1.0 + sat * 3.0;
@@ -202,11 +224,10 @@ impl PluginInstance for DelayInstance {
                 } else {
                     ctx.inputs[ch][n]
                 };
-                channel.line[channel.pos] = flush_denormal(
+                channel.push(flush_denormal(
                     if input.is_finite() { input } else { 0. }
                         + feedback_signal[source] * feedback as f32,
-                );
-                channel.pos = (channel.pos + 1) % len;
+                ));
                 ctx.outputs[ch][n] = wet[ch] * self.duck_gain as f32;
             }
         }
@@ -219,8 +240,7 @@ impl PluginInstance for DelayInstance {
 
     fn reset(&mut self) {
         for channel in &mut self.channels {
-            channel.line.fill(0.0);
-            channel.pos = 0;
+            channel.reset();
         }
         self.first = true;
         self.base.reset();
@@ -240,3 +260,7 @@ impl PluginInstance for DelayInstance {
         0
     }
 }
+
+#[cfg(test)]
+#[path = "../../../../tests/unit/effects/space/delay.rs"]
+mod tests;

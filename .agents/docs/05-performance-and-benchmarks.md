@@ -306,6 +306,10 @@ target/examples/after-the-horizon/drums.json 24 80`。每个零基 bar seek 后�
 - `render/realtime`: callback wall time 分布（p50/p95/p99/max）、miss count、xrun count。
 - `render/worker`: render worker 单 block 耗时分布、ring 深度扫描（2/4/8 blocks）、注入人工调度抖动（模拟抢占）时平均负载 < 70% 预算下 underrun 必须为 0。
 - `render/offline`: render ratio、WAV writer throughput、peak memory。
+  `loop_boundary_16tracks` 每次渲染 128 帧，随后在同一次调用中跳回起点。
+  固定 16 轨波表、每轨 EQ、8 条自动化及共享混响和延迟返回，单独核对回绕成本。
+  再用 `realtime-soak --simulated-rate 44100 --tracks 16 --metronome` 检查完整
+  16 秒循环，区分高频重置和实际循环间隔下的欠载。
 - `plugin/c_abi_gain`: 真实 C 动态库在 48 kHz、64/128/256 frames 的实例适配成本，包含参数事件转换和非有限输出检查；不代替 realtime soak。
 - `plugin/drums_native_entry`: 自带 drum cdylib 的同一 C 函数表静态链接测量，48 kHz、
   stereo、64/128/256 frames、四声部，每 8 blocks 重触发，decay=1、velocity=0.8。

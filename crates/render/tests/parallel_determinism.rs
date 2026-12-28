@@ -91,3 +91,48 @@ fn parallel_graph_is_bitwise_deterministic_and_allocation_free() {
     );
     assert!(peak > 0.05, "expected audible output, got peak {peak}");
 }
+
+#[test]
+fn loop_wrap_restores_fresh_audio_without_allocating_or_carrying_feedback() {
+    let mut s = multi_track_multi_bus_snapshot();
+    s.mixer_channels[2].inserts.push(effect_ref(
+        "oxitone.delay",
+        &[
+            ("timeSeconds", 0.00251),
+            ("feedback", 0.75),
+            ("pingPong", 1.),
+            ("modDepth", 0.15),
+        ],
+    ));
+    let mut graph = RenderGraph::compile(
+        &s,
+        &builtin_registry().unwrap(),
+        &SampleStore::new(None),
+        &Default::default(),
+    )
+    .unwrap();
+    // The end of the loop lands inside the last block. Every sample of
+    // the wrapped section, including the first partial block, must repeat.
+    const PERIOD: usize = 4093;
+    graph.transport_mut().play_from(0, Some((0, PERIOD as u64)));
+    let (mut left, mut right) = ([0.; 128], [0.; 128]);
+    let mut first = vec![[0.; 2]; PERIOD];
+    let mut peak = 0f32;
+    let (allocs, frees) = allocations::count(|| {
+        for block in 0..160 {
+            graph.process_block(&mut left, &mut right);
+            for (i, (l, r)) in left.iter().zip(&right).enumerate() {
+                let n = block * 128 + i;
+                if n < PERIOD {
+                    first[n] = [*l, *r];
+                    peak = peak.max(l.abs()).max(r.abs());
+                } else {
+                    assert_eq!([*l, *r], first[n % PERIOD], "frame {n}");
+                }
+            }
+        }
+    });
+    assert_eq!((allocs, frees), (0, 0));
+    assert!(!graph.faulted());
+    assert!(peak > 0.001);
+}

@@ -173,13 +173,8 @@ impl PluginInstance for WavetableSynthInstance {
             stage.reset();
         }
         self.remaining = 0;
-        self.pool.clear();
-        for i in 0..self.pool.capacity() {
-            self.pool
-                .slot_mut(i)
-                .voice
-                .reset_preserving_cursors(self.sample_rate);
-        }
+        self.pool
+            .clear_with(|voice| voice.reset_preserving_cursors(self.sample_rate));
         self.mono_slot = None;
         self.held_count = 0;
         self.note_sequence = 0;

@@ -139,7 +139,7 @@ impl ChorusInstance {
 
 #[inline]
 fn read_tap(line: &[f32], pos: usize, delay: f64) -> f32 {
-    crate::effects::fractional::read_ring_lagrange3(line, pos, delay)
+    crate::effects::fractional::read_ring_lagrange3(line, line.len(), pos, delay)
 }
 
 impl PluginInstance for ChorusInstance {

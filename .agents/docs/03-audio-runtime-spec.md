@@ -131,6 +131,9 @@ source 与 morph target 后线性插值，只前进一次 f64 phase；position=0
 unison start phase/spread 在新声部起音时应用，不在 callback 构造波表。
 确定性 xorshift32 noise 进入滤波器，可选六种波形的 Sub 位于滤波器后、amp/velocity 前；
 noise seed 随 note pitch 重置，seek/reset 重建固定声部状态而不分配。
+Wavetable 的声部池按分配记录区分使用过和仍在初始状态的槽位。每次跳转都要重置已分配过的
+声部，包括音符释放后回收的声部，清除分配顺序并保留启动前准备的读头存储。
+未分配过的槽位保持 prepare 时的状态。
 带 PCM 的振荡器在编译阶段完成周期分析、短时频谱或粒子低通表准备。每个 unison
 独占预分配的相位与游标，seek 时保留容器并在下一次起音前重置。琶音器在宿主帧计时，
 只将渲染区间按内部过采样倍数扩展。MIDI 暂存、声部通道路由和 insert 宏事件复用固定容量。
@@ -188,6 +191,9 @@ compiler 依据各 plugin 上报的 `latencyFrames` 执行全图 PDC（plugin de
   存放，四路 float32 累加顺序固定。实际归一化后的系数须通过通带和镜像频带检查。
 - Limiter/Maximizer 的增益不允许阶跃：peak-hold 求得的目标增益经两级整数滑动平均（总跨度等于 lookahead）后再作用于延迟信号，下降沿在峰值离开延迟线的同一采样到位，且任何时刻不高于该采样所需的增益。平滑器在 prepare 分配，回调内无分配。
 - Reverb 为 8 线 feedback delay network：每声道 4 级 allpass 扩散，Hadamard 反馈矩阵，线长互质并以 0.31–0.97 Hz 作 ±0.2 ms 漂移（三阶 Lagrange 读取，任何频率增益不超过 1）；每条线按自身长度换算 RT60 增益与 4 kHz 处的阻尼损耗，使整条尾音在每个频率只有一个衰减时间。左输出只读取左输入馈入的四条线，右输出读取另外四条。Delay 与 Chorus 的分数延迟读取同样采用三阶 Lagrange 插值以避免高频滚降。
+- `oxitone.delay` 跳转和循环回绕时只重置写位置和有效长度，不逐帧清空最长 24 秒的缓冲。
+  读头仍按整个环的容量折返，每个插值点分别判断是否已写入。未写入的位置按零处理，
+  写满一圈后才允许读取整个环。输出应与清零整个缓冲后的逐样本结果一致。
 - 所有重采样（sample decode、device rate 适配、rate/pitch 播放）默认档位为 `Sinc256`（`256-sinc`，44.1→48 kHz 通带平坦至 20 kHz，目标质量 ≥ 100 dB SNR）；`step == 1.0 && frac == 0.0` 时走逐样本直通路径避免单位倍速冗余低通；质量和成本都进 benchmark。
 - 固定采样率转换在控制线程准备滤波器。常用整数比按约分后分子建立共享双精度系数表，
   单通道以整数商和余数推进相位。固定相位表逐行按四路 float64 乘加，

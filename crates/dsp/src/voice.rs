@@ -85,7 +85,17 @@ impl<V: Default, const N: usize> VoicePool<V, N> {
 
     /// Deactivate all voice slots in place without re-initializing backing arrays.
     pub fn clear(&mut self) {
+        self.clear_with(|_| {});
+    }
+
+    /// Deactivate all slots and reset payloads allocated since the last
+    /// clear. Released slots still carry DSP history. Never-used slots
+    /// retain the initial state prepared off the render thread.
+    pub fn clear_with(&mut self, mut reset: impl FnMut(&mut V)) {
         for slot in self.slots.iter_mut() {
+            if slot.age != 0 {
+                reset(&mut slot.voice);
+            }
             slot.active = false;
             slot.age = 0;
             slot.level = 0.0;

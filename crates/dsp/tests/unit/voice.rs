@@ -53,3 +53,37 @@ fn pool_size_is_independent_of_polyphony_and_reset_reuses_storage() {
     assert_eq!(pool.allocate(0.5), 0);
     assert_eq!(pool.slot(0) as *const _, first);
 }
+
+#[test]
+fn clear_with_resets_released_and_stolen_voices_once_and_skips_pristine_slots() {
+    let mut pool = VoicePool::<usize, 4>::new();
+    let first = pool.allocate(1.);
+    let second = pool.allocate(0.5);
+    pool.slot_mut(first).voice = 3;
+    pool.slot_mut(second).voice = 7;
+    pool.release(first);
+    let mut calls = 0;
+    pool.clear_with(|state| {
+        assert_ne!(*state, 0);
+        *state = 0;
+        calls += 1;
+    });
+    assert_eq!(calls, 2);
+    assert_eq!(pool.active_count(), 0);
+    assert_eq!(pool.slot(first).level(), 0.);
+    assert_eq!(pool.slot(second).voice, 0);
+    pool.clear_with(|_| panic!("clean voice was reset again"));
+    for i in 0..pool.capacity() {
+        assert_eq!(pool.allocate(1.), i);
+        pool.slot_mut(i).voice = i + 1;
+    }
+    assert_eq!(pool.allocate(0.5), 0);
+    let mut history = [0usize; 4];
+    let mut i = 0;
+    pool.clear_with(|v| {
+        history[i] = *v;
+        i += 1;
+    });
+    assert_eq!(history, [1, 2, 3, 4]);
+    assert_eq!(pool.allocate(0.5), 0);
+}

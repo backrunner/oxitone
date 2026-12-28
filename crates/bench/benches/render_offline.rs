@@ -6,6 +6,8 @@
 //!   frames/sec; render ratio = throughput / 48 000 (budget: >= 20x).
 //! - `graph_block_8tracks`: in-memory `RenderGraph::process_block` of the
 //!   same project (no file I/O), frames/sec.
+//! - `loop_boundary_16tracks`: render the start of a loop and reset all
+//!   voices, inserts and returns at the end of every 128-frame block.
 //! - `wav_writer/*`: `WavWriter::write_block` in bytes/sec for float32,
 //!   24-bit PCM and dithered 16-bit PCM.
 
@@ -65,6 +67,18 @@ fn bench_graph_block(c: &mut Criterion) {
         b.iter(|| {
             graph.process_block(black_box(&mut out_l), black_box(&mut out_r));
             black_box(&out_l);
+        });
+    });
+    let looped = typical_snapshot(16, 32, 8);
+    group.bench_function("loop_boundary_16tracks", |b| {
+        let mut graph =
+            RenderGraph::compile(&looped, &registry, &store, &RenderGraphOptions::default())
+                .unwrap();
+        graph.transport_mut().play_from(0, Some((0, BLOCK as u64)));
+        let (mut left, mut right) = ([0.0; BLOCK], [0.0; BLOCK]);
+        b.iter(|| {
+            graph.process_block(black_box(&mut left), black_box(&mut right));
+            black_box((&left, &right));
         });
     });
     group.finish();
