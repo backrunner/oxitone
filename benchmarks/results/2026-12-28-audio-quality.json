@@ -580,6 +580,414 @@
       }
     ]
   },
+  "deviceRateVerification": {
+    "fixRevision": "d095b4ae58ac9c7f3feb4295037891b8bd50a49d",
+    "harnessRevision": "37b1da949ad38aa6cceaab2bcd34e1cf7561e2fb",
+    "projectRateHz": 48000,
+    "deviceRateHz": 44100,
+    "blockSize": 128,
+    "ciFailure": {
+      "revision": "f1a3a5eabc9f26d16caf0c467f28ee16e0a08ff4",
+      "workflowRun": 52206767308,
+      "job": 161441245630,
+      "arch": "x86_64",
+      "runner": "macos-15-intel",
+      "test": "resample_mode_runs_against_lower_device_rate",
+      "xruns": 1,
+      "diagnosticLimits": "No block times or event positions logged for the failure."
+    },
+    "threaded": {
+      "environment": "Apple Silicon running x86_64 debug executables under Rosetta, four concurrent processes, 64 trials per variant per configuration",
+      "comparison": "Identical simulated session per variant. Only the inner fixed rate dot product differed. Both use f64 in four lanes, with tail in lane zero.",
+      "timing": "Original timing uses 16 ahead blocks, waits for cursor > 4800 then sleeps 300 ms. Four and sixteen blocks use the revised fixture with a further 14400 frames of cursor progress.",
+      "fieldsForXruns": ["trial", "source", "xruns", "deadlineMisses"],
+      "originalTiming": {
+        "endLoadMetric": "mean of final engineLoad EMA readings",
+        "results": [
+          {
+            "source": "original",
+            "count": 64,
+            "blocks": 10696,
+            "misses": 3849,
+            "warnings": 1234,
+            "runsWithMiss": 57,
+            "xruns": 0,
+            "runsWithXrun": 0,
+            "meanFinalLoad": 0.959728
+          },
+          {
+            "source": "unroll",
+            "count": 64,
+            "blocks": 10761,
+            "misses": 0,
+            "warnings": 0,
+            "runsWithMiss": 0,
+            "xruns": 0,
+            "runsWithXrun": 0,
+            "meanFinalLoad": 0.715927
+          }
+        ],
+        "xrunsByTrial": []
+      },
+      "fourBlocks": {
+        "endLoadMetric": "mean of final engineLoad EMA readings",
+        "results": [
+          {
+            "source": "original",
+            "count": 64,
+            "blocks": 10122,
+            "misses": 5590,
+            "warnings": 1820,
+            "runsWithMiss": 62,
+            "xruns": 653,
+            "runsWithXrun": 39,
+            "meanFinalLoad": 0.983972
+          },
+          {
+            "source": "unroll",
+            "count": 64,
+            "blocks": 10130,
+            "misses": 0,
+            "warnings": 0,
+            "runsWithMiss": 0,
+            "xruns": 0,
+            "runsWithXrun": 0,
+            "meanFinalLoad": 0.730997
+          }
+        ],
+        "xrunsByTrial": [
+          [0, "original", 14, 142],
+          [2, "original", 16, 146],
+          [5, "original", 9, 154],
+          [7, "original", 17, 150],
+          [8, "original", 25, 149],
+          [10, "original", 8, 154],
+          [13, "original", 31, 151],
+          [15, "original", 26, 150],
+          [16, "original", 24, 153],
+          [18, "original", 28, 143],
+          [21, "original", 17, 126],
+          [23, "original", 6, 103],
+          [37, "original", 15, 152],
+          [39, "original", 4, 152],
+          [40, "original", 22, 154],
+          [42, "original", 31, 153],
+          [45, "original", 28, 147],
+          [47, "original", 10, 93],
+          [55, "original", 3, 78],
+          [56, "original", 22, 120],
+          [58, "original", 18, 152],
+          [61, "original", 26, 152],
+          [64, "original", 9, 113],
+          [66, "original", 1, 102],
+          [72, "original", 13, 127],
+          [74, "original", 16, 93],
+          [77, "original", 3, 87],
+          [79, "original", 12, 133],
+          [80, "original", 20, 146],
+          [82, "original", 15, 147],
+          [93, "original", 1, 71],
+          [95, "original", 16, 126],
+          [96, "original", 3, 78],
+          [109, "original", 26, 149],
+          [111, "original", 21, 146],
+          [112, "original", 21, 144],
+          [119, "original", 14, 81],
+          [125, "original", 27, 152],
+          [127, "original", 35, 151]
+        ]
+      },
+      "sixteenBlocks": {
+        "endLoadMetric": "mean of final engineLoad EMA readings",
+        "results": [
+          {
+            "source": "original",
+            "count": 64,
+            "blocks": 10660,
+            "misses": 9449,
+            "warnings": 3121,
+            "runsWithMiss": 64,
+            "xruns": 2,
+            "runsWithXrun": 1,
+            "meanFinalLoad": 1.026164
+          },
+          {
+            "source": "unroll",
+            "count": 64,
+            "blocks": 10928,
+            "misses": 1,
+            "warnings": 0,
+            "runsWithMiss": 1,
+            "xruns": 0,
+            "runsWithXrun": 0,
+            "meanFinalLoad": 0.765177
+          }
+        ],
+        "xrunsByTrial": [
+          [122, "original", 2, 151]
+        ]
+      },
+      "standaloneNewX64Runs": 40,
+      "standaloneNewX64Underruns": 0
+    },
+    "deterministic": {
+      "renderAheadBlocks": 4,
+      "slicesPerBurst": 2,
+      "callbackFrames": 128,
+      "callbacks": 294,
+      "channelSamplesCompared": 75264,
+      "xruns": 0,
+      "differentSamples": 0,
+      "architectures": ["arm64", "x86_64 (Rosetta)"]
+    },
+    "negativeControls": ["f32 accumulators rejected", "sequential f64 reduction rejected"],
+    "release": {
+      "environment": "arm64, native fixed256 Criterion benches. 8 pairs per ratio and 4096 input frames per invocation. Timings cover the kernel with streaming state and exclude setup.",
+      "method": "0.32 second warmup, 20 samples, measurement time target 1.8 seconds. Balanced order. CPU time, retired instructions and cycles from proc_pid_rusage.",
+      "fields": ["originalMedian", "unrolledMedian", "medianPairedPercent", "minPairedPercent", "maxPairedPercent"],
+      "byRate": [
+        {
+          "rate": "48000_to_44100",
+          "iterations": 50400,
+          "wallMs": [0.68728, 0.76245, 0.69324, -19.72621, 18.7176],
+          "cpuMs": [0.40968, 0.40994, -0.45599, -17.24708, 8.74119],
+          "instructions": [3473100.96522, 3470682.4635, -0.03752, -0.17182, 0.06787],
+          "cycles": [1461350.26046, 1465582.5115, -0.42869, -2.10703, 1.66467]
+        },
+        {
+          "rate": "44100_to_48000",
+          "iterations": 48300,
+          "wallMs": [0.69628, 0.72612, -2.77571, -21.23976, 49.27052],
+          "cpuMs": [0.47267, 0.46847, 0.44783, -5.90629, 3.41469],
+          "instructions": [3728662.94409, 3732112.36692, 0.04301, -0.12311, 0.30319],
+          "cycles": [1653357.01482, 1665477.11332, 0.79357, -3.27601, 3.90494]
+        },
+        {
+          "rate": "192000_to_48000",
+          "iterations": 59220,
+          "wallMs": [0.57371, 0.6028, 10.51004, -25.1588, 19.11141],
+          "cpuMs": [0.40155, 0.38227, -1.21748, -10.51466, 9.74605],
+          "instructions": [3233708.69036, 3232236.96247, -0.06857, -0.13608, 0.04894],
+          "cycles": [1375978.97356, 1372181.05737, -0.24607, -1.10954, 1.23709]
+        },
+        {
+          "rate": "48000_to_192000",
+          "iterations": 15960,
+          "wallMs": [2.41675, 3.01971, 21.05365, -7.39979, 46.5313],
+          "cpuMs": [1.57001, 1.60332, 2.66105, -4.78857, 9.24199],
+          "instructions": [13408603.24238, 13407014.39849, 0.05417, -0.12939, 0.13015],
+          "cycles": [5645329.91389, 5636665.26726, -0.4894, -3.1476, 1.75595]
+        }
+      ]
+    },
+    "wasm": {
+      "referenceRevision": "0025424c6e8f239e9061b01cd57a24732822fc11",
+      "builds": [
+        {
+          "id": "voice-scalar",
+          "sha256": "f87b24cd20539c9712cf8b95b4b4bb88421cbdca11f94d7f2e897ca45e5d6a5c",
+          "bytes": 3034153,
+          "imports": 0
+        },
+        {
+          "id": "fixed-scalar",
+          "sha256": "91cb6a02806e498a32eedc2a21b4309d3b633cc6751cb68374a2c03043f6ad1b",
+          "bytes": 3034153,
+          "imports": 0
+        },
+        {
+          "id": "fixed-vector",
+          "sha256": "741edeb4c2fa2c29e999b04075b8d24d408f48c1ae085526a64f4c86d88e3328",
+          "bytes": 2992037,
+          "imports": 0
+        },
+        {
+          "id": "voice-scalar-lite",
+          "sha256": "dc15bddd3126bec795526530a24f31be3f7983e39e6e0d1039d4d54c3bca366a",
+          "bytes": 1788055,
+          "imports": 0
+        },
+        {
+          "id": "fixed-scalar-lite",
+          "sha256": "33434b05657f3c34f254753c40392671ac2f6e11e4fadd9fbbd7a5905cf3ea81",
+          "bytes": 1788055,
+          "imports": 0
+        },
+        {
+          "id": "fixed-vector-lite",
+          "sha256": "ebd3451a7b5e28044d63187ebec779f9dc4f5a5dfaf7ef0ed103bc43d25bb94e",
+          "bytes": 1760881,
+          "imports": 0
+        }
+      ],
+      "sweeps": [
+        {
+          "rates": [44100, 48000, 88200, 96000, 176400, 192000],
+          "pitches": [54, 60, 67, 72],
+          "cases": 240,
+          "frames": 4608,
+          "blockSize": 128,
+          "channels": [1, 2],
+          "seed": 7415,
+          "values": 2211840,
+          "comparisons": 11059200,
+          "mismatches": 0,
+          "allocationsInProcess": 0
+        },
+        {
+          "rates": [44100, 48000, 88200, 96000, 176400, 192000],
+          "pitches": [24, 36, 42, 47, 48, 51, 54, 55, 56, 57, 58, 59, 60, 61, 64, 65, 67, 70, 72, 84, 96],
+          "cases": 252,
+          "frames": 4608,
+          "blockSize": 128,
+          "channels": [1, 2],
+          "seed": 7415,
+          "values": 2322432,
+          "comparisons": 11612160,
+          "mismatches": 0,
+          "allocationsInProcess": 0
+        }
+      ]
+    },
+    "acceleratedTiming": {
+      "description": "Local producer runs as fast as possible. 128 frame project and device blocks, producer feeds 8192 pulls per run. No audio device.",
+      "fields": ["runs", "p95Ns", "p99Ns", "maxNs"],
+      "runs": [
+        {
+          "nice": 6,
+          "worker": [8918, 87416, 362000, 34837834],
+          "callback": [8192, 166, 291, 98000]
+        },
+        {
+          "nice": 0,
+          "worker": [8918, 58125, 179167, 39434916],
+          "callback": [8192, 125, 292, 15209]
+        },
+        {
+          "nice": 0,
+          "worker": [8918, 58625, 302833, 22550166],
+          "callback": [8192, 84, 292, 22166]
+        },
+        {
+          "nice": 0,
+          "worker": [8918, 57542, 722459, 22370083],
+          "callback": [8192, 84, 334, 3520625]
+        }
+      ]
+    },
+    "clockSweep": {
+      "durationPerRateSeconds": 15,
+      "layout": "Same as soak except duration and simulated clock. Latencies in project frames. Worker percentiles are histogram bucket upper bounds.",
+      "fields": ["rateHz", "blocks", "latency", "resampler", "p99Ns", "maxNs", "xruns", "misses", "nonfinite", "drops"],
+      "results": [
+        [8000, 5736, 2682, 768, 131072, 262144, 0, 0, 0, 0],
+        [44100, 5661, 830, 140, 262144, 524288, 0, 0, 0, 0],
+        [47999.75, 5674, 803, 129, 262144, 262144, 0, 0, 0, 0],
+        [48000, 5725, 674, 0, 131072, 262144, 0, 0, 0, 0],
+        [88200, 5700, 730, 128, 262144, 262144, 0, 0, 0, 0],
+        [96000, 5717, 721, 128, 262144, 262144, 0, 0, 0, 0],
+        [176400, 5699, 686, 128, 262144, 1048576, 0, 0, 0, 0],
+        [192000, 5561, 681, 128, 262144, 262144, 0, 0, 0, 0],
+        [384000, 5600, 660, 128, 262144, 524288, 0, 0, 0, 0]
+      ]
+    },
+    "soak": {
+      "sink": "simulated",
+      "device": null,
+      "config": {
+        "sampleRate": 48000,
+        "simulatedSampleRate": 44100,
+        "blockSize": 128,
+        "renderAheadBlocks": 4,
+        "latencyMode": "buffered",
+        "tracks": 16,
+        "automationLanes": 8,
+        "seed": 7,
+        "seconds": 600,
+        "metronome": true,
+        "metronomeToggles": 2332,
+        "loopEndFrame": 768000,
+        "workerJitter": null
+      },
+      "latency": {
+        "frames": 830,
+        "seconds": 0.017291666666666667,
+        "breakdown": {
+          "ring": 514,
+          "resampler": 140,
+          "deviceBuffer": 139,
+          "safetyOffset": 11,
+          "deviceLatency": 26
+        }
+      },
+      "results": {
+        "blocks": 224404,
+        "xruns": 0,
+        "deadlineMisses": 0,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 0,
+        "engineLoadEma": 0.03552227829319413,
+        "engineLoadMax": 0.04975009252102104,
+        "ringOccupancyMaxFrames": 464,
+        "blockTimeNs": {
+          "p50": 131072,
+          "p95": 131072,
+          "p99": 131072,
+          "max": 4194304,
+          "deadline": 2666666
+        },
+        "events": []
+      }
+    },
+    "projectExport": {
+      "referenceRevision": "0025424c6e8f239e9061b01cd57a24732822fc11",
+      "oxpCount": 28,
+      "sampleCount": 217,
+      "seconds": 195,
+      "elapsedSeconds": 167.67831475,
+      "fields": ["name", "frames", "truePeakDbtp", "aboveFullScaleSamples", "fileIdentical", "pcmIdentical"],
+      "results": [
+        ["adts192.aac", 9362432, 0.162084, 0, true, true],
+        ["flac16.flac", 9360000, -1.206413, 0, true, true],
+        ["flac24.flac", 9360000, -1.206349, 0, true, true],
+        ["float.wav", 9360000, -1.206348, 0, true, true],
+        ["m4a192.m4a", 9360000, 0.162084, 0, false, true],
+        ["m4a320.m4a", 9360000, -0.743711, 0, false, true],
+        ["mp3192.mp3", 9360000, 0.067977, 0, true, true],
+        ["mp3q0.mp3", 9360000, 0.192941, 1, true, true],
+        ["ogg50.ogg", 9360000, 0.704317, 17, true, true],
+        ["wav24.wav", 9360000, -1.206348, 0, true, true]
+      ]
+    },
+    "vst3": {
+      "revision": "73227918a9a58c962019aa2a12351d693f9a857c",
+      "priorJob": 161441245286,
+      "priorLog": "Redo expected 1/3, read 0. No document status or evaluation diagnostic logged.",
+      "localNegativeControl": "Redo with a deliberately failing evaluation left draft 3 invalid, revision 2 accepted and Preview on snapshot 3. New checks reject this state. Removing the fault and undoing and redoing restored the edit on snapshot 6.",
+      "conformance": ["transport", "buses", "edits", "configuration", "recording-daw", "restart", "midi"],
+      "additionalRestartRuns": 6,
+      "hostStreamPassed": 78,
+      "pdc": {
+        "peakError": 1.3969838619232178e-8,
+        "samples": 96000
+      },
+      "daw": [
+        "actualPreviewInstance",
+        "independentSharedPresetUses",
+        "sourceUnchangedByAudition",
+        "captureTransaction",
+        "identicalCaptureIsNoop",
+        "stableInstanceIds",
+        "hostMixBypassPreserved",
+        "retiredGraphRejected",
+        "undoRestoresLiveState",
+        "redo",
+        "redoRestoresOnlySelectedLiveInstance",
+        "saveReopenRestoresLiveState"
+      ]
+    }
+  },
   "flacCompatibility": {
     "sourceRevision": "f16de0311ae9180633329acc73cbc897ff7171b6",
     "fixture": "Stereo render at source rate, one second plus 37 frames, no dither. 997 and 1592 Hz with a probe at min(floor(0.39 * rate), 60000) Hz.",
