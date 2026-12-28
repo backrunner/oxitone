@@ -77,6 +77,9 @@ MP3 同时测默认和最低 CBR 目标，macOS 在一秒处用 `afconvert` 核�
 0.01 dB，FLAC 24 与 Master 的偏差须小于 0.001 dB。有损编码在 14 kHz 及以下
 的测试点须小于 0.75 dB，以上频点记录实际衰减。输出为各频点左右声道相对偏差。
 实测数据见[音频精度归档](../../benchmarks/results/2026-12-28-audio-quality.json)。
+设备切换、可变回调长度、整曲 PCM、生产者耗时和补零帧数分别见
+[播放复测](../reports/2026-12-28-realtime-playback.md)与
+[原始计数和摘要](../../benchmarks/results/2026-12-28-realtime-playback.json)。
 
 另测 8/11.025/12/16/22.05/24/32/44.1/48/192 kHz 的 Vorbis 整曲与采样输出。
 以同次 float32 WAV 为参考，检查双声道主频电平、串音、脉冲定位和两条解码路径的准确帧数。
