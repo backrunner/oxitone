@@ -1,6 +1,26 @@
 //! Control-thread transport, parameter scheduling, graph swaps, and diagnostics.
 use super::*;
 
+/// The control thread updates these together only after enqueueing a swap.
+/// The worker can still be rendering an older graph at that point.
+pub(super) struct SubmittedGraph {
+    generation: u64,
+    channel_ids: Vec<String>,
+    slots: crate::param_queue::ParameterSlots,
+    tempo: CompiledTempoMap,
+}
+
+impl SubmittedGraph {
+    pub(super) fn prepare(graph: &mut RenderGraph) -> Self {
+        Self {
+            generation: graph.generation(),
+            channel_ids: graph.channel_ids(),
+            slots: graph.param_queue.prepare_realtime(),
+            tempo: graph.plan().tempo.clone(),
+        }
+    }
+}
+
 impl RealtimeSession {
     /// Send a transport command; takes effect at the ring horizon. The
     /// returned state is the predicted post-command state.
@@ -30,11 +50,8 @@ impl RealtimeSession {
         &self,
         event: crate::params::QueuedParameterEvent,
     ) -> Result<(), OxitoneError> {
-        let slots = self
-            .parameter_slots
-            .lock()
-            .expect("parameter producer mutex");
-        if !slots.reserve() {
+        let submitted = self.submitted.lock().expect("submitted graph mutex");
+        if !submitted.slots.reserve() {
             self.shared
                 .counters
                 .queue_drops
@@ -46,7 +63,7 @@ impl RealtimeSession {
         }
         self.shared
             .send(WorkerMsg::Param(event))
-            .inspect_err(|_| slots.release())
+            .inspect_err(|_| submitted.slots.release())
     }
 
     /// Toggle the graph's preallocated click at the ring horizon; no transport seek.
@@ -72,15 +89,10 @@ impl RealtimeSession {
                 "sample rate and block size cannot change during a realtime session",
             ));
         }
-        let next_tempo = graph.plan().tempo.clone();
-        let next_slots = graph.param_queue.prepare_realtime();
-        let mut slots = self
-            .parameter_slots
-            .lock()
-            .expect("parameter producer mutex");
+        let next = SubmittedGraph::prepare(&mut graph);
+        let mut submitted = self.submitted.lock().expect("submitted graph mutex");
         self.shared.send(WorkerMsg::ReplaceGraph(graph))?;
-        *slots = next_slots;
-        *self.tempo.lock().expect("tempo mutex") = next_tempo;
+        *submitted = next;
         Ok(())
     }
 
@@ -100,14 +112,19 @@ impl RealtimeSession {
     }
 
     pub fn beat_to_frame(&self, beat: Beat) -> u64 {
-        self.tempo.lock().expect("tempo mutex").beat_to_frame(beat)
+        self.submitted
+            .lock()
+            .expect("submitted graph mutex")
+            .tempo
+            .beat_to_frame(beat)
     }
 
     /// Resolve timecode on the control thread at the compiled project rate.
     pub fn seconds_to_frame(&self, seconds: f64) -> Result<u64, OxitoneError> {
-        self.tempo
+        self.submitted
             .lock()
-            .expect("tempo mutex")
+            .expect("submitted graph mutex")
+            .tempo
             .seconds_to_frame(seconds)
     }
 
@@ -158,31 +175,12 @@ impl RealtimeSession {
         while let Some(event) = self.shared.worker_events.pop() {
             events.push(event);
         }
-        while let Some(event) = self.shared.callback_events.pop() {
-            events.push(event);
+        if !self.shared.callback_events.is_empty() {
+            let submitted = self.submitted.lock().expect("submitted graph mutex");
+            while let Some(event) = self.shared.callback_events.pop() {
+                events.push(event.diagnostic(submitted.generation, &submitted.channel_ids));
+            }
         }
-        let hottest = self.shared.counters.hottest_channel.load(Ordering::Relaxed);
-        let hottest_name = self
-            .channel_ids
-            .get(hottest)
-            .cloned()
-            .unwrap_or_else(|| "unknown".to_string());
-        let events = events
-            .into_iter()
-            .map(|event| {
-                if event.code != event_codes::UNDERRUN {
-                    return event;
-                }
-                DiagnosticEvent::new(
-                    event.code,
-                    event.severity,
-                    event.frame,
-                    &format!(
-                        "ring underrun; slice muted, transport continues (busiest channel: {hottest_name})"
-                    ),
-                )
-            })
-            .collect();
         self.shared.counters.snapshot(events)
     }
 }

@@ -3,7 +3,7 @@ use super::{AudioWorkgroup, DeviceLayout, RenderGraph, ResamplerPair, SpscRing};
 use crate::{params::QueuedParameterEvent, transport::TransportState};
 use oxitone_core::wire::TransportCommandKind;
 use std::sync::{
-    atomic::{AtomicU64, AtomicU8, Ordering},
+    atomic::{AtomicU64, AtomicU8, AtomicUsize, Ordering},
     Arc,
 };
 
@@ -75,6 +75,8 @@ pub struct TransportMirror {
     state: AtomicU8,
     cursor: AtomicU64,
     active_generation: AtomicU64,
+    /// One-based to keep the default and voice-free blocks unattributed.
+    busiest: AtomicUsize,
 }
 
 impl TransportMirror {
@@ -90,7 +92,25 @@ impl TransportMirror {
     }
 
     pub(crate) fn store_generation(&self, generation: u64) {
+        self.busiest.store(0, Ordering::Release);
         self.active_generation.store(generation, Ordering::Release);
+    }
+
+    pub(crate) fn store_busiest(&self, channel: Option<usize>) {
+        self.busiest
+            .store(channel.map_or(0, |i| i + 1), Ordering::Release);
+    }
+
+    /// Sample the slot once without retrying on the callback. The writer
+    /// clears the slot before publishing a new generation. Seeing a later
+    /// block's slot synchronizes with that publication via the release above.
+    pub(crate) fn busiest(&self) -> (u64, Option<usize>) {
+        let generation = self.generation();
+        let index = self.busiest.load(Ordering::Acquire).checked_sub(1);
+        (
+            generation,
+            index.filter(|_| generation == self.generation()),
+        )
     }
 
     pub fn generation(&self) -> u64 {

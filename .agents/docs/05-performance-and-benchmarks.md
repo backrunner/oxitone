@@ -457,7 +457,13 @@ builder 恢复与快照生成；不含 native compile、素材 I/O、设备或 D
 
 ## 诊断
 
-callback 只更新 atomic counters：`blocks`, `deadlineMisses`, `xruns`, `nanBlocks`, `queueDrops`；render worker 额外维护 `engineLoad`（block 耗时 / deadline 的 EMA）和 ring occupancy 水位。控制线程定期采样并输出结构化 JSON。性能日志不能使用每 block 一条日志的方式。
+回调和生产者使用原子计数与有界事件队列。render worker 额外维护 `engineLoad`
+（block 耗时 / deadline 的 EMA）和 ring occupancy 水位。控制线程定期采样并输出
+结构化 JSON。性能日志不能使用每 block 一条日志的方式。
+
+`cargo test -p oxitone-render --lib realtime::session::underrun` 验证欠载时保留
+已读 PCM、只补齐缺少的设备帧、多声道计数、事件队列满和换图后的通道提示。
+诊断日志按设备时钟换算补零时长。遇到队列丢弃时，已记录的事件可能不全。
 
 worker 的处理时间直方图按纳秒的 2 次幂分桶。百分位和最大值返回所在桶的
 上界。相同计时器刻度产生的 0 ns 与 1 ns 同属第一桶，上界 2 ns；没有样本时返回 0。

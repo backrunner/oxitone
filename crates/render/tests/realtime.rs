@@ -226,6 +226,9 @@ fn extreme_jitter_underruns_but_transport_continues() {
         .find(|event| event.code == "Underrun")
         .expect("underrun diagnostic event");
     assert!(underrun.message().contains("busiest channel"));
+    assert!(underrun
+        .message()
+        .contains("zero-filled 128 of 128 device frames"));
 }
 
 #[test]

@@ -68,10 +68,8 @@ impl WorkerCore {
         counters
             .ring_occupancy_frames
             .store(self.ring.available_to_read_frames(), Ordering::Relaxed);
-        if let Some(hottest) = graph.busiest_channel() {
-            counters.hottest_channel.store(hottest, Ordering::Relaxed);
-        }
         self.mirror.store(graph.state(), graph.transport().cursor);
+        self.mirror.store_busiest(graph.busiest_channel());
 
         let nanos = started.elapsed().as_nanos() as u64;
         counters.record_block_time(nanos);

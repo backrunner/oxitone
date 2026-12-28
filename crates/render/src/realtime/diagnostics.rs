@@ -49,7 +49,7 @@ pub struct DiagnosticEvent {
 impl DiagnosticEvent {
     pub fn new(code: &'static str, severity: Severity, frame: u64, message: &str) -> Self {
         let bytes = message.as_bytes();
-        let len = bytes.len().min(MESSAGE_LEN);
+        let len = message.floor_char_boundary(MESSAGE_LEN);
         let mut buffer = [0u8; MESSAGE_LEN];
         buffer[..len].copy_from_slice(&bytes[..len]);
         Self {
@@ -63,6 +63,34 @@ impl DiagnosticEvent {
 
     pub fn message(&self) -> &str {
         std::str::from_utf8(&self.message[..self.message_len as usize]).unwrap_or("")
+    }
+}
+
+/// Callback-side observation. Device frames and project cursor use different
+/// clocks. Keep just the numbers here and format the message on the control thread.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Underrun {
+    pub frame: u64,
+    pub requested: usize,
+    pub missing: usize,
+    pub generation: u64,
+    pub channel: Option<usize>,
+}
+
+impl Underrun {
+    pub(super) fn diagnostic(self, generation: u64, ids: &[String]) -> DiagnosticEvent {
+        let name = self
+            .channel
+            .filter(|_| self.generation == generation)
+            .and_then(|i| ids.get(i))
+            .map_or("unknown", String::as_str);
+        DiagnosticEvent::new(
+            event_codes::UNDERRUN, Severity::Error, self.frame,
+            &format!(
+                "ring underrun, zero-filled {} of {} device frames, transport continues (busiest channel {name})",
+                self.missing, self.requested
+            ),
+        )
     }
 }
 
@@ -93,9 +121,6 @@ pub struct RtCounters {
     pub engine_load_bits: AtomicU64,
     pub ring_occupancy_frames: AtomicUsize,
     pub consecutive_misses: AtomicU64,
-    /// Channel index with the most active voices, published per block by
-    /// the worker; used for best-effort underrun attribution.
-    pub hottest_channel: AtomicUsize,
     /// Block-time histogram, log2(nanoseconds) buckets (worker-side timing;
     /// zero in direct mode where the callback must not read clocks).
     pub block_time_histogram: [AtomicU64; 64],
@@ -113,7 +138,6 @@ impl Default for RtCounters {
             engine_load_bits: AtomicU64::new(0),
             ring_occupancy_frames: AtomicUsize::new(0),
             consecutive_misses: AtomicU64::new(0),
-            hottest_channel: AtomicUsize::new(0),
             block_time_histogram: std::array::from_fn(|_| AtomicU64::new(0)),
         }
     }

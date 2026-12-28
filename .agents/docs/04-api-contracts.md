@@ -972,6 +972,9 @@ native `compile(engine, snapshot, options?: {assetBaseDir?: string})` 在控制�
 - `listOutputDevices()`：返回 CoreAudio 输出设备列表（默认设备在前），`id` 为设备 UID（可作 `outputDeviceId`），含 `nominalSampleRates`、`bufferFrameSizeRange`、`isDefault`。
 - `getOutputLatency(engineId)`：返回 `OutputLatency`（frame 以项目采样率计，秒双表示）：`ring`（render-ahead horizon，direct 模式为 0）+ `resampler`（polyphase 群延迟）+ `deviceBuffer` + `safetyOffset` + `deviceLatency`。engine 未在播放时报 `DeviceUnavailable`。
 - `getDiagnostics(engineId)`：返回结构化诊断快照 `{state, cursor, blocks, deadlineMisses, xruns, nanBlocks, queueDrops, performanceWarnings, engineLoad, ringOccupancyFrames, blockTimeNs:{p50,p95,p99,max}, events}`；`events` 是上次调用以来产生的诊断事件（`Underrun`、`PerformanceWarning`、`RealtimeFault`、`DeviceChange`、`DeviceUnavailable`、`ModeFallback`），读取即清空。engine 未在播放时报 `DeviceUnavailable`。
+  `xruns` 是缓冲输出未读满的拉取次数。`Underrun` 消息列出本次补零帧数及请求总帧数，
+  二者按设备时钟计。事件的 `frame` 保持为工程游标。消息中的通道名是按最近一块
+  活跃音符数取得的提示，无法匹配事件所属的图时显示 `unknown`。
 - `renderWav(engineId, snapshotJson, optionsJson)`：按传入 snapshot 重新编译离线渲染（返回 `RenderReport` JSON，`graphLatencyFrames` 为无符号十进制字符串）。`RenderOptions` 扩展字段 `assetBaseDir`：相对 `SampleRef.assetUri` 相对它解析；资产缺失报 `AssetUnavailable`。engine 上通过 `setParameter` 排队的 parameter events 会应用到渲染（事件在渲染推进到其 frame 时生效）。响度值出现 `-inf`（数字静音或文件过短）时在边界钳到 `-144.0` dB（JSON 无法表示非有限值）。
 
 `AutomationNamespace` 是纯 TypeScript builder，返回值不可直接求值；`compile` 时必须将其降级为 `AutomationSourceSpec`。builder 应在创建时拒绝 NaN/Infinity、负 beat、空 points、非正 period/duration、超出 0..1 的 source 输出范围和组合树超限。`map` 只在 0..1 内做归一化区间映射；物理范围由 target `ParameterSpec` 负责，lane 在进入 wire snapshot 前必须保留 source 的 0..1 语义和 parameter mapping。

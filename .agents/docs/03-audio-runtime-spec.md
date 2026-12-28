@@ -317,7 +317,11 @@ Phase 1 没有音频输入，延迟敏感点只有 transport 响应和参数变�
   队列传递 boolean，direct/buffered 均在 block boundary 更新已准备的 click 状态。
   启用时按当前 frame 重新定位下一拍，禁用时清除尾部，不 seek transport、不分配/释放。
   watch 换图保留当前开关设置并重新使用新图 tempo/time-signature；源快照与 WAV 导出默认不变。
-- Underrun（ring 被掏空）：callback 输出静音、`xruns++`、transport 不停止；恢复后从当前 transport 位置继续，不追帧。每次 underrun 产生诊断事件，并归因到最近的高负载 node。
+- Underrun 时 callback 保留已读出的完整设备帧，只给缺少的尾部补零。每次拉取不足时
+  `xruns` 加一，transport 继续，不追帧。回调只把请求帧数、补零帧数、工程游标、
+  图代次和最近活跃音符最多的通道索引写到有界队列。控制线程格式化事件。没有活跃音符、
+  换图时采样不一致、通道列表已过期或索引无效时，名称显示为 `unknown`。
+  该通道仅供排查，不能据此定位 CPU 尖峰的来源。
 - 诊断计数与事件队列是独立采样：单次 snapshot 不保证新增 xrun 和对应事件同时可见；消费者/测试必须持续消费有界队列，不能在首次读到计数后停止等待事件。
 - `latencyMode: 'direct'` 作为 engine option 回到在 HAL callback 内直接渲染，供未来 input 或超低延迟场景使用；同一 graph 在两种模式下输出必须 sample-accurate 一致（golden parity 测试）。
 - Offline render 不经过 ring，直接驱动 block renderer。

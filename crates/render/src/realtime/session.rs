@@ -34,7 +34,9 @@ use oxitone_io_macos::{
 use oxitone_transport::tempo::CompiledTempoMap;
 
 use super::conversion::{build_chain, direct_compatible, prime_ring, valid_stream, SRC_SLACK};
-use super::diagnostics::{event_codes, DiagnosticEvent, DiagnosticsSnapshot, RtCounters, Severity};
+use super::diagnostics::{
+    event_codes, DiagnosticEvent, DiagnosticsSnapshot, RtCounters, Severity, Underrun,
+};
 use super::direct::DirectCore;
 use super::layout::DeviceLayout;
 use super::ring::{SpscQueue, SpscRing, WorkerWake};
@@ -50,6 +52,7 @@ mod control;
 mod monitor;
 mod output;
 mod start;
+use control::SubmittedGraph;
 use output::OutputTarget;
 
 const COMMAND_QUEUE_CAPACITY: usize = 256;
@@ -151,7 +154,7 @@ struct Shared {
     worker_stop: Arc<AtomicBool>,
     worker_wake: Arc<WorkerWake>,
     worker_events: Arc<SpscQueue<DiagnosticEvent>>,
-    callback_events: Arc<SpscQueue<DiagnosticEvent>>,
+    callback_events: Arc<SpscQueue<Underrun>>,
     counters: Arc<RtCounters>,
     mirror: Arc<TransportMirror>,
     sink: Mutex<Option<Box<dyn RunningSink>>>,
@@ -196,10 +199,7 @@ pub struct RealtimeSession {
     shared: Arc<Shared>,
     project_sample_rate: f64,
     block_size: usize,
-    tempo: Mutex<CompiledTempoMap>,
-    // Control-side serialization of parameter sends with accepted graph swaps.
-    parameter_slots: Mutex<crate::param_queue::ParameterSlots>,
-    channel_ids: Vec<String>,
+    submitted: Mutex<SubmittedGraph>,
     /// Kept alive so device listeners can always send.
     _device_event_tx: Sender<DeviceEvent>,
     monitor: Option<JoinHandle<()>>,
@@ -283,3 +283,7 @@ impl Drop for RealtimeSession {
         drop(sink);
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/realtime/session/underrun.rs"]
+mod underrun;

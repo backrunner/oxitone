@@ -1,5 +1,6 @@
 //! Audio callback for the buffered output path.
 use super::*;
+use crate::realtime::diagnostics::Underrun;
 
 /// The callback and producer must agree on the space needed for a full
 /// project block at this device rate, including converter headroom.
@@ -36,12 +37,12 @@ impl PullWake {
     }
 }
 
-/// Buffered-mode pull closure: pure ring → output copy with zero-fill on
-/// underrun (03 §线程模型: callback 输出静音、xruns++、transport 不停止).
-pub(crate) fn make_buffered_pull(
+/// Copy available frames and silence only the missing suffix on underrun.
+/// The transport continues running.
+pub(in crate::realtime) fn make_buffered_pull(
     ring: Arc<SpscRing>,
     counters: Arc<RtCounters>,
-    events: Arc<SpscQueue<DiagnosticEvent>>,
+    events: Arc<SpscQueue<Underrun>>,
     mirror: Arc<TransportMirror>,
     wake: Option<PullWake>,
 ) -> Pull {
@@ -56,16 +57,17 @@ pub(crate) fn make_buffered_pull(
             out[got * channels..].fill(0.0);
             counters.xruns.fetch_add(1, Ordering::Relaxed);
             let (_, cursor) = mirror.load();
-            EventProducer {
-                queue: &events,
-                drops: &counters.queue_drops,
+            let (generation, channel) = mirror.busiest();
+            let event = Underrun {
+                frame: cursor,
+                requested: frames,
+                missing: frames - got,
+                generation,
+                channel,
+            };
+            if events.push(event).is_err() {
+                counters.queue_drops.fetch_add(1, Ordering::Relaxed);
             }
-            .push(DiagnosticEvent::new(
-                event_codes::UNDERRUN,
-                Severity::Error,
-                cursor,
-                "ring underrun; slice muted, transport continues",
-            ));
         }
     })
 }

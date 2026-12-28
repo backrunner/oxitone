@@ -31,8 +31,6 @@ impl RealtimeSession {
     ) -> Result<Self, SessionStartError> {
         let project_sample_rate = graph.sample_rate();
         let block_size = graph.block_size();
-        let tempo = graph.plan().tempo.clone();
-        let channel_ids = graph.channel_ids();
         let (device_event_tx, device_event_rx) = channel();
 
         let simulated_output = simulated.is_some();
@@ -100,7 +98,7 @@ impl RealtimeSession {
         };
         *shared.mode.lock().expect("mode mutex") = mode;
 
-        let parameter_slots = graph.param_queue.prepare_realtime();
+        let submitted = SubmittedGraph::prepare(&mut graph);
         let mut graph = Some(graph);
         let pull = match mode {
             Mode::Buffered => {
@@ -178,9 +176,7 @@ impl RealtimeSession {
             shared,
             project_sample_rate,
             block_size,
-            tempo: Mutex::new(tempo),
-            parameter_slots: Mutex::new(parameter_slots),
-            channel_ids,
+            submitted: Mutex::new(submitted),
             _device_event_tx: device_event_tx,
             monitor: Some(monitor),
             predicted: Mutex::new((TransportState::Stopped, 0)),

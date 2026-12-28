@@ -12,7 +12,7 @@ use oxitone_core::wire::{
 };
 use oxitone_core::PROTOCOL_VERSION;
 
-use super::diagnostics::RtCounters;
+use super::diagnostics::{RtCounters, Underrun};
 use super::direct::DirectCore;
 use super::layout::DeviceLayout;
 use super::ring::{SpscQueue, SpscRing};
@@ -136,7 +136,7 @@ pub(super) fn compile_graph() -> Box<RenderGraph> {
 type TestQueues = (
     Arc<SpscQueue<WorkerMsg>>,
     Arc<SpscQueue<DiagnosticEvent>>,
-    Arc<SpscQueue<DiagnosticEvent>>,
+    Arc<SpscQueue<Underrun>>,
     Arc<RtCounters>,
     Arc<TransportMirror>,
 );

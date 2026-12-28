@@ -147,6 +147,7 @@ export const engineDiagnosticsSchema = z.object({
   cursor: frameWireSchema,
   blocks: z.number().int().nonnegative(),
   deadlineMisses: z.number().int().nonnegative(),
+  /** Buffered output pulls with fewer audio frames than the device requested. */
   xruns: z.number().int().nonnegative(),
   nanBlocks: z.number().int().nonnegative(),
   queueDrops: z.number().int().nonnegative(),

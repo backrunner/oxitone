@@ -333,8 +333,14 @@ increases the wait before an edit can be heard. At 48 kHz with 128-frame blocks
 and a matching device, moving from 4 to 8 blocks adds about 10.7 ms when the
 device imposes no larger minimum. Check `xruns` in `await session.diagnostics()`
 for actual underruns. A missed worker deadline can still be covered by the ring.
-`ringOccupancyFrames` samples the queue after a write and uses device frames.
-Divide by `deviceSampleRate` to get seconds while that route is active.
+
+Each short read adds one to `xruns`. The native output keeps the available audio
+and fills the missing tail with silence. Each `Underrun` message reports the
+number of zero-filled and requested device frames. Its `frame` is the project
+cursor. The busiest channel reflects the most active notes in a recent block.
+It is a debugging hint and can be unknown after a graph change.
+`ringOccupancyFrames` samples the queue after a write. Divide device frame
+counts by the corresponding `deviceSampleRate` to get seconds.
 
 With `deviceChangePolicy: "pause"`, a change of default output pauses transport
 and retains the original route. If the current device changes its rate, buffer

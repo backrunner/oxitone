@@ -30,3 +30,10 @@ fn histogram_percentiles() {
     assert_eq!(counters.block_time_percentile(99.0), 1 << 20);
     assert_eq!(counters.block_time_max(), 1 << 20);
 }
+
+#[test]
+fn multibyte_message_truncation_preserves_the_valid_prefix() {
+    let text = "音".repeat(MESSAGE_LEN);
+    let event = DiagnosticEvent::new("X", Severity::Warning, 8, &text);
+    assert_eq!(event.message(), "音".repeat(MESSAGE_LEN / "音".len()));
+}

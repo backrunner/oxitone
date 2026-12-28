@@ -228,6 +228,7 @@ impl RenderGraph {
             .enumerate()
             .map(|(index, channel)| (index, channel.note_active.iter().filter(|&&on| on).count()))
             .max_by_key(|&(_, active)| active)
+            .filter(|&(_, active)| active > 0)
             .map(|(index, _)| index)
     }
 
