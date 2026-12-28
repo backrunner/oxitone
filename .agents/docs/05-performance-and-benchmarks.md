@@ -355,6 +355,8 @@ horizon 后按 probability 决定是否暂停，并避免连续 block 暂停。�
 直接选择模拟输出并指定设备 Hz，单独使用或与 `--simulated` 组合均不枚举或打开设备。
 允许 8000 至 384000 Hz 的有限数值，保留小数部分。工程仍按 48000 Hz 运行。
 JSON 的 `config.sampleRate` 是工程时钟，`config.simulatedSampleRate` 是模拟设备时钟。
+同时从运行中的会话读取 `latency.projectSampleRate` 与 `latency.deviceSampleRate`。
+前者始终为工程采样率，后者为协商后的输出采样率，单位为 Hz，保留小数。
 延迟分项以工程帧计，ring 占用以设备帧计。跨采样率长测使用
 `cargo run -p oxitone-bench --release --bin realtime-soak -- --simulated-rate 44100 --seconds 600 --tracks 16 --metronome`。
 

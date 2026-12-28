@@ -111,8 +111,10 @@ export const outputDeviceInfoSchema = z.object({
 });
 export type OutputDeviceInfo = z.infer<typeof outputDeviceInfoSchema>;
 
-/** Ring horizon + device latency in a frames/seconds dual representation. */
+/** The active output clocks in Hz. All latency frame counts use the project clock. */
 export const outputLatencySchema = z.object({
+  projectSampleRate: z.number().int().positive(),
+  deviceSampleRate: z.number().finite().min(1),
   frames: frameWireSchema,
   seconds: z.number().finite().nonnegative(),
   breakdown: z.object({
@@ -149,6 +151,7 @@ export const engineDiagnosticsSchema = z.object({
   queueDrops: z.number().int().nonnegative(),
   performanceWarnings: z.number().int().nonnegative(),
   engineLoad: z.number().finite().nonnegative(),
+  /** Occupancy sampled after a worker write, in device-rate frames. */
   ringOccupancyFrames: z.number().int().nonnegative(),
   blockTimeNs: z.object({
     p50: z.number().int().nonnegative(),

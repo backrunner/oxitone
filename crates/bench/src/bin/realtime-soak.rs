@@ -225,6 +225,8 @@ fn main() {
             })),
         },
         "latency": {
+            "projectSampleRate": latency.project_sample_rate,
+            "deviceSampleRate": latency.device_sample_rate,
             "frames": latency.frames,
             "seconds": latency.seconds,
             "breakdown": {

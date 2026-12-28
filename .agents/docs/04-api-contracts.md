@@ -810,6 +810,8 @@ export interface OutputDeviceInfo {
   isDefault: boolean;
 }
 export interface OutputLatency {
+  projectSampleRate: number; // 项目采样率，整数 Hz
+  deviceSampleRate: number; // 本次协商的实际输出时钟，保留小数 Hz
   frames: FrameWire;
   seconds: number;
   breakdown: {

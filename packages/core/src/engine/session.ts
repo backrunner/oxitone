@@ -173,8 +173,8 @@ export class Session {
   }
 
   /**
-   * Ring horizon + device output latency breakdown (project-rate frames +
-   * seconds). Requires an active realtime session (call `play()` first).
+   * Active project and device rates in Hz, plus the output latency in
+   * project-rate frames and seconds. Call `play()` first.
    */
   async outputLatency(): Promise<OutputLatency> {
     this.assertActive();
@@ -182,7 +182,7 @@ export class Session {
   }
 
   /**
-   * Realtime counters, `engineLoad` EMA, ring occupancy, block-time
+   * Realtime counters, `engineLoad` EMA, ring occupancy in device frames, block-time
    * percentiles, and the diagnostic events raised since the last call.
    * Requires an active realtime session.
    */

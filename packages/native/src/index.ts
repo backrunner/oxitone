@@ -264,9 +264,9 @@ export function listOutputDevices(): OutputDeviceInfo[] {
 }
 
 /**
- * Ring horizon + device output latency breakdown for a playing engine
- * (project-rate frames + seconds). Fails with `DeviceUnavailable` until
- * the engine has started playback.
+ * Project and negotiated device sample rates in Hz, plus output latency
+ * in project-rate frames and seconds. Fails with `DeviceUnavailable`
+ * until the engine has started playback.
  */
 export function getOutputLatency(engine: EngineHandle): OutputLatency {
   const latency = call((binding) => binding.getOutputLatency(engine.id));

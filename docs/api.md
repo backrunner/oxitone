@@ -314,7 +314,22 @@ you no longer use. Device playback is separate from offline rendering.
 
 Native playback defaults to `deviceRatePolicy: "adapt-device"`. This can change
 the system-wide output rate. Choose `"resample"` to keep the device clock and
-convert on the render worker. `session.outputLatency()` reports project frames.
+convert on the render worker.
+
+After playback starts, `await session.outputLatency()` gives both clocks in Hz.
+`projectSampleRate` is the project rate. `deviceSampleRate` is the negotiated
+output rate, including any fractional Hz. All latency counts in `frames` and
+`breakdown` use the project clock. The render report lists the graph's own
+latency separately as `graphLatencyFrames`.
+
+For buffered playback, `renderAheadBlocks` accepts 2 to 16 blocks and defaults
+to 4. Raising it gives the worker more time to absorb scheduling delays and
+increases the wait before an edit can be heard. At 48 kHz with 128-frame blocks
+and a matching device, moving from 4 to 8 blocks adds about 10.7 ms when the
+device imposes no larger minimum. Check `xruns` in `await session.diagnostics()`
+for actual underruns. A missed worker deadline can still be covered by the ring.
+`ringOccupancyFrames` samples the queue after a write and uses device frames.
+Divide by `deviceSampleRate` to get seconds while that route is active.
 
 With `deviceChangePolicy: "pause"`, a change of default output pauses transport
 and retains the original route. If the current device changes its rate, buffer

@@ -82,6 +82,9 @@ impl Default for RealtimeConfig {
 /// Frames are reported at the project sample rate.
 #[derive(Debug, Clone, Copy)]
 pub struct OutputLatencyReport {
+    pub project_sample_rate: f64,
+    /// Active output clock in Hz, including any fractional part.
+    pub device_sample_rate: f64,
     pub frames: u64,
     pub seconds: f64,
     pub ring: u64,

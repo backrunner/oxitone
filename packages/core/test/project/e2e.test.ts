@@ -22,8 +22,8 @@ import {
 } from "@oxitone/native";
 import { createAutomationNamespace, Pattern, Project } from "../../src/index.js";
 
-function buildProject(): { project: Project; channelId: string } {
-  const project = new Project({ seed: 42 });
+function buildProject(sampleRate = 48_000): { project: Project; channelId: string } {
+  const project = new Project({ sampleRate, seed: 42 });
   project.setTempo(120);
   const channel = project.addChannel({ name: "keys" }); // default wavetable instrument
   const track = project.addTrack("keys").use(channel);
@@ -207,6 +207,8 @@ describe("native e2e (real .node)", () => {
       enqueueTransport(engine, { command: "play" });
 
       const latency = getOutputLatency(engine);
+      expect(latency.projectSampleRate).toBe(48_000);
+      expect(latency.deviceSampleRate).toBe(48_000);
       const breakdown = latency.breakdown;
       const parts = [
         breakdown.ring,
@@ -226,6 +228,22 @@ describe("native e2e (real .node)", () => {
       expect(diagnostics.engineLoad).toBeLessThan(0.7);
     } finally {
       nativeDispose(engine);
+    }
+  });
+
+  it("reports the active clocks for a simulated 44.1 kHz session", async () => {
+    const { project } = buildProject(44_100);
+    const session = await project.compile({ audioBackend: "simulated", renderAheadBlocks: 8 });
+    try {
+      await session.play();
+      const latency = await session.outputLatency();
+      expect(latency.projectSampleRate).toBe(44_100);
+      expect(latency.deviceSampleRate).toBe(44_100);
+      expect(latency.breakdown.resampler).toBe("0");
+      expect(Number(latency.breakdown.ring)).toBe(8 * project.blockSize);
+      expect(latency.seconds).toBeCloseTo(Number(latency.frames) / 44_100, 9);
+    } finally {
+      await session.dispose();
     }
   });
 

@@ -96,6 +96,8 @@ pub fn get_output_latency(engine_id: String) -> napi::Result<String> {
     guarded(|| {
         let report = with_engine(&engine_id, |engine| engine.output_latency())?;
         Ok(serde_json::json!({
+            "projectSampleRate": report.project_sample_rate,
+            "deviceSampleRate": report.device_sample_rate,
             "frames": report.frames.to_string(),
             "seconds": report.seconds,
             "breakdown": {

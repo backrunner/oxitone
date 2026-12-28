@@ -33,6 +33,8 @@ fn simulated_playback_hotswap_and_parameters() {
     assert_eq!(playing.cursor, 0);
 
     let latency = engine.output_latency().unwrap();
+    assert_eq!(latency.project_sample_rate, f64::from(snap.sample_rate));
+    assert_eq!(latency.device_sample_rate, latency.project_sample_rate);
     assert!(latency.frames > 0);
     assert_eq!(
         latency.frames,

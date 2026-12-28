@@ -273,6 +273,12 @@ Wavetable、Additive、Noise 的固定容量声部池在构建或重新准备采
 
 **延迟口径**：对外报告的输出延迟 = ring horizon + resampler 群延迟 + 设备 buffer + safety offset + `kAudioDevicePropertyLatency`，以 frame 和秒双表示；`doctor` CLI 必须能逐项解释该构成。
 
+`outputLatency()` 同时给出项目采样率 `projectSampleRate` 和当前输出的
+`deviceSampleRate`，单位 Hz。设备采样率读取自当前输出的协商结果，保留小数。
+总帧数和各延迟分项均以项目帧表示。图内延迟由渲染报告的 `graphLatencyFrames`
+另列。诊断的 `ringOccupancyFrames` 是上一次写入后按设备时钟计的剩余音频帧数，
+在采样率不同时须先换算到相同单位再与 ring horizon 比较。
+
 目标默认配置为 48 kHz / 128 frames / stereo；允许 44.1/96 kHz 和 64/256 frames。实时 deadline 是 `blockSize / sampleRate`，它约束 render worker 的单 block 耗时：目标 p99 < 70% deadline；HAL callback 的 copy 路径开销必须远低于此。Hard failure 是任何 ring underrun，或 worker 连续 3 次超过 deadline（预示即将 underrun，必须先产生 `PerformanceWarning` 诊断）。
 
 只接受完整的固定长度属性和声道配置，拒绝截断或合计溢出的缓冲列表。

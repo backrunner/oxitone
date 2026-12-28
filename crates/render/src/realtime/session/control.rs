@@ -132,6 +132,8 @@ impl RealtimeSession {
         let device_latency = scale(u64::from(info.device_latency_frames));
         let frames = ring + resampler + device_buffer + safety_offset + device_latency;
         Ok(OutputLatencyReport {
+            project_sample_rate: self.project_sample_rate,
+            device_sample_rate: info.sample_rate,
             frames,
             seconds: frames as f64 / self.project_sample_rate,
             ring,
