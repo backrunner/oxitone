@@ -25,6 +25,9 @@ mod capacity_tests;
 #[cfg(test)]
 #[path = "../../tests/unit/realtime/profile.rs"]
 mod profile;
+#[cfg(test)]
+#[path = "../../tests/unit/realtime/variable_slices.rs"]
+mod variable_slices;
 pub(crate) mod wake;
 mod worker;
 

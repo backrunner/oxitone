@@ -102,3 +102,17 @@ fn resumed_device_pcm_matches_offline_after_changing_clocks() {
         }
     }
 }
+
+#[test]
+fn latency_reports_the_longest_active_slice_in_project_frames() {
+    let (session, _) = setup(LatencyMode::Buffered, DeviceChangePolicy::Pause);
+    let info = StreamInfo {
+        max_frames_per_slice: 129,
+        ..sink(48_000., 128).info()
+    };
+    *session.shared.sink.lock().unwrap() = Some(Box::new(ManualSink(info)));
+    let latency = session.output_latency().unwrap();
+    assert_eq!(latency.device_buffer, 129);
+    assert_eq!(latency.frames, 512 + 129 + 24 + 10);
+    assert_eq!(latency.seconds, 675. / 48_000.);
+}

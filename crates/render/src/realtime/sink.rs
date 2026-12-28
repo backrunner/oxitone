@@ -31,6 +31,23 @@ pub struct SimulatedSinkConfig {
     pub safety_offset_frames: u32,
 }
 
+impl SimulatedSinkConfig {
+    pub(super) fn info(&self) -> StreamInfo {
+        StreamInfo {
+            device: 0,
+            sample_rate: self.sample_rate,
+            frames_per_slice: self.frames_per_slice,
+            max_frames_per_slice: self.frames_per_slice,
+            channels: self.channels,
+            preferred_stereo: None,
+            device_latency_frames: self.latency_frames,
+            safety_offset_frames: self.safety_offset_frames,
+            rate_adapted: false,
+            diagnostics: Vec::new(),
+        }
+    }
+}
+
 /// Sink thread calling `pull` at the nominal device period.
 pub struct SimulatedSink {
     info: StreamInfo,
@@ -40,17 +57,7 @@ pub struct SimulatedSink {
 
 impl SimulatedSink {
     pub fn start(config: SimulatedSinkConfig, mut pull: Pull) -> Result<Self, OxitoneError> {
-        let info = StreamInfo {
-            device: 0,
-            sample_rate: config.sample_rate,
-            frames_per_slice: config.frames_per_slice,
-            channels: config.channels,
-            preferred_stereo: None,
-            device_latency_frames: config.latency_frames,
-            safety_offset_frames: config.safety_offset_frames,
-            rate_adapted: false,
-            diagnostics: Vec::new(),
-        };
+        let info = config.info();
         let period =
             Duration::from_secs_f64(f64::from(config.frames_per_slice) / config.sample_rate);
         let channels = config.channels as usize;

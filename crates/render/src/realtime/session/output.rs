@@ -70,7 +70,7 @@ pub(super) fn rebuild_pull(
             .expect("return slot")
             .take()
             .ok_or_else(|| device_unavailable("missing direct-mode graph during device rebuild"))?;
-        if info.sample_rate == project_rate && info.frames_per_slice as usize == block_size {
+        if direct_compatible(&info, project_rate, block_size) {
             return Ok(DirectCore::new(
                 graph,
                 shared.return_slot.clone(),

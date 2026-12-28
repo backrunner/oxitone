@@ -817,7 +817,7 @@ export interface OutputLatency {
   breakdown: {
     ring: FrameWire;
     resampler: FrameWire;
-    deviceBuffer: FrameWire;
+    deviceBuffer: FrameWire; // 当前配置的最大单次设备请求，换算成项目帧
     safetyOffset: FrameWire;
     deviceLatency: FrameWire;
   };

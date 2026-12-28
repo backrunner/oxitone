@@ -120,6 +120,7 @@ export const outputLatencySchema = z.object({
   breakdown: z.object({
     ring: frameWireSchema,
     resampler: frameWireSchema,
+    /** Maximum active callback length converted to project frames. */
     deviceBuffer: frameWireSchema,
     safetyOffset: frameWireSchema,
     deviceLatency: frameWireSchema,

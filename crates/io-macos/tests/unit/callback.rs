@@ -83,3 +83,44 @@ fn invalidated_stream_does_not_pull_or_leave_planar_data() {
     unsafe { core.fill(&mut [buffer(&mut l, 1), buffer(&mut r, 1)]) };
     assert_eq!((l, r), ([0; 8], [0; 8]));
 }
+
+#[test]
+fn alternating_planar_slices_copy_only_the_requested_frames() {
+    let mut sample = 0u32;
+    let mut state = CallbackState::new(
+        Box::new(move |out| {
+            for pair in out.as_chunks_mut::<2>().0 {
+                sample += 1;
+                let value = sample as f32 / 1024.;
+                pair.copy_from_slice(&[value, -value]);
+            }
+        }),
+        2,
+        129,
+    );
+    let mut cursor = 0u32;
+    for frames in [128, 129, 129, 128, 129] {
+        let mut left = [0xffu8; 130 * 4];
+        let mut right = left;
+        let bytes = frames * 4;
+        let mut group = [
+            buffer(&mut left[..bytes], 1),
+            buffer(&mut right[..bytes], 1),
+        ];
+        // SAFETY: disjoint planar slices live through this invocation.
+        unsafe { state.fill(&mut group) };
+        for (l, r) in numbers(&left[..bytes])
+            .into_iter()
+            .zip(numbers(&right[..bytes]))
+        {
+            cursor += 1;
+            let expected = cursor as f32 / 1024.;
+            assert_eq!([l, r], [expected, -expected]);
+        }
+        assert!(left[bytes..]
+            .iter()
+            .chain(&right[bytes..])
+            .all(|&b| b == 0xff));
+    }
+    assert_eq!(cursor, 643);
+}

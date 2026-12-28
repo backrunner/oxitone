@@ -1,7 +1,33 @@
 //! Negotiate on open and recheck the active HAL format before enabling the IOProc.
 use super::*;
-use crate::device;
 use crate::format::{configure_format, preferred_stereo};
+use crate::{device, props};
+use coreaudio_sys::kAudioDevicePropertyUsesVariableBufferFrameSizes;
+
+const MAX_SLICE_FRAMES: u32 = 16_384;
+
+fn slice_ceiling(nominal: u32, reported: Option<u32>) -> Result<u32, OxitoneError> {
+    let ceiling = reported.unwrap_or(nominal);
+    if nominal == 0 || !(nominal..=MAX_SLICE_FRAMES).contains(&ceiling) {
+        return Err(device_unavailable("unsupported device callback size"));
+    }
+    Ok(ceiling)
+}
+
+fn max_slice_frames(device: AudioDeviceID, nominal: u32) -> Result<u32, OxitoneError> {
+    // The optional property is a frame count, not a Boolean. The settable
+    // buffer-size range does not describe the variation during playback.
+    let address = props::global(kAudioDevicePropertyUsesVariableBufferFrameSizes);
+    let reported = props::has(device, &address)
+        .then(|| props::get::<u32>(device, &address))
+        .transpose()
+        .map_err(|status| {
+            device_unavailable(format!(
+                "cannot read maximum callback size (OSStatus {status})"
+            ))
+        })?;
+    slice_ceiling(nominal, reported)
+}
 
 fn adapt_rate(
     request: &StreamRequest,
@@ -80,9 +106,10 @@ impl PreparedStream {
         } else {
             device::buffer_frame_size(request.device)?
         };
-        if !(request.min_buffer_frames..=16_384).contains(&frames_per_slice) {
+        if !(request.min_buffer_frames..=MAX_SLICE_FRAMES).contains(&frames_per_slice) {
             return Err(device_unavailable("unsupported device buffer size"));
         }
+        let max_frames_per_slice = max_slice_frames(request.device, frames_per_slice)?;
         let channels = device::output_channels(request.device);
         if channels == 0 || channels > u32::MAX / 4 {
             return Err(device_unavailable(
@@ -92,13 +119,14 @@ impl PreparedStream {
 
         let streams = configure_format(request.device, channels, sample_rate, negotiate)?;
         let (_, max_frames) = device::buffer_frame_size_range(request.device);
-        let max_frames = (max_frames.max(frames_per_slice) as usize).min(16_384);
+        let max_frames = max_frames.max(max_frames_per_slice).min(MAX_SLICE_FRAMES) as usize;
         Ok(Self {
             device: request.device,
             info: StreamInfo {
                 device: request.device,
                 sample_rate,
                 frames_per_slice,
+                max_frames_per_slice,
                 channels,
                 preferred_stereo: preferred_stereo(request.device, channels),
                 device_latency_frames: device::device_latency_frames(request.device),
@@ -118,6 +146,7 @@ impl PreparedStream {
         let info = &self.info;
         if device::nominal_sample_rate(self.device)? != info.sample_rate
             || device::buffer_frame_size(self.device)? != info.frames_per_slice
+            || max_slice_frames(self.device, info.frames_per_slice)? != info.max_frames_per_slice
             || device::output_channels(self.device) != info.channels
             || preferred_stereo(self.device, info.channels) != info.preferred_stereo
             || configure_format(self.device, info.channels, info.sample_rate, false)?
@@ -130,3 +159,7 @@ impl PreparedStream {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/stream/prepare.rs"]
+mod tests;

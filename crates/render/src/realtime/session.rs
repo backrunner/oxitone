@@ -33,7 +33,7 @@ use oxitone_io_macos::{
 };
 use oxitone_transport::tempo::CompiledTempoMap;
 
-use super::conversion::{build_chain, prime_ring, valid_stream, SRC_SLACK};
+use super::conversion::{build_chain, direct_compatible, prime_ring, valid_stream, SRC_SLACK};
 use super::diagnostics::{event_codes, DiagnosticEvent, DiagnosticsSnapshot, RtCounters, Severity};
 use super::direct::DirectCore;
 use super::layout::DeviceLayout;
@@ -122,17 +122,7 @@ impl Prepared {
     fn info(&self) -> StreamInfo {
         match self {
             Prepared::CoreAudio(stream) => stream.info().clone(),
-            Prepared::Simulated(config) => StreamInfo {
-                device: 0,
-                sample_rate: config.sample_rate,
-                frames_per_slice: config.frames_per_slice,
-                channels: config.channels,
-                preferred_stereo: None,
-                device_latency_frames: config.latency_frames,
-                safety_offset_frames: config.safety_offset_frames,
-                rate_adapted: false,
-                diagnostics: Vec::new(),
-            },
+            Prepared::Simulated(config) => config.info(),
         }
     }
 

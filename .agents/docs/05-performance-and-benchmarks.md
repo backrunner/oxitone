@@ -104,6 +104,11 @@ MP3 同时测默认和最低 CBR 目标，macOS 在一秒处用 `afconvert` 核�
 - `cargo test --release -p oxitone-samples default_conversion_matches -- --nocapture`
   用 50 Hz 至 20 kHz 的多音信号验证六档常用采样率之间的全部 30 个转换方向。
   降采样时同时注入阻带信号，按输出时钟直接比较波形，误差信噪比必须超过 100 dB。
+- `cargo test -p oxitone-render --lib variable_slices` 检查 48 kHz 工程在 44.1、48、
+  96 kHz 设备时钟下交替请求 128/129、255/256、512/513 帧。提前渲染两块，逐帧比较
+  离线输出。即使最长请求是工程块长的整倍数，前一次短拉取也不能导致下一次缺帧。
+  `cargo test -p oxitone-io-macos --lib` 在合成内存中检查长度上下限、可选监听、
+  变更后的旧回调静音以及分平面复制。两项测试均不打开设备。
 - `cargo test -p oxitone-render --lib fractional_ring_survives` 在 48 → 44.1 kHz、
   128 帧、默认四块缓冲下，每次填满可用空间后连续拉取两块。两个完整相位周期中
   294 次请求必须无欠载，双声道 PCM 与离线转换逐值相同。另用

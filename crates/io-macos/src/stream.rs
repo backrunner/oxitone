@@ -17,6 +17,7 @@ use coreaudio_sys::{
 use oxitone_core::error::{codes, OxitoneError};
 
 use crate::events::{DeviceEvent, ListenerGuard};
+use crate::StreamInfo;
 
 /// Frame producer invoked from the HAL callback. Must fill the whole
 /// interleaved f32 slice (zero-filling on underrun); runs under the
@@ -36,23 +37,6 @@ pub struct StreamRequest {
     pub min_buffer_frames: u32,
     /// Device-change events are forwarded here for the monitor thread.
     pub events: Sender<DeviceEvent>,
-}
-
-/// Negotiated stream configuration (input to ring-depth and latency math).
-#[derive(Debug, Clone)]
-pub struct StreamInfo {
-    pub device: AudioDeviceID,
-    pub sample_rate: f64,
-    pub frames_per_slice: u32,
-    pub channels: u32,
-    /// Zero-based preferred L/R outputs, if advertised by the device.
-    pub preferred_stereo: Option<[usize; 2]>,
-    pub device_latency_frames: u32,
-    pub safety_offset_frames: u32,
-    /// False when `adapt-device` failed and the worker must resample.
-    pub rate_adapted: bool,
-    /// Human-readable fallback notes (surfaced as diagnostics).
-    pub diagnostics: Vec<String>,
 }
 
 fn device_unavailable(message: impl Into<String>) -> OxitoneError {

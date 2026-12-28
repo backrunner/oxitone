@@ -23,6 +23,12 @@ pub(crate) fn global(selector: u32) -> AudioObjectPropertyAddress {
     }
 }
 
+/// Test an optional device property before reading or subscribing to it.
+pub(crate) fn has(object: AudioObjectID, address: &AudioObjectPropertyAddress) -> bool {
+    // SAFETY: The address remains valid throughout the synchronous query.
+    unsafe { coreaudio_sys::AudioObjectHasProperty(object, address) != 0 }
+}
+
 /// Read a single POD value. Returns the raw OSStatus on failure.
 pub(crate) fn get<T: Copy + Default>(
     object: AudioObjectID,

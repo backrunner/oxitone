@@ -127,7 +127,8 @@ impl RealtimeSession {
         };
         let resampler =
             f64::from_bits(self.shared.resampler_delay_bits.load(Ordering::Relaxed)).round() as u64;
-        let device_buffer = scale(u64::from(info.frames_per_slice));
+        // Variable-size devices report the upper bound of the current configuration.
+        let device_buffer = scale(u64::from(info.max_frames_per_slice));
         let safety_offset = scale(u64::from(info.safety_offset_frames));
         let device_latency = scale(u64::from(info.device_latency_frames));
         let frames = ring + resampler + device_buffer + safety_offset + device_latency;

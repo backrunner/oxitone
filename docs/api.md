@@ -322,6 +322,11 @@ output rate, including any fractional Hz. All latency counts in `frames` and
 `breakdown` use the project clock. The render report lists the graph's own
 latency separately as `graphLatencyFrames`.
 
+Direct playback requires a fixed callback size equal to the project block size,
+matching sample rates and callback-safe plugins. Devices with varying callback
+sizes use buffered playback. For these devices, `breakdown.deviceBuffer` reports
+the largest request for the active configuration in project frames.
+
 For buffered playback, `renderAheadBlocks` accepts 2 to 16 blocks and defaults
 to 4. Raising it gives the worker more time to absorb scheduling delays and
 increases the wait before an edit can be heard. At 48 kHz with 128-frame blocks

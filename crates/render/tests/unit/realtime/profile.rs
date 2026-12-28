@@ -67,6 +67,7 @@ fn profile_simulated_callbacks() {
             device: 0,
             sample_rate: rate,
             frames_per_slice: 128,
+            max_frames_per_slice: 128,
             channels: 2,
             preferred_stereo: None,
             device_latency_frames: 0,

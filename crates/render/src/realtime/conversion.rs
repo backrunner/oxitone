@@ -69,6 +69,14 @@ pub(super) fn valid_stream(info: &StreamInfo) -> bool {
         && info.sample_rate >= 1.0
         && info.channels > 0
         && info.frames_per_slice > 0
+        && info.max_frames_per_slice >= info.frames_per_slice
+}
+
+/// DirectCore can render only one complete project block per callback.
+pub(super) fn direct_compatible(info: &StreamInfo, project_rate: f64, block_size: usize) -> bool {
+    info.sample_rate == project_rate
+        && info.frames_per_slice as usize == block_size
+        && info.max_frames_per_slice == info.frames_per_slice
 }
 
 /// Frames of one project block at the device rate.
@@ -86,12 +94,14 @@ pub(super) fn build_chain(
 ) -> (Arc<SpscRing>, Option<Box<ResamplerPair>>, usize) {
     let dev_block = dev_block_frames(block_size, project_sample_rate, info.sample_rate);
     let resample = info.sample_rate != project_sample_rate;
-    let slice = info.frames_per_slice as usize;
+    let slice = info.max_frames_per_slice as usize;
     // A partially filled ring must always accept the next full worker
     // block until a complete callback can be read, even at fractional ratios.
     let reserve = if resample {
         dev_block - 1 + SRC_SLACK
-    } else if !slice.is_multiple_of(dev_block) {
+    } else if info.max_frames_per_slice != info.frames_per_slice || !slice.is_multiple_of(dev_block)
+    {
+        // Even a block-aligned maximum can follow a shorter, unaligned pull.
         dev_block - 1
     } else {
         0
@@ -117,7 +127,7 @@ pub(super) fn build_chain(
 /// first callbacks don't underrun on startup silence. Runs on control
 /// threads only (session start / monitor rebuild).
 pub(super) fn prime_ring(ring: &SpscRing, info: &StreamInfo) {
-    let target_frames = (ring.capacity_frames() / 2).max(info.frames_per_slice as usize);
+    let target_frames = (ring.capacity_frames() / 2).max(info.max_frames_per_slice as usize);
     let deadline = std::time::Instant::now() + Duration::from_secs(2);
     while ring.available_to_read_frames() < target_frames {
         if std::time::Instant::now() >= deadline {

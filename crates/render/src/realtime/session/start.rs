@@ -83,10 +83,8 @@ impl RealtimeSession {
             ));
         }
 
-        let resample = info.sample_rate != project_sample_rate;
         let direct_ok = !graph.requires_isolation()
-            && !resample
-            && info.frames_per_slice as usize == block_size;
+            && direct_compatible(&info, project_sample_rate, block_size);
         let mode = match config.latency_mode {
             LatencyMode::Direct if direct_ok => Mode::Direct,
             LatencyMode::Direct => {
@@ -94,7 +92,7 @@ impl RealtimeSession {
                     event_codes::MODE_FALLBACK,
                     Severity::Warning,
                     0,
-                    "direct mode requires callback-safe plugins, matching sample rates and block sizes; using buffered mode",
+                    "using buffered mode because direct mode requires callback-safe plugins, matching rates and a fixed callback size equal to the project block",
                 ));
                 Mode::Buffered
             }

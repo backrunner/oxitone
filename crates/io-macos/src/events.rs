@@ -12,14 +12,15 @@ use std::sync::{
 use coreaudio_sys::{
     kAudioDevicePropertyBufferFrameSize, kAudioDevicePropertyDeviceIsAlive,
     kAudioDevicePropertyNominalSampleRate, kAudioDevicePropertyPreferredChannelsForStereo,
-    kAudioDevicePropertyStreams, kAudioHardwarePropertyDefaultOutputDevice,
-    kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyScopeOutput, kAudioObjectSystemObject,
-    kAudioStreamPropertyVirtualFormat, AudioObjectAddPropertyListener, AudioObjectHasProperty,
-    AudioObjectID, AudioObjectPropertyAddress, AudioObjectRemovePropertyListener, OSStatus,
+    kAudioDevicePropertyStreams, kAudioDevicePropertyUsesVariableBufferFrameSizes,
+    kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyScopeGlobal,
+    kAudioObjectPropertyScopeOutput, kAudioObjectSystemObject, kAudioStreamPropertyVirtualFormat,
+    AudioObjectAddPropertyListener, AudioObjectID, AudioObjectPropertyAddress,
+    AudioObjectRemovePropertyListener, OSStatus,
 };
 use oxitone_core::error::{codes, OxitoneError};
 
-use crate::props::{address, global};
+use crate::props::{address, global, has};
 
 /// Something about the output device chain changed; the monitor thread
 /// decides whether to rebuild or pause.
@@ -69,7 +70,9 @@ unsafe extern "C" fn listener_proc(
             DeviceEvent::DeviceRemoved
         } else if address.mSelector == kAudioDevicePropertyNominalSampleRate {
             DeviceEvent::NominalRateChanged
-        } else if address.mSelector == kAudioDevicePropertyBufferFrameSize {
+        } else if address.mSelector == kAudioDevicePropertyBufferFrameSize
+            || address.mSelector == kAudioDevicePropertyUsesVariableBufferFrameSizes
+        {
             DeviceEvent::BufferSizeChanged
         } else if (address.mSelector == kAudioStreamPropertyVirtualFormat
             && address.mScope == kAudioObjectPropertyScopeGlobal)
@@ -105,7 +108,7 @@ fn stereo_property() -> AudioObjectPropertyAddress {
 fn registrations(
     device: AudioObjectID,
     streams: &[AudioObjectID],
-    has_stereo: bool,
+    available: impl Fn(&AudioObjectPropertyAddress) -> bool,
 ) -> Vec<Registration> {
     let mut registrations = vec![
         Registration {
@@ -117,11 +120,16 @@ fn registrations(
             address: address(kAudioDevicePropertyStreams, kAudioObjectPropertyScopeOutput),
         },
     ];
-    if has_stereo {
-        registrations.push(Registration {
-            object: device,
-            address: stereo_property(),
-        });
+    for address in [
+        stereo_property(),
+        global(kAudioDevicePropertyUsesVariableBufferFrameSizes),
+    ] {
+        if available(&address) {
+            registrations.push(Registration {
+                object: device,
+                address,
+            });
+        }
     }
     for selector in [
         kAudioDevicePropertyDeviceIsAlive,
@@ -175,10 +183,9 @@ impl ListenerGuard {
             sender,
             invalidated,
         })?;
-        // SAFETY: The address is valid for this synchronous query. The
-        // preferred channel pair is optional, including on mono devices.
-        let has_stereo = unsafe { AudioObjectHasProperty(device, &stereo_property()) } != 0;
-        for Registration { object, address } in registrations(device, streams, has_stereo) {
+        for Registration { object, address } in
+            registrations(device, streams, |property| has(device, property))
+        {
             // SAFETY: HAL copies the address and returns our opaque key to listener_proc.
             let status = unsafe {
                 AudioObjectAddPropertyListener(

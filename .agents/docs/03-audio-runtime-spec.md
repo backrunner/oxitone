@@ -252,7 +252,16 @@ Wavetable、Additive、Noise 的固定容量声部池在构建或重新准备采
 **项目规格与设备规格不匹配的处理**（render graph 以 `Project.sampleRate`/`blockSize` 编译）：
 
 - **Sample rate**：由 `deviceRatePolicy: 'adapt-device'|'resample'` 控制，默认 `adapt-device`。adapt-device 在设备支持时将其 nominal rate 设为项目采样率（该修改对全系统生效，必须在文档明示）；设备不支持或设置失败时自动回落到 resample。resample 模式在 render worker 内放置实时安全的 polyphase resampler，把项目 rate 的 block 转成设备 rate 后写入 ring；HAL callback 仍是纯拷贝，resampler 的群延迟计入 `getOutputLatency()`。
-- **Buffer size**：ring 以 frame 为单位而非 block。worker 按固定 `blockSize` 渲染，HAL callback 按设备实际的 frames-per-slice 拉取（允许每次 callback 帧数不同）。ring 深度取 `max(renderAheadBlocks, ceil((deviceBufferFrames + deviceLatencyFrames) / blockSize))`，保证安全垫不被大缓冲设备（蓝牙/AirPlay）吃掉。`latencyMode: 'direct'` 要求设备 frame size 与 `blockSize` 兼容，否则自动回落 buffered 并诊断。
+- **Buffer size**：worker 按固定 `blockSize` 渲染，HAL 按设备本次实际请求的帧数拉取。
+  [标称缓冲帧数](https://developer.apple.com/documentation/coreaudio/kaudiodevicepropertybufferframesize)
+  对于支持[可变回调长度](https://developer.apple.com/documentation/coreaudio/kaudiodevicepropertyusesvariablebufferframesizes)
+  的设备是下限，可选属性的值给出本次配置的上限。设备可设置的帧数范围另计。
+  只在设备时钟和工程一致、回调长度固定且等于工程块长、插件可在回调中运行时使用
+  `direct`。首次协商和设备变更都做这项检查，不满足时回落到 `buffered` 并报告原因。
+  缓冲模式用工程块长折算的设备帧数向上取整，记为 B。队列至少容纳
+  `renderAheadBlocks × B`，也至少容纳最大回调长度加上设备延迟与对齐余量中的较大者。
+  同速固定且按块对齐时余量为 0，同速可变长度或不对齐时为 B−1，重采样时为 B−1 加转换器余量。
+  首次预填覆盖最大请求。检测到最大长度变更时让旧回调失效并重新协商。
 - **声道与格式**：图内部为 stereo non-interleaved f32；worker 写 ring 前转成设备原生布局（interleaved f32，按 `PreferredChannelsForStereo` 映射；mono 设备输出 `(L+R)*0.5`；声道数大于 2 的设备其余声道写 0）。HAL callback 不做格式转换。
 - **设备热切换**由 `deviceChangePolicy: 'follow-default'|'pause'` 控制。在默认的 `follow-default` 策略下，默认设备变化或被拔出时，在控制线程重建输出链路，transport 保持播放并产生诊断事件。无法打开任何设备时 transport 置为 paused，报 `DeviceUnavailable`。
 
@@ -275,7 +284,8 @@ Wavetable、Additive、Noise 的固定容量声部池在构建或重新准备采
 
 `outputLatency()` 同时给出项目采样率 `projectSampleRate` 和当前输出的
 `deviceSampleRate`，单位 Hz。设备采样率读取自当前输出的协商结果，保留小数。
-总帧数和各延迟分项均以项目帧表示。图内延迟由渲染报告的 `graphLatencyFrames`
+总帧数和各延迟分项均以项目帧表示。`deviceBuffer` 按当前配置的最大回调长度折算，
+不随单次拉取长度波动。图内延迟由渲染报告的 `graphLatencyFrames`
 另列。诊断的 `ringOccupancyFrames` 是上一次写入后按设备时钟计的剩余音频帧数，
 在采样率不同时须先换算到相同单位再与 ring horizon 比较。
 

@@ -2,6 +2,7 @@
 //! `DeviceUnavailable`. Oxitone is macOS-first (00-roadmap.md); this keeps
 //! the workspace compilable elsewhere for type-checking only.
 
+use crate::StreamInfo;
 use std::sync::mpsc::Sender;
 
 use oxitone_core::error::{codes, OxitoneError};
@@ -36,19 +37,6 @@ pub struct OutputDeviceInfo {
     pub safety_offset_frames: u32,
     pub output_channels: u32,
     pub device_id: AudioDeviceId,
-}
-
-#[derive(Debug, Clone)]
-pub struct StreamInfo {
-    pub device: AudioDeviceId,
-    pub sample_rate: f64,
-    pub frames_per_slice: u32,
-    pub channels: u32,
-    pub preferred_stereo: Option<[usize; 2]>,
-    pub device_latency_frames: u32,
-    pub safety_offset_frames: u32,
-    pub rate_adapted: bool,
-    pub diagnostics: Vec<String>,
 }
 
 pub struct StreamRequest {

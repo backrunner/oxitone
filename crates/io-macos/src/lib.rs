@@ -40,7 +40,7 @@ pub use device::{
 #[cfg(target_os = "macos")]
 pub use events::DeviceEvent;
 #[cfg(target_os = "macos")]
-pub use stream::{OutputStream, PreparedStream, Pull, StreamInfo, StreamRequest};
+pub use stream::{OutputStream, PreparedStream, Pull, StreamRequest};
 #[cfg(target_os = "macos")]
 pub use workgroup::{AudioWorkgroup, WorkgroupJoinGuard};
 
@@ -48,3 +48,23 @@ pub use workgroup::{AudioWorkgroup, WorkgroupJoinGuard};
 mod stub;
 #[cfg(not(target_os = "macos"))]
 pub use stub::*;
+
+/// Negotiated stream configuration (input to ring-depth and latency math).
+#[derive(Debug, Clone)]
+pub struct StreamInfo {
+    pub device: u32,
+    pub sample_rate: f64,
+    /// Nominal slice length. On variable-buffer devices this is the minimum.
+    pub frames_per_slice: u32,
+    /// Largest active slice, equal to the nominal length for a fixed device.
+    pub max_frames_per_slice: u32,
+    pub channels: u32,
+    /// Zero-based preferred L/R outputs, if advertised by the device.
+    pub preferred_stereo: Option<[usize; 2]>,
+    pub device_latency_frames: u32,
+    pub safety_offset_frames: u32,
+    /// True if the device runs at the requested adaptation rate.
+    pub rate_adapted: bool,
+    /// Human-readable fallback notes (surfaced as diagnostics).
+    pub diagnostics: Vec<String>,
+}

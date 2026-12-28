@@ -73,7 +73,7 @@ fn remapping_the_preferred_stereo_pair_notifies_the_monitor() {
 
 #[test]
 fn watches_each_virtual_format_and_only_the_output_stream_list() {
-    let items = registrations(25, &[27, 30], true);
+    let items = registrations(25, &[27, 30], |_| true);
     let watches = |id, selector, scope| {
         items
             .iter()
@@ -93,7 +93,7 @@ fn watches_each_virtual_format_and_only_the_output_stream_list() {
         ),
         1
     );
-    assert!(!registrations(25, &[27], false)
+    assert!(!registrations(25, &[27], |_| false)
         .iter()
         .any(|r| r.address.mSelector == kAudioDevicePropertyPreferredChannelsForStereo));
     for id in [27, 30] {
@@ -159,6 +159,7 @@ fn invalidation_mutes_even_when_sample_width_and_buffer_shape_stay_the_same() {
         kAudioDevicePropertyNominalSampleRate,
         kAudioDevicePropertyDeviceIsAlive,
         kAudioDevicePropertyBufferFrameSize,
+        kAudioDevicePropertyUsesVariableBufferFrameSizes,
     ] {
         let (sender, receiver) = channel();
         let mut state = CallbackState::new(Box::new(|out| out.fill(0.25)), 2, 128);
@@ -217,5 +218,32 @@ fn late_notifications_from_removed_streams_cannot_touch_the_new_listener() {
         receiver.try_recv().unwrap(),
         DeviceEvent::OutputFormatChanged
     );
+    assert!(client.invalidated.load(Ordering::Acquire));
+}
+
+#[test]
+fn variable_callback_size_notifications_are_optional_and_invalidate_output() {
+    let selector = kAudioDevicePropertyUsesVariableBufferFrameSizes;
+    let watches = |present| {
+        registrations(25, &[27], |property| {
+            present && property.mSelector == selector
+        })
+        .into_iter()
+        .filter(|r| {
+            r.object == 25
+                && r.address.mSelector == selector
+                && r.address.mScope == kAudioObjectPropertyScopeGlobal
+        })
+        .count()
+    };
+    assert_eq!(watches(true), 1);
+    assert_eq!(watches(false), 0);
+    let (sender, receiver) = channel();
+    let client = ListenerClient {
+        sender,
+        invalidated: Arc::new(AtomicBool::new(false)),
+    };
+    notify(&client, &[global(selector)]);
+    assert_eq!(receiver.try_recv().unwrap(), DeviceEvent::BufferSizeChanged);
     assert!(client.invalidated.load(Ordering::Acquire));
 }
