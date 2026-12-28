@@ -53,14 +53,19 @@ fn folded_phases_match_both_fir_stages_through_the_tail() {
 
 #[test]
 fn integer_phase_is_an_exact_delay_and_all_phases_preserve_dc() {
-    let phases = Phases::new();
-    let mut x = [0.; HISTORY];
-    x[HALF - 1] = 1.;
-    assert_eq!(phases.peak(&x), 1.);
-    let even = phases.even.iter().sum::<f64>() * 2.;
-    let midpoint = phases.midpoint.iter().sum::<f64>() * 2.;
-    assert!((even - 1.).abs() < 3e-15);
-    assert!((midpoint - 1.).abs() < 3e-15);
+    let phases = half_band();
+    let mut impulse = [0.; HISTORY];
+    for i in 0..HISTORY {
+        impulse[i] = 1.;
+        assert_eq!(
+            phases.maxima(&impulse)[0],
+            if i == HALF - 1 { 1. } else { 0. }
+        );
+        impulse[i] = 0.;
+    }
+    for gain in phases.maxima(&[1.; HISTORY]) {
+        assert!((gain - 1.).abs() < 3e-15);
+    }
 }
 
 #[test]

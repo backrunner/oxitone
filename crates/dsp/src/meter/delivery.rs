@@ -2,35 +2,32 @@
 //! The cascaded half-band path matches the mixer. The full-band 48-tap
 //! Kaiser path matches the independent check:delivery filter.
 
-use super::TruePeakChannel;
+use super::{phase_bank::PhaseBank, TruePeakChannel};
 use crate::resample::{kaiser, sinc};
 
 const BLOCK: usize = 256;
 const TAPS: usize = 48;
 const HISTORY: usize = TAPS - 1;
 
+fn tap(i: usize, phase: usize) -> f64 {
+    let offset = i as f64 + 1. - (TAPS / 2) as f64 - phase as f64 / 4.;
+    sinc(offset) * kaiser(offset / (TAPS / 2) as f64, 12.)
+}
+
 /// Peak amplitude for finite mono PCM. Prepare on a control thread and call
 /// `finish_channel` once per channel, including the last one.
 pub struct DeliveryPeakMeter {
     half_band: TruePeakChannel,
-    phases: [[f64; TAPS]; 3],
+    phases: PhaseBank<{ TAPS / 2 }>,
     extended: [f64; HISTORY + BLOCK],
     peak: f64,
 }
 
 impl DeliveryPeakMeter {
     pub fn new() -> Self {
-        // Phase zero is the original sample. The delivery filter has unit
-        // gain at its centre, with no independent gain change per phase.
-        let phases = std::array::from_fn(|p| {
-            std::array::from_fn(|k| {
-                let offset = k as f64 + 1. - (TAPS / 2) as f64 - (p + 1) as f64 / 4.;
-                sinc(offset) * kaiser(offset / (TAPS / 2) as f64, 12.)
-            })
-        });
         Self {
             half_band: TruePeakChannel::new(BLOCK),
-            phases,
+            phases: PhaseBank::new(tap),
             extended: [0.; HISTORY + BLOCK],
             peak: 0.,
         }
@@ -47,12 +44,7 @@ impl DeliveryPeakMeter {
             for (x, &s) in self.extended[HISTORY..end].iter_mut().zip(samples) {
                 *x = f64::from(s);
             }
-            for window in self.extended[..end].windows(TAPS) {
-                let w: &[f64; TAPS] = window.try_into().expect("48-tap window");
-                for phase in &self.phases {
-                    self.peak = self.peak.max(dot(w, phase).abs());
-                }
-            }
+            self.peak = self.phases.fold::<TAPS>(&self.extended[..end], self.peak);
             self.extended.copy_within(samples.len()..end, 0);
         }
     }
@@ -71,17 +63,6 @@ impl Default for DeliveryPeakMeter {
     fn default() -> Self {
         Self::new()
     }
-}
-
-fn dot(window: &[f64; TAPS], taps: &[f64; TAPS]) -> f64 {
-    let mut partials = [0.; 4];
-    for i in 0..TAPS / 4 {
-        for (lane, sum) in partials.iter_mut().enumerate() {
-            let k = i * 4 + lane;
-            *sum += window[k] * taps[k];
-        }
-    }
-    (partials[0] + partials[1]) + (partials[2] + partials[3])
 }
 
 #[cfg(test)]

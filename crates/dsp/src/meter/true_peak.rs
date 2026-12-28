@@ -4,81 +4,40 @@
 
 use std::sync::OnceLock;
 
+use super::phase_bank::PhaseBank;
 use crate::oversample::{lowpass_taps, TAPS};
 
 // The first filter is zero-stuffed to 4x, then convolved with the second.
 // The composite FIR has 3 * (TAPS - 1) + 1 taps at 4x.
 const HISTORY: usize = 3 * (TAPS - 1) / 4;
 const HALF: usize = HISTORY / 2;
-const _: () = assert!(HALF.is_multiple_of(4));
 
-struct Phases {
-    even: [f64; HALF],
-    odd: [f64; HALF],
-    midpoint: [f64; HALF],
-}
-
-impl Phases {
-    fn new() -> Self {
-        let taps = lowpass_taps();
-        let mut impulse = [0.; 4 * HISTORY + 1];
-        for (i, &a) in taps.iter().enumerate() {
-            for (j, &b) in taps.iter().enumerate() {
-                impulse[2 * i + j] += a * b;
-            }
-        }
-
-        // Each 2x stage has gain 2. Quarter and three-quarter phases are
-        // mirror images, so store their even and odd parts at half gain.
-        Self {
-            even: std::array::from_fn(|i| 2. * (impulse[4 * i + 1] + impulse[4 * i + 3])),
-            odd: std::array::from_fn(|i| 2. * (impulse[4 * i + 1] - impulse[4 * i + 3])),
-            midpoint: std::array::from_fn(|i| 4. * impulse[4 * i + 2]),
+fn half_band() -> PhaseBank<HALF> {
+    let taps = lowpass_taps();
+    let mut impulse = [0.; 4 * HISTORY + 1];
+    for (i, &a) in taps.iter().enumerate() {
+        for (j, &b) in taps.iter().enumerate() {
+            impulse[2 * i + j] += a * b;
         }
     }
-
-    #[inline]
-    fn peak(&self, x: &[f64; HISTORY]) -> f64 {
-        let mut even = [0.; 4];
-        let mut odd = [0.; 4];
-        let mut midpoint = [0.; 4];
-        for group in 0..HALF / 4 {
-            for lane in 0..4 {
-                let i = 4 * group + lane;
-                let sum = x[i] + x[HISTORY - 1 - i];
-                let diff = x[i] - x[HISTORY - 1 - i];
-                even[lane] += sum * self.even[i];
-                odd[lane] += diff * self.odd[i];
-                midpoint[lane] += sum * self.midpoint[i];
-            }
-        }
-        // max(|e + o|, |e - o|) = |e| + |o|. The integer phase is a pure delay.
-        let magnitude = |a: [f64; 4]| ((a[0] + a[1]) + (a[2] + a[3])).abs();
-        let quarters = magnitude(even) + magnitude(odd);
-        quarters.max(magnitude(midpoint)).max(x[HALF - 1].abs())
-    }
-
-    fn fold(&self, extended: &[f64], mut peak: f64) -> f64 {
-        for window in extended[1..].array_windows::<HISTORY>() {
-            peak = peak.max(self.peak(window));
-        }
-        peak
-    }
+    // Both stages have gain 2. The quarter phases are reversed when
+    // the input window runs forward. Their maximum is unchanged.
+    PhaseBank::new(|i, p| 4. * impulse[4 * i + p])
 }
 
 /// Running 4x peak of one channel. Prepare on the control thread.
 /// Block processing, queries and reset use only preallocated storage.
 pub struct TruePeakChannel {
-    phases: &'static Phases,
+    phases: &'static PhaseBank<HALF>,
     extended: Vec<f64>,
     peak: f64,
 }
 
 impl TruePeakChannel {
     pub fn new(max_block: usize) -> Self {
-        static PHASES: OnceLock<Phases> = OnceLock::new();
+        static PHASES: OnceLock<PhaseBank<HALF>> = OnceLock::new();
         Self {
-            phases: PHASES.get_or_init(Phases::new),
+            phases: PHASES.get_or_init(half_band),
             extended: vec![0.; HISTORY + max_block.max(1)],
             peak: 0.,
         }
@@ -95,7 +54,9 @@ impl TruePeakChannel {
             for (v, &x) in self.extended[HISTORY..end].iter_mut().zip(chunk) {
                 *v = if x.is_finite() { f64::from(x) } else { 0. };
             }
-            self.peak = self.phases.fold(&self.extended[..end], self.peak);
+            self.peak = self
+                .phases
+                .fold::<HISTORY>(&self.extended[1..end], self.peak);
             self.extended.copy_within(chunk.len()..end, 0);
         }
     }
@@ -108,7 +69,7 @@ impl TruePeakChannel {
     pub fn flushed_true_peak(&self) -> f64 {
         let mut tail = [0.; 2 * HISTORY];
         tail[..HISTORY].copy_from_slice(&self.extended[..HISTORY]);
-        self.phases.fold(&tail, self.peak)
+        self.phases.fold::<HISTORY>(&tail[1..], self.peak)
     }
 
     pub fn flush(&mut self) {

@@ -225,8 +225,8 @@ compiler 依据各 plugin 上报的 `latencyFrames` 执行全图 PDC（plugin de
   分块不改变滤波历史。实时查询不补零，文件结算时额外计入完整的滤波尾部。
 - ACE 的离线母带检查使用 `DeliveryPeakMeter`。对每个声道取两条 4× 插值路径的
   较高峰值。第一条复用混音器的半带检测器，第二条与 `check:delivery` 使用相同的
-  48 抽头 Kaiser 窗、截止比 1、β 12。第二条的三个分数相位由双精度系数与双精度
-  累加计算，原始采样点由第一条的整数相位保留。切换声道前排空两条滤波尾部并清空历史。
+  48 抽头 Kaiser 窗、截止比 1、β 12。两条路径复用对称相位计算，各自用双精度系数
+  和累加器保留三处分数相位的最大绝对值与原始采样点。切换声道前排空两条滤波尾部并清空历史。
   这项检查只作用于启用母带的生成混音。常规文件导出仍按用户选择的电平编码。
 - Meter：每个 MixerChannel 提供 peak/RMS，Master 额外提供 4x oversampled true-peak 估计（`reset` 清空多相历史，离线结算时 `flushed_true_peak` 排空 FIR 尾帧）；离线 EBU R128 `FileMeter` 的 K-weighting 预滤波与 Stage-2 RLB 高通使用采样率高频增益归一化的 `BiquadF64`，保证 44.1–192 kHz 下 1 kHz 参考偏差 `< 0.01 dB`；meter 在音频线程只写 atomic/ring，展示层自行节流。
 

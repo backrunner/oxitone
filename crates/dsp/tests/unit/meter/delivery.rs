@@ -9,18 +9,41 @@ fn peak(meter: &mut DeliveryPeakMeter, input: &[f32], block: usize) -> f64 {
 
 #[test]
 fn impulse_matches_the_delivery_filter_at_all_fractional_offsets() {
-    let meter = DeliveryPeakMeter::new();
     // Independent unit-impulse observations at 48 -> 192 kHz, filter_size=48,
     // cutoff=1, filter_type=kaiser, kaiser_beta=12, double input and output.
-    for (phase, expected) in [0.8997553136603744, 0.6350343771727927, 0.29842627307094177]
+    for (p, expected) in [0.8997553136603744, 0.6350343771727927, 0.29842627307094177]
         .into_iter()
         .enumerate()
     {
-        let taps = meter.phases[phase];
-        assert!((taps[23] - expected).abs() < 1e-13);
-        for (i, v) in taps.iter().enumerate() {
-            assert!((*v - meter.phases[2 - phase][47 - i]).abs() < 1e-13);
+        assert!((tap(23, p + 1) - expected).abs() < 1e-13);
+        for i in 0..TAPS {
+            assert!((tap(i, p + 1) - tap(TAPS - 1 - i, 3 - p)).abs() < 1e-13);
         }
+    }
+}
+
+#[test]
+fn folded_kaiser_matches_direct_convolution() {
+    let bank = PhaseBank::<{ TAPS / 2 }>::new(tap);
+    for start in 0..=TAPS {
+        let x = std::array::from_fn::<_, TAPS, _>(|i| {
+            if i < start {
+                0.
+            } else {
+                (i as f64 * 0.137).cos()
+            }
+        });
+        let direct = |p| {
+            x.iter()
+                .enumerate()
+                .map(|(i, v)| v * tap(i, p))
+                .sum::<f64>()
+                .abs()
+        };
+        let [sample, midpoint, quarters] = bank.maxima(&x);
+        assert_eq!(sample, x[TAPS / 2 - 1].abs());
+        assert!((midpoint - direct(2)).abs() < 3e-15);
+        assert!((quarters - direct(1).max(direct(3))).abs() < 3e-15);
     }
 }
 

@@ -2,6 +2,7 @@
 
 mod delivery;
 mod loudness;
+mod phase_bank;
 mod true_peak;
 
 pub use delivery::DeliveryPeakMeter;
