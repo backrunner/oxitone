@@ -4,6 +4,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::thread;
+#[cfg(target_os = "macos")]
 use std::time::Duration;
 
 #[cfg(target_os = "macos")]
@@ -127,6 +128,10 @@ pub(super) fn worker_loop(id: usize, inner: Arc<PoolInner>) {
                 spins += 1;
                 core::hint::spin_loop();
             } else {
+                // Announce before rechecking. Publication and workgroup
+                // changes do the reverse with SeqCst operations: either we
+                // observe the change or the publisher sees the parked bit.
+                // Shutdown unconditionally unparks every helper.
                 inner.parked_mask.0.fetch_or(bit, Ordering::SeqCst);
                 #[cfg(target_os = "macos")]
                 let wg_unchanged = inner.workgroup_gen.load(Ordering::SeqCst) == wg_gen;
@@ -136,7 +141,7 @@ pub(super) fn worker_loop(id: usize, inner: Arc<PoolInner>) {
                     && !inner.shutdown.load(Ordering::Acquire)
                     && wg_unchanged
                 {
-                    thread::park_timeout(Duration::from_millis(2));
+                    thread::park();
                 }
                 inner.parked_mask.0.fetch_and(!bit, Ordering::Relaxed);
                 spins = 0;

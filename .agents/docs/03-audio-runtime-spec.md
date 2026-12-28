@@ -311,6 +311,9 @@ Phase 1 没有音频输入，延迟敏感点只有 transport 响应和参数变�
 - worker 与并行 DSP helper 线程使用 time-constraint 策略，并在 macOS 上加入目标设备的
   CoreAudio `AudioWorkgroup`（`kAudioDevicePropertyIOThreadOSWorkgroup`）。
   音频处理期间不与控制线程共享任何锁。
+- DSP 辅助线程在短暂自旋后停泊，由任务邀请、工作组变更或退出通知唤醒。停泊前
+  先登记再复查，发布方先发布再读停泊标志。操作系统提前唤醒时重新检查条件。
+  这一规则只适用于辅助线程。缓冲模式下的生产者仍保留按工程块周期的超时保护。
 - `renderAheadBlocks` 默认 4（48 kHz/128 frames 下约 10.7 ms 安全垫），可配 2..16。生产者暂停超过已排队 PCM 的时长仍会欠载，平均 CPU 占用不能说明最长停顿。
 - 控制延迟语义：transport/parameter 命令在 ring horizon 生效，`controlLatency ≈ renderAheadBlocks * blockSize / sampleRate + 设备输出延迟`；facade 暴露当前 horizon frame 供调用方对齐 UI。
 - Preview 在控制线程预生成 metronome click，默认禁用；标题栏开关经同一有界 worker

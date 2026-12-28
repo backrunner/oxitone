@@ -124,7 +124,9 @@ MP3 同时测默认和最低 CBR 目标，macOS 在一秒处用 `afconvert` 核�
   同步运行，因此没有实际的线程唤醒开销。调度抖动会影响尾部耗时。配合按时钟运行的
   `realtime-soak --simulated` 检查 xruns 和 deadline misses。
 - `cargo test -p oxitone-render --lib parallel::` 验证批次大小切换、迟到的 helper、
-  嵌套调用、已加入者的写入可见性和异常恢复。`cargo test -p oxitone-render --test parallel_determinism`
+  嵌套调用、已加入者的写入可见性和异常恢复。另在辅助线程全部进入停泊路径时，
+  交替发布需要 1 至 3 个辅助线程的任务，检查工作组通知及停机。空闲测量应单列，
+  不能据此推断持续播放的负载。`cargo test -p oxitone-render --test parallel_determinism`
   检查并行图的输出和零分配。使用 `realtime-soak --simulated --seconds 600 --tracks 16 --metronome`
   压测默认四块缓冲，记录单次停顿、连续超时告警和实际欠载。保留失败轮次。
   人工延迟须注明注入点，尚未领取的任务可以由其他线程完成，正在写 PCM 的任务必须等其退出。

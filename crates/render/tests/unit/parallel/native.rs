@@ -81,3 +81,48 @@ fn caller_and_helper_failures_release_borrows_and_leave_workers_reusable() {
         }
     }
 }
+
+#[test]
+fn idle_helpers_can_rejoin_narrow_and_full_batches_then_shut_down() {
+    use std::time::{Duration, Instant};
+
+    let pool = RtPool::new(3);
+    let wait_until_parked = || {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while pool.inner.parked_mask.0.load(Ordering::SeqCst) != 0b111 {
+            assert!(
+                Instant::now() < deadline,
+                "helpers did not enter the idle path"
+            );
+            thread::sleep(Duration::from_micros(50));
+        }
+    };
+
+    for (round, width) in [2, 4, 3, 2, 3, 4].into_iter().enumerate() {
+        wait_until_parked();
+        #[cfg(target_os = "macos")]
+        if round % 2 == 1 {
+            // Exercise workgroup updates racing the next batch without a device.
+            pool.set_workgroup(None);
+        }
+        let entered = AtomicUsize::new(0);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        pool.for_each(width, &|_| {
+            // Holding one item per participant forces the expected helpers
+            // to wake. Bound the wait so a missed signal fails the test.
+            entered.fetch_add(1, Ordering::Release);
+            while entered.load(Ordering::Acquire) < width {
+                assert!(
+                    Instant::now() < deadline,
+                    "missed notification in round {round}"
+                );
+                thread::yield_now();
+            }
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(entered.load(Ordering::Acquire), width);
+    }
+    wait_until_parked();
+    drop(pool);
+}

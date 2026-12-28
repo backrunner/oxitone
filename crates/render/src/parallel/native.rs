@@ -122,7 +122,9 @@ impl RtPool {
         if let Ok(mut slot) = self.inner.workgroup.lock() {
             *slot = workgroup;
         }
-        self.inner.workgroup_gen.fetch_add(1, Ordering::Release);
+        // Pair with the helper's parked-mask publication and generation
+        // recheck, just as Batch::publish does for task invitations.
+        self.inner.workgroup_gen.fetch_add(1, Ordering::SeqCst);
         let parked = self.inner.parked_mask.0.load(Ordering::SeqCst);
         for (id, handle) in self.threads.iter().enumerate() {
             if parked & (1u64 << id) != 0 {
