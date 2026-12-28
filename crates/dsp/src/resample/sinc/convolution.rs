@@ -99,18 +99,7 @@ fn dot_dual<const N: usize>(
     let samples = windows.map(|w| w.as_chunks::<4>());
     let (left, left_tail) = taps_a.as_chunks::<4>();
     let (right, right_tail) = taps_b.as_chunks::<4>();
-    let mut a = [[0.0_f64; 4]; N];
-    let mut b = [[0.0_f64; 4]; N];
-    for (i, (row_a, row_b)) in left.iter().zip(right).enumerate() {
-        for ch in 0..N {
-            let sample = &samples[ch].0[i];
-            for lane in 0..4 {
-                let x = f64::from(sample[lane]);
-                a[ch][lane] += x * f64::from(row_a[lane]);
-                b[ch][lane] += x * f64::from(row_b[lane]);
-            }
-        }
-    }
+    let (a, b) = dot_groups(samples.map(|(groups, _)| groups), left, right);
     core::array::from_fn(|ch| {
         let a = a[ch];
         let b = b[ch];
@@ -123,4 +112,71 @@ fn dot_dual<const N: usize>(
         }
         (sum_a, sum_b)
     })
+}
+
+type Dots<const N: usize> = ([[f64; 4]; N], [[f64; 4]; N]);
+
+#[inline(always)]
+#[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
+fn dot_groups<const N: usize>(
+    samples: [&[[f32; 4]]; N],
+    left: &[[f32; 4]],
+    right: &[[f32; 4]],
+) -> Dots<N> {
+    let mut a = [[0.0_f64; 4]; N];
+    let mut b = [[0.0_f64; 4]; N];
+    for (i, (row_a, row_b)) in left.iter().zip(right).enumerate() {
+        for ch in 0..N {
+            let sample = &samples[ch][i];
+            for lane in 0..4 {
+                let x = f64::from(sample[lane]);
+                a[ch][lane] += x * f64::from(row_a[lane]);
+                b[ch][lane] += x * f64::from(row_b[lane]);
+            }
+        }
+    }
+    (a, b)
+}
+
+// Keep adjacent samples together when widening to f64. Combining the
+// two channels with the two coefficient rows during vectorization creates
+// lane shuffles in the inner loop. Preserve the scalar reduction order.
+#[inline(always)]
+#[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+fn dot_groups<const N: usize>(
+    samples: [&[[f32; 4]]; N],
+    left: &[[f32; 4]],
+    right: &[[f32; 4]],
+) -> Dots<N> {
+    use core::arch::wasm32::*;
+    #[inline(always)]
+    fn widen(x: &[f32; 4]) -> [v128; 2] {
+        [
+            f64x2_promote_low_f32x4(f32x4(x[0], x[1], 0., 0.)),
+            f64x2_promote_low_f32x4(f32x4(x[2], x[3], 0., 0.)),
+        ]
+    }
+    #[inline(always)]
+    fn unpack([lo, hi]: [v128; 2]) -> [f64; 4] {
+        [
+            f64x2_extract_lane::<0>(lo),
+            f64x2_extract_lane::<1>(lo),
+            f64x2_extract_lane::<0>(hi),
+            f64x2_extract_lane::<1>(hi),
+        ]
+    }
+    let mut a = [[f64x2_splat(0.); 2]; N];
+    let mut b = a;
+    for (i, (row_a, row_b)) in left.iter().zip(right).enumerate() {
+        let wa = widen(row_a);
+        let wb = widen(row_b);
+        for ch in 0..N {
+            let x = widen(&samples[ch][i]);
+            for lane in 0..2 {
+                a[ch][lane] = f64x2_add(a[ch][lane], f64x2_mul(x[lane], wa[lane]));
+                b[ch][lane] = f64x2_add(b[ch][lane], f64x2_mul(x[lane], wb[lane]));
+            }
+        }
+    }
+    (a.map(unpack), b.map(unpack))
 }

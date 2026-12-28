@@ -11,7 +11,9 @@ transport、DSP、samples、instruments、mixer、render；不创建第二套 Ja
   配合 `lto="fat"`、`panic="abort"`、`strip=true` 与 `--remap-path-prefix`；若环境安装了
   Binaryen `wasm-opt`，`scripts/build-wasm.mjs` 自动执行 `-Os` 二次优化。默认启用标准
   SIMD128，不使用 relaxed SIMD。无 SIMD 宿主通过 `OXITONE_WASM_SIMD=0 pnpm build:wasm`
-  构建标量版本。两者复用相同的滤波器与 PCM 精度。支持两档预置与按需
+  构建标量版本。两者复用相同的滤波器与 PCM 精度。变速读头的相邻相位卷积使用
+  `f64x2` 处理同一声道的相邻采样点，单声道与立体声都按标量顺序合并结果。
+  支持两档预置与按需
   Cargo feature 裁剪：默认 `full` 产出 `packages/web/dist/oxitone.wasm`（全量 40 效果器、
   7 乐器、5 visualizer、压缩解码、WAV/MIDI 导出与静态鼓机）；`lite` 产出
   `packages/web/dist/oxitone-lite.wasm`（纯实时播放：WAV/AIFF PCM 导入、11 个核心混音效果器、

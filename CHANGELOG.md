@@ -30,7 +30,9 @@ conventional commits (`type(scope): description`).
   `dither: "tpdf" | "none"` in place of `true | false`. The defaults are unchanged.
   Web imports report the same source and channel metadata as native inspection.
 - Share variable-rate filter weights between synchronized stereo channels and pack
-  the half-band filter history by phase. The default Wasm builds use SIMD128.
+  the half-band filter history by phase. The default Wasm builds use SIMD128
+  for variable-rate sinc interpolation. Adjacent samples accumulate in double
+  precision with the same summation order as the scalar version.
   Set `OXITONE_WASM_SIMD=0` for a scalar build.
 - Bus, send, sidechain and master sums use double precision. Plugin and audio buffers remain
   float32. Fixed-rate converters share precomputed filter weights between channels.
