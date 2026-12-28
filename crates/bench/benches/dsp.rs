@@ -6,7 +6,9 @@
 //! All inputs are fixed-seed and preallocated; criterion's warmup covers
 //! the warmup requirement. Throughput is samples/sec unless noted.
 
-mod common;
+#[path = "dsp/reverb.rs"]
+mod reverb;
+use reverb::bench_reverb_denormal;
 #[path = "dsp/time_scaling.rs"]
 mod time_scaling;
 use time_scaling::{bench_oversampling, bench_resampler, bench_wsola};
@@ -20,7 +22,8 @@ use oxitone_dsp::ftz;
 use oxitone_dsp::meter::{self, Meter};
 use oxitone_dsp::oscillator::{Oscillator, Waveform, Wavetable, WavetableReader};
 
-use common::{denormal_tail, noise_buffer, SAMPLE_RATE, SEED};
+use oxitone_bench::common::{noise_buffer, SAMPLE_RATE, SEED};
+use oxitone_bench::denormal::denormal_tail;
 
 const FRAMES: usize = 4096;
 const SR: f64 = SAMPLE_RATE as f64;
@@ -83,6 +86,7 @@ fn bench_envelope(c: &mut Criterion) {
 }
 
 fn bench_biquad(c: &mut Criterion) {
+    let _guard = ftz::FtzGuard::new();
     let mut group = c.benchmark_group("dsp/biquad");
     group.throughput(Throughput::Elements(FRAMES as u64));
     let coeffs = design(BiquadKind::Lowpass, SR, 1_000.0, 0.707, 0.0);
@@ -111,12 +115,11 @@ fn bench_biquad(c: &mut Criterion) {
         );
     });
 
-    // Denormal corpus: decaying tail crossing the subnormal boundary. The
-    // f32-state biquad flushes subnormal state per sample; on targets
-    // without hardware FTZ this pair is the cliff detector — the two
-    // samples/sec numbers must stay within noise of each other.
+    // Use distinct case names. Previous fixtures stopped above the
+    // subnormal range. Both state widths see the same input under the
+    // thread's realtime FTZ/DAZ settings.
     let tail = denormal_tail(FRAMES);
-    group.bench_function("denormal_tail_input_f32", |b| {
+    group.bench_function("half_subnormal_f32_state", |b| {
         let mut bq = Biquad::new(coeffs);
         b.iter_batched(
             || tail.clone(),
@@ -127,7 +130,7 @@ fn bench_biquad(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
-    group.bench_function("denormal_tail_input_f64", |b| {
+    group.bench_function("half_subnormal_f64_state", |b| {
         let mut bq = BiquadF64::new(coeffs);
         b.iter_batched(
             || tail.clone(),
@@ -160,7 +163,7 @@ fn bench_ftz(c: &mut Criterion) {
     let mut group = c.benchmark_group("dsp/ftz");
     group.throughput(Throughput::Elements(FRAMES as u64));
     let tail = denormal_tail(FRAMES);
-    group.bench_function("flush_denormal_tail", |b| {
+    group.bench_function("flush_mixed_f32_tail", |b| {
         b.iter_batched(
             || tail.clone(),
             |mut buf| {
@@ -171,107 +174,6 @@ fn bench_ftz(c: &mut Criterion) {
             },
             BatchSize::SmallInput,
         );
-    });
-    group.finish();
-}
-
-/// Reverb tail processing with a decaying internal state: after one
-/// impulse block the tail decays toward and into the subnormal range; the
-/// per-block cost of those tail blocks must match active-input blocks.
-fn bench_reverb_denormal(c: &mut Criterion) {
-    use oxitone_graph::{HostContext, ProcessContext};
-
-    let plugins = oxitone_mixer::builtin_effect_plugins();
-    let reverb = plugins
-        .iter()
-        .find(|p| p.descriptor().plugin_id == "oxitone.reverb")
-        .expect("oxitone.reverb built-in");
-
-    let host = HostContext {
-        sample_rate: SR,
-        max_block_size: 128,
-    };
-    let silence_l = vec![0.0f32; 128];
-    let silence_r = vec![0.0f32; 128];
-    let noise_l = noise_buffer(SEED, 128);
-    let noise_r = noise_buffer(SEED ^ 1, 128);
-
-    let make_instance = || {
-        let mut inst = reverb.create(&host);
-        inst.prepare(SR, 128);
-        inst
-    };
-
-    let run_block = |inst: &mut dyn oxitone_graph::PluginInstance,
-                     in_l: &[f32],
-                     in_r: &[f32],
-                     out_l: &mut [f32],
-                     out_r: &mut [f32]| {
-        let inputs: [&[f32]; 2] = [in_l, in_r];
-        let mut outputs: [&mut [f32]; 2] = [out_l, out_r];
-        let mut ctx = ProcessContext {
-            frames: 128,
-            sample_rate: SR,
-            inputs: &inputs,
-            outputs: &mut outputs,
-            note_events: &[],
-            parameter_events: &[],
-            sidechain: None,
-            transport: None,
-        };
-        inst.process(&mut ctx);
-    };
-
-    let mut group = c.benchmark_group("dsp/denormal");
-    group.bench_function("reverb_active_input_block", |b| {
-        let mut inst = make_instance();
-        let mut out_l = vec![0.0f32; 128];
-        let mut out_r = vec![0.0f32; 128];
-        b.iter(|| {
-            run_block(
-                inst.as_mut(),
-                black_box(&noise_l),
-                black_box(&noise_r),
-                &mut out_l,
-                &mut out_r,
-            );
-            black_box(&out_l);
-        });
-    });
-    group.bench_function("reverb_tail_block_subnormal", |b| {
-        let mut inst = make_instance();
-        let mut out_l = vec![0.0f32; 128];
-        let mut out_r = vec![0.0f32; 128];
-        // Prime the tail with one impulse, then let it decay for ~2 s so
-        // internal state sits deep in the subnormal range.
-        let mut impulse_l = vec![0.0f32; 128];
-        impulse_l[0] = 1.0;
-        run_block(
-            inst.as_mut(),
-            &impulse_l,
-            &silence_r,
-            &mut out_l,
-            &mut out_r,
-        );
-        for _ in 0..750 {
-            run_block(
-                inst.as_mut(),
-                &silence_l,
-                &silence_r,
-                &mut out_l,
-                &mut out_r,
-            );
-        }
-        b.iter(|| {
-            run_block(
-                inst.as_mut(),
-                black_box(&silence_l),
-                black_box(&silence_r),
-                &mut out_l,
-                &mut out_r,
-            );
-            black_box(&out_l);
-        });
     });
     group.finish();
 }

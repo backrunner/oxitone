@@ -37,20 +37,6 @@ pub fn noise_buffer(seed: u64, len: usize) -> Vec<f32> {
         .collect()
 }
 
-/// Decaying filter/reverb tail corpus: an impulse followed by an
-/// exponential decay that crosses the f32 subnormal boundary (~1.18e-38)
-/// and ends deep inside the subnormal range. Used to prove FTZ/DAZ and the
-/// per-sample denormal guards keep throughput flat on decaying tails.
-pub fn denormal_tail(len: usize) -> Vec<f32> {
-    let mut out = vec![0.0f32; len];
-    for (i, slot) in out.iter_mut().enumerate() {
-        // -600 dB over `len` samples: crosses into subnormals mid-buffer.
-        let db = -600.0 * i as f64 / len as f64;
-        *slot = 10f64.powf(db / 20.0) as f32;
-    }
-    out
-}
-
 /// Scratch directory for file-writing benchmarks (git-ignored).
 pub fn scratch_dir(name: &str) -> PathBuf {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))

@@ -3,3 +3,5 @@
 /// Shared benchmark fixtures, also used by the realtime soak binary.
 #[path = "../benches/common/mod.rs"]
 pub mod common;
+
+pub mod denormal;

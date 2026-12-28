@@ -362,6 +362,11 @@ benchmark_layout_validation -- --ignored --nocapture`；包括 JSON 克隆/预�
   callback p95/p99、CPU 利用率与 xrun 记 null。
 
 `dsp/*` benchmark 必须包含 denormal 语料（衰减中的滤波器/混响尾部），验证 FTZ/DAZ 与 denormal-safe 实现没有性能悬崖。
+`dsp/biquad` 的 4,096 帧输入前半段从 1 衰减至最小正的 float32 正规数，后半段按位构造
+2,048 个非零次正规数，末尾位模式为 1。用实时线程的 FTZ/DAZ 设置测两种滤波器状态，
+并按位核对输入和清零数量。`dsp/denormal` 中混响的持续噪声、脉冲后静音和全次正规输入
+分开测量，静音时内部状态可能已经归零。旧衰减信号只到约 −600 dBFS，尚未越过
+float32 次正规数边界。更换语料的项目使用新基准名，避免沿用旧结果做性能对比。
 
 模拟 worker 的 `JitterConfig` 注入隔离的调度暂停：仅在 ring 已恢复完整可用
 horizon 后按 probability 决定是否暂停，并避免连续 block 暂停。恢复阶段不继续
