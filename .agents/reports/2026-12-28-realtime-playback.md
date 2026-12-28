@@ -3,6 +3,8 @@
 [输入输出总报告](2026-12-28-audio-quality.md)记录解码、重采样频响、导出、浏览器及成品电平。
 本页检查从渲染图到设备缓冲的 PCM，以及生产者能否及时供给数据。
 [测量数据](../../benchmarks/results/2026-12-28-realtime-playback.json)保留逐组计数、时间和 PCM 摘要。
+[后续复测](2026-12-28-stereo-and-loops.md)记录优化回跳状态重置、修正立体声和效果器之后的
+整曲对照、欠载和长时间循环。两轮使用各自版本的母带。
 
 使用 macOS 27.3、Apple M5 Max、arm64、Rust 1.100.0。计时使用优化构建，
 本机默认使用 Homebrew 工具链，`3e1b3cd` 的整曲捕获使用 rustup stable。全程使用内存、

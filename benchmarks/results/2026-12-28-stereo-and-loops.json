@@ -1,0 +1,2531 @@
+{
+  "title": "Stereo, insert precision and playback at loop boundaries",
+  "environment": {
+    "cpu": "Apple M5 Max",
+    "os": "macOS 27.3",
+    "arch": "aarch64",
+    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)",
+    "ffmpeg": "9.0.2",
+    "node": "v26.13.1",
+    "browser": "160.0.8195.19",
+    "outputs": ["offline", "simulated", "synthetic HAL memory", "direct and buffered pulls", "Chrome no-device sink"],
+    "captureRustc": "rustup stable 1.100.0"
+  },
+  "loopBaselineRevision": "3e1b3cd14c6112dd559d1be36adbb05f0b756d48",
+  "loopRevision": "d296431c8146e6fc532d81740074c5d3e8f34c28",
+  "updatedRevision": "ed09406235723acba750c8730ea469d1634be05e",
+  "insertRevision": "229704c89254c7feddb413ac22dad0f94da103dd",
+  "checks": {
+    "rustWorkspace": 1286,
+    "rustWorkspaceIgnoredRunInRelease": 5,
+    "rustVst3HostStream": 78,
+    "vst3IntegrationSuites": 7,
+    "typescriptTests": 803,
+    "typescriptFiles": 213,
+    "node": "26.13.1",
+    "bun": "1.3.14",
+    "deno": "2.9.8",
+    "webAndNativeMeasurementRows": 239,
+    "identicalToEarlier": 239,
+    "browserDocChecks": 12,
+    "docRoutes": 38,
+    "linuxX64StubCheck": true,
+    "architecture": {
+      "arm64": {
+        "memoryHalTests": 18,
+        "variableTests": 3,
+        "notificationTests": 4,
+        "underrunTests": 3,
+        "monitorRounds": 12,
+        "monitorTestsPerRound": 10,
+        "extraParkResumeRounds": 48,
+        "batchesPerParkResumeRound": 6
+      },
+      "x86_64_rosetta": {
+        "memoryHalTests": 18,
+        "variableTests": 3,
+        "notificationTests": 4,
+        "underrunTests": 3,
+        "monitorRounds": 12,
+        "monitorTestsPerRound": 10,
+        "extraParkResumeRounds": 48,
+        "batchesPerParkResumeRound": 6,
+        "extraPassed": {
+          "biquad": 13,
+          "mixerUnit": 18,
+          "precision": 14,
+          "tape": 3,
+          "denormal": 2
+        }
+      }
+    },
+    "bunRuntimeRetests": {
+      "minimumSupported": "1.3.14",
+      "passes": 5,
+      "unsupportedVersion": "1.1.34",
+      "unsupportedFailures": 5
+    },
+    "wasmImportRoundtrip": {
+      "wasmImports": 3953,
+      "mismatchesRejected": ["aac", "m4a", "mp3", "mp4", "ogg"],
+      "renderedFiles": 145,
+      "renderedFrames": 6209134,
+      "maxError": 3.2782554626464844e-7,
+      "worstPowerRatio": 2.47232925286999e-14
+    },
+    "focusedUs": {
+      "columns": ["lower", "estimate", "upper"],
+      "sinc256": [
+        [722.89, 753.92, 784.53],
+        [861.32, 918.07, 993.78],
+        [601.13, 650.21, 699.5],
+        [2779.2, 3035, 3277.5]
+      ],
+      "graph8Track": [176.72, 184.38, 190.07],
+      "loop16Track": [228.3, 235.43, 243.33]
+    },
+    "simulatedCallbackNs": [
+      ["48k direct, 128 frames", 8192, 33834, 114042, 15342083],
+      ["48k -> 48000 worker, 128 project frames", 8192, 39083, 165084, 26388458],
+      ["48000 buffered callback, 128 device frames", 8192, 83, 375, 7030000],
+      ["48k -> 44100 worker, 128 project frames", 8918, 78458, 939292, 33259208],
+      ["44100 buffered callback, 128 device frames", 8192, 208, 542, 21583],
+      ["48k -> 96000 worker, 128 project frames", 4097, 126541, 1467917, 22094042],
+      ["96000 buffered callback, 128 device frames", 8192, 125, 500, 130292],
+      ["48k -> 192000 worker, 128 project frames", 2049, 316042, 2264958, 30168333],
+      ["192000 buffered callback, 128 device frames", 8192, 125, 500, 106708]
+    ],
+    "monoAndStereoTestCases": {
+      "rustRedTests": 10,
+      "nativeAndWasmRedChecks": 3,
+      "live48000RightChannelDb": 0.7051090723836342,
+      "live48000RightChannelPeakError": 7.629504555906053e-9
+    },
+    "captureBuildSourceFiles": 1559
+  },
+  "effectTests": {
+    "initialRustFailures": 15,
+    "initialWebFailures": 2,
+    "uncompressedChangedFramesAt35Percent": 1297,
+    "uncompressedInputFrames": 4096,
+    "uncompressedFixedChanges": 0,
+    "tapeSpeedTest": {
+      "rate": 48000,
+      "frames": 8192,
+      "frequency": 70,
+      "inputPeak": 0.125,
+      "headBumpDb": 6,
+      "columns": ["silentPrefixFrames", "blockSize", "newDriveDb"],
+      "values": [
+        [1, 128, 0],
+        [31, 256, 0],
+        [32, 128, 0],
+        [93, 127, 0],
+        [7, 128, 6],
+        [129, 256, 6]
+      ],
+      "priorPeakDifferenceFirstCase": 0.06821339,
+      "newPeakDifferenceAllCases": 0
+    },
+    "currentPasses": {
+      "biquad": 13,
+      "mixerUnit": 18,
+      "precision": 14,
+      "mixerUnitLite": 14,
+      "precisionLite": 5,
+      "production": 61,
+      "insertAutomation": 19,
+      "parallelDeterminism": 2
+    }
+  },
+  "transfer": {
+    "method": "Apply each preset separately to a sampled 44100 Hz float32 WAV, L 997 Hz sine, R 1592 Hz cosine at the same peak. Compare each runtime, clock and channel to its own level-normalized response at 2^-17. This includes level-dependent distortion and is not a noise-floor measurement. Bus bit differences are against the dry path at the same amplitude.",
+    "runtimes": ["native", "wasm"],
+    "versions": "Same binary hashes as asymmetricInputs, first two runtimes only.",
+    "ratesHz": [44100, 48000, 88200, 96000, 176400, 192000],
+    "amplitudeExponents": [17, 23, 27, 42, 50],
+    "frames": 8192,
+    "blockSize": 128,
+    "presets": [
+      [
+        "dry",
+        "",
+        {
+
+        }
+      ],
+      [
+        "glue",
+        "bus-compressor",
+        {
+          "parallelMix": 0.35
+        }
+      ],
+      [
+        "distortion",
+        "distortion",
+        {
+          "mode": 3,
+          "bias": 0.5
+        }
+      ],
+      [
+        "exciter",
+        "exciter",
+        {
+          "midAmount": 0,
+          "highAmount": 1,
+          "color": -1
+        }
+      ],
+      [
+        "warmth0",
+        "warmth",
+        {
+          "character": 0,
+          "amount": 1
+        }
+      ],
+      [
+        "warmth1",
+        "warmth",
+        {
+          "character": 1,
+          "amount": 1
+        }
+      ],
+      [
+        "tape",
+        "tape",
+        {
+          "bias": -0.75,
+          "wow": 0,
+          "flutter": 0
+        }
+      ]
+    ],
+    "columns": ["name", "exponent", "channelComparisons", "lostAllNonzeroValues", "nonzeroReferenceValues", "turnedToZero", "minimumDb", "maximumDb", "maximumNormalizedDelta"],
+    "original": {
+      "comparedBusValues": 983040,
+      "uncompressedBusBitChanges": 521990,
+      "transfer": [
+        ["distortion", 23, 24, 0, 182722, 1634, 17.27591787682218, 23.314383574011455, 0.2887962758541107],
+        ["distortion", 27, 24, 24, 182722, 182722, 0, 0, 0.7864922285079956],
+        ["distortion", 42, 24, 24, 182722, 182722, 0, 0, 0.7864922285079956],
+        ["distortion", 50, 24, 24, 182722, 182722, 0, 0, 0.7864922285079956],
+        ["exciter", 23, 24, 0, 182708, 774, 20.710049429690027, 30.973498130429444, 0.17916393280029297],
+        ["exciter", 27, 24, 0, 182708, 774, 16.162959386254244, 30.973498130429444, 0.19384199380874634],
+        ["exciter", 42, 24, 0, 182708, 774, 16.162959590987988, 30.97349823477039, 0.19384300708770752],
+        ["exciter", 50, 24, 0, 182708, 774, 16.15530325624931, 30.972830268755196, 0.19389957189559937],
+        ["warmth0", 23, 24, 0, 183638, 0, 110.97818294432295, 111.78513548548175, 0.0000095367431640625],
+        ["warmth0", 27, 24, 0, 183638, 10, 110.84923898657556, 111.6605636196264, 0.000009894371032714844],
+        ["warmth0", 42, 24, 0, 183638, 546, 82.44283370235516, 86.01930533553421, 0.0004482641816139221],
+        ["warmth0", 50, 24, 0, 183638, 1045, 33.15783383552362, 38.406059278039365, 0.133339524269104],
+        ["warmth1", 23, 24, 0, 183639, 0, 130.70875493075522, 131.47703893027276, 0.000001430511474609375],
+        ["warmth1", 27, 24, 0, 183639, 0, 130.5788468426948, 131.3337422373885, 0.000001430511474609375],
+        ["warmth1", 42, 24, 0, 183639, 0, 102.87989057951313, 105.59622023063525, 0.000040531158447265625],
+        ["warmth1", 50, 24, 0, 183639, 0, 52.23109700182522, 57.26410346133286, 0.011446336284279823],
+        ["tape", 23, 24, 0, 170742, 0, 110.63321271890784, 112.10266036574167, 0.00000858306884765625],
+        ["tape", 27, 24, 0, 170742, 10, 110.49830171539229, 111.97580254067867, 0.00000858306884765625],
+        ["tape", 42, 24, 0, 170742, 540, 85.33845871777103, 90.89513978816959, 0.00025904178619384766],
+        ["tape", 50, 24, 0, 170742, 974, 36.6289425163944, 41.01731145022677, 0.05547088384628296]
+      ]
+    },
+    "fixed": {
+      "comparedBusValues": 983040,
+      "uncompressedBusBitChanges": 0,
+      "transfer": [
+        ["distortion", 23, 24, 0, 183614, 0, 107.4354070111929, 108.84997336524589, 0.000005364418029785156],
+        ["distortion", 27, 24, 0, 183614, 8, 107.30434714446595, 108.72565912491552, 0.000005424022674560547],
+        ["distortion", 42, 24, 0, 183614, 86, 107.29752963608304, 108.71723973744997, 0.000005424022674560547],
+        ["distortion", 50, 24, 0, 183614, 198, 107.29752963608304, 108.71723973744997, 0.000005424022674560547],
+        ["exciter", 23, 24, 0, 183614, 0, 138.9170015756448, 150.5012190326299, 4.76837158203125e-7],
+        ["exciter", 27, 24, 0, 183614, 4, 138.83798456244486, 150.3298826339593, 4.76837158203125e-7],
+        ["exciter", 42, 24, 0, 183614, 74, 138.83145903198061, 150.3298826339593, 4.76837158203125e-7],
+        ["exciter", 50, 24, 0, 183614, 170, 138.83145903198061, 150.3298826339593, 4.76837158203125e-7],
+        ["warmth0", 23, 24, 0, 183638, 0, 110.97831596978465, 111.78326757219526, 0.0000095367431640625],
+        ["warmth0", 27, 24, 0, 183638, 0, 110.84994878769155, 111.65764713447683, 0.000009894371032714844],
+        ["warmth0", 42, 24, 0, 183638, 0, 110.84378037126059, 111.64863015839452, 0.000009894371032714844],
+        ["warmth0", 50, 24, 0, 183638, 0, 110.84378037126059, 111.64863015839452, 0.000009894371032714844],
+        ["warmth1", 23, 24, 0, 183638, 0, 130.70820336314225, 131.4748552863681, 0.000001430511474609375],
+        ["warmth1", 27, 24, 0, 183638, 0, 130.57966881192868, 131.33121122930416, 0.000001430511474609375],
+        ["warmth1", 42, 24, 0, 183638, 0, 130.5770900529605, 131.3310716473382, 0.000001430511474609375],
+        ["warmth1", 50, 24, 0, 183638, 0, 120.77230915259295, 131.3495924768167, 0.000010563991963863373],
+        ["tape", 23, 24, 0, 170742, 0, 110.63386405323457, 112.10199244750471, 0.00000858306884765625],
+        ["tape", 27, 24, 0, 170742, 0, 110.49997842737437, 111.97602354808234, 0.00000858306884765625],
+        ["tape", 42, 24, 0, 170742, 54, 110.52035724616434, 111.96447124213107, 0.00000858306884765625],
+        ["tape", 50, 24, 0, 170742, 482, 77.74696011958747, 106.98751297633402, 0.00032579153776168823]
+      ]
+    }
+  },
+  "effectTiming": {
+    "cases": [
+      "distortion_tone_128",
+      "distortion_decay_128",
+      "delay_tone_128",
+      "delay_decay_128",
+      "flanger_tone_128",
+      "flanger_decay_128",
+      "tape_tone_128",
+      "tape_decay_128",
+      "exciter_tone_128",
+      "exciter_decay_128",
+      "stereo-imager_tone_128",
+      "stereo-imager_decay_128",
+      "bus-compressor_tone_128",
+      "bus-compressor_decay_128",
+      "warmth_tone_128",
+      "warmth_decay_128",
+      "chorus_tone_128",
+      "chorus_decay_128",
+      "reverb_tone_128",
+      "reverb_decay_128"
+    ],
+    "units": "us per stereo block of 128 frames at 48000 Hz",
+    "sampleSize": 20,
+    "warmupSeconds": 1,
+    "measurementSeconds": 3,
+    "columns": ["lower", "estimate", "upper"],
+    "order": ["before-1", "after-1", "after-2", "before-2"],
+    "measurements": [
+      [
+        [27.352, 31.006, 34.456],
+        [28.61, 31.968, 35.989],
+        [6.0215, 6.9904, 7.8643],
+        [8.144, 9.0931, 9.9407],
+        [8.5915, 9.0854, 9.6828],
+        [7.9872, 8.9174, 9.8745],
+        [35.747, 38.083, 41.29],
+        [23.403, 24.399, 25.424],
+        [42.42, 44.773, 47.599],
+        [41.897, 44.363, 47.301],
+        [13.2, 13.77, 14.53],
+        [12.716, 13.205, 13.873],
+        [11.784, 12.391, 13.001],
+        [11.233, 12.02, 12.855],
+        [20.679, 21.998, 23.567],
+        [19.966, 20.825, 21.602],
+        [8.9971, 9.8419, 10.831],
+        [8.4946, 9.1812, 9.7491],
+        [16.245, 17.066, 18.094],
+        [18.094, 18.62, 19.013]
+      ],
+      [
+        [23.191, 24.412, 25.605],
+        [19.458, 20.409, 21.337],
+        [3.6431, 3.8448, 4.0225],
+        [4.0643, 4.215, 4.3691],
+        [6.1819, 6.4135, 6.6302],
+        [6.3303, 6.5988, 6.8827],
+        [28.456, 29.286, 30.225],
+        [24.691, 26.008, 27.991],
+        [45.975, 47.98, 50.52],
+        [45.832, 48.904, 51.656],
+        [10.895, 11.241, 11.574],
+        [11.802, 12.273, 12.809],
+        [11.62, 12.196, 12.799],
+        [10.065, 10.447, 10.833],
+        [18.275, 19.176, 19.992],
+        [17.882, 18.615, 19.351],
+        [7.9081, 8.1789, 8.4647],
+        [7.8627, 8.1545, 8.4236],
+        [17.549, 18.311, 19.058],
+        [18.507, 19.116, 19.686]
+      ],
+      [
+        [24.625, 25.526, 26.293],
+        [19.864, 20.755, 21.779],
+        [4.0431, 4.2264, 4.4102],
+        [4.2516, 4.4426, 4.6114],
+        [5.57, 5.7991, 6.0907],
+        [6.1729, 6.3767, 6.6113],
+        [26.242, 27.344, 28.569],
+        [24.07, 24.579, 25.103],
+        [41.379, 42.737, 44.117],
+        [41.239, 42.716, 44.351],
+        [10.439, 10.703, 11.034],
+        [10.277, 10.473, 10.69],
+        [10.306, 10.725, 11.19],
+        [8.8114, 9.0692, 9.3377],
+        [18.334, 19.028, 19.965],
+        [16.24, 16.644, 17.073],
+        [7.6347, 7.8806, 8.1133],
+        [7.5101, 7.7572, 7.9908],
+        [17.23, 18.147, 18.927],
+        [18.301, 19.01, 19.89]
+      ],
+      [
+        [20.045, 20.732, 21.343],
+        [19.225, 19.865, 20.562],
+        [5.2038, 5.3518, 5.5104],
+        [5.1805, 5.3371, 5.4868],
+        [6.3781, 6.5857, 6.8155],
+        [7.0386, 7.8059, 8.7287],
+        [25.959, 26.461, 26.914],
+        [23.115, 23.82, 24.526],
+        [39.074, 40.737, 42.574],
+        [34.717, 36.863, 39.016],
+        [11.408, 11.934, 12.629],
+        [11.186, 11.532, 11.935],
+        [9.1843, 9.6531, 10.073],
+        [7.8956, 8.2547, 8.6157],
+        [18.156, 19.471, 20.48],
+        [19.249, 20.583, 22.395],
+        [8.6138, 8.9662, 9.2873],
+        [8.7441, 9.0562, 9.3774],
+        [16.66, 17.351, 17.89],
+        [17.325, 17.967, 18.615]
+      ]
+    ],
+    "biquadUs": {
+      "lowpassF32": [38.848, 40.152, 42.107],
+      "lowpassF64": [40.78, 42.299, 44.297],
+      "tailF32": [38.614, 40.283, 42.037],
+      "tailF64": [42.093, 43.75, 46.225]
+    }
+  },
+  "subnormal": {
+    "method": "One optimized binary per architecture with both revisions of biquad.rs and FtzGuard. Each of five process runs measures 32 trials after 2 warmups. Rotate stimulus and filter order, reverse alternate trials. Per-trial time includes copying 128 blocks of 4096 mono samples into the work buffer and lowpass filtering at 48000 Hz, Q 0.707. Use 1 kHz unless marked 10 Hz. Silent cases start after an impulse. Values are medians of trial averages, in microseconds per block. Rosetta thread clock observations excluded due to large discrepancy with wall clock.",
+    "beforeRevision": "229704c89254c7feddb413ac22dad0f94da103dd",
+    "afterRevision": "e5f3bd9e3117d2e5ba7435f976c62bb2624ddcc6",
+    "columns": ["input", "beforeF32", "afterF32", "beforeF64", "afterF64"],
+    "nonzeroSubnormalInputsPer4096": {
+      "noise": 0,
+      "legacy": 0,
+      "mixed": 2048,
+      "tiny": 4096,
+      "silent1k": 0,
+      "silent10": 0
+    },
+    "matched": {
+      "arm64": {
+        "wall": [
+          ["noise", 27.772, 30.7018, 38.479, 29.2502],
+          ["legacy", 26.7573, 27.0256, 35.3955, 28.6748],
+          ["mixed", 28.0522, 27.737, 36.5034, 32.2742],
+          ["tiny", 27.9819, 28.9808, 37.3138, 28.4481],
+          ["silent1k", 26.8013, 27.1426, 34.417, 28.452],
+          ["silent10", 27.1465, 27.3223, 35.4113, 28.4137]
+        ],
+        "thread": [
+          ["noise", 24.3781, 24.8418, 31.4305, 26.2585],
+          ["legacy", 24.256, 24.708, 31.2974, 26.1836],
+          ["mixed", 25.8547, 24.9837, 31.3545, 26.3042],
+          ["tiny", 25.2072, 25.0833, 30.8333, 25.6872],
+          ["silent1k", 23.9704, 24.1862, 31.3848, 25.6852],
+          ["silent10", 25.3548, 24.9206, 32.2251, 25.6024]
+        ]
+      },
+      "x86_64Rosetta": {
+        "wall": [
+          ["noise", 36.2153, 34.2933, 67.0124, 49.6388],
+          ["legacy", 34.2616, 36.6418, 66.6921, 46.0534],
+          ["mixed", 37.4084, 36.5252, 87.2451, 46.534],
+          ["tiny", 34.5679, 34.8441, 73.05, 45.1867],
+          ["silent1k", 34.9798, 36.8214, 75.8945, 50.145],
+          ["silent10", 37.3135, 37.0472, 85.1144, 48.639]
+        ],
+        "thread": null
+      }
+    },
+    "criterionUs": {
+      "biquad/lowpass_f32_state": [32.605, 34.247, 36.288],
+      "biquad/lowpass_f64_state": [32.829, 33.473, 34.202],
+      "biquad/half_subnormal_f32_state": [32.83, 34.691, 36.635],
+      "biquad/half_subnormal_f64_state": [37.769, 39.796, 41.211],
+      "ftz/flush_mixed_f32_tail": [0.68252, 0.80051, 0.92728],
+      "denormal/reverb_active_input_block": [15.571, 16.985, 18.539],
+      "denormal/reverb_subnormal_input_block": [15.696, 16.63, 17.901],
+      "denormal/reverb_silent_after_impulse_block": [15.63, 16.733, 17.927]
+    }
+  },
+  "benchmarkRevision": "f57e2c150b7dbaf1edc2a187848789a990d5d0fa",
+  "loops": {
+    "setup": "16 wavetable tracks with EQ, 8 automation lanes, shared reverb and delay at 48000 Hz. Buffered simulated stereo 44100 Hz, 128 frames, 4 render-ahead blocks. Metronome toggled every 250 ms. No artificial worker jitter.",
+    "trace": "Release build instrumented with monotonic and thread CPU clocks. Storage allocated before starting. All per-block values read after session stop. The wrap statistics include the final blocks of observed iterations.",
+    "storage": "Trace percentiles use nearest rank in ns. The session histogram reports upper bucket edges separately. Channel includes voices, inserts, PDC and clips. Mixer includes bus resets, shared effects and meters.",
+    "blocksWithMissingFramesFields": ["index", "cursor", "gapNs", "elapsedNs", "threadCpuNs", "underfilledBefore", "underfilledAfter"],
+    "traceSummaryNs": ["p50", "p95", "p99", "max"],
+    "runs": [
+      {
+        "tag": "old",
+        "loopBlocks": 94,
+        "durationSeconds": 120,
+        "blocks": 44893,
+        "p95p99max": [262144, 262144, 1048576],
+        "miss": 0,
+        "xruns": 0,
+        "other": [0, 0, 0],
+        "cursorTop": [],
+        "wraps": 477,
+        "missAtWrap": 0,
+        "xrunsDuringWrapBlock": 0,
+        "largestWrapGap": 5891250,
+        "atWrap": {
+          "total": [289500, 369792, 414583, 989417],
+          "thread": [288875, 369583, 413416, 988916],
+          "channels": [88750, 127000, 140250, 162708],
+          "channelThread": [88791, 127083, 140583, 162834],
+          "mixer": [53500, 65500, 77542, 703917],
+          "mixerThread": [53500, 65666, 77416, 703875],
+          "seek": [147042, 192834, 214375, 791959],
+          "seekThread": [147000, 192791, 214375, 791959]
+        },
+        "normal": [109875, 143541, 158583, 283041],
+        "blocksWithMissingFrames": [],
+        "missingFrameCounts": []
+      },
+      {
+        "tag": "long-old",
+        "loopBlocks": 6000,
+        "durationSeconds": 600,
+        "blocks": 224488,
+        "p95p99max": [262144, 262144, 8388608],
+        "miss": 2,
+        "xruns": 0,
+        "other": [0, 0, 0],
+        "cursorTop": [],
+        "wraps": 37,
+        "missAtWrap": 0,
+        "xrunsDuringWrapBlock": 0,
+        "largestWrapGap": 5454375,
+        "atWrap": {
+          "total": [422959, 1378833, 2407041, 2407041],
+          "thread": [423000, 1320375, 1674916, 1674916],
+          "channels": [113500, 255916, 281792, 281792],
+          "channelThread": [113541, 239292, 256042, 256042],
+          "mixer": [187500, 1110417, 1994125, 1994125],
+          "mixerThread": [187958, 1052417, 1304792, 1304792],
+          "seek": [317667, 1238458, 2280208, 2280208],
+          "seekThread": [317666, 1180083, 1547959, 1547959]
+        },
+        "normal": [129500, 162000, 179791, 4777875],
+        "blocksWithMissingFrames": [],
+        "missingFrameCounts": []
+      },
+      {
+        "tag": "long-new",
+        "loopBlocks": 6000,
+        "durationSeconds": 600,
+        "blocks": 223854,
+        "p95p99max": [262144, 262144, 8388608],
+        "miss": 5,
+        "xruns": 1,
+        "other": [0, 0, 0],
+        "cursorTop": [
+          [356352, 1]
+        ],
+        "wraps": 37,
+        "missAtWrap": 0,
+        "xrunsDuringWrapBlock": 0,
+        "largestWrapGap": 4170584,
+        "atWrap": {
+          "total": [170250, 634250, 732375, 732375],
+          "thread": [170000, 296375, 370000, 370000],
+          "channels": [31417, 455292, 477542, 477542],
+          "channelThread": [31000, 118166, 259916, 259916],
+          "mixer": [14000, 133750, 141625, 141625],
+          "mixerThread": [13917, 70875, 87417, 87417],
+          "seek": [48417, 494000, 622916, 622916],
+          "seekThread": [48375, 154875, 276625, 276625]
+        },
+        "normal": [127708, 164208, 189375, 6455500],
+        "blocksWithMissingFrames": [
+          [164789, 356352, 3683292, 6455500, 190458, 0, 1]
+        ],
+        "missingFrameCounts": [14]
+      },
+      {
+        "tag": "new",
+        "loopBlocks": 94,
+        "durationSeconds": 120,
+        "blocks": 44921,
+        "p95p99max": [262144, 262144, 2097152],
+        "miss": 0,
+        "xruns": 0,
+        "other": [0, 0, 0],
+        "cursorTop": [],
+        "wraps": 477,
+        "missAtWrap": 0,
+        "xrunsDuringWrapBlock": 0,
+        "largestWrapGap": 7716042,
+        "atWrap": {
+          "total": [182583, 224833, 259083, 601792],
+          "thread": [181875, 224000, 258666, 537875],
+          "channels": [15958, 21083, 26250, 384541],
+          "channelThread": [16000, 21125, 26209, 334042],
+          "mixer": [7292, 13708, 18917, 113292],
+          "mixerThread": [7250, 13375, 18958, 41708],
+          "seek": [24542, 35209, 46542, 398958],
+          "seekThread": [24500, 35166, 45709, 348292]
+        },
+        "normal": [121625, 156708, 178750, 1745750],
+        "blocksWithMissingFrames": [],
+        "missingFrameCounts": []
+      },
+      {
+        "tag": "new-r2",
+        "loopBlocks": 94,
+        "durationSeconds": 120,
+        "blocks": 44983,
+        "p95p99max": [262144, 262144, 524288],
+        "miss": 0,
+        "xruns": 0,
+        "other": [0, 0, 0],
+        "cursorTop": [],
+        "wraps": 478,
+        "missAtWrap": 0,
+        "xrunsDuringWrapBlock": 0,
+        "largestWrapGap": 4392542,
+        "atWrap": {
+          "total": [183500, 222875, 240208, 287000],
+          "thread": [183125, 222334, 239750, 286209],
+          "channels": [15708, 19250, 21958, 28917],
+          "channelThread": [15709, 19250, 22000, 28917],
+          "mixer": [7750, 12667, 15000, 17250],
+          "mixerThread": [7667, 12875, 14958, 17333],
+          "seek": [24833, 33041, 36250, 44875],
+          "seekThread": [24791, 32958, 36250, 44792]
+        },
+        "normal": [122583, 155041, 173000, 262292],
+        "blocksWithMissingFrames": [],
+        "missingFrameCounts": []
+      },
+      {
+        "tag": "old-r2",
+        "loopBlocks": 94,
+        "durationSeconds": 120,
+        "blocks": 44868,
+        "p95p99max": [262144, 524288, 1048576],
+        "miss": 0,
+        "xruns": 0,
+        "other": [0, 0, 0],
+        "cursorTop": [],
+        "wraps": 477,
+        "missAtWrap": 0,
+        "xrunsDuringWrapBlock": 0,
+        "largestWrapGap": 6019792,
+        "atWrap": {
+          "total": [332541, 416750, 475500, 702083],
+          "thread": [332208, 416542, 475333, 701958],
+          "channels": [101667, 138542, 178792, 222917],
+          "channelThread": [101750, 138583, 179209, 223500],
+          "mixer": [62709, 73292, 84250, 419583],
+          "mixerThread": [62667, 73125, 84625, 419667],
+          "seek": [167375, 213542, 290292, 526083],
+          "seekThread": [167292, 213542, 290250, 526083]
+        },
+        "normal": [123625, 154875, 171209, 401917],
+        "blocksWithMissingFrames": [],
+        "missingFrameCounts": []
+      }
+    ],
+    "criterion": {
+      "name": "render/offline/loop_boundary_16tracks",
+      "sampleSize": 40,
+      "loopBlocks": 1,
+      "columns": ["lower", "estimate", "upper"],
+      "oldUs": [603.56, 636.52, 664.8],
+      "newUs": [322.87, 343.12, 361.72]
+    }
+  },
+  "asymmetricInputs": {
+    "method": "Stereo float32 WAV generated at 44100 Hz. Left peak 0.5 sine 997 Hz, right 2^-exponent cosine 1592 Hz. Compare the dry sampler with one neutral Utility or 37% channel and 100% master Utility, independently on each target. Native WAV and two live Wasm targets, 128 frames per block. No system device.",
+    "runtimes": ["native", "wasm", "lite"],
+    "sampleRatesHz": [44100, 48000, 88200, 96000, 176400, 192000],
+    "framesPerCase": 8192,
+    "casesPerVersion": 180,
+    "originalSha256": [
+      "644bb2deb1f82c44190c997209415ef3c2dd9ce8a514a8f8ef38b0b174c61c1f",
+      "741edeb4c2fa2c29e999b04075b8d24d408f48c1ae085526a64f4c86d88e3328",
+      "ebd3451a7b5e28044d63187ebec779f9dc4f5a5dfaf7ef0ed103bc43d25bb94e"
+    ],
+    "updatedSha256": [
+      "24c0a0754adc1a750fe9832a1c20a4a9caceff0b7057d8df56f6358fc139c122",
+      "2d403d48a0557418d1f21a8c1baf55990e358f4c08c1c8a7bc8a3105197795ed",
+      "2673f88cc00c61f67f1deb58c0a5319a41111b393d72f7b02105ce7ca8c62624"
+    ],
+    "comparedChannelValuesPerVersion": 2949120,
+    "oldBitDifferences": 1625295,
+    "newBitDifferences": 0,
+    "oldColumns": [
+      "rightAmplitudeExponent",
+      "inserts",
+      "channel",
+      "dryNonzero",
+      "bitDifferences",
+      "nonzeroToZero",
+      "maxAbsoluteDifference",
+      "minimumFiniteSignalToErrorDb",
+      "maximumFiniteSignalToErrorDb"
+    ],
+    "oldResults": [
+      [1, "utility", 0, 137745, 72786, 0, 1.4901161193847656e-7, 142.98390279893152, 143.3114190367665],
+      [1, "utility", 1, 137748, 71973, 3, 1.4901161193847656e-7, 142.95686596775187, 143.25693621599098],
+      [1, "chain", 0, 137745, 79926, 0, 1.4901161193847656e-7, 141.99086493092037, 142.2463251533043],
+      [1, "chain", 1, 137748, 79233, 0, 1.4901161193847656e-7, 141.88532731929126, 142.19128604601056],
+      [15, "utility", 0, 137745, 1062, 0, 1.1920928955078125e-7, 158.9941122289612, 162.68426666127033],
+      [15, "utility", 1, 137748, 137733, 0, 1.633452484384179e-8, 69.52270777919003, 69.71050728521816],
+      [15, "chain", 0, 137745, 54711, 0, 1.4901161193847656e-7, 143.75987358642695, 144.23553519382435],
+      [15, "chain", 1, 137748, 137733, 0, 1.633452484384179e-8, 69.51552767012362, 69.70169935880733],
+      [23, "utility", 0, 137745, 66, 0, 1.1920928955078125e-7, 166.67710048598806, 175.258573624332],
+      [23, "utility", 1, 137748, 137745, 0, 1.5697750654908305e-8, 21.712734114985416, 21.97042174145639],
+      [23, "chain", 0, 137745, 54546, 0, 1.4901161193847656e-7, 143.81996611948628, 144.23209375761846],
+      [23, "chain", 1, 137748, 137745, 0, 1.5697750654908305e-8, 21.712734114985416, 21.97042174145639],
+      [27, "utility", 0, 137745, 0, 0, 0, null, null],
+      [27, "utility", 1, 137748, 137745, 66, 7.728717998922718e-9, 0.6991560518202055, 0.7108298124129552],
+      [27, "chain", 0, 137745, 54528, 0, 1.4901161193847656e-7, 143.81996611948628, 144.23873696682017],
+      [27, "chain", 1, 137748, 137745, 66, 7.728717998922718e-9, 0.6991560518202055, 0.7108298124129552],
+      [42, "utility", 0, 137745, 0, 0, 0, null, null],
+      [42, "utility", 1, 137748, 137745, 137325, 2.2741804641714103e-13, 0, 2.3281892004108456e-8],
+      [42, "chain", 0, 137745, 54528, 0, 1.4901161193847656e-7, 143.81996611948628, 144.23873696682017],
+      [42, "chain", 1, 137748, 137745, 137325, 2.2741804641714103e-13, 0, 2.3281892004108456e-8]
+    ]
+  },
+  "browser": {
+    "browser": "160.0.8195.19",
+    "sink": "none",
+    "comparedChannelValues": 196608,
+    "columns": [
+      "rateHz",
+      "largeAsymmetricInput",
+      "sourceBytes",
+      "importElapsedMs",
+      "cursorAdvance",
+      "liveImportUnderruns",
+      "peakLeft",
+      "peakRight",
+      "maxDifferenceLeft",
+      "maxDifferenceRight",
+      "captureUnderruns"
+    ],
+    "runs": [
+      [44100, 0, 65580, 11.32, 384, 0, 9.538850918033859e-7, 7.451751216080993e-9, 0, 0, 0],
+      [48000, 0, 65580, 13.68, 512, 0, 9.538787253404735e-7, 7.451897765520243e-9, 0, 0, 0],
+      [88200, 0, 65580, 12.355, 896, 0, 9.537761798128486e-7, 7.452034544996877e-9, 0, 0, 0],
+      [96000, 0, 65580, 17.305, 1920, 0, 9.537632195133483e-7, 7.451918193623897e-9, 0, 0, 0],
+      [176400, 0, 65580, 17.225, 1792, 0, 9.537043297314085e-7, 7.451133043900882e-9, 0, 0, 0],
+      [192000, 0, 65580, 15.595, 3840, 0, 9.536997822578996e-7, 7.451059325092046e-9, 0, 0, 0],
+      [44100, 1, 67108908, 1292.85, 57344, 0, 0.5001105070114136, 7.451751216080993e-9, 0, 0, 0],
+      [48000, 1, 67108908, 1332.96, 64384, 0, 0.5001071691513062, 7.451897765520243e-9, 0, 0, 0],
+      [88200, 1, 67108908, 1262.365, 111232, 0, 0.5000534057617188, 7.452034544996877e-9, 0, 0, 0],
+      [96000, 1, 67108908, 1155.685, 111360, 0, 0.5000466108322144, 7.451918193623897e-9, 0, 0, 0],
+      [176400, 1, 67108908, 1365.815, 240000, 0, 0.5000157356262207, 7.451133043900882e-9, 0, 0, 0],
+      [192000, 1, 67108908, 1305.145, 251520, 0, 0.5000133514404297, 7.451059325092046e-9, 0, 0, 0]
+    ]
+  },
+  "wholeSongWorklet": {
+    "browser": "160.0.8195.19",
+    "wasmSha256": "2d403d48a0557418d1f21a8c1baf55990e358f4c08c1c8a7bc8a3105197795ed",
+    "start": 0,
+    "seconds": 195,
+    "buffering": "playback",
+    "sampleRate": 48000,
+    "blockSize": 128,
+    "elapsedSec": 195.10404999999702,
+    "frames": 9360000,
+    "quantums": 73125,
+    "underruns": 0,
+    "silenceFrames": 0,
+    "gaps": 0,
+    "longestGapFrames": 0,
+    "invalidSilenceValues": 0,
+    "sink": "none",
+    "bufferFrames": 4096,
+    "samples": 217,
+    "importAndCompileMs": 12161.829999998212,
+    "channelValues": 18720000,
+    "capturedSha256": "09cde166a28cd17ecac15e495515910a813acd8a6bf280a60a550b98d20203d9",
+    "nodeElapsedSec": 176.444942125,
+    "nodeThreadCpuSec": 102.700627,
+    "referenceSha256": "09cde166a28cd17ecac15e495515910a813acd8a6bf280a60a550b98d20203d9",
+    "differentBits": 0,
+    "nonfinite": 0,
+    "maxAbsDiff": 0,
+    "signalToErrorDb": null,
+    "peak": 0.8681358098983765,
+    "polls": 1933,
+    "firstPollWithUnderrunFrame": null,
+    "nativeComparison": {
+      "capturedSha256": "09cde166a28cd17ecac15e495515910a813acd8a6bf280a60a550b98d20203d9",
+      "nativeWavSha256": "2c94b7134b3d9657801042099a3687a33cbe934a34d28b1b3f40bdca024b8bfa",
+      "format": "float32, captured planar vs WAV interleaved",
+      "comparison": [
+        {
+          "channel": 0,
+          "whole": {
+            "differentSamples": 7263070,
+            "frames": 9360000,
+            "maxAbs": 6.556510925292969e-7,
+            "maxFrame": 6875533,
+            "rmsDbfs": -148.76980461032565,
+            "signalToDifferenceDb": 135.347239741183
+          },
+          "body": {
+            "differentSamples": 7131851,
+            "frames": 9216000,
+            "maxAbs": 6.556510925292969e-7,
+            "maxFrame": 6875533,
+            "rmsDbfs": -148.70247345047684,
+            "signalToDifferenceDb": 135.3472410718773
+          },
+          "tail": {
+            "differentSamples": 131219,
+            "frames": 144000,
+            "maxAbs": 4.6566128730773926e-9,
+            "maxFrame": 9216648,
+            "rmsDbfs": -192.75870419513225,
+            "signalToDifferenceDb": 132.34564708750608
+          }
+        },
+        {
+          "channel": 1,
+          "whole": {
+            "differentSamples": 7293348,
+            "frames": 9360000,
+            "maxAbs": 5.364418029785156e-7,
+            "maxFrame": 6230165,
+            "rmsDbfs": -148.65332472097865,
+            "signalToDifferenceDb": 135.31017125625897
+          },
+          "body": {
+            "differentSamples": 7164826,
+            "frames": 9216000,
+            "maxAbs": 5.364418029785156e-7,
+            "maxFrame": 6230165,
+            "rmsDbfs": -148.5859947866023,
+            "signalToDifferenceDb": 135.31017302369543
+          },
+          "tail": {
+            "differentSamples": 128522,
+            "frames": 144000,
+            "maxAbs": 5.587935447692871e-9,
+            "maxFrame": 9216355,
+            "rmsDbfs": -191.00006821721254,
+            "signalToDifferenceDb": 132.68133829201014
+          }
+        }
+      ]
+    }
+  },
+  "master": {
+    "sampleCount": 217,
+    "plugins": 28,
+    "snapshotSha256": "9110a69bf673ac72bf4061ae1ff648b69eea3592016195a057cf9b53623b3083",
+    "oxpSha256": {
+      "example.drums.oxp": "f51127cf8187edf5a629ba9b76047c3a1924b83026785ef80c22f89142487ce4",
+      "oxitone.additive.oxp": "dcfc770dfcbfde9ffb1cfdbd9b06f641480a1b754f1edddd00bf649baa8609b7",
+      "oxitone.bitcrush.oxp": "470e450ebe4eecf592c2c9ef54881d76b1f193d361ffbbe88d9615f8fef31f51",
+      "oxitone.bus-compressor.oxp": "6543bee5ed85711f5a5b1806a6cab61b9aee23999bf516a261167ab253d9fe09",
+      "oxitone.chorus.oxp": "d48e85294a6b812bbde87cf7c76b8801c5525d8f6f421baa9da338ca2e645cba",
+      "oxitone.clipper.oxp": "6471833d9019824cdc9423d758a60b80f52bed9629e07645f7389579c20bb251",
+      "oxitone.compressor.oxp": "5cbf53a07a6a2bbbedf8a28077520d64c1c58cc4a12c5461d9f4ce00a1196142",
+      "oxitone.delay.oxp": "3e388105caf1028e12771a66ddf9a3b823dcf4bf7d6d1c7bda1f985f22373155",
+      "oxitone.distortion.oxp": "ff12bde05baa89c5ef433cbf64e77192cc60e3ca9ab9c4561b034a18cee17318",
+      "oxitone.drumkit.oxp": "c48104d14a0a879bb52ed5960fc70699088b8a7514daee07cc679cdf9f2d316c",
+      "oxitone.dynamic-eq.oxp": "6fdbc962cc2911d73efee438443c0afe04004b54e8334890f6f002e602d7cff9",
+      "oxitone.eq.oxp": "f8ced3bf825b2508bf8b50b24348a7bc6460aab8f11a6d9063973dd86401e609",
+      "oxitone.filter.oxp": "32ae7100c3d52d3241b0595923b0a9901a7d965e7ce65d6677332976ae4170a5",
+      "oxitone.flanger.oxp": "968c8e0b9554279318913a0b11869830f64216236f400cbb3adfb6ddafa3ba38",
+      "oxitone.limiter.oxp": "77d1d18a2f37138a13949e4e3d7a7a1bf54a202569818acbbe827049e75628f9",
+      "oxitone.maximizer.oxp": "1a07255fb98c60f049eb6e009ca3cface88c211a4184f6e2db7dbbe7b77538dc",
+      "oxitone.multiband-dynamics.oxp": "987fab18c1039929d8480e7e6162a6742ad4500fb411771f8e14aaeb92dd9415",
+      "oxitone.multisampler.oxp": "5346a1cde3206e912a86766f183d1f92d6d099d65f0b93f4399c588e2a8b9b23",
+      "oxitone.noise.oxp": "077e3e8d391d679c892f069a2485dc1fb6a24d7253236814840c3582aa35416d",
+      "oxitone.resonator.oxp": "6de8f1106fa9383893146542a4868e4fceadf9478d7a14145d5f434db8a59d94",
+      "oxitone.reverb.oxp": "2c2ca362b3c54bb3a985a978a3cda434e47e7cd21a91f9086f056c18edd01072",
+      "oxitone.saturator.oxp": "cf5e7f959c922791f7be176babb17dad9780fb5c845944f1a2cff822c9382022",
+      "oxitone.spectral-balancer.oxp": "a1801da88d001661978f47209c0a254f52055b0c98dda89ad8d105908de19f51",
+      "oxitone.spreader.oxp": "bc8d6a9520ea970b98e3c6677b646fbcf51051c65d1ecfa06a51d50ba79a0f42",
+      "oxitone.stereo-imager.oxp": "444c0d4abb81bec6c0a5053c7cc9236ec8fe809ded6e3b8b160e24402857f32e",
+      "oxitone.transient-shaper.oxp": "368a8024993712bcef1ae6be4805e826940cacf632a02037725c504107370c64",
+      "oxitone.utility.oxp": "5e09550a12681d53185cef9209725a17bd592e1f1fda0017a082a8374a756b4f",
+      "oxitone.wavetable.oxp": "27e8ca070b41e57d630556b06e72c771e6bdf9e81fb801000449593a726719ec"
+    },
+    "original": {
+      "peakDbfs": -1.2282477749982257,
+      "truePeakDbfs": -1.205124399199854,
+      "integratedLufs": -9.89478757708895,
+      "durationSeconds": 195,
+      "sampleRate": 48000
+    },
+    "updated": {
+      "peakDbfs": -1.2282471786405893,
+      "truePeakDbfs": -1.205124993972033,
+      "integratedLufs": -9.894787676779298,
+      "durationSeconds": 195,
+      "sampleRate": 48000
+    },
+    "graphLatencyProjectFrames": "1704",
+    "floatMasterComparison": {
+      "hashes": [
+        "2cc1719c8f7eb1c8fd396712685f9e75e318dd81a5ac663ce09a43b8af2d5330",
+        "90fb29c7c41c3e1b6cee8b2f2eb4e455b2fcfa6b2edeb082ade7d0ed67726ef2",
+        "a08a72e877ddbf8156751f6c8e1837d6ec8ba475c2fe6ecbc83c55abba56df3c"
+      ],
+      "host": {
+        "n": 18720000,
+        "differentValues": 15304933,
+        "signalToDifferenceDb": 133.127410115465,
+        "maximum": 6.556510925292969e-7,
+        "maximumAtSeconds": 47.54690625,
+        "rmsDifferenceDbfs": -146.51008770532417,
+        "largestActiveSecondDifferences": [
+          [27, -15.230831970832758, 130.82428270347125],
+          [31, -16.009053900221723, 130.9750177484308],
+          [104, -15.011171514783271, 131.05740340037747]
+        ]
+      },
+      "oxp": {
+        "n": 18720000,
+        "differentValues": 16320537,
+        "signalToDifferenceDb": 131.23503604869993,
+        "maximum": 0.0000015497207641601562,
+        "maximumAtSeconds": 127.83917708333334,
+        "rmsDifferenceDbfs": -144.61771364261128,
+        "largestActiveSecondDifferences": [
+          [121, -10.499774922375861, 129.32742210880147],
+          [118, -10.551873440723085, 129.68712812900182],
+          [156, -10.526938184924237, 129.70129177563575]
+        ]
+      },
+      "both": {
+        "n": 18720000,
+        "differentValues": 16353759,
+        "signalToDifferenceDb": 131.1207381746973,
+        "maximum": 0.0000016689300537109375,
+        "maximumAtSeconds": 127.83917708333334,
+        "rmsDifferenceDbfs": -144.50341576455642,
+        "largestActiveSecondDifferences": [
+          [121, -10.499774968432554, 129.32408589375873],
+          [118, -10.551873430946436, 129.66605726673396],
+          [156, -10.526938232985879, 129.77052789620467]
+        ]
+      }
+    },
+    "plan": "Compare the original engine with its original OXP packages, the updated engine with the originals, then the updated engine with rebuilt packages. The three PCM hashes cover float32 interleaved data without the WAV header.",
+    "wasmAgainstNativePcm24": {
+      "renderSeconds": 265.357614333,
+      "realtimeMultiple": 0.7348573753579669,
+      "p95Ms": 21.48966599999403,
+      "p99Ms": 41.31324999999924,
+      "processBlocks": 4000,
+      "processStartBar": 24,
+      "profiles": [
+        {
+          "bar": 24,
+          "budgetMs": 2.6666666666666665,
+          "processBlocks": 4000,
+          "wall": {
+            "meanMs": 4.095025343000002,
+            "p95Ms": 21.48966599999403,
+            "p99Ms": 41.31324999999924,
+            "overBudget": 759
+          },
+          "threadCpu": {
+            "meanMs": 1.4009810000000011,
+            "p95Ms": 1.648,
+            "p99Ms": 1.8,
+            "overBudget": 1
+          },
+          "memoryBefore": {
+            "bytes": 857604096,
+            "allocations": 307550,
+            "deallocations": 217183
+          },
+          "memoryAfter": {
+            "bytes": 857604096,
+            "allocations": 307550,
+            "deallocations": 217183
+          }
+        }
+      ],
+      "pcmComparison": [
+        {
+          "maxDifferenceLsb": 6,
+          "rmsError": 5.165155378619772e-8,
+          "signalToErrorDb": 132.31576732072395
+        },
+        {
+          "maxDifferenceLsb": 5,
+          "rmsError": 5.238171702122426e-8,
+          "signalToErrorDb": 132.2732519337663
+        }
+      ],
+      "maxPcmDifference": 7.152557373046875e-7,
+      "processAllocations": 0,
+      "processDeallocations": 0
+    },
+    "encoded": {
+      "columns": [
+        "file",
+        "codec",
+        "sourceBitDepth",
+        "ffmpegFrames",
+        "integratedLufs",
+        "samplePeakDbfs",
+        "samplesAboveUnity",
+        "truePeakDbtp",
+        "minus1DbDbtp",
+        "minus2DbDbtp",
+        "minus3DbDbtp"
+      ],
+      "rows": [
+        ["wav24.wav", "pcm_s24le", 24, 9360000, -9.9, -1.2282477749982257, 0, -1.206349],
+        ["float.wav", "pcm_f32le", 32, 9360000, -9.9, -1.2282471786405893, 0, -1.206348],
+        ["flac24.flac", "flac", 24, 9360000, -9.9, -1.2282465822829935, 0, -1.206349],
+        ["flac16.flac", "flac", 16, 9360000, -9.9, -1.228269243900409, 0, -1.206413],
+        ["mp3192.mp3", "mp3", null, 9360000, -10.2, -0.23054980470016506, 0, 0.067977, -0.6613469481754991, -1.491508, -3.013768],
+        ["mp3q0.mp3", "mp3", null, 9360000, -9.9, 0.07215019082547339, 1, 0.192941, -0.670591, -1.863495, -2.780891],
+        ["ogg50.ogg", "vorbis", null, 9360000, -10.1, 0.5852302580492467, 17, 0.704317, -0.340927, -1.266775, -2.057133],
+        ["m4a192.m4a", "aac", null, 9360000, -10, -0.002977396602818281, 0, 0.162084, -0.764199, -2.0553859380838837, -2.9542],
+        ["adts192.aac", "aac", null, 9362432, -10, -0.002977396602818281, 0, 0.162084, -0.764199, -2.0553859380838837, -2.9542],
+        ["m4a320.m4a", "aac", null, 9360000, -10, -0.7437110851695781, 0, -0.743711, -1.607824, -2.379099, -3.639064]
+      ],
+      "encodedAtMinus2PassingCeilingMinus1": 6
+    }
+  },
+  "notificationPlayback": {
+    "revision": "ed09406235723acba750c8730ea469d1634be05e",
+    "methods": [
+      "Same production code as normal playback. Test-only OXP loading and observer in the render crate. Driver does not open any audio output.",
+      "Simulate a parked writer at each buffered pull and run it when the callback signals. Assert that each decision matches the actual writer capacity, then compare 195 seconds of output bit for bit.",
+      "The 48 kHz buffered pulls include at least 1024 post-roll frames. Reported SHA-256 covers the first 195 seconds only."
+    ],
+    "comparedChannelValues": 496392000,
+    "notificationChecks": 1722394,
+    "signaled": 661168,
+    "columns": [
+      "mode",
+      "deviceRateHz",
+      "minimum",
+      "maximum",
+      "renderAheadBlocks",
+      "frames",
+      "pulls",
+      "wakeChecks",
+      "signals",
+      "blocks",
+      "differentBitPatterns",
+      "xruns",
+      "p99PullNs",
+      "p99BlockNs",
+      "maxPullNs",
+      "maxBlockNs",
+      "sha256PlanarFloat32"
+    ],
+    "runs": [
+      [
+        "buffered",
+        48000,
+        128,
+        128,
+        4,
+        9360000,
+        73133,
+        73133,
+        73133,
+        73136,
+        0,
+        0,
+        12625,
+        13439208,
+        9055125,
+        125790542,
+        "90cd48263a3c84ea676e97f63357502ea97c97c86c2a09ad19da49c79714846f"
+      ],
+      ["direct", 48000, 128, 128, 0, 9360000, 73125, 0, 0, 73125, 0, 0, 12332208, 12332208, 46621083, 46621083, "90cd48263a3c84ea676e97f63357502ea97c97c86c2a09ad19da49c79714846f"],
+      [
+        "buffered",
+        8000,
+        128,
+        128,
+        4,
+        1560000,
+        12188,
+        12188,
+        12188,
+        73134,
+        0,
+        0,
+        10542,
+        11169458,
+        276958,
+        47386709,
+        "e920b67f8a0a78b852c55860489fc3ab451c508da4fc540bf695721d23ea4232"
+      ],
+      [
+        "buffered",
+        44100,
+        128,
+        128,
+        4,
+        8599500,
+        67184,
+        67184,
+        67184,
+        73129,
+        0,
+        0,
+        11875,
+        12153458,
+        3517417,
+        33903250,
+        "8b92ff1e92f5154b5b5621897a20962d92a4df9092521083b8643164f4ef6c74"
+      ],
+      [
+        "buffered",
+        88200,
+        128,
+        128,
+        4,
+        17199000,
+        134368,
+        134368,
+        73126,
+        73129,
+        0,
+        0,
+        11875,
+        12605209,
+        3771542,
+        55336833,
+        "bb4b988bd738fa3b49e7ddab8b9822f54a403efc3ddfb87fe2c6b5b8cabb9583"
+      ],
+      [
+        "buffered",
+        96000,
+        128,
+        128,
+        4,
+        18720000,
+        146250,
+        146250,
+        73125,
+        73129,
+        0,
+        0,
+        6958,
+        8502209,
+        8613958,
+        72157708,
+        "4af097e81b87e1b40f7f01872acefc000d4203359545114e3861d18e04d4057a"
+      ],
+      [
+        "buffered",
+        176400,
+        128,
+        128,
+        4,
+        34398000,
+        268735,
+        268735,
+        73126,
+        73129,
+        0,
+        0,
+        6875,
+        7530333,
+        13514417,
+        32928875,
+        "658083c3c60d6db2bcd0ccc14b599368e555d62f6a15a2837b32eb7805dfc32c"
+      ],
+      [
+        "buffered",
+        192000,
+        128,
+        128,
+        4,
+        37440000,
+        292500,
+        292500,
+        73125,
+        73129,
+        0,
+        0,
+        8500,
+        11391625,
+        14242834,
+        53412000,
+        "58a716654daa2d8c04bc237fe668e6f66edc879ec233873ff19e99c3ff414086"
+      ],
+      [
+        "buffered",
+        384000,
+        128,
+        128,
+        4,
+        74880000,
+        585000,
+        585000,
+        73125,
+        73129,
+        0,
+        0,
+        9500,
+        13547417,
+        20402708,
+        45448833,
+        "af6a56b8dee324e48f62285be5e4bbdc00854edc59e40e9bbdb840468ca24899"
+      ],
+      [
+        "buffered",
+        48000,
+        128,
+        129,
+        2,
+        9360000,
+        72850,
+        72850,
+        72850,
+        73135,
+        0,
+        0,
+        7500,
+        9228750,
+        7944625,
+        48558125,
+        "90cd48263a3c84ea676e97f63357502ea97c97c86c2a09ad19da49c79714846f"
+      ],
+      [
+        "buffered",
+        44100,
+        255,
+        256,
+        2,
+        8599500,
+        33658,
+        33658,
+        33658,
+        73128,
+        0,
+        0,
+        12208,
+        13541459,
+        569083,
+        70981292,
+        "8b92ff1e92f5154b5b5621897a20962d92a4df9092521083b8643164f4ef6c74"
+      ],
+      [
+        "buffered",
+        96000,
+        512,
+        513,
+        2,
+        18720000,
+        36528,
+        36528,
+        36528,
+        73129,
+        0,
+        0,
+        13125,
+        9935333,
+        10229709,
+        66030291,
+        "4af097e81b87e1b40f7f01872acefc000d4203359545114e3861d18e04d4057a"
+      ]
+    ]
+  },
+  "zeroFillFields": ["underfilledPulls", "partiallyFilledPulls", "missingDeviceFrames", "silenceMs"],
+  "timed": {
+    "post": [
+      {
+        "projectRateHz": 48000,
+        "deviceRateHz": 192000,
+        "renderAheadBlocks": 4,
+        "graphLatencyProjectFrames": 1704,
+        "outputLatencyProjectFrames": 681,
+        "ringProjectFrames": 512,
+        "deviceBufferProjectFrames": 32,
+        "resamplerProjectFrames": 128,
+        "seconds": 195,
+        "cursor": 9366784,
+        "wallSeconds": 196.168448708,
+        "blocks": 73182,
+        "xruns": 0,
+        "deadlineMisses": 0,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 0,
+        "blockTimeNs": {
+          "p50": 1048576,
+          "p95": 1048576,
+          "p99": 1048576,
+          "max": 2097152
+        },
+        "eventCount": 0,
+        "pluginFaults": 0,
+        "polls": 960,
+        "firstPollWithDeadlineMissFrame": null,
+        "firstPollWithXrunFrame": null,
+        "zeroFill": [0, 0, 0, 0],
+        "underrunCursorCounts": []
+      },
+      {
+        "projectRateHz": 48000,
+        "deviceRateHz": 48000,
+        "renderAheadBlocks": 4,
+        "graphLatencyProjectFrames": 1704,
+        "outputLatencyProjectFrames": 674,
+        "ringProjectFrames": 512,
+        "deviceBufferProjectFrames": 128,
+        "resamplerProjectFrames": 0,
+        "seconds": 195,
+        "cursor": 9362048,
+        "wallSeconds": 195.258030208,
+        "blocks": 73146,
+        "xruns": 0,
+        "deadlineMisses": 0,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 0,
+        "blockTimeNs": {
+          "p50": 524288,
+          "p95": 1048576,
+          "p99": 1048576,
+          "max": 4194304
+        },
+        "eventCount": 0,
+        "pluginFaults": 0,
+        "polls": 959,
+        "firstPollWithDeadlineMissFrame": null,
+        "firstPollWithXrunFrame": null,
+        "zeroFill": [0, 0, 0, 0],
+        "underrunCursorCounts": []
+      },
+      {
+        "projectRateHz": 48000,
+        "deviceRateHz": 384000,
+        "renderAheadBlocks": 4,
+        "graphLatencyProjectFrames": 1704,
+        "outputLatencyProjectFrames": 660,
+        "ringProjectFrames": 512,
+        "deviceBufferProjectFrames": 16,
+        "resamplerProjectFrames": 128,
+        "seconds": 195,
+        "cursor": 9360384,
+        "wallSeconds": 196.101528708,
+        "blocks": 73133,
+        "xruns": 0,
+        "deadlineMisses": 3,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 0,
+        "blockTimeNs": {
+          "p50": 1048576,
+          "p95": 1048576,
+          "p99": 1048576,
+          "max": 8388608
+        },
+        "eventCount": 0,
+        "pluginFaults": 0,
+        "polls": 969,
+        "firstPollWithDeadlineMissFrame": 1881344,
+        "firstPollWithXrunFrame": null,
+        "zeroFill": [0, 0, 0, 0],
+        "underrunCursorCounts": []
+      },
+      {
+        "projectRateHz": 48000,
+        "deviceRateHz": 176400,
+        "renderAheadBlocks": 4,
+        "graphLatencyProjectFrames": 1704,
+        "outputLatencyProjectFrames": 686,
+        "ringProjectFrames": 513,
+        "deviceBufferProjectFrames": 35,
+        "resamplerProjectFrames": 128,
+        "seconds": 195,
+        "cursor": 9366912,
+        "wallSeconds": 195.47681325,
+        "blocks": 73183,
+        "xruns": 0,
+        "deadlineMisses": 0,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 0,
+        "blockTimeNs": {
+          "p50": 524288,
+          "p95": 1048576,
+          "p99": 1048576,
+          "max": 2097152
+        },
+        "eventCount": 0,
+        "pluginFaults": 0,
+        "polls": 965,
+        "firstPollWithDeadlineMissFrame": null,
+        "firstPollWithXrunFrame": null,
+        "zeroFill": [0, 0, 0, 0],
+        "underrunCursorCounts": []
+      },
+      {
+        "projectRateHz": 48000,
+        "deviceRateHz": 96000,
+        "renderAheadBlocks": 4,
+        "graphLatencyProjectFrames": 1704,
+        "outputLatencyProjectFrames": 721,
+        "ringProjectFrames": 512,
+        "deviceBufferProjectFrames": 64,
+        "resamplerProjectFrames": 128,
+        "seconds": 195,
+        "cursor": 9362560,
+        "wallSeconds": 199.065987166,
+        "blocks": 73149,
+        "xruns": 9,
+        "deadlineMisses": 33,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 0,
+        "blockTimeNs": {
+          "p50": 524288,
+          "p95": 1048576,
+          "p99": 1048576,
+          "max": 16777216
+        },
+        "eventCount": 9,
+        "pluginFaults": 0,
+        "polls": 982,
+        "firstPollWithDeadlineMissFrame": 165632,
+        "firstPollWithXrunFrame": 4303360,
+        "zeroFill": [9, 0, 1152, 12],
+        "underrunCursorCounts": [
+          [4296192, 4],
+          [4296320, 3],
+          [4998912, 2]
+        ]
+      },
+      {
+        "projectRateHz": 48000,
+        "deviceRateHz": 44100,
+        "renderAheadBlocks": 4,
+        "graphLatencyProjectFrames": 1704,
+        "outputLatencyProjectFrames": 830,
+        "ringProjectFrames": 514,
+        "deviceBufferProjectFrames": 139,
+        "resamplerProjectFrames": 140,
+        "seconds": 195,
+        "cursor": 9364224,
+        "wallSeconds": 195.809815083,
+        "blocks": 73164,
+        "xruns": 0,
+        "deadlineMisses": 0,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 0,
+        "blockTimeNs": {
+          "p50": 524288,
+          "p95": 1048576,
+          "p99": 1048576,
+          "max": 2097152
+        },
+        "eventCount": 0,
+        "pluginFaults": 0,
+        "polls": 964,
+        "firstPollWithDeadlineMissFrame": null,
+        "firstPollWithXrunFrame": null,
+        "zeroFill": [0, 0, 0, 0],
+        "underrunCursorCounts": []
+      },
+      {
+        "projectRateHz": 48000,
+        "deviceRateHz": 8000,
+        "renderAheadBlocks": 4,
+        "graphLatencyProjectFrames": 1704,
+        "outputLatencyProjectFrames": 2682,
+        "ringProjectFrames": 942,
+        "deviceBufferProjectFrames": 768,
+        "resamplerProjectFrames": 768,
+        "seconds": 195,
+        "cursor": 9361152,
+        "wallSeconds": 195.016472208,
+        "blocks": 73146,
+        "xruns": 0,
+        "deadlineMisses": 0,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 0,
+        "blockTimeNs": {
+          "p50": 524288,
+          "p95": 1048576,
+          "p99": 1048576,
+          "max": 2097152
+        },
+        "eventCount": 0,
+        "pluginFaults": 0,
+        "polls": 961,
+        "firstPollWithDeadlineMissFrame": null,
+        "firstPollWithXrunFrame": null,
+        "zeroFill": [0, 0, 0, 0],
+        "underrunCursorCounts": []
+      },
+      {
+        "projectRateHz": 48000,
+        "deviceRateHz": 88200,
+        "renderAheadBlocks": 4,
+        "graphLatencyProjectFrames": 1704,
+        "outputLatencyProjectFrames": 730,
+        "ringProjectFrames": 514,
+        "deviceBufferProjectFrames": 70,
+        "resamplerProjectFrames": 128,
+        "seconds": 195,
+        "cursor": 9361408,
+        "wallSeconds": 195.881270084,
+        "blocks": 73141,
+        "xruns": 0,
+        "deadlineMisses": 0,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 0,
+        "blockTimeNs": {
+          "p50": 1048576,
+          "p95": 1048576,
+          "p99": 1048576,
+          "max": 2097152
+        },
+        "eventCount": 0,
+        "pluginFaults": 0,
+        "polls": 966,
+        "firstPollWithDeadlineMissFrame": null,
+        "firstPollWithXrunFrame": null,
+        "zeroFill": [0, 0, 0, 0],
+        "underrunCursorCounts": []
+      },
+      {
+        "projectRateHz": 48000,
+        "deviceRateHz": 192000,
+        "renderAheadBlocks": 8,
+        "graphLatencyProjectFrames": 1704,
+        "outputLatencyProjectFrames": 1193,
+        "ringProjectFrames": 1024,
+        "deviceBufferProjectFrames": 32,
+        "resamplerProjectFrames": 128,
+        "seconds": 195,
+        "cursor": 9362944,
+        "wallSeconds": 195.636289792,
+        "blocks": 73156,
+        "xruns": 122,
+        "deadlineMisses": 87,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 1,
+        "blockTimeNs": {
+          "p50": 1048576,
+          "p95": 1048576,
+          "p99": 1048576,
+          "max": 134217728
+        },
+        "eventCount": 123,
+        "pluginFaults": 0,
+        "polls": 966,
+        "firstPollWithDeadlineMissFrame": 3846016,
+        "firstPollWithXrunFrame": 5581568,
+        "zeroFill": [122, 0, 15616, 81.333333],
+        "underrunCursorCounts": [
+          [5577600, 88],
+          [5577728, 24],
+          [5578112, 9],
+          [6096000, 1]
+        ]
+      },
+      {
+        "projectRateHz": 48000,
+        "deviceRateHz": 48000,
+        "renderAheadBlocks": 8,
+        "graphLatencyProjectFrames": 1704,
+        "outputLatencyProjectFrames": 1186,
+        "ringProjectFrames": 1024,
+        "deviceBufferProjectFrames": 128,
+        "resamplerProjectFrames": 0,
+        "seconds": 195,
+        "cursor": 9365376,
+        "wallSeconds": 195.151002792,
+        "blocks": 73176,
+        "xruns": 0,
+        "deadlineMisses": 2,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 0,
+        "blockTimeNs": {
+          "p50": 524288,
+          "p95": 1048576,
+          "p99": 1048576,
+          "max": 4194304
+        },
+        "eventCount": 0,
+        "pluginFaults": 0,
+        "polls": 963,
+        "firstPollWithDeadlineMissFrame": 116480,
+        "firstPollWithXrunFrame": null,
+        "zeroFill": [0, 0, 0, 0],
+        "underrunCursorCounts": []
+      },
+      {
+        "projectRateHz": 48000,
+        "deviceRateHz": 176400,
+        "renderAheadBlocks": 8,
+        "graphLatencyProjectFrames": 1704,
+        "outputLatencyProjectFrames": 1198,
+        "ringProjectFrames": 1025,
+        "deviceBufferProjectFrames": 35,
+        "resamplerProjectFrames": 128,
+        "seconds": 195,
+        "cursor": 9360128,
+        "wallSeconds": 195.185748666,
+        "blocks": 73135,
+        "xruns": 0,
+        "deadlineMisses": 4,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 0,
+        "blockTimeNs": {
+          "p50": 1048576,
+          "p95": 1048576,
+          "p99": 1048576,
+          "max": 8388608
+        },
+        "eventCount": 0,
+        "pluginFaults": 0,
+        "polls": 964,
+        "firstPollWithDeadlineMissFrame": 4017280,
+        "firstPollWithXrunFrame": null,
+        "zeroFill": [0, 0, 0, 0],
+        "underrunCursorCounts": []
+      },
+      {
+        "projectRateHz": 48000,
+        "deviceRateHz": 384000,
+        "renderAheadBlocks": 8,
+        "graphLatencyProjectFrames": 1704,
+        "outputLatencyProjectFrames": 1172,
+        "ringProjectFrames": 1024,
+        "deviceBufferProjectFrames": 16,
+        "resamplerProjectFrames": 128,
+        "seconds": 195,
+        "cursor": 9363200,
+        "wallSeconds": 195.321137208,
+        "blocks": 73159,
+        "xruns": 0,
+        "deadlineMisses": 1,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 0,
+        "blockTimeNs": {
+          "p50": 1048576,
+          "p95": 1048576,
+          "p99": 1048576,
+          "max": 4194304
+        },
+        "eventCount": 0,
+        "pluginFaults": 0,
+        "polls": 965,
+        "firstPollWithDeadlineMissFrame": 4677376,
+        "firstPollWithXrunFrame": null,
+        "zeroFill": [0, 0, 0, 0],
+        "underrunCursorCounts": []
+      },
+      {
+        "projectRateHz": 48000,
+        "deviceRateHz": 96000,
+        "renderAheadBlocks": 8,
+        "graphLatencyProjectFrames": 1704,
+        "outputLatencyProjectFrames": 1233,
+        "ringProjectFrames": 1024,
+        "deviceBufferProjectFrames": 64,
+        "resamplerProjectFrames": 128,
+        "seconds": 195,
+        "cursor": 9364224,
+        "wallSeconds": 195.880503375,
+        "blocks": 73167,
+        "xruns": 0,
+        "deadlineMisses": 4,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 0,
+        "blockTimeNs": {
+          "p50": 524288,
+          "p95": 1048576,
+          "p99": 1048576,
+          "max": 8388608
+        },
+        "eventCount": 0,
+        "pluginFaults": 0,
+        "polls": 966,
+        "firstPollWithDeadlineMissFrame": 3957120,
+        "firstPollWithXrunFrame": null,
+        "zeroFill": [0, 0, 0, 0],
+        "underrunCursorCounts": []
+      },
+      {
+        "projectRateHz": 48000,
+        "deviceRateHz": 44100,
+        "renderAheadBlocks": 8,
+        "graphLatencyProjectFrames": 1704,
+        "outputLatencyProjectFrames": 1343,
+        "ringProjectFrames": 1027,
+        "deviceBufferProjectFrames": 139,
+        "resamplerProjectFrames": 140,
+        "seconds": 195,
+        "cursor": 9367424,
+        "wallSeconds": 196.010530541,
+        "blocks": 73193,
+        "xruns": 0,
+        "deadlineMisses": 0,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 0,
+        "blockTimeNs": {
+          "p50": 524288,
+          "p95": 1048576,
+          "p99": 1048576,
+          "max": 2097152
+        },
+        "eventCount": 0,
+        "pluginFaults": 0,
+        "polls": 967,
+        "firstPollWithDeadlineMissFrame": null,
+        "firstPollWithXrunFrame": null,
+        "zeroFill": [0, 0, 0, 0],
+        "underrunCursorCounts": []
+      },
+      {
+        "projectRateHz": 48000,
+        "deviceRateHz": 8000,
+        "renderAheadBlocks": 8,
+        "graphLatencyProjectFrames": 1704,
+        "outputLatencyProjectFrames": 2796,
+        "ringProjectFrames": 1056,
+        "deviceBufferProjectFrames": 768,
+        "resamplerProjectFrames": 768,
+        "seconds": 195,
+        "cursor": 9368832,
+        "wallSeconds": 195.21535,
+        "blocks": 73207,
+        "xruns": 0,
+        "deadlineMisses": 0,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 0,
+        "blockTimeNs": {
+          "p50": 524288,
+          "p95": 1048576,
+          "p99": 1048576,
+          "max": 2097152
+        },
+        "eventCount": 0,
+        "pluginFaults": 0,
+        "polls": 963,
+        "firstPollWithDeadlineMissFrame": null,
+        "firstPollWithXrunFrame": null,
+        "zeroFill": [0, 0, 0, 0],
+        "underrunCursorCounts": []
+      },
+      {
+        "projectRateHz": 48000,
+        "deviceRateHz": 88200,
+        "renderAheadBlocks": 8,
+        "graphLatencyProjectFrames": 1704,
+        "outputLatencyProjectFrames": 1243,
+        "ringProjectFrames": 1027,
+        "deviceBufferProjectFrames": 70,
+        "resamplerProjectFrames": 128,
+        "seconds": 195,
+        "cursor": 9361664,
+        "wallSeconds": 199.52834025,
+        "blocks": 73146,
+        "xruns": 0,
+        "deadlineMisses": 12,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 0,
+        "blockTimeNs": {
+          "p50": 1048576,
+          "p95": 1048576,
+          "p99": 2097152,
+          "max": 8388608
+        },
+        "eventCount": 0,
+        "pluginFaults": 0,
+        "polls": 983,
+        "firstPollWithDeadlineMissFrame": 7041792,
+        "firstPollWithXrunFrame": null,
+        "zeroFill": [0, 0, 0, 0],
+        "underrunCursorCounts": []
+      },
+      {
+        "projectRateHz": 48000,
+        "deviceRateHz": 88200,
+        "renderAheadBlocks": 16,
+        "graphLatencyProjectFrames": 1704,
+        "outputLatencyProjectFrames": 2271,
+        "ringProjectFrames": 2055,
+        "deviceBufferProjectFrames": 70,
+        "resamplerProjectFrames": 128,
+        "seconds": 195,
+        "cursor": 9364352,
+        "wallSeconds": 195.750158125,
+        "blocks": 73176,
+        "xruns": 0,
+        "deadlineMisses": 2,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 0,
+        "blockTimeNs": {
+          "p50": 1048576,
+          "p95": 1048576,
+          "p99": 1048576,
+          "max": 16777216
+        },
+        "eventCount": 0,
+        "pluginFaults": 0,
+        "polls": 967,
+        "firstPollWithDeadlineMissFrame": 551296,
+        "firstPollWithXrunFrame": null,
+        "zeroFill": [0, 0, 0, 0],
+        "underrunCursorCounts": []
+      },
+      {
+        "projectRateHz": 48000,
+        "deviceRateHz": 8000,
+        "renderAheadBlocks": 16,
+        "graphLatencyProjectFrames": 1704,
+        "outputLatencyProjectFrames": 3852,
+        "ringProjectFrames": 2112,
+        "deviceBufferProjectFrames": 768,
+        "resamplerProjectFrames": 768,
+        "seconds": 195,
+        "cursor": 9362560,
+        "wallSeconds": 195.052420666,
+        "blocks": 73168,
+        "xruns": 0,
+        "deadlineMisses": 2,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 0,
+        "blockTimeNs": {
+          "p50": 524288,
+          "p95": 1048576,
+          "p99": 1048576,
+          "max": 4194304
+        },
+        "eventCount": 0,
+        "pluginFaults": 0,
+        "polls": 963,
+        "firstPollWithDeadlineMissFrame": 3235456,
+        "firstPollWithXrunFrame": null,
+        "zeroFill": [0, 0, 0, 0],
+        "underrunCursorCounts": []
+      },
+      {
+        "projectRateHz": 48000,
+        "deviceRateHz": 44100,
+        "renderAheadBlocks": 16,
+        "graphLatencyProjectFrames": 1704,
+        "outputLatencyProjectFrames": 2371,
+        "ringProjectFrames": 2055,
+        "deviceBufferProjectFrames": 139,
+        "resamplerProjectFrames": 140,
+        "seconds": 195,
+        "cursor": 9368064,
+        "wallSeconds": 201.851962375,
+        "blocks": 73205,
+        "xruns": 0,
+        "deadlineMisses": 0,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 0,
+        "blockTimeNs": {
+          "p50": 1048576,
+          "p95": 1048576,
+          "p99": 1048576,
+          "max": 2097152
+        },
+        "eventCount": 0,
+        "pluginFaults": 0,
+        "polls": 988,
+        "firstPollWithDeadlineMissFrame": null,
+        "firstPollWithXrunFrame": null,
+        "zeroFill": [0, 0, 0, 0],
+        "underrunCursorCounts": []
+      },
+      {
+        "projectRateHz": 48000,
+        "deviceRateHz": 96000,
+        "renderAheadBlocks": 16,
+        "graphLatencyProjectFrames": 1704,
+        "outputLatencyProjectFrames": 2257,
+        "ringProjectFrames": 2048,
+        "deviceBufferProjectFrames": 64,
+        "resamplerProjectFrames": 128,
+        "seconds": 195,
+        "cursor": 9360640,
+        "wallSeconds": 200.996311417,
+        "blocks": 73147,
+        "xruns": 0,
+        "deadlineMisses": 1,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 0,
+        "blockTimeNs": {
+          "p50": 1048576,
+          "p95": 1048576,
+          "p99": 1048576,
+          "max": 4194304
+        },
+        "eventCount": 0,
+        "pluginFaults": 0,
+        "polls": 981,
+        "firstPollWithDeadlineMissFrame": 57984,
+        "firstPollWithXrunFrame": null,
+        "zeroFill": [0, 0, 0, 0],
+        "underrunCursorCounts": []
+      },
+      {
+        "projectRateHz": 48000,
+        "deviceRateHz": 176400,
+        "renderAheadBlocks": 16,
+        "graphLatencyProjectFrames": 1704,
+        "outputLatencyProjectFrames": 2224,
+        "ringProjectFrames": 2051,
+        "deviceBufferProjectFrames": 35,
+        "resamplerProjectFrames": 128,
+        "seconds": 195,
+        "cursor": 9360640,
+        "wallSeconds": 203.84718225,
+        "blocks": 73147,
+        "xruns": 0,
+        "deadlineMisses": 0,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 0,
+        "blockTimeNs": {
+          "p50": 1048576,
+          "p95": 1048576,
+          "p99": 1048576,
+          "max": 4194304
+        },
+        "eventCount": 0,
+        "pluginFaults": 0,
+        "polls": 994,
+        "firstPollWithDeadlineMissFrame": null,
+        "firstPollWithXrunFrame": null,
+        "zeroFill": [0, 0, 0, 0],
+        "underrunCursorCounts": []
+      },
+      {
+        "projectRateHz": 48000,
+        "deviceRateHz": 384000,
+        "renderAheadBlocks": 16,
+        "graphLatencyProjectFrames": 1704,
+        "outputLatencyProjectFrames": 2196,
+        "ringProjectFrames": 2048,
+        "deviceBufferProjectFrames": 16,
+        "resamplerProjectFrames": 128,
+        "seconds": 195,
+        "cursor": 9364352,
+        "wallSeconds": 214.591649709,
+        "blocks": 73170,
+        "xruns": 0,
+        "deadlineMisses": 1,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 0,
+        "blockTimeNs": {
+          "p50": 1048576,
+          "p95": 1048576,
+          "p99": 1048576,
+          "max": 4194304
+        },
+        "eventCount": 0,
+        "pluginFaults": 0,
+        "polls": 1048,
+        "firstPollWithDeadlineMissFrame": 7686016,
+        "firstPollWithXrunFrame": null,
+        "zeroFill": [0, 0, 0, 0],
+        "underrunCursorCounts": []
+      },
+      {
+        "projectRateHz": 48000,
+        "deviceRateHz": 48000,
+        "renderAheadBlocks": 16,
+        "graphLatencyProjectFrames": 1704,
+        "outputLatencyProjectFrames": 2210,
+        "ringProjectFrames": 2048,
+        "deviceBufferProjectFrames": 128,
+        "resamplerProjectFrames": 0,
+        "seconds": 195,
+        "cursor": 9369088,
+        "wallSeconds": 195.978473375,
+        "blocks": 73213,
+        "xruns": 0,
+        "deadlineMisses": 0,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 0,
+        "blockTimeNs": {
+          "p50": 1048576,
+          "p95": 1048576,
+          "p99": 1048576,
+          "max": 2097152
+        },
+        "eventCount": 0,
+        "pluginFaults": 0,
+        "polls": 955,
+        "firstPollWithDeadlineMissFrame": null,
+        "firstPollWithXrunFrame": null,
+        "zeroFill": [0, 0, 0, 0],
+        "underrunCursorCounts": []
+      },
+      {
+        "projectRateHz": 48000,
+        "deviceRateHz": 192000,
+        "renderAheadBlocks": 16,
+        "graphLatencyProjectFrames": 1704,
+        "outputLatencyProjectFrames": 2217,
+        "ringProjectFrames": 2048,
+        "deviceBufferProjectFrames": 32,
+        "resamplerProjectFrames": 128,
+        "seconds": 195,
+        "cursor": 9366912,
+        "wallSeconds": 196.800780959,
+        "blocks": 73195,
+        "xruns": 0,
+        "deadlineMisses": 0,
+        "nanBlocks": 0,
+        "queueDrops": 0,
+        "performanceWarnings": 0,
+        "blockTimeNs": {
+          "p50": 1048576,
+          "p95": 1048576,
+          "p99": 1048576,
+          "max": 2097152
+        },
+        "eventCount": 0,
+        "pluginFaults": 0,
+        "polls": 960,
+        "firstPollWithDeadlineMissFrame": null,
+        "firstPollWithXrunFrame": null,
+        "zeroFill": [0, 0, 0, 0],
+        "underrunCursorCounts": []
+      }
+    ],
+    "nativeAfter": [
+      {
+        "config": {
+          "audioBackend": "simulated",
+          "latencyMode": "direct",
+          "renderAheadBlocks": 4,
+          "allowPlugins": "any",
+          "loadBuiltins": false
+        },
+        "latency": {
+          "projectSampleRate": 48000,
+          "deviceSampleRate": 48000,
+          "frames": "128",
+          "seconds": 0.0026666666666666666,
+          "breakdown": {
+            "ring": "0",
+            "resampler": "0",
+            "deviceBuffer": "128",
+            "safetyOffset": "0",
+            "deviceLatency": "0"
+          }
+        },
+        "startFrame": 0,
+        "endFrame": 9360000,
+        "elapsedSec": 196.36862220900002,
+        "summary": {
+          "state": "playing",
+          "cursor": "9366016",
+          "blocks": 73173,
+          "deadlineMisses": 0,
+          "xruns": 0,
+          "nanBlocks": 0,
+          "queueDrops": 0,
+          "performanceWarnings": 0,
+          "engineLoad": 0,
+          "ringOccupancyFrames": 0,
+          "blockTimeNs": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "max": 0
+          }
+        },
+        "pluginFaults": 0,
+        "pluginDiagnostics": 28,
+        "eventCount": 0,
+        "polls": 974,
+        "firstPollWithDeadlineMissFrame": null,
+        "underrunFrames": [],
+        "timingMeasured": false,
+        "zeroFill": [0, 0, 0, 0]
+      },
+      {
+        "config": {
+          "audioBackend": "simulated",
+          "latencyMode": "buffered",
+          "renderAheadBlocks": 4,
+          "allowPlugins": "any",
+          "loadBuiltins": false
+        },
+        "latency": {
+          "projectSampleRate": 48000,
+          "deviceSampleRate": 48000,
+          "frames": "640",
+          "seconds": 0.013333333333333334,
+          "breakdown": {
+            "ring": "512",
+            "resampler": "0",
+            "deviceBuffer": "128",
+            "safetyOffset": "0",
+            "deviceLatency": "0"
+          }
+        },
+        "startFrame": 0,
+        "endFrame": 9360000,
+        "elapsedSec": 195.300094958,
+        "summary": {
+          "state": "playing",
+          "cursor": "9369344",
+          "blocks": 73203,
+          "deadlineMisses": 6,
+          "xruns": 4,
+          "nanBlocks": 0,
+          "queueDrops": 0,
+          "performanceWarnings": 1,
+          "engineLoad": 0.17987269004314038,
+          "ringOccupancyFrames": 512,
+          "blockTimeNs": {
+            "p50": 1048576,
+            "p95": 1048576,
+            "p99": 2097152,
+            "max": 16777216
+          }
+        },
+        "pluginFaults": 0,
+        "pluginDiagnostics": 28,
+        "eventCount": 5,
+        "polls": 971,
+        "firstPollWithDeadlineMissFrame": 309632,
+        "underrunFrames": [1168256, 1168256, 1168256, 1168384],
+        "zeroFill": [4, 0, 512, 10.666667]
+      }
+    ],
+    "postByDepth": {
+      "columns": ["depth", "blocks", "deadlineMisses", "xruns", "performanceWarnings", "partial", "missingMs", "ratesWithUnderruns"],
+      "runs": [
+        [4, 585244, 36, 9, 0, 0, 12, 1],
+        [8, 585339, 110, 122, 1, 0, 81.333333, 1],
+        [16, 585421, 6, 0, 0, 0, 0, 0]
+      ]
+    }
+  },
+  "soak": {
+    "metricFields": [
+      "simulatedRateHz",
+      "renderAheadBlocks",
+      "seconds",
+      "metronomeToggles",
+      "blocks",
+      "p95Ns",
+      "p99Ns",
+      "maxNs",
+      "deadlineMisses",
+      "xruns",
+      "nanBlocks",
+      "queueDrops",
+      "performanceWarnings",
+      "ringProjectFrames",
+      "totalLatencyProjectFrames"
+    ],
+    "unperturbed": [
+      {
+        "label": "solo",
+        "metrics": [44100, 4, 600, 2373, 224314, 131072, 262144, 4194304, 1, 0, 0, 0, 0, 514, 830],
+        "atLastBlock": 0,
+        "zeroFill": [0, 0, 0, 0],
+        "underrunCursorCounts": []
+      },
+      {
+        "label": "paired-4",
+        "metrics": [44100, 4, 3600, 14158, 1327529, 262144, 262144, 33554432, 2, 5, 0, 0, 0, 514, 830],
+        "atLastBlock": 0,
+        "zeroFill": [5, 1, 575, 13.038549],
+        "underrunCursorCounts": [
+          [737280, 5]
+        ]
+      },
+      {
+        "label": "paired-8",
+        "metrics": [44100, 8, 3600, 14161, 1327580, 262144, 262144, 33554432, 5, 2, 0, 0, 0, 1027, 1343],
+        "atLastBlock": 0,
+        "zeroFill": [2, 1, 195, 4.421769],
+        "underrunCursorCounts": [
+          [740096, 2]
+        ]
+      }
+    ],
+    "injected": [
+      {
+        "seed": 31,
+        "metrics": [44100, 4, 15, 58, 5604, 262144, 262144, 524288, 0, 33, 0, 0, 0, 514, 830],
+        "zeroFill": [33, 19, 2860, 64.852608]
+      },
+      {
+        "seed": 31,
+        "metrics": [44100, 8, 15, 58, 5614, 131072, 262144, 524288, 0, 0, 0, 0, 0, 1027, 1343],
+        "zeroFill": [0, 0, 0, 0]
+      },
+      {
+        "seed": 31,
+        "metrics": [44100, 16, 15, 58, 5639, 131072, 262144, 2097152, 0, 0, 0, 0, 0, 2055, 2371],
+        "zeroFill": [0, 0, 0, 0]
+      },
+      {
+        "seed": 31,
+        "metrics": [48000, 4, 15, 58, 5583, 131072, 131072, 262144, 0, 9, 0, 0, 0, 512, 674],
+        "zeroFill": [9, 0, 1152, 24]
+      },
+      {
+        "seed": 31,
+        "metrics": [48000, 8, 15, 58, 5632, 131072, 131072, 262144, 0, 0, 0, 0, 0, 1024, 1186],
+        "zeroFill": [0, 0, 0, 0]
+      },
+      {
+        "seed": 31,
+        "metrics": [48000, 16, 15, 58, 5643, 131072, 131072, 262144, 0, 0, 0, 0, 0, 2048, 2210],
+        "zeroFill": [0, 0, 0, 0]
+      },
+      {
+        "seed": 813,
+        "metrics": [44100, 4, 15, 58, 5612, 131072, 262144, 262144, 0, 17, 0, 0, 0, 514, 830],
+        "zeroFill": [17, 11, 1259, 28.548753]
+      },
+      {
+        "seed": 813,
+        "metrics": [44100, 8, 15, 58, 5634, 262144, 262144, 262144, 0, 0, 0, 0, 0, 1027, 1343],
+        "zeroFill": [0, 0, 0, 0]
+      },
+      {
+        "seed": 813,
+        "metrics": [44100, 16, 15, 58, 5638, 262144, 262144, 262144, 0, 0, 0, 0, 0, 2055, 2371],
+        "zeroFill": [0, 0, 0, 0]
+      },
+      {
+        "seed": 813,
+        "metrics": [48000, 4, 15, 58, 5628, 131072, 131072, 262144, 0, 4, 0, 0, 0, 512, 674],
+        "zeroFill": [4, 0, 512, 10.666667]
+      },
+      {
+        "seed": 813,
+        "metrics": [48000, 8, 15, 58, 5629, 131072, 131072, 262144, 0, 0, 0, 0, 0, 1024, 1186],
+        "zeroFill": [0, 0, 0, 0]
+      },
+      {
+        "seed": 813,
+        "metrics": [48000, 16, 15, 58, 5494, 131072, 131072, 1048576, 0, 0, 0, 0, 0, 2048, 2210],
+        "zeroFill": [0, 0, 0, 0]
+      },
+      {
+        "seed": 917,
+        "metrics": [44100, 4, 15, 58, 5617, 131072, 262144, 1048576, 0, 19, 0, 0, 0, 514, 830],
+        "zeroFill": [19, 14, 1403, 31.814059]
+      },
+      {
+        "seed": 917,
+        "metrics": [44100, 8, 15, 58, 5615, 131072, 262144, 524288, 0, 0, 0, 0, 0, 1027, 1343],
+        "zeroFill": [0, 0, 0, 0]
+      },
+      {
+        "seed": 917,
+        "metrics": [44100, 16, 15, 58, 5625, 131072, 262144, 262144, 0, 0, 0, 0, 0, 2055, 2371],
+        "zeroFill": [0, 0, 0, 0]
+      },
+      {
+        "seed": 917,
+        "metrics": [48000, 4, 15, 59, 5612, 131072, 131072, 262144, 0, 7, 0, 0, 0, 512, 674],
+        "zeroFill": [7, 0, 896, 18.666667]
+      },
+      {
+        "seed": 917,
+        "metrics": [48000, 8, 15, 59, 5632, 131072, 131072, 262144, 0, 0, 0, 0, 0, 1024, 1186],
+        "zeroFill": [0, 0, 0, 0]
+      },
+      {
+        "seed": 917,
+        "metrics": [48000, 16, 15, 59, 5639, 131072, 131072, 262144, 0, 0, 0, 0, 0, 2048, 2210],
+        "zeroFill": [0, 0, 0, 0]
+      }
+    ]
+  },
+  "ace": {
+    "filterVerification": {
+      "impulse48tapFilterAbsDiff": [3.9649785632030195e-17, 1.3877787807814457e-16, 1.1102230246251565e-16, 1.3877787807814457e-16],
+      "comparison": "Compare 48 kHz to 192 kHz FFmpeg double impulse response with the analytical 48-tap Kaiser beta=12 sinc in binary64, centre 23 plus phase/4. Use the original sample for phase zero.",
+      "halfBandAndKaiserForTwoSteps": [1.1189485989459058, 1.1176605038241152]
+    },
+    "submoduleRevision": "4b622077948bdd5092a98112853fb037caab229b",
+    "meterRevision": "919b395b97faf5d8714451cb815e7fe12e9ce0d6",
+    "integrationRevision": "8f8862fe0c5e33b22998290947c0528932e5a876",
+    "testInput": "Synthetic stereo float32 at 48 kHz. No generation model, weights or system output. Feed the vendor mastering stage with deterministic samples, then run the generation output adapter and both WAV conversion directions.",
+    "initialFailureDbtp": 2.1031393749115193,
+    "halfBandReferenceDbtp": [2.103138424438135, -1.0032350019736405],
+    "ffmpeg4xDbtpFields": ["original", "halfBandOnly", "higherOfBothFilters"],
+    "probes": [
+      {
+        "case": "right",
+        "before": {
+          "raw_lufs": -27.868743896484375,
+          "target_lufs": -16,
+          "applied_gain_db": 11.868743896484375,
+          "peak_after_dbfs": -1.0005277395248413
+        },
+        "after": {
+          "raw_lufs": -27.868743896484375,
+          "target_lufs": -16,
+          "applied_gain_db": 8.762371063232422,
+          "peak_after_dbfs": -4.106901168823242
+        },
+        "roundTrip": 96000,
+        "ffmpeg4xDbtp": [2.10634, -0.996832, -1.000033]
+      },
+      {
+        "case": "left",
+        "before": {
+          "raw_lufs": -27.868743896484375,
+          "target_lufs": -16,
+          "applied_gain_db": 11.868743896484375,
+          "peak_after_dbfs": -1.0005277395248413
+        },
+        "after": {
+          "raw_lufs": -27.868743896484375,
+          "target_lufs": -16,
+          "applied_gain_db": 8.762371063232422,
+          "peak_after_dbfs": -4.106901168823242
+        },
+        "roundTrip": 96000,
+        "ffmpeg4xDbtp": [2.10634, -0.996832, -1.000033]
+      },
+      {
+        "case": "end",
+        "before": {
+          "raw_lufs": -26.901155471801758,
+          "target_lufs": -16,
+          "applied_gain_db": 10.901155471801758,
+          "peak_after_dbfs": -1.0018895864486694
+        },
+        "after": {
+          "raw_lufs": -26.901155471801758,
+          "target_lufs": -16,
+          "applied_gain_db": 7.796143531799316,
+          "peak_after_dbfs": -4.106901168823242
+        },
+        "roundTrip": 96000,
+        "ffmpeg4xDbtp": [2.104978, -0.996831, -1.000033]
+      },
+      {
+        "case": "tone",
+        "before": {
+          "raw_lufs": -16.98960304260254,
+          "target_lufs": -16,
+          "applied_gain_db": 0.9896030426025391,
+          "peak_after_dbfs": -12.989797592163086
+        },
+        "after": {
+          "raw_lufs": -16.98960304260254,
+          "target_lufs": -16,
+          "applied_gain_db": 0.9896030426025391,
+          "peak_after_dbfs": -12.989797592163086
+        },
+        "roundTrip": 96000,
+        "ffmpeg4xDbtp": [-12.989794, -12.989794, -12.989794]
+      }
+    ],
+    "noGainControlMatchesByteForByte": true,
+    "secondsPer30sSignal": [
+      {
+        "over": false,
+        "warmup": 2,
+        "seconds": 30,
+        "trials": [0.178234666, 0.161446667, 0.17900775, 0.222651625, 0.250559958, 0.214350417, 0.237750458, 0.196014875, 0.196324917, 0.225661291],
+        "old": {
+          "raw_lufs": -16.989683151245117,
+          "target_lufs": -16,
+          "applied_gain_db": 0.9896831512451172,
+          "peak_after_dbfs": -12.989716529846191
+        },
+        "new": {
+          "raw_lufs": -16.989683151245117,
+          "target_lufs": -16,
+          "applied_gain_db": 0.9896831512451172,
+          "peak_after_dbfs": -12.989716529846191
+        },
+        "medianSec": 0.205337667
+      },
+      {
+        "over": true,
+        "warmup": 2,
+        "seconds": 30,
+        "trials": [0.149186791, 0.125027708, 0.119766292, 0.122633875, 0.120921166, 0.12007175, 0.116159792, 0.116773666, 0.113343917, 0.114172292],
+        "old": {
+          "raw_lufs": -27.868743896484375,
+          "target_lufs": -16,
+          "applied_gain_db": 11.868743896484375,
+          "peak_after_dbfs": -1.0005277395248413
+        },
+        "new": {
+          "raw_lufs": -27.868743896484375,
+          "target_lufs": -16,
+          "applied_gain_db": 8.762371063232422,
+          "peak_after_dbfs": -4.106901168823242
+        },
+        "medianSec": 0.119919021
+      }
+    ],
+    "sweep": {
+      "columns": ["file", "frequencyHz", "burstFrame", "phaseCycles", "strongerChannel", "sampleDbfsBefore", "sampleDbfsAfter", "addedGainDb", "ffmpegDbtp"],
+      "frames": 24001,
+      "burstFrames": 60,
+      "amplitude": 0.68,
+      "weakChannelRatio": -1.4901161193847656e-8,
+      "runs": [
+        ["f00.wav", 997, 0, 0.037, 0, -1.0000003576278687, -2.116697311401367, -1.1166973114013672, -1.010781],
+        ["f01.wav", 997, 0, 0.182, 1, -1.0000003576278687, -2.1050846576690674, -1.1050844192504883, -1.004901],
+        ["f02.wav", 997, 0, 0.25, 0, -1.0000003576278687, -2.1023406982421875, -1.1023406982421875, -1.005744],
+        ["f03.wav", 997, 998, 0.037, 1, -1.0000003576278687, -2.116697311401367, -1.1166973114013672, -1.010781],
+        ["f04.wav", 997, 998, 0.182, 0, -1.0000003576278687, -2.1050846576690674, -1.1050844192504883, -1.004901],
+        ["f05.wav", 997, 998, 0.25, 1, -1.0000003576278687, -2.1023406982421875, -1.1023406982421875, -1.005744],
+        ["f06.wav", 997, 23941, 0.037, 0, -1.0000003576278687, -2.118095874786377, -1.1180953979492188, -1.011441],
+        ["f07.wav", 997, 23941, 0.182, 1, -1.0000003576278687, -2.104688882827759, -1.1046886444091797, -1.004662],
+        ["f08.wav", 997, 23941, 0.25, 0, -1.0000003576278687, -2.1024463176727295, -1.1024456024169922, -1.005777],
+        ["f09.wav", 5000, 0, 0.037, 1, -1.0000194311141968, -3.552060842514038, -2.552042007446289, -1.070857],
+        ["f10.wav", 5000, 0, 0.182, 0, -1.000024676322937, -2.8179359436035156, -1.817911148071289, -1.081656],
+        ["f11.wav", 5000, 0, 0.25, 1, -1.0000230073928833, -2.836876630783081, -1.8368539810180664, -1.06118],
+        ["f12.wav", 5000, 998, 0.037, 0, -1.0000194311141968, -3.552060842514038, -2.552042007446289, -1.070857],
+        ["f13.wav", 5000, 998, 0.182, 1, -1.000024676322937, -2.8179359436035156, -1.817911148071289, -1.081656],
+        ["f14.wav", 5000, 998, 0.25, 0, -1.0000230073928833, -2.836876630783081, -1.8368539810180664, -1.06118],
+        ["f15.wav", 5000, 23941, 0.037, 1, -1.000015377998352, -3.5703511238098145, -2.5703353881835938, -1.07194],
+        ["f16.wav", 5000, 23941, 0.182, 0, -1.0000206232070923, -2.839155673980713, -1.8391351699829102, -1.082614],
+        ["f17.wav", 5000, 23941, 0.25, 1, -1.00002121925354, -2.847637176513672, -1.847616195678711, -1.060748],
+        ["f18.wav", 12000, 0, 0.037, 0, -1.0000327825546265, -2.8164894580841064, -1.8164567947387695, -1.000914],
+        ["f19.wav", 12000, 0, 0.182, 1, -1.0000851154327393, -4.028313159942627, -3.0282278060913086, -1.000033],
+        ["f20.wav", 12000, 0, 0.25, 0, -1.0000218152999878, -1.0000218152999878, 0, -1.0000217830053313],
+        ["f21.wav", 12000, 998, 0.037, 1, -1.0000327825546265, -2.8164894580841064, -1.8164567947387695, -1.000914],
+        ["f22.wav", 12000, 998, 0.182, 0, -1.0000851154327393, -4.028313159942627, -3.0282278060913086, -1.000033],
+        ["f23.wav", 12000, 998, 0.25, 1, -1.0000218152999878, -1.0000218152999878, 0, -1.0000217830053313],
+        ["f24.wav", 12000, 23941, 0.037, 0, -1.0000258684158325, -2.8696985244750977, -1.8696727752685547, -1.000734],
+        ["f25.wav", 12000, 23941, 0.182, 1, -1.00008225440979, -4.029602527618408, -3.029520034790039, -1.000033],
+        ["f26.wav", 12000, 23941, 0.25, 0, -1.0000218152999878, -1.0000218152999878, 0, -1.0000217830053313],
+        ["f27.wav", 16000, 0, 0.037, 1, -1.0000414848327637, -4.678287029266357, -3.6782455444335938, -1.01441],
+        ["f28.wav", 16000, 0, 0.182, 0, -1.0000851154327393, -3.1024861335754395, -2.102400779724121, -1.000033],
+        ["f29.wav", 16000, 0, 0.25, 1, -1.0000218152999878, -5.6585469245910645, -4.658525466918945, -1.008475],
+        ["f30.wav", 16000, 998, 0.037, 0, -1.0000414848327637, -4.678287029266357, -3.6782455444335938, -1.01441],
+        ["f31.wav", 16000, 998, 0.182, 1, -1.0000851154327393, -3.1024861335754395, -2.102400779724121, -1.000033],
+        ["f32.wav", 16000, 998, 0.25, 0, -1.0000218152999878, -5.6585469245910645, -4.658525466918945, -1.008475],
+        ["f33.wav", 16000, 23941, 0.037, 1, -1.0000327825546265, -4.719354629516602, -3.7193212509155273, -1.014154],
+        ["f34.wav", 16000, 23941, 0.182, 0, -1.0000734329223633, -3.110417127609253, -2.1103439331054688, -1.000033],
+        ["f35.wav", 16000, 23941, 0.25, 1, -1.0000206232070923, -5.6596150398254395, -4.6595940589904785, -1.008473],
+        ["f36.wav", 18000, 0, 0.037, 0, -1.0000327825546265, -5.729391574859619, -4.729359149932861, -1.031191],
+        ["f37.wav", 18000, 0, 0.182, 1, -1.0000572204589844, -6.2036051750183105, -5.203547954559326, -1.000033],
+        ["f38.wav", 18000, 0, 0.25, 0, -1.0000218152999878, -3.493866443634033, -2.493844985961914, -1.008849],
+        ["f39.wav", 18000, 998, 0.037, 1, -1.0000327825546265, -5.729391574859619, -4.729359149932861, -1.031191],
+        ["f40.wav", 18000, 998, 0.182, 0, -1.0000572204589844, -6.2036051750183105, -5.203547954559326, -1.000033],
+        ["f41.wav", 18000, 998, 0.25, 1, -1.0000218152999878, -3.493866443634033, -2.493844985961914, -1.008849],
+        ["f42.wav", 18000, 23941, 0.037, 0, -1.0000275373458862, -5.758858680725098, -4.758831024169922, -1.030937],
+        ["f43.wav", 18000, 23941, 0.182, 1, -1.0000462532043457, -6.2211174964904785, -5.221071243286133, -1.000033],
+        ["f44.wav", 18000, 23941, 0.25, 0, -1.0000194311141968, -3.4939990043640137, -2.4939794540405273, -1.008849],
+        ["f45.wav", 20000, 0, 0.037, 1, -1.0000327825546265, -6.58514404296875, -5.585111618041992, -1.07353],
+        ["f46.wav", 20000, 0, 0.182, 0, -1.000023603439331, -5.411727428436279, -4.411703586578369, -1.023307],
+        ["f47.wav", 20000, 0, 0.25, 1, -1.0000218152999878, -4.584425449371338, -3.5844039916992188, -1.018523],
+        ["f48.wav", 20000, 998, 0.037, 0, -1.0000327825546265, -6.58514404296875, -5.585111618041992, -1.07353],
+        ["f49.wav", 20000, 998, 0.182, 1, -1.000023603439331, -5.411727428436279, -4.411703586578369, -1.023307],
+        ["f50.wav", 20000, 998, 0.25, 0, -1.0000218152999878, -4.584425449371338, -3.5844039916992188, -1.018523],
+        ["f51.wav", 20000, 23941, 0.037, 1, -1.0000293254852295, -6.616048336029053, -5.616018772125244, -1.073258],
+        ["f52.wav", 20000, 23941, 0.182, 0, -1.0000182390213013, -5.435423851013184, -4.435405731201172, -1.023183],
+        ["f53.wav", 20000, 23941, 0.25, 1, -1.0000182390213013, -4.587359428405762, -3.58734130859375, -1.018517],
+        ["f54.wav", 22000, 0, 0.037, 0, -1.0000224113464355, -5.927000045776367, -4.926977634429932, -1.449283],
+        ["f55.wav", 22000, 0, 0.182, 1, -1.000023603439331, -5.913307189941406, -4.913283824920654, -1.380519],
+        ["f56.wav", 22000, 0, 0.25, 0, -1.0000218152999878, -5.735596179962158, -4.735574245452881, -1.385157],
+        ["f57.wav", 22000, 998, 0.037, 1, -1.0000224113464355, -5.927000045776367, -4.926977634429932, -1.449283],
+        ["f58.wav", 22000, 998, 0.182, 0, -1.000023603439331, -5.913307189941406, -4.913283824920654, -1.380519],
+        ["f59.wav", 22000, 998, 0.25, 1, -1.0000218152999878, -5.735596179962158, -4.735574245452881, -1.385157],
+        ["f60.wav", 22000, 23941, 0.037, 0, -1.0000206232070923, -5.939355373382568, -4.939334869384766, -1.448706],
+        ["f61.wav", 22000, 23941, 0.182, 1, -1.0000182390213013, -5.962230205535889, -4.962211608886719, -1.378551],
+        ["f62.wav", 22000, 23941, 0.25, 0, -1.0000171661376953, -5.790807723999023, -4.790790557861328, -1.383027],
+        ["f63.wav", 23995, 0, 0.037, 1, -1.088564395904541, -4.287313938140869, -3.198749542236328, -1.365656],
+        ["f64.wav", 23995, 0, 0.182, 0, -1.0017280578613281, -4.290083408355713, -3.2883553504943848, -1.366301],
+        ["f65.wav", 23995, 0, 0.25, 1, -1.0019011497497559, -4.290091037750244, -3.2881898880004883, -1.366303],
+        ["f66.wav", 23995, 998, 0.037, 0, -1.088564395904541, -4.287313938140869, -3.198749542236328, -1.365656],
+        ["f67.wav", 23995, 998, 0.182, 1, -1.0017280578613281, -4.290083408355713, -3.2883553504943848, -1.366301],
+        ["f68.wav", 23995, 998, 0.25, 0, -1.0019011497497559, -4.290091037750244, -3.2881898880004883, -1.366303],
+        ["f69.wav", 23995, 23941, 0.037, 1, -1.088564395904541, -4.287313938140869, -3.198749542236328, -1.365656],
+        ["f70.wav", 23995, 23941, 0.182, 0, -1.0015770196914673, -4.290083408355713, -3.288506507873535, -1.366301],
+        ["f71.wav", 23995, 23941, 0.25, 1, -1.0017344951629639, -4.290091037750244, -3.2883567810058594, -1.366303]
+      ]
+    }
+  },
+  "integratedChecks": {
+    "revision": "8f8862fe0c5e33b22998290947c0528932e5a876",
+    "rustWorkspace": 1293,
+    "rustIgnored": 5,
+    "aceRelease": 19,
+    "crossChecks": ["x86_64-apple-darwin", "x86_64-unknown-linux-gnu"],
+    "typescriptTests": 803,
+    "typescriptFiles": 213,
+    "floatWavAndPcm24MatchEarlier": true,
+    "nativeWavSha256": {
+      "wav24.wav": "a932feef87b7b2897501ed4ccaa2714a1d0e2e11fdd3c07bb5f81b4040558443",
+      "float.wav": "2c94b7134b3d9657801042099a3687a33cbe934a34d28b1b3f40bdca024b8bfa"
+    },
+    "nativeAndWasmSha256": [
+      "7a92bcddf04067501315be2e019a762c660f39e9112d5f05c7caad446ad14d03",
+      "e2cfbdccddd11440411704dcdf8a7d6bf4cf77974bdf24b47b6ac9372d375d8e",
+      "ae7154d2186cde19f1f2c50ab6c4c50173208fff732054037475624b61776f0e"
+    ],
+    "stereoSweepUnchanged": 180,
+    "effectSweepUnchanged": 840,
+    "wholeSongWorklet": {
+      "browser": "160.0.8195.19",
+      "wasmSha256": "e2cfbdccddd11440411704dcdf8a7d6bf4cf77974bdf24b47b6ac9372d375d8e",
+      "start": 0,
+      "seconds": 195,
+      "buffering": "playback",
+      "sampleRate": 48000,
+      "blockSize": 128,
+      "elapsedSec": 195.12163499999048,
+      "frames": 9360000,
+      "quantums": 73125,
+      "underruns": 0,
+      "silenceFrames": 0,
+      "gaps": 0,
+      "longestGapFrames": 0,
+      "invalidSilenceValues": 0,
+      "sink": "none",
+      "bufferFrames": 4096,
+      "samples": 217,
+      "importAndCompileMs": 12801.47499999404,
+      "channelValues": 18720000,
+      "capturedSha256": "09cde166a28cd17ecac15e495515910a813acd8a6bf280a60a550b98d20203d9",
+      "nodeElapsedSec": 171.13494200000002,
+      "nodeThreadCpuSec": 112.539972,
+      "referenceSha256": "09cde166a28cd17ecac15e495515910a813acd8a6bf280a60a550b98d20203d9",
+      "differentBits": 0,
+      "nonfinite": 0,
+      "maxAbsDiff": 0,
+      "signalToErrorDb": null,
+      "peak": 0.8681358098983765,
+      "polls": 1933
+    },
+    "criterion": {
+      "warmupSec": 2,
+      "measurementSec": 5,
+      "sampleSize": 30,
+      "units": "us",
+      "cases": ["mono128Roundtrip4x", "mono4096DeliveryPeak4x"],
+      "estimates": [
+        [2.9663, 3.186, 3.5387],
+        [146.66, 149.08, 152.52]
+      ]
+    }
+  }
+}

@@ -80,6 +80,9 @@ MP3 同时测默认和最低 CBR 目标，macOS 在一秒处用 `afconvert` 核�
 设备切换、可变回调长度、整曲 PCM、生产者耗时和补零帧数分别见
 [播放复测](../reports/2026-12-28-realtime-playback.md)与
 [原始计数和摘要](../../benchmarks/results/2026-12-28-realtime-playback.json)。
+另见[立体声、效果器和循环复测](../reports/2026-12-28-stereo-and-loops.md)与
+[逐组测量数据](../../benchmarks/results/2026-12-28-stereo-and-loops.json)，覆盖分声道精度、
+ACE 母带峰值、浏览器和原生整曲对照，以及长间隔回跳的耗时和欠载。
 
 另测 8/11.025/12/16/22.05/24/32/44.1/48/192 kHz 的 Vorbis 整曲与采样输出。
 以同次 float32 WAV 为参考，检查双声道主频电平、串音、脉冲定位和两条解码路径的准确帧数。
