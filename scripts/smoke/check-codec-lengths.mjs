@@ -14,12 +14,26 @@ if (process.platform === "darwin") formats.push("m4a", "aac");
 
 function lengths(rate) {
   const edges = [128, 512, 576, 1024, 1152, 2048, 4096];
-  return [1, 2, 3, 4, 5, 7, 15, 16, 31, 63, 301, ...edges.flatMap((n) => [n - 1, n, n + 1]), rate + 37];
+  return [1, 2, 3, 4, 5, 7, 15, 16, 31, 63, 301, ...edges.flatMap((n) => [n - 1, n, n + 1]), rate, rate + 37];
+}
+
+// Core Audio may infer an extra packet from CBR Info alone. The one-second
+// 16 and 32 kHz cases require an exact sample count in the ID3 comment too.
+function checkMacMp3(source, output, sampleRate, frames) {
+  execFileSync("/usr/bin/afconvert", ["-f", "WAVE", "-d", "LEF32", source, output]);
+  const decoded = inspectSample(output);
+  assert.equal(decoded.channels, 2, source);
+  assert.equal(decoded.sampleRate, sampleRate, source);
+  assert.equal(Number(decoded.frames), frames, source);
 }
 
 export function checkCodecLengths({ engine, input, inspect, file, decode }) {
   const info = inspectSample(input);
   const targets = formats.map((format) => ({ format, path: file("short." + format) }));
+  // At the lowest CBR target, a normal audio packet is too small for LAME's
+  // Info frame. Verify the independent decoder trims these files too.
+  const lowMp3 = file("short-low.mp3");
+  targets.push({ format: "mp3", path: lowMp3, bitrateKbps: 8 });
   for (const rate of rates) {
     const project = new Project({ sampleRate: rate, blockSize: 128, seed: 124 });
     const sample = project.addSample({ ...info, frames: BigInt(info.frames), assetUri: input });
@@ -34,10 +48,11 @@ export function checkCodecLengths({ engine, input, inspect, file, decode }) {
         tailSeconds: 0,
         formats: targets,
       });
-      assert.equal(report.files.length, formats.length);
+      assert.equal(report.files.length, targets.length);
       for (const result of report.files) {
         const { path, format, sampleRate, durationSeconds } = result;
-        const label = `${rate} Hz, ${frames} frames, ${format}`;
+        const label = `${rate} Hz, ${frames} frames, ${format}, ${result.targetBitrateKbps ?? "-"} kbps`;
+        if (path === lowMp3) assert.equal(result.targetBitrateKbps, sampleRate >= 32000 ? 32 : 8, label);
         if (format === "flac" || format === "wav") assert.equal(sampleRate, rate, label);
         const expected = Math.max(1, Math.round((frames * sampleRate) / rate));
         assert.equal(Math.round(durationSeconds * sampleRate), expected, label);
@@ -50,6 +65,8 @@ export function checkCodecLengths({ engine, input, inspect, file, decode }) {
         // clip. Keep automatic format detection above and select the audio demuxer here.
         const pcm = decode(path, format === "mp3" ? "mp3" : undefined);
         assert.equal(pcm.length, actual * 2, label);
+        if (process.platform === "darwin" && format === "mp3" && frames === rate)
+          checkMacMp3(path, file(`coreaudio-${rate}-${path === lowMp3 ? "low" : "default"}.wav`), sampleRate, expected);
         if (format === "mp3" && rate === 47_999 && frames === 4096) {
           const script = fileURLToPath(new URL("./check-delivery.mjs", import.meta.url));
           const delivery = JSON.parse(execFileSync(process.execPath, [script, path], { encoding: "utf8" }));
@@ -69,7 +86,8 @@ export function checkCodecLengths({ engine, input, inspect, file, decode }) {
         lengthRate: rate,
         lengths: sizes.length,
         formats,
-        files: sizes.length * formats.length,
+        lowBitrateMp3: sizes.length,
+        files: sizes.length * targets.length,
         adtsExtraFrames: padding.length ? [Math.min(...padding), Math.max(...padding)] : undefined,
       }),
     );

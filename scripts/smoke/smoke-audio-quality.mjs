@@ -13,6 +13,7 @@ import { checkChannelLayouts } from "./check-channel-layouts.mjs";
 import { checkCodecLengths } from "./check-codec-lengths.mjs";
 import { checkExternalImports } from "./check-external-imports.mjs";
 import { checkLossless } from "./check-lossless.mjs";
+import { decodedPrecision, quantization } from "./check-pcm-precision.mjs";
 import { checkContainerLabels, compareRenderedImport } from "./check-render-parity.mjs";
 import { checkVorbis } from "./check-vorbis.mjs";
 
@@ -116,30 +117,6 @@ function markers(samples, rate, channel) {
   });
 }
 
-// Compare the actual integer grid to the unquantized output of the same
-// graph. A rate conversion would introduce filter error, so exclude it.
-function quantization(samples, master, bits) {
-  assert.equal(samples.length, master.length);
-  const scale = 2 ** (bits - 1);
-  let sum = 0,
-    squared = 0,
-    peak = 0;
-  for (let i = 0; i < samples.length; i++) {
-    assert(Number.isInteger(samples[i] * scale));
-    const error = (samples[i] - master[i]) * scale;
-    sum += error;
-    squared += error * error;
-    peak = Math.max(peak, Math.abs(error));
-  }
-  const rms = Math.sqrt(squared / samples.length);
-  const mean = sum / samples.length;
-  // Unshaped TPDF plus nearest rounding has RMS 0.5 LSB and a 1.5 LSB bound.
-  assert(peak <= 1.5, `PCM${bits} peak error ${peak} LSB`);
-  assert(Math.abs(mean) < 0.02, `PCM${bits} DC error ${mean} LSB`);
-  assert(Math.abs(rms - 0.5) < 0.04, `PCM${bits} TPDF RMS error ${rms} LSB`);
-  return { rmsLsb: round(rms), peakLsb: round(peak), meanLsb: round(mean), rmsDbfs: round(db(rms / scale)) };
-}
-
 function check(path, rate, expected = [0.25, 0.25], masterDelay = 0, master) {
   const details = JSON.parse(
     execFileSync("ffprobe", [
@@ -198,6 +175,7 @@ function check(path, rate, expected = [0.25, 0.25], masterDelay = 0, master) {
     delayFrames: [Math.min(...offsets), Math.max(...offsets)],
     levelErrorDb: round(Math.max(...error)),
     isolationDb: round(Math.min(...separation)),
+    decodePrecision: lossless ? undefined : decodedPrecision(native, independent, path),
     quantization: master ? quantization(independent, master, info.sourceBitDepth) : undefined,
   };
   console.log(JSON.stringify(result));
