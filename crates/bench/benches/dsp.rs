@@ -156,6 +156,13 @@ fn bench_meter(c: &mut Criterion) {
         let mut m = Meter::new();
         b.iter(|| m.add_block(black_box(&buf)));
     });
+    group.bench_function("delivery_peak_4x", |b| {
+        let mut m = meter::DeliveryPeakMeter::new();
+        b.iter(|| {
+            m.add_block(black_box(&buf));
+            black_box(m.finish_channel())
+        });
+    });
     group.finish();
 }
 

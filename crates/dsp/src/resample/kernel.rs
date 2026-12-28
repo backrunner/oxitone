@@ -46,7 +46,7 @@ fn bessel_i0(x: f64) -> f64 {
     sum
 }
 
-fn sinc(x: f64) -> f64 {
+pub(crate) fn sinc(x: f64) -> f64 {
     if x == 0.0 {
         1.0
     } else {
@@ -55,7 +55,7 @@ fn sinc(x: f64) -> f64 {
     }
 }
 
-fn kaiser(u: f64, beta: f64) -> f64 {
+pub(crate) fn kaiser(u: f64, beta: f64) -> f64 {
     if u.abs() >= 1.0 {
         0.0
     } else {

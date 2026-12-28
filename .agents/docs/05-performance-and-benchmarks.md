@@ -92,6 +92,9 @@ MP3 同时测默认和最低 CBR 目标，macOS 在一秒处用 `afconvert` 核�
 位深、通道、帧数和采样率，在原始时钟逐样本比较 FFmpeg 与原生缓存。统计偏离
 16 位网格的样本数、每声道均值及整数满幅连续帧数。后两项供复核，不据此更改素材。
 
+- `cargo bench -p oxitone-bench --bench dsp -- dsp/meter/delivery_peak_4x` 测量
+  4,096 帧单声道固定噪声的两种 4× 插值、峰值统计、尾部排空与声道复位。
+  `cargo test -p oxitone-dsp --lib meter::delivery` 核对脉冲、分块与两种滤波器各自较高的峰值。
 - `cargo bench -p oxitone-bench --bench dsp -- dsp/resampler` 同时测动态步进和
   固定采样率，吞吐按实际输出采样数计算。每次确认完整消费输入。双声道以输出帧为单位，
   对照相同时钟下的两个独立声道与配对读头，覆盖升调、降调和高八度。

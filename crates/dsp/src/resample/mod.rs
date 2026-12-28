@@ -9,6 +9,7 @@ mod sinc;
 mod varispeed;
 
 pub use bank::RationalSincBank;
+pub(crate) use kernel::{kaiser, sinc};
 pub use kernel::{CUTOFF, SINC_PHASES, SINC_TAPS};
 pub use sinc::{FixedRatePlan, FixedRateResampler, Processed, SincResampler};
 pub use varispeed::VarispeedReader;

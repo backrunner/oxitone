@@ -218,6 +218,11 @@ compiler 依据各 plugin 上报的 `latencyFrames` 执行全图 PDC（plugin de
   相同种子和输出序号使用相同噪声流，多目标按序号区分。关闭抖动时，同一信号
   和位深的两种格式解码到相同 PCM。浮点导出与实时设备输出不加抖动。
   显式 Bitcrush 效果的量化和降采样不改变引擎的浮点通路。
+- ACE 的离线母带检查使用 `DeliveryPeakMeter`。对每个声道取两条 4× 插值路径的
+  较高峰值。第一条复用混音器的两级半带原型，第二条与 `check:delivery` 使用相同的
+  48 抽头 Kaiser 窗、截止比 1、β 12。第二条的三个分数相位由双精度系数与双精度
+  累加计算，原始采样点由第一条的整数相位保留。切换声道前排空两条滤波尾部并清空历史。
+  这项检查只作用于启用母带的生成混音。常规文件导出仍按用户选择的电平编码。
 - Meter：每个 MixerChannel 提供 peak/RMS，Master 额外提供 4x oversampled true-peak 估计（`reset` 清空多相历史，离线结算时 `flushed_true_peak` 排空 FIR 尾帧）；离线 EBU R128 `FileMeter` 的 K-weighting 预滤波与 Stage-2 RLB 高通使用采样率高频增益归一化的 `BiquadF64`，保证 44.1–192 kHz 下 1 kHz 参考偏差 `< 0.01 dB`；meter 在音频线程只写 atomic/ring，展示层自行节流。
 
 默认内部格式为 non-interleaved `f32`，headroom 至少 6 dB。动态 C 插件边界逐样本检查 NaN/Inf，故障只静音该实例并累计插件 fault；该额外开销必须由插件适配层 benchmark 验证。其余数值检查的开销同样需要符合 block 预算。

@@ -1,6 +1,10 @@
 //! Peak/RMS metering helpers for mixer channels. All functions are RT-safe;
 //! meters only write plain state, atomics/rings live in the mixer crate.
 
+mod delivery;
+
+pub use delivery::DeliveryPeakMeter;
+
 use crate::biquad::{BiquadCoeffs, BiquadF64};
 
 /// One channel of ITU-R BS.1770-5 K-weighting (Annex 1, Tables 1–2).
