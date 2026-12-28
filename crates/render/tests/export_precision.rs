@@ -196,7 +196,8 @@ fn integer_wav_and_flac_are_sample_exact_without_dither() {
                 .extend([target(Format::Wav, d), target(Format::Flac, d)]);
         }
         let report = render_audio(&project(), &registry, &SampleStore::new(None), &opts).unwrap();
-        for (files, bits) in report.files.chunks_exact(2).zip([16, 24]) {
+        assert_eq!(report.files.len(), 4);
+        for (files, bits) in report.files.as_chunks::<2>().0.iter().zip([16, 24]) {
             let a =
                 decode_bytes(&std::fs::read(&files[0].path).unwrap(), SampleFormat::Wav).unwrap();
             let b =

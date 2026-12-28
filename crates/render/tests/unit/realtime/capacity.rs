@@ -164,14 +164,17 @@ fn fractional_ring_survives_back_to_back_pulls_without_skipping_samples() {
         None,
     );
     let mut actual = vec![0.; 294 * 128 * 2];
-    for burst in actual.chunks_exact_mut(2 * 128 * 2) {
+    let (bursts, remainder) = actual.as_chunks_mut::<512>();
+    assert_eq!(bursts.len(), 147);
+    assert!(remainder.is_empty());
+    for burst in bursts {
         let mut blocks = 0;
         while worker.has_render_capacity() {
             worker.render_block();
             blocks += 1;
             assert!(blocks <= 6, "producer did not fill the ring");
         }
-        for slice in burst.chunks_exact_mut(128 * 2) {
+        for slice in burst.as_chunks_mut::<256>().0 {
             pull(slice);
         }
     }
@@ -188,7 +191,7 @@ fn fractional_ring_survives_back_to_back_pulls_without_skipping_samples() {
     }
     for (channel, input) in [left, right].iter().enumerate() {
         let expected = oxitone_samples::resample::resample_channel(input, 48_000, 44_100);
-        for (frame, stereo) in actual.chunks_exact(2).enumerate() {
+        for (frame, stereo) in actual.as_chunks::<2>().0.iter().enumerate() {
             assert_eq!(
                 stereo[channel], expected[frame],
                 "frame {frame}, channel {channel}"
