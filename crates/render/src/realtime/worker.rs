@@ -29,7 +29,7 @@ mod pull;
 
 pub(super) use commands::{apply_transport, Reconfig, WorkerMsg};
 pub use commands::{JitterConfig, TransportCmd, TransportMirror};
-pub(super) use pull::make_buffered_pull;
+pub(super) use pull::{make_buffered_pull, PullWake};
 
 /// Everything the buffered worker needs; assembled on the control thread.
 pub(crate) struct WorkerCore {
@@ -188,12 +188,8 @@ impl WorkerCore {
     /// Device-rate conversion alone can produce a few extra frames. An
     /// unchanged sample rate writes exactly one block and uses the full ring.
     pub(crate) fn has_render_capacity(&self) -> bool {
-        let slack = if self.resampler.is_some() {
-            SRC_SLACK
-        } else {
-            0
-        };
-        self.ring.available_to_write_frames() >= self.dev_block_frames + slack
+        self.ring.available_to_write_frames()
+            >= pull::write_requirement(self.dev_block_frames, self.resampler.as_deref())
     }
 
     /// Worker thread body. Sets FTZ/DAZ, joins the device Audio Workgroup (on

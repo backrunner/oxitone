@@ -302,7 +302,15 @@ packed little-endian float32 及一致的通道和字节跨度。支持分组输
 
 Phase 1 没有音频输入，延迟敏感点只有 transport 响应和参数变化，因此默认采用 render-ahead 架构吸收短时调度抖动：
 
-- 专用 realtime render worker 线程把 graph 渲染进预分配的 SPSC ring buffer（缓存行填充游标、按精确逻辑帧容量限深以避免非 2 的幂 `renderAheadBlocks` 隐式增加延迟）；CoreAudio HAL callback 在交错输出对齐时直接零拷贝拉取到 HAL buffer，不做 DSP，拉取后通过无锁 `WorkerWake` 仅在 worker 真正停泊时立即唤醒。worker 与并行 DSP helper 线程使用 time-constraint 策略，并在 macOS 上加入目标设备的 CoreAudio `AudioWorkgroup`（`kAudioDevicePropertyIOThreadOSWorkgroup`），不与控制线程共享任何锁。
+- 专用 realtime render worker 线程把 graph 渲染进预分配的 SPSC ring buffer。读写游标按
+  缓存行填充，逻辑帧容量单独限深，避免非 2 的幂 `renderAheadBlocks` 隐式增加延迟。
+  CoreAudio HAL callback 在交错输出对齐时直接拉取到 HAL buffer，不做 DSP。拉取后，
+  仅在队列能容纳下一个完整块且 worker 已停泊时，通过无锁 `WorkerWake` 通知生产者。
+  两端按同一规则计设备帧，涉及采样率转换时计入转换器余量。较短的拉取可以累计释放
+  空间。切换设备时重新确定阈值。命令和停机通知始终立即唤醒 worker。
+- worker 与并行 DSP helper 线程使用 time-constraint 策略，并在 macOS 上加入目标设备的
+  CoreAudio `AudioWorkgroup`（`kAudioDevicePropertyIOThreadOSWorkgroup`）。
+  音频处理期间不与控制线程共享任何锁。
 - `renderAheadBlocks` 默认 4（48 kHz/128 frames 下约 10.7 ms 安全垫），可配 2..16。生产者暂停超过已排队 PCM 的时长仍会欠载，平均 CPU 占用不能说明最长停顿。
 - 控制延迟语义：transport/parameter 命令在 ring horizon 生效，`controlLatency ≈ renderAheadBlocks * blockSize / sampleRate + 设备输出延迟`；facade 暴露当前 horizon frame 供调用方对齐 UI。
 - Preview 在控制线程预生成 metronome click，默认禁用；标题栏开关经同一有界 worker

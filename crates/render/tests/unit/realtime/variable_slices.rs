@@ -3,9 +3,9 @@
 use super::{
     conversion::{build_chain, direct_compatible, valid_stream},
     layout::DeviceLayout,
-    ring::SpscQueue,
+    ring::{SpscQueue, WorkerWake},
     tests::{compile_graph, fresh_queues},
-    worker::{make_buffered_pull, WorkerCore},
+    worker::{make_buffered_pull, PullWake, WorkerCore},
     RealtimeConfig, SimulatedSinkConfig,
 };
 use oxitone_io_macos::StreamInfo;
@@ -60,7 +60,7 @@ fn a_shorter_pull_cannot_strand_the_next_maximum_slice() {
 
 #[test]
 fn alternating_slices_preserve_every_frame_at_native_and_converted_rates() {
-    for rate in [44_100, 48_000, 96_000] {
+    for rate in [44_100, 48_000, 96_000, 176_400, 192_000] {
         for minimum in [128, 255, 512] {
             compare(rate, minimum);
         }
@@ -75,6 +75,8 @@ fn compare(rate: u32, minimum: u32) {
     };
     let (ring, src, bound) = build_chain(&info, &cfg, 48_000., 128);
     let (commands, events, callback_events, counters, mirror) = fresh_queues();
+    let token = Arc::new(WorkerWake::new());
+    let wake = PullWake::new(&token, bound, src.as_deref());
     let mut worker = WorkerCore::new(
         compile_graph(),
         ring.clone(),
@@ -89,7 +91,7 @@ fn compare(rate: u32, minimum: u32) {
         DeviceLayout::from(&info),
         bound,
     );
-    let mut pull = make_buffered_pull(ring, counters.clone(), callback_events, mirror, None);
+    let mut pull = make_buffered_pull(ring, counters.clone(), callback_events, mirror, Some(wake));
     let mut actual = Vec::new();
     for n in 0..256 {
         let mut attempts = 0;
@@ -101,7 +103,15 @@ fn compare(rate: u32, minimum: u32) {
         let first = actual.len();
         let frames = minimum as usize + (n % 2);
         actual.resize(first + 2 * frames, f32::NAN);
+        // No worker runs concurrently. A notification must correspond exactly
+        // to a full write becoming possible, including after several pulls.
+        token.mark_parked();
         pull(&mut actual[first..]);
+        assert_eq!(
+            !token.is_parked(),
+            worker.has_render_capacity(),
+            "rate {rate}, minimum {minimum}, pull {n}"
+        );
     }
     assert_eq!(counters.xruns.load(Ordering::Relaxed), 0);
     assert!(actual.iter().any(|x| x.abs() > 0.01));

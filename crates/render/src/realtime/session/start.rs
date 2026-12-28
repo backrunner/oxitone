@@ -114,6 +114,7 @@ impl RealtimeSession {
                 if workgroup.is_some() {
                     crate::parallel::RtPool::global().set_workgroup(workgroup.clone());
                 }
+                let wake = PullWake::new(&shared.worker_wake, dev_block, resampler.as_deref());
                 spawn_worker(
                     &shared,
                     graph.take().expect("graph present"),
@@ -130,7 +131,7 @@ impl RealtimeSession {
                     shared.counters.clone(),
                     shared.callback_events.clone(),
                     shared.mirror.clone(),
-                    Some(shared.worker_wake.clone()),
+                    Some(wake),
                 )
             }
             Mode::Direct => {

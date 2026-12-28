@@ -40,7 +40,7 @@ use super::layout::DeviceLayout;
 use super::ring::{SpscQueue, SpscRing, WorkerWake};
 use super::sink::{RunningSink, SimulatedSink, SimulatedSinkConfig};
 use super::worker::{
-    make_buffered_pull, JitterConfig, Reconfig, ResamplerPair, ReturnSlot, TransportCmd,
+    make_buffered_pull, JitterConfig, PullWake, Reconfig, ResamplerPair, ReturnSlot, TransportCmd,
     TransportMirror, WorkerCore, WorkerMsg,
 };
 use crate::graph::RenderGraph;

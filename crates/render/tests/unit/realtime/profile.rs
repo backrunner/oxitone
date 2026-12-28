@@ -4,9 +4,9 @@ use super::{
     conversion::build_chain,
     direct::DirectCore,
     layout::DeviceLayout,
-    ring::SpscQueue,
+    ring::{SpscQueue, WorkerWake},
     tests::{compile_graph, fresh_queues},
-    worker::{make_buffered_pull, WorkerCore},
+    worker::{make_buffered_pull, PullWake, WorkerCore},
     RealtimeConfig,
 };
 use std::{
@@ -77,6 +77,9 @@ fn profile_simulated_callbacks() {
         };
         let (ring, src, bound) = build_chain(&info, &RealtimeConfig::default(), 48_000., 128);
         let (commands, events, callback_events, counters, mirror) = fresh_queues();
+        // Exercise the production wake check. The producer runs synchronously
+        // here, so this measures no operating-system unpark or thread handoff.
+        let wake = PullWake::new(&Arc::new(WorkerWake::new()), bound, src.as_deref());
         let mut worker = WorkerCore::new(
             graph(),
             ring.clone(),
@@ -96,7 +99,7 @@ fn profile_simulated_callbacks() {
             counters.clone(),
             callback_events,
             mirror,
-            None,
+            Some(wake),
         );
         let mut blocks = Vec::with_capacity(COUNT * 2);
         elapsed.clear();

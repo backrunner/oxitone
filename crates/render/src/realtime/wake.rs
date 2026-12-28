@@ -8,9 +8,8 @@ use std::thread::Thread;
 #[repr(align(128))]
 struct CachePadded<T>(T);
 
-/// Unparks the render worker only when it actually parked, avoiding spurious
-/// syscalls on the hot callback path while eliminating up to `deadline / 4`
-/// polling lag when space opens in the audio ring.
+/// Buffered pulls signal a parked worker when a complete block fits in
+/// the ring. Control messages always wake it, even while the ring is full.
 pub(crate) struct WorkerWake {
     parked: CachePadded<AtomicBool>,
     thread: OnceLock<Thread>,
@@ -31,6 +30,11 @@ impl WorkerWake {
     #[inline]
     pub(crate) fn mark_parked(&self) {
         self.parked.0.store(true, Ordering::SeqCst);
+    }
+
+    #[cfg(test)]
+    pub(super) fn is_parked(&self) -> bool {
+        self.parked.0.load(Ordering::SeqCst)
     }
 
     #[inline]
@@ -54,3 +58,7 @@ impl WorkerWake {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/realtime/wake.rs"]
+mod tests;

@@ -104,6 +104,7 @@ pub(super) fn rebuild_pull(
     if matches!(prepared, Prepared::CoreAudio(_)) {
         crate::parallel::RtPool::global().set_workgroup(workgroup.clone());
     }
+    let wake = PullWake::new(&shared.worker_wake, dev_block, resampler.as_deref());
     if let Some(graph) = graph {
         spawn_worker(
             shared,
@@ -140,6 +141,6 @@ pub(super) fn rebuild_pull(
         shared.counters.clone(),
         shared.callback_events.clone(),
         shared.mirror.clone(),
-        Some(shared.worker_wake.clone()),
+        Some(wake),
     ))
 }
