@@ -154,6 +154,9 @@ try {
     throw new Error(result.stderr);
   if (process.env.OXITONE_PREVIEW_CAPTURE_CODE && !result.stderr.includes("Code editor smoke passed:"))
     throw new Error(result.stderr);
+  const exported = process.env.OXITONE_PREVIEW_CAPTURE_EXPORT;
+  if (exported && !result.stderr.includes(`Audio export smoke passed for ${exported} at `))
+    throw new Error(result.stderr);
   await checkPluginFiles?.();
   if (process.env.OXITONE_PREVIEW_CAPTURE_SAMPLES && !result.stderr.includes("Sample browser smoke passed:"))
     throw new Error(result.stderr);

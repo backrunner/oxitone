@@ -1,6 +1,8 @@
+mod audio_export;
 pub(crate) mod code;
 pub(crate) mod configuration;
 pub(crate) mod daw;
+mod extended;
 mod palette;
 pub(crate) mod studio;
 pub(crate) mod title_transport;

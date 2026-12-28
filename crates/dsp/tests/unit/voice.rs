@@ -35,3 +35,21 @@ fn iter_active_yields_slot_order() {
     let active: Vec<usize> = pool.iter_active().collect();
     assert_eq!(active, vec![0, 2]);
 }
+
+#[test]
+fn pool_size_is_independent_of_polyphony_and_reset_reuses_storage() {
+    type Pool = VoicePool<[u64; 32], 1024>;
+    assert_eq!(
+        std::mem::size_of::<Pool>(),
+        std::mem::size_of::<VoicePool<u8, 1>>()
+    );
+    let mut pool = Pool::new();
+    let first = pool.slot(0) as *const _;
+    for i in 0..pool.capacity() {
+        assert_eq!(pool.allocate(0.0), i);
+    }
+    pool.clear();
+    assert_eq!(pool.active_count(), 0);
+    assert_eq!(pool.allocate(0.5), 0);
+    assert_eq!(pool.slot(0) as *const _, first);
+}

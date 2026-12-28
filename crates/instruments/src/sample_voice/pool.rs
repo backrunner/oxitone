@@ -3,11 +3,9 @@
 use oxitone_core::wire::ResampleQuality;
 
 use super::SampleVoice;
-/// Heap-allocated fixed-capacity voice pool for the heavy [`SampleVoice`]
-/// (dsp's const-generic `VoicePool` would place ~450 KB voices in a stack
-/// array). Allocation happens in `new` only; the steal policy mirrors
-/// `oxitone_dsp::voice::VoicePool`: free slot first, otherwise quietest,
-/// ties broken by oldest. RT-safe after `new`.
+/// The instrument chooses the sample-voice capacity and resampler at
+/// prepare time. Like `oxitone_dsp::voice::VoicePool`, take a free slot
+/// first, otherwise the quietest, with ties broken by oldest.
 pub struct SampleVoicePool {
     voices: Vec<SampleVoice>,
     clock: u64,

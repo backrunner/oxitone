@@ -233,6 +233,10 @@ Sampler/Slicer 共享 voice pool 在 seek/loop 清零 ADSR 状态，保留参数
 让重放跳过 attack。音源事件暂存按 descriptor 大小预分配，同段同参数后写覆盖前写，
 初始值 → host → automation，不再依赖 64 事件上限；seek 清除待处理事件，不释放缓冲。
 
+Wavetable、Additive、Noise 的固定容量声部池在构建或重新准备采样率时按槽初始化，
+一次分配连续堆存储。构造过程不在宿主线程栈上生成完整声部数组。触发、抢占、
+播放、seek 和 loop 复用现有内存，保持按槽顺序求和及最安静、再最旧的抢占规则。
+
 ## 低延迟和设备
 
 **输出路径选型**：macOS adapter 直接使用 CoreAudio HAL 输出（AudioUnit v2 `HALOutput` 或 `AudioDeviceCreateIOProcID`），输入 scope 显式禁用；不使用 AudioQueue 或 AVAudioEngine——二者会引入不可控的中间缓冲和 graph 开销。adapter 启动时：

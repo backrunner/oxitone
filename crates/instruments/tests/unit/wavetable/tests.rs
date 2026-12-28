@@ -235,3 +235,33 @@ fn specs_cover_the_full_descriptor() {
     let plugin: Arc<dyn Plugin> = Arc::new(WavetableSynthPlugin);
     assert_eq!(plugin.descriptor().parameters.len(), ids.len());
 }
+
+#[test]
+fn create_prepare_and_render_fit_a_small_host_worker_stack() {
+    // The in-place constructor used to need most of a 512 KiB stack before
+    // the first wavetable was even prepared.
+    std::thread::Builder::new()
+        .stack_size(512 * 1024)
+        .spawn(|| {
+            let mut synth = create_v3(
+                &WavetableSynthPlugin,
+                &host(),
+                &empty_params(),
+                None,
+                None,
+                None,
+            )
+            .unwrap();
+            synth.prepare(96_000.0, 128);
+            synth.prepare(48_000.0, 128);
+            let blocks = [Block {
+                notes: vec![note_on(0, 60, 0.9)],
+                params: vec![],
+            }];
+            let _ = run(synth.as_mut(), &blocks);
+            synth.reset();
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}

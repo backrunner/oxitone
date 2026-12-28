@@ -23,19 +23,25 @@ impl<V> VoiceSlot<V> {
 
 /// Fixed-capacity pool. `V: Default` so the backing array is built once.
 pub struct VoicePool<V: Default, const N: usize> {
-    slots: [VoiceSlot<V>; N],
+    slots: Box<[VoiceSlot<V>; N]>,
     clock: u64,
 }
 
 impl<V: Default, const N: usize> VoicePool<V, N> {
     pub fn new() -> Self {
+        // Build one slot at a time. Boxing an already initialized array can
+        // materialize several copies of a large synth pool on a host stack.
+        let mut slots = Vec::with_capacity(N);
+        slots.resize_with(N, || VoiceSlot {
+            voice: V::default(),
+            active: false,
+            age: 0,
+            level: 0.0,
+        });
         Self {
-            slots: core::array::from_fn(|_| VoiceSlot {
-                voice: V::default(),
-                active: false,
-                age: 0,
-                level: 0.0,
-            }),
+            slots: slots
+                .try_into()
+                .unwrap_or_else(|_| unreachable!("fixed pool capacity")),
             clock: 0,
         }
     }
@@ -79,7 +85,7 @@ impl<V: Default, const N: usize> VoicePool<V, N> {
 
     /// Deactivate all voice slots in place without re-initializing backing arrays.
     pub fn clear(&mut self) {
-        for slot in &mut self.slots {
+        for slot in self.slots.iter_mut() {
             slot.active = false;
             slot.age = 0;
             slot.level = 0.0;

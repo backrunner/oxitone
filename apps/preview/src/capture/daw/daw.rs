@@ -11,28 +11,11 @@ pub struct Smoke {
     stage: u8,
     pitch: u8,
     review_frame: usize,
-    configuration: crate::capture::daw::configuration::Smoke,
-    editing: crate::capture::editing::editing::Smoke,
-    workspace: crate::capture::daw::workspace::Smoke,
-    windows: crate::capture::daw::windows::Smoke,
-    review: crate::capture::ui_review::Smoke,
-    library: crate::capture::plugins::library::Smoke,
-    controls: crate::capture::plugins::controls::Smoke,
-    inserts: crate::capture::mixer::inserts::Smoke,
-    vst3: crate::capture::plugins::vst3::Smoke,
+    extended: super::extended::Extended,
 }
 impl Smoke {
     pub fn complete(&self) -> bool {
-        self.stage == 15
-            && self.configuration.complete()
-            && self.editing.complete()
-            && self.workspace.complete()
-            && self.windows.complete()
-            && self.review.complete()
-            && self.library.complete()
-            && self.controls.complete()
-            && self.inserts.complete()
-            && self.vst3.complete()
+        self.stage == 15 && self.extended.complete()
     }
     pub fn step(
         &mut self,
@@ -45,54 +28,7 @@ impl Smoke {
             return;
         }
         if self.stage == 15 {
-            if frame % 20 == 0 {
-                let state = view.read(cx);
-                eprintln!(
-                    "Extended editing smoke: stage {} / {} · {:?} · {:?} · {:?}",
-                    self.editing.stage,
-                    self.workspace.stage,
-                    state
-                        .document
-                        .view
-                        .as_ref()
-                        .map(|v| (v.revision, &v.status)),
-                    state.document.pending,
-                    state.diagnostic.as_ref().map(|d| (&d.code, &d.message))
-                );
-            }
-            self.configuration.step(frame, view, window, cx);
-            if !self.configuration.complete() {
-                return;
-            }
-            self.editing.step(view, window, cx);
-            if !self.editing.complete() {
-                return;
-            }
-            self.workspace.step(view, window, cx);
-            if !self.workspace.complete() {
-                return;
-            }
-            self.windows.step(view, window, cx);
-            if !self.windows.complete() {
-                return;
-            }
-            self.library.step(view, window, cx);
-            if !self.library.complete() {
-                return;
-            }
-            self.controls.step(view, window, cx);
-            if !self.controls.complete() {
-                return;
-            }
-            self.inserts.step(view, window, cx);
-            if !self.inserts.complete() {
-                return;
-            }
-            self.vst3.step(view, window, cx);
-            if !self.vst3.complete() {
-                return;
-            }
-            self.review.step(view, window, cx);
+            self.extended.step(frame, view, window, cx);
             return;
         }
         if frame % 20 == 0 {

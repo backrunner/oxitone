@@ -83,6 +83,12 @@ TPDF、目标码率或 VBR。多文件导出同时列出文件总数。`Before e
 编码器的主文件峰值、真峰值和综合响度。检查成品电平时用 `pnpm check:delivery` 解码复测。
 输入期间数字／Space／字母不会触发播放或编排快捷键。独立 Preview 没有文档连接时保持只读。
 
+原生导出回归先执行 `pnpm build:preview --debug`。设置
+`OXITONE_PREVIEW_SIMULATED=1 OXITONE_PREVIEW_CAPTURE_EXPORT=mp3` 运行
+`node scripts/smoke/smoke-daw.mjs`，也可以依次换成 wav、flac、ogg、m4a、aac。
+使用临时工程、模拟设备和临时输出目录，走 Export Audio 动作与后台渲染。
+对 96 kHz 请求核对主文件、报告中的目标格式与实际采样率，保存弹窗截图。
+
 标题栏 Pattern 切换、独立 Patterns 管理浮窗及 Browser 左侧停靠只改变当前视图。
 Browser 资源拖入 Playlist 仍走原有源码事务。节拍器使用独立的本机运行时命令，
 不调用 Project.configure，不写入快照或源码，也不改变 WAV 导出默认排除 click 的行为。

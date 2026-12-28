@@ -53,6 +53,8 @@ conventional commits (`type(scope): description`).
 
 ### Fixed
 
+- Prevent stack exhaustion during background DAW exports of projects with
+  synthesizers. Voice slots are allocated together during preparation.
 - Keep the original frame count in low-bitrate CBR MP3 exports and supply
   gapless timing for Core Audio. New CBR metadata changes MP3 file hashes.
 - Verify the macOS AAC encoder's long-term average bitrate and quality
