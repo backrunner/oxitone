@@ -129,11 +129,16 @@ export default project;
       await daw.until(() => !daw.state.playing);
     }
     await daw.request({ kind: "undo" });
+    assert.equal(daw.view.revision, 2);
     assert.equal(effects()[0].parameters[String(parameterId)], initial);
     await daw.until(async () => (await inventory()).state === "active");
     assert.equal(await capturedValue(first), initial);
     await daw.request({ kind: "redo" });
+    assert.equal(daw.view.revision, 3);
     assert.equal(effects()[0].parameters[String(parameterId)], changed);
+    await daw.until(async () => (await inventory()).state === "active");
+    assert.equal(await capturedValue(first), changed);
+    assert.equal(await capturedValue(second), initial);
     await daw.request({ kind: "save" });
     const saved = await readFile(entry, "utf8");
     assert.equal(saved.match(/withState\(/g).length, 1);
@@ -156,6 +161,7 @@ export default project;
       "retiredGraphRejected",
       "undoRestoresLiveState",
       "redo",
+      "redoRestoresOnlySelectedLiveInstance",
       "saveReopenRestoresLiveState",
     ];
     if (editor) results.checks.push("openCloseCurrentNativeEditor");

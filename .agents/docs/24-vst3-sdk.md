@@ -131,6 +131,10 @@ OXITONE_VST3_FIXTURE=/path/VestiGain.vst3 node scripts/vst3/smoke-vst3-live-daw.
 改参不改源码、捕获后准确写回一个实例、相同状态重复接受不增加历史、旧 generation 拒绝，
 以及保存重开后的逐样本 WAV 增益。程序化窗口开关不能代替可视点击、手势或缩放验收。
 同一 owner 的共享数组值没有可隔离 source boundary 时仍拒绝；可通过独立 addEffect 使用隔离。
+无设备 DAW 验收逐次核对响应版本、ready 文档的 acceptedRevision、快照和 Preview 实际版本。
+Undo/Redo 若只改变草稿而求值失败，报告文档诊断，不能将仍在播放的上版快照视为新图。
+Redo 后在保存前从 active 图分别捕获选中实例与未编辑实例，验证配置恢复和实例隔离。
+重启测试完成 SDK 换图阶段即释放其模拟播放会话，再启动独立 DAW。
 
 ## 工程实例控制（instance control 1）
 

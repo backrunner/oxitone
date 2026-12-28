@@ -103,9 +103,18 @@ export async function startLiveDaw(entry, root) {
       { watch: false, vst3Runtime: runtime },
     );
     await runner.start();
-    assert.equal(view.status, "ready", view.diagnostic?.message);
-    const sync = async () => until(() => state?.revision === frame.snapshot.revision);
-    await sync();
+    // History operations update the draft even if evaluation fails. The last good graph
+    // remains playable, so matching it to its own Preview acknowledgement is insufficient.
+    const sync = async (operation, revision) => {
+      const context = `${operation} revision ${revision}, accepted ${view.acceptedRevision}`;
+      assert.equal(view.status, "ready", `${context}: ${view.diagnostic?.message ?? view.status}`);
+      assert.equal(view.revision, revision, context);
+      assert.equal(view.acceptedRevision, revision, context);
+      const expected = String(revision + 1);
+      assert.equal(frame?.snapshot.revision, expected, context);
+      await until(() => state?.revision === expected);
+    };
+    await sync("open", view.revision);
     return {
       get frame() {
         return frame;
@@ -118,7 +127,6 @@ export async function startLiveDaw(entry, root) {
       },
       runtime,
       until,
-      sync,
       close,
       transport(command) {
         connection.send({ protocolVersion: "1.0", type: "transport", command });
@@ -138,7 +146,7 @@ export async function startLiveDaw(entry, root) {
         const response = responses.get(requestId);
         responses.delete(requestId);
         assert.equal(response.accepted, true, JSON.stringify(response));
-        await sync();
+        await sync(operation.kind, response.revision);
         return response;
       },
     };

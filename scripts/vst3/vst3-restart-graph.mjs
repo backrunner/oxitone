@@ -7,6 +7,14 @@ import { compare, pcm } from "./vst3-project-audio.mjs";
 import { verifyLiveDaw } from "./vst3-daw-instance.mjs";
 
 export async function verifyRestartGraph(source, host, root) {
+  // Release the SDK session and its simulated worker before opening a separate DAW.
+  const graph = await verifyRestartAudio(source, host, root);
+  const metadata = await inspectVst3Plugin(source, host);
+  const daw = await verifyLiveDaw(source, metadata, host, { parameterId: 0, initial: 0, changed: 1 / 3 });
+  return { ...graph, daw };
+}
+
+async function verifyRestartAudio(source, host, root) {
   const project = new Project({ seed: 841 });
   const registration = await registerVst3Plugin(project, source, host);
   const channels = [project.addChannel(), project.addChannel()];
@@ -91,11 +99,8 @@ export async function verifyRestartGraph(source, host, root) {
     assert.equal(diagnostics.nanBlocks, 0);
     assert(session.pluginDiagnostics().every((plugin) => plugin.faults === 0));
     await session.stop();
-    const metadata = await inspectVst3Plugin(source, host);
-    const daw = await verifyLiveDaw(source, metadata, host, { parameterId: 0, initial: 0, changed: 1 / 3 });
     return {
       pdc,
-      daw,
       diagnostics,
       checks: [
         "configuredInstanceIsolation",
