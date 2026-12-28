@@ -77,6 +77,10 @@ WAV 导出通过现有 respectSolo 决定是否尊重，默认忽略；MIDI 忽�
 定位使用时间轴点击、marker、Home、方向键设置 cue，不设 Locate 输入及 G 快捷键。
 标题栏 BPM 数字可直接输入，Enter 提交，Escape 或点其他区域取消；
 存在 tempo map 多段或 tempo automation 时保持读数，必须编辑已有 tempo 定义，不能静默覆盖；右键点击标题栏 BPM 读数可通过 `automateParameter({ target: { kind: "project" }, scope: "project", parameter: "tempo" })` 创建平坦 Playlist tempo clip 并在自动化编辑器中以 `20–999 BPM` 纵轴刻度打开编辑。顶部工具栏 `Export audio`（`⇧⌘R` / `File -> Export Audio…`）提供多格式（WAV/FLAC/MP3/OGG/M4A/AAC）、采样率、位深/码率、重采样质量与分轨导出弹窗，在后台线程执行渲染并报告峰值与 LUFS。
+`Render rate (kHz)` 选择渲染时钟。若编码器使用不同的采样率，弹窗在导出前显示文件的
+实际输出 Hz，保留用户选择。`Last export` 单独列出主文件的实际格式、采样率，以及适用的位深、
+TPDF、目标码率或 VBR。多文件导出同时列出文件总数。`Before encoding` 显示送入
+编码器的主文件峰值、真峰值和综合响度。检查成品电平时用 `pnpm check:delivery` 解码复测。
 输入期间数字／Space／字母不会触发播放或编排快捷键。独立 Preview 没有文档连接时保持只读。
 
 标题栏 Pattern 切换、独立 Patterns 管理浮窗及 Browser 左侧停靠只改变当前视图。

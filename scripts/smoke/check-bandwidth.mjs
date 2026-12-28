@@ -67,6 +67,10 @@ function measure(rate, targets, options) {
     const target = targets[i];
     const clock = out.sampleRate;
     if (target.format === "flac") assert.equal(clock, rate);
+    assert.equal(out.bitDepth, target.bitDepth);
+    assert.equal(out.dither, target.bitDepth === "float32" ? "none" : target.bitDepth ? "tpdf" : undefined);
+    const usesRate = ["mp3", "aac", "m4a"].includes(target.format) && target.quality === undefined;
+    assert.equal(out.targetBitrateKbps, usesRate ? (target.bitrateKbps ?? 192) : undefined);
     const details = inspectSample(out.path);
     assert.equal(details.format, target.format);
     assert.equal(details.sampleRate, clock);

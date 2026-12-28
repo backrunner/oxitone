@@ -46,7 +46,7 @@ pub struct RenderOptions {
     pub format: Option<AudioExportFormat>,
     /// Optional multi-format targets rendered in one graph pass.
     pub formats: Vec<RenderFormatTarget>,
-    /// Target constant bitrate (kbps) for MP3 / AAC / M4A.
+    /// MP3 CBR or AAC long-term average target in kbps.
     pub bitrate_kbps: Option<u32>,
     /// Encoder VBR quality (`-0.2..=1.0` for Ogg Vorbis; `0..=9` for MP3 VBR).
     pub quality: Option<f64>,
@@ -92,6 +92,11 @@ pub struct RenderFileReport {
     pub path: String,
     pub format: AudioExportFormat,
     pub sample_rate: u32,
+    /// Effective storage and quantization, present for WAV and FLAC.
+    pub bit_depth: Option<BitDepth>,
+    pub dither: Option<DitherMode>,
+    /// Selected MP3 CBR or AAC long-term average target, excluding container overhead.
+    pub target_bitrate_kbps: Option<f64>,
     /// Stem entity ID; `None` for the master file.
     pub stem: Option<String>,
     pub duration_seconds: f64,

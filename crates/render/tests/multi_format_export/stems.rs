@@ -22,6 +22,9 @@ fn track_and_mixer_stems_export_multiple_formats_and_bit_depths() {
     for file in &track_report.files {
         assert_eq!(file.format, AudioExportFormat::Flac);
         assert_eq!(file.sample_rate, 176_400);
+        assert_eq!(file.bit_depth, Some(BitDepth::Pcm16));
+        assert_eq!(file.dither, Some(DitherMode::None));
+        assert_eq!(file.target_bitrate_kbps, None);
         let decoded =
             decode_bytes(&std::fs::read(&file.path).unwrap(), SampleFormat::Flac).unwrap();
         assert_eq!(decoded.sample_rate, file.sample_rate);
@@ -54,6 +57,13 @@ fn track_and_mixer_stems_export_multiple_formats_and_bit_depths() {
     ];
     let bus_report = render_audio(&snapshot, &registry, &store, &bus_opts).unwrap();
     assert_eq!(bus_report.files.len(), 6); // (master + mix_lead + mix_bass) x 2 formats
+    for f in &bus_report.files {
+        let is_wav = f.format == AudioExportFormat::Wav;
+        assert_eq!(f.bit_depth, is_wav.then_some(BitDepth::Float32));
+        assert_eq!(f.dither, is_wav.then_some(DitherMode::None));
+        // The MP3 quality option selects VBR, superseding the CBR target.
+        assert_eq!(f.target_bitrate_kbps, None);
+    }
     assert!(bus_report
         .files
         .iter()

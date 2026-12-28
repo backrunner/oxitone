@@ -1,10 +1,9 @@
 //! macOS AudioToolbox and CoreFoundation FFI declarations for AAC / M4A export.
 
 use std::ffi::c_void;
-use std::mem::size_of;
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
-use std::ptr::{null, null_mut};
+use std::ptr::null;
 
 use oxitone_core::error::OxitoneError;
 
@@ -38,7 +37,7 @@ pub(super) struct AudioBufferList1 {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 pub(super) struct AudioValueRange {
     pub(super) m_minimum: f64,
     pub(super) m_maximum: f64,
@@ -53,6 +52,10 @@ pub(super) const K_AUDIO_FILE_FLAGS_ERASE_FILE: u32 = 1;
 pub(super) const K_EXT_AUDIO_FILE_PROP_CLIENT_DATA_FORMAT: u32 = u32::from_be_bytes(*b"cfmt");
 pub(super) const K_EXT_AUDIO_FILE_PROP_AUDIO_CONVERTER: u32 = u32::from_be_bytes(*b"acnv");
 pub(super) const K_EXT_AUDIO_FILE_PROP_CONVERTER_CONFIG: u32 = u32::from_be_bytes(*b"accf");
+pub(super) const K_AUDIO_CODEC_BIT_RATE_CONTROL_MODE: u32 = u32::from_be_bytes(*b"acbf");
+pub(super) const K_AUDIO_CODEC_LONG_TERM_AVERAGE: u32 = 1;
+pub(super) const K_AUDIO_CONVERTER_CODEC_QUALITY: u32 = u32::from_be_bytes(*b"cdqu");
+pub(super) const K_AUDIO_CONVERTER_QUALITY_MEDIUM: u32 = 0x40;
 pub(super) const K_AUDIO_CONVERTER_ENCODE_BIT_RATE: u32 = u32::from_be_bytes(*b"brat");
 pub(super) const K_AUDIO_CONVERTER_APPLICABLE_BIT_RATES: u32 = u32::from_be_bytes(*b"aebr");
 
@@ -137,54 +140,4 @@ pub(super) fn cf_url_from_path(
         ));
     }
     Ok(cf_url)
-}
-
-pub(super) fn select_applicable_bitrate(converter: *mut c_void, target_bps: u32) -> Option<u32> {
-    let mut size: u32 = 0;
-    let info_status = unsafe {
-        AudioConverterGetPropertyInfo(
-            converter,
-            K_AUDIO_CONVERTER_APPLICABLE_BIT_RATES,
-            &mut size,
-            null_mut(),
-        )
-    };
-    if info_status != 0 || (size as usize) < size_of::<AudioValueRange>() {
-        return None;
-    }
-    let count = size as usize / size_of::<AudioValueRange>();
-    let mut ranges = vec![
-        AudioValueRange {
-            m_minimum: 0.0,
-            m_maximum: 0.0
-        };
-        count
-    ];
-    let get_status = unsafe {
-        AudioConverterGetProperty(
-            converter,
-            K_AUDIO_CONVERTER_APPLICABLE_BIT_RATES,
-            &mut size,
-            ranges.as_mut_ptr() as *mut c_void,
-        )
-    };
-    if get_status != 0 {
-        return None;
-    }
-    let target = f64::from(target_bps);
-    let mut best: Option<(f64, u32)> = None;
-    for r in ranges {
-        if !r.m_minimum.is_finite() || !r.m_maximum.is_finite() || r.m_maximum <= 0.0 {
-            continue;
-        }
-        let lo = r.m_minimum.max(1.0);
-        let hi = r.m_maximum.max(lo);
-        let clamped = target.clamp(lo, hi);
-        let dist = (clamped - target).abs();
-        let bps = clamped.round() as u32;
-        if best.is_none_or(|(bd, _)| dist < bd) {
-            best = Some((dist, bps));
-        }
-    }
-    best.map(|(_, bps)| bps)
 }

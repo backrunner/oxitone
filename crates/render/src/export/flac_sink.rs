@@ -6,6 +6,7 @@ use std::io::{BufWriter, Seek, SeekFrom, Write};
 use std::path::Path;
 
 use oxitone_core::error::{codes, OxitoneError};
+use oxitone_core::wire::BitDepth;
 use oxitone_dsp::dither::{quantize_i16, quantize_i24, TpdfDither};
 use rusty_flac::{EncodedFrame, Encoder};
 
@@ -119,6 +120,15 @@ impl FlacExportSink {
         }
         self.total_frames += left.len() as u64;
         Ok(())
+    }
+
+    pub(super) fn pcm_encoding(&self) -> (BitDepth, bool) {
+        let depth = if self.bits == 16 {
+            BitDepth::Pcm16
+        } else {
+            BitDepth::Pcm24
+        };
+        (depth, self.dither.is_some())
     }
 
     pub fn frames(&self) -> u64 {

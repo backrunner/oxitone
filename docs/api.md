@@ -239,6 +239,14 @@ to 96 kHz, set `sampleRate` explicitly. MP3 and AAC top out at 44.1 or
 Raw ADTS AAC carries encoder delay and padding. For frame alignment, use WAV,
 FLAC or the M4A container.
 
+Check `report.files` for the actual settings of each master and stem.
+Each file lists its output `sampleRate`. WAV and FLAC also list `bitDepth`
+and `dither` (always `"none"` on float WAV). MP3 CBR and macOS AAC list
+`targetBitrateKbps`, the closest supported target at that output rate.
+AAC uses a long-term average. The average computed from file size can differ.
+MP3 VBR and Vorbis omit this field. MP3 CBR includes timing information for
+gapless playback even when a separate, larger metadata frame is needed.
+
 ### Ogg Vorbis export
 
 ```ts

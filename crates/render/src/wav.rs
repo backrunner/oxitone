@@ -160,6 +160,10 @@ impl<W: Write + Seek> WavWriter<W> {
         }
     }
 
+    pub(crate) fn pcm_encoding(&self) -> (WavBitDepth, bool) {
+        (self.depth, self.dither.is_some())
+    }
+
     /// Frames written so far.
     pub fn frames(&self) -> u64 {
         self.frames

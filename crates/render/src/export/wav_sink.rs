@@ -33,6 +33,10 @@ impl WavExportSink {
         self.writer.write_block(left, right)
     }
 
+    pub(super) fn pcm_encoding(&self) -> (WavBitDepth, bool) {
+        self.writer.pcm_encoding()
+    }
+
     pub fn frames(&self) -> u64 {
         self.writer.frames()
     }

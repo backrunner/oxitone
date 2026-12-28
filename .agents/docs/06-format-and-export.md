@@ -86,9 +86,16 @@ AIFF/AIFC 在原始 80 位字段上验证整数 Hz，并读取 `CHAN` 中的
   支持 16/24-bit 整数和 `compressionLevel: 0..=8`（默认 5）。默认或 `float32` 目标
   使用 24-bit PCM，默认开启 TPDF。末包保留实际帧数，关闭文件前回填 STREAMINFO 的
   帧数、包大小范围和 PCM MD5。超出 20 位采样率或 36 位帧数时拒绝写出。
-- **MP3**：非 Wasm 原生宿主通过 `mp3lame-encoder` 支持 CBR（`bitrateKbps`，默认 192 kbps）和 MTRH VBR（`quality: 0..=9`）；结束使用 `FlushGap` 刷出全部编码尾并回写 Xing/LAME Info VBR tag，保证无缝解码不截断尾音。
+- **MP3** 支持 CBR（`bitrateKbps`，默认 192 kbps，取当前采样率下最接近的可用值）
+  和 MTRH VBR（`quality: 0..=9`）。`FlushGap` 刷出编码尾后回写 Xing/Info 和 LAME
+  延迟、填充。CBR 音频帧太短放不下标签时，仅首个元数据帧使用较高码率，
+  按实际音频包数和输入帧数求出尾填充，保留音频帧码率。CBR 另写 ID3v2.3
+  `iTunSMPB` 注释以便 Core Audio 按原长读取。标签缺失或 CBR 长度校验失败时终止导出。
 - **OGG Vorbis**：非 Wasm 原生宿主与采样编码共用 `oxivorbis` 的 Quality VBR 写入器（`quality: -0.2..=1.0`，默认 0.5）。
-- **M4A / AAC（macOS）**：macOS 通过原生 `AudioToolbox` `ExtAudioFile` 编码 AAC-LC（MP4 `.m4a` 与 ADTS `.aac`）。
+- **M4A / AAC（macOS）** 通过 AudioToolbox 编码 AAC-LC（MP4 `.m4a` 与 ADTS `.aac`）。
+  先指定长期平均码率模式，再从当前输出采样率的可用范围中选择最接近目标的值
+  （默认目标 192 kbps）。重新同步转换器后核对模式、码率和质量档位（至少 medium），
+  查询、设置或验证失败时返回错误，保留目的地的原文件。
 - **时钟适配**：WAV 与 FLAC 保留图时钟。FLAC 常用高采样率可直接写入帧头，
   包括 176.4/192 kHz。自定义整数 Hz 若不能在帧头中单独表示，则保留在 STREAMINFO，
   这类文件不在[可流式解码子集](https://www.rfc-editor.org/rfc/rfc9639.html#section-7)内。
@@ -96,7 +103,12 @@ AIFF/AIFC 在原始 80 位字段上验证整数 Hz，并读取 `CHAN` 中的
   MP3 / M4A / AAC 的输出上限为 48/44.1 kHz，Ogg 为 192/176.4 kHz。MP3 和 AAC
   的低端非标准时钟向上匹配可用档位。时钟改变时，在对应编码器前使用 `Sinc512`
   `RateAdapter`。转换后对幅度大于 0.985 的样本施加连续可微且低于满幅的软限制，
-  其余样本保持原值。`RenderFileReport` 按文件报告实际格式和采样率。
+  其余样本保持原值。
+
+`RenderFileReport` 按文件报告实际格式和输出采样率。WAV 和 FLAC 返回最终
+`bitDepth` 和 `dither`，浮点 WAV 的抖动固定为 `"none"`。MP3 CBR、M4A 和 AAC
+返回编码器采用的 `targetBitrateKbps`，该目标值不计封装和元数据开销，成品平均
+码率可能不同。MP3 VBR 和 Vorbis 省略此字段。各文件的电平在编码前测量。
 
 裸 ADTS AAC 按完整编码包写出，无法从文件准确得知原始音频的起止位置。解码保留
 编码延迟及尾填充。需要与其他轨道精确对齐时优先使用 WAV、FLAC 或包含时间信息

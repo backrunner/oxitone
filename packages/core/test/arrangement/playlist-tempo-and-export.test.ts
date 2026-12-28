@@ -69,6 +69,35 @@ describe("playlist project tempo automation", () => {
 });
 
 describe("multi-format native audio export", () => {
+  it("reports each encoder's effective settings after resolving defaults and rate limits", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "oxitone-settings-"));
+    try {
+      const project = new Project({ seed: 17, sampleRate: 8_000 });
+      const { files } = await project.renderAudio({
+        path: join(dir, "mix.wav"),
+        end: { frames: "4096" },
+        tailSeconds: 0,
+        bitrateKbps: 320,
+        formats: [
+          { format: "wav" },
+          { format: "flac" },
+          { format: "mp3" },
+          { format: "mp3", quality: 0 },
+          ...(process.platform === "darwin" ? [{ format: "m4a" as const }] : []),
+        ],
+      });
+      expect(files[0]).toMatchObject({ bitDepth: "float32", dither: "none" });
+      expect(files[1]).toMatchObject({ bitDepth: 24, dither: "tpdf" });
+      expect(files[2]?.targetBitrateKbps).toBe(64);
+      expect(files[3]).not.toHaveProperty("targetBitrateKbps");
+      if (process.platform === "darwin") {
+        expect(files[4]?.targetBitrateKbps).toBeLessThan(192);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("renders WAV, FLAC, MP3, and OGG in one pass and auto-downsamples high-rate lossy formats", async () => {
     const dir = mkdtempSync(join(tmpdir(), "oxitone-core-export-"));
     try {
@@ -108,17 +137,19 @@ describe("multi-format native audio export", () => {
 
       expect(report.files).toHaveLength(formats.length);
       const byFmt = new Map(report.files.map((f) => [f.format, f]));
-      expect(byFmt.get("wav")?.sampleRate).toBe(192_000);
-      expect(byFmt.get("flac")?.sampleRate).toBe(192_000);
-      expect(byFmt.get("mp3")?.sampleRate).toBe(48_000);
+      expect(byFmt.get("wav")).toMatchObject({ sampleRate: 192_000, bitDepth: 24, dither: "tpdf" });
+      expect(byFmt.get("flac")).toMatchObject({ sampleRate: 192_000, bitDepth: 16, dither: "tpdf" });
+      expect(byFmt.get("mp3")).toMatchObject({ sampleRate: 48_000, targetBitrateKbps: 192 });
+      expect(byFmt.get("mp3")).not.toHaveProperty("bitDepth");
+      expect(byFmt.get("ogg")).not.toHaveProperty("dither");
       expect(byFmt.get("ogg")?.sampleRate).toBe(192_000);
       expect(readFileSync(join(dir, "out.wav")).subarray(0, 4).toString("ascii")).toBe("RIFF");
       expect(readFileSync(join(dir, "out.flac")).subarray(0, 4).toString("ascii")).toBe("fLaC");
       expect(readFileSync(join(dir, "out.ogg")).subarray(0, 4).toString("ascii")).toBe("OggS");
       expect(existsSync(join(dir, "out.mp3"))).toBe(true);
       if (process.platform === "darwin") {
-        expect(byFmt.get("m4a")?.sampleRate).toBe(48_000);
-        expect(byFmt.get("aac")?.sampleRate).toBe(48_000);
+        expect(byFmt.get("m4a")).toMatchObject({ sampleRate: 48_000, targetBitrateKbps: 192 });
+        expect(byFmt.get("aac")).toMatchObject({ sampleRate: 48_000, targetBitrateKbps: 160 });
         expect(existsSync(join(dir, "out.m4a"))).toBe(true);
         expect(existsSync(join(dir, "out.aac"))).toBe(true);
       }

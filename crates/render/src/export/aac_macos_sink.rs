@@ -9,14 +9,13 @@ use oxitone_core::error::{codes, OxitoneError};
 use oxitone_core::wire::AudioExportFormat;
 
 use super::aac_macos_ffi::{
-    cf_url_from_path, os_err, select_applicable_bitrate, AudioBuffer, AudioBufferList1,
-    AudioConverterSetProperty, AudioStreamBasicDescription, CFRelease, ExtAudioFileCreateWithURL,
-    ExtAudioFileDispose, ExtAudioFileGetProperty, ExtAudioFileSetProperty, ExtAudioFileWrite,
-    K_AUDIO_CONVERTER_ENCODE_BIT_RATE, K_AUDIO_FILE_AAC_ADTS_TYPE, K_AUDIO_FILE_FLAGS_ERASE_FILE,
+    cf_url_from_path, os_err, AudioBuffer, AudioBufferList1, AudioStreamBasicDescription,
+    CFRelease, ExtAudioFileCreateWithURL, ExtAudioFileDispose, ExtAudioFileSetProperty,
+    ExtAudioFileWrite, K_AUDIO_FILE_AAC_ADTS_TYPE, K_AUDIO_FILE_FLAGS_ERASE_FILE,
     K_AUDIO_FILE_M4A_TYPE, K_AUDIO_FORMAT_FLAGS_FLOAT_PACKED, K_AUDIO_FORMAT_LINEAR_PCM,
-    K_AUDIO_FORMAT_MPEG4_AAC, K_EXT_AUDIO_FILE_PROP_AUDIO_CONVERTER,
-    K_EXT_AUDIO_FILE_PROP_CLIENT_DATA_FORMAT, K_EXT_AUDIO_FILE_PROP_CONVERTER_CONFIG,
+    K_AUDIO_FORMAT_MPEG4_AAC, K_EXT_AUDIO_FILE_PROP_CLIENT_DATA_FORMAT,
 };
+use super::aac_settings;
 use super::atomic::TempOutputFile;
 
 const DEFAULT_AAC_BITRATE_KBPS: u32 = 192;
@@ -24,6 +23,7 @@ const DEFAULT_AAC_BITRATE_KBPS: u32 = 192;
 pub struct AacMacOsExportSink {
     temp: Option<TempOutputFile>,
     ext_file: *mut c_void,
+    pub(super) target_bps: u32,
     interleaved: Vec<f32>,
     total_frames: u64,
 }
@@ -72,9 +72,10 @@ impl AacMacOsExportSink {
             return Err(os_err(path, "ExtAudioFileCreateWithURL", create_status));
         }
 
-        let sink = Self {
+        let mut sink = Self {
             temp: Some(temp),
             ext_file,
+            target_bps: 0,
             interleaved: Vec::new(),
             total_frames: 0,
         };
@@ -102,46 +103,13 @@ impl AacMacOsExportSink {
             return Err(os_err(path, "set ClientDataFormat", fmt_status));
         }
 
-        let mut converter: *mut c_void = null_mut();
-        let mut conv_size = size_of::<*mut c_void>() as u32;
-        let conv_status = unsafe {
-            ExtAudioFileGetProperty(
-                sink.ext_file,
-                K_EXT_AUDIO_FILE_PROP_AUDIO_CONVERTER,
-                &mut conv_size,
-                &mut converter as *mut *mut c_void as *mut c_void,
-            )
-        };
-        if conv_status == 0 && !converter.is_null() {
-            let target_bps = bitrate_kbps
-                .unwrap_or(DEFAULT_AAC_BITRATE_KBPS)
-                .clamp(8, 320)
-                * 1000;
-            if let Some(clamped) = select_applicable_bitrate(converter, target_bps) {
-                let set_status = unsafe {
-                    AudioConverterSetProperty(
-                        converter,
-                        K_AUDIO_CONVERTER_ENCODE_BIT_RATE,
-                        size_of::<u32>() as u32,
-                        &clamped as *const u32 as *const c_void,
-                    )
-                };
-                if set_status == 0 {
-                    let null_cfg: *const c_void = null();
-                    let cfg_status = unsafe {
-                        ExtAudioFileSetProperty(
-                            sink.ext_file,
-                            K_EXT_AUDIO_FILE_PROP_CONVERTER_CONFIG,
-                            size_of::<*const c_void>() as u32,
-                            &null_cfg as *const *const c_void as *const c_void,
-                        )
-                    };
-                    if cfg_status != 0 {
-                        return Err(os_err(path, "set ConverterConfig", cfg_status));
-                    }
-                }
-            }
-        }
+        let target = bitrate_kbps
+            .unwrap_or(DEFAULT_AAC_BITRATE_KBPS)
+            .clamp(8, 320)
+            * 1000;
+        // The sink owns the open file. Drop closes it and removes the
+        // temporary output if configuration or read-back fails.
+        sink.target_bps = unsafe { aac_settings::configure(sink.ext_file, path, target)? };
         Ok(sink)
     }
 

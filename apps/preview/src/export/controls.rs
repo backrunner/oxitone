@@ -1,4 +1,4 @@
-//! Format-specific codec parameter rows for the Export Audio modal.
+//! Render rate and format-specific codec parameter rows for the Export Audio modal.
 use crate::{app::preview::Preview, export::state::ExportUi, ui::theme::Theme, ui::tokens::font};
 use gpui::{prelude::*, *};
 use oxitone_core::wire::AudioExportFormat;
@@ -11,6 +11,40 @@ pub(crate) fn field_label(t: Theme, text: &str) -> Div {
         .text_size(px(font::SMALL))
         .text_color(rgb(t.muted))
         .child(text.to_owned())
+}
+
+const SAMPLE_RATES: [u32; 6] = [44_100, 48_000, 88_200, 96_000, 176_400, 192_000];
+
+pub(crate) fn rate_row(this: &Preview, cx: &mut Context<Preview>) -> Div {
+    let t = this.theme;
+    let selected = this.document.export.sample_rate;
+    let custom = this
+        .project
+        .as_ref()
+        .map(|p| p.snapshot.sample_rate)
+        .filter(|rate| !SAMPLE_RATES.contains(rate));
+    let mut options = div().flex().flex_1().min_w_0().flex_wrap().gap_2();
+    for rate in SAMPLE_RATES.into_iter().chain(custom) {
+        options = options.child(
+            t.tool(
+                format!("export-sr-{rate}"),
+                (f64::from(rate) / 1000.).to_string(),
+                selected == rate,
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if !this.document.export.running {
+                    this.document.export.sample_rate = rate;
+                    cx.notify();
+                }
+            })),
+        );
+    }
+    div()
+        .flex()
+        .items_center()
+        .gap_2()
+        .child(field_label(t, "Render rate (kHz)"))
+        .child(options)
 }
 
 pub(crate) fn codec_row(exp: &ExportUi, t: Theme, cx: &mut Context<Preview>) -> Div {

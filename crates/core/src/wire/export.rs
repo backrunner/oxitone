@@ -191,6 +191,12 @@ pub struct RenderFileReport {
     pub format: AudioExportFormat,
     pub sample_rate: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bit_depth: Option<BitDepth>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dither: Option<Dither>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_bitrate_kbps: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stem: Option<EntityId>,
     pub duration_seconds: f64,
     pub peak_dbfs: f64,

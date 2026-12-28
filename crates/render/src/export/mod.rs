@@ -4,9 +4,15 @@
 mod aac_macos_ffi;
 #[cfg(target_os = "macos")]
 mod aac_macos_sink;
+#[cfg(target_os = "macos")]
+mod aac_settings;
 pub mod atomic;
 #[cfg(not(target_family = "wasm"))]
 mod flac_sink;
+#[cfg(not(target_family = "wasm"))]
+mod mp3_comment;
+#[cfg(not(target_family = "wasm"))]
+mod mp3_info;
 #[cfg(not(target_family = "wasm"))]
 mod mp3_sink;
 #[cfg(not(target_family = "wasm"))]
@@ -23,7 +29,7 @@ use std::path::Path;
     allow(unused_imports)
 )]
 use oxitone_core::error::{codes, OxitoneError};
-use oxitone_core::wire::AudioExportFormat;
+use oxitone_core::wire::{AudioExportFormat, Dither};
 
 use crate::wav::WavBitDepth;
 
@@ -182,6 +188,28 @@ impl ExportSink {
             Self::Ogg(s) => s.write_block(left, right),
             #[cfg(target_os = "macos")]
             Self::AacMacOs(s) => s.write_block(left, right),
+        }
+    }
+
+    /// Query the writer after target defaults and the float-WAV dither rule.
+    pub(crate) fn pcm_encoding(&self) -> Option<(WavBitDepth, Dither)> {
+        let (depth, dithered) = match self {
+            Self::Wav(s) => s.pcm_encoding(),
+            #[cfg(not(target_family = "wasm"))]
+            Self::Flac(s) => s.pcm_encoding(),
+            #[cfg(not(target_family = "wasm"))]
+            _ => return None,
+        };
+        Some((depth, if dithered { Dither::Tpdf } else { Dither::None }))
+    }
+
+    pub(crate) fn target_bitrate_kbps(&self) -> Option<f64> {
+        match self {
+            #[cfg(not(target_family = "wasm"))]
+            Self::Mp3(s) => s.target_kbps.map(f64::from),
+            #[cfg(target_os = "macos")]
+            Self::AacMacOs(s) => Some(f64::from(s.target_bps) / 1000.0),
+            _ => None,
         }
     }
 

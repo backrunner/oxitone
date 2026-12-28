@@ -1,14 +1,14 @@
 //! Multi-format audio export modal (WAV, FLAC, MP3, OGG, M4A, AAC).
 use crate::{
     app::preview::{alpha, Preview},
-    export::controls::{codec_row, field_label},
+    export::controls::{codec_row, field_label, rate_row},
     export::state::format_label,
     ui::icons::Icon,
     ui::tokens::font,
 };
 use gpui::{prelude::*, *};
 use oxitone_core::wire::{AudioExportFormat, ResampleQuality};
-use oxitone_render::{RenderReport, StemMode};
+use oxitone_render::{BitDepth, DitherMode, RenderReport, StemMode};
 
 const FORMATS: [AudioExportFormat; 6] = [
     AudioExportFormat::Wav,
@@ -17,15 +17,6 @@ const FORMATS: [AudioExportFormat; 6] = [
     AudioExportFormat::Ogg,
     AudioExportFormat::M4a,
     AudioExportFormat::Aac,
-];
-
-const SAMPLE_RATES: [(u32, &str); 6] = [
-    (44_100, "44.1 kHz"),
-    (48_000, "48 kHz"),
-    (88_200, "88.2 kHz"),
-    (96_000, "96 kHz"),
-    (176_400, "176.4 kHz"),
-    (192_000, "192 kHz"),
 ];
 
 pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
@@ -70,30 +61,6 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if !this.document.export.running {
                         this.document.export.set_format(fmt);
-                        cx.notify();
-                    }
-                })),
-        );
-    }
-
-    let mut rate_row = div()
-        .flex()
-        .items_center()
-        .gap_2()
-        .child(field_label(t, "Sample rate"));
-    rate_row = rate_row.flex_wrap();
-    let project_rate = this.project.as_ref().map(|p| p.snapshot.sample_rate);
-    let custom = project_rate.filter(|rate| !SAMPLE_RATES.iter().any(|(sr, _)| sr == rate));
-    let rates = SAMPLE_RATES
-        .into_iter()
-        .map(|(sr, label)| (sr, label.to_owned()))
-        .chain(custom.map(|sr| (sr, format!("{sr} Hz"))));
-    for (sr, lbl) in rates {
-        rate_row = rate_row.child(
-            t.tool(format!("export-sr-{sr}"), lbl, exp.sample_rate == sr)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if !this.document.export.running {
-                        this.document.export.sample_rate = sr;
                         cx.notify();
                     }
                 })),
@@ -181,7 +148,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
         .flex_col()
         .gap_3()
         .child(format_row)
-        .child(rate_row)
+        .child(rate_row(this, cx))
         .child(codec_controls)
         .child(resample_row)
         .child(stems_row)
@@ -210,7 +177,17 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
         .border_color(rgb(t.border))
         .flex()
         .justify_end()
+        .items_center()
         .gap_2()
+        .when_some(rate_notice(exp.format, exp.sample_rate), |row, notice| {
+            row.child(
+                div()
+                    .flex_1()
+                    .text_size(px(font::SMALL))
+                    .text_color(rgb(t.muted))
+                    .child(notice),
+            )
+        })
         .child(
             t.button("export-cancel", "Close")
                 .on_click(cx.listener(|this, _, window, cx| {
@@ -252,16 +229,38 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
         )
 }
 
+fn rate_notice(format: AudioExportFormat, render_rate: u32) -> Option<String> {
+    let output = oxitone_render::export::resolve_target_sample_rate(format, render_rate);
+    (output != render_rate).then(|| format!("{} output · {output} Hz", format_label(format)))
+}
+
 fn report_labels(report: &RenderReport) -> Option<(String, String)> {
     let master = report.files.iter().find(|file| file.stem.is_none())?;
     let format = format_label(master.format);
     let rate = master.sample_rate;
     let count = report.files.len();
-    let status = if count == 1 {
+    let mut status = if count == 1 {
         format!("Last export · {format} · {rate} Hz")
     } else {
         format!("Last export · {count} files · {format} master · {rate} Hz")
     };
+    if let Some(depth) = master.bit_depth {
+        status.push_str(match depth {
+            BitDepth::Pcm16 => " · 16-bit",
+            BitDepth::Pcm24 => " · 24-bit",
+            BitDepth::Float32 => " · 32-bit float",
+        });
+        if master.dither == Some(DitherMode::Tpdf) {
+            status.push_str(" · TPDF");
+        }
+    } else if let Some(kbps) = master.target_bitrate_kbps {
+        status.push_str(&format!(" · {kbps} kbps target"));
+    } else if matches!(
+        master.format,
+        AudioExportFormat::Mp3 | AudioExportFormat::Ogg
+    ) {
+        status.push_str(" · VBR");
+    }
     let levels = format!(
         "Before encoding · Peak {:.1} dBFS · True peak {:.1} dBTP · {:.1} LUFS",
         master.peak_dbfs, master.true_peak_dbfs, master.integrated_lufs,

@@ -36,11 +36,14 @@ export type AudioExportFormat = z.infer<typeof audioExportFormatSchema>;
 export const resampleQualitySchema = z.enum(["64-sinc", "256-sinc", "512-sinc"]);
 export type ResampleQuality = z.infer<typeof resampleQualitySchema>;
 
+const bitDepthSchema = z.union([z.literal(16), z.literal(24), z.literal("float32")]);
+const ditherSchema = z.enum(["tpdf", "none"]);
+
 export const renderFormatTargetSchema = z.object({
   format: audioExportFormatSchema,
   path: z.string().min(1).optional(),
-  bitDepth: z.union([z.literal(16), z.literal(24), z.literal("float32")]).optional(),
-  dither: z.enum(["tpdf", "none"]).optional(),
+  bitDepth: bitDepthSchema.optional(),
+  dither: ditherSchema.optional(),
   bitrateKbps: z.number().int().min(8).max(320).optional(),
   quality: z.number().finite().min(-0.2).max(9).optional(),
   compressionLevel: z.number().int().min(0).max(8).optional(),
@@ -56,8 +59,8 @@ export const renderOptionsSchema = z.object({
   tailSeconds: z.number().finite().nonnegative().optional(),
   respectSolo: z.boolean().optional(),
   seed: z.number().int().nonnegative().optional(),
-  bitDepth: z.union([z.literal(16), z.literal(24), z.literal("float32")]).optional(),
-  dither: z.enum(["tpdf", "none"]).optional(),
+  bitDepth: bitDepthSchema.optional(),
+  dither: ditherSchema.optional(),
   stems: z.enum(["none", "mixer-channels", "tracks"]).optional(),
   includeMetronome: z.boolean().optional(),
   format: audioExportFormatSchema.optional(),
@@ -77,6 +80,11 @@ export const renderFileReportSchema = z.object({
   path: z.string(),
   format: audioExportFormatSchema,
   sampleRate: z.number().int().positive(),
+  /** Effective storage and quantization for WAV and FLAC. Float WAV has no dither. */
+  bitDepth: bitDepthSchema.optional(),
+  dither: ditherSchema.optional(),
+  /** Selected MP3 CBR or AAC long-term average target, excluding container overhead. */
+  targetBitrateKbps: z.number().finite().positive().optional(),
   stem: entityIdSchema.optional(),
   durationSeconds: z.number().finite().nonnegative(),
   peakDbfs: z.number().finite(),

@@ -9,6 +9,8 @@ use mp3lame_encoder::{Bitrate, Builder, DualPcm, Encoder, FlushGap, Mode, Qualit
 use oxitone_core::error::{codes, OxitoneError};
 
 use super::atomic::{io_err, TempOutputFile};
+use super::mp3_comment::{cbr_comment, ID3_SIZE};
+use super::mp3_info::LowRateInfo;
 
 const DEFAULT_MP3_BITRATE_KBPS: u32 = 192;
 
@@ -67,6 +69,8 @@ pub struct Mp3ExportSink {
     temp: TempOutputFile,
     file: BufWriter<File>,
     encoder: Encoder,
+    pub(super) target_kbps: Option<u32>,
+    info: Option<LowRateInfo>,
     in_l: Vec<f32>,
     in_r: Vec<f32>,
     out_buf: Vec<u8>,
@@ -80,6 +84,14 @@ impl Mp3ExportSink {
         bitrate_kbps: Option<u32>,
         quality: Option<f64>,
     ) -> Result<Self, OxitoneError> {
+        let cbr = quality.is_none().then(|| {
+            nearest_bitrate(
+                bitrate_kbps.unwrap_or(DEFAULT_MP3_BITRATE_KBPS),
+                sample_rate,
+            )
+        });
+        let target_kbps = cbr.map(|b| b as u32);
+        let info = target_kbps.and_then(|k| LowRateInfo::new(sample_rate, k));
         let mut builder = Builder::new()
             .ok_or_else(|| io_err(path, "failed to create LAME encoder builder"))?
             .with_num_channels(2)
@@ -92,7 +104,7 @@ impl Mp3ExportSink {
             .map_err(|e| io_err(path, format!("mp3 mode error: {e}")))?
             .with_quality(Quality::Best)
             .map_err(|e| io_err(path, format!("mp3 quality error: {e}")))?
-            .with_to_write_vbr_tag(true)
+            .with_to_write_vbr_tag(info.is_none())
             .map_err(|e| io_err(path, format!("mp3 tag config error: {e}")))?;
 
         if let Some(q) = quality {
@@ -108,11 +120,7 @@ impl Mp3ExportSink {
                 .map_err(|e| io_err(path, format!("mp3 vbr mode error: {e}")))?
                 .with_vbr_quality(quality_from_index(q.round() as u8))
                 .map_err(|e| io_err(path, format!("mp3 vbr quality error: {e}")))?;
-        } else {
-            let brate = nearest_bitrate(
-                bitrate_kbps.unwrap_or(DEFAULT_MP3_BITRATE_KBPS),
-                sample_rate,
-            );
+        } else if let Some(brate) = cbr {
             builder = builder
                 .with_vbr_mode(VbrMode::Off)
                 .map_err(|e| io_err(path, format!("mp3 cbr mode error: {e}")))?
@@ -123,11 +131,18 @@ impl Mp3ExportSink {
         let encoder = builder
             .build()
             .map_err(|e| io_err(path, format!("mp3 encoder init failed: {e}")))?;
-        let (temp, file) = TempOutputFile::open_writer(path)?;
+        let (temp, mut file) = TempOutputFile::open_writer(path)?;
+        if target_kbps.is_some() {
+            let reserve = ID3_SIZE as u64 + info.as_ref().map_or(0, LowRateInfo::reserved);
+            file.seek(SeekFrom::Start(reserve))
+                .map_err(|e| io_err(path, format!("mp3 tag reserve failed: {e}")))?;
+        }
         Ok(Self {
             temp,
             file,
             encoder,
+            target_kbps,
+            info,
             in_l: Vec::new(),
             in_r: Vec::new(),
             out_buf: Vec::with_capacity(mp3lame_encoder::max_required_buffer_size(4096)),
@@ -170,11 +185,18 @@ impl Mp3ExportSink {
             )
             .map_err(|e| io_err(self.temp.dest_path(), format!("mp3 encode failed: {e}")))?;
         unsafe { self.out_buf.set_len(written) };
-        self.file
-            .write_all(&self.out_buf)
-            .map_err(|e| io_err(self.temp.dest_path(), format!("mp3 write failed: {e}")))?;
+        self.write_packets()?;
         self.total_frames += left.len() as u64;
         Ok(())
+    }
+
+    fn write_packets(&mut self) -> Result<(), OxitoneError> {
+        if let Some(tag) = &mut self.info {
+            tag.observe(&self.out_buf, self.temp.dest_path())?;
+        }
+        self.file
+            .write_all(&self.out_buf)
+            .map_err(|e| io_err(self.temp.dest_path(), format!("mp3 write failed: {e}")))
     }
 
     pub fn frames(&self) -> u64 {
@@ -190,27 +212,35 @@ impl Mp3ExportSink {
             .flush::<FlushGap>(self.out_buf.spare_capacity_mut())
             .map_err(|e| io_err(self.temp.dest_path(), format!("mp3 flush failed: {e}")))?;
         unsafe { self.out_buf.set_len(flushed) };
-        self.file
-            .write_all(&self.out_buf)
-            .map_err(|e| io_err(self.temp.dest_path(), format!("mp3 write failed: {e}")))?;
-        self.file
-            .flush()
-            .map_err(|e| io_err(self.temp.dest_path(), format!("mp3 file flush failed: {e}")))?;
-        let tag_size = self.encoder.lame_tag_size();
-        if tag_size > 0 {
-            let mut tag = Vec::with_capacity(tag_size);
-            if self.encoder.lame_tag_encode_to_vec(&mut tag).is_some() {
-                self.file.seek(SeekFrom::Start(0)).map_err(|e| {
-                    io_err(self.temp.dest_path(), format!("mp3 tag seek failed: {e}"))
-                })?;
-                self.file.write_all(&tag).map_err(|e| {
-                    io_err(self.temp.dest_path(), format!("mp3 tag write failed: {e}"))
-                })?;
-                self.file.flush().map_err(|e| {
-                    io_err(self.temp.dest_path(), format!("mp3 tag flush failed: {e}"))
-                })?;
+        self.write_packets()?;
+        let path = self.temp.dest_path();
+        let tag = match self.info {
+            Some(tag) => tag.finish(self.total_frames, path)?,
+            None => {
+                let size = self.encoder.lame_tag_size();
+                let mut data = Vec::with_capacity(size);
+                if size == 0
+                    || self.encoder.lame_tag_encode_to_vec(&mut data).is_none()
+                    || data.len() != size
+                {
+                    return Err(io_err(
+                        path,
+                        "mp3 encoder did not return a complete gapless tag",
+                    ));
+                }
+                data
             }
-        }
+        };
+        let comment = self
+            .target_kbps
+            .map(|_| cbr_comment(&tag, self.total_frames, path))
+            .transpose()?;
+        self.file
+            .seek(SeekFrom::Start(0))
+            .and_then(|_| self.file.write_all(comment.as_slice().as_flattened()))
+            .and_then(|_| self.file.write_all(&tag))
+            .and_then(|_| self.file.flush())
+            .map_err(|e| io_err(path, format!("mp3 gapless tag write failed: {e}")))?;
         drop(self.file);
         let frames = self.total_frames;
         self.temp.commit()?;

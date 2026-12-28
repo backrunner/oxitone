@@ -8,6 +8,9 @@ conventional commits (`type(scope): description`).
 
 ### Added
 
+- Read the effective sample rate and, where applicable, PCM depth and dither
+  or target bitrate in each export file report. The DAW shows the last
+  master's settings alongside its pre-encode levels.
 - Check final file levels from the workspace with `pnpm check:delivery [--ceiling dBTP] files...`
   using FFmpeg and ffprobe. The DAW labels its existing export readings as pre-encode levels.
 - Web sample imports accept files larger than 64 MiB, including long float WAVs.
@@ -50,6 +53,10 @@ conventional commits (`type(scope): description`).
 
 ### Fixed
 
+- Keep the original frame count in low-bitrate CBR MP3 exports and supply
+  gapless timing for Core Audio. New CBR metadata changes MP3 file hashes.
+- Verify the macOS AAC encoder's long-term average bitrate and quality
+  after applying the nearest supported target. Fail on a configuration error.
 - Count the Web Audio response timeout from the front of the queue so multiple
   slow sample imports do not terminate a responsive playback session.
 - Avoid stalling native rendering for DSP helpers that never joined a batch.

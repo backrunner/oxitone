@@ -824,7 +824,7 @@ export interface RenderFormatTarget {
   path?: string;
   bitDepth?: 16 | 24 | "float32";
   dither?: "tpdf" | "none";
-  bitrateKbps?: number; // 8..320（CBR 目标，MP3/M4A/AAC）
+  bitrateKbps?: number; // 8..320（MP3 CBR 或 M4A/AAC 长期平均码率目标）
   quality?: number; // Ogg Vorbis -0.2..1.0，默认 0.5，负值映射到 oggenc -1..0；MP3 VBR 0..9
   compressionLevel?: number; // FLAC 0..8，default 5
 }
@@ -854,6 +854,9 @@ export interface RenderReport {
     path: string;
     format: AudioExportFormat;
     sampleRate: number; // 若有损编码上限低于渲染采样率，返回 Sinc512 降采样后的实际输出采样率
+    bitDepth?: 16 | 24 | "float32"; // WAV / FLAC 实际存储格式
+    dither?: "tpdf" | "none"; // 仅 WAV / FLAC，浮点 WAV 始终为 none
+    targetBitrateKbps?: number; // 按输出采样率选定的 MP3 CBR 或 AAC 长期平均目标
     stem?: EntityId;
     durationSeconds: number;
     // 以下三项在目标采样率下测量编码器输入，量化及有损压缩可能改变成品电平
