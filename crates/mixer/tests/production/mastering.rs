@@ -22,10 +22,10 @@ fn maximizer_pushes_loudness_and_bounds_true_peaks() {
         meter.add_block(l, r);
     }
     assert!(
-        meter.true_peak() <= 10f32.powf(-1. / 20.) + 1e-4,
+        meter.true_peak() <= 10f64.powf(-1. / 20.) + 1e-4,
         "true_peak {} > ceiling {}",
         meter.true_peak(),
-        10f32.powf(-1. / 20.)
+        10f64.powf(-1. / 20.)
     );
     assert!(rms(&out[0][4000..8000]) > rms(&input[4000..8000]) * 2.5);
 

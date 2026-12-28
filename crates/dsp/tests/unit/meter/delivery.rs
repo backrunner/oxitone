@@ -50,3 +50,14 @@ fn chunking_and_final_fir_history_are_independent_of_the_preceding_channel() {
         assert_eq!(peak(&mut meter, &[0.], n), 0.);
     }
 }
+
+#[test]
+fn delivery_and_mixer_reconstruction_preserve_peaks_above_float32() {
+    let mut meter = DeliveryPeakMeter::new();
+    let input = [0.9 * f32::MAX; 2];
+    let mut reference = TruePeakChannel::new(2);
+    reference.add_block(&input);
+    let actual = peak(&mut meter, &input, 1);
+    assert!(actual.is_finite() && actual > f64::from(f32::MAX));
+    assert_eq!(actual, reference.flushed_true_peak());
+}

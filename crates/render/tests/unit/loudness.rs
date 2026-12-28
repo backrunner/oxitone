@@ -95,3 +95,13 @@ fn k_weighting_keeps_finite_energy_above_the_float32_intermediate_range() {
         "{loud} vs {baseline} + {gain}"
     );
 }
+
+#[test]
+fn finite_overload_is_reported_even_if_the_reconstructed_peak_exceeds_float32() {
+    let mut file = FileMeter::new(48_000, 2);
+    let loud = 0.9 * f32::MAX;
+    file.add_block(&[0.; 2], &[loud; 2]);
+    let (sample, reconstructed, _) = file.finish();
+    assert!(reconstructed.is_finite(), "{reconstructed}");
+    assert!((reconstructed - sample - 20. * 1.2715325_f64.log10()).abs() < 1e-6);
+}

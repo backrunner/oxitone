@@ -12,7 +12,6 @@ pub struct LoudnessState {
     hops: Vec<LoudnessHop>,
     history: VecDeque<(f32, f32)>,
     true_peak_meter: TruePeakMeter,
-    true_peak_max: f32,
     crest_db: f32,
     momentary: f32,
     short_term: f32,
@@ -35,7 +34,6 @@ impl LoudnessState {
             hops: Vec::with_capacity(600),
             history: VecDeque::with_capacity(MAX_HISTORY),
             true_peak_meter: TruePeakMeter::new(8192),
-            true_peak_max: 0.0,
             crest_db: 0.0,
             momentary: f32::NEG_INFINITY,
             short_term: f32::NEG_INFINITY,
@@ -61,8 +59,7 @@ impl LoudnessState {
         self.right_scratch.clear();
         let mut peak = 0.0_f32;
         let mut sq = 0.0_f64;
-        for frame in interleaved.chunks_exact(2) {
-            let (xl, xr) = (frame[0], frame[1]);
+        for &[xl, xr] in interleaved.as_chunks::<2>().0 {
             self.left_scratch.push(xl);
             self.right_scratch.push(xr);
             peak = peak.max(xl.abs()).max(xr.abs());
@@ -83,7 +80,6 @@ impl LoudnessState {
         {
             self.true_peak_meter.add_block(cl, cr);
         }
-        self.true_peak_max = self.true_peak_max.max(self.true_peak_meter.true_peak());
         let rms = (sq / self.left_scratch.len().max(1) as f64 / 2.0).sqrt() as f32;
         if peak > 1e-6 && rms > 1e-6 {
             let crest = (20.0 * (peak / rms).log10()).clamp(0.0, 40.0);
@@ -111,8 +107,9 @@ impl LoudnessState {
     }
 
     pub fn metrics(&self) -> (f32, f32, f32, f32, f32) {
-        let tp_db = if self.true_peak_max > 0.0 {
-            20.0 * self.true_peak_max.log10()
+        let peak = self.true_peak_meter.true_peak();
+        let tp_db = if peak > 0.0 {
+            (20. * peak.log10()) as f32
         } else {
             f32::NEG_INFINITY
         };

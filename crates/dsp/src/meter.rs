@@ -2,9 +2,11 @@
 
 mod delivery;
 mod loudness;
+mod true_peak;
 
 pub use delivery::DeliveryPeakMeter;
 pub use loudness::{integrated_lufs, window_lufs, LoudnessAccumulator, LoudnessHop};
+pub use true_peak::TruePeakChannel;
 
 /// Absolute peak of a block (non-finite samples ignored as 0.0). RT-safe.
 pub fn peak(buf: &[f32]) -> f32 {
@@ -56,8 +58,7 @@ impl Meter {
         let mut p2 = 0.0f32;
         let mut p3 = 0.0f32;
         let (mut s0, mut s1, mut s2, mut s3) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
-        let chunks = buf.chunks_exact(4);
-        let rem = chunks.remainder();
+        let (chunks, rem) = buf.as_chunks::<4>();
         for c in chunks {
             let a0 = if c[0].is_finite() { c[0] } else { 0.0 };
             let a1 = if c[1].is_finite() { c[1] } else { 0.0 };

@@ -99,6 +99,9 @@ ACE 母带峰值、浏览器和原生整曲对照，以及长间隔回跳的耗�
   48,000 Hz 下 4,096 帧双声道的双精度 K 加权、能量累加和 100 ms 分段，保留跨块状态。
   用 `cargo test -p oxitone-dsp -p oxitone-render -p oxitone-preview loudness` 核对
   小数帧边界、完整窗口、采样率切换和导出与预览的读数。
+- `cargo bench -p oxitone-bench --bench mixer_routing -- mixer/meter/true_peak_block`
+  测量 128 帧立体声的 4× 半带峰值。用 `cargo test -p oxitone-dsp --lib meter::true_peak`
+  逐帧对照两次独立的插零与卷积，覆盖超大与微小浮点输入、非有限样本、复位和滤波尾部。
 - `cargo bench -p oxitone-bench --bench dsp -- dsp/meter/delivery_peak_4x` 测量
   4,096 帧单声道固定噪声的两种 4× 插值、峰值统计、尾部排空与声道复位。
   `cargo test -p oxitone-dsp --lib meter::delivery` 核对脉冲、分块与两种滤波器各自较高的峰值。

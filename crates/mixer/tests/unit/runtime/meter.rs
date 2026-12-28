@@ -28,14 +28,17 @@ fn true_peak_exceeds_sample_peak_on_intersample_maxima() {
 }
 
 #[test]
-fn true_peak_bank_reconstructs_original_samples_and_preserves_dc() {
-    let phases = true_peak_phases();
-    for (index, phase) in phases.iter().enumerate() {
-        let gain: f64 = phase.iter().map(|&x| f64::from(x)).sum();
-        assert!((gain - 1.).abs() < 1e-7, "phase {index} DC gain: {gain}");
-    }
-    for (index, &tap) in phases[0].iter().enumerate() {
-        let expected = if index == TP_HIST / 2 { 1. } else { 0. };
-        assert_eq!(tap, expected);
-    }
+fn mixed_polarity_channels_keep_independent_peaks_through_flush() {
+    let mut meter = TruePeakMeter::new(1);
+    let loud = 0.9 * f32::MAX;
+    meter.add_block(&[0., 0.], &[loud, loud]);
+    let peak = meter.flushed_true_peak();
+    assert!(peak.is_finite() && peak > f64::from(f32::MAX));
+    meter.reset();
+    meter.add_block(&[-loud, -loud], &[0.25, 0.25]);
+    assert_eq!(meter.flushed_true_peak(), peak);
+    meter.flush();
+    assert_eq!(meter.true_peak(), peak);
+    meter.reset();
+    assert_eq!(meter.flushed_true_peak(), 0.);
 }

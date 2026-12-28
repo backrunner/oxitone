@@ -29,3 +29,15 @@ fn loudness_tracks_the_file_meter_on_fractional_hops_and_clock_changes() {
         assert_eq!(file.frames(), start as u64);
     }
 }
+
+#[test]
+fn finite_intersample_overload_reaches_the_display_in_db() {
+    let mut preview = LoudnessState::default();
+    let loud = 0.9 * f32::MAX;
+    preview.push(&[0., loud, 0., loud], 48_000);
+    preview.push(&[0.; 256], 48_000);
+    let db = preview.metrics().3;
+    assert!(db.is_finite() && db > 770.64, "{db}");
+    preview.reset();
+    assert_eq!(preview.metrics().3, f32::NEG_INFINITY);
+}

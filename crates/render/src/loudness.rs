@@ -59,14 +59,18 @@ impl FileMeter {
         } else {
             0.0
         };
-        let to_db = |v: f32| {
+        let to_db = |v: f64| {
             if v > 0.0 {
-                20.0 * (v as f64).log10()
+                20.0 * v.log10()
             } else {
                 f64::NEG_INFINITY
             }
         };
-        (to_db(self.peak), to_db(tp), integrated_lufs(&self.hops))
+        (
+            to_db(f64::from(self.peak)),
+            to_db(tp),
+            integrated_lufs(&self.hops),
+        )
     }
 }
 

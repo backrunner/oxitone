@@ -8,7 +8,7 @@ pub struct NodeAnalysis {
     pub rms: f32,
     pub wave: Vec<[f32; 2]>,
     pub output: super::output_spectrum::OutputSpectrum,
-    pub true_peak: f32,
+    pub true_peak: f64,
     pub dropped: u64,
     true_peak_meter: Option<oxitone_mixer::meter::TruePeakMeter>,
     pub active: [u64; 2],
@@ -58,11 +58,8 @@ impl NodeAnalysis {
                 meter.add_block(&left[..count], &right[..count]);
                 self.true_peak = meter.true_peak();
             }
-            self.wave.extend(
-                buffer[..count * 2]
-                    .chunks_exact(2)
-                    .map(|frame| [frame[0], frame[1]]),
-            );
+            self.wave
+                .extend_from_slice(buffer[..count * 2].as_chunks::<2>().0);
             if self.wave.len() > 1024 {
                 self.wave.drain(..self.wave.len() - 1024);
             }

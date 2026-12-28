@@ -50,7 +50,7 @@ fn mastering_limiter_holds_lookahead_peaks_and_bounds_reconstructed_output() {
             meter.add_block(left, right);
         }
         assert!(
-            meter.true_peak() <= 10f32.powf(-1. / 20.) + 1e-4,
+            meter.true_peak() <= 10f64.powf(-1. / 20.) + 1e-4,
             "{release}: true peak {}",
             meter.true_peak()
         );

@@ -205,7 +205,8 @@ pub fn plugin_name(id: &str) -> String {
         .collect::<Vec<_>>()
         .join(" ")
 }
-pub fn db(value: f32) -> String {
+pub fn db(value: impl Into<f64>) -> String {
+    let value = value.into();
     if value <= 0.000001 {
         "−∞".into()
     } else {
