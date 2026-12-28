@@ -8,7 +8,7 @@
 //! Usage:
 //!   cargo run -p oxitone-bench --release --bin realtime-soak -- \
 //!       [--seconds 600] [--tracks 8] [--simulated | --simulated-rate HZ] [--metronome] \
-//!       [--jitter <probability:max-extra-periods:seed>] [--out PATH]
+//!       [--render-ahead-blocks 2..16] [--jitter <probability:max-extra-periods:seed>] [--out PATH]
 //!
 //! The default run plays on the system default output device. The project
 //! is audible (quiet synth patterns); use --simulated for a silent harness
@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 
 use oxitone_bench::common::{typical_snapshot, BLOCK_SIZE, SAMPLE_RATE, SEED};
 use oxitone_render::realtime::{
-    RealtimeConfig, RealtimeSession, SessionStartError, SimulatedSinkConfig, TransportCmd,
+    RealtimeSession, SessionStartError, SimulatedSinkConfig, TransportCmd,
 };
 use oxitone_render::{builtin_registry, RenderGraph, RenderGraphOptions, SampleStore};
 use serde_json::json;
@@ -54,9 +54,9 @@ fn machine_info() -> serde_json::Value {
 
 fn start_session(
     graph: Box<RenderGraph>,
-    config: RealtimeConfig,
     args: &Args,
 ) -> Result<RealtimeSession, SessionStartError> {
+    let config = args.config.clone();
     if let Some(sample_rate) = args.simulated_rate {
         let sink = SimulatedSinkConfig {
             sample_rate,
@@ -131,7 +131,7 @@ fn main() {
         .plan()
         .tempo
         .beat_to_frame(graph.plan().content_end_beat);
-    let session = start_session(graph, RealtimeConfig::default(), &args)
+    let session = start_session(graph, &args)
         .map_err(|failure| failure.error)
         .unwrap();
     let latency = session.output_latency().unwrap();
@@ -149,13 +149,12 @@ fn main() {
     let mut occupancy_max = 0usize;
     let mut metronome_enabled = args.metronome;
     let mut metronome_toggles = 0;
-    while started.elapsed() < Duration::from_secs(args.seconds) {
-        std::thread::sleep(Duration::from_millis(if args.metronome {
-            250
-        } else {
-            5000
-        }));
-        if args.metronome {
+    let duration = Duration::from_secs(args.seconds);
+    let interval = Duration::from_millis(if args.metronome { 250 } else { 5000 });
+    let diagnostics = loop {
+        std::thread::sleep(interval.min(duration.saturating_sub(started.elapsed())));
+        let finished = started.elapsed() >= duration;
+        if args.metronome && !finished {
             metronome_enabled = !metronome_enabled;
             session.set_metronome_enabled(metronome_enabled).unwrap();
             metronome_toggles += 1;
@@ -171,8 +170,10 @@ fn main() {
                 "message": event.message(),
             }));
         }
-    }
-    let diagnostics = session.snapshot_diagnostics();
+        if finished {
+            break snapshot;
+        }
+    };
     session.transport(TransportCmd::Stop).unwrap();
 
     let default_device = if args.simulated_rate.is_none() {
@@ -208,7 +209,7 @@ fn main() {
             "sampleRate": SAMPLE_RATE,
             "simulatedSampleRate": args.simulated_rate,
             "blockSize": BLOCK_SIZE,
-            "renderAheadBlocks": 4,
+            "renderAheadBlocks": args.config.render_ahead_blocks,
             "latencyMode": "buffered",
             "tracks": args.tracks,
             "automationLanes": snapshot.automation.len(),

@@ -2,13 +2,14 @@
 //! the no-device backend, including when --simulated is omitted.
 
 use oxitone_bench::common::SAMPLE_RATE;
-use oxitone_render::realtime::JitterConfig;
+use oxitone_render::realtime::{JitterConfig, RealtimeConfig};
 use std::path::PathBuf;
 
 pub(super) struct Args {
     pub(super) seconds: u64,
     pub(super) tracks: usize,
     pub(super) simulated_rate: Option<f64>,
+    pub(super) config: RealtimeConfig,
     pub(super) metronome: bool,
     pub(super) jitter: Option<JitterConfig>,
     pub(super) out: Option<PathBuf>,
@@ -21,6 +22,7 @@ pub(super) fn parse_args(mut argv: impl Iterator<Item = String>) -> Args {
         seconds: 600,
         tracks: 8,
         simulated_rate: None,
+        config: RealtimeConfig::default(),
         metronome: false,
         jitter: None,
         out: None,
@@ -46,6 +48,18 @@ pub(super) fn parse_args(mut argv: impl Iterator<Item = String>) -> Args {
                 );
                 args.simulated_rate = Some(rate);
             }
+            "--render-ahead-blocks" => {
+                let blocks = argv
+                    .next()
+                    .expect("--render-ahead-blocks value")
+                    .parse()
+                    .unwrap();
+                assert!(
+                    (2..=16).contains(&blocks),
+                    "--render-ahead-blocks must be 2..16"
+                );
+                args.config.render_ahead_blocks = blocks;
+            }
             "--metronome" => args.metronome = true,
             "--jitter" => {
                 let spec = argv.next().expect("--jitter p:max:seed");
@@ -54,11 +68,20 @@ pub(super) fn parse_args(mut argv: impl Iterator<Item = String>) -> Args {
                     parts.len() == 3,
                     "--jitter expects probability:max_extra:seed"
                 );
-                args.jitter = Some(JitterConfig {
+                let jitter = JitterConfig {
                     probability: parts[0].parse().unwrap(),
                     max_extra_periods: parts[1].parse().unwrap(),
                     seed: parts[2].parse().unwrap(),
-                });
+                };
+                assert!(
+                    (0.0..=1.0).contains(&jitter.probability),
+                    "invalid jitter probability"
+                );
+                assert!(
+                    jitter.max_extra_periods.is_finite() && jitter.max_extra_periods >= 0.0,
+                    "invalid jitter duration"
+                );
+                args.jitter = Some(jitter);
             }
             "--plugin" => args.plugin = Some(PathBuf::from(argv.next().expect("--plugin path"))),
             "--plugin-manifest" => {
@@ -69,6 +92,10 @@ pub(super) fn parse_args(mut argv: impl Iterator<Item = String>) -> Args {
             other => panic!("unknown argument {other}"),
         }
     }
+    assert!(
+        args.jitter.is_none() || args.simulated_rate.is_some(),
+        "--jitter requires --simulated or --simulated-rate"
+    );
     args
 }
 

@@ -358,6 +358,13 @@ JSON 的 `config.sampleRate` 是工程时钟，`config.simulatedSampleRate` 是�
 延迟分项以工程帧计，ring 占用以设备帧计。跨采样率长测使用
 `cargo run -p oxitone-bench --release --bin realtime-soak -- --simulated-rate 44100 --seconds 600 --tracks 16 --metronome`。
 
+`--render-ahead-blocks N` 采用 SDK 的 2 至 16 块范围和默认值 4，JSON 从实际配置读取
+`config.renderAheadBlocks`。比较不同深度时同时检查 `latency.breakdown.ring`、欠载
+次数和超时块数。`--jitter 0.01:6:31` 在缓冲写满后以给定概率、最大额外周期和
+种子模拟生产者停顿，须与 `--simulated` 或 `--simulated-rate` 一起使用。停顿发生在
+处理块计时之外，超时块数为零也可能欠载。最后一轮采样不再额外等待完整轮询周期，
+事件与计数取自同一次诊断快照。
+
 `realtime-soak --simulated --metronome` 预先合成 click buffer，播放期间每 250 ms
 通过有界命令队列切换节拍器，JSON 记录开关次数。blockTimeNs 是 buffered worker 的
 对数直方图上界，不是 HAL callback 时间；模拟输出不代表物理设备或发布 soak 验收。
