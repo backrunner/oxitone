@@ -83,6 +83,8 @@ export const renderFileReportSchema = z.object({
   /** Effective storage and quantization for WAV and FLAC. Float WAV has no dither. */
   bitDepth: bitDepthSchema.optional(),
   dither: ditherSchema.optional(),
+  /** FLAC only. For broad playback support, use WAV when this is false. */
+  flacStreamableSubset: z.boolean().optional(),
   /** Selected MP3 CBR or AAC long-term average target, excluding container overhead. */
   targetBitrateKbps: z.number().finite().positive().optional(),
   stem: entityIdSchema.optional(),

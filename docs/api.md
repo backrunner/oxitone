@@ -239,6 +239,12 @@ to 96 kHz, set `sampleRate` explicitly. MP3 and AAC top out at 44.1 or
 Raw ADTS AAC carries encoder delay and padding. For frame alignment, use WAV,
 FLAC or the M4A container.
 
+FLAC files also report `flacStreamableSubset`. A custom rate above 65,535 Hz
+that is not a multiple of 10 (for example, 96,001 Hz) requires the STREAMINFO
+metadata to recover the rate. In this case the flag is `false` and macOS system
+decoders may return zero frames. For Mac playback at the original rate, use WAV.
+Alternatively, select a rate your player supports, such as 96,000 Hz.
+
 Check `report.files` for the actual settings of each master and stem.
 Each file lists its output `sampleRate`. WAV and FLAC also list `bitDepth`
 and `dither` (always `"none"` on float WAV). MP3 CBR and macOS AAC list

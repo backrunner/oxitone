@@ -247,7 +247,7 @@ try {
   checkBandwidth({ engine, ffmpeg, file, decode });
   checkExternalImports({ ffmpeg, file, decode, inspect });
   checkChannelLayouts({ ffmpeg, file, decode, inspect });
-  checkLossless({ engine, ffmpeg, file, decode });
+  checkLossless({ engine, ffmpeg, file, decode, inspect });
   if (process.env.OXITONE_TEST_LENGTHS === "1")
     checkCodecLengths({ engine, input, inspect: inspectMetadata, file, decode });
   if (wasm) {

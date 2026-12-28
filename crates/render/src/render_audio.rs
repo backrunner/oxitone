@@ -250,6 +250,7 @@ pub(crate) fn render_pass(
         })?;
         let (peak_dbfs, true_peak_dbfs, integrated_lufs) = output.meter.finish();
         let (bit_depth, dither) = output.sink.pcm_encoding().unzip();
+        let flac_streamable_subset = output.sink.flac_streamable_subset();
         let target_bitrate_kbps = output.sink.target_bitrate_kbps();
         let frames = output.sink.finish()?;
         files.push(RenderFileReport {
@@ -258,6 +259,7 @@ pub(crate) fn render_pass(
             sample_rate: output.sample_rate,
             bit_depth,
             dither,
+            flac_streamable_subset,
             target_bitrate_kbps,
             stem: output.stem,
             duration_seconds: frames as f64 / f64::from(output.sample_rate),

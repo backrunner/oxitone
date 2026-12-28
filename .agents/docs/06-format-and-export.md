@@ -99,14 +99,17 @@ AIFF/AIFC 在原始 80 位字段上验证整数 Hz，并读取 `CHAN` 中的
 - **时钟适配**：WAV 与 FLAC 保留图时钟。FLAC 常用高采样率可直接写入帧头，
   包括 176.4/192 kHz。自定义整数 Hz 若不能在帧头中单独表示，则保留在 STREAMINFO，
   这类文件不在[可流式解码子集](https://www.rfc-editor.org/rfc/rfc9639.html#section-7)内。
-  见 [FLAC 帧头采样率字段](https://www.rfc-editor.org/rfc/rfc9639.html#section-9.1.2)。
+  根据 [FLAC 帧头采样率字段](https://www.rfc-editor.org/rfc/rfc9639.html#section-9.1.2)，
+  在工程允许范围内，超过 65535 Hz 且不能被 10 整除的采样率会触发此情况。
+  此时 macOS 系统解码器可能读不到音频帧。需要保留原时钟并在 Mac 上播放时建议使用 WAV。
   MP3 / M4A / AAC 的输出上限为 48/44.1 kHz，Ogg 为 192/176.4 kHz。MP3 和 AAC
   的低端非标准时钟向上匹配可用档位。时钟改变时，在对应编码器前使用 `Sinc512`
   `RateAdapter`。转换后对幅度大于 0.985 的样本施加连续可微且低于满幅的软限制，
   其余样本保持原值。
 
 `RenderFileReport` 按文件报告实际格式和输出采样率。WAV 和 FLAC 返回最终
-`bitDepth` 和 `dither`，浮点 WAV 的抖动固定为 `"none"`。MP3 CBR、M4A 和 AAC
+`bitDepth` 和 `dither`，浮点 WAV 的抖动固定为 `"none"`。仅 FLAC 返回编码器实际
+配置的 `flacStreamableSubset`，此标志不保证播放器支持该采样率。MP3 CBR、M4A 和 AAC
 返回编码器采用的 `targetBitrateKbps`，该目标值不计封装和元数据开销，成品平均
 码率可能不同。MP3 VBR 和 Vorbis 省略此字段。各文件的电平在编码前测量。
 

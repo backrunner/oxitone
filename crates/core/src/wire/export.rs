@@ -195,6 +195,8 @@ pub struct RenderFileReport {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dither: Option<Dither>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flac_streamable_subset: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target_bitrate_kbps: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stem: Option<EntityId>,

@@ -87,12 +87,30 @@ describe("multi-format native audio export", () => {
         ],
       });
       expect(files[0]).toMatchObject({ bitDepth: "float32", dither: "none" });
-      expect(files[1]).toMatchObject({ bitDepth: 24, dither: "tpdf" });
+      expect(files[0]).not.toHaveProperty("flacStreamableSubset");
+      expect(files[1]).toMatchObject({ bitDepth: 24, dither: "tpdf", flacStreamableSubset: true });
       expect(files[2]?.targetBitrateKbps).toBe(64);
       expect(files[3]).not.toHaveProperty("targetBitrateKbps");
       if (process.platform === "darwin") {
         expect(files[4]?.targetBitrateKbps).toBeLessThan(192);
       }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("reports limited FLAC player compatibility without changing an unusual project rate", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "oxitone-streaminfo-"));
+    try {
+      const project = new Project({ sampleRate: 96_001 });
+      const { files } = await project.renderAudio({
+        path: join(dir, "mix.flac"),
+        format: "flac",
+        end: { frames: "4097" },
+        tailSeconds: 0,
+      });
+      expect(files).toHaveLength(1);
+      expect(files[0]).toMatchObject({ sampleRate: 96_001, flacStreamableSubset: false });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

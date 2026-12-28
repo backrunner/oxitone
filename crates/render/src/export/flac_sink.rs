@@ -15,6 +15,12 @@ use super::atomic::{io_err, TempOutputFile};
 const BLOCK_FRAMES: usize = 4096;
 const MAX_FRAMES: u64 = (1 << 36) - 1;
 
+/// RFC 9639 §9.1.2. Outside these ranges, only STREAMINFO can carry the
+/// exact rate. The dedicated codes and whole-kHz form are covered here too.
+pub fn flac_rate_fits_frame_header(rate: u32) -> bool {
+    rate != 0 && (rate <= 65_535 || (rate.is_multiple_of(10) && rate <= 655_350))
+}
+
 pub struct FlacExportSink {
     temp: TempOutputFile,
     file: BufWriter<File>,
@@ -120,6 +126,10 @@ impl FlacExportSink {
         }
         self.total_frames += left.len() as u64;
         Ok(())
+    }
+
+    pub(super) fn streamable_subset(&self) -> bool {
+        self.encoder.is_subset()
     }
 
     pub(super) fn pcm_encoding(&self) -> (BitDepth, bool) {

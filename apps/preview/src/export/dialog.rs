@@ -230,6 +230,11 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
 }
 
 fn rate_notice(format: AudioExportFormat, render_rate: u32) -> Option<String> {
+    if format == AudioExportFormat::Flac
+        && !oxitone_render::export::flac_rate_fits_frame_header(render_rate)
+    {
+        return Some(format!("Use WAV for Mac playback at {render_rate} Hz"));
+    }
     let output = oxitone_render::export::resolve_target_sample_rate(format, render_rate);
     (output != render_rate).then(|| format!("{} output · {output} Hz", format_label(format)))
 }
@@ -252,6 +257,9 @@ fn report_labels(report: &RenderReport) -> Option<(String, String)> {
         });
         if master.dither == Some(DitherMode::Tpdf) {
             status.push_str(" · TPDF");
+        }
+        if master.flac_streamable_subset == Some(false) {
+            status.push_str(" · Limited player support");
         }
     } else if let Some(kbps) = master.target_bitrate_kbps {
         status.push_str(&format!(" · {kbps} kbps target"));

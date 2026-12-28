@@ -15,6 +15,7 @@ fn labels_refer_to_the_rendered_master_and_the_pre_encode_levels() {
         sample_rate: 48_000,
         bit_depth: None,
         dither: None,
+        flac_streamable_subset: None,
         target_bitrate_kbps: Some(192.0),
         stem: None,
         duration_seconds: 1.0,
@@ -58,10 +59,30 @@ fn labels_refer_to_the_rendered_master_and_the_pre_encode_levels() {
     report.files[1].format = AudioExportFormat::Flac;
     report.files[1].bit_depth = Some(BitDepth::Pcm24);
     report.files[1].dither = Some(DitherMode::Tpdf);
+    report.files[1].flac_streamable_subset = Some(true);
     assert!(report_labels(&report)
         .unwrap()
         .0
         .ends_with(" · 24-bit · TPDF"));
+    report.files[1].flac_streamable_subset = Some(false);
+    report.files[1].sample_rate = 96_001;
+    assert!(report_labels(&report)
+        .unwrap()
+        .0
+        .ends_with("96001 Hz · 24-bit · TPDF · Limited player support"));
+}
+
+#[test]
+fn advise_wav_only_when_an_exact_flac_clock_needs_streaminfo() {
+    use AudioExportFormat::{Flac, Wav};
+    assert_eq!(
+        rate_notice(Flac, 96_001).as_deref(),
+        Some("Use WAV for Mac playback at 96001 Hz")
+    );
+    assert_eq!(rate_notice(Wav, 96_001), None);
+    for rate in [47_999, 65_535, 65_540, 96_010, 384_000] {
+        assert_eq!(rate_notice(Flac, rate), None);
+    }
 }
 
 #[test]

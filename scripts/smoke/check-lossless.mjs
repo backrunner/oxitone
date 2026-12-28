@@ -1,6 +1,7 @@
 // High-rate tones exercise the part of the file that a 96 kHz intermediate
 // cannot carry. Generate synthetic samples offline and compare both channels.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { writePcmFixture } from "./fixtures/pcm.mjs";
 import { Project } from "../../packages/core/dist/index.js";
 import { inspectSample, renderAudio } from "../../packages/native/dist/index.js";
@@ -34,8 +35,22 @@ function probe(pcm, rate, channel) {
   return (2 * Math.hypot(real, imag)) / n;
 }
 
+// Some versions of Core Audio can read STREAMINFO but return no PCM for a
+// rate absent from the frame header. Verify the suggested WAV in that case.
+function checkMacPlayback({ file, decode }, source, rate, reference) {
+  const path = file("mac-lossless.wav");
+  execFileSync("/usr/bin/afconvert", ["-f", "WAVE", "-d", "LEF32", source, path]);
+  assert.equal(inspectSample(path).sampleRate, rate, source);
+  const pcm = decode(path);
+  assert.equal(pcm.length, reference.length, source);
+  assert(
+    pcm.every((v, i) => v === reference[i]),
+    `Core Audio PCM differs for ${source} at ${rate} Hz`,
+  );
+}
+
 export function checkLossless(options) {
-  const { file, engine, decode } = options;
+  const { file, engine, decode, inspect } = options;
   const formats = [16, 24].flatMap((bitDepth) =>
     ["wav", "flac"].map((format) => ({
       format,
@@ -62,7 +77,7 @@ export function checkLossless(options) {
     let reference;
     for (const [i, output] of report.files.entries()) {
       const target = formats[i];
-      const metadata = inspectSample(output.path);
+      const metadata = inspect(output.path);
       assert.equal(metadata.format, target.format);
       assert.equal(metadata.sampleRate, rate);
       assert.equal(output.sampleRate, rate);
@@ -71,8 +86,14 @@ export function checkLossless(options) {
       const pcm = decode(output.path);
       assert.equal(pcm.length, frames * 2);
       if (target.format === "wav") {
+        assert.equal(output.flacStreamableSubset, undefined);
         reference = pcm;
         continue;
+      }
+      assert.equal(output.flacStreamableSubset, rate !== 192001);
+      if (process.platform === "darwin") {
+        const source = output.flacStreamableSubset ? output.path : formats[i - 1].path;
+        checkMacPlayback(options, source, rate, reference);
       }
       assert(
         pcm.every((v, k) => v === reference[k]),

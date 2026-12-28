@@ -209,6 +209,7 @@ impl Engine {
                     sample_rate: file.sample_rate,
                     bit_depth: file.bit_depth,
                     dither: file.dither,
+                    flac_streamable_subset: file.flac_streamable_subset,
                     target_bitrate_kbps: file.target_bitrate_kbps,
                     stem: file.stem.clone(),
                     duration_seconds: file.duration_seconds,

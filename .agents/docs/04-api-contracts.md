@@ -856,6 +856,7 @@ export interface RenderReport {
     sampleRate: number; // 若有损编码上限低于渲染采样率，返回 Sinc512 降采样后的实际输出采样率
     bitDepth?: 16 | 24 | "float32"; // WAV / FLAC 实际存储格式
     dither?: "tpdf" | "none"; // 仅 WAV / FLAC，浮点 WAV 始终为 none
+    flacStreamableSubset?: boolean; // 仅 FLAC，编码器是否符合 RFC 9639 可流式解码子集
     targetBitrateKbps?: number; // 按输出采样率选定的 MP3 CBR 或 AAC 长期平均目标
     stem?: EntityId;
     durationSeconds: number;

@@ -95,6 +95,8 @@ pub struct RenderFileReport {
     /// Effective storage and quantization, present for WAV and FLAC.
     pub bit_depth: Option<BitDepth>,
     pub dither: Option<DitherMode>,
+    /// FLAC only. Some players cannot decode clocks specified only in STREAMINFO.
+    pub flac_streamable_subset: Option<bool>,
     /// Selected MP3 CBR or AAC long-term average target, excluding container overhead.
     pub target_bitrate_kbps: Option<f64>,
     /// Stem entity ID; `None` for the master file.

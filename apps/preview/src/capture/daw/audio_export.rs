@@ -31,6 +31,9 @@ impl Smoke {
             return;
         };
         let requested = std::env::var("OXITONE_PREVIEW_CAPTURE_EXPORT").unwrap();
+        let custom = requested == "flac-custom";
+        let extension = if custom { "flac" } else { &requested };
+        let render_rate = if custom { 96_001 } else { 96_000 };
         let format = [
             Format::Wav,
             Format::Flac,
@@ -40,16 +43,20 @@ impl Smoke {
             Format::Aac,
         ]
         .into_iter()
-        .find(|f| format_extension(*f) == requested)
+        .find(|f| format_extension(*f) == extension)
         .expect("set OXITONE_PREVIEW_CAPTURE_EXPORT to a supported extension");
-        let path = dir.path().join(format!("mix.{requested}"));
+        let path = dir.path().join(format!("mix.{extension}"));
         let state = &view.read(cx).document.export;
         assert!(state.open, "Export Audio must open the native modal");
         if !self.launched {
             view.update(cx, |v, cx| {
                 let export = &mut v.document.export;
                 export.set_format(format);
-                export.sample_rate = 96_000;
+                if custom {
+                    assert_eq!(export.sample_rate, render_rate);
+                } else {
+                    export.sample_rate = render_rate;
+                }
                 export.output_path = path.display().to_string();
                 v.start_export(cx);
                 assert!(v.document.export.running);
@@ -75,13 +82,22 @@ impl Smoke {
                 Some(DitherMode::None),
                 None,
             ),
-            Format::Flac => (96_000, Some(BitDepth::Pcm24), Some(DitherMode::Tpdf), None),
+            Format::Flac => (
+                render_rate,
+                Some(BitDepth::Pcm24),
+                Some(DitherMode::Tpdf),
+                None,
+            ),
             Format::Ogg => (96_000, None, None, None),
             Format::Mp3 | Format::M4a | Format::Aac => (48_000, None, None, Some(320.0)),
         };
         assert_eq!(file.sample_rate, rate);
         assert_eq!(file.bit_depth, depth);
         assert_eq!(file.dither, dither);
+        assert_eq!(
+            file.flac_streamable_subset,
+            (format == Format::Flac).then_some(!custom)
+        );
         assert_eq!(file.target_bitrate_kbps, bitrate);
         eprintln!("Audio export smoke passed for {requested} at {rate} Hz");
         self.done = true;

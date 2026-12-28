@@ -43,6 +43,8 @@ use mp3_sink::Mp3ExportSink;
 use ogg_sink::OggExportSink;
 use wav_sink::WavExportSink;
 
+#[cfg(not(target_family = "wasm"))]
+pub use flac_sink::flac_rate_fits_frame_header;
 pub use rate_adapter::{resolve_target_sample_rate, RateAdapter};
 
 /// File extension for each export format.
@@ -201,6 +203,14 @@ impl ExportSink {
             _ => return None,
         };
         Some((depth, if dithered { Dither::Tpdf } else { Dither::None }))
+    }
+
+    pub(crate) fn flac_streamable_subset(&self) -> Option<bool> {
+        match self {
+            #[cfg(not(target_family = "wasm"))]
+            Self::Flac(s) => Some(s.streamable_subset()),
+            _ => None,
+        }
     }
 
     pub(crate) fn target_bitrate_kbps(&self) -> Option<f64> {

@@ -28,7 +28,9 @@ conventional commits (`type(scope): description`).
 - FLAC now keeps the render sample rate, including rates above 96 kHz, for both
   masters and stems. Choose an explicit render rate for players with a lower
   limit. The new streaming encoder changes FLAC file hashes. WAV and FLAC
-  share the same 16-bit and 24-bit quantization.
+  share the same 16-bit and 24-bit quantization. FLAC reports now include
+  `flacStreamableSubset`. The DAW recommends WAV for Mac playback when
+  a custom sample rate cannot be stored directly in the FLAC frame header.
 - Web WAV rendering now takes `bitDepth: "float32"` instead of `32` and
   `dither: "tpdf" | "none"` in place of `true | false`. The defaults are unchanged.
   Web imports report the same source and channel metadata as native inspection.

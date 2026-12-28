@@ -36,9 +36,17 @@ try {
     "dir",
   );
   const entry = join(root, "song.ts");
+  const customRate = process.env.OXITONE_PREVIEW_CAPTURE_EXPORT === "flac-custom" ? ", sampleRate: 96001" : "";
   await writeFile(
     entry,
-    "import { Project, chord, wavetable } from '@oxitone/core';\nconst phrase = chord(60, 'major');\nconst project = new Project({ name: 'Untitled' });\nconst keys = project.addChannel({ name: 'Keys', instrument: wavetable({ oscA: { wave: 'triangle' } }) });\nproject.addTrack('Shared phrase').use(keys).add(phrase).at({ bar: 1 });\nproject.addTrack('Second placement').use(keys).add(phrase).at({ bar: 2 });\nexport default project;\n",
+    `import { Project, chord, wavetable } from '@oxitone/core';
+const phrase = chord(60, 'major');
+const project = new Project({ name: 'Untitled'${customRate} });
+const keys = project.addChannel({ name: 'Keys', instrument: wavetable({ oscA: { wave: 'triangle' } }) });
+project.addTrack('Shared phrase').use(keys).add(phrase).at({ bar: 1 });
+project.addTrack('Second placement').use(keys).add(phrase).at({ bar: 2 });
+export default project;
+`,
   );
   if (process.env.OXITONE_PREVIEW_CAPTURE_EDITING)
     await writeFile(
