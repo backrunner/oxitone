@@ -80,6 +80,34 @@ fn session_guard() -> std::sync::MutexGuard<'static, ()> {
     LOCK.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+fn play(session: &RealtimeSession) {
+    let (state, _) = session
+        .transport(TransportCmd::Play {
+            from: None,
+            loop_region: None,
+        })
+        .unwrap();
+    assert_eq!(state, oxitone_render::TransportState::Playing);
+}
+
+fn assert_no_xruns(diag: &oxitone_render::realtime::DiagnosticsSnapshot) {
+    assert_eq!(
+        diag.xruns,
+        0,
+        "buffered playback underrun: blocks={}, ring={}, load={}, p99_ns={}, max_ns={}, misses={}, events={:?}",
+        diag.blocks,
+        diag.ring_occupancy_frames,
+        diag.engine_load,
+        diag.block_time_p99_ns,
+        diag.block_time_max_ns,
+        diag.deadline_misses,
+        diag.events
+            .iter()
+            .map(|event| (event.code, event.frame))
+            .collect::<Vec<_>>()
+    );
+}
+
 #[test]
 fn session_play_pause_seek_via_simulated_sink() {
     let _guard = session_guard();
@@ -98,17 +126,11 @@ fn session_play_pause_seek_via_simulated_sink() {
     .map_err(|e| e.error)
     .unwrap();
 
-    let (state, _) = session
-        .transport(TransportCmd::Play {
-            from: None,
-            loop_region: None,
-        })
-        .unwrap();
-    assert_eq!(state, oxitone_render::TransportState::Playing);
+    play(&session);
     assert!(wait_until(Duration::from_secs(3), || session.cursor() > 4800));
     let diag = session.snapshot_diagnostics();
     assert!(diag.blocks > 0);
-    assert_eq!(diag.xruns, 0);
+    assert_no_xruns(&diag);
 
     session.transport(TransportCmd::Pause).unwrap();
     std::thread::sleep(Duration::from_millis(200));
@@ -119,12 +141,7 @@ fn session_play_pause_seek_via_simulated_sink() {
     session
         .transport(TransportCmd::Seek { frame: 24_000 })
         .unwrap();
-    session
-        .transport(TransportCmd::Play {
-            from: None,
-            loop_region: None,
-        })
-        .unwrap();
+    play(&session);
     assert!(wait_until(Duration::from_secs(3), || session.cursor() > 26_000));
 
     session.transport(TransportCmd::Stop).unwrap();
@@ -153,12 +170,7 @@ fn jitter_within_horizon_causes_no_underrun() {
     )
     .map_err(|e| e.error)
     .unwrap();
-    session
-        .transport(TransportCmd::Play {
-            from: None,
-            loop_region: None,
-        })
-        .unwrap();
+    play(&session);
     // Wait on rendered frames instead of wall clock: the simulated sink
     // paces by real time, so a loaded CI runner falls behind nominal
     // realtime and a fixed sleep makes the block count flaky. Two
@@ -168,18 +180,7 @@ fn jitter_within_horizon_causes_no_underrun() {
         "render worker must keep playing through injected jitter"
     );
     let diag = session.snapshot_diagnostics();
-    assert_eq!(
-        diag.xruns,
-        0,
-        "ring must absorb injected jitter; load={}, p99_ns={}, misses={}, events={:?}",
-        diag.engine_load,
-        diag.block_time_p99_ns,
-        diag.deadline_misses,
-        diag.events
-            .iter()
-            .map(|event| (event.code, event.frame))
-            .collect::<Vec<_>>()
-    );
+    assert_no_xruns(&diag);
     assert!(diag.blocks > 96_000 / 128);
 }
 
@@ -201,12 +202,7 @@ fn extreme_jitter_underruns_but_transport_continues() {
     )
     .map_err(|e| e.error)
     .unwrap();
-    session
-        .transport(TransportCmd::Play {
-            from: None,
-            loop_region: None,
-        })
-        .unwrap();
+    play(&session);
     let mut events = Vec::new();
     let mut underran = false;
     let reported = wait_until(Duration::from_secs(10), || {
@@ -270,12 +266,7 @@ fn direct_mode_reports_zero_ring() {
     .unwrap();
     let latency = session.output_latency().unwrap();
     assert_eq!(latency.ring, 0);
-    session
-        .transport(TransportCmd::Play {
-            from: None,
-            loop_region: None,
-        })
-        .unwrap();
+    play(&session);
     assert!(wait_until(Duration::from_secs(3), || session.cursor() > 4800));
 }
 
@@ -299,13 +290,10 @@ fn resample_mode_runs_against_lower_device_rate() {
     .unwrap();
     let latency = session.output_latency().unwrap();
     assert!(latency.resampler > 0, "resampler group delay is reported");
-    session
-        .transport(TransportCmd::Play {
-            from: None,
-            loop_region: None,
-        })
-        .unwrap();
+    play(&session);
     assert!(wait_until(Duration::from_secs(3), || session.cursor() > 4800));
-    std::thread::sleep(Duration::from_millis(300));
-    assert_eq!(session.snapshot_diagnostics().xruns, 0);
+    // Require a further 300 ms of audio, even on a slow host.
+    let target = session.cursor() + 14_400;
+    assert!(wait_until(Duration::from_secs(3), || session.cursor() >= target));
+    assert_no_xruns(&session.snapshot_diagnostics());
 }

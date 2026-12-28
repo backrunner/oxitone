@@ -123,3 +123,76 @@ fn device_conversion_matches_offline_from_the_very_first_frame() {
         }
     }
 }
+
+#[test]
+fn fractional_ring_survives_back_to_back_pulls_without_skipping_samples() {
+    // 160 project blocks map to 147 device slices. Exercise two complete
+    // phase cycles with the default four-block horizon and no OS clock.
+    let info = oxitone_io_macos::StreamInfo {
+        device: 0,
+        sample_rate: 44_100.,
+        frames_per_slice: 128,
+        channels: 2,
+        preferred_stereo: None,
+        device_latency_frames: 24,
+        safety_offset_frames: 10,
+        rate_adapted: false,
+        diagnostics: Vec::new(),
+    };
+    let (ring, src, bound) =
+        super::conversion::build_chain(&info, &super::RealtimeConfig::default(), 48_000., 128);
+    let (commands, events, callback_events, counters, mirror) = fresh_queues();
+    let mut worker = WorkerCore::new(
+        compile_graph(),
+        ring.clone(),
+        src,
+        commands,
+        Arc::new(SpscQueue::new(16)),
+        Arc::new(AtomicBool::new(false)),
+        events,
+        counters.clone(),
+        mirror.clone(),
+        Arc::new(Mutex::new(None)),
+        super::layout::DeviceLayout::new(2, None),
+        bound,
+    );
+    let mut pull = super::worker::make_buffered_pull(
+        ring.clone(),
+        counters.clone(),
+        callback_events,
+        mirror,
+        None,
+    );
+    let mut actual = vec![0.; 294 * 128 * 2];
+    for burst in actual.chunks_exact_mut(2 * 128 * 2) {
+        let mut blocks = 0;
+        while worker.has_render_capacity() {
+            worker.render_block();
+            blocks += 1;
+            assert!(blocks <= 6, "producer did not fill the ring");
+        }
+        for slice in burst.chunks_exact_mut(128 * 2) {
+            pull(slice);
+        }
+    }
+    assert_eq!(counters.xruns.load(std::sync::atomic::Ordering::Relaxed), 0);
+    assert!(actual.iter().any(|sample| sample.abs() > 0.01));
+
+    // Supply extra source frames so offline tail padding cannot affect
+    // the comparison, including the final fractional device block.
+    let mut graph = compile_graph();
+    let mut left = vec![0.; 324 * 128];
+    let mut right = left.clone();
+    for (l, r) in left.chunks_mut(128).zip(right.chunks_mut(128)) {
+        graph.process_block(l, r);
+    }
+    for (channel, input) in [left, right].iter().enumerate() {
+        let expected = oxitone_samples::resample::resample_channel(input, 48_000, 44_100);
+        for (frame, stereo) in actual.chunks_exact(2).enumerate() {
+            assert_eq!(
+                stereo[channel], expected[frame],
+                "frame {frame}, channel {channel}"
+            );
+        }
+    }
+}

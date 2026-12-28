@@ -127,13 +127,20 @@ fn dot(samples: &[f32], weights: &[f64]) -> f32 {
     let mut sums = [0_f64; 4];
     let (x, xt) = samples.as_chunks::<4>();
     let (w, wt) = weights.as_chunks::<4>();
+    // Keep the four f64 lanes explicit. A per-tap range iterator can consume
+    // the device worker's deadline in unoptimized builds.
     for (sample, weight) in x.iter().zip(w) {
-        for i in 0..4 {
-            sums[i] += f64::from(sample[i]) * weight[i];
-        }
+        sums[0] += sample[0] as f64 * weight[0];
+        sums[1] += sample[1] as f64 * weight[1];
+        sums[2] += sample[2] as f64 * weight[2];
+        sums[3] += sample[3] as f64 * weight[3];
     }
     for (sample, weight) in xt.iter().zip(wt) {
         sums[0] += f64::from(*sample) * weight;
     }
     ((sums[0] + sums[1]) + (sums[2] + sums[3])) as f32
 }
+
+#[cfg(test)]
+#[path = "../../../tests/unit/resample/fixed.rs"]
+mod tests;
