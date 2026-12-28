@@ -7,6 +7,7 @@ use acemusic_mlx::{probe_hardware, AceMusicEngine, EngineConfig, GenerationReque
 use half::f16;
 use serde_json::{json, Value};
 
+use crate::generated_mix::prepare_generated_mix;
 use crate::metal::dsp_ops::gpu_resample_rational;
 use crate::metal::roformer_ops::{encode_flash_rope_gated_attn_d64, CsrBandSplitBuffers};
 use crate::metal::{MetalContext, StemError, StemResult};
@@ -197,7 +198,7 @@ pub fn run_benchmark(models_dir: &Path, duration_s: f32, kernels_only: bool) -> 
         seed: Some(42),
         ..Default::default()
     };
-    let gen_out = engine
+    let mut gen_out = engine
         .generate(&song_req)
         .map_err(|e| StemError::Metal(e.to_string()))?;
     if !hw.keep_all_models_resident {
@@ -205,6 +206,7 @@ pub fn run_benchmark(models_dir: &Path, duration_s: f32, kernels_only: bool) -> 
     }
 
     ensure_roformer_stem_weights(models_dir, true)?;
+    prepare_generated_mix(&mut gen_out)?;
     let (mix_ch_first, frames) = deinterleave_stereo(&gen_out.pcm_interleaved_f32)?;
     let mut sep = HierarchicalRoFormerSeparator::new(models_dir);
 

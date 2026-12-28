@@ -10,6 +10,8 @@ pub const SUPPORTED_PLATFORM: bool = false;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 pub mod cli;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+mod generated_mix;
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 pub mod metal;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 pub mod service;

@@ -18,7 +18,9 @@ Zero-Python AI music generation and Suno-grade 2/4/12/16-stem track separation p
 - **`oxi_flash_rope_gated_attn_d64` & `oxi_batched_gemm_f16`**: Single-command-buffer Axial Time/Frequency Transformer execution fusing interleaved RoPE, online-softmax `D=64` FlashAttention-2, sigmoid attention gating, high-occupancy `32×64` `simdgroup_half8x8` GEMMs, and width-grouped `Tanh + GLU` MaskEstimator heads.
 - **`oxi_complex_wiener_apportion`**: Complex Wiener sub-stem apportionment. With residual preservation enabled, the separator computes the residual against the delivered stems at the original sample rate and frame count. Accumulation uses float64 and the final WAV files store float32 samples, so reconstruction is subject to floating-point rounding.
 
-Generated mixes and stems use stereo float32 WAV without integer quantization or peak normalization. The model itself uses mixed precision, including half-precision kernels.
+Oxitone saves generated mixes and stems as stereo float32 WAV. The model uses mixed precision, including half-precision kernels.
+
+Generated mixes use a 48 kHz clock. Mastering targets −16 LUFS by default. After the sample limiter, Oxitone checks both the mixer and delivery filters at 4×. If either estimated peak exceeds −1 dBTP, Oxitone reduces the gain of both channels equally. This can leave the final loudness below target. The automatic separator receives the same samples as the saved mix. The WAV writer preserves levels, including the relative levels of individual stems.
 
 ## Quick Start
 

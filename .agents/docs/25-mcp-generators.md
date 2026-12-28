@@ -58,8 +58,14 @@ Document Service 异步执行模型，以及 GPUI DAW Arrangement / Piano Roll �
 ### 2. `transformAudio`（片段续写 / 改编 / 多轨 Stems 拆解 → `audioTake` | `audioStems`）
 
 - **输入上下文**：从 Arrangement 已选中的 `SampleClip` 解析其底层本地采样资产路径（或使用选区离线参考 WAV）作为输入音频，附带片段拍长与工程 BPM。
-- 内置 ACE 生成和分离产物写未归一化的 stereo float32 WAV。分离器使用共享样本
-  解码器，按约分的精确比例转换至 44.1 kHz，再回到原采样率与帧数。Metal 使用
+- 内置 ACE 的 CLI 和 MCP 在接收生成结果时检查 48 kHz、非空、有限的交错立体声 PCM
+  与声明帧数。默认母带以 −16 LUFS 为目标。上游软拐点限幅后，Oxitone 取两种
+  [4× 真峰值估计](03-audio-runtime-spec.md)中的较高值。只有超过 −1 dBTP 时才以同一
+  双精度增益衰减左右声道，保存为 float32。真峰值优先于目标响度。
+  `metrics.mastering.applied_gain_db` 含这次衰减，`peak_after_dbfs` 为最终采样峰值。
+  自动分轨接收与生成混音相同的 PCM。未启用母带处理时保留输入增益。
+- 生成混音和分轨都写 stereo float32 WAV。写入器不调整电平，各分轨不单独归一化。
+  分离器使用共享样本解码器，按约分的精确比例转换至 44.1 kHz，再回到原采样率与帧数。Metal 使用
   256 抽头 Kaiser 原型，降采样按倍率延展。最多 512 个表相位与一个插值端点，
   时钟比例保持完整。模型计算可使用半精度与量化权重。返回时校验模型通道与帧数，
   保存残差时对最终保留的分轨在原时钟上以双精度求和，结果舍入为 float32。

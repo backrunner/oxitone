@@ -11,6 +11,7 @@ use acemusic_mlx::{
 };
 use serde_json::json;
 
+use crate::generated_mix::prepare_generated_mix;
 use crate::service::schema::resolve_user_generators_path;
 use crate::service::stdio_proxy::{
     ensure_daemon_running, http_request_json, resolve_daemon_host_port,
@@ -177,7 +178,8 @@ pub fn run_with_args(args: &[String]) {
                 streaming_first_chunk: has_switch(rest, "--streaming"),
                 ..Default::default()
             };
-            let out = engine.generate(&req).expect("Generation failed");
+            let mut out = engine.generate(&req).expect("Generation failed");
+            prepare_generated_mix(&mut out).expect("Invalid generated audio");
             write_mix_wav_f32_atomic(&out_path, &out.pcm_interleaved_f32, out.sample_rate)
                 .expect("Failed to write WAV");
             println!(

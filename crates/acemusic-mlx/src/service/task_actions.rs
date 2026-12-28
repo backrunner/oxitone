@@ -6,6 +6,7 @@ use std::sync::Mutex;
 use acemusic_mlx::{ensure_flash_weights, AceError, AceMusicEngine, EngineConfig};
 use serde_json::{json, Value};
 
+use crate::generated_mix::prepare_generated_mix;
 use crate::metal::StemError;
 use crate::stems::audio_file::{
     deinterleave_stereo, read_audio_stereo, sanitize_stem_filename, write_mix_wav_f32_atomic,
@@ -151,7 +152,7 @@ pub(super) fn run_generate_action(
     set_prog("Checking ACE-Music-V1 MLX weights...");
     ensure_flash_weights(Some(models_dir), bits)?;
 
-    let (gen_out, keep_resident) = {
+    let (mut gen_out, keep_resident) = {
         let mut guard = ace_engine.lock().unwrap();
         let reload = match guard.as_ref() {
             None => true,
@@ -178,6 +179,10 @@ pub(super) fn run_generate_action(
         (out, keep)
     };
 
+    prepare_generated_mix(&mut gen_out)?;
+    if is_cancelled() {
+        return Err(TaskExecError::Cancelled);
+    }
     let mix_wav = out_dir.join("00-generated-mix.wav");
     write_mix_wav_f32_atomic(&mix_wav, &gen_out.pcm_interleaved_f32, gen_out.sample_rate)?;
 
