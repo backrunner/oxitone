@@ -156,3 +156,34 @@ fn zero_resonance_is_flat_below_the_cutoff_and_full_resonance_peaks_by_20_db() {
     assert_eq!(resonance_q(-1.0), resonance_q(0.0));
     assert_eq!(resonance_q(2.0), resonance_q(1.0));
 }
+
+#[test]
+fn quiet_impulse_retains_the_low_cutoff_response_at_high_rates() {
+    let gain = 2.0_f32.powi(-45);
+    for rate in [44_100., 48_000., 96_000., 192_000., 384_000.] {
+        let coeffs = design(BiquadKind::Lowpass, rate, 10., 0.707, 0.);
+        let mut reference = BiquadF64::new(coeffs);
+        let mut quiet = BiquadF64::new(coeffs);
+        for i in 0..8192 {
+            let sample = if i == 0 { 1. } else { 0. };
+            assert_eq!(
+                quiet.next(sample * gain),
+                reference.next(sample) * gain,
+                "rate={rate} frame={i}"
+            );
+        }
+    }
+}
+
+#[test]
+fn f64_rejects_nonfinite_state_and_eventually_sleeps() {
+    let mut filter = BiquadF64::new(design(BiquadKind::Lowpass, 48_000., 1000., 0.707, 0.));
+    filter.next(f32::NAN);
+    assert!(filter.is_silent());
+    filter.next(1.);
+    assert!(!filter.is_silent());
+    for _ in 0..16_384 {
+        filter.next(0.);
+    }
+    assert!(filter.is_silent());
+}

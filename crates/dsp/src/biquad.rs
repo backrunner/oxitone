@@ -180,8 +180,8 @@ impl Biquad {
 }
 
 /// `f64`-state variant for low cutoffs (03-audio-runtime-spec.md §数值精度).
-/// States below 1e-20 are flushed to keep the tail out of any denormal
-/// range. RT-safe.
+/// Quiet low-frequency sections rely on both feedback states, even when
+/// one briefly crosses zero. Flush only non-finite or subnormal states.
 pub struct BiquadF64 {
     coeffs: BiquadCoeffs,
     s1: f64,
@@ -215,8 +215,8 @@ impl BiquadF64 {
     pub fn next(&mut self, x: f32) -> f32 {
         let c = &self.coeffs;
         let y = c.b0 * x as f64 + self.s1;
-        self.s1 = flush_small(c.b1 * x as f64 - c.a1 * y + self.s2);
-        self.s2 = flush_small(c.b2 * x as f64 - c.a2 * y);
+        self.s1 = flush_denormal_f64(c.b1 * x as f64 - c.a1 * y + self.s2);
+        self.s2 = flush_denormal_f64(c.b2 * x as f64 - c.a2 * y);
         y as f32
     }
 
@@ -246,15 +246,6 @@ pub fn process_stereo_f64(
         *x = left.next(xl);
         *y = right.next(xr);
     }
-}
-
-#[inline]
-fn flush_small(x: f64) -> f64 {
-    flush_denormal_f64(if !x.is_finite() || x.abs() < 1e-20 {
-        0.0
-    } else {
-        x
-    })
 }
 
 #[cfg(test)]
