@@ -19,6 +19,10 @@ Document Service 异步执行模型，以及 GPUI DAW Arrangement / Piano Roll �
 
 - `@oxitone/mcp`（`packages/mcp`）：内置基础桥接包，使用 `@oxitone/protocol` 与 Node、Bun 和 Deno 共有的标准库接口。提供：
   - **MCP JSON-RPC 2.0 客户端**：支持受控子进程 `stdio`（NDJSON）与远程 **Streamable HTTP**（`application/json` 及 `text/event-stream` SSE、`Mcp-Session-Id` 会话保持、Bearer / OAuth 令牌请求头注入）。
+  - **取消任务**：已注册的动作可以在工具清单不可用时按静态参数调用。若在查询
+    `tools/list` 期间收到取消信号，立即停止，禁止继续发出 `tools/call`。
+    stdio 在初始化、请求中或两次请求之间被取消时统一返回 `PluginHostTimeout`。
+    正常关闭后再次请求返回 `PluginHostUnavailable`。
   - **Tool Schema → DAW 声明式表单桥接**：将 MCP `tools/list` 返回的 JSON Schema（或静态 Manifest 声明的动作字段）映射为有界的 `GeneratorAction` 与 `GeneratorField`（`text`、`textarea`、`number`、`toggle`、`select`），自动识别并注入工程音乐上下文（`bpm`、`timeSignature`、`startBeat`、`durationBeats`、`bars`、`durationSeconds`、`referenceAudioPath`、`sourceAudioPath`）。
   - **异步轮询与产出归一化**：支持直接返回结果或「提交任务返回 `taskId` → 轮询状态工具 → 下载音频至临时 Staging 目录」的多步协议（内置 `sunoMcpPreset` 对接 `https://api.suno.com/mcp`），并提供 `defineGeneratorPlugin(...)` 供用户编写自定义 TS 生成插件。
 - `oxitone/mcp`（`packages/sdk/src/mcp.ts`）：可选子路径重导出 `@oxitone/mcp`，不影响主入口 `oxitone` 的体积或运行时边界。

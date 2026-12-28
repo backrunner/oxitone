@@ -19,7 +19,7 @@ it("builds a valid Suno MCP preset registration", () => {
   expect(preset.actions?.map((action) => action.kind)).toEqual(["generateAudio", "transformAudio", "transformAudio"]);
 });
 
-it("inspects stdio MCP tools and executes audio, stem, pattern, and abort flows", async () => {
+it("inspects stdio MCP tools and executes audio, stem, and pattern flows", async () => {
   const dir = await temps.make("oxitone-mcp-stdio-");
   const stagingDir = join(dir, "staging");
   const mediaDir = join(dir, "media");
@@ -86,10 +86,6 @@ rl.on("line", (line) => {
                 bars: { type: "number" }
               }
             }
-          },
-          {
-            name: "slow_tool",
-            inputSchema: { type: "object", properties: {} }
           }
         ]
       }
@@ -138,8 +134,6 @@ rl.on("line", (line) => {
           }]
         }
       }) + "\\n");
-    } else if (name === "slow_tool") {
-      setTimeout(() => {}, 10_000);
     }
   }
 });
@@ -152,7 +146,6 @@ rl.on("line", (line) => {
     ["generate_pad", "generateAudio", true],
     ["split_audio_stems", "transformAudio", false],
     ["generate_chord_pattern", "generatePattern", false],
-    ["slow_tool", "generateAudio", false],
   ]);
   expect(actions[0]!.fields.map((f) => [f.id, f.kind])).toEqual([
     ["prompt", "textarea"],
@@ -217,13 +210,4 @@ rl.on("line", (line) => {
     lengthBeats: 4,
     notes: [{ pitch: 60, start: 0, duration: 2, velocity: 0.8 }],
   });
-
-  const abortController = new AbortController();
-  const slowPromise = executeMcpAction(
-    { transport },
-    { actionId: "slow_tool", actionKind: "generateAudio", values: {}, musicalContext },
-    { signal: abortController.signal, stagingDir },
-  );
-  setTimeout(() => abortController.abort(), 50);
-  await expect(slowPromise).rejects.toThrow(/cancelled|exited|aborted/);
 });

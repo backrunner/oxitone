@@ -1,4 +1,10 @@
-import type { GeneratorAction, McpPollingSpec, McpTransportSpec } from "@oxitone/protocol";
+import {
+  ErrorCode,
+  OxitoneError,
+  type GeneratorAction,
+  type McpPollingSpec,
+  type McpTransportSpec,
+} from "@oxitone/protocol";
 import { normalizeMcpOutput, resolveMcpResultWithPolling } from "./result-normalizer.js";
 import { buildMcpToolArguments, toolsToGeneratorActions } from "./schema-bridge.js";
 import { openHttpMcpTransport } from "./transport-http.js";
@@ -28,7 +34,12 @@ export async function executeMcpAction(
 ): Promise<GeneratorRunOutput> {
   const client = await connect(config.transport, context.signal);
   try {
+    // Discovery is optional for registered tools. A cancelled lookup must
+    // stop here even if the server sent a schema before the abort arrived.
     const tools = await client.listTools().catch(() => []);
+    if (context.signal.aborted) {
+      throw new OxitoneError(ErrorCode.PluginHostTimeout, "MCP request cancelled");
+    }
     const tool = tools.find((entry) => entry.name === input.actionId);
     const args = buildMcpToolArguments(tool?.inputSchema, input);
     const initial = await client.callTool(input.actionId, args);

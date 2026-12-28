@@ -101,7 +101,10 @@ export async function openStdioMcpTransport(
   signal.addEventListener("abort", onAbort, { once: true });
 
   const request = <T>(method: string, params?: Record<string, unknown>): Promise<T> => {
-    if (closed || signal.aborted) {
+    if (signal.aborted) {
+      return Promise.reject(new OxitoneError(ErrorCode.PluginHostTimeout, "MCP request cancelled"));
+    }
+    if (closed) {
       return Promise.reject(new OxitoneError(ErrorCode.PluginHostUnavailable, "MCP stdio transport is closed"));
     }
     const id = nextId++;
