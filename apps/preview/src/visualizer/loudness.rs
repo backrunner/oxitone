@@ -1,8 +1,5 @@
 //! Real-time ITU-R BS.1770-5 K-weighted Momentary / Short-term / Integrated LUFS & True Peak state.
-use oxitone_dsp::{
-    biquad::BiquadF64,
-    meter::{integrated_lufs, k_weighting},
-};
+use oxitone_dsp::meter::{integrated_lufs, window_lufs, LoudnessAccumulator, LoudnessHop};
 use oxitone_mixer::TruePeakMeter;
 use std::collections::VecDeque;
 
@@ -11,11 +8,8 @@ const MAX_INTEGRATED_HOPS: usize = 36_000;
 
 pub struct LoudnessState {
     sample_rate: u32,
-    k: [[BiquadF64; 2]; 2],
-    hop: usize,
-    hop_pos: usize,
-    acc: [f64; 2],
-    hops: Vec<f64>,
+    weighting: LoudnessAccumulator,
+    hops: Vec<LoudnessHop>,
     history: VecDeque<(f32, f32)>,
     true_peak_meter: TruePeakMeter,
     true_peak_max: f32,
@@ -37,10 +31,7 @@ impl LoudnessState {
     pub fn new(sample_rate: u32) -> Self {
         Self {
             sample_rate: sample_rate.max(8000),
-            k: std::array::from_fn(|_| k_weighting(sample_rate)),
-            hop: ((sample_rate.max(8000) as usize) / 10).max(1),
-            hop_pos: 0,
-            acc: [0.0; 2],
+            weighting: LoudnessAccumulator::new(sample_rate),
             hops: Vec::with_capacity(600),
             history: VecDeque::with_capacity(MAX_HISTORY),
             true_peak_meter: TruePeakMeter::new(8192),
@@ -77,20 +68,11 @@ impl LoudnessState {
             peak = peak.max(xl.abs()).max(xr.abs());
             sq += f64::from(xl) * f64::from(xl) + f64::from(xr) * f64::from(xr);
 
-            let sl = self.k[0][0].next(xl);
-            let yl = self.k[0][1].next(sl);
-            let sr_f = self.k[1][0].next(xr);
-            let yr = self.k[1][1].next(sr_f);
-            self.acc[0] += f64::from(yl) * f64::from(yl);
-            self.acc[1] += f64::from(yr) * f64::from(yr);
-            self.hop_pos += 1;
-            if self.hop_pos == self.hop {
-                self.hop_pos = 0;
+            if let Some(hop) = self.weighting.add_frame(xl, xr) {
                 if self.hops.len() >= MAX_INTEGRATED_HOPS {
                     self.hops.remove(0);
                 }
-                self.hops.push(self.acc[0] + self.acc[1]);
-                self.acc = [0.0; 2];
+                self.hops.push(hop);
                 self.update_loudness_metrics();
             }
         }
@@ -114,23 +96,14 @@ impl LoudnessState {
     }
 
     fn update_loudness_metrics(&mut self) {
-        let lufs = |z: f64| -> f32 {
-            if z > 0.0 {
-                (-0.691 + 10.0 * z.log10()) as f32
-            } else {
-                f32::NEG_INFINITY
-            }
-        };
-        let hop = self.hop as f64;
-        if self.hops.len() >= 4 {
-            let z: f64 = self.hops[self.hops.len() - 4..].iter().sum::<f64>() / (4.0 * hop);
-            self.momentary = lufs(z);
+        let n = self.hops.len();
+        if n >= 4 {
+            self.momentary = window_lufs(&self.hops[n - 4..]) as f32;
         }
-        if self.hops.len() >= 30 {
-            let z: f64 = self.hops[self.hops.len() - 30..].iter().sum::<f64>() / (30.0 * hop);
-            self.short_term = lufs(z);
+        if n >= 30 {
+            self.short_term = window_lufs(&self.hops[n - 30..]) as f32;
         }
-        self.integrated = integrated_lufs(&self.hops, self.hop) as f32;
+        self.integrated = integrated_lufs(&self.hops) as f32;
         if self.history.len() >= MAX_HISTORY {
             self.history.pop_front();
         }
@@ -157,3 +130,7 @@ impl LoudnessState {
         self.history.iter().skip(skip).copied().collect()
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/visualizer/loudness.rs"]
+mod tests;

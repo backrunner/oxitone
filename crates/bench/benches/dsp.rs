@@ -156,6 +156,18 @@ fn bench_meter(c: &mut Criterion) {
         let mut m = Meter::new();
         b.iter(|| m.add_block(black_box(&buf)));
     });
+    for rate in [11_025, 48_000] {
+        group.bench_function(format!("loudness_stereo_{rate}"), |b| {
+            let mut meter = meter::LoudnessAccumulator::new(rate);
+            b.iter(|| {
+                for (&l, &r) in black_box(&buf).iter().zip(buf.iter().rev()) {
+                    if let Some(hop) = meter.add_frame(l, r) {
+                        black_box(hop);
+                    }
+                }
+            });
+        });
+    }
     group.bench_function("delivery_peak_4x", |b| {
         let mut m = meter::DeliveryPeakMeter::new();
         b.iter(|| {

@@ -63,3 +63,35 @@ fn high_sample_rate_96khz_low_freq_loudness_matches_48khz() {
         "96 kHz ({lufs96:.2}) vs 48 kHz ({lufs48:.2}) 50 Hz LUFS diverged"
     );
 }
+
+#[test]
+fn loudness_waits_for_the_whole_window_and_includes_the_last_frame() {
+    for rate in [11_025, 47_999, 48_000, 96_001, 123_457] {
+        let frames = (4 * rate as usize + 5) / 10;
+        let mut meter = FileMeter::new(rate, 127);
+        let mut final_hit = FileMeter::new(rate, 127);
+        for n in (0..frames - 1).step_by(127) {
+            let count = (frames - 1 - n).min(127);
+            let tone = &[0.25; 127][..count];
+            let zeros = &[0.; 127][..count];
+            meter.add_block(tone, zeros);
+            final_hit.add_block(zeros, zeros);
+        }
+        assert_eq!(meter.finish().2, f64::NEG_INFINITY, "{rate} Hz");
+        meter.add_block(&[0.25], &[0.]);
+        final_hit.add_block(&[0.], &[0.5]);
+        assert!(meter.finish().2.is_finite(), "{rate} Hz");
+        assert!(final_hit.finish().2.is_finite(), "{rate} Hz");
+    }
+}
+
+#[test]
+fn k_weighting_keeps_finite_energy_above_the_float32_intermediate_range() {
+    let baseline = meter_sine(48_000, 0.5, 0.75, 12_000.).finish().2;
+    let loud = meter_sine(48_000, 0.5, 0.75 * f32::MAX, 12_000.).finish().2;
+    let gain = 20. * f64::from(f32::MAX).log10();
+    assert!(
+        (loud - baseline - gain).abs() < 1e-5,
+        "{loud} vs {baseline} + {gain}"
+    );
+}

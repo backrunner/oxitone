@@ -60,3 +60,25 @@ it("honors the single requested target in every exported track", () => {
     dispose(engine);
   }
 });
+
+it("waits for a complete 400 ms loudness window at the output rate", () => {
+  const engine = createEngine({ audioBackend: "simulated" });
+  try {
+    for (const sampleRate of [11_025, 47_999, 48_000]) {
+      const boundary = Math.round((4 * sampleRate) / 10);
+      const levels = (frames: number) =>
+        renderAudio(engine, snapshot(), {
+          path: join(dir, `window-${sampleRate}-${frames}.wav`),
+          sampleRate,
+          end: { frames: String(frames) },
+          tailSeconds: 0,
+        }).files[0]!;
+      const short = levels(boundary - 1);
+      expect(short.peakDbfs).toBeGreaterThan(-70);
+      expect(short.integratedLufs).toBe(-144);
+      expect(levels(boundary).integratedLufs).toBeGreaterThan(-70);
+    }
+  } finally {
+    dispose(engine);
+  }
+});

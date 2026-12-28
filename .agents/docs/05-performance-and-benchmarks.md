@@ -95,6 +95,10 @@ ACE 母带峰值、浏览器和原生整曲对照，以及长间隔回跳的耗�
 位深、通道、帧数和采样率，在原始时钟逐样本比较 FFmpeg 与原生缓存。统计偏离
 16 位网格的样本数、每声道均值及整数满幅连续帧数。后两项供复核，不据此更改素材。
 
+- `cargo bench -p oxitone-bench --bench dsp -- dsp/meter/loudness_stereo` 测量 11,025 和
+  48,000 Hz 下 4,096 帧双声道的双精度 K 加权、能量累加和 100 ms 分段，保留跨块状态。
+  用 `cargo test -p oxitone-dsp -p oxitone-render -p oxitone-preview loudness` 核对
+  小数帧边界、完整窗口、采样率切换和导出与预览的读数。
 - `cargo bench -p oxitone-bench --bench dsp -- dsp/meter/delivery_peak_4x` 测量
   4,096 帧单声道固定噪声的两种 4× 插值、峰值统计、尾部排空与声道复位。
   `cargo test -p oxitone-dsp --lib meter::delivery` 核对脉冲、分块与两种滤波器各自较高的峰值。

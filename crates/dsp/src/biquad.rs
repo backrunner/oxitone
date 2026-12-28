@@ -213,11 +213,17 @@ impl BiquadF64 {
 
     #[inline]
     pub fn next(&mut self, x: f32) -> f32 {
+        self.next_f64(f64::from(x)) as f32
+    }
+
+    /// Cascade sections without rounding the intermediate signal to PCM.
+    #[inline]
+    pub(crate) fn next_f64(&mut self, x: f64) -> f64 {
         let c = &self.coeffs;
-        let y = c.b0 * x as f64 + self.s1;
-        self.s1 = flush_denormal_f64(c.b1 * x as f64 - c.a1 * y + self.s2);
-        self.s2 = flush_denormal_f64(c.b2 * x as f64 - c.a2 * y);
-        y as f32
+        let y = c.b0 * x + self.s1;
+        self.s1 = flush_denormal_f64(c.b1 * x - c.a1 * y + self.s2);
+        self.s2 = flush_denormal_f64(c.b2 * x - c.a2 * y);
+        y
     }
 
     /// In-place block processing. RT-safe.
