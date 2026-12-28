@@ -52,215 +52,123 @@ impl MonitorCtx {
         }
     }
 
-    fn handle(&mut self, _event: DeviceEvent) {
+    fn handle(&self, event: DeviceEvent) {
         if self.simulated {
             return;
         }
-        if self.config.device_change_policy == DeviceChangePolicy::Pause {
+        self.change(event, |target| {
+            target.prepare(
+                &self.config,
+                self.project_sample_rate,
+                self.block_size,
+                self.device_tx.clone(),
+            )
+        });
+    }
+
+    /// All device work is confined to the monitor. Tests supply an already
+    /// negotiated simulated sink in place of the HAL property calls.
+    fn change(
+        &self,
+        event: DeviceEvent,
+        prepare: impl FnOnce(OutputTarget) -> Result<Prepared, OxitoneError>,
+    ) {
+        let replacement = self
+            .rebuild(event, prepare)
+            .and_then(|next| next.map(|(output, pull)| output.start(pull)).transpose());
+        match replacement {
+            Ok(Some(sink)) => *self.shared.sink.lock().expect("sink mutex") = Some(sink),
+            Ok(None) => {}
+            Err(error) => self.device_unavailable(&error.message),
+        }
+    }
+
+    fn rebuild(
+        &self,
+        event: DeviceEvent,
+        prepare: impl FnOnce(OutputTarget) -> Result<Prepared, OxitoneError>,
+    ) -> Result<Option<(Prepared, Pull)>, OxitoneError> {
+        let pause = self.config.device_change_policy == DeviceChangePolicy::Pause;
+        if pause {
+            self.shared
+                .send(WorkerMsg::Transport(TransportCmd::Pause))?;
             self.shared.push_pending(DiagnosticEvent::new(
                 event_codes::DEVICE_CHANGE,
                 Severity::Warning,
                 self.shared.mirror.load().1,
                 "output device changed; transport paused (deviceChangePolicy: 'pause')",
             ));
-            let _ = self.shared.send(WorkerMsg::Transport(TransportCmd::Pause));
-            return;
-        }
-        self.rebuild();
-    }
-
-    /// Rebuild the whole output chain on this control thread (03 §低延迟
-    /// 和设备: 所有重建都在控制线程完成，HAL callback 只读 atomic 状态).
-    fn rebuild(&mut self) {
-        self.shared.push_pending(DiagnosticEvent::new(
-            event_codes::DEVICE_CHANGE,
-            Severity::Warning,
-            self.shared.mirror.load().1,
-            "output device changed; rebuilding the output chain",
-        ));
-        // Stop the old stream (direct mode hands its graph back via Drop).
-        let old = self.shared.sink.lock().expect("sink mutex").take();
-        drop(old);
-
-        let device = match device_for_uid(self.config.output_device_id.as_deref()) {
-            Ok(device) => device,
-            Err(error) => {
-                self.device_unavailable(&format!(
-                    "no output device available after change: {}",
-                    error.message
-                ));
-                return;
+            // Keep the current route. Its own clock and slice changes invalidate
+            // the old converter or direct pull even while transport is paused.
+            match event {
+                DeviceEvent::DefaultDeviceChanged => return Ok(None),
+                DeviceEvent::DeviceRemoved => {
+                    return Err(device_unavailable("the selected output device was removed"));
+                }
+                DeviceEvent::NominalRateChanged | DeviceEvent::BufferSizeChanged => {}
             }
-        };
-        let adapt_sample_rate = match self.config.device_rate_policy {
-            DeviceRatePolicy::AdaptDevice => Some(self.project_sample_rate),
-            DeviceRatePolicy::Resample => None,
-        };
-        let prepared = match PreparedStream::prepare(StreamRequest {
-            device,
-            adapt_sample_rate,
-            target_buffer_frames: self.block_size as u32,
-            min_buffer_frames: 64,
-            events: self.device_tx.clone(),
-        }) {
-            Ok(prepared) => prepared,
-            Err(error) => {
-                self.device_unavailable(&format!(
-                    "failed to open the new output device: {}",
-                    error.message
-                ));
-                return;
-            }
-        };
-        let info = prepared.info().clone();
-        if !valid_stream(&info) {
-            self.device_unavailable("invalid device sample rate, channels or slice size");
-            return;
-        }
-        for note in &info.diagnostics {
+        } else {
             self.shared.push_pending(DiagnosticEvent::new(
                 event_codes::DEVICE_CHANGE,
                 Severity::Warning,
-                0,
-                note,
+                self.shared.mirror.load().1,
+                "output device changed; rebuilding the output chain",
             ));
         }
 
-        let mode = *self.shared.mode.lock().expect("mode mutex");
-        let pull = match mode {
-            Mode::Buffered => {
-                let (ring, resampler, dev_block) = build_chain(
-                    &info,
-                    &self.config,
-                    self.project_sample_rate,
-                    self.block_size,
-                );
-                self.shared
-                    .ring_depth_frames
-                    .store(ring.capacity_frames(), Ordering::Relaxed);
-                self.shared.resampler_delay_bits.store(
-                    resampler
-                        .as_ref()
-                        .map(|r| r.group_delay_project_frames())
-                        .unwrap_or(0.0)
-                        .to_bits(),
-                    Ordering::Relaxed,
-                );
-                let workgroup = prepared.io_workgroup();
-                #[cfg(target_os = "macos")]
-                if workgroup.is_some() {
-                    crate::parallel::RtPool::global().set_workgroup(workgroup.clone());
-                }
-                let sent = self.shared.send(WorkerMsg::Reconfigure(Box::new(Reconfig {
-                    ring: ring.clone(),
-                    resampler,
-                    dev_block_frames: dev_block,
-                    layout: DeviceLayout::from(&info),
-                    convert_buf: vec![0.0; dev_block * info.channels as usize],
-                    resample_buf: vec![0.0; (dev_block + SRC_SLACK) * info.channels as usize],
-                    workgroup,
-                })));
-                if sent.is_err() {
-                    self.device_unavailable("device reconfiguration queue is full");
-                    return;
-                }
-                prime_ring(&ring, &info);
-                make_buffered_pull(
-                    ring,
-                    self.shared.counters.clone(),
-                    self.shared.callback_events.clone(),
-                    self.shared.mirror.clone(),
-                    Some(self.shared.worker_wake.clone()),
-                )
-            }
-            Mode::Direct => {
-                let graph = self.shared.return_slot.lock().expect("return slot").take();
-                let Some(graph) = graph else {
-                    self.device_unavailable(
-                        "direct-mode graph was lost during device rebuild; playback paused",
-                    );
-                    return;
-                };
-                let resample = info.sample_rate != self.project_sample_rate;
-                if resample || info.frames_per_slice as usize != self.block_size {
-                    // Direct is no longer possible on the new device: fall
-                    // back to buffered and keep playing (03 §低延迟和设备).
-                    self.shared.push_pending(DiagnosticEvent::new(
-                        event_codes::MODE_FALLBACK,
-                        Severity::Warning,
-                        0,
-                        "new device is incompatible with direct mode; falling back to buffered",
-                    ));
-                    *self.shared.mode.lock().expect("mode mutex") = Mode::Buffered;
-                    let (ring, resampler, dev_block) = build_chain(
-                        &info,
-                        &self.config,
-                        self.project_sample_rate,
-                        self.block_size,
-                    );
-                    self.shared
-                        .ring_depth_frames
-                        .store(ring.capacity_frames(), Ordering::Relaxed);
-                    let workgroup = prepared.io_workgroup();
-                    spawn_worker(
-                        &self.shared,
-                        graph,
-                        ring.clone(),
-                        resampler,
-                        dev_block,
-                        DeviceLayout::from(&info),
-                        None,
-                        workgroup,
-                    );
-                    prime_ring(&ring, &info);
-                    make_buffered_pull(
-                        ring,
-                        self.shared.counters.clone(),
-                        self.shared.callback_events.clone(),
-                        self.shared.mirror.clone(),
-                        Some(self.shared.worker_wake.clone()),
-                    )
-                } else {
-                    let core = DirectCore::new(
-                        graph,
-                        self.shared.return_slot.clone(),
-                        self.shared.commands.clone(),
-                        self.shared.retired.clone(),
-                        self.shared.worker_events.clone(),
-                        self.shared.counters.clone(),
-                        self.shared.mirror.clone(),
-                        DeviceLayout::from(&info),
-                    );
-                    core.into_pull()
-                }
-            }
+        let old = self.shared.sink.lock().expect("sink mutex").take();
+        let target = if pause {
+            let current = old
+                .as_ref()
+                .ok_or_else(|| device_unavailable("no active output to refresh"))?;
+            OutputTarget::Current(current.info().device)
+        } else {
+            OutputTarget::Selected
         };
-
-        match prepared.start(pull) {
-            Ok(sink) => {
-                *self.shared.sink.lock().expect("sink mutex") =
-                    Some(Box::new(sink) as Box<dyn RunningSink>);
-            }
-            Err(error) => {
-                self.device_unavailable(&format!(
-                    "failed to start the new output device: {}",
-                    error.message
-                ));
+        drop(old);
+        // Coalesce old notifications before reading the live device. Do not
+        // discard changes reported by the new listener after it starts.
+        for pending in self.device_rx.try_iter() {
+            if pause && pending == DeviceEvent::DeviceRemoved {
+                return Err(device_unavailable("the selected output device was removed"));
             }
         }
-        // Drop listener events raised by our own negotiation.
-        while self.device_rx.try_recv().is_ok() {}
+        let prepared = prepare(target)?;
+        let pull = output::rebuild_pull(
+            &self.shared,
+            &self.config,
+            self.project_sample_rate,
+            self.block_size,
+            &prepared,
+        )?;
+        Ok(Some((prepared, pull)))
     }
 
-    /// No usable device: transport pauses and the error surfaces as a
-    /// diagnostic (03 §错误与恢复).
-    fn device_unavailable(&mut self, message: &str) {
+    fn device_unavailable(&self, message: &str) {
+        let old = self.shared.sink.lock().expect("sink mutex").take();
+        drop(old);
         self.shared.push_pending(DiagnosticEvent::new(
             event_codes::DEVICE_UNAVAILABLE,
             Severity::Error,
             0,
             message,
         ));
-        let _ = self.shared.send(WorkerMsg::Transport(TransportCmd::Pause));
+        // A stopped direct callback cannot drain a queued pause. Its graph
+        // has been returned to the control thread, so apply it here.
+        if let Some(graph) = self
+            .shared
+            .return_slot
+            .lock()
+            .expect("return slot")
+            .as_mut()
+        {
+            super::super::worker::apply_transport(graph, &TransportCmd::Pause, &self.shared.mirror);
+        } else {
+            let _ = self.shared.send(WorkerMsg::Transport(TransportCmd::Pause));
+        }
     }
 }
+
+#[cfg(test)]
+#[path = "../../../tests/unit/realtime/session/monitor.rs"]
+mod tests;

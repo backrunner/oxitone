@@ -5,6 +5,11 @@ impl RealtimeSession {
     /// Send a transport command; takes effect at the ring horizon. The
     /// returned state is the predicted post-command state.
     pub fn transport(&self, cmd: TransportCmd) -> Result<(TransportState, u64), OxitoneError> {
+        if matches!(cmd, TransportCmd::Play { .. })
+            && self.shared.sink.lock().expect("sink mutex").is_none()
+        {
+            return Err(device_unavailable("no output device is active"));
+        }
         let mut predicted = self.predicted.lock().expect("predicted mutex");
         let next = match &cmd {
             TransportCmd::Play { from, .. } => {

@@ -312,6 +312,18 @@ play, pause, stop, seek, update and dispose. `await session.update()` keeps the 
 ID; rejected compilation preserves the old compiled graph. Always dispose sessions
 you no longer use. Device playback is separate from offline rendering.
 
+Native playback defaults to `deviceRatePolicy: "adapt-device"`. This can change
+the system-wide output rate. Choose `"resample"` to keep the device clock and
+convert on the render worker. `session.outputLatency()` reports project frames.
+
+With `deviceChangePolicy: "pause"`, a change of default output pauses transport
+and retains the original route. If the current device changes rate or buffer size,
+Oxitone reads its new settings, updates the converter and latency, and falls back
+to buffered playback when direct mode is incompatible. Call `session.play()` to
+resume. If the device is removed or the new format is unavailable, playback and
+latency queries return `DeviceUnavailable`. Compile a fresh session with a usable
+output device before resuming.
+
 `project.renderAudio({path, ...})`, `session.renderAudio(...)`, `project.renderWav({path, ...})` and `session.renderWav(...)` use the Rust offline
 renderer, including sample decoding (`8/12/16/20/24/32`-bit PCM and IEEE float32/float64 converted to float32, `64-sinc`/`256-sinc`/`512-sinc` resampling), PDC, effects, and single-pass multi-format export (`wav`, `flac`, `mp3`, `ogg`, and macOS `m4a`/`aac`, plus simultaneous multi-target `formats`). When the render `sampleRate` exceeds a lossy codec's ceiling (`48 kHz` for MP3/M4A/AAC, `192 kHz` for OGG), export downsamples via `Sinc512` automatically and reports the actual `{ format, sampleRate }` per file alongside duration, peak, true peak, LUFS, and graph latency.
 

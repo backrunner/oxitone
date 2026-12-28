@@ -48,7 +48,9 @@ use crate::transport::TransportState;
 
 mod control;
 mod monitor;
+mod output;
 mod start;
+use output::OutputTarget;
 
 const COMMAND_QUEUE_CAPACITY: usize = 256;
 const EVENT_QUEUE_CAPACITY: usize = 256;

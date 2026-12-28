@@ -67,6 +67,10 @@ impl PreparedStream {
         Err(unsupported())
     }
 
+    pub fn refresh(_request: StreamRequest) -> Result<Self, OxitoneError> {
+        Err(unsupported())
+    }
+
     pub fn info(&self) -> &StreamInfo {
         &self.info
     }

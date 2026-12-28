@@ -123,14 +123,28 @@ pub struct PreparedStream {
 
 impl PreparedStream {
     pub fn prepare(request: StreamRequest) -> Result<Self, OxitoneError> {
+        Self::open(request, true)
+    }
+
+    /// Re-read a running device after an external clock or slice-size change.
+    /// Keep the user's new settings and validate them without any property writes.
+    pub fn refresh(request: StreamRequest) -> Result<Self, OxitoneError> {
+        Self::open(request, false)
+    }
+
+    fn open(request: StreamRequest, negotiate: bool) -> Result<Self, OxitoneError> {
         let mut diagnostics = Vec::new();
-        let rate_adapted = adapt_rate(&request, &mut diagnostics)?;
+        let rate_adapted = negotiate && adapt_rate(&request, &mut diagnostics)?;
         let sample_rate = device::nominal_sample_rate(request.device)?;
         if !sample_rate.is_finite() || sample_rate < 1.0 {
             return Err(device_unavailable("invalid device nominal sample rate"));
         }
         let rate_adapted = rate_adapted && request.adapt_sample_rate == Some(sample_rate);
-        let frames_per_slice = negotiate_buffer_frames(&request, &mut diagnostics)?;
+        let frames_per_slice = if negotiate {
+            negotiate_buffer_frames(&request, &mut diagnostics)?
+        } else {
+            device::buffer_frame_size(request.device)?
+        };
         if !(request.min_buffer_frames..=16_384).contains(&frames_per_slice) {
             return Err(device_unavailable("unsupported device buffer size"));
         }
@@ -141,7 +155,7 @@ impl PreparedStream {
             ));
         }
 
-        configure_format(request.device, channels, sample_rate)?;
+        configure_format(request.device, channels, sample_rate, negotiate)?;
         let (_, max_frames) = device::buffer_frame_size_range(request.device);
         let max_frames = (max_frames.max(frames_per_slice) as usize).min(16_384);
         Ok(Self {

@@ -68,6 +68,7 @@ pub(crate) fn configure_format(
     device: AudioDeviceID,
     channels: u32,
     rate: f64,
+    negotiate: bool,
 ) -> Result<(), OxitoneError> {
     let ids = props::get_vec(
         device,
@@ -77,7 +78,7 @@ pub(crate) fn configure_format(
     if ids.is_empty() || !ids.len().is_multiple_of(4) {
         return Err(unavailable("invalid list of output streams"));
     }
-    if ids.len() == 4 {
+    if negotiate && ids.len() == 4 {
         // A device can reject interleaving. Planar float32 is also supported.
         let _ = device::set_stream_format(device, &interleaved(channels, rate));
     }

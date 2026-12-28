@@ -254,7 +254,15 @@ Wavetable、Additive、Noise 的固定容量声部池在构建或重新准备采
 - **Sample rate**：由 `deviceRatePolicy: 'adapt-device'|'resample'` 控制，默认 `adapt-device`。adapt-device 在设备支持时将其 nominal rate 设为项目采样率（该修改对全系统生效，必须在文档明示）；设备不支持或设置失败时自动回落到 resample。resample 模式在 render worker 内放置实时安全的 polyphase resampler，把项目 rate 的 block 转成设备 rate 后写入 ring；HAL callback 仍是纯拷贝，resampler 的群延迟计入 `getOutputLatency()`。
 - **Buffer size**：ring 以 frame 为单位而非 block。worker 按固定 `blockSize` 渲染，HAL callback 按设备实际的 frames-per-slice 拉取（允许每次 callback 帧数不同）。ring 深度取 `max(renderAheadBlocks, ceil((deviceBufferFrames + deviceLatencyFrames) / blockSize))`，保证安全垫不被大缓冲设备（蓝牙/AirPlay）吃掉。`latencyMode: 'direct'` 要求设备 frame size 与 `blockSize` 兼容，否则自动回落 buffered 并诊断。
 - **声道与格式**：图内部为 stereo non-interleaved f32；worker 写 ring 前转成设备原生布局（interleaved f32，按 `PreferredChannelsForStereo` 映射；mono 设备输出 `(L+R)*0.5`；声道数大于 2 的设备其余声道写 0）。HAL callback 不做格式转换。
-- **设备热切换**：由 `deviceChangePolicy: 'follow-default'|'pause'` 控制，默认 `follow-default`。默认设备变化或被拔出时，在控制线程重建输出链路，transport 保持播放并产生诊断事件；无法打开任何设备时 transport 置为 paused，报 `DeviceUnavailable`。
+- **设备热切换**由 `deviceChangePolicy: 'follow-default'|'pause'` 控制。在默认的 `follow-default` 策略下，默认设备变化或被拔出时，在控制线程重建输出链路，transport 保持播放并产生诊断事件。无法打开任何设备时 transport 置为 paused，报 `DeviceUnavailable`。
+
+`pause` 收到默认输出变化通知时暂停并保留原路由。当前设备原地变更 nominal rate 或
+buffer size 时，暂停后按原设备 ID 只读复核实际时钟、slice、声道布局、格式和延迟。
+不写回系统采样率、缓冲大小或交错格式。重新准备环形缓冲与转换器，保留已编译图和
+游标。若不再满足 direct 条件，自动切换为 buffered 并报告 `ModeFallback`。恢复播放需
+显式发出 `play`。设备移除或新配置不可用时关闭失效的输出，已经停止的 direct 回调
+由控制线程收回图并暂停。无活动输出时 `play` 与延迟查询均返回 `DeviceUnavailable`。
+只合并重新读取设备属性前的旧通知，新 stream 安装监听器后的变化要继续处理。
 
 **延迟口径**：对外报告的输出延迟 = ring horizon + resampler 群延迟 + 设备 buffer + safety offset + `kAudioDevicePropertyLatency`，以 frame 和秒双表示；`doctor` CLI 必须能逐项解释该构成。
 

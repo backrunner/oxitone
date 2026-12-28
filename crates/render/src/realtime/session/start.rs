@@ -35,35 +35,18 @@ impl RealtimeSession {
         let channel_ids = graph.channel_ids();
         let (device_event_tx, device_event_rx) = channel();
 
-        let prepared = match &simulated {
-            Some(config) => Prepared::Simulated(SimulatedSinkConfig {
-                sample_rate: config.sample_rate,
-                frames_per_slice: config.frames_per_slice,
-                channels: config.channels,
-                latency_frames: config.latency_frames,
-                safety_offset_frames: config.safety_offset_frames,
-            }),
-            None => {
-                let device = match device_for_uid(config.output_device_id.as_deref()) {
-                    Ok(device) => device,
-                    Err(error) => return Err(SessionStartError::new(error, graph)),
-                };
-                let adapt_sample_rate = match config.device_rate_policy {
-                    DeviceRatePolicy::AdaptDevice => Some(project_sample_rate),
-                    DeviceRatePolicy::Resample => None,
-                };
-                let request = StreamRequest {
-                    device,
-                    adapt_sample_rate,
-                    target_buffer_frames: block_size as u32,
-                    min_buffer_frames: 64,
-                    events: device_event_tx.clone(),
-                };
-                match PreparedStream::prepare(request) {
-                    Ok(prepared) => Prepared::CoreAudio(prepared),
-                    Err(error) => return Err(SessionStartError::new(error, graph)),
-                }
-            }
+        let simulated_output = simulated.is_some();
+        let prepared = match simulated {
+            Some(sink) => Prepared::Simulated(sink),
+            None => match OutputTarget::Selected.prepare(
+                &config,
+                project_sample_rate,
+                block_size,
+                device_event_tx.clone(),
+            ) {
+                Ok(output) => output,
+                Err(error) => return Err(SessionStartError::new(error, graph)),
+            },
         };
         let info = prepared.info();
         if !valid_stream(&info) {
@@ -189,7 +172,7 @@ impl RealtimeSession {
             block_size,
             device_event_rx,
             device_event_tx.clone(),
-            simulated.is_some(),
+            simulated_output,
         );
 
         Ok(Self {
