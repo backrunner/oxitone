@@ -1,4 +1,6 @@
-import { WasmRuntime } from "./runtime.js";
+import { inspectDuringPlayback, inspectSample } from "./live-import.js";
+import { stageSample } from "./upload.js";
+import { loadWasmModule, WasmRuntime } from "./runtime.js";
 import { ACK, EPOCH, RUNNING, PcmRing, renderTarget } from "./ring.js";
 import { PcmProducer } from "./producer.js";
 import { PresentationCursor } from "./presentation.js";
@@ -11,8 +13,9 @@ interface Request {
 }
 const scope = globalThis as unknown as {
   onmessage: ((event: MessageEvent<Request>) => void) | null;
-  postMessage(message: unknown): void;
+  postMessage(message: unknown, transfer?: Transferable[]): void;
 };
+let wasmModule: WebAssembly.Module | undefined;
 let engine: WasmRuntime | undefined, ring: PcmRing | undefined;
 let producer: PcmProducer | undefined;
 let sampleRate = 0,
@@ -54,7 +57,8 @@ function fill(target: number): void {
 }
 async function handle(request: Request): Promise<unknown> {
   if (request.type === "init") {
-    engine = await WasmRuntime.create(request.wasmUrl as string);
+    wasmModule = await loadWasmModule(request.wasmUrl as string);
+    engine = await WasmRuntime.create(wasmModule);
     ring = new PcmRing(request.buffer as SharedArrayBuffer, request.frames as number);
     sampleRate = request.sampleRate as number;
     horizon = renderTarget(sampleRate, ring.frames);
@@ -64,9 +68,15 @@ async function handle(request: Request): Promise<unknown> {
   }
   if (!engine || !ring) throw new Error("Worker is not initialized");
   switch (request.type) {
-    case "importSample":
-      fill(Math.min(ring.frames, horizon * 2));
-      return engine.importSample(request.bytes as Uint8Array, request.format as SampleFormat);
+    case "importSample": {
+      const bytes = request.bytes as Uint8Array<ArrayBuffer>;
+      const format = request.format as SampleFormat;
+      if (!playing) return engine.importSample(bytes, format);
+      const target = Math.min(ring.frames, horizon * 2);
+      fill(target);
+      const inspected = await inspectDuringPlayback(wasmModule!, bytes, format);
+      return stageSample(engine, inspected.bytes, inspected.info, () => fill(target));
+    }
     case "compile": {
       const snapshot = request.snapshot as ProjectSnapshot;
       const nextTarget = renderTarget(sampleRate, ring.frames, request.buffering);
@@ -117,6 +127,15 @@ async function handle(request: Request): Promise<unknown> {
 scope.onmessage = ({ data }) => {
   serial = serial.then(async () => {
     try {
+      if (data.type === "inspect" && !engine) {
+        const result = await inspectSample(
+          data.module as WebAssembly.Module,
+          data.bytes as Uint8Array<ArrayBuffer>,
+          data.format as SampleFormat,
+        );
+        scope.postMessage({ ok: true, ...result }, [result.bytes.buffer]);
+        return;
+      }
       scope.postMessage({ id: data.id, ok: true, value: await handle(data) });
     } catch (error) {
       scope.postMessage({

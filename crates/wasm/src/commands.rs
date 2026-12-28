@@ -1,7 +1,7 @@
 //! Versioned control messages, intentionally separate from the block processor.
 use crate::engine::{invalid, Engine};
 use oxitone_core::{
-    wire::{BitDepth, Dither, ProjectSnapshot, SampleFormat},
+    wire::{BitDepth, Dither, ProjectSnapshot, SampleFormat, SampleInfo},
     Beat, OxitoneError,
 };
 #[cfg(feature = "midi-export")]
@@ -33,6 +33,11 @@ enum Command {
     },
     ImportSampleChunk {
         format: SampleFormat,
+        offset: usize,
+        total_bytes: usize,
+    },
+    StageSampleChunk {
+        info: Box<SampleInfo>,
         offset: usize,
         total_bytes: usize,
     },
@@ -91,7 +96,12 @@ impl Engine {
         // export before staging an upload or preparing another graph.
         self.binary = Vec::new();
         let version = oxitone_core::version::check_protocol_version(&request.protocol_version);
-        if version.is_err() || !matches!(request.command, Command::ImportSampleChunk { .. }) {
+        if version.is_err()
+            || !matches!(
+                request.command,
+                Command::ImportSampleChunk { .. } | Command::StageSampleChunk { .. }
+            )
+        {
             self.upload = None;
         }
         version?;
@@ -103,6 +113,11 @@ impl Engine {
                 offset,
                 total_bytes,
             } => self.import_chunk(bytes, format, offset, total_bytes),
+            Command::StageSampleChunk {
+                info,
+                offset,
+                total_bytes,
+            } => self.stage_chunk(bytes, *info, offset, total_bytes),
             Command::CancelSampleImport => Ok(Value::Null),
             Command::State => self.state(),
             Command::Transport {

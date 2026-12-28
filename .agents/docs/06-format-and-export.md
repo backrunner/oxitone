@@ -114,7 +114,7 @@ WAV/AIFF decoder 标识为 `oxitone-wav-v1`/`oxitone-aiff-v1`，FLAC 为
 
 识别音频前按照 [ID3v2 头部长度](https://id3.org/id3v2.4.0-structure)跳过前置标签，
 原始哈希仍覆盖完整文件。压缩文件声明与解析所得容器必须一致，M4A/MP4 共用
-ISO 容器。Ogg 按[页面长度和流序号](https://www.rfc-editor.org/rfc/rfc3533)定位
+ISO 容器。两种标签可同时引用相同内容，其他容器不能替代。Ogg 按[页面长度和流序号](https://www.rfc-editor.org/rfc/rfc3533)定位
 所选音轨的完整 EOS 页，避免载荷内容和其他流影响帧数。缺失结束页时拒绝导入。
 压缩解码直接追加各声道平面，不额外保留整段交错 PCM。
 

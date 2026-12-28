@@ -30,6 +30,23 @@ export function frameString(value: bigint | number): string {
   return frame.toString();
 }
 
+export async function loadWasmModule(
+  source: BufferSource | WebAssembly.Module | string | URL,
+): Promise<WebAssembly.Module> {
+  const bytes =
+    typeof source === "string" || source instanceof URL
+      ? await (async () => {
+          const response = await fetch(source);
+          if (!response.ok) throw new WebRuntimeError("AssetUnavailable", `Wasm fetch failed: ${response.status}`);
+          return response.arrayBuffer();
+        })()
+      : source;
+  const module = bytes instanceof WebAssembly.Module ? bytes : await WebAssembly.compile(bytes);
+  if (WebAssembly.Module.imports(module).length)
+    throw new WebRuntimeError("PluginAbiMismatch", "Oxitone Wasm must have no host imports");
+  return module;
+}
+
 /**
  * Schema-free Wasm memory ABI v1 bridge used directly by the Web Audio Worker so
  * worker bundles never pull in authoring schemas or Zod.
@@ -50,18 +67,7 @@ export class WasmRuntime {
   protected static async instantiate(
     source: BufferSource | WebAssembly.Module | string | URL,
   ): Promise<WebAssembly.Instance> {
-    const bytes =
-      typeof source === "string" || source instanceof URL
-        ? await (async () => {
-            const response = await fetch(source);
-            if (!response.ok) throw new WebRuntimeError("AssetUnavailable", `Wasm fetch failed: ${response.status}`);
-            return response.arrayBuffer();
-          })()
-        : source;
-    const module = bytes instanceof WebAssembly.Module ? bytes : await WebAssembly.compile(bytes);
-    if (WebAssembly.Module.imports(module).length)
-      throw new WebRuntimeError("PluginAbiMismatch", "Oxitone Wasm must have no host imports");
-    return WebAssembly.instantiate(module);
+    return WebAssembly.instantiate(await loadWasmModule(source));
   }
 
   static async create(source: BufferSource | WebAssembly.Module | string | URL): Promise<WasmRuntime> {

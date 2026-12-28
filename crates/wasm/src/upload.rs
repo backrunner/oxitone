@@ -3,8 +3,14 @@
 use crate::assets::ImportedAsset;
 use crate::capacity::remaining_bytes;
 use crate::engine::{invalid, Engine};
-use oxitone_core::{codes, wire::SampleFormat, OxitoneError};
+use oxitone_core::{
+    codes,
+    digest::sha256_text,
+    wire::{SampleFormat, SampleInfo},
+    OxitoneError,
+};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use std::borrow::Cow;
 
 pub(crate) const MAX_INPUT_BYTES: usize = 64 * 1024 * 1024;
@@ -15,6 +21,7 @@ pub(crate) struct Upload {
     format: SampleFormat,
     total: usize,
     data: Vec<u8>,
+    inspection: Option<(SampleInfo, Sha256)>,
 }
 
 impl Engine {
@@ -34,6 +41,27 @@ impl Engine {
         format: SampleFormat,
         offset: usize,
         total: usize,
+    ) -> Result<Value, OxitoneError> {
+        self.append_chunk(chunk, format, offset, total, None)
+    }
+
+    pub(crate) fn stage_chunk(
+        &mut self,
+        chunk: &[u8],
+        info: SampleInfo,
+        offset: usize,
+        total: usize,
+    ) -> Result<Value, OxitoneError> {
+        self.append_chunk(chunk, info.format, offset, total, Some(info))
+    }
+
+    fn append_chunk(
+        &mut self,
+        chunk: &[u8],
+        format: SampleFormat,
+        offset: usize,
+        total: usize,
+        inspection: Option<SampleInfo>,
     ) -> Result<Value, OxitoneError> {
         // Take before validation. A failed append must not leave a large
         // incomplete buffer in the engine or let a later chunk complete it.
@@ -63,21 +91,40 @@ impl Engine {
                 format,
                 total,
                 data,
+                inspection: inspection.map(|info| (info, Sha256::new())),
             }
         } else {
             let pending = previous.ok_or_else(|| invalid("no pending sample upload"))?;
-            if pending.data.len() != offset || pending.total != total || pending.format != format {
+            if pending.data.len() != offset
+                || pending.total != total
+                || pending.format != format
+                || pending.inspection.as_ref().map(|(info, _)| info) != inspection.as_ref()
+            {
                 return Err(invalid("sample chunk does not match pending upload"));
             }
             pending
         };
-        upload.data.extend_from_slice(chunk);
-        if upload.data.len() == total {
-            self.store_sample(Cow::Owned(upload.data), format)
-        } else {
-            self.upload = Some(upload);
-            Ok(Value::Null)
+        if let Some((_, digest)) = &mut upload.inspection {
+            digest.update(chunk);
         }
+        upload.data.extend_from_slice(chunk);
+        if upload.data.len() < total {
+            self.upload = Some(upload);
+            return Ok(Value::Null);
+        }
+        let Some((info, digest)) = upload.inspection else {
+            return self.store_sample(Cow::Owned(upload.data), format);
+        };
+        let hash = sha256_text(digest.finalize());
+        if hash != info.sha256 {
+            return Err(OxitoneError::new(
+                codes::ASSET_UNAVAILABLE,
+                "staged sample digest mismatch",
+            ));
+        }
+        let asset = ImportedAsset::stage(upload.data, info, self.assets.get(&hash))?;
+        self.assets.insert(hash.clone(), asset);
+        Ok(Value::String(hash))
     }
 }
 

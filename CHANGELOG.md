@@ -48,6 +48,10 @@ conventional commits (`type(scope): description`).
 
 ### Fixed
 
+- Allow a Web project to refer to identical ISO container bytes as both M4A
+  and MP4, regardless of import order.
+- Keep rendering Web Audio while importing samples. The browser checks the
+  file in a temporary Worker and the player verifies its digest in small chunks.
 - Honor AIFF channel layouts, preserve 6.1 ALAC routing and identify ADTS AAC
   behind ID3 tags. Reject incorrect compressed format declarations and incomplete
   Ogg audio. Check the size of the source planes and stereo mix during Wasm import.

@@ -186,11 +186,20 @@ Use `diagnostics()` for buffered frames and underrun count. `onFault` reports fa
 or worklet errors. Disposing terminates the Worker and disconnects output; an externally
 provided AudioContext stays caller-owned.
 
-Compilation/decoding happen in the Worker, so ordinary invalid updates retain the
-last valid graph. A large successful build can drain its existing PCM buffer and cause
-an audible gap: this version does not prepare graphs in a second Worker. Source watch
-retains output on syntax/runtime/validation errors, but does not interrupt an infinite
-loop in user code; run untrusted authoring in your own bounded Worker.
+During playback, `session.importSample(bytes, format)` validates the file in a
+short-lived nested Worker. It shares the compiled module and has its own Wasm
+memory, which increases peak memory use during import. The playback Worker checks
+the file digest in 128 KiB chunks and refills the PCM queue between chunks. The
+caller keeps its original buffer. Control requests stay in order, so commands
+issued during import wait for it to finish. Keep the Worker URL accessible. If
+the nested Worker is unavailable or takes more than 45 seconds, the import rejects
+with `DeviceUnavailable`. Pause playback and retry to use the direct importer.
+
+Ordinary invalid updates retain the last valid graph. Compiling a large graph
+still runs on the playback Worker and can exhaust its PCM buffer. Stop playback
+before switching large projects. Source watch retains output on syntax, runtime
+and validation errors. Run untrusted authoring in a bounded Worker to handle
+infinite loops.
 
 ## Verification and limits
 
@@ -209,7 +218,10 @@ Tests force a no-device AudioContext sink (`sinkId: {type: 'none'}`), verify it 
 also launch Chromium with `--mute-audio`. They fail if a no-device sink is unavailable.
 A test tap copies 8192 frames from the production AudioWorklet before the silent sink.
 It compares two independent quiet signals against the direct Wasm output and checks
-for underruns. Set `OXITONE_WEB_TEST_SAMPLE_RATE` to test each supported clock.
+for underruns. It also imports the signal during playback and checks recovery
+from a truncated file. Use `OXITONE_WEB_LIVE_IMPORT=1 pnpm test:web` to exercise
+a 64 MiB float WAV plus its header and check cursor progress during import.
+Set `OXITONE_WEB_TEST_SAMPLE_RATE` to test each supported clock.
 The interactive demo plays only when you press Play.
 `OXITONE_WEB_FULL_SONGS=1` also exercises the prepared melodic dubstep song in the browser.
 With the prepared native song and assets, run
@@ -230,7 +242,7 @@ thread CPU time where the runtime exposes `process.threadCpuUsage`. Timing inclu
 the Wasm bridge. Output/report files go into `target/examples/wasm`.
 
 The ABI limits JSON to 16 MiB and binary transfers to 64 MiB per command.
-The SDK uploads larger samples in 8 MiB chunks. A file may contain up to 256 MiB
+The direct importer uploads larger samples in 8 MiB chunks. A file may contain up to 256 MiB
 plus 44 bytes, enough for a stereo WAV with the maximum 256 MiB of exported PCM.
 Decoding and compiling must still fit in the 1 GiB of Wasm linear memory. A raw host can stream long exports
 using `process`. Rust checks the minimum memory needed for sample preparation before

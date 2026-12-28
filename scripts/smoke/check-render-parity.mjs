@@ -9,6 +9,33 @@ const sampleRate = 48_000;
 const tailFrames = 1024;
 const headerBytes = 44;
 
+// The byte store is keyed by content. A second valid ISO container label
+// must leave both references usable, including on prepared-cache hits.
+export function checkContainerLabels(wasm, bytes, info) {
+  const format = info.format === "mp4" ? "m4a" : "mp4";
+  const second = wasm.importSample(bytes, format);
+  assert.deepEqual(second, { ...info, format });
+  const project = new Project({ sampleRate, blockSize: 128, seed: 381 });
+  for (const asset of [info, second]) {
+    const ref = project.addSample({
+      ...asset,
+      frames: BigInt(asset.frames),
+      assetUri: "memory:sample." + asset.format,
+    });
+    project.addTrack().use(project.addChannel()).sample(ref).at({ bar: 1 });
+  }
+  const snapshot = project.snapshot();
+  const render = () => {
+    wasm.compile(snapshot);
+    return wasm.renderWav({ frames: 4096, bitDepth: "float32" });
+  };
+  const mixed = render();
+  snapshot.samples[0].format = format;
+  assert.deepEqual(render(), mixed);
+  snapshot.samples[0].format = "aac";
+  assert.throws(() => wasm.compile(snapshot), /sample metadata mismatch/);
+}
+
 export function compareRenderedImport({ engine, wasm, file }, input, info) {
   const frames = Math.round((Number(info.frames) * sampleRate) / info.sampleRate) + tailFrames;
   const project = new Project({ sampleRate, blockSize: 128, seed: 379 });

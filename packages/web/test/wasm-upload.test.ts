@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { Pattern, Project, sampler } from "@oxitone/core";
 import { beforeAll, expect, it } from "vitest";
-import { checkSampleSize, MAX_INPUT_BYTES, MAX_SAMPLE_BYTES, uploadSample } from "../src/upload.js";
+import { checkSampleSize, MAX_INPUT_BYTES, MAX_SAMPLE_BYTES, stageSample, uploadSample } from "../src/upload.js";
 import { WasmEngine } from "../src/wasm.js";
 
 let wav: Buffer;
@@ -79,4 +79,37 @@ it("bounds total bytes before upload and preserves the first error while cancell
     ["importSampleChunk", chunk, chunk],
     ["cancelSampleImport", undefined, undefined],
   ]);
+});
+
+it.each(["oxitone", "oxitone-lite"])("stages an inspected sample while rendering in %s", async (name) => {
+  const bytes = await readFile(new URL(`../dist/${name}.wasm`, import.meta.url));
+  const engine = await WasmEngine.create(bytes);
+  try {
+    const file = Buffer.from(wav.subarray(0, 512 * 1024 + 44));
+    file.writeUInt32LE(file.length - 8, 4);
+    file.writeUInt32LE(file.length - 44, 40);
+    const inspector = await WasmEngine.create(bytes);
+    const info = inspector.importSample(file, "wav");
+    inspector.dispose();
+
+    engine.compile(new Project({ sampleRate: 48000, blockSize: 128 }));
+    engine.transport({ command: "play" });
+    let blocks = 0;
+    const refill = () => {
+      expect(engine.process()[0]).toHaveLength(128);
+      blocks++;
+    };
+    const bad = Buffer.from(file);
+    bad[bad.length - 1] = 1;
+    expect(() => stageSample(engine, bad, info, refill)).toThrow(/digest/);
+    expect(stageSample(engine, file, info, refill)).toEqual(info);
+    expect(blocks).toBe(10);
+    expect(engine.state().cursor).toBe(String(128 * blocks));
+
+    const project = new Project({ sampleRate: 48_000 });
+    project.addSample({ ...info, frames: BigInt(info.frames), assetUri: "memory:staged" });
+    expect(engine.compile(project).state).toBe("playing");
+  } finally {
+    engine.dispose();
+  }
 });

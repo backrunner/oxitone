@@ -3,13 +3,19 @@ import { readFile } from "node:fs/promises";
 import { Pattern, Project, sampler, WasmEngine } from "@oxitone/web";
 
 const frames = 8192;
+const large = process.env.OXITONE_WEB_LIVE_IMPORT === "1";
 
 async function makeReference(sampleRate) {
   const engine = await WasmEngine.create(await readFile(new URL(import.meta.resolve("@oxitone/web/oxitone.wasm"))));
   try {
     const sourceRate = 44100;
     engine.compile(new Project({ sampleRate: sourceRate }));
-    const bytes = Buffer.from(engine.renderWav({ frames, bitDepth: "float32" }));
+    const prefix = engine.renderWav({ frames, bitDepth: "float32" });
+    const bytes = Buffer.alloc(large ? 64 * 1024 * 1024 + 44 : prefix.length);
+    bytes.set(prefix);
+    bytes.writeUInt32LE(bytes.length - 8, 4);
+    bytes.writeUInt32LE(bytes.length - 44, 40);
+    if (large) bytes.writeFloatLE(1.125, bytes.length - 4);
     for (let i = 0; i < frames; i++) {
       const phase = (2 * Math.PI * i) / sourceRate;
       bytes.writeFloatLE(2 ** -20 * Math.sin(997 * phase), 44 + 8 * i);
@@ -17,7 +23,12 @@ async function makeReference(sampleRate) {
     }
     const info = engine.importSample(bytes, "wav");
     const project = new Project({ sampleRate, seed: 99, blockSize: 128 });
-    const sample = project.addSample({ ...info, frames: BigInt(info.frames), assetUri: "quiet.wav" });
+    const sample = project.addSample({
+      ...info,
+      frames: BigInt(info.frames),
+      assetUri: "quiet.wav",
+      edits: { endFrame: String(frames) },
+    });
     const channel = project.addChannel({ instrument: sampler(sample) });
     project
       .addTrack()
@@ -37,7 +48,7 @@ async function makeReference(sampleRate) {
       pcm[0].set(block[0], offset);
       pcm[1].set(block[1], offset);
     }
-    return { snapshot: project.snapshot(), base64: bytes.toString("base64"), pcm };
+    return { snapshot: project.snapshot(), base64: bytes.subarray(0, prefix.length).toString("base64"), pcm };
   } finally {
     engine.dispose();
   }
@@ -47,11 +58,41 @@ async function capture({ moduleSource, snapshot, base64, first, frames }) {
   const { session } = window.oxitone;
   const { context, output } = session;
   if (context.sinkId?.type !== "none") throw new Error("A no-device output is required");
+  // Exercise a caller-owned subarray and an optional file larger than one ABI
+  // transfer without pushing the entire payload through Playwright.
+  const sample = snapshot.samples[0];
+  const length = Number(sample.frames) * 8 + 44;
+  const bytes = new Uint8Array(length + 32).subarray(16, length + 16);
+  const prefix = Uint8Array.from(atob(base64), (ch) => ch.charCodeAt(0));
+  bytes.set(prefix);
+  if (length > prefix.length) new DataView(bytes.buffer, bytes.byteOffset).setFloat32(length - 4, 1.125, true);
+  const start = await session.state();
+  const beforeImport = session.diagnostics();
+  if (!beforeImport.running || start.state !== "playing") throw new Error("Expected active playback");
+  const begin = performance.now();
+  const info = await session.importSample(bytes, "wav");
+  const elapsed = performance.now() - begin;
+  if (bytes.byteLength !== length || bytes[0] !== 82) throw new Error("Caller buffer was detached or modified");
+  if (info.sha256 !== sample.sha256 || info.frames !== sample.frames || info.sourceBitDepth !== 32)
+    throw new Error("Sample metadata mismatch");
+  const end = await session.state();
+  let rejected = false;
+  try {
+    await session.importSample(bytes.subarray(0, 8), "wav");
+  } catch (error) {
+    if (error.code !== "AssetUnavailable") throw error;
+    rejected = true;
+  }
+  const after = session.diagnostics();
+  if (!rejected || !after.running || end.state !== "playing") throw new Error("Import disturbed playback");
+  const liveImport = {
+    bytes: length,
+    elapsed,
+    advance: Number(end.cursor) - Number(start.cursor),
+    newUnderruns: after.underruns - beforeImport.underruns,
+  };
   await session.stop();
   await context.suspend();
-  const bytes = Uint8Array.from(atob(base64), (ch) => ch.charCodeAt(0));
-  const info = await session.importSample(bytes, "wav");
-  if (info.sha256 !== snapshot.samples[0].sha256) throw new Error("Sample hash mismatch");
   await session.update(snapshot, { buffering: "playback" });
   const url = URL.createObjectURL(new Blob([moduleSource], { type: "text/javascript" }));
   try {
@@ -81,6 +122,7 @@ async function capture({ moduleSource, snapshot, base64, first, frames }) {
     const start = samples[0].findIndex((x) => x !== 0) - first;
     if (start < 0 || start % 128 || start + frames > samples[0].length) throw new Error("Invalid PCM start");
     return {
+      liveImport,
       pcm: samples.map((data) => Array.from(data.subarray(start, start + frames))),
       underruns: session.diagnostics().underruns - before,
     };
@@ -97,6 +139,11 @@ export async function measurePrecision(page, sampleRate) {
   const moduleSource = await readFile(new URL("./capture-processor.mjs", import.meta.url), "utf8");
   const actual = await page.evaluate(capture, { moduleSource, snapshot, base64, first, frames });
   assert.equal(actual.underruns, 0);
+  assert.equal(actual.liveImport.newUnderruns, 0);
+  if (large) {
+    const { elapsed, advance } = actual.liveImport;
+    assert(advance > (elapsed * sampleRate) / 2000, "Playback stalled during the large import");
+  }
   const channels = pcm.map((reference, c) => {
     let peak = 0,
       signal = 0,
@@ -114,5 +161,5 @@ export async function measurePrecision(page, sampleRate) {
     assert(error < signal * 1e-10, `Channel ${c} lost precision in the Web Audio path`);
     return { peak, maxDifference, snrDb: error === 0 ? null : 10 * Math.log10(signal / error) };
   });
-  return { sampleRate, frames, channels, underruns: actual.underruns };
+  return { sampleRate, frames, channels, underruns: actual.underruns, liveImport: actual.liveImport };
 }

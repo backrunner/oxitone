@@ -108,7 +108,13 @@ describe("schema-free WasmRuntime and packaging invariants", () => {
   });
 
   it("keeps worker and runtime modules free of @oxitone/protocol and zod runtime imports", async () => {
-    for (const file of ["../dist/runtime.js", "../dist/worker.js", "../dist/worklet.js"]) {
+    for (const file of [
+      "../dist/runtime.js",
+      "../dist/worker.js",
+      "../dist/worklet.js",
+      "../dist/live-import.js",
+      "../dist/upload.js",
+    ]) {
       const source = await readFile(new URL(file, import.meta.url), "utf8");
       expect(source).not.toMatch(/from\s+["']@oxitone\/protocol/);
       expect(source).not.toMatch(/from\s+["']zod/);

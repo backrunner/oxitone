@@ -6,6 +6,7 @@ export const MAX_INPUT_BYTES = 64 * 1024 * 1024;
 // A full-size stereo WAV returned by renderWav includes a 44-byte header.
 export const MAX_SAMPLE_BYTES = 256 * 1024 * 1024 + 44;
 const CHUNK = 8 * 1024 * 1024;
+const LIVE_CHUNK = 128 * 1024;
 
 export function checkSampleSize(size: number): void {
   if (size > MAX_SAMPLE_BYTES)
@@ -23,13 +24,36 @@ export function uploadSample(
   checkSampleSize(totalBytes);
   if (totalBytes <= MAX_INPUT_BYTES) return runtime.command({ type: "importSample", format }, bytes);
 
+  return uploadChunks(runtime, bytes, CHUNK, { type: "importSampleChunk", format });
+}
+
+/** The inspector has already decoded these bytes. Stage the original encoding
+ * in the playback instance and keep rendering between digest updates. */
+export function stageSample(
+  runtime: Pick<WasmRuntime, "command">,
+  bytes: Uint8Array,
+  info: WasmSampleInfo,
+  refill: () => void,
+): WasmSampleInfo {
+  checkSampleSize(bytes.byteLength);
+  const hash = uploadChunks<string>(runtime, bytes, LIVE_CHUNK, { type: "stageSampleChunk", info }, refill);
+  if (hash !== info.sha256) throw new WebRuntimeError("AssetUnavailable", "Wasm staged a different sample");
+  return info;
+}
+
+function uploadChunks<T>(
+  runtime: Pick<WasmRuntime, "command">,
+  bytes: Uint8Array,
+  size: number,
+  request: Record<string, unknown>,
+  refill?: () => void,
+): T {
+  const totalBytes = bytes.byteLength;
   try {
-    for (let offset = 0; offset < totalBytes; offset += CHUNK) {
-      const chunk = bytes.subarray(offset, offset + CHUNK);
-      const result = runtime.command<WasmSampleInfo | null>(
-        { type: "importSampleChunk", format, offset, totalBytes },
-        chunk,
-      );
+    for (let offset = 0; offset < totalBytes; offset += size) {
+      refill?.();
+      const chunk = bytes.subarray(offset, offset + size);
+      const result = runtime.command<T | null>({ ...request, offset, totalBytes }, chunk);
       if (result !== null) {
         if (offset + chunk.byteLength !== totalBytes)
           throw new WebRuntimeError("ProtocolVersionUnsupported", "Wasm completed a partial sample");

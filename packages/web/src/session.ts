@@ -107,7 +107,7 @@ export class WebAudioSession {
     this.pending.clear();
     this.onFault?.(error);
   }
-  private request<T>(message: Record<string, unknown>): Promise<T> {
+  private request<T>(message: Record<string, unknown>, transfer: Transferable[] = []): Promise<T> {
     if (this.disposed || this.failed)
       return Promise.reject(this.failed ?? new WebRuntimeError("InvalidProject", "Web Audio session is disposed"));
     const id = ++this.id;
@@ -117,7 +117,7 @@ export class WebAudioSession {
       }, 60000);
       this.pending.set(id, { resolve: (value) => resolve(value as T), reject, timer });
       try {
-        this.worker.postMessage({ ...message, id });
+        this.worker.postMessage({ ...message, id }, transfer);
       } catch (error) {
         clearTimeout(timer);
         this.pending.delete(id);
@@ -127,7 +127,9 @@ export class WebAudioSession {
   }
   async importSample(bytes: Uint8Array, format: SampleFormat): Promise<WasmSampleInfo> {
     checkSampleSize(bytes.byteLength);
-    return this.request({ type: "importSample", bytes, format });
+    // Transfer only the requested range. The caller keeps its original buffer.
+    const owned = new Uint8Array(bytes);
+    return this.request({ type: "importSample", bytes: owned, format }, [owned.buffer]);
   }
   /** Compile and replace a project. Each update selects its own prefill policy. */
   update(input: ProjectInput, options: WebAudioUpdateOptions = {}): Promise<WasmState> {

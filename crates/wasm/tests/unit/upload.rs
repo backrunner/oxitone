@@ -126,3 +126,156 @@ fn a_new_command_expires_export_bytes_and_bad_versions_cancel_the_upload() {
     assert!(command(&mut engine, chunk("2.0", 4), &[0; 4]).is_err());
     assert!(engine.upload.is_none());
 }
+
+fn inspected(bytes: &[u8]) -> SampleInfo {
+    let decoded = oxitone_samples::decode_bytes_with_limit(bytes, SampleFormat::Wav, 1024).unwrap();
+    oxitone_samples::sample_info(&decoded)
+}
+
+fn stage_request(info: &SampleInfo, offset: usize, total: usize) -> Value {
+    json!({
+        "protocolVersion": "1.0", "type": "stageSampleChunk",
+        "info": info, "offset": offset, "totalBytes": total,
+    })
+}
+
+#[test]
+fn playback_staging_publishes_only_matching_complete_bytes() {
+    let bytes = wav();
+    let info = inspected(&bytes);
+    let mut engine = Engine::new().unwrap();
+    let len = bytes.len();
+    for start in (0..len).step_by(11) {
+        let end = (start + 11).min(len);
+        let result = command(
+            &mut engine,
+            stage_request(&info, start, len),
+            &bytes[start..end],
+        )
+        .unwrap();
+        if end < len {
+            assert!(result.is_null());
+            assert!(engine.assets.is_empty());
+        } else {
+            assert_eq!(result, info.sha256);
+        }
+    }
+    let mut conflict = info.clone();
+    conflict.frames += 1;
+    assert!(engine.stage_chunk(&bytes, conflict, 0, len).is_err());
+    let mut changed = bytes.clone();
+    changed[len - 1] ^= 1;
+    assert!(engine.stage_chunk(&changed, info.clone(), 0, len).is_err());
+    assert!(engine.upload.is_none());
+    assert_eq!(engine.assets[&info.sha256].info, info);
+    let sample = serde_json::from_value(json!({
+        "id":"smp_staged", "assetUri":"staged.wav", "sha256":info.sha256, "format":"wav",
+        "sampleRate":48000, "frames":"2", "channels":2,
+    }))
+    .unwrap();
+    let asset = &engine.assets[&info.sha256];
+    asset.validate(&sample).unwrap();
+    asset.prepare(&engine.cache, &sample, 48000).unwrap();
+}
+
+#[test]
+fn staging_and_direct_imports_cannot_share_an_upload() {
+    let bytes = wav();
+    let info = inspected(&bytes);
+    let len = bytes.len();
+    let mut engine = Engine::new().unwrap();
+    let start = |engine: &mut Engine| {
+        engine
+            .stage_chunk(&bytes[..1], info.clone(), 0, len)
+            .unwrap();
+    };
+    start(&mut engine);
+    assert!(engine
+        .import_chunk(&bytes[1..], SampleFormat::Wav, 1, len)
+        .is_err());
+    assert!(engine.upload.is_none());
+    engine
+        .import_chunk(&bytes[..1], SampleFormat::Wav, 0, len)
+        .unwrap();
+    assert!(engine
+        .stage_chunk(&bytes[1..], info.clone(), 1, len)
+        .is_err());
+    assert!(engine.upload.is_none());
+    start(&mut engine);
+    let mut changed = info.clone();
+    changed.decoder.push_str("-other");
+    assert!(engine.stage_chunk(&bytes[1..], changed, 1, len).is_err());
+    assert!(engine.upload.is_none());
+    assert!(engine.assets.is_empty());
+}
+
+#[test]
+fn raw_staging_metadata_cannot_bypass_memory_or_decode_validation() {
+    let bytes = wav();
+    let info = inspected(&bytes);
+    let mut engine = Engine::new().unwrap();
+    for (frames, channels, version, code) in [
+        (u64::MAX, 2, "1.0", codes::BUDGET_EXCEEDED),
+        (0, 2, "1.0", codes::ASSET_UNAVAILABLE),
+        (2, 1, "1.0", codes::ASSET_UNAVAILABLE),
+        (2, 2, "2.0", codes::PROTOCOL_VERSION_UNSUPPORTED),
+    ] {
+        let mut bad = info.clone();
+        bad.frames = frames;
+        bad.channels = channels;
+        bad.protocol_version = version.into();
+        let err = engine.stage_chunk(&bytes, bad, 0, bytes.len()).unwrap_err();
+        assert_eq!(err.code, code);
+        assert!(engine.assets.is_empty());
+    }
+    let mut forged = info.clone();
+    forged.source_bit_depth = Some(16);
+    engine.stage_chunk(&bytes, forged, 0, bytes.len()).unwrap();
+    let sample = serde_json::from_value(json!({
+        "id":"smp_forged", "assetUri":"forged.wav", "sha256":info.sha256, "format":"wav",
+        "sampleRate":48000, "frames":"2", "channels":2,
+    }))
+    .unwrap();
+    let asset = &engine.assets[&info.sha256];
+    let result = asset.prepare(&engine.cache, &sample, 48000);
+    assert!(matches!(result, Err(e) if e.code == codes::ASSET_UNAVAILABLE));
+    assert!(engine
+        .cache
+        .get(&oxitone_samples::CacheKey::new(&sample, 48000).unwrap())
+        .is_none());
+    engine
+        .store_sample(bytes.as_slice().into(), SampleFormat::Wav)
+        .unwrap();
+    assert_eq!(engine.assets[&info.sha256].info, info);
+}
+
+#[test]
+fn iso_aliases_do_not_relax_other_container_or_pcm_checks() {
+    let bytes = wav();
+    let mut engine = Engine::new().unwrap();
+    let mut info = inspected(&bytes);
+    info.format = SampleFormat::M4a;
+    engine
+        .stage_chunk(&bytes, info.clone(), 0, bytes.len())
+        .unwrap();
+    let reference = |format: &str| {
+        serde_json::from_value(json!({
+            "id":"smp_alias", "assetUri":"alias.mp4", "sha256":info.sha256, "format":format,
+            "sampleRate":48000, "frames":"2", "channels":2,
+        }))
+        .unwrap()
+    };
+    let asset = &engine.assets[&info.sha256];
+    asset.validate(&reference("mp4")).unwrap();
+    assert!(asset.validate(&reference("aac")).is_err());
+    // Even a matching container alias cannot publish these disguised WAV bytes.
+    assert!(asset
+        .prepare(&engine.cache, &reference("mp4"), 48000)
+        .is_err());
+    let mut other = info.clone();
+    other.format = SampleFormat::Mp4;
+    engine.stage_chunk(&bytes, other, 0, bytes.len()).unwrap();
+    let asset = &engine.assets[&info.sha256];
+    asset.validate(&reference("m4a")).unwrap();
+    assert!(asset.validate(&reference("wav")).is_err());
+}

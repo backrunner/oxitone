@@ -13,7 +13,7 @@ import { checkChannelLayouts } from "./check-channel-layouts.mjs";
 import { checkCodecLengths } from "./check-codec-lengths.mjs";
 import { checkExternalImports } from "./check-external-imports.mjs";
 import { checkLossless } from "./check-lossless.mjs";
-import { compareRenderedImport } from "./check-render-parity.mjs";
+import { checkContainerLabels, compareRenderedImport } from "./check-render-parity.mjs";
 import { checkVorbis } from "./check-vorbis.mjs";
 
 let wasm;
@@ -32,6 +32,7 @@ function inspectMetadata(path) {
       const wrong = info.format === "mp3" ? "aac" : "mp3";
       assert.throws(() => wasm.importSample(bytes, wrong), /does not match audio container/);
       if (info.format === "ogg") assert.throws(() => wasm.importSample(bytes.subarray(0, -1), "ogg"));
+      if (info.format === "m4a" || info.format === "mp4") checkContainerLabels(wasm, bytes, info);
       validated.add(info.format);
     }
     checkedImports++;

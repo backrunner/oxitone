@@ -100,7 +100,7 @@ impl Engine {
             budget.include(
                 &self.cache,
                 sample,
-                asset.source_channels,
+                asset.info.source_channels,
                 snapshot.sample_rate,
             )?;
             assets.push(asset);

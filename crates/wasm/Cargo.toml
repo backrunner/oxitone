@@ -15,6 +15,7 @@ oxitone-samples = { path = "../samples", default-features = false }
 oxitone-example-drums = { path = "../example-drums", optional = true }
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 
 [features]
 default = ["full"]

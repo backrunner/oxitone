@@ -61,7 +61,8 @@ ABI 导出（Wasm32 指针/长度均为 u32，所有调用均同步）：
 | `oxi_allocations()` / `oxi_deallocations()`           | Wasm 实例 allocator 累计 u32 counter（允许 wrap），供 process 检查                                       |
 
 命令均有 `protocolVersion:"1.0"` 和 `type`：`compile{snapshot}`、
-`importSample{format}`、`importSampleChunk{format,offset,totalBytes}`（都外加 binary）、
+`importSample{format}`、`importSampleChunk{format,offset,totalBytes}`、
+`stageSampleChunk{info,offset,totalBytes}`（都外加 binary）、
 `cancelSampleImport`、`state`、
 `transport{command:play|pause|stop|seek,frame?:decimalString,loopRegion?:[start,end]}`、
 `setParameter{entityId,parameterId,value,atFrame?:decimalString}`、
@@ -83,7 +84,20 @@ Web SDK 对大于 64 MiB 的文件自动分块，整份文件上限为 256 MiB �
 第一块 offset=0，重新开始时释放旧缓冲。之后的非空块必须连续，格式、总字节数保持一致。
 未完成返回 null，收齐后一次性校验并返回与单次导入相同的 `SampleInfo`。
 失败、显式取消或其他控制命令都会丢弃未完成的缓冲，不发布部分素材。
-分块仅在控制侧进行，SDK 每次传输 8 MiB，末块按余量传输。
+分块仅在控制侧进行，直接导入每次传输 8 MiB，末块按余量传输。
+
+Web Audio 播放期间，`session.importSample` 只复制调用方指定的字节区间。生产 PCM 的 Worker
+把这份副本和同一个已编译的 Wasm 模块交给短期子 Worker，使用独立实例按上述规则解码校验。
+两份线性内存各自受 1 GiB 限制，临时实例会增加浏览器的内存峰值。校验期间控制请求仍然
+串行，播放定时器继续运行。子 Worker 不可用或 45 秒内未返回时，终止子 Worker 并返回
+`DeviceUnavailable`，暂停后可直接导入。会话控制请求仍有 60 秒的总时限。
+播放实例用 `stageSampleChunk` 按 128 KiB 接收原始文件，块间补充 PCM。每块的 `info`
+必须是相同的 `SampleInfo`，不可混用两种分块命令。Rust 增量验证 SHA-256，检查解码预算，
+拒绝覆盖同一内容的冲突元数据（同一容器容许 MP4/M4A 两种标签）。末块只返回文件摘要。
+同一份 ISO 容器可以在一个快照内以 MP4 与 M4A 标签同时引用，导入次序不影响编译。
+该命令只暂存编码文件。首次生成缓存前还需比对实际解码的完整元数据，避免原始 ABI 调用者
+伪造格式、声道或位深。JS 仅在摘要一致时向调用方返回子 Worker 的校验结果。
+
 WAV/AIFF 和声明总帧数的 FLAC 在分配完整 PCM 前检查可用字节，未知总帧数的 FLAC
 先用单块缓冲计数，其他压缩格式逐包检查。原始声道和下混期间的立体声输出一起计入
 解码峰值。无法容纳时返回 `BudgetExceeded`，拒绝用错误的格式标记绕过容器校验。
@@ -113,21 +127,22 @@ ringFrames 为 512..65536 的 2 次幂。常规预渲染量在 48 kHz 及以下�
 不改变图、采样率和处理精度；48 kHz 默认 ring 下可增加约 43 ms 调度余量和即时调参等待。
 blockSize 仍须放得下交互模式的预渲染窗口。非法模式返回 `InvalidProject`；只有成功
 编译后才替换先前的策略。完整歌曲示例采用 playback，Glass 保持 interactive。
-Worker 在同步编译或
-导入前尽量补足两倍预渲染量，按每轮开始时的剩余空间和目标水位限制工作量。
+Worker 在同步编译前和播放中导入时尽量补足两倍预渲染量，按每轮开始时的剩余空间和目标水位限制工作量。
 不足目标时提前生成下一整块，可多排队至多一块减一帧。若 ring 放不下整块，Worker
 复制并保留未写入的部分，下次优先发布；flush 一并丢弃余帧。左右平面长度必须相等。
 flush 递增 epoch，consumer 推进自己的 READ 到 flush target 并
 发布 ACK 后 producer 才能写新 PCM；期间输出零。展示游标追踪实际消费帧，不能从已
 wrap 的 render-head 简单减去 bufferedFrames（会跳过首次 loop 前的段落）。
 Worker 的普通 compile 先构建后换图，但大型编译会占用同一 producer：可能 drain ring；
-当前没有双 Worker 无缝准备保证。源代码 watch 的 build/runtime 异常保留工程，且只在
+子 Worker 只负责导入校验，换图仍没有无缝准备保证。源代码 watch 的 build/runtime 异常保留工程，且只在
 Rust 接受后更新展示；无限循环 authoring 需调用方的有界 Worker，不承诺自动抢占。
 
 验收包括真实 Wasm 实例有声处理、native/wasm PCM 容差对拍、内存样本/效果链/MIDI/WAV、
 参数事件/seek/失败恢复、process 内存稳定、实际浏览器 AudioWorklet 输出与有声 demo。
 用 `OXITONE_WEB_TEST_SAMPLE_RATE` 分别运行 44100/48000/88200/96000/176400/192000 Hz 无设备浏览器测试。
-每档另将 44.1 kHz float32 弱信号送过 Worker 与正式 AudioWorklet，在无设备输出之前用
+每档在播放期间导入 44.1 kHz float32 弱信号并拒绝截断文件，验证有效图仍播放且没有新增欠载。
+设置 `OXITONE_WEB_LIVE_IMPORT=1` 可扩展到 64 MiB 加 44 字节的输入并检查实际游标推进。
+随后停播、编译，播放已导入的片段。信号经过 Worker 与正式 AudioWorklet，在无设备输出之前用
 仅复制 PCM 的测试节点抓取 8192 帧。扣除启动前的整块零填充，两声道共用同一偏移，
 相对于相同构建的 Wasm 逐块参考，信号与差值能量比超过 100 dB，期间新增欠载为 0。
 示例切换失败时恢复先前选项，仍可播放原图。首次加载失败可重新选歌。
