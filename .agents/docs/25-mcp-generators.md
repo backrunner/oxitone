@@ -67,7 +67,8 @@ Document Service 异步执行模型，以及 GPUI DAW Arrangement / Piano Roll �
 - 生成混音和分轨都写 stereo float32 WAV。写入器不调整电平，各分轨不单独归一化。
   分离器使用共享样本解码器，按约分的精确比例转换至 44.1 kHz，再回到原采样率与帧数。Metal 使用
   256 抽头 Kaiser 原型，降采样按倍率延展。最多 512 个表相位与一个插值端点，
-  时钟比例保持完整。模型计算可使用半精度与量化权重。返回时校验模型通道与帧数，
+  时钟比例保持完整。相位表由 CPU 在双精度下插值和归一化，保留原型末端的分数区间。
+  Metal 使用 float32 表和 float32 融合乘加，模型计算可使用半精度与量化权重。返回时校验模型通道与帧数，
   保存残差时对最终保留的分轨在原时钟上以双精度求和，结果舍入为 float32。
 - **多轨 Stems 批量上轨**：当插件产出 `audioStems`（如 Drums / Bass / Vocals / Other）时，单次 `commit` 在 `editPreflight` 预检通过后：
   1. 可选将原混音 `SampleClip` 设为 `enabled = false`（非破坏性静音保留）；

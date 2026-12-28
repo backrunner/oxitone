@@ -51,3 +51,21 @@ fn metal_resampling_preserves_highs_and_rejects_aliases() {
         assert!(high >= 100. && low >= 100.);
     }
 }
+
+#[test]
+fn separator_retains_both_edges_of_the_downsampling_kernel() {
+    let ctx = MetalContext::new().unwrap();
+    let frames = 12_800;
+    let mut data = vec![0.; 2 * frames];
+    // In 192 kHz -> 44.1 kHz the pulses land 1/640 output frames before
+    // frame 376 and after frame 212. The outer taps are 0.8 table cells
+    // inside the support, one at each end of the 256-tap prototype.
+    data[1637] = 1.;
+    data[frames + 923] = 1.;
+    let (pcm, len, up, down) = to_model_rate(&ctx, &data, frames, 192_000).unwrap();
+    assert_eq!((len, up, down), (2940, 640, 147));
+    let last = pcm[376 - 128];
+    let first = pcm[len + 212 + 128];
+    assert!((first - 4.813_672e-8).abs() < 1e-13, "{first}");
+    assert_eq!(first, last);
+}
