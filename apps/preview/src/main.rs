@@ -33,6 +33,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "--open" | "--create" | "--demo" => {
                 let path = args.next().ok_or("Expected a project path")?;
                 let action = match arg.as_str() {
+                    "--create"
+                        if !std::path::Path::new(&path)
+                            .extension()
+                            .is_some_and(|e| e.eq_ignore_ascii_case("oxi")) =>
+                    {
+                        desktop::Action::Folder
+                    }
                     "--create" => desktop::Action::New,
                     "--demo" => desktop::Action::Demo,
                     _ => desktop::Action::Open,

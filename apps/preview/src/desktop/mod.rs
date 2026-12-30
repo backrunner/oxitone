@@ -1,9 +1,11 @@
 //! Standalone macOS DAW. Each window retains the existing one-document service boundary.
 pub(crate) mod actions;
-mod cover;
+mod history;
 mod home;
+mod navigation;
 mod recent;
 mod service;
+mod template;
 pub(crate) mod welcome;
 
 use service::Service;
@@ -13,6 +15,7 @@ use std::{
     path::{Path, PathBuf},
     sync::mpsc::{channel, Receiver, Sender},
 };
+pub(crate) use template::Template;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Action {
@@ -28,7 +31,9 @@ pub struct Desktop {
     queue: VecDeque<PathBuf>,
     pub recent: Vec<PathBuf>,
     pub requested: Option<PathBuf>,
-    pub loading: Option<PathBuf>,
+    pub loading: Option<(Action, PathBuf)>,
+    pub selection: Option<usize>,
+    pub template: Template,
     pub error: Option<String>,
     active: Option<PathBuf>,
 }
@@ -45,6 +50,8 @@ impl Desktop {
                 requested: None,
                 recent: vec![],
                 loading: None,
+                selection: None,
+                template: Template::default(),
                 error: None,
                 active: None,
             },
@@ -67,7 +74,9 @@ impl Desktop {
         if self.requested.is_some() {
             return;
         }
-        if self.active.as_ref() == Some(&path) || self.loading.as_ref() == Some(&path) {
+        if self.active.as_ref() == Some(&path)
+            || self.loading.as_ref().is_some_and(|(_, p)| *p == path)
+        {
             return;
         }
         if self.active.is_some() || self.loading.is_some() {
@@ -88,8 +97,8 @@ impl Desktop {
     }
 
     fn launch(&mut self, action: Action, path: PathBuf) {
-        match self.service.launch(action, &path) {
-            Ok(()) => self.loading = Some(path),
+        match self.service.launch(action, &path, self.template) {
+            Ok(()) => self.loading = Some((action, path)),
             Err(error) => self.error = Some(error.to_string()),
         }
     }
@@ -101,10 +110,11 @@ impl Desktop {
     pub fn poll(&mut self, connected: bool) -> Option<String> {
         self.queue.extend(self.incoming.try_iter());
         if connected {
-            if let Some(path) = self.loading.take() {
+            if let Some((_, path)) = self.loading.take() {
                 if std::env::var_os("OXITONE_PREVIEW_CAPTURE").is_none() {
                     recent::remember(&path);
                 }
+                self.template = Template::default();
                 self.active = Some(path);
             }
         }

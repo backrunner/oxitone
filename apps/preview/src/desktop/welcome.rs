@@ -28,14 +28,14 @@ pub fn view(t: Theme, desktop: &Desktop, cx: &mut Context<Preview>) -> impl Into
         });
     let body = if let Some(path) = &desktop.requested {
         trust(t, path, cx).into_any_element()
-    } else if let Some(path) = &desktop.loading {
-        div()
-            .flex()
-            .items_center()
-            .gap_3()
-            .child(icon(Icon::Wave, t.accent))
-            .child(format!("Opening {}…", project_name(path)))
-            .into_any_element()
+    } else if let Some((action, path)) = &desktop.loading {
+        let stage = match action {
+            Action::New => "Creating a project…",
+            Action::Folder => "Setting up the TypeScript folder…",
+            Action::Demo => "Preparing a copy of Glass Harbor…",
+            Action::Open => "Opening the project…",
+        };
+        crate::ui::loading::view(t, project_name(path), stage, cx).into_any_element()
     } else {
         super::home::view(t, desktop, cx).into_any_element()
     };

@@ -1,4 +1,4 @@
-use super::{actions::destination, finder_document, Action};
+use super::{actions::destination, finder_document, Action, Template};
 use std::path::PathBuf;
 
 #[test]
@@ -46,6 +46,18 @@ fn drop_uses_the_same_project_resolution_as_open_and_requires_one_item() {
 }
 
 #[test]
+fn both_new_formats_honor_the_template_without_affecting_open_or_demo() {
+    for action in [Action::New, Action::Folder] {
+        assert_eq!(Template::default().command(action), "create");
+        assert_eq!(Template::Empty.command(action), "create-empty");
+    }
+    for template in [Template::Starter, Template::Empty] {
+        assert_eq!(template.command(Action::Open), "open");
+        assert_eq!(template.command(Action::Demo), "demo");
+    }
+}
+
+#[test]
 fn projects_use_a_single_extension_and_support_ts_directories() {
     let resolve = |action, path: &str| destination(action, PathBuf::from(path));
     assert_eq!(
@@ -66,4 +78,6 @@ fn projects_use_a_single_extension_and_support_ts_directories() {
     );
     assert!(resolve(Action::Folder, "Song.oxi").is_err());
     assert!(resolve(Action::Open, "sample.wav").is_err());
+    assert!(resolve(Action::Open, "types.d.ts").is_err());
+    assert!(resolve(Action::Open, "types.d.mts").is_err());
 }

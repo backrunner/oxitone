@@ -6,7 +6,12 @@ use crate::{
 };
 use gpui::{prelude::*, *};
 impl Theme {
-    fn control(self, id: impl Into<SharedString>, label: impl Into<SharedString>) -> Stateful<Div> {
+    /// Base for controls with their own hover and press feedback.
+    pub(crate) fn control(
+        self,
+        id: impl Into<SharedString>,
+        label: impl Into<SharedString>,
+    ) -> Stateful<Div> {
         div()
             .id(ElementId::Name(id.into()))
             .px(px(10.))

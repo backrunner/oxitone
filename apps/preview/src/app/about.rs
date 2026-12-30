@@ -8,7 +8,11 @@ actions!(oxitone, [ShowAbout, ShowShortcuts, Quit]);
 
 pub struct BrandAssets;
 
-const BRAND_FILES: [(&str, &[u8]); 3] = [
+const BRAND_FILES: [(&str, &[u8]); 4] = [
+    (
+        "glass-harbor.png",
+        include_bytes!(concat!(env!("OUT_DIR"), "/glass-harbor.png")),
+    ),
     (
         "oxitone-mark.svg",
         include_bytes!("../../../../assets/brand/oxitone-mark.svg"),

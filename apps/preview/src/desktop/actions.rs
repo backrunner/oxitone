@@ -24,7 +24,10 @@ pub(super) fn destination(action: Action, mut path: PathBuf) -> Result<PathBuf, 
             path.pop();
         } else if !(path.is_dir()
             || archive
-            || path.extension().is_some_and(|s| s == "ts" || s == "mts"))
+            || (path.extension().is_some_and(|s| s == "ts" || s == "mts")
+                && !path
+                    .file_stem()
+                    .is_some_and(|name| name.to_string_lossy().ends_with(".d"))))
         {
             return Err(
                 "Choose an .oxi file, a project folder, oxitone.json or a TypeScript entry.",
@@ -88,7 +91,13 @@ impl Preview {
                 return true;
             }
         }
-        self.document.view.is_none() && !m.platform
+        if self.document.view.is_none() && !m.platform {
+            if let Some(action) = super::navigation::navigate(desktop, event, cx) {
+                self.choose_project(action, cx);
+            }
+            return true;
+        }
+        false
     }
 
     pub fn open_project_action(&mut self, _: &OpenProject, _: &mut Window, cx: &mut Context<Self>) {

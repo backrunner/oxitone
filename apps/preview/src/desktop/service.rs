@@ -1,5 +1,5 @@
 //! Locate the packaged runtime relative to this Mach-O, never in the project or shell PATH.
-use super::Action;
+use super::{Action, Template};
 use std::{
     env, fs, io,
     os::unix::fs::PermissionsExt,
@@ -40,7 +40,7 @@ impl Service {
         self.ipc.path().join("ipc")
     }
 
-    pub fn launch(&mut self, action: Action, path: &Path) -> io::Result<()> {
+    pub fn launch(&mut self, action: Action, path: &Path, template: Template) -> io::Result<()> {
         let resources = self.contents.join("Resources");
         let helpers = self.contents.join("Helpers");
         let path_env = env::var_os("PATH").unwrap_or_default();
@@ -50,11 +50,7 @@ impl Service {
         let child = Command::new(helpers.join("node"))
             .arg(resources.join("cli/dist/preview/desktop.js"))
             .arg(self.socket())
-            .arg(match action {
-                Action::Open => "open",
-                Action::Demo => "demo",
-                Action::Folder | Action::New => "create",
-            })
+            .arg(template.command(action))
             .arg(path)
             .env("PATH", search)
             .env_remove("NODE_OPTIONS")

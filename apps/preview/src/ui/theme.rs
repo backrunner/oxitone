@@ -21,7 +21,7 @@ pub fn numeric_font(weight: FontWeight) -> Font {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Theme {
     pub dark: bool,
     pub bg: u32,
