@@ -5,13 +5,16 @@ controls. `oxitone daw song.ts` opens the editable mode: notes, clip placement,
 mixer settings, tempo, plugin instances and source automation are written to TypeScript by the
 Document Service running in the selected JavaScript runtime. Save persists the owned project sources through its journal.
 Closing a modified DAW project offers **Save & close**, **Close without saving**, and
-**Cancel**. A failed save keeps the window and draft open. Save & close waits for the
-matching saved revision; newer edits cancel automatic closing.
+**Cancel**. You can choose **Save & close** while the last edit is being checked.
+The window stays open if validation fails, saving fails or a newer edit arrives.
 
 The [VS Code extension](../packages/editor-vscode/README.md) connects linked TypeScript
 tabs to the same service, including unsaved edits, conflict review and journal Save.
 Install `target/oxitone-vscode.vsix` after building it with
-`pnpm --filter oxitone-vscode package`, then run **Oxitone: Open Project in DAW**.
+`pnpm --filter oxitone-vscode package`, then run **Oxitone: New Project** to create
+a song and open the linked entry, or **Oxitone: Open Project in DAW** for an existing song.
+It launches the closest installed CLI in the workspace or `oxitone` on PATH.
+You can set `oxitone.executable` to a specific path. Opening a project installs no packages.
 Already running sessions print a document socket for **Oxitone: Connect to DAW Session**.
 An editor launcher can reserve a private directory and supply `--document-socket <path>`.
 
@@ -60,6 +63,32 @@ The link under each pair downloads its own editable `.oxi` from the local
 `examples/` folder. In Oxitone, click the instrument icon on the track or the
 first insert on the Keys strip. Press Space to play the example phrase.
 
+## Create a song and edit it from either side
+
+Choose **New project…** (⌘N) for a single `.oxi` file or **New TypeScript folder…**
+(⇧⌘N) to work with ordinary files. Both default to **Four notes**. To start
+without tracks, choose **Empty** first, then use **+ Instrument track** in
+the arrangement. On the welcome screen, press ← / → on either new project
+command to switch templates. For the steps below, keep **Four notes** selected.
+
+1. Press **⌘E**. In `song.ts`, change `setTempo(120)` to `setTempo(128)`.
+   The transport updates as soon as the new draft builds.
+2. Drag the first note up a semitone in the piano roll. In the starter,
+   `pitch: 60` becomes `pitch: 61`. Draw or erase notes to update the same
+   array. Mute or solo **Keys** in the mixer to see `mute` or `solo` change.
+   Shared patterns and generators keep their source and can use a local
+   edit on the selected clip.
+3. Click **+** in Code to add a sibling module. For example, export a value
+   from `part-1.ts` and import it from `"./part-1.js"` in `song.ts`.
+4. Press **⌘S** to save all files together. You can close Code while it syncs.
+   If the draft fails to build, the last valid arrangement stays visible.
+   For syntax errors, click **Show error** in Code to jump to the line
+   that needs attention. Fix it and press **⌘S** again.
+
+Files saved in a folder by an external editor update the DAW. Newly created
+TypeScript modules inside the declared source roots appear in Code too. If
+both sides changed the same file, review the conflict before saving.
+
 ## Single-file projects
 
 An `.oxi` is an editable TypeScript project compressed into one file. Opening, inspecting,
@@ -82,7 +111,11 @@ oxitone export-midi version-two.oxi score.mid
 copy and replaces the original only after checking it for outside changes. **Save a Copy
 as .oxi…** (⇧⌘S) writes a new file with your current valid edits. Your document stays open
 at its original path with the same unsaved changes. If another window has saved over that
-path, save a copy before reopening. Audio exports default to the folder beside the song.
+path, save a copy before reopening. **Export Audio** (⇧⌘R) waits for your latest edits before it renders. If a draft has
+errors, choose **Review in Code** to fix them. The first export is a WAV beside the
+song. Click the destination to rename it. Press Enter to accept the new name or Esc
+to restore the old one. Repeat exports keep earlier takes and use names like
+`Night-2.wav`. Click the folder icon to reveal the saved file in Finder.
 
 - Pack a directory containing `oxitone.json`. For a loose TypeScript entry, open it in
   the DAW and save a copy to collect the entry, local imports, drafts and used samples.
@@ -282,10 +315,19 @@ Panels share one type scale, corner radii and control heights. Time without cont
 (past a Pattern's length, after the song end and below the last track) is dimmed
 and hatched; the Pattern area stays editable there. An empty Pattern shows a
 drawing hint in the piano roll.
-Plugin detail panels show **Initial settings**. In DAW mode, **Edit configuration**
-opens a separate settings window for that instance. Its title identifies the owner,
-plugin and insert slot. These inputs update TypeScript; the detail-panel knobs do not yet
-provide continuous parameter audition.
+
+In DAW mode, drag a knob vertically or a fader horizontally. Hold Shift for fine
+adjustments, double-click to reset or press Escape during a drag to cancel it.
+The panel previews the new value as you drag. Release to apply one undoable edit
+to that instance. The code button opens settings for exact values and edit scope.
+Read-only previews show the source settings. Output meters refer to the channel
+or bus after the entire chain.
+
+In Wavetable, choose a signal path under **Tone** to activate the second filter.
+Drag a numbered point under **Curves** or expand **Point values** to adjust it.
+Under **Routing**, choose a source, select its target and move **Amount** away
+from zero. Set **Source** to **Off** to disable a route without renumbering the
+others. In a small window, use the strip just below the tabs to switch groups.
 
 Plugins is a compact name/type list with search and All/Instruments/Effects filters.
 Select a row with a click or the arrow keys; ⌘/Ctrl+F searches. **Used in project**
@@ -380,8 +422,10 @@ musical edits leave package files intact.
 - Master stays at the left of the Mixer. Scroll or use **‹/›** to browse strips;
   **Chain** toggles the device panel along the bottom. **Routing** opens a separate
   sidebar with sends, output and inputs. Both can stay open together.
-  Send cards show source percentage/dB, pre/post-fader, detector-only sidechain and
-  automation status. A Channel's downstream sends are labeled **Sends via [bus]**;
+  Select a bus, then click **+ Send** on a receiving bus. Drag its horizontal
+  level control, hold Shift for precision, double-click to reset or press Escape
+  to cancel a drag. The Routing panel also exposes send level, pre/post-fader,
+  detector-only sidechain and automation status. A Channel's downstream sends are labeled **Sends via [bus]**;
   the sends belong to that bus. Click a route to select/reveal its other endpoint.
   In the DAW, choose **Change output** to route a channel to a different bus.
   **Add send** lists the available destinations for the bus. Press Escape to
@@ -403,8 +447,19 @@ musical edits leave package files intact.
   editor beside the arrangement, piano roll and mixer. It highlights TypeScript, opens the
   selected Pattern's file (or the project entry) and syncs as you type: edits become
   ordinary draft changes that the DAW re-evaluates, and DAW edits appear in the editor.
-  If both change the same file, choose **Keep mine** or **Use DAW version**. **⌘S**
-  saves after your latest text is accepted; the editor never writes files itself.
+  Click **+ Pattern** in the arrangement to edit a new pattern's notes in the piano roll or in Code.
+  **Unplaced** means you can edit the notes before adding them to a track. Click an empty
+  bar with the Draw tool to include the pattern in playback and MIDI export.
+  For an empty arrangement, **+ Instrument track** adds a channel, a track and
+  a four-beat pattern at bar 1 in one edit. Draw a note in the piano roll to start.
+  Press **⇧⌘E** in Code to browse the project files. Use the arrows to expand
+  folders, Enter to open a file or Escape to return to the editor. **⌘P** finds
+  files inside collapsed folders too. Type parts of a path in any order (for
+  example, `beat synth`), then use ↑/↓ and Enter to open a match. In a narrow
+  panel, the folder button opens a drawer. Use **+** to create a `part-N.ts`
+  module beside the active source file. Switch tabs or close the
+  panel while typing and your latest edits still reach the draft. **⌘S** saves after
+  validation. If both sides change the same file, choose **Keep mine** or **Use DAW version**.
 - The footer shows the document state and native load; click either to open the session
   card with revisions, sample rate, output latency, xruns and plugin faults. Errors appear
   below the titlebar with a plain-language title, the message, the stable code and JSON
@@ -438,6 +493,20 @@ viewer. Musical graph swaps keep transport position/loop settings and rebuild vo
 they do not promise seamless preservation of sustained voices. Mixer meters remain
 display-only; DAW piano/source edits use the bounded document transaction path. Large-project virtualization, signed npm bundles
 and physical-device endurance are tracked separately from the current preview.
+
+## Generator plugins
+
+Open **Views → Generators**. Pick a connected provider or choose **Connect MCP**
+to configure one. If you use a token, enter the name of its environment variable.
+Click the action you want, then edit its fields. **Enter** accepts the current
+field, **Esc** discards your edit and **Shift+Enter** adds a line in long fields.
+Each action keeps its own values while you switch tabs.
+Open the track selector to choose a destination by name or create a track at placement.
+Use the arrow keys in a list, press **Enter** to choose, or **Esc** to dismiss it.
+
+Review the start beat, duration and target track before pressing **Generate** or
+**Transform**. Check whether **Reference audio** is selected before sending a
+request. Results appear in the Take Bin, where you can place them in the project.
 
 ## Developer visual smoke
 

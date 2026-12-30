@@ -1,0 +1,1030 @@
+{
+  "date": "2026-12-29",
+  "project": "Oxitone 0.1.2",
+  "machine": {
+    "cpu": "Apple M5 Max",
+    "os": "macOS 27.3",
+    "build": "26C62",
+    "arch": "arm64",
+    "node": "v26.13.1",
+    "rustc": "1.100.0 (0ef1bc386)",
+    "llvm": "23.1.6"
+  },
+  "scope": "Local macOS workspace, offline and simulated tests. No physical audio device or callback measurement. The machine was shared with other workloads.",
+  "checks": {
+    "tsFiles": 220,
+    "tsPassed": 843,
+    "rustPassed": 1323,
+    "rustIgnored": 5,
+    "extensionHost": "VS Code 1.96.4",
+    "runtimes": [
+      "Node 26.13.1",
+      "Bun 1.3.14",
+      "Deno 2.9.8"
+    ],
+    "browser": {
+      "chromium": "160.0.8195.19",
+      "sink": "none",
+      "sampleRate": 48000,
+      "syntaxAndRuntimeRecovery": true,
+      "watchUnderruns": 0
+    },
+    "randomizedNoteEdits": {
+      "cases": 1800,
+      "tieCases": 1063,
+      "inserts": 598,
+      "removals": 1160,
+      "failures": 0
+    },
+    "sequentialActionsPerFormat": 32,
+    "atomicNewModuleRuns": 16,
+    "replaceSourceDirectoryRuns": 4
+  },
+  "interactive": {
+    "action": "New .oxi from VS Code, edit first note in GPUI and tempo in the linked editor, save, unpack, type-check, render and compare.",
+    "bpm": 137,
+    "firstPitch": 64,
+    "midiBytes": 115,
+    "wavBytes": 672748,
+    "archiveMatchesSource": true
+  },
+  "simulated": {
+    "device": null,
+    "callbackP95Ms": null,
+    "callbackP99Ms": null,
+    "release": {
+      "scenes": [
+        "studio",
+        "studio-light",
+        "wavetable",
+        "eq",
+        "tape",
+        "reverb",
+        "delay"
+      ],
+      "xruns": 0,
+      "faults": 0,
+      "verifiedStarterSizes": [
+        "1060x720",
+        "1440x920"
+      ],
+      "midiBpm": 148,
+      "verifiedNoteOnPitches": [
+        62,
+        66
+      ],
+      "verifiesGeneratedTypes": true
+    },
+    "debug": {
+      "scenes": [
+        "studio",
+        "studio-light",
+        "wavetable",
+        "eq",
+        "tape",
+        "reverb",
+        "delay"
+      ],
+      "xruns": 0,
+      "faults": 0,
+      "verifiedStarterSizes": [
+        "1060x720",
+        "1440x920"
+      ],
+      "midiBpm": 148,
+      "verifiedNoteOnPitches": [
+        62,
+        66
+      ],
+      "verifiesGeneratedTypes": true
+    },
+    "earlierDebugDuringBuild": {
+      "studioLightXruns": 3,
+      "wavetableXruns": 10,
+      "eqXruns": 3
+    },
+    "groupResize": {
+      "initialTimeouts": 1,
+      "subsequentPasses": 11,
+      "rootCauseConfirmed": false
+    }
+  },
+  "paired": {
+    "baseCli": "2bfacac",
+    "sdk": "Same working source for the three cases, 119 Core JS modules for headCli and editedCli. The last case uses the 9 JS files from the release app.",
+    "method": "Interleave all six launch orders per format. One excluded archive warmup per case, then 12 samples per operation, alternating folder and archive. Reopen the same untouched starter, change 60 to 61 in code, change to 62 in the piano model, check the snapshot, close without saving. Percentiles use nearest rank.",
+    "oneMinuteSystemLoadRange": [
+      43.9,
+      50.9
+    ],
+    "open": {
+      "headCli": {
+        "totalMs": {
+          "p50": 448,
+          "p95": 738
+        },
+        "workerMs": {
+          "p50": 308,
+          "p95": 595
+        },
+        "readValidationMs": {
+          "p50": 51,
+          "p95": 145
+        },
+        "samplesMs": [
+          738,
+          480,
+          498,
+          448,
+          674,
+          414,
+          484,
+          402,
+          395,
+          407,
+          424,
+          585
+        ],
+        "readsByFormat": {
+          "folder": 606,
+          "archive": 596
+        }
+      },
+      "editedCli": {
+        "totalMs": {
+          "p50": 457,
+          "p95": 662
+        },
+        "workerMs": {
+          "p50": 328,
+          "p95": 536
+        },
+        "readValidationMs": {
+          "p50": 51,
+          "p95": 72
+        },
+        "samplesMs": [
+          662,
+          541,
+          457,
+          395,
+          481,
+          497,
+          379,
+          340,
+          361,
+          509,
+          399,
+          491
+        ],
+        "readsByFormat": {
+          "folder": 606,
+          "archive": 596
+        }
+      },
+      "editedCliWithBundledCore": {
+        "totalMs": {
+          "p50": 346,
+          "p95": 567
+        },
+        "workerMs": {
+          "p50": 248,
+          "p95": 428
+        },
+        "readValidationMs": {
+          "p50": 20,
+          "p95": 32
+        },
+        "samplesMs": [
+          464,
+          343,
+          363,
+          293,
+          360,
+          385,
+          346,
+          567,
+          274,
+          328,
+          357,
+          293
+        ],
+        "readsByFormat": {
+          "folder": 336,
+          "archive": 326
+        }
+      },
+      "winCountVsEditedCli": 11,
+      "winCountVsHeadCli": 11
+    },
+    "code": {
+      "headCli": {
+        "totalMs": {
+          "p50": 407,
+          "p95": 579
+        },
+        "workerMs": {
+          "p50": 329,
+          "p95": 482
+        },
+        "readValidationMs": {
+          "p50": 41,
+          "p95": 52
+        },
+        "samplesMs": [
+          473,
+          488,
+          318,
+          416,
+          579,
+          407,
+          450,
+          341,
+          367,
+          340,
+          373,
+          545
+        ]
+      },
+      "editedCli": {
+        "totalMs": {
+          "p50": 396,
+          "p95": 919
+        },
+        "workerMs": {
+          "p50": 304,
+          "p95": 809
+        },
+        "readValidationMs": {
+          "p50": 46,
+          "p95": 70
+        },
+        "samplesMs": [
+          919,
+          455,
+          386,
+          392,
+          437,
+          448,
+          338,
+          453,
+          298,
+          360,
+          396,
+          407
+        ]
+      },
+      "editedCliWithBundledCore": {
+        "totalMs": {
+          "p50": 291,
+          "p95": 328
+        },
+        "workerMs": {
+          "p50": 227,
+          "p95": 275
+        },
+        "readValidationMs": {
+          "p50": 21,
+          "p95": 31
+        },
+        "samplesMs": [
+          264,
+          253,
+          299,
+          322,
+          316,
+          328,
+          291,
+          311,
+          255,
+          302,
+          284,
+          221
+        ]
+      },
+      "winCountVsEditedCli": 12,
+      "winCountVsHeadCli": 12
+    },
+    "drag": {
+      "headCli": {
+        "totalMs": {
+          "p50": 448,
+          "p95": 731
+        },
+        "workerMs": {
+          "p50": 299,
+          "p95": 582
+        },
+        "readValidationMs": {
+          "p50": 85,
+          "p95": 109
+        },
+        "samplesMs": [
+          731,
+          503,
+          448,
+          534,
+          419,
+          476,
+          497,
+          404,
+          413,
+          402,
+          446,
+          492
+        ],
+        "directLiteralEdits": 0
+      },
+      "editedCli": {
+        "totalMs": {
+          "p50": 466,
+          "p95": 773
+        },
+        "workerMs": {
+          "p50": 310,
+          "p95": 577
+        },
+        "readValidationMs": {
+          "p50": 95,
+          "p95": 155
+        },
+        "samplesMs": [
+          773,
+          528,
+          380,
+          434,
+          466,
+          486,
+          440,
+          666,
+          416,
+          492,
+          447,
+          497
+        ],
+        "directLiteralEdits": 12
+      },
+      "editedCliWithBundledCore": {
+        "totalMs": {
+          "p50": 289,
+          "p95": 355
+        },
+        "workerMs": {
+          "p50": 219,
+          "p95": 271
+        },
+        "readValidationMs": {
+          "p50": 41,
+          "p95": 52
+        },
+        "samplesMs": [
+          282,
+          260,
+          355,
+          345,
+          307,
+          355,
+          278,
+          338,
+          289,
+          289,
+          338,
+          283
+        ],
+        "directLiteralEdits": 12
+      },
+      "winCountVsEditedCli": 12,
+      "winCountVsHeadCli": 12
+    }
+  },
+  "dualClient": {
+    "scope": "From spawning the release app with --create to two document clients observing the ready revision. This does not time a window redraw or user input.",
+    "conflictCode": "SourceChanged",
+    "reopenedAfterExplicitRetry": {
+      "bpm": 136,
+      "firstPitch": 65
+    },
+    "duringWorkspaceTests": [
+      {
+        "format": "folder",
+        "rejected": "piano",
+        "launchToBothClientsReadyMs": 2505,
+        "codeAcceptedMs": 533,
+        "noteAcceptedMs": 608,
+        "saveAcceptedMs": 159
+      },
+      {
+        "format": ".oxi",
+        "rejected": "piano",
+        "launchToBothClientsReadyMs": 2176,
+        "codeAcceptedMs": 931,
+        "noteAcceptedMs": 581,
+        "saveAcceptedMs": 197
+      },
+      {
+        "format": "folder",
+        "rejected": "editor",
+        "launchToBothClientsReadyMs": 3707,
+        "codeAcceptedMs": 731,
+        "noteAcceptedMs": 498,
+        "saveAcceptedMs": 133
+      },
+      {
+        "format": ".oxi",
+        "rejected": "editor",
+        "launchToBothClientsReadyMs": 1866,
+        "codeAcceptedMs": 614,
+        "noteAcceptedMs": 433,
+        "saveAcceptedMs": 147
+      }
+    ],
+    "serial": [
+      {
+        "format": "folder",
+        "rejected": "piano",
+        "launchToBothClientsReadyMs": 1907,
+        "codeAcceptedMs": 474,
+        "noteAcceptedMs": 576,
+        "saveAcceptedMs": 130
+      },
+      {
+        "format": ".oxi",
+        "rejected": "piano",
+        "launchToBothClientsReadyMs": 2015,
+        "codeAcceptedMs": 462,
+        "noteAcceptedMs": 515,
+        "saveAcceptedMs": 162
+      },
+      {
+        "format": "folder",
+        "rejected": "editor",
+        "launchToBothClientsReadyMs": 1616,
+        "codeAcceptedMs": 428,
+        "noteAcceptedMs": 440,
+        "saveAcceptedMs": 133
+      },
+      {
+        "format": ".oxi",
+        "rejected": "editor",
+        "launchToBothClientsReadyMs": 1261,
+        "codeAcceptedMs": 282,
+        "noteAcceptedMs": 357,
+        "saveAcceptedMs": 175
+      }
+    ]
+  },
+  "sourceDaw": {
+    "benchmark": "source-daw",
+    "cpu": "Apple M5 Max",
+    "os": "darwin 27.3.0",
+    "runtime": "node",
+    "runtimeVersion": "26.13.1",
+    "node": "v26.13.1",
+    "notes": 100,
+    "placements": 2,
+    "plugins": 52,
+    "iterations": 10,
+    "warmup": 1,
+    "sampleRate": 48000,
+    "blockSize": 128,
+    "device": null,
+    "callbackP95": null,
+    "callbackP99": null,
+    "xruns": null,
+    "measurements": [
+      {
+        "name": "whole-project-edit-validate-accept",
+        "p50Ms": 547.5063329999994,
+        "p95Ms": 803.1013749999993,
+        "p99Ms": 803.1013749999993
+      },
+      {
+        "name": "configuration-edit-validate-accept",
+        "p50Ms": 522.1283339999991,
+        "p95Ms": 812.4146669999991,
+        "p99Ms": 812.4146669999991
+      },
+      {
+        "name": "rack-review-validate",
+        "p50Ms": 454.80070800000067,
+        "p95Ms": 669.9959999999992,
+        "p99Ms": 669.9959999999992
+      },
+      {
+        "name": "dirty-journal-save",
+        "p50Ms": 84.20195899999817,
+        "p95Ms": 140.31420799999978,
+        "p99Ms": 140.31420799999978
+      },
+      {
+        "name": "effect-order-validate-accept",
+        "p50Ms": 488.45958299999984,
+        "p95Ms": 625.3627910000032,
+        "p99Ms": 625.3627910000032
+      },
+      {
+        "name": "source-and-plugin-projection",
+        "p50Ms": 3.986292000001413,
+        "p95Ms": 8.149625000001834,
+        "p99Ms": 8.149625000001834
+      },
+      {
+        "name": "mixer-configure-validate-accept",
+        "p50Ms": 483.43700000000536,
+        "p95Ms": 637.1965839999975,
+        "p99Ms": 637.1965839999975
+      },
+      {
+        "name": "playlist-resize-validate-accept",
+        "p50Ms": 492.221375000001,
+        "p95Ms": 610.8605000000025,
+        "p99Ms": 610.8605000000025
+      },
+      {
+        "name": "fresh-project-reopen",
+        "p50Ms": 510.6079580000005,
+        "p95Ms": 736.1297919999997,
+        "p99Ms": 736.1297919999997
+      }
+    ],
+    "starter": {
+      "scope": "In-process document acceptance, excluding app startup, UI and editor debounce",
+      "notes": 4,
+      "placements": 1,
+      "measurements": [
+        {
+          "name": "folder-init",
+          "p50Ms": 2.4855420000094455,
+          "p95Ms": 13.119250000003376,
+          "p99Ms": 13.119250000003376
+        },
+        {
+          "name": "folder-open",
+          "p50Ms": 564.5057499999966,
+          "p95Ms": 854.4983330000032,
+          "p99Ms": 854.4983330000032
+        },
+        {
+          "name": "folder-init-to-accepted",
+          "p50Ms": 570.0717079999959,
+          "p95Ms": 856.9044579999972,
+          "p99Ms": 856.9044579999972
+        },
+        {
+          "name": "folder-code-to-daw",
+          "p50Ms": 507.4647910000058,
+          "p95Ms": 933.5994580000115,
+          "p99Ms": 933.5994580000115
+        },
+        {
+          "name": "folder-daw-to-code",
+          "p50Ms": 495.31691700000374,
+          "p95Ms": 641.8994589999929,
+          "p99Ms": 641.8994589999929
+        },
+        {
+          "name": "folder-save",
+          "p50Ms": 97.99975000000268,
+          "p95Ms": 202.93024999999034,
+          "p99Ms": 202.93024999999034
+        },
+        {
+          "name": "folder-reopen",
+          "p50Ms": 570.871833000012,
+          "p95Ms": 683.0180000000109,
+          "p99Ms": 683.0180000000109
+        },
+        {
+          "name": "archive-init",
+          "p50Ms": 17.296667000002344,
+          "p95Ms": 28.542709000001196,
+          "p99Ms": 28.542709000001196
+        },
+        {
+          "name": "archive-open",
+          "p50Ms": 486.6261250000025,
+          "p95Ms": 805.002582999994,
+          "p99Ms": 805.002582999994
+        },
+        {
+          "name": "archive-init-to-accepted",
+          "p50Ms": 502.06700000000274,
+          "p95Ms": 828.9247500000056,
+          "p99Ms": 828.9247500000056
+        },
+        {
+          "name": "archive-code-to-daw",
+          "p50Ms": 501.43266599999333,
+          "p95Ms": 769.0523329999996,
+          "p99Ms": 769.0523329999996
+        },
+        {
+          "name": "archive-daw-to-code",
+          "p50Ms": 515.7148330000055,
+          "p95Ms": 852.2236249999987,
+          "p99Ms": 852.2236249999987
+        },
+        {
+          "name": "archive-save",
+          "p50Ms": 146.88295899999503,
+          "p95Ms": 232.90950000000885,
+          "p99Ms": 232.90950000000885
+        },
+        {
+          "name": "archive-reopen",
+          "p50Ms": 488.0187500000029,
+          "p95Ms": 631.9231250000012,
+          "p99Ms": 631.9231250000012
+        }
+      ]
+    }
+  },
+  "related": {
+    "sourceWriting": {
+      "benchmark": "source-writing",
+      "cpu": "Apple M5 Max",
+      "os": "darwin 27.3.0",
+      "node": "v26.13.1",
+      "warmup": 3,
+      "iterations": 20,
+      "device": null,
+      "sampleRate": null,
+      "blockSize": null,
+      "callbackP95": null,
+      "callbackP99": null,
+      "xruns": null,
+      "cpuUtilization": null,
+      "measurements": [
+        {
+          "name": "sparse-write",
+          "notes": 100,
+          "p50Ms": 5.4731250000000955,
+          "p95Ms": 25.638625000000047,
+          "p99Ms": 37.598249999999894
+        },
+        {
+          "name": "materialize-with-import",
+          "notes": 100,
+          "p50Ms": 13.441542000000027,
+          "p95Ms": 60.760082999999895,
+          "p99Ms": 106.50725000000011
+        },
+        {
+          "name": "literal-note-write",
+          "notes": 100,
+          "p50Ms": 9.184000000000196,
+          "p95Ms": 55.76974999999993,
+          "p99Ms": 62.53329100000019
+        },
+        {
+          "name": "sparse-write",
+          "notes": 1000,
+          "p50Ms": 6.693209000000024,
+          "p95Ms": 23.229874999999993,
+          "p99Ms": 23.47866699999986
+        },
+        {
+          "name": "materialize-with-import",
+          "notes": 1000,
+          "p50Ms": 176.93266700000004,
+          "p95Ms": 282.2940830000002,
+          "p99Ms": 311.21258299999954
+        },
+        {
+          "name": "literal-note-write",
+          "notes": 1000,
+          "p50Ms": 99.33550000000014,
+          "p95Ms": 151.48762499999975,
+          "p99Ms": 186.3876249999994
+        }
+      ],
+      "outputCharacters": 3213640
+    },
+    "sourceArchive": {
+      "benchmark": "source-archive",
+      "format": 1,
+      "iterations": 20,
+      "warmup": 1,
+      "cpu": "Apple M5 Max",
+      "os": "darwin 27.3.0",
+      "node": "v26.13.1",
+      "audioDevice": null,
+      "callbackP95Ms": null,
+      "callbackP99Ms": null,
+      "xruns": null,
+      "measurements": [
+        {
+          "name": "Glass Harbor sources",
+          "files": 3,
+          "sourceBytes": 8676,
+          "storedBytes": 2884,
+          "pack": {
+            "p50Ms": 13.29,
+            "p95Ms": 18.83,
+            "p99Ms": 19.65
+          },
+          "unpack": {
+            "p50Ms": 7.19,
+            "p95Ms": 13.81,
+            "p99Ms": 16.67
+          }
+        },
+        {
+          "name": "Sources with 8 MiB of deterministic noise",
+          "files": 4,
+          "sourceBytes": 8397284,
+          "storedBytes": 8394262,
+          "pack": {
+            "p50Ms": 217.63,
+            "p95Ms": 277.1,
+            "p99Ms": 301.26
+          },
+          "unpack": {
+            "p50Ms": 46.02,
+            "p95Ms": 91.94,
+            "p99Ms": 94.91
+          }
+        }
+      ]
+    },
+    "sourceAuthoring": {
+      "benchmark": "source-authoring",
+      "cpu": "Apple M5 Max",
+      "os": "darwin 27.3.0",
+      "node": "v26.13.1",
+      "warmup": 3,
+      "iterations": 20,
+      "device": null,
+      "sampleRate": null,
+      "blockSize": null,
+      "callbackP95": null,
+      "callbackP99": null,
+      "xruns": null,
+      "cpuUtilization": null,
+      "heapMeasurement": "net delta, includes GC; not peak memory",
+      "measurements": [
+        {
+          "name": "edit-one",
+          "notes": 1000,
+          "p50Ms": 0.9923329999999737,
+          "p95Ms": 19.075999999999965,
+          "p99Ms": 33.09641700000003,
+          "heapDeltaBytes": 8640728
+        },
+        {
+          "name": "edit-128",
+          "notes": 1000,
+          "p50Ms": 2.0337920000000054,
+          "p95Ms": 4.411207999999988,
+          "p99Ms": 4.496915999999999,
+          "heapDeltaBytes": 3170568
+        },
+        {
+          "name": "json-rebuild",
+          "notes": 1000,
+          "p50Ms": 2.4138750000000186,
+          "p95Ms": 11.754208999999946,
+          "p99Ms": 104.75766699999997,
+          "heapDeltaBytes": -2384272
+        },
+        {
+          "name": "edit-one",
+          "notes": 100000,
+          "p50Ms": 162.75983300000007,
+          "p95Ms": 269.9195420000001,
+          "p99Ms": 283.01458300000013,
+          "heapDeltaBytes": -10609512
+        },
+        {
+          "name": "edit-128",
+          "notes": 100000,
+          "p50Ms": 138.47870799999964,
+          "p95Ms": 206.99041699999998,
+          "p99Ms": 238.160167,
+          "heapDeltaBytes": 128552032
+        },
+        {
+          "name": "json-rebuild",
+          "notes": 100000,
+          "p50Ms": 258.83749999999964,
+          "p95Ms": 349.06004199999916,
+          "p99Ms": 362.45858299999963,
+          "heapDeltaBytes": 102199344
+        }
+      ],
+      "checksum": 6060000
+    },
+    "gestures": [
+      {
+        "scenario": "note-brush-128",
+        "warmup": 100,
+        "samples": 1000,
+        "p50Us": 3.125,
+        "p95Us": 3.208,
+        "p99Us": 3.25,
+        "device": null,
+        "sampleRate": null,
+        "blockSize": null,
+        "cpuUtilization": null,
+        "callbackP99": null,
+        "xruns": null,
+        "gpuFrameTime": null
+      },
+      {
+        "scenario": "note-brush-4096",
+        "warmup": 100,
+        "samples": 1000,
+        "p50Us": 199.95899999999997,
+        "p95Us": 216.708,
+        "p99Us": 319.458,
+        "device": null,
+        "sampleRate": null,
+        "blockSize": null,
+        "cpuUtilization": null,
+        "callbackP99": null,
+        "xruns": null,
+        "gpuFrameTime": null
+      },
+      {
+        "scenario": "note-group-128",
+        "warmup": 100,
+        "samples": 1000,
+        "p50Us": 0.625,
+        "p95Us": 0.7080000000000001,
+        "p99Us": 0.75,
+        "device": null,
+        "sampleRate": null,
+        "blockSize": null,
+        "cpuUtilization": null,
+        "callbackP99": null,
+        "xruns": null,
+        "gpuFrameTime": null
+      },
+      {
+        "scenario": "note-content-projection-128",
+        "warmup": 100,
+        "samples": 1000,
+        "p50Us": 1.667,
+        "p95Us": 1.916,
+        "p99Us": 1.9580000000000002,
+        "device": null,
+        "sampleRate": null,
+        "blockSize": null,
+        "cpuUtilization": null,
+        "callbackP99": null,
+        "xruns": null,
+        "gpuFrameTime": null
+      },
+      {
+        "scenario": "velocity-stroke-128",
+        "warmup": 100,
+        "samples": 1000,
+        "p50Us": 2.25,
+        "p95Us": 2.875,
+        "p99Us": 3.0829999999999997,
+        "device": null,
+        "sampleRate": null,
+        "blockSize": null,
+        "cpuUtilization": null,
+        "callbackP99": null,
+        "xruns": null,
+        "gpuFrameTime": null
+      },
+      {
+        "scenario": "note-selection-restore-128",
+        "warmup": 100,
+        "samples": 1000,
+        "p50Us": 17.042,
+        "p95Us": 17.5,
+        "p99Us": 17.916,
+        "device": null,
+        "sampleRate": null,
+        "blockSize": null,
+        "cpuUtilization": null,
+        "callbackP99": null,
+        "xruns": null,
+        "gpuFrameTime": null
+      },
+      {
+        "scenario": "note-group-10000",
+        "warmup": 100,
+        "samples": 1000,
+        "p50Us": 54.459,
+        "p95Us": 152.875,
+        "p99Us": 952.583,
+        "device": null,
+        "sampleRate": null,
+        "blockSize": null,
+        "cpuUtilization": null,
+        "callbackP99": null,
+        "xruns": null,
+        "gpuFrameTime": null
+      },
+      {
+        "scenario": "note-content-projection-10000",
+        "warmup": 100,
+        "samples": 1000,
+        "p50Us": 111.916,
+        "p95Us": 367.666,
+        "p99Us": 1423.125,
+        "device": null,
+        "sampleRate": null,
+        "blockSize": null,
+        "cpuUtilization": null,
+        "callbackP99": null,
+        "xruns": null,
+        "gpuFrameTime": null
+      },
+      {
+        "scenario": "velocity-stroke-10000",
+        "warmup": 100,
+        "samples": 1000,
+        "p50Us": 135.5,
+        "p95Us": 228.209,
+        "p99Us": 711,
+        "device": null,
+        "sampleRate": null,
+        "blockSize": null,
+        "cpuUtilization": null,
+        "callbackP99": null,
+        "xruns": null,
+        "gpuFrameTime": null
+      },
+      {
+        "scenario": "note-selection-restore-10000",
+        "warmup": 100,
+        "samples": 1000,
+        "p50Us": 1713.917,
+        "p95Us": 9235.583999999999,
+        "p99Us": 19823.708,
+        "device": null,
+        "sampleRate": null,
+        "blockSize": null,
+        "cpuUtilization": null,
+        "callbackP99": null,
+        "xruns": null,
+        "gpuFrameTime": null
+      },
+      {
+        "scenario": "playlist-content-projection-128",
+        "warmup": 100,
+        "samples": 1000,
+        "p50Us": 7.583,
+        "p95Us": 7.791999999999999,
+        "p99Us": 8.459,
+        "device": null,
+        "sampleRate": null,
+        "blockSize": null,
+        "cpuUtilization": null,
+        "callbackP99": null,
+        "xruns": null,
+        "gpuFrameTime": null
+      },
+      {
+        "scenario": "playlist-content-projection-4096",
+        "warmup": 100,
+        "samples": 1000,
+        "p50Us": 209.292,
+        "p95Us": 554.6659999999999,
+        "p99Us": 8050.292,
+        "device": null,
+        "sampleRate": null,
+        "blockSize": null,
+        "cpuUtilization": null,
+        "callbackP99": null,
+        "xruns": null,
+        "gpuFrameTime": null
+      },
+      {
+        "scenario": "curve-preview-128",
+        "warmup": 100,
+        "samples": 1000,
+        "p50Us": 29.75,
+        "p95Us": 57.209,
+        "p99Us": 343.334,
+        "device": null,
+        "sampleRate": null,
+        "blockSize": null,
+        "cpuUtilization": null,
+        "callbackP99": null,
+        "xruns": null,
+        "gpuFrameTime": null
+      },
+      {
+        "scenario": "curve-preview-4096",
+        "warmup": 100,
+        "samples": 1000,
+        "p50Us": 539.6659999999999,
+        "p95Us": 1856.625,
+        "p99Us": 12050,
+        "device": null,
+        "sampleRate": null,
+        "blockSize": null,
+        "cpuUtilization": null,
+        "callbackP99": null,
+        "xruns": null,
+        "gpuFrameTime": null
+      }
+    ]
+  }
+}

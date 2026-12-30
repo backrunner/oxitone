@@ -47,6 +47,14 @@ arrangement. A Pattern has a positive `lengthBeats` and notes with `pitch` (0..1
 `track.add(pattern).at({bar: 1, beat: 0})`. Bars start at 1; beat offsets start at 0.
 Note start/duration and clip lengths use beats; envelope times use seconds.
 
+`project.addPattern({ lengthBeats, name, notes })` registers a Pattern without
+placing it on a track. Both `name` and `notes` are optional. The DAW writes
+`project.configure({ kind: "createPattern", lengthBeats: 4, notes: [] })`
+when creating an empty Pattern. You can edit the notes in this array or in the piano roll.
+Add `placeOnNewTrack: "Keys"` to the same `createPattern` edit to create a
+Wavetable channel at level 0.5 and a track of the same name, with the pattern
+placed at bar 1. **+ Instrument track** uses this single undoable edit.
+
 Pattern and sample clips expose read-only `track` and `startBeat` properties.
 Use `clip.relocate(destinationTrack, startBeat)` or `project.arrange(...)` to move
 them, keeping track membership, snapshots and revision in sync. Sample
@@ -226,6 +234,27 @@ engine's PCM precision. Bus sums use float64, while the engine and plugin buffer
 use float32. Importing float64 or integer PCM32 rounds to float32. Increasing the
 project sample rate cannot restore detail missing from the source.
 
+`resampleQuality` is optional. The native and Web renderers use `"256-sinc"`
+by default. Use `"64-sinc"` for a faster draft or `"512-sinc"` for the widest
+passband near the Nyquist frequency. The same tier applies to sample preparation,
+variable-speed playback and any rate conversion before encoding. All files and
+stems in one render share it. Set bit depth, dither and encoder options separately.
+
+```ts
+await project.renderAudio({
+  path: "master.wav",
+  resampleQuality: "512-sinc",
+  formats: [
+    { format: "wav", path: "master.wav", bitDepth: 24 },
+    { format: "mp3", path: "preview.mp3", quality: 0 },
+  ],
+});
+```
+
+The CLI accepts the same tiers with `--resample-quality`. In the desktop export
+dialog, use **Resampling**. The numeric `quality` option (`--quality` in the CLI)
+controls MP3 or Ogg VBR encoding.
+
 For integer delivery, choose 24-bit WAV or FLAC. Integer outputs apply TPDF dither
 by default. WAV and FLAC keep the render rate and frame count, including
 176.4, 192, 352.8 and 384 kHz. FLAC uses 24-bit PCM when the requested depth
@@ -353,7 +382,13 @@ latency queries return `DeviceUnavailable`. Compile a fresh session with a usabl
 output device before resuming.
 
 `project.renderAudio({path, ...})`, `session.renderAudio(...)`, `project.renderWav({path, ...})` and `session.renderWav(...)` use the Rust offline
-renderer, including sample decoding (`8/12/16/20/24/32`-bit PCM and IEEE float32/float64 converted to float32, `64-sinc`/`256-sinc`/`512-sinc` resampling), PDC, effects, and single-pass multi-format export (`wav`, `flac`, `mp3`, `ogg`, and macOS `m4a`/`aac`, plus simultaneous multi-target `formats`). When the render `sampleRate` exceeds a lossy codec's ceiling (`48 kHz` for MP3/M4A/AAC, `192 kHz` for OGG), export downsamples via `Sinc512` automatically and reports the actual `{ format, sampleRate }` per file alongside duration, peak, true peak, LUFS, and graph latency.
+renderer, including sample decoding (`8/12/16/20/24/32`-bit PCM and IEEE float32/float64 converted to float32), PDC, effects, and single-pass multi-format export (`wav`, `flac`, `mp3`, `ogg`, and macOS `m4a`/`aac`, plus simultaneous multi-target `formats`). When a lossy codec requires a different sample rate, the renderer uses the selected `resampleQuality` and reports the actual `{ format, sampleRate }` per file alongside duration, peak, true peak, LUFS, and graph latency.
+
+An explicit path defaults to `ifExists: "replace"`. To keep earlier takes, use
+`{ path: "mix.wav", ifExists: "number" }` and read `report.files[0].path`
+for the actual filename. Concurrent renders get distinct names. Numbering works
+for one master file or one stem directory. Separate target paths or multiple
+master files in the same numbered render raise `InvalidProject`.
 
 Report levels (`peakDbfs`, `truePeakDbfs` in dBTP and `integratedLufs`) measure
 the encoder input after sample-rate conversion. Quantization or lossy coding can
@@ -383,15 +418,40 @@ explicit shared `midiChannel` assignments (1..16), otherwise `MidiChannelLimit` 
 returned. Apply those assignments to an export snapshot copy to keep the audio project
 independent; the full-song example does this in `full/midi-export.ts`.
 
-`oxitone init [directory]` creates an editable source project in a new or empty
-directory (default `.`). It never installs packages. Open it with `oxitone daw .`
-or pass the entry explicitly to `oxitone render src/song.ts song.wav` and
+`oxitone create` opens an interactive setup in a terminal. Choose with the arrow keys
+or 1 and 2, then press Enter. Basic terminals use numbers. Ctrl+C cancels before
+any writes. A path or `-y` / `--yes` skips prompts. Defaults are `my-song`, a
+starter with four editable notes, and 120 BPM. `--template empty` starts without
+tracks. Choose **+ Instrument track** and draw a note before exporting it. Use `--bpm 20` through
+`--bpm 999` to set the initial tempo. `--json` returns the path, kind, entry,
+template and BPM and requires a path or `--yes`.
+
+`oxitone init [directory|song.oxi]` creates an editable project named after its
+folder or file. Use a new `.oxi` path or a new or empty directory (default `.`).
+Existing `.git` metadata and a regular `.DS_Store` file are left intact. Choose a
+location outside generated and dependency directories for a TypeScript folder.
+The command checks the workspace SDK before writing the starter and never installs
+packages. Open the result with `oxitone daw song.oxi` or, inside a folder, `oxitone daw .`.
+Run `oxitone render` in a trusted source folder to render its declared entry offline.
+A portable `oxitone.project.json` takes precedence. Omit the output to produce WAV
+beside a standalone file or at the project root, with the input stem (`song` for
+portable directories). Subsequent takes append `-2`, `-3`, etc. Explicit
+`--format` changes the default extension, and stems go in a `-stems` directory.
+Rendering does not build a player, JavaScript bundle or WebAssembly module.
+An explicitly supplied directory always uses the data-only portable loader.
+To choose an output, pass the entry directly to `oxitone render src/song.ts song.wav` or
 `oxitone export-midi src/song.ts song.mid`. Source files execute in a worker
 with the runtime's permissions. Use trusted code only.
 
+For a custom editor, `ProjectDocument.open({ entry }, signal?)` from
+`@oxitone/cli/source` accepts an optional `AbortSignal` while opening a trusted
+project. Aborting rejects the pending open with `signal.reason` and cancels its
+source evaluation. Once the promise resolves, call `document.close()` to release
+the document. Aborting the original signal leaves that live document open.
+
 The export commands also accept a snapshot JSON file, portable project directory or its
-`oxitone.project.json`. Snapshot assets resolve relative to the input file; outputs
-resolve relative to the current working directory:
+`oxitone.project.json`. Snapshot assets resolve relative to the input file. Explicit relative
+output paths use the current working directory.
 
 ```sh
 pnpm --filter @oxitone/cli exec node dist/index.js doctor

@@ -51,9 +51,14 @@ The sampler, drum kit, slicer and convolver examples include their own sounds.
 The five analyzers
 capture playback through the simulated sink. Each device has two original captures,
 a dark wide panel and a light 440 × 540 panel inside the same size DAW window.
-Every default page and all 118 compact control groups must fit without scrolling.
+Every default page and all 114 compact control groups must fit without scrolling.
 Run `pnpm smoke:daw-laptop` to check the 52 devices and 24 group selections
-in a 1060 × 720 workspace. For the direct-edit checks, run
+in a 1060 × 720 workspace. Run `pnpm smoke:daw-pages` for the eight additional
+instrument pages at all three sizes. The compact layout has another 25 groups.
+Use `pnpm smoke:daw-themes` for the reverse pairing of light desktop and dark
+440 × 540 panels. It checks the same controls and live analyzers in 104 additional
+native windows. The gallery keeps its original two views per device.
+For the direct-edit checks, run
 `node scripts/smoke/smoke-builtin-panels.mjs --release --edit-graph`.
 Repeat with `--light --narrow`. Use `--bank` instead of `--edit-graph`
 to check the 24-slot Drumkit and Multisampler fixtures.

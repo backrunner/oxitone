@@ -1,0 +1,4998 @@
+{
+  "date": "2026-12-29",
+  "version": "0.1.2",
+  "base": "54e773a + local working tree",
+  "host": {
+    "cpu": "Apple M5 Max",
+    "logicalCpus": 18,
+    "ramGiB": 64,
+    "os": "macOS 27.3 arm64",
+    "node": "26.13.1",
+    "pnpm": "12.3.4",
+    "bun": "1.3.14",
+    "deno": "2.9.8",
+    "rustc": "1.100.0",
+    "isolation": "Shared workstation. Other builds and tests affected some timings."
+  },
+  "rustBenchmarks": {
+    "build": "release",
+    "preview": {
+      "command": "cargo test --locked --release -p oxitone-preview -- --ignored --nocapture --test-threads=1",
+      "scope": "In-process models and gestures, excludes painting and audio callbacks",
+      "fileSearch": [
+        {
+          "operation": "file-index",
+          "files": 64,
+          "unit": "us",
+          "samples": 100,
+          "p50": 9.292,
+          "p95": 12.583,
+          "p99": 14.291
+        },
+        {
+          "operation": "file-filter",
+          "files": 64,
+          "unit": "us",
+          "samples": 100,
+          "p50": 0.375,
+          "p95": 0.541,
+          "p99": 1.709
+        },
+        {
+          "operation": "file-index",
+          "files": 1024,
+          "unit": "us",
+          "samples": 100,
+          "p50": 149.625,
+          "p95": 167.416,
+          "p99": 250.041
+        },
+        {
+          "operation": "file-filter",
+          "files": 1024,
+          "unit": "us",
+          "samples": 100,
+          "p50": 3.875,
+          "p95": 4.125,
+          "p99": 5.75
+        },
+        {
+          "operation": "file-index",
+          "files": 4096,
+          "unit": "us",
+          "samples": 100,
+          "p50": 648.334,
+          "p95": 837.958,
+          "p99": 860.042
+        },
+        {
+          "operation": "file-filter",
+          "files": 4096,
+          "unit": "us",
+          "samples": 100,
+          "p50": 15.917,
+          "p95": 21.125,
+          "p99": 27.542
+        }
+      ],
+      "chain": [
+        {
+          "slots": 32,
+          "p50Ns": 833,
+          "p95Ns": 875,
+          "p99Ns": 917
+        },
+        {
+          "slots": 1024,
+          "p50Ns": 22917,
+          "p95Ns": 26959,
+          "p99Ns": 35542
+        }
+      ],
+      "editing": [
+        {
+          "scenario": "note-brush-128",
+          "warmup": 100,
+          "samples": 1000,
+          "p50Us": 2.958,
+          "p95Us": 3.042,
+          "p99Us": 3.417
+        },
+        {
+          "scenario": "note-brush-4096",
+          "warmup": 100,
+          "samples": 1000,
+          "p50Us": 178.625,
+          "p95Us": 186.917,
+          "p99Us": 269.167
+        },
+        {
+          "scenario": "note-group-128",
+          "warmup": 100,
+          "samples": 1000,
+          "p50Us": 0.417,
+          "p95Us": 0.417,
+          "p99Us": 0.5
+        },
+        {
+          "scenario": "note-content-projection-128",
+          "warmup": 100,
+          "samples": 1000,
+          "p50Us": 1.291,
+          "p95Us": 1.292,
+          "p99Us": 1.375
+        },
+        {
+          "scenario": "velocity-stroke-128",
+          "warmup": 100,
+          "samples": 1000,
+          "p50Us": 1.875,
+          "p95Us": 1.959,
+          "p99Us": 2.042
+        },
+        {
+          "scenario": "note-selection-restore-128",
+          "warmup": 100,
+          "samples": 1000,
+          "p50Us": 15.042,
+          "p95Us": 15.75,
+          "p99Us": 32.75
+        },
+        {
+          "scenario": "note-group-10000",
+          "warmup": 100,
+          "samples": 1000,
+          "p50Us": 43.583,
+          "p95Us": 49.542,
+          "p99Us": 67.208
+        },
+        {
+          "scenario": "note-content-projection-10000",
+          "warmup": 100,
+          "samples": 1000,
+          "p50Us": 87.083,
+          "p95Us": 101.667,
+          "p99Us": 133.959
+        },
+        {
+          "scenario": "velocity-stroke-10000",
+          "warmup": 100,
+          "samples": 1000,
+          "p50Us": 93.708,
+          "p95Us": 145.542,
+          "p99Us": 367.833
+        },
+        {
+          "scenario": "note-selection-restore-10000",
+          "warmup": 100,
+          "samples": 1000,
+          "p50Us": 1195.75,
+          "p95Us": 2799,
+          "p99Us": 7328.75
+        },
+        {
+          "scenario": "playlist-content-projection-128",
+          "warmup": 100,
+          "samples": 1000,
+          "p50Us": 6.417,
+          "p95Us": 6.542,
+          "p99Us": 7
+        },
+        {
+          "scenario": "playlist-content-projection-4096",
+          "warmup": 100,
+          "samples": 1000,
+          "p50Us": 192.708,
+          "p95Us": 252.5,
+          "p99Us": 804.084
+        },
+        {
+          "scenario": "curve-preview-128",
+          "warmup": 100,
+          "samples": 1000,
+          "p50Us": 26.875,
+          "p95Us": 27.666,
+          "p99Us": 33.5
+        },
+        {
+          "scenario": "curve-preview-4096",
+          "warmup": 100,
+          "samples": 1000,
+          "p50Us": 465.917,
+          "p95Us": 889.333,
+          "p99Us": 3473.166
+        }
+      ],
+      "layout": [
+        {
+          "controls": 8,
+          "iterations": 1000,
+          "medianUs": 3.25,
+          "p95Us": 3.917,
+          "p99Us": 6.333,
+          "scope": "control-thread parse/validate; excludes GPUI paint and audio"
+        },
+        {
+          "controls": 256,
+          "iterations": 1000,
+          "medianUs": 79.875,
+          "p95Us": 91.833,
+          "p99Us": 114.375,
+          "scope": "control-thread parse/validate; excludes GPUI paint and audio"
+        }
+      ],
+      "plot": {
+        "effects": 40,
+        "warmup": 100,
+        "samples": 1000,
+        "p95Us": 416.292,
+        "p99Us": 547.916
+      }
+    },
+    "render": {
+      "command": "cargo test --locked --release -p oxitone-render --lib profile_simulated_callbacks -- --ignored --nocapture",
+      "device": "simulated stereo",
+      "sampleRate": 48000,
+      "blockSize": 128,
+      "xruns": 0,
+      "cpuUtilization": null,
+      "timings": [
+        {
+          "probe": "48k direct, 128 frames",
+          "iterations": 8192,
+          "p95Ns": 17791,
+          "p99Ns": 23875,
+          "maxNs": 650917
+        },
+        {
+          "probe": "48k -> 48000 worker, 128 project frames",
+          "iterations": 8192,
+          "p95Ns": 17542,
+          "p99Ns": 24083,
+          "maxNs": 1055667
+        },
+        {
+          "probe": "48000 buffered callback, 128 device frames",
+          "iterations": 8192,
+          "p95Ns": 42,
+          "p99Ns": 84,
+          "maxNs": 500
+        },
+        {
+          "probe": "48k -> 44100 worker, 128 project frames",
+          "iterations": 8918,
+          "p95Ns": 40250,
+          "p99Ns": 54666,
+          "maxNs": 827667
+        },
+        {
+          "probe": "44100 buffered callback, 128 device frames",
+          "iterations": 8192,
+          "p95Ns": 42,
+          "p99Ns": 125,
+          "maxNs": 3708
+        },
+        {
+          "probe": "48k -> 96000 worker, 128 project frames",
+          "iterations": 4097,
+          "p95Ns": 62333,
+          "p99Ns": 79250,
+          "maxNs": 518166
+        },
+        {
+          "probe": "96000 buffered callback, 128 device frames",
+          "iterations": 8192,
+          "p95Ns": 83,
+          "p99Ns": 125,
+          "maxNs": 666
+        },
+        {
+          "probe": "48k -> 192000 worker, 128 project frames",
+          "iterations": 2049,
+          "p95Ns": 105708,
+          "p99Ns": 121667,
+          "maxNs": 1438834
+        },
+        {
+          "probe": "192000 buffered callback, 128 device frames",
+          "iterations": 8192,
+          "p95Ns": 83,
+          "p99Ns": 125,
+          "maxNs": 7334
+        }
+      ]
+    }
+  },
+  "protocolPackaging": {
+    "scope": "Same packaged CLI, only protocol JS packaging varies. One warm-up and 12 paired runs per project type (folder and archive) per batch. Order alternates. Worker is the mean of evaluation spans for each run.",
+    "exports": 273,
+    "unit": "ms",
+    "columns": [
+      "p50",
+      "p95",
+      "p99"
+    ],
+    "faster": "count of pairs where bundled was faster",
+    "batches": [
+      {
+        "batch": 1,
+        "pairs": 24,
+        "summary": {
+          "open": {
+            "modular": [
+              408.61,
+              580.388,
+              751.934
+            ],
+            "bundled": [
+              350.013,
+              594.528,
+              708.802
+            ],
+            "faster": 17
+          },
+          "code": {
+            "modular": [
+              380.267,
+              529.844,
+              615.215
+            ],
+            "bundled": [
+              310.76,
+              585.629,
+              674.25
+            ],
+            "faster": 18
+          },
+          "drag": {
+            "modular": [
+              397.194,
+              676.138,
+              687.642
+            ],
+            "bundled": [
+              335.834,
+              613.245,
+              797.232
+            ],
+            "faster": 19
+          },
+          "worker": {
+            "modular": [
+              330.337,
+              471.449,
+              532.403
+            ],
+            "bundled": [
+              264.997,
+              542.025,
+              547.431
+            ],
+            "faster": 21
+          }
+        }
+      },
+      {
+        "batch": 2,
+        "pairs": 24,
+        "summary": {
+          "open": {
+            "modular": [
+              459.203,
+              795.83,
+              1299.764
+            ],
+            "bundled": [
+              391.785,
+              660.209,
+              797.534
+            ],
+            "faster": 15
+          },
+          "code": {
+            "modular": [
+              365.416,
+              832.197,
+              870.753
+            ],
+            "bundled": [
+              349.789,
+              637.273,
+              726.679
+            ],
+            "faster": 17
+          },
+          "drag": {
+            "modular": [
+              420.812,
+              779.807,
+              1222.702
+            ],
+            "bundled": [
+              410.202,
+              675.802,
+              747.154
+            ],
+            "faster": 14
+          },
+          "worker": {
+            "modular": [
+              398.168,
+              665.843,
+              802.417
+            ],
+            "bundled": [
+              329.494,
+              557.721,
+              646.088
+            ],
+            "faster": 13
+          }
+        }
+      }
+    ],
+    "jsFiles": {
+      "total": {
+        "modular": 77,
+        "bundled": 3
+      },
+      "loadedAtRuntime": {
+        "modular": 70,
+        "bundled": 1
+      },
+      "method": "Count .js files in each protocol dist, then use Node registerHooks on import(index.js) for each distinct package root."
+    }
+  },
+  "scope": "Local builds and private synthetic fixtures only. Native simulated output and offline files. No live audio hardware, physical display timing or registry publish. Timings span multiple checkpoints on a shared workstation.",
+  "launchServices": {
+    "scope": "Real macOS Launch Services open -n -g -W of a fresh local ad-hoc signed release app instance on the build volume. No screen capture, simulated audio only. Start at open spawn. Observe log every 20 ms. GPUI checks the document and graph after each 50 ms tick. Includes OS launch and loading, excludes user input. One warm-up per type at round 0, then six rotating rounds. With this sample size p95 and p99 equal the maximum.",
+    "command": "open --args --create for a folder and archive, --demo for a copy of Glass Harbor",
+    "unit": "ms",
+    "summary": {
+      "folder": {
+        "bridgeMs": {
+          "count": 6,
+          "min": 790.413,
+          "p50": 815.068,
+          "p95": 851.576,
+          "p99": 851.576,
+          "max": 851.576
+        },
+        "documentAndGraphMs": {
+          "count": 6,
+          "min": 940.995,
+          "p50": 1002.047,
+          "p95": 1021.878,
+          "p99": 1021.878,
+          "max": 1021.878
+        },
+        "includingShutdownMs": {
+          "count": 6,
+          "min": 965.116,
+          "p50": 1028.916,
+          "p95": 1048.413,
+          "p99": 1048.413,
+          "max": 1048.413
+        }
+      },
+      "archive": {
+        "bridgeMs": {
+          "count": 6,
+          "min": 827.48,
+          "p50": 834.129,
+          "p95": 865.565,
+          "p99": 865.565,
+          "max": 865.565
+        },
+        "documentAndGraphMs": {
+          "count": 6,
+          "min": 969.118,
+          "p50": 980.414,
+          "p95": 1026.091,
+          "p99": 1026.091,
+          "max": 1026.091
+        },
+        "includingShutdownMs": {
+          "count": 6,
+          "min": 980.201,
+          "p50": 997.323,
+          "p95": 1052.866,
+          "p99": 1052.866,
+          "max": 1052.866
+        }
+      },
+      "demo": {
+        "bridgeMs": {
+          "count": 6,
+          "min": 823.019,
+          "p50": 876.265,
+          "p95": 890.587,
+          "p99": 890.587,
+          "max": 890.587
+        },
+        "documentAndGraphMs": {
+          "count": 6,
+          "min": 994.184,
+          "p50": 1054.466,
+          "p95": 1111.187,
+          "p99": 1111.187,
+          "max": 1111.187
+        },
+        "includingShutdownMs": {
+          "count": 6,
+          "min": 1025.401,
+          "p50": 1079.322,
+          "p95": 1147.866,
+          "p99": 1147.866,
+          "max": 1147.866
+        }
+      }
+    },
+    "runs": [
+      {
+        "kind": "folder",
+        "round": 0,
+        "bridgeMs": 2253.351,
+        "documentAndGraphMs": 2404.438,
+        "includingShutdownMs": 2436.383
+      },
+      {
+        "kind": "archive",
+        "round": 0,
+        "bridgeMs": 880.597,
+        "documentAndGraphMs": 1054.494,
+        "includingShutdownMs": 1079.799
+      },
+      {
+        "kind": "demo",
+        "round": 0,
+        "bridgeMs": 919.467,
+        "documentAndGraphMs": 1094.55,
+        "includingShutdownMs": 1130.312
+      },
+      {
+        "kind": "archive",
+        "round": 1,
+        "bridgeMs": 865.565,
+        "documentAndGraphMs": 1015.578,
+        "includingShutdownMs": 1032.596
+      },
+      {
+        "kind": "demo",
+        "round": 1,
+        "bridgeMs": 890.587,
+        "documentAndGraphMs": 1064.595,
+        "includingShutdownMs": 1079.322
+      },
+      {
+        "kind": "folder",
+        "round": 1,
+        "bridgeMs": 851.576,
+        "documentAndGraphMs": 1021.878,
+        "includingShutdownMs": 1048.413
+      },
+      {
+        "kind": "demo",
+        "round": 2,
+        "bridgeMs": 823.019,
+        "documentAndGraphMs": 994.184,
+        "includingShutdownMs": 1025.401
+      },
+      {
+        "kind": "folder",
+        "round": 2,
+        "bridgeMs": 809.008,
+        "documentAndGraphMs": 1001.816,
+        "includingShutdownMs": 1022.546
+      },
+      {
+        "kind": "archive",
+        "round": 2,
+        "bridgeMs": 834.129,
+        "documentAndGraphMs": 1026.091,
+        "includingShutdownMs": 1052.866
+      },
+      {
+        "kind": "folder",
+        "round": 3,
+        "bridgeMs": 790.413,
+        "documentAndGraphMs": 940.995,
+        "includingShutdownMs": 965.116
+      },
+      {
+        "kind": "archive",
+        "round": 3,
+        "bridgeMs": 827.48,
+        "documentAndGraphMs": 978.26,
+        "includingShutdownMs": 990.769
+      },
+      {
+        "kind": "demo",
+        "round": 3,
+        "bridgeMs": 886.233,
+        "documentAndGraphMs": 1054.466,
+        "includingShutdownMs": 1074.752
+      },
+      {
+        "kind": "archive",
+        "round": 4,
+        "bridgeMs": 843.065,
+        "documentAndGraphMs": 969.118,
+        "includingShutdownMs": 980.201
+      },
+      {
+        "kind": "demo",
+        "round": 4,
+        "bridgeMs": 884.605,
+        "documentAndGraphMs": 1052.648,
+        "includingShutdownMs": 1081.379
+      },
+      {
+        "kind": "folder",
+        "round": 4,
+        "bridgeMs": 842.092,
+        "documentAndGraphMs": 1012.006,
+        "includingShutdownMs": 1028.916
+      },
+      {
+        "kind": "demo",
+        "round": 5,
+        "bridgeMs": 870.776,
+        "documentAndGraphMs": 1102.919,
+        "includingShutdownMs": 1116.744
+      },
+      {
+        "kind": "folder",
+        "round": 5,
+        "bridgeMs": 847.531,
+        "documentAndGraphMs": 1021.214,
+        "includingShutdownMs": 1036.622
+      },
+      {
+        "kind": "archive",
+        "round": 5,
+        "bridgeMs": 829.492,
+        "documentAndGraphMs": 1003.803,
+        "includingShutdownMs": 1032.184
+      },
+      {
+        "kind": "folder",
+        "round": 6,
+        "bridgeMs": 815.068,
+        "documentAndGraphMs": 1002.047,
+        "includingShutdownMs": 1035.85
+      },
+      {
+        "kind": "archive",
+        "round": 6,
+        "bridgeMs": 852.246,
+        "documentAndGraphMs": 980.414,
+        "includingShutdownMs": 997.323
+      },
+      {
+        "kind": "demo",
+        "round": 6,
+        "bridgeMs": 876.265,
+        "documentAndGraphMs": 1111.187,
+        "includingShutdownMs": 1147.866
+      }
+    ]
+  },
+  "sourceDaw": {
+    "benchmark": "source-daw",
+    "cpu": "Apple M5 Max",
+    "os": "darwin 27.3.0",
+    "runtime": "node",
+    "runtimeVersion": "26.13.1",
+    "node": "v26.13.1",
+    "notes": 100,
+    "placements": 2,
+    "plugins": 52,
+    "iterations": 10,
+    "warmup": 1,
+    "sampleRate": 48000,
+    "blockSize": 128,
+    "device": null,
+    "callbackP95": null,
+    "callbackP99": null,
+    "xruns": null,
+    "measurements": [
+      {
+        "name": "whole-project-edit-validate-accept",
+        "p50Ms": 260.378,
+        "p95Ms": 467.839,
+        "p99Ms": 467.839
+      },
+      {
+        "name": "configuration-edit-validate-accept",
+        "p50Ms": 311.614,
+        "p95Ms": 419.037,
+        "p99Ms": 419.037
+      },
+      {
+        "name": "rack-review-validate",
+        "p50Ms": 254.226,
+        "p95Ms": 354.628,
+        "p99Ms": 354.628
+      },
+      {
+        "name": "dirty-journal-save",
+        "p50Ms": 72.607,
+        "p95Ms": 102.979,
+        "p99Ms": 102.979
+      },
+      {
+        "name": "effect-order-validate-accept",
+        "p50Ms": 267.289,
+        "p95Ms": 345.753,
+        "p99Ms": 345.753
+      },
+      {
+        "name": "source-and-plugin-projection",
+        "p50Ms": 2.686,
+        "p95Ms": 5.69,
+        "p99Ms": 5.69
+      },
+      {
+        "name": "mixer-configure-validate-accept",
+        "p50Ms": 319.332,
+        "p95Ms": 532.483,
+        "p99Ms": 532.483
+      },
+      {
+        "name": "playlist-resize-validate-accept",
+        "p50Ms": 307.819,
+        "p95Ms": 394.202,
+        "p99Ms": 394.202
+      },
+      {
+        "name": "fresh-project-reopen",
+        "p50Ms": 309.321,
+        "p95Ms": 414.737,
+        "p99Ms": 414.737
+      }
+    ],
+    "starter": {
+      "scope": "In-process document acceptance, excluding app startup, UI and editor debounce",
+      "notes": 4,
+      "placements": 1,
+      "measurements": [
+        {
+          "name": "folder-init",
+          "p50Ms": 2.985,
+          "p95Ms": 5.255,
+          "p99Ms": 5.255
+        },
+        {
+          "name": "folder-open",
+          "p50Ms": 315.06,
+          "p95Ms": 399.62,
+          "p99Ms": 399.62
+        },
+        {
+          "name": "folder-init-to-accepted",
+          "p50Ms": 318.44,
+          "p95Ms": 402.608,
+          "p99Ms": 402.608
+        },
+        {
+          "name": "folder-code-to-daw",
+          "p50Ms": 255.366,
+          "p95Ms": 320.986,
+          "p99Ms": 320.986
+        },
+        {
+          "name": "folder-daw-to-code",
+          "p50Ms": 272.565,
+          "p95Ms": 491.546,
+          "p99Ms": 491.546
+        },
+        {
+          "name": "folder-save",
+          "p50Ms": 85.734,
+          "p95Ms": 111.748,
+          "p99Ms": 111.748
+        },
+        {
+          "name": "folder-reopen",
+          "p50Ms": 279.58,
+          "p95Ms": 479.023,
+          "p99Ms": 479.023
+        },
+        {
+          "name": "archive-init",
+          "p50Ms": 19.464,
+          "p95Ms": 21.663,
+          "p99Ms": 21.663
+        },
+        {
+          "name": "archive-open",
+          "p50Ms": 307.426,
+          "p95Ms": 410.527,
+          "p99Ms": 410.527
+        },
+        {
+          "name": "archive-init-to-accepted",
+          "p50Ms": 322.463,
+          "p95Ms": 431.394,
+          "p99Ms": 431.394
+        },
+        {
+          "name": "archive-code-to-daw",
+          "p50Ms": 262.713,
+          "p95Ms": 394.015,
+          "p99Ms": 394.015
+        },
+        {
+          "name": "archive-daw-to-code",
+          "p50Ms": 273.563,
+          "p95Ms": 410.898,
+          "p99Ms": 410.898
+        },
+        {
+          "name": "archive-save",
+          "p50Ms": 135.669,
+          "p95Ms": 173.986,
+          "p99Ms": 173.986
+        },
+        {
+          "name": "archive-reopen",
+          "p50Ms": 304.234,
+          "p95Ms": 433.433,
+          "p99Ms": 433.433
+        }
+      ]
+    }
+  },
+  "sourcePlacements": {
+    "benchmark": "source-placements",
+    "cpu": "Apple M5 Max",
+    "os": "darwin 27.3.0",
+    "node": "v26.13.1",
+    "count": 384,
+    "warmup": 1,
+    "iterations": 5,
+    "sampleRate": 48000,
+    "blockSize": 128,
+    "device": null,
+    "callbackP95": null,
+    "callbackP99": null,
+    "xruns": null,
+    "cases": [
+      {
+        "kind": "shared",
+        "open": {
+          "p50Ms": 347.593,
+          "p95Ms": 362.882,
+          "p99Ms": 362.882,
+          "samples": [
+            347.593,
+            298.629,
+            341.808,
+            356.362,
+            362.882
+          ]
+        },
+        "view": {
+          "p50Ms": 12.272,
+          "p95Ms": 15.539,
+          "p99Ms": 15.539,
+          "samples": [
+            11.703,
+            10.766,
+            14.393,
+            12.272,
+            15.539
+          ]
+        },
+        "edit": {
+          "p50Ms": 364.864,
+          "p95Ms": 403.808,
+          "p99Ms": 403.808,
+          "samples": [
+            403.808,
+            339.571,
+            353.37,
+            364.864,
+            380.354
+          ]
+        }
+      },
+      {
+        "kind": "independent",
+        "open": {
+          "p50Ms": 761.556,
+          "p95Ms": 967.5,
+          "p99Ms": 967.5,
+          "samples": [
+            761.556,
+            967.5,
+            812.127,
+            622.425,
+            638.218
+          ]
+        },
+        "view": {
+          "p50Ms": 20.459,
+          "p95Ms": 26.662,
+          "p99Ms": 26.662,
+          "samples": [
+            20.459,
+            20.403,
+            22.855,
+            26.662,
+            20.234
+          ]
+        },
+        "edit": {
+          "p50Ms": 730.787,
+          "p95Ms": 957.978,
+          "p99Ms": 957.978,
+          "samples": [
+            957.978,
+            803.241,
+            726.133,
+            730.787,
+            663.118
+          ]
+        }
+      }
+    ]
+  },
+  "placementComparison": {
+    "scope": "Same workspace CLI build, varying placement indexing only. 384 placements and 6 alternating pairs per case. Full source site data, references and placements matched. Times in milliseconds. p50 is nearest rank.",
+    "cases": [
+      {
+        "kind": "shared",
+        "open": {
+          "before": {
+            "p50Ms": 703.199,
+            "maxMs": 892.644,
+            "runsMs": [
+              861.615,
+              679.063,
+              747.926,
+              703.199,
+              892.644,
+              701.309
+            ]
+          },
+          "after": {
+            "p50Ms": 364.502,
+            "maxMs": 668.538,
+            "runsMs": [
+              302.074,
+              668.538,
+              342.964,
+              506.094,
+              364.502,
+              575.055
+            ]
+          },
+          "faster": 6
+        },
+        "projection": {
+          "before": {
+            "p50Ms": 13.13,
+            "maxMs": 15.291,
+            "runsMs": [
+              15.291,
+              13.13,
+              13.432,
+              13.362,
+              12.898,
+              12.918
+            ]
+          },
+          "after": {
+            "p50Ms": 9.774,
+            "maxMs": 12.773,
+            "runsMs": [
+              7.585,
+              9.094,
+              9.774,
+              12.01,
+              12.773,
+              11.755
+            ]
+          },
+          "faster": 6
+        }
+      },
+      {
+        "kind": "independent",
+        "open": {
+          "before": {
+            "p50Ms": 2274.648,
+            "maxMs": 3210.112,
+            "runsMs": [
+              2793.661,
+              2179.241,
+              2274.648,
+              2478.122,
+              3210.112,
+              2163.061
+            ]
+          },
+          "after": {
+            "p50Ms": 721.078,
+            "maxMs": 905.286,
+            "runsMs": [
+              721.078,
+              706.139,
+              692.323,
+              766.303,
+              905.286,
+              774.141
+            ]
+          },
+          "faster": 6
+        },
+        "projection": {
+          "before": {
+            "p50Ms": 274.924,
+            "maxMs": 384.773,
+            "runsMs": [
+              334.244,
+              251.078,
+              274.924,
+              273.429,
+              384.773,
+              288.93
+            ]
+          },
+          "after": {
+            "p50Ms": 20.644,
+            "maxMs": 28.55,
+            "runsMs": [
+              17.125,
+              28.55,
+              20.644,
+              19.642,
+              21.705,
+              23.231
+            ]
+          },
+          "faster": 6
+        }
+      }
+    ]
+  },
+  "tape": {
+    "scope": "Release GPUI. Glass Harbor, Velvet bass insert 1, beats 32..44 at 108 BPM. Discard first 500 ms. p50/p95/p99 nearest rank. Intervals refer to distinct phase changes at paint, not physical frames or GPU time. deckPaintUs is CPU draw submission time, not full app paint. No hardware audio or display recorder.",
+    "sampleRate": 48000,
+    "blockSize": 128,
+    "device": "simulated stereo",
+    "cpuUtilization": null,
+    "comparison": "Both binaries built with rustc 1.100.0, opt-level 3, thin LTO, codegen-units 1, same application layout, dependencies, timing hooks, screen size 1440x920 and desktop resources. Swapped only plugin/plot/{deck,tape,reel_motion}.rs with 54e773a, adding the same paint probe. Round 0 warm-up, then alternating order for six rounds. No inactive-window override. Display-driven. The capture runner never calls displayLayer or requests a refresh during measured playback.",
+    "pairs": [
+      {
+        "round": 0,
+        "order": [
+          "previous",
+          "current"
+        ],
+        "previous": {
+          "kind": "previous",
+          "round": 0,
+          "distinctPosesPerSecond": 26.409,
+          "activeWindowPaints": 182,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": false,
+          "observedMs": 6322.346,
+          "untilFirstPaintMs": 34.041,
+          "sinceLastPoseMs": 2.508,
+          "repeatedPaints": 15,
+          "paintIntervalMs": {
+            "count": 181,
+            "p50": 34.738,
+            "p95": 35.488,
+            "p99": 35.698,
+            "max": 35.759
+          },
+          "poseIntervalMs": {
+            "count": 166,
+            "p50": 34.77,
+            "p95": 69.488,
+            "p99": 69.913,
+            "max": 70.308
+          },
+          "deckPaintUs": {
+            "count": 182,
+            "p50": 158.625,
+            "p95": 174.833,
+            "p99": 196.125,
+            "max": 215.375
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1176061,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.9,
+          "diagnostic": "none"
+        },
+        "current": {
+          "kind": "current",
+          "round": 0,
+          "distinctPosesPerSecond": 141.329,
+          "activeWindowPaints": 917,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": false,
+          "observedMs": 6487.442,
+          "untilFirstPaintMs": 3.385,
+          "sinceLastPoseMs": 2.733,
+          "repeatedPaints": 0,
+          "paintIntervalMs": {
+            "count": 916,
+            "p50": 6.93,
+            "p95": 7.935,
+            "p99": 13.75,
+            "max": 27.795
+          },
+          "poseIntervalMs": {
+            "count": 916,
+            "p50": 6.93,
+            "p95": 7.935,
+            "p99": 13.75,
+            "max": 27.795
+          },
+          "deckPaintUs": {
+            "count": 917,
+            "p50": 103.459,
+            "p95": 113.541,
+            "p99": 126.458,
+            "max": 174.375
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1175421,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.6,
+          "diagnostic": "none"
+        }
+      },
+      {
+        "round": 1,
+        "order": [
+          "current",
+          "previous"
+        ],
+        "previous": {
+          "kind": "previous",
+          "round": 1,
+          "distinctPosesPerSecond": 26.736,
+          "activeWindowPaints": 183,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": false,
+          "observedMs": 6359.54,
+          "untilFirstPaintMs": 31.076,
+          "sinceLastPoseMs": 7.452,
+          "repeatedPaints": 13,
+          "paintIntervalMs": {
+            "count": 182,
+            "p50": 34.719,
+            "p95": 35.349,
+            "p99": 35.853,
+            "max": 36.052
+          },
+          "poseIntervalMs": {
+            "count": 169,
+            "p50": 34.766,
+            "p95": 69.14,
+            "p99": 70.034,
+            "max": 70.147
+          },
+          "deckPaintUs": {
+            "count": 183,
+            "p50": 159.916,
+            "p95": 176.292,
+            "p99": 210.667,
+            "max": 212.208
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1174653,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.6,
+          "diagnostic": "none"
+        },
+        "current": {
+          "kind": "current",
+          "round": 1,
+          "distinctPosesPerSecond": 139.715,
+          "activeWindowPaints": 926,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": false,
+          "observedMs": 6626.83,
+          "untilFirstPaintMs": 3.821,
+          "sinceLastPoseMs": 2.381,
+          "repeatedPaints": 0,
+          "paintIntervalMs": {
+            "count": 925,
+            "p50": 6.935,
+            "p95": 7.695,
+            "p99": 14.228,
+            "max": 34.967
+          },
+          "poseIntervalMs": {
+            "count": 925,
+            "p50": 6.935,
+            "p95": 7.695,
+            "p99": 14.228,
+            "max": 34.967
+          },
+          "deckPaintUs": {
+            "count": 926,
+            "p50": 103.333,
+            "p95": 112.917,
+            "p99": 129.625,
+            "max": 173.208
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1174269,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.8,
+          "diagnostic": "none"
+        }
+      },
+      {
+        "round": 2,
+        "order": [
+          "previous",
+          "current"
+        ],
+        "previous": {
+          "kind": "previous",
+          "round": 2,
+          "distinctPosesPerSecond": 26.261,
+          "activeWindowPaints": 194,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": false,
+          "observedMs": 6735.121,
+          "untilFirstPaintMs": 31.028,
+          "sinceLastPoseMs": 2.133,
+          "repeatedPaints": 17,
+          "paintIntervalMs": {
+            "count": 193,
+            "p50": 34.732,
+            "p95": 35.334,
+            "p99": 35.775,
+            "max": 35.976
+          },
+          "poseIntervalMs": {
+            "count": 176,
+            "p50": 34.773,
+            "p95": 69.401,
+            "p99": 69.79,
+            "max": 70.08
+          },
+          "deckPaintUs": {
+            "count": 194,
+            "p50": 157.916,
+            "p95": 177.541,
+            "p99": 210,
+            "max": 220.208
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1174269,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.6,
+          "diagnostic": "none"
+        },
+        "current": {
+          "kind": "current",
+          "round": 2,
+          "distinctPosesPerSecond": 138.004,
+          "activeWindowPaints": 928,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": false,
+          "observedMs": 6726.231,
+          "untilFirstPaintMs": 6.554,
+          "sinceLastPoseMs": 2.476,
+          "repeatedPaints": 0,
+          "paintIntervalMs": {
+            "count": 927,
+            "p50": 6.927,
+            "p95": 7.911,
+            "p99": 20.026,
+            "max": 35.864
+          },
+          "poseIntervalMs": {
+            "count": 927,
+            "p50": 6.927,
+            "p95": 7.911,
+            "p99": 20.026,
+            "max": 35.864
+          },
+          "deckPaintUs": {
+            "count": 928,
+            "p50": 104.458,
+            "p95": 123.084,
+            "p99": 141.791,
+            "max": 177.25
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1175165,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 4.1,
+          "diagnostic": "none"
+        }
+      },
+      {
+        "round": 3,
+        "order": [
+          "current",
+          "previous"
+        ],
+        "previous": {
+          "kind": "previous",
+          "round": 3,
+          "distinctPosesPerSecond": 26.557,
+          "activeWindowPaints": 194,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": false,
+          "observedMs": 6729.997,
+          "untilFirstPaintMs": 25.416,
+          "sinceLastPoseMs": 2.122,
+          "repeatedPaints": 15,
+          "paintIntervalMs": {
+            "count": 193,
+            "p50": 34.721,
+            "p95": 35.477,
+            "p99": 35.921,
+            "max": 36.022
+          },
+          "poseIntervalMs": {
+            "count": 178,
+            "p50": 34.729,
+            "p95": 69.554,
+            "p99": 70.256,
+            "max": 70.389
+          },
+          "deckPaintUs": {
+            "count": 194,
+            "p50": 157.75,
+            "p95": 178.166,
+            "p99": 221.5,
+            "max": 245.834
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1176829,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.7,
+          "diagnostic": "none"
+        },
+        "current": {
+          "kind": "current",
+          "round": 3,
+          "distinctPosesPerSecond": 129.732,
+          "activeWindowPaints": 952,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": false,
+          "observedMs": 7327.923,
+          "untilFirstPaintMs": 1.947,
+          "sinceLastPoseMs": 3.191,
+          "repeatedPaints": 1,
+          "paintIntervalMs": {
+            "count": 951,
+            "p50": 6.925,
+            "p95": 12.745,
+            "p99": 28.392,
+            "max": 34.902
+          },
+          "poseIntervalMs": {
+            "count": 950,
+            "p50": 6.924,
+            "p95": 12.745,
+            "p99": 28.392,
+            "max": 42.283
+          },
+          "deckPaintUs": {
+            "count": 952,
+            "p50": 104.5,
+            "p95": 116.167,
+            "p99": 147.834,
+            "max": 191.542
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1175933,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.9,
+          "diagnostic": "none"
+        }
+      },
+      {
+        "round": 4,
+        "order": [
+          "previous",
+          "current"
+        ],
+        "previous": {
+          "kind": "previous",
+          "round": 4,
+          "distinctPosesPerSecond": 27.117,
+          "activeWindowPaints": 190,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": false,
+          "observedMs": 6598.825,
+          "untilFirstPaintMs": 28.461,
+          "sinceLastPoseMs": 6.142,
+          "repeatedPaints": 11,
+          "paintIntervalMs": {
+            "count": 189,
+            "p50": 34.754,
+            "p95": 35.773,
+            "p99": 36.435,
+            "max": 36.549
+          },
+          "poseIntervalMs": {
+            "count": 178,
+            "p50": 34.796,
+            "p95": 69.017,
+            "p99": 69.97,
+            "max": 70.724
+          },
+          "deckPaintUs": {
+            "count": 190,
+            "p50": 156.583,
+            "p95": 167.416,
+            "p99": 221.833,
+            "max": 230.875
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1175677,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.8,
+          "diagnostic": "none"
+        },
+        "current": {
+          "kind": "current",
+          "round": 4,
+          "distinctPosesPerSecond": 136.821,
+          "activeWindowPaints": 958,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": false,
+          "observedMs": 6997.818,
+          "untilFirstPaintMs": 0.812,
+          "sinceLastPoseMs": 2.448,
+          "repeatedPaints": 0,
+          "paintIntervalMs": {
+            "count": 957,
+            "p50": 6.918,
+            "p95": 7.924,
+            "p99": 21.546,
+            "max": 35.496
+          },
+          "poseIntervalMs": {
+            "count": 957,
+            "p50": 6.918,
+            "p95": 7.924,
+            "p99": 21.546,
+            "max": 35.496
+          },
+          "deckPaintUs": {
+            "count": 958,
+            "p50": 104.458,
+            "p95": 116.208,
+            "p99": 123.041,
+            "max": 141.542
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1175421,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.8,
+          "diagnostic": "none"
+        }
+      },
+      {
+        "round": 5,
+        "order": [
+          "current",
+          "previous"
+        ],
+        "previous": {
+          "kind": "previous",
+          "round": 5,
+          "distinctPosesPerSecond": 26.067,
+          "activeWindowPaints": 202,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": false,
+          "observedMs": 7013.751,
+          "untilFirstPaintMs": 29.242,
+          "sinceLastPoseMs": 2.52,
+          "repeatedPaints": 19,
+          "paintIntervalMs": {
+            "count": 201,
+            "p50": 34.75,
+            "p95": 35.613,
+            "p99": 35.885,
+            "max": 36.488
+          },
+          "poseIntervalMs": {
+            "count": 182,
+            "p50": 34.806,
+            "p95": 69.467,
+            "p99": 69.808,
+            "max": 70.31
+          },
+          "deckPaintUs": {
+            "count": 202,
+            "p50": 158.667,
+            "p95": 175.166,
+            "p99": 204.333,
+            "max": 222.708
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1176957,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 4.1,
+          "diagnostic": "none"
+        },
+        "current": {
+          "kind": "current",
+          "round": 5,
+          "distinctPosesPerSecond": 137.703,
+          "activeWindowPaints": 969,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": false,
+          "observedMs": 7034.157,
+          "untilFirstPaintMs": 2.309,
+          "sinceLastPoseMs": 2.226,
+          "repeatedPaints": 0,
+          "paintIntervalMs": {
+            "count": 968,
+            "p50": 6.928,
+            "p95": 7.955,
+            "p99": 21.131,
+            "max": 35.176
+          },
+          "poseIntervalMs": {
+            "count": 968,
+            "p50": 6.928,
+            "p95": 7.955,
+            "p99": 21.131,
+            "max": 35.176
+          },
+          "deckPaintUs": {
+            "count": 969,
+            "p50": 104.208,
+            "p95": 113.5,
+            "p99": 123.083,
+            "max": 170.292
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1175677,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.3,
+          "diagnostic": "none"
+        }
+      },
+      {
+        "round": 6,
+        "order": [
+          "previous",
+          "current"
+        ],
+        "previous": {
+          "kind": "previous",
+          "round": 6,
+          "distinctPosesPerSecond": 26.749,
+          "activeWindowPaints": 184,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": false,
+          "observedMs": 6392.344,
+          "untilFirstPaintMs": 27.728,
+          "sinceLastPoseMs": 9.182,
+          "repeatedPaints": 13,
+          "paintIntervalMs": {
+            "count": 183,
+            "p50": 34.721,
+            "p95": 35.82,
+            "p99": 36.202,
+            "max": 36.255
+          },
+          "poseIntervalMs": {
+            "count": 170,
+            "p50": 34.752,
+            "p95": 69.489,
+            "p99": 70.437,
+            "max": 71.038
+          },
+          "deckPaintUs": {
+            "count": 184,
+            "p50": 158.209,
+            "p95": 171.834,
+            "p99": 196.542,
+            "max": 216.542
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1175805,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.3,
+          "diagnostic": "none"
+        },
+        "current": {
+          "kind": "current",
+          "round": 6,
+          "distinctPosesPerSecond": 138.285,
+          "activeWindowPaints": 954,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": false,
+          "observedMs": 6900.02,
+          "untilFirstPaintMs": 6.041,
+          "sinceLastPoseMs": 2.436,
+          "repeatedPaints": 0,
+          "paintIntervalMs": {
+            "count": 953,
+            "p50": 6.924,
+            "p95": 7.779,
+            "p99": 21.237,
+            "max": 28.607
+          },
+          "poseIntervalMs": {
+            "count": 953,
+            "p50": 6.924,
+            "p95": 7.779,
+            "p99": 21.237,
+            "max": 28.607
+          },
+          "deckPaintUs": {
+            "count": 954,
+            "p50": 102.625,
+            "p95": 112.375,
+            "p99": 140.791,
+            "max": 176.667
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1176445,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.5,
+          "diagnostic": "none"
+        }
+      }
+    ],
+    "additionalProbes": {
+      "scope": "Earlier individual runs, NOT paired. Different window activity. Older uninstrumented window state is unknown. Uncapped bypasses only GPUI inactive-window throttle for this probe. These earlier runs used a forced redraw driver.",
+      "earlier": [
+        {
+          "distinctPosesPerSecond": 25.906,
+          "repeatedPaints": 274,
+          "poseIntervalMs": {
+            "count": 167,
+            "p50": 36.437,
+            "p95": 43.474,
+            "p99": 75.957,
+            "max": 83.31
+          },
+          "deckPaintUs": {
+            "count": 442,
+            "p50": 177.625,
+            "p95": 194.916,
+            "p99": 220.583,
+            "max": 264.375
+          }
+        },
+        {
+          "distinctPosesPerSecond": 25.242,
+          "repeatedPaints": 334,
+          "poseIntervalMs": {
+            "count": 185,
+            "p50": 39.684,
+            "p95": 45.67,
+            "p99": 75.933,
+            "max": 76.615
+          },
+          "deckPaintUs": {
+            "count": 520,
+            "p50": 173.209,
+            "p95": 194.125,
+            "p99": 199.25,
+            "max": 270.042
+          }
+        },
+        {
+          "distinctPosesPerSecond": 25.768,
+          "repeatedPaints": 267,
+          "poseIntervalMs": {
+            "count": 161,
+            "p50": 35.579,
+            "p95": 68.864,
+            "p99": 77.578,
+            "max": 80.273
+          },
+          "deckPaintUs": {
+            "count": 429,
+            "p50": 166.75,
+            "p95": 196.625,
+            "p99": 235.459,
+            "max": 282.5
+          }
+        }
+      ],
+      "background": [
+        {
+          "distinctPosesPerSecond": 28.31,
+          "activeWindowPaints": 0,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Nominal",
+          "repeatedPaints": 0,
+          "poseIntervalMs": {
+            "count": 176,
+            "p50": 33.361,
+            "p95": 46.286,
+            "p99": 48.814,
+            "max": 49.665
+          },
+          "deckPaintUs": {
+            "count": 177,
+            "p50": 99.833,
+            "p95": 105.25,
+            "p99": 536.208,
+            "max": 1231.959
+          }
+        },
+        {
+          "distinctPosesPerSecond": 28.017,
+          "activeWindowPaints": 0,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Nominal",
+          "repeatedPaints": 0,
+          "poseIntervalMs": {
+            "count": 176,
+            "p50": 33.786,
+            "p95": 46.156,
+            "p99": 47.5,
+            "max": 48.31
+          },
+          "deckPaintUs": {
+            "count": 177,
+            "p50": 100.125,
+            "p95": 104.542,
+            "p99": 223.583,
+            "max": 1012.625
+          }
+        },
+        {
+          "distinctPosesPerSecond": 28.777,
+          "activeWindowPaints": 0,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Nominal",
+          "repeatedPaints": 0,
+          "poseIntervalMs": {
+            "count": 180,
+            "p50": 33.627,
+            "p95": 45.805,
+            "p99": 47.515,
+            "max": 48.466
+          },
+          "deckPaintUs": {
+            "count": 181,
+            "p50": 102.667,
+            "p95": 114.208,
+            "p99": 345.209,
+            "max": 736.833
+          }
+        }
+      ],
+      "inactiveProbe": [
+        {
+          "distinctPosesPerSecond": 50.953,
+          "activeWindowPaints": 0,
+          "inactiveLimitRemovedForProbe": true,
+          "power": "Unknown",
+          "thermal": "Nominal",
+          "repeatedPaints": 0,
+          "poseIntervalMs": {
+            "count": 320,
+            "p50": 19.423,
+            "p95": 21.938,
+            "p99": 23.694,
+            "max": 24.084
+          },
+          "deckPaintUs": {
+            "count": 321,
+            "p50": 100.292,
+            "p95": 107.166,
+            "p99": 113.75,
+            "max": 127.083
+          }
+        },
+        {
+          "distinctPosesPerSecond": 50.489,
+          "activeWindowPaints": 0,
+          "inactiveLimitRemovedForProbe": true,
+          "power": "Unknown",
+          "thermal": "Nominal",
+          "repeatedPaints": 0,
+          "poseIntervalMs": {
+            "count": 318,
+            "p50": 19.598,
+            "p95": 22.494,
+            "p99": 23.977,
+            "max": 26.386
+          },
+          "deckPaintUs": {
+            "count": 319,
+            "p50": 100.625,
+            "p95": 111.875,
+            "p99": 120.833,
+            "max": 642.708
+          }
+        },
+        {
+          "distinctPosesPerSecond": 51.201,
+          "activeWindowPaints": 0,
+          "inactiveLimitRemovedForProbe": true,
+          "power": "Unknown",
+          "thermal": "Nominal",
+          "repeatedPaints": 0,
+          "poseIntervalMs": {
+            "count": 323,
+            "p50": 19.46,
+            "p95": 21.942,
+            "p99": 22.776,
+            "max": 23.195
+          },
+          "deckPaintUs": {
+            "count": 324,
+            "p50": 100.792,
+            "p95": 111.5,
+            "p99": 183.041,
+            "max": 1812.625
+          }
+        }
+      ],
+      "active": [
+        {
+          "distinctPosesPerSecond": 188.045,
+          "activeWindowPaints": 1187,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 1,
+          "poseIntervalMs": {
+            "count": 1185,
+            "p50": 5.176,
+            "p95": 6.202,
+            "p99": 8.963,
+            "max": 24.313
+          },
+          "deckPaintUs": {
+            "count": 1187,
+            "p50": 97.75,
+            "p95": 103.541,
+            "p99": 117.625,
+            "max": 162.875
+          }
+        },
+        {
+          "distinctPosesPerSecond": 182.724,
+          "activeWindowPaints": 1208,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 12,
+          "poseIntervalMs": {
+            "count": 1195,
+            "p50": 5.169,
+            "p95": 6.512,
+            "p99": 14.315,
+            "max": 30.046
+          },
+          "deckPaintUs": {
+            "count": 1208,
+            "p50": 98.75,
+            "p95": 103.666,
+            "p99": 114.334,
+            "max": 169.292
+          }
+        },
+        {
+          "distinctPosesPerSecond": 177.185,
+          "activeWindowPaints": 1273,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 32,
+          "poseIntervalMs": {
+            "count": 1240,
+            "p50": 5.166,
+            "p95": 6.76,
+            "p99": 20.128,
+            "max": 35.549
+          },
+          "deckPaintUs": {
+            "count": 1273,
+            "p50": 98.375,
+            "p95": 102.875,
+            "p99": 107.916,
+            "max": 141.292
+          }
+        }
+      ]
+    },
+    "statistics": {
+      "repeatedPaints": {
+        "previous": {
+          "count": 6,
+          "min": 11,
+          "p50": 13,
+          "p95": 19,
+          "p99": 19,
+          "max": 19
+        },
+        "current": {
+          "count": 6,
+          "min": 0,
+          "p50": 0,
+          "p95": 1,
+          "p99": 1,
+          "max": 1
+        },
+        "smaller": 6
+      },
+      "distinctPosesPerSecond": {
+        "previous": {
+          "count": 6,
+          "min": 26.067,
+          "p50": 26.557,
+          "p95": 27.117,
+          "p99": 27.117,
+          "max": 27.117
+        },
+        "current": {
+          "count": 6,
+          "min": 129.732,
+          "p50": 137.703,
+          "p95": 139.715,
+          "p99": 139.715,
+          "max": 139.715
+        },
+        "smaller": 0
+      },
+      "poseIntervalMs.p50": {
+        "previous": {
+          "count": 6,
+          "min": 34.729,
+          "p50": 34.766,
+          "p95": 34.806,
+          "p99": 34.806,
+          "max": 34.806
+        },
+        "current": {
+          "count": 6,
+          "min": 6.918,
+          "p50": 6.924,
+          "p95": 6.935,
+          "p99": 6.935,
+          "max": 6.935
+        },
+        "smaller": 6
+      },
+      "poseIntervalMs.p95": {
+        "previous": {
+          "count": 6,
+          "min": 69.017,
+          "p50": 69.401,
+          "p95": 69.554,
+          "p99": 69.554,
+          "max": 69.554
+        },
+        "current": {
+          "count": 6,
+          "min": 7.695,
+          "p50": 7.911,
+          "p95": 12.745,
+          "p99": 12.745,
+          "max": 12.745
+        },
+        "smaller": 6
+      },
+      "poseIntervalMs.p99": {
+        "previous": {
+          "count": 6,
+          "min": 69.79,
+          "p50": 69.97,
+          "p95": 70.437,
+          "p99": 70.437,
+          "max": 70.437
+        },
+        "current": {
+          "count": 6,
+          "min": 14.228,
+          "p50": 21.131,
+          "p95": 28.392,
+          "p99": 28.392,
+          "max": 28.392
+        },
+        "smaller": 6
+      },
+      "poseIntervalMs.max": {
+        "previous": {
+          "count": 6,
+          "min": 70.08,
+          "p50": 70.31,
+          "p95": 71.038,
+          "p99": 71.038,
+          "max": 71.038
+        },
+        "current": {
+          "count": 6,
+          "min": 28.607,
+          "p50": 35.176,
+          "p95": 42.283,
+          "p99": 42.283,
+          "max": 42.283
+        },
+        "smaller": 6
+      },
+      "deckPaintUs.p50": {
+        "previous": {
+          "count": 6,
+          "min": 156.583,
+          "p50": 157.916,
+          "p95": 159.916,
+          "p99": 159.916,
+          "max": 159.916
+        },
+        "current": {
+          "count": 6,
+          "min": 102.625,
+          "p50": 104.208,
+          "p95": 104.5,
+          "p99": 104.5,
+          "max": 104.5
+        },
+        "smaller": 6
+      },
+      "deckPaintUs.p95": {
+        "previous": {
+          "count": 6,
+          "min": 167.416,
+          "p50": 175.166,
+          "p95": 178.166,
+          "p99": 178.166,
+          "max": 178.166
+        },
+        "current": {
+          "count": 6,
+          "min": 112.375,
+          "p50": 113.5,
+          "p95": 123.084,
+          "p99": 123.084,
+          "max": 123.084
+        },
+        "smaller": 6
+      },
+      "deckPaintUs.p99": {
+        "previous": {
+          "count": 6,
+          "min": 196.542,
+          "p50": 210,
+          "p95": 221.833,
+          "p99": 221.833,
+          "max": 221.833
+        },
+        "current": {
+          "count": 6,
+          "min": 123.041,
+          "p50": 129.625,
+          "p95": 147.834,
+          "p99": 147.834,
+          "max": 147.834
+        },
+        "smaller": 6
+      },
+      "deckPaintUs.max": {
+        "previous": {
+          "count": 6,
+          "min": 212.208,
+          "p50": 220.208,
+          "p95": 245.834,
+          "p99": 245.834,
+          "max": 245.834
+        },
+        "current": {
+          "count": 6,
+          "min": 141.542,
+          "p50": 173.208,
+          "p95": 191.542,
+          "p99": 191.542,
+          "max": 191.542
+        },
+        "smaller": 6
+      },
+      "engineLoadPercent": {
+        "previous": {
+          "count": 6,
+          "min": 3.3,
+          "p50": 3.6,
+          "p95": 4.1,
+          "p99": 4.1,
+          "max": 4.1
+        },
+        "current": {
+          "count": 6,
+          "min": 3.3,
+          "p50": 3.8,
+          "p95": 4.1,
+          "p99": 4.1,
+          "max": 4.1
+        },
+        "smaller": 1
+      }
+    },
+    "statisticsConvention": "Aggregates exclude round 0. p50/p95/p99 use ascending nearest rank. Smaller counts pairs in which the value fell. Maximum gaps include observation boundaries in this report.",
+    "maxGapMs": {
+      "previous": 71.038,
+      "current": 42.283
+    }
+  },
+  "rechecks": {
+    "sourceDaw": {
+      "benchmark": "source-daw",
+      "cpu": "Apple M5 Max",
+      "os": "darwin 27.3.0",
+      "runtime": "node",
+      "runtimeVersion": "26.13.1",
+      "node": "v26.13.1",
+      "notes": 100,
+      "placements": 2,
+      "plugins": 52,
+      "iterations": 10,
+      "warmup": 1,
+      "sampleRate": 48000,
+      "blockSize": 128,
+      "device": null,
+      "callbackP95": null,
+      "callbackP99": null,
+      "xruns": null,
+      "measurements": [
+        {
+          "name": "whole-project-edit-validate-accept",
+          "p50Ms": 252.037,
+          "p95Ms": 328.445,
+          "p99Ms": 328.445
+        },
+        {
+          "name": "configuration-edit-validate-accept",
+          "p50Ms": 256.84,
+          "p95Ms": 375.356,
+          "p99Ms": 375.356
+        },
+        {
+          "name": "rack-review-validate",
+          "p50Ms": 260.302,
+          "p95Ms": 358.4,
+          "p99Ms": 358.4
+        },
+        {
+          "name": "dirty-journal-save",
+          "p50Ms": 70.475,
+          "p95Ms": 103.843,
+          "p99Ms": 103.843
+        },
+        {
+          "name": "effect-order-validate-accept",
+          "p50Ms": 226.631,
+          "p95Ms": 249.826,
+          "p99Ms": 249.826
+        },
+        {
+          "name": "source-and-plugin-projection",
+          "p50Ms": 3.049,
+          "p95Ms": 8.343,
+          "p99Ms": 8.343
+        },
+        {
+          "name": "mixer-configure-validate-accept",
+          "p50Ms": 228.041,
+          "p95Ms": 421.408,
+          "p99Ms": 421.408
+        },
+        {
+          "name": "playlist-resize-validate-accept",
+          "p50Ms": 220.426,
+          "p95Ms": 306.846,
+          "p99Ms": 306.846
+        },
+        {
+          "name": "fresh-project-reopen",
+          "p50Ms": 244.938,
+          "p95Ms": 261.887,
+          "p99Ms": 261.887
+        }
+      ],
+      "starter": {
+        "scope": "In-process document acceptance, excluding app startup, UI and editor debounce",
+        "notes": 4,
+        "placements": 1,
+        "measurements": [
+          {
+            "name": "folder-init",
+            "p50Ms": 2.438,
+            "p95Ms": 9.542,
+            "p99Ms": 9.542
+          },
+          {
+            "name": "folder-open",
+            "p50Ms": 248.873,
+            "p95Ms": 277.368,
+            "p99Ms": 277.368
+          },
+          {
+            "name": "folder-init-to-accepted",
+            "p50Ms": 251.279,
+            "p95Ms": 280.952,
+            "p99Ms": 280.952
+          },
+          {
+            "name": "folder-code-to-daw",
+            "p50Ms": 231.453,
+            "p95Ms": 291.939,
+            "p99Ms": 291.939
+          },
+          {
+            "name": "folder-daw-to-code",
+            "p50Ms": 230.976,
+            "p95Ms": 368.753,
+            "p99Ms": 368.753
+          },
+          {
+            "name": "folder-save",
+            "p50Ms": 74.32,
+            "p95Ms": 101.886,
+            "p99Ms": 101.886
+          },
+          {
+            "name": "folder-reopen",
+            "p50Ms": 260.63,
+            "p95Ms": 339.999,
+            "p99Ms": 339.999
+          },
+          {
+            "name": "archive-init",
+            "p50Ms": 18.364,
+            "p95Ms": 59.013,
+            "p99Ms": 59.013
+          },
+          {
+            "name": "archive-open",
+            "p50Ms": 269.525,
+            "p95Ms": 313.581,
+            "p99Ms": 313.581
+          },
+          {
+            "name": "archive-init-to-accepted",
+            "p50Ms": 292.902,
+            "p95Ms": 331.409,
+            "p99Ms": 331.409
+          },
+          {
+            "name": "archive-code-to-daw",
+            "p50Ms": 217.539,
+            "p95Ms": 262.826,
+            "p99Ms": 262.826
+          },
+          {
+            "name": "archive-daw-to-code",
+            "p50Ms": 261.885,
+            "p95Ms": 323.833,
+            "p99Ms": 323.833
+          },
+          {
+            "name": "archive-save",
+            "p50Ms": 111.386,
+            "p95Ms": 212.314,
+            "p99Ms": 212.314
+          },
+          {
+            "name": "archive-reopen",
+            "p50Ms": 255.383,
+            "p95Ms": 343.669,
+            "p99Ms": 343.669
+          }
+        ]
+      }
+    },
+    "sourcePlacements": {
+      "benchmark": "source-placements",
+      "cpu": "Apple M5 Max",
+      "os": "darwin 27.3.0",
+      "node": "v26.13.1",
+      "count": 384,
+      "warmup": 1,
+      "iterations": 5,
+      "sampleRate": 48000,
+      "blockSize": 128,
+      "device": null,
+      "callbackP95": null,
+      "callbackP99": null,
+      "xruns": null,
+      "cases": [
+        {
+          "kind": "shared",
+          "open": {
+            "p50Ms": 317.916,
+            "p95Ms": 385.316,
+            "p99Ms": 385.316,
+            "samples": [
+              304.042,
+              381.611,
+              297.079,
+              385.316,
+              317.916
+            ]
+          },
+          "view": {
+            "p50Ms": 11.171,
+            "p95Ms": 14.664,
+            "p99Ms": 14.664,
+            "samples": [
+              14.664,
+              11.171,
+              9.035,
+              12.075,
+              10.054
+            ]
+          },
+          "edit": {
+            "p50Ms": 340.88,
+            "p95Ms": 382.945,
+            "p99Ms": 382.945,
+            "samples": [
+              382.945,
+              331.069,
+              349.159,
+              340.88,
+              295.436
+            ]
+          }
+        },
+        {
+          "kind": "independent",
+          "open": {
+            "p50Ms": 684.271,
+            "p95Ms": 951.026,
+            "p99Ms": 951.026,
+            "samples": [
+              641.008,
+              694.931,
+              951.026,
+              684.271,
+              486.414
+            ]
+          },
+          "view": {
+            "p50Ms": 20.953,
+            "p95Ms": 22.585,
+            "p99Ms": 22.585,
+            "samples": [
+              20.953,
+              19.507,
+              22.585,
+              19.02,
+              22.037
+            ]
+          },
+          "edit": {
+            "p50Ms": 825.842,
+            "p95Ms": 871.976,
+            "p99Ms": 871.976,
+            "samples": [
+              865.72,
+              825.842,
+              871.976,
+              584.218,
+              551.543
+            ]
+          }
+        }
+      ]
+    },
+    "concurrentBuilds": {
+      "build": "release",
+      "preview": {
+        "command": "cargo test --locked --release -p oxitone-preview -- --ignored --nocapture --test-threads=1",
+        "scope": "In-process models and gestures, excludes painting and audio callbacks",
+        "fileSearch": [
+          {
+            "operation": "file-index",
+            "files": 64,
+            "unit": "us",
+            "samples": 100,
+            "p50": 12.875,
+            "p95": 19.25,
+            "p99": 27.917
+          },
+          {
+            "operation": "file-filter",
+            "files": 64,
+            "unit": "us",
+            "samples": 100,
+            "p50": 0.458,
+            "p95": 0.625,
+            "p99": 1.417
+          },
+          {
+            "operation": "file-index",
+            "files": 1024,
+            "unit": "us",
+            "samples": 100,
+            "p50": 195.292,
+            "p95": 210.625,
+            "p99": 231.125
+          },
+          {
+            "operation": "file-filter",
+            "files": 1024,
+            "unit": "us",
+            "samples": 100,
+            "p50": 5,
+            "p95": 5.75,
+            "p99": 12.583
+          },
+          {
+            "operation": "file-index",
+            "files": 4096,
+            "unit": "us",
+            "samples": 100,
+            "p50": 810.833,
+            "p95": 1068.833,
+            "p99": 1378.333
+          },
+          {
+            "operation": "file-filter",
+            "files": 4096,
+            "unit": "us",
+            "samples": 100,
+            "p50": 19.625,
+            "p95": 23.458,
+            "p99": 82.792
+          }
+        ],
+        "chain": [
+          {
+            "slots": 32,
+            "p50Ns": 1083,
+            "p95Ns": 1167,
+            "p99Ns": 1250
+          },
+          {
+            "slots": 1024,
+            "p50Ns": 29709,
+            "p95Ns": 31917,
+            "p99Ns": 59541
+          }
+        ],
+        "editing": [
+          {
+            "scenario": "note-brush-128",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 2.125,
+            "p95Us": 2.25,
+            "p99Us": 5.459
+          },
+          {
+            "scenario": "note-brush-4096",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 181.417,
+            "p95Us": 187.709,
+            "p99Us": 530.292
+          },
+          {
+            "scenario": "note-group-128",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 0.5,
+            "p95Us": 0.583,
+            "p99Us": 0.584
+          },
+          {
+            "scenario": "note-content-projection-128",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 1.541,
+            "p95Us": 1.625,
+            "p99Us": 1.708
+          },
+          {
+            "scenario": "velocity-stroke-128",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 2.5,
+            "p95Us": 2.708,
+            "p99Us": 2.75
+          },
+          {
+            "scenario": "note-selection-restore-128",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 15.125,
+            "p95Us": 15.667,
+            "p99Us": 17.875
+          },
+          {
+            "scenario": "note-group-10000",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 48.875,
+            "p95Us": 51,
+            "p99Us": 149.708
+          },
+          {
+            "scenario": "note-content-projection-10000",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 100.375,
+            "p95Us": 273,
+            "p99Us": 1536.334
+          },
+          {
+            "scenario": "velocity-stroke-10000",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 121.541,
+            "p95Us": 249.667,
+            "p99Us": 1176.083
+          },
+          {
+            "scenario": "note-selection-restore-10000",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 1308.208,
+            "p95Us": 4407.75,
+            "p99Us": 12046.833
+          },
+          {
+            "scenario": "playlist-content-projection-128",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 6.458,
+            "p95Us": 6.584,
+            "p99Us": 7.209
+          },
+          {
+            "scenario": "playlist-content-projection-4096",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 198.875,
+            "p95Us": 675.875,
+            "p99Us": 4474.209
+          },
+          {
+            "scenario": "curve-preview-128",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 27.916,
+            "p95Us": 135.917,
+            "p99Us": 971.625
+          },
+          {
+            "scenario": "curve-preview-4096",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 468.792,
+            "p95Us": 1253.458,
+            "p99Us": 5203.458
+          }
+        ],
+        "layout": [
+          {
+            "controls": 8,
+            "iterations": 1000,
+            "medianUs": 3.916,
+            "p95Us": 4.042,
+            "p99Us": 4.167,
+            "scope": "control-thread parse/validate; excludes GPUI paint and audio"
+          },
+          {
+            "controls": 256,
+            "iterations": 1000,
+            "medianUs": 83.333,
+            "p95Us": 240.292,
+            "p99Us": 1550.666,
+            "scope": "control-thread parse/validate; excludes GPUI paint and audio"
+          }
+        ],
+        "plot": {
+          "effects": 40,
+          "warmup": 100,
+          "samples": 1000,
+          "p95Us": 440,
+          "p99Us": 946.25
+        }
+      },
+      "render": {
+        "command": "cargo test --locked --release -p oxitone-render --lib profile_simulated_callbacks -- --ignored --nocapture",
+        "device": "simulated stereo",
+        "sampleRate": 48000,
+        "blockSize": 128,
+        "xruns": 0,
+        "cpuUtilization": null,
+        "timings": [
+          {
+            "probe": "48k direct, 128 frames",
+            "iterations": 8192,
+            "p95Ns": 19834,
+            "p99Ns": 153416,
+            "maxNs": 35593000
+          },
+          {
+            "probe": "48k -> 48000 worker, 128 project frames",
+            "iterations": 8192,
+            "p95Ns": 19625,
+            "p99Ns": 147667,
+            "maxNs": 62473083
+          },
+          {
+            "probe": "48000 buffered callback, 128 device frames",
+            "iterations": 8192,
+            "p95Ns": 42,
+            "p99Ns": 250,
+            "maxNs": 21333
+          },
+          {
+            "probe": "48k -> 44100 worker, 128 project frames",
+            "iterations": 8918,
+            "p95Ns": 48625,
+            "p99Ns": 392708,
+            "maxNs": 87023125
+          },
+          {
+            "probe": "44100 buffered callback, 128 device frames",
+            "iterations": 8192,
+            "p95Ns": 84,
+            "p99Ns": 291,
+            "maxNs": 383791
+          },
+          {
+            "probe": "48k -> 96000 worker, 128 project frames",
+            "iterations": 4097,
+            "p95Ns": 162916,
+            "p99Ns": 836209,
+            "maxNs": 16276667
+          },
+          {
+            "probe": "96000 buffered callback, 128 device frames",
+            "iterations": 8192,
+            "p95Ns": 125,
+            "p99Ns": 333,
+            "maxNs": 174292
+          },
+          {
+            "probe": "48k -> 192000 worker, 128 project frames",
+            "iterations": 2049,
+            "p95Ns": 227750,
+            "p99Ns": 1869125,
+            "maxNs": 33063875
+          },
+          {
+            "probe": "192000 buffered callback, 128 device frames",
+            "iterations": 8192,
+            "p95Ns": 84,
+            "p99Ns": 292,
+            "maxNs": 19625
+          }
+        ]
+      }
+    },
+    "launchServices": {
+      "benchmark": "daw-startup",
+      "cpu": "Apple M5 Max",
+      "os": "darwin 27.3.0",
+      "device": "simulated",
+      "sampleRate": 48000,
+      "blockSize": 128,
+      "callbackP95": null,
+      "callbackP99": null,
+      "xruns": null,
+      "warmup": 1,
+      "rounds": 6,
+      "summary": {
+        "folder": {
+          "p50Ms": 1131.226,
+          "p95Ms": 1228.111,
+          "p99Ms": 1228.111
+        },
+        "archive": {
+          "p50Ms": 1179.686,
+          "p95Ms": 1210.447,
+          "p99Ms": 1210.447
+        },
+        "demo": {
+          "p50Ms": 1220.477,
+          "p95Ms": 1298.3,
+          "p99Ms": 1298.3
+        }
+      },
+      "runs": [
+        {
+          "kind": "folder",
+          "round": 0,
+          "bridgeMs": 1179.586,
+          "documentAndGraphMs": 1351.294,
+          "includingShutdownMs": 1399.46
+        },
+        {
+          "kind": "archive",
+          "round": 0,
+          "bridgeMs": 1046.409,
+          "documentAndGraphMs": 1200.409,
+          "includingShutdownMs": 1252.155
+        },
+        {
+          "kind": "demo",
+          "round": 0,
+          "bridgeMs": 1093.434,
+          "documentAndGraphMs": 1298.199,
+          "includingShutdownMs": 1328.055
+        },
+        {
+          "kind": "archive",
+          "round": 1,
+          "bridgeMs": 1025.296,
+          "documentAndGraphMs": 1179.686,
+          "includingShutdownMs": 1235.985
+        },
+        {
+          "kind": "demo",
+          "round": 1,
+          "bridgeMs": 1021.655,
+          "documentAndGraphMs": 1238.812,
+          "includingShutdownMs": 1304.743
+        },
+        {
+          "kind": "folder",
+          "round": 1,
+          "bridgeMs": 1038.35,
+          "documentAndGraphMs": 1191.371,
+          "includingShutdownMs": 1217.73
+        },
+        {
+          "kind": "demo",
+          "round": 2,
+          "bridgeMs": 1072.879,
+          "documentAndGraphMs": 1289.023,
+          "includingShutdownMs": 1329.906
+        },
+        {
+          "kind": "folder",
+          "round": 2,
+          "bridgeMs": 939.043,
+          "documentAndGraphMs": 1099.296,
+          "includingShutdownMs": 1122.827
+        },
+        {
+          "kind": "archive",
+          "round": 2,
+          "bridgeMs": 946.817,
+          "documentAndGraphMs": 1119.23,
+          "includingShutdownMs": 1157.086
+        },
+        {
+          "kind": "folder",
+          "round": 3,
+          "bridgeMs": 1016.574,
+          "documentAndGraphMs": 1228.111,
+          "includingShutdownMs": 1265.712
+        },
+        {
+          "kind": "archive",
+          "round": 3,
+          "bridgeMs": 1053.546,
+          "documentAndGraphMs": 1180.891,
+          "includingShutdownMs": 1208.132
+        },
+        {
+          "kind": "demo",
+          "round": 3,
+          "bridgeMs": 1058.125,
+          "documentAndGraphMs": 1298.3,
+          "includingShutdownMs": 1318.88
+        },
+        {
+          "kind": "archive",
+          "round": 4,
+          "bridgeMs": 1009.072,
+          "documentAndGraphMs": 1161.073,
+          "includingShutdownMs": 1186.134
+        },
+        {
+          "kind": "demo",
+          "round": 4,
+          "bridgeMs": 1002.442,
+          "documentAndGraphMs": 1194.603,
+          "includingShutdownMs": 1233.183
+        },
+        {
+          "kind": "folder",
+          "round": 4,
+          "bridgeMs": 968.081,
+          "documentAndGraphMs": 1119.086,
+          "includingShutdownMs": 1143.255
+        },
+        {
+          "kind": "demo",
+          "round": 5,
+          "bridgeMs": 984.685,
+          "documentAndGraphMs": 1218.927,
+          "includingShutdownMs": 1241.894
+        },
+        {
+          "kind": "folder",
+          "round": 5,
+          "bridgeMs": 982.859,
+          "documentAndGraphMs": 1131.226,
+          "includingShutdownMs": 1154.083
+        },
+        {
+          "kind": "archive",
+          "round": 5,
+          "bridgeMs": 1039.895,
+          "documentAndGraphMs": 1210.447,
+          "includingShutdownMs": 1259.67
+        },
+        {
+          "kind": "folder",
+          "round": 6,
+          "bridgeMs": 1016.038,
+          "documentAndGraphMs": 1198.579,
+          "includingShutdownMs": 1233.593
+        },
+        {
+          "kind": "archive",
+          "round": 6,
+          "bridgeMs": 1018.816,
+          "documentAndGraphMs": 1195.068,
+          "includingShutdownMs": 1221.187
+        },
+        {
+          "kind": "demo",
+          "round": 6,
+          "bridgeMs": 1023.596,
+          "documentAndGraphMs": 1220.477,
+          "includingShutdownMs": 1239.857
+        }
+      ]
+    },
+    "finalRust": {
+      "build": "release",
+      "preview": {
+        "command": "cargo test --locked --release -p oxitone-preview -- --ignored --nocapture --test-threads=1",
+        "scope": "In-process models and gestures, excludes painting and audio callbacks",
+        "fileSearch": [
+          {
+            "operation": "file-index",
+            "files": 64,
+            "unit": "us",
+            "samples": 100,
+            "p50": 13.125,
+            "p95": 13.292,
+            "p99": 13.584
+          },
+          {
+            "operation": "file-filter",
+            "files": 64,
+            "unit": "us",
+            "samples": 100,
+            "p50": 0.458,
+            "p95": 0.5,
+            "p99": 0.583
+          },
+          {
+            "operation": "file-index",
+            "files": 1024,
+            "unit": "us",
+            "samples": 100,
+            "p50": 201.667,
+            "p95": 216.292,
+            "p99": 236.666
+          },
+          {
+            "operation": "file-filter",
+            "files": 1024,
+            "unit": "us",
+            "samples": 100,
+            "p50": 5.167,
+            "p95": 6.167,
+            "p99": 7.333
+          },
+          {
+            "operation": "file-index",
+            "files": 4096,
+            "unit": "us",
+            "samples": 100,
+            "p50": 866.958,
+            "p95": 944.458,
+            "p99": 959.834
+          },
+          {
+            "operation": "file-filter",
+            "files": 4096,
+            "unit": "us",
+            "samples": 100,
+            "p50": 20.958,
+            "p95": 25.583,
+            "p99": 45.416
+          }
+        ],
+        "chain": [
+          {
+            "slots": 32,
+            "p50Ns": 1000,
+            "p95Ns": 1042,
+            "p99Ns": 1125
+          },
+          {
+            "slots": 1024,
+            "p50Ns": 33584,
+            "p95Ns": 34917,
+            "p99Ns": 37959
+          }
+        ],
+        "editing": [
+          {
+            "scenario": "note-brush-128",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 3,
+            "p95Us": 3.625,
+            "p99Us": 3.709
+          },
+          {
+            "scenario": "note-brush-4096",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 185.292,
+            "p95Us": 210.708,
+            "p99Us": 267.834
+          },
+          {
+            "scenario": "note-group-128",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 0.541,
+            "p95Us": 0.625,
+            "p99Us": 0.666
+          },
+          {
+            "scenario": "note-content-projection-128",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 1.625,
+            "p95Us": 1.917,
+            "p99Us": 2.041
+          },
+          {
+            "scenario": "velocity-stroke-128",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 2.542,
+            "p95Us": 3,
+            "p99Us": 3.166
+          },
+          {
+            "scenario": "note-selection-restore-128",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 15.375,
+            "p95Us": 15.708,
+            "p99Us": 15.875
+          },
+          {
+            "scenario": "note-group-10000",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 50.792,
+            "p95Us": 66.083,
+            "p99Us": 154.083
+          },
+          {
+            "scenario": "note-content-projection-10000",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 116.667,
+            "p95Us": 186.042,
+            "p99Us": 416.792
+          },
+          {
+            "scenario": "velocity-stroke-10000",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 124.417,
+            "p95Us": 252.541,
+            "p99Us": 1264.708
+          },
+          {
+            "scenario": "note-selection-restore-10000",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 1738.542,
+            "p95Us": 3674,
+            "p99Us": 6867.334
+          },
+          {
+            "scenario": "playlist-content-projection-128",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 7,
+            "p95Us": 7.875,
+            "p99Us": 13.667
+          },
+          {
+            "scenario": "playlist-content-projection-4096",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 213.666,
+            "p95Us": 499.083,
+            "p99Us": 2418.709
+          },
+          {
+            "scenario": "curve-preview-128",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 29.084,
+            "p95Us": 32.541,
+            "p99Us": 72.083
+          },
+          {
+            "scenario": "curve-preview-4096",
+            "warmup": 100,
+            "samples": 1000,
+            "p50Us": 518.708,
+            "p95Us": 1310,
+            "p99Us": 4279.75
+          }
+        ],
+        "layout": [
+          {
+            "controls": 8,
+            "iterations": 1000,
+            "medianUs": 4.542,
+            "p95Us": 5,
+            "p99Us": 8.5,
+            "scope": "control-thread parse/validate; excludes GPUI paint and audio"
+          },
+          {
+            "controls": 256,
+            "iterations": 1000,
+            "medianUs": 89.5,
+            "p95Us": 114.667,
+            "p99Us": 321.958,
+            "scope": "control-thread parse/validate; excludes GPUI paint and audio"
+          }
+        ],
+        "plot": {
+          "effects": 40,
+          "warmup": 100,
+          "samples": 1000,
+          "p95Us": 622.833,
+          "p99Us": 1201.333
+        }
+      },
+      "render": {
+        "command": "cargo test --locked --release -p oxitone-render --lib profile_simulated_callbacks -- --ignored --nocapture",
+        "device": "simulated stereo",
+        "sampleRate": 48000,
+        "blockSize": 128,
+        "xruns": 0,
+        "cpuUtilization": null,
+        "timings": [
+          {
+            "probe": "48k direct, 128 frames",
+            "iterations": 8192,
+            "p95Ns": 20000,
+            "p99Ns": 41666,
+            "maxNs": 2403291
+          },
+          {
+            "probe": "48k -> 48000 worker, 128 project frames",
+            "iterations": 8192,
+            "p95Ns": 21084,
+            "p99Ns": 63833,
+            "maxNs": 5805833
+          },
+          {
+            "probe": "48000 buffered callback, 128 device frames",
+            "iterations": 8192,
+            "p95Ns": 42,
+            "p99Ns": 292,
+            "maxNs": 4000
+          },
+          {
+            "probe": "48k -> 44100 worker, 128 project frames",
+            "iterations": 8918,
+            "p95Ns": 63416,
+            "p99Ns": 291667,
+            "maxNs": 8580625
+          },
+          {
+            "probe": "44100 buffered callback, 128 device frames",
+            "iterations": 8192,
+            "p95Ns": 167,
+            "p99Ns": 458,
+            "maxNs": 21250
+          },
+          {
+            "probe": "48k -> 96000 worker, 128 project frames",
+            "iterations": 4097,
+            "p95Ns": 125709,
+            "p99Ns": 588125,
+            "maxNs": 7609125
+          },
+          {
+            "probe": "96000 buffered callback, 128 device frames",
+            "iterations": 8192,
+            "p95Ns": 125,
+            "p99Ns": 416,
+            "maxNs": 82875
+          },
+          {
+            "probe": "48k -> 192000 worker, 128 project frames",
+            "iterations": 2049,
+            "p95Ns": 173791,
+            "p99Ns": 648708,
+            "maxNs": 3556083
+          },
+          {
+            "probe": "192000 buffered callback, 128 device frames",
+            "iterations": 8192,
+            "p95Ns": 84,
+            "p99Ns": 292,
+            "maxNs": 18875
+          }
+        ]
+      }
+    },
+    "web": {
+      "browser": "160.0.8195.19",
+      "offlineExport": {
+        "frames": 4800,
+        "tiers": [
+          "256-sinc",
+          "64-sinc",
+          "512-sinc"
+        ],
+        "bitDepth": 24,
+        "sampleRate": 48000
+      },
+      "sinks": [
+        {
+          "sink": {
+            "type": "none"
+          },
+          "state": "suspended"
+        }
+      ],
+      "render": [
+        {
+          "song": "glass",
+          "underruns": 0
+        }
+      ],
+      "watch": {
+        "validUpdate": true,
+        "syntaxFailureRetainsGraph": true,
+        "runtimeFailureRetainsGraph": true,
+        "recovery": true,
+        "diagnostics": {
+          "underruns": 0,
+          "bufferedFrames": 1536,
+          "sampleRate": 48000,
+          "running": true
+        },
+        "audioSinks": [
+          {
+            "sink": {
+              "type": "none"
+            },
+            "state": "running"
+          }
+        ]
+      }
+    },
+    "displayTape": {
+      "benchmark": "tape-motion",
+      "mode": "display",
+      "cpu": "Apple M5 Max",
+      "os": "darwin 27.3.0",
+      "device": "simulated",
+      "sampleRate": 48000,
+      "blockSize": 128,
+      "callbackP95": null,
+      "callbackP99": null,
+      "cpuUtilization": null,
+      "warmup": 1,
+      "rounds": 6,
+      "maxGapMs": 35.886,
+      "runs": [
+        {
+          "round": 0,
+          "distinctPosesPerSecond": 133.973,
+          "activeWindowPaints": 980,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": false,
+          "observedMs": 7314.014,
+          "untilFirstPaintMs": 4.457,
+          "sinceLastPoseMs": 2.101,
+          "repeatedPaints": 0,
+          "paintIntervalMs": {
+            "count": 979,
+            "p50": 6.945,
+            "p95": 8.094,
+            "p99": 28.297,
+            "max": 36.108
+          },
+          "poseIntervalMs": {
+            "count": 979,
+            "p50": 6.945,
+            "p95": 8.094,
+            "p99": 28.297,
+            "max": 36.108
+          },
+          "deckPaintUs": {
+            "count": 980,
+            "p50": 101.75,
+            "p95": 114.25,
+            "p99": 141.834,
+            "max": 191.208
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1176061,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.5,
+          "diagnostic": "none"
+        },
+        {
+          "round": 1,
+          "distinctPosesPerSecond": 135.648,
+          "activeWindowPaints": 961,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": false,
+          "observedMs": 7084.426,
+          "untilFirstPaintMs": 4.869,
+          "sinceLastPoseMs": 2.393,
+          "repeatedPaints": 0,
+          "paintIntervalMs": {
+            "count": 960,
+            "p50": 6.928,
+            "p95": 7.946,
+            "p99": 21.584,
+            "max": 35.886
+          },
+          "poseIntervalMs": {
+            "count": 960,
+            "p50": 6.928,
+            "p95": 7.946,
+            "p99": 21.584,
+            "max": 35.886
+          },
+          "deckPaintUs": {
+            "count": 961,
+            "p50": 102.875,
+            "p95": 117.333,
+            "p99": 151.667,
+            "max": 187.625
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1174653,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.5,
+          "diagnostic": "none"
+        },
+        {
+          "round": 2,
+          "distinctPosesPerSecond": 137.952,
+          "activeWindowPaints": 939,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": false,
+          "observedMs": 6803.47,
+          "untilFirstPaintMs": 1.509,
+          "sinceLastPoseMs": 2.496,
+          "repeatedPaints": 0,
+          "paintIntervalMs": {
+            "count": 938,
+            "p50": 6.934,
+            "p95": 7.8,
+            "p99": 21.025,
+            "max": 32.274
+          },
+          "poseIntervalMs": {
+            "count": 938,
+            "p50": 6.934,
+            "p95": 7.8,
+            "p99": 21.025,
+            "max": 32.274
+          },
+          "deckPaintUs": {
+            "count": 939,
+            "p50": 102.542,
+            "p95": 118.084,
+            "p99": 156.417,
+            "max": 197.125
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1175933,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.9,
+          "diagnostic": "none"
+        },
+        {
+          "round": 3,
+          "distinctPosesPerSecond": 140.653,
+          "activeWindowPaints": 932,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": false,
+          "observedMs": 6622.343,
+          "untilFirstPaintMs": 0.091,
+          "sinceLastPoseMs": 3.104,
+          "repeatedPaints": 0,
+          "paintIntervalMs": {
+            "count": 931,
+            "p50": 6.917,
+            "p95": 7.781,
+            "p99": 14.203,
+            "max": 28.712
+          },
+          "poseIntervalMs": {
+            "count": 931,
+            "p50": 6.917,
+            "p95": 7.781,
+            "p99": 14.203,
+            "max": 28.712
+          },
+          "deckPaintUs": {
+            "count": 932,
+            "p50": 102.833,
+            "p95": 112.459,
+            "p99": 124.166,
+            "max": 163.625
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1176701,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.7,
+          "diagnostic": "none"
+        },
+        {
+          "round": 4,
+          "distinctPosesPerSecond": 140.674,
+          "activeWindowPaints": 939,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": false,
+          "observedMs": 6671.697,
+          "untilFirstPaintMs": 0.942,
+          "sinceLastPoseMs": 2.875,
+          "repeatedPaints": 0,
+          "paintIntervalMs": {
+            "count": 938,
+            "p50": 6.923,
+            "p95": 7.723,
+            "p99": 14.235,
+            "max": 35.668
+          },
+          "poseIntervalMs": {
+            "count": 938,
+            "p50": 6.923,
+            "p95": 7.723,
+            "p99": 14.235,
+            "max": 35.668
+          },
+          "deckPaintUs": {
+            "count": 939,
+            "p50": 102.292,
+            "p95": 114.125,
+            "p99": 146.042,
+            "max": 182.208
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1175677,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.9,
+          "diagnostic": "none"
+        },
+        {
+          "round": 5,
+          "distinctPosesPerSecond": 139.999,
+          "activeWindowPaints": 951,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": false,
+          "observedMs": 6798.097,
+          "untilFirstPaintMs": 9.823,
+          "sinceLastPoseMs": 2.513,
+          "repeatedPaints": 0,
+          "paintIntervalMs": {
+            "count": 950,
+            "p50": 6.939,
+            "p95": 7.683,
+            "p99": 14.58,
+            "max": 28.606
+          },
+          "poseIntervalMs": {
+            "count": 950,
+            "p50": 6.939,
+            "p95": 7.683,
+            "p99": 14.58,
+            "max": 28.606
+          },
+          "deckPaintUs": {
+            "count": 951,
+            "p50": 102.708,
+            "p95": 122.625,
+            "p99": 155.083,
+            "max": 189.5
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1176189,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.7,
+          "diagnostic": "none"
+        },
+        {
+          "round": 6,
+          "distinctPosesPerSecond": 139.459,
+          "activeWindowPaints": 954,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": false,
+          "observedMs": 6839.245,
+          "untilFirstPaintMs": 3.676,
+          "sinceLastPoseMs": 2.019,
+          "repeatedPaints": 0,
+          "paintIntervalMs": {
+            "count": 953,
+            "p50": 6.935,
+            "p95": 7.683,
+            "p99": 14.424,
+            "max": 28.896
+          },
+          "poseIntervalMs": {
+            "count": 953,
+            "p50": 6.935,
+            "p95": 7.683,
+            "p99": 14.424,
+            "max": 28.896
+          },
+          "deckPaintUs": {
+            "count": 954,
+            "p50": 102,
+            "p95": 112.125,
+            "p99": 148.959,
+            "max": 179.917
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1175037,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.6,
+          "diagnostic": "none"
+        }
+      ]
+    },
+    "forcedTape": {
+      "benchmark": "tape-motion",
+      "mode": "forced",
+      "cpu": "Apple M5 Max",
+      "os": "darwin 27.3.0",
+      "device": "simulated",
+      "sampleRate": 48000,
+      "blockSize": 128,
+      "callbackP95": null,
+      "callbackP99": null,
+      "cpuUtilization": null,
+      "warmup": 1,
+      "rounds": 6,
+      "maxGapMs": 29.757,
+      "runs": [
+        {
+          "round": 0,
+          "distinctPosesPerSecond": 146.148,
+          "activeWindowPaints": 962,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": true,
+          "observedMs": 6504.11,
+          "untilFirstPaintMs": 1.35,
+          "sinceLastPoseMs": 2.499,
+          "repeatedPaints": 11,
+          "paintIntervalMs": {
+            "count": 961,
+            "p50": 6.544,
+            "p95": 8.456,
+            "p99": 13.1,
+            "max": 20.548
+          },
+          "poseIntervalMs": {
+            "count": 950,
+            "p50": 6.544,
+            "p95": 8.545,
+            "p99": 14.28,
+            "max": 28.946
+          },
+          "deckPaintUs": {
+            "count": 962,
+            "p50": 112.875,
+            "p95": 143.875,
+            "p99": 179.459,
+            "max": 238.666
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1176829,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.8,
+          "diagnostic": "none"
+        },
+        {
+          "round": 1,
+          "distinctPosesPerSecond": 144.078,
+          "activeWindowPaints": 949,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": true,
+          "observedMs": 6511.702,
+          "untilFirstPaintMs": 5.532,
+          "sinceLastPoseMs": 2.747,
+          "repeatedPaints": 11,
+          "paintIntervalMs": {
+            "count": 948,
+            "p50": 6.534,
+            "p95": 11.62,
+            "p99": 13.101,
+            "max": 20.148
+          },
+          "poseIntervalMs": {
+            "count": 937,
+            "p50": 6.541,
+            "p95": 12.214,
+            "p99": 14.258,
+            "max": 28.703
+          },
+          "deckPaintUs": {
+            "count": 949,
+            "p50": 108.292,
+            "p95": 136.959,
+            "p99": 168.958,
+            "max": 191.875
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1178621,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 4.2,
+          "diagnostic": "none"
+        },
+        {
+          "round": 2,
+          "distinctPosesPerSecond": 138.472,
+          "activeWindowPaints": 976,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": true,
+          "observedMs": 6897.006,
+          "untilFirstPaintMs": 5.315,
+          "sinceLastPoseMs": 2.21,
+          "repeatedPaints": 21,
+          "paintIntervalMs": {
+            "count": 975,
+            "p50": 6.769,
+            "p95": 11.624,
+            "p99": 12.969,
+            "max": 20.865
+          },
+          "poseIntervalMs": {
+            "count": 954,
+            "p50": 6.774,
+            "p95": 12.268,
+            "p99": 15.77,
+            "max": 28.03
+          },
+          "deckPaintUs": {
+            "count": 976,
+            "p50": 107.042,
+            "p95": 131.75,
+            "p99": 170.167,
+            "max": 212.833
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1176573,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.9,
+          "diagnostic": "none"
+        },
+        {
+          "round": 3,
+          "distinctPosesPerSecond": 144.121,
+          "activeWindowPaints": 953,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": true,
+          "observedMs": 6535.883,
+          "untilFirstPaintMs": 4.321,
+          "sinceLastPoseMs": 2.309,
+          "repeatedPaints": 11,
+          "paintIntervalMs": {
+            "count": 952,
+            "p50": 6.657,
+            "p95": 8.493,
+            "p99": 12.932,
+            "max": 19.928
+          },
+          "poseIntervalMs": {
+            "count": 941,
+            "p50": 6.658,
+            "p95": 8.791,
+            "p99": 14.002,
+            "max": 26.74
+          },
+          "deckPaintUs": {
+            "count": 953,
+            "p50": 111.709,
+            "p95": 137.083,
+            "p99": 171.958,
+            "max": 217
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1176829,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 4,
+          "diagnostic": "none"
+        },
+        {
+          "round": 4,
+          "distinctPosesPerSecond": 143.628,
+          "activeWindowPaints": 957,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": true,
+          "observedMs": 6572.377,
+          "untilFirstPaintMs": 4.098,
+          "sinceLastPoseMs": 2.715,
+          "repeatedPaints": 13,
+          "paintIntervalMs": {
+            "count": 956,
+            "p50": 6.653,
+            "p95": 8.237,
+            "p99": 12.855,
+            "max": 20.92
+          },
+          "poseIntervalMs": {
+            "count": 943,
+            "p50": 6.657,
+            "p95": 8.451,
+            "p99": 14.475,
+            "max": 27.462
+          },
+          "deckPaintUs": {
+            "count": 957,
+            "p50": 110.5,
+            "p95": 136.125,
+            "p99": 169.333,
+            "max": 230.25
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1176317,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 4.3,
+          "diagnostic": "none"
+        },
+        {
+          "round": 5,
+          "distinctPosesPerSecond": 145.671,
+          "activeWindowPaints": 936,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": true,
+          "observedMs": 6367.986,
+          "untilFirstPaintMs": 1.918,
+          "sinceLastPoseMs": 2.433,
+          "repeatedPaints": 8,
+          "paintIntervalMs": {
+            "count": 935,
+            "p50": 6.621,
+            "p95": 8.246,
+            "p99": 12.7,
+            "max": 18.374
+          },
+          "poseIntervalMs": {
+            "count": 927,
+            "p50": 6.623,
+            "p95": 8.259,
+            "p99": 12.845,
+            "max": 29.757
+          },
+          "deckPaintUs": {
+            "count": 936,
+            "p50": 122.625,
+            "p95": 141.875,
+            "p99": 196.333,
+            "max": 225.083
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1174525,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.6,
+          "diagnostic": "none"
+        },
+        {
+          "round": 6,
+          "distinctPosesPerSecond": 148.28,
+          "activeWindowPaints": 968,
+          "inactiveLimitRemovedForProbe": false,
+          "forcedRedraw": true,
+          "observedMs": 6470.686,
+          "untilFirstPaintMs": 0.81,
+          "sinceLastPoseMs": 2.399,
+          "repeatedPaints": 8,
+          "paintIntervalMs": {
+            "count": 967,
+            "p50": 6.487,
+            "p95": 8.48,
+            "p99": 12.964,
+            "max": 18.648
+          },
+          "poseIntervalMs": {
+            "count": 959,
+            "p50": 6.492,
+            "p95": 8.583,
+            "p99": 13.084,
+            "max": 21.551
+          },
+          "deckPaintUs": {
+            "count": 968,
+            "p50": 110.791,
+            "p95": 139.542,
+            "p99": 180.708,
+            "max": 208.209
+          },
+          "power": "Unknown",
+          "thermal": "Fair",
+          "frame": 1176445,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 4.1,
+          "diagnostic": "none"
+        }
+      ]
+    },
+    "investigation": {
+      "scope": "Separate diagnostic runs. Initial paired runs used a driver that forced redraws every ~12 ms in addition to display-link updates. It restarts the display link. Three measured runs with the new animation show >1 s gaps. No sampled stack during an affected interval. Root cause undetermined.",
+      "initialForcedPairRuns": [
+        {
+          "round": 0,
+          "order": [
+            "previous",
+            "current"
+          ],
+          "previous": {
+            "kind": "previous",
+            "round": 0,
+            "distinctPosesPerSecond": 26.122,
+            "activeWindowPaints": 544,
+            "inactiveLimitRemovedForProbe": false,
+            "power": "Unknown",
+            "thermal": "Fair",
+            "repeatedPaints": 363,
+            "poseIntervalMs": {
+              "count": 180,
+              "p50": 35.133,
+              "p95": 43.67,
+              "p99": 76.051,
+              "max": 77.952
+            },
+            "deckPaintUs": {
+              "count": 544,
+              "p50": 153.208,
+              "p95": 171.5,
+              "p99": 209.708,
+              "max": 236.083
+            },
+            "frame": 1175933,
+            "xruns": 0,
+            "faults": 0,
+            "engineLoadPercent": 3.4,
+            "diagnostic": "none"
+          },
+          "current": {
+            "kind": "current",
+            "round": 0,
+            "distinctPosesPerSecond": 134.197,
+            "activeWindowPaints": 964,
+            "inactiveLimitRemovedForProbe": false,
+            "power": "Unknown",
+            "thermal": "Fair",
+            "repeatedPaints": 15,
+            "poseIntervalMs": {
+              "count": 948,
+              "p50": 5.959,
+              "p95": 8.011,
+              "p99": 19.112,
+              "max": 1006.475
+            },
+            "deckPaintUs": {
+              "count": 964,
+              "p50": 99.5,
+              "p95": 109.917,
+              "p99": 137.958,
+              "max": 160.916
+            },
+            "frame": 1196541,
+            "xruns": 0,
+            "faults": 0,
+            "engineLoadPercent": 3.4,
+            "diagnostic": "none"
+          }
+        },
+        {
+          "round": 1,
+          "order": [
+            "current",
+            "previous"
+          ],
+          "previous": {
+            "kind": "previous",
+            "round": 1,
+            "distinctPosesPerSecond": 25.56,
+            "activeWindowPaints": 523,
+            "inactiveLimitRemovedForProbe": false,
+            "power": "Unknown",
+            "thermal": "Fair",
+            "repeatedPaints": 348,
+            "poseIntervalMs": {
+              "count": 174,
+              "p50": 36.179,
+              "p95": 43.89,
+              "p99": 79.098,
+              "max": 81.064
+            },
+            "deckPaintUs": {
+              "count": 523,
+              "p50": 157.583,
+              "p95": 169.667,
+              "p99": 186.042,
+              "max": 219.417
+            },
+            "frame": 1177725,
+            "xruns": 0,
+            "faults": 0,
+            "engineLoadPercent": 3.3,
+            "diagnostic": "none"
+          },
+          "current": {
+            "kind": "current",
+            "round": 1,
+            "distinctPosesPerSecond": 127.422,
+            "activeWindowPaints": 850,
+            "inactiveLimitRemovedForProbe": false,
+            "power": "Unknown",
+            "thermal": "Fair",
+            "repeatedPaints": 13,
+            "poseIntervalMs": {
+              "count": 836,
+              "p50": 6.284,
+              "p95": 9.023,
+              "p99": 17.556,
+              "max": 1006.181
+            },
+            "deckPaintUs": {
+              "count": 850,
+              "p50": 101.5,
+              "p95": 114.416,
+              "p99": 153.459,
+              "max": 180.125
+            },
+            "frame": 1177725,
+            "xruns": 0,
+            "faults": 0,
+            "engineLoadPercent": 3.6,
+            "diagnostic": "none"
+          }
+        },
+        {
+          "round": 2,
+          "order": [
+            "previous",
+            "current"
+          ],
+          "previous": {
+            "kind": "previous",
+            "round": 2,
+            "distinctPosesPerSecond": 25.699,
+            "activeWindowPaints": 535,
+            "inactiveLimitRemovedForProbe": false,
+            "power": "Unknown",
+            "thermal": "Fair",
+            "repeatedPaints": 358,
+            "poseIntervalMs": {
+              "count": 176,
+              "p50": 37.157,
+              "p95": 43.279,
+              "p99": 76.98,
+              "max": 77.23
+            },
+            "deckPaintUs": {
+              "count": 535,
+              "p50": 157.833,
+              "p95": 170.333,
+              "p99": 196.625,
+              "max": 267.417
+            },
+            "frame": 1177341,
+            "xruns": 0,
+            "faults": 0,
+            "engineLoadPercent": 3.1,
+            "diagnostic": "none"
+          },
+          "current": {
+            "kind": "current",
+            "round": 2,
+            "distinctPosesPerSecond": 142.654,
+            "activeWindowPaints": 1056,
+            "inactiveLimitRemovedForProbe": false,
+            "power": "Unknown",
+            "thermal": "Fair",
+            "repeatedPaints": 31,
+            "poseIntervalMs": {
+              "count": 1024,
+              "p50": 6.375,
+              "p95": 11.654,
+              "p99": 27.147,
+              "max": 35.649
+            },
+            "deckPaintUs": {
+              "count": 1056,
+              "p50": 101.375,
+              "p95": 115.166,
+              "p99": 151.459,
+              "max": 326.125
+            },
+            "frame": 1175421,
+            "xruns": 0,
+            "faults": 0,
+            "engineLoadPercent": 3.5,
+            "diagnostic": "none"
+          }
+        },
+        {
+          "round": 3,
+          "order": [
+            "current",
+            "previous"
+          ],
+          "previous": {
+            "kind": "previous",
+            "round": 3,
+            "distinctPosesPerSecond": 25.621,
+            "activeWindowPaints": 501,
+            "inactiveLimitRemovedForProbe": false,
+            "power": "Unknown",
+            "thermal": "Fair",
+            "repeatedPaints": 336,
+            "poseIntervalMs": {
+              "count": 164,
+              "p50": 35.58,
+              "p95": 46.507,
+              "p99": 77.737,
+              "max": 77.755
+            },
+            "deckPaintUs": {
+              "count": 501,
+              "p50": 156.708,
+              "p95": 172.833,
+              "p99": 200.208,
+              "max": 215.209
+            },
+            "frame": 1177853,
+            "xruns": 0,
+            "faults": 0,
+            "engineLoadPercent": 3.9,
+            "diagnostic": "none"
+          },
+          "current": {
+            "kind": "current",
+            "round": 3,
+            "distinctPosesPerSecond": 126.802,
+            "activeWindowPaints": 836,
+            "inactiveLimitRemovedForProbe": false,
+            "power": "Unknown",
+            "thermal": "Fair",
+            "repeatedPaints": 12,
+            "poseIntervalMs": {
+              "count": 823,
+              "p50": 6.302,
+              "p95": 8.427,
+              "p99": 17.21,
+              "max": 1008.441
+            },
+            "deckPaintUs": {
+              "count": 836,
+              "p50": 101.083,
+              "p95": 111.541,
+              "p99": 143.5,
+              "max": 158.167
+            },
+            "frame": 1176445,
+            "xruns": 0,
+            "faults": 0,
+            "engineLoadPercent": 3.5,
+            "diagnostic": "none"
+          }
+        },
+        {
+          "round": 4,
+          "order": [
+            "previous",
+            "current"
+          ],
+          "previous": {
+            "kind": "previous",
+            "round": 4,
+            "distinctPosesPerSecond": 25.628,
+            "activeWindowPaints": 494,
+            "inactiveLimitRemovedForProbe": false,
+            "power": "Unknown",
+            "thermal": "Fair",
+            "repeatedPaints": 332,
+            "poseIntervalMs": {
+              "count": 161,
+              "p50": 37.788,
+              "p95": 43.786,
+              "p99": 76.26,
+              "max": 76.798
+            },
+            "deckPaintUs": {
+              "count": 494,
+              "p50": 155.166,
+              "p95": 178,
+              "p99": 204.75,
+              "max": 223.666
+            },
+            "frame": 1175165,
+            "xruns": 0,
+            "faults": 0,
+            "engineLoadPercent": 3.4,
+            "diagnostic": "none"
+          },
+          "current": {
+            "kind": "current",
+            "round": 4,
+            "distinctPosesPerSecond": 143.459,
+            "activeWindowPaints": 946,
+            "inactiveLimitRemovedForProbe": false,
+            "power": "Unknown",
+            "thermal": "Fair",
+            "repeatedPaints": 13,
+            "poseIntervalMs": {
+              "count": 932,
+              "p50": 6.332,
+              "p95": 10.632,
+              "p99": 14.849,
+              "max": 217.655
+            },
+            "deckPaintUs": {
+              "count": 946,
+              "p50": 101.25,
+              "p95": 115.417,
+              "p99": 142.083,
+              "max": 178.333
+            },
+            "frame": 1176061,
+            "xruns": 0,
+            "faults": 0,
+            "engineLoadPercent": 3.7,
+            "diagnostic": "none"
+          }
+        },
+        {
+          "round": 5,
+          "order": [
+            "current",
+            "previous"
+          ],
+          "previous": {
+            "kind": "previous",
+            "round": 5,
+            "distinctPosesPerSecond": 25.907,
+            "activeWindowPaints": 495,
+            "inactiveLimitRemovedForProbe": false,
+            "power": "Unknown",
+            "thermal": "Fair",
+            "repeatedPaints": 327,
+            "poseIntervalMs": {
+              "count": 167,
+              "p50": 38.602,
+              "p95": 43.169,
+              "p99": 69.745,
+              "max": 76.555
+            },
+            "deckPaintUs": {
+              "count": 495,
+              "p50": 156.125,
+              "p95": 167.625,
+              "p99": 192.292,
+              "max": 213.625
+            },
+            "frame": 1176701,
+            "xruns": 0,
+            "faults": 0,
+            "engineLoadPercent": 3.4,
+            "diagnostic": "none"
+          },
+          "current": {
+            "kind": "current",
+            "round": 5,
+            "distinctPosesPerSecond": 128.962,
+            "activeWindowPaints": 846,
+            "inactiveLimitRemovedForProbe": false,
+            "power": "Unknown",
+            "thermal": "Fair",
+            "repeatedPaints": 11,
+            "poseIntervalMs": {
+              "count": 834,
+              "p50": 6.108,
+              "p95": 8.571,
+              "p99": 13.111,
+              "max": 1010.295
+            },
+            "deckPaintUs": {
+              "count": 846,
+              "p50": 102.333,
+              "p95": 116.709,
+              "p99": 148.125,
+              "max": 165.125
+            },
+            "frame": 1176445,
+            "xruns": 0,
+            "faults": 0,
+            "engineLoadPercent": 3.2,
+            "diagnostic": "none"
+          }
+        },
+        {
+          "round": 6,
+          "order": [
+            "previous",
+            "current"
+          ],
+          "previous": {
+            "kind": "previous",
+            "round": 6,
+            "distinctPosesPerSecond": 25.059,
+            "activeWindowPaints": 520,
+            "inactiveLimitRemovedForProbe": false,
+            "power": "Unknown",
+            "thermal": "Fair",
+            "repeatedPaints": 350,
+            "poseIntervalMs": {
+              "count": 169,
+              "p50": 37.974,
+              "p95": 69.681,
+              "p99": 77.632,
+              "max": 83.588
+            },
+            "deckPaintUs": {
+              "count": 520,
+              "p50": 155.417,
+              "p95": 169.75,
+              "p99": 191.875,
+              "max": 232.959
+            },
+            "frame": 1175805,
+            "xruns": 0,
+            "faults": 0,
+            "engineLoadPercent": 3.5,
+            "diagnostic": "none"
+          },
+          "current": {
+            "kind": "current",
+            "round": 6,
+            "distinctPosesPerSecond": 147.431,
+            "activeWindowPaints": 1001,
+            "inactiveLimitRemovedForProbe": false,
+            "power": "Unknown",
+            "thermal": "Fair",
+            "repeatedPaints": 14,
+            "poseIntervalMs": {
+              "count": 986,
+              "p50": 6.305,
+              "p95": 9.39,
+              "p99": 20.928,
+              "max": 38.218
+            },
+            "deckPaintUs": {
+              "count": 1001,
+              "p50": 102.084,
+              "p95": 115.917,
+              "p99": 148.791,
+              "max": 514.291
+            },
+            "frame": 1176189,
+            "xruns": 0,
+            "faults": 0,
+            "engineLoadPercent": 3.6,
+            "diagnostic": "none"
+          }
+        }
+      ],
+      "diagnostics": "combined = forced refresh + displayLayer while polling. passive = no driver after the first three poll ticks. Diagnostic builds tracked gaps over 50 ms. Sampled runs used /usr/bin/sample on the new process only. Excluded from the display cadence comparison.",
+      "reels-drives": [
+        {
+          "kind": "combined",
+          "round": 0,
+          "distinctPosesPerSecond": 153.768,
+          "activeWindowPaints": 982,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 4,
+          "poseIntervalMs": {
+            "count": 977,
+            "p50": 6.332,
+            "p95": 8.203,
+            "p99": 12.859,
+            "max": 15.866
+          },
+          "deckPaintUs": {
+            "count": 982,
+            "p50": 101.458,
+            "p95": 123.958,
+            "p99": 155.583,
+            "max": 190.125
+          },
+          "frame": 1176445,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 4.1,
+          "diagnostic": "none"
+        },
+        {
+          "kind": "passive",
+          "round": 1,
+          "distinctPosesPerSecond": 139.336,
+          "activeWindowPaints": 908,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 0,
+          "poseIntervalMs": {
+            "count": 907,
+            "p50": 6.944,
+            "p95": 8.001,
+            "p99": 14.347,
+            "max": 23.27
+          },
+          "deckPaintUs": {
+            "count": 908,
+            "p50": 103.167,
+            "p95": 113.125,
+            "p99": 134.042,
+            "max": 198.125
+          },
+          "frame": 1176957,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.3,
+          "diagnostic": "none"
+        },
+        {
+          "kind": "combined",
+          "round": 2,
+          "distinctPosesPerSecond": 151.793,
+          "activeWindowPaints": 964,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 5,
+          "poseIntervalMs": {
+            "count": 958,
+            "p50": 6.494,
+            "p95": 8.231,
+            "p99": 12.604,
+            "max": 18.677
+          },
+          "deckPaintUs": {
+            "count": 964,
+            "p50": 103.084,
+            "p95": 115.083,
+            "p99": 149.083,
+            "max": 205.125
+          },
+          "frame": 1176573,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.4,
+          "diagnostic": "none"
+        },
+        {
+          "kind": "passive",
+          "round": 3,
+          "distinctPosesPerSecond": 136.598,
+          "activeWindowPaints": 893,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 1,
+          "poseIntervalMs": {
+            "count": 891,
+            "p50": 6.963,
+            "p95": 8.32,
+            "p99": 20.344,
+            "max": 42.822
+          },
+          "deckPaintUs": {
+            "count": 893,
+            "p50": 102.75,
+            "p95": 113.625,
+            "p99": 143.75,
+            "max": 162.417
+          },
+          "frame": 1177341,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.8,
+          "diagnostic": "none"
+        },
+        {
+          "kind": "combined",
+          "round": 4,
+          "distinctPosesPerSecond": 146.252,
+          "activeWindowPaints": 1056,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 35,
+          "poseIntervalMs": {
+            "count": 1020,
+            "p50": 6.396,
+            "p95": 9.524,
+            "p99": 19.913,
+            "max": 46.89
+          },
+          "deckPaintUs": {
+            "count": 1056,
+            "p50": 101.166,
+            "p95": 114.541,
+            "p99": 143.625,
+            "max": 219.291
+          },
+          "frame": 1177981,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.6,
+          "diagnostic": "none"
+        },
+        {
+          "kind": "passive",
+          "round": 5,
+          "distinctPosesPerSecond": 137.582,
+          "activeWindowPaints": 929,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 1,
+          "poseIntervalMs": {
+            "count": 927,
+            "p50": 6.907,
+            "p95": 8.005,
+            "p99": 20.862,
+            "max": 41.572
+          },
+          "deckPaintUs": {
+            "count": 929,
+            "p50": 101.959,
+            "p95": 112.791,
+            "p99": 121.458,
+            "max": 176.625
+          },
+          "frame": 1174397,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.6,
+          "diagnostic": "none"
+        },
+        {
+          "kind": "combined",
+          "round": 6,
+          "distinctPosesPerSecond": 148.209,
+          "activeWindowPaints": 996,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 17,
+          "poseIntervalMs": {
+            "count": 978,
+            "p50": 6.513,
+            "p95": 8.247,
+            "p99": 14.87,
+            "max": 35.277
+          },
+          "deckPaintUs": {
+            "count": 996,
+            "p50": 104.084,
+            "p95": 115.125,
+            "p99": 151.417,
+            "max": 183.666
+          },
+          "frame": 1173757,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.2,
+          "diagnostic": "none"
+        },
+        {
+          "kind": "passive",
+          "round": 7,
+          "distinctPosesPerSecond": 139.082,
+          "activeWindowPaints": 947,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 1,
+          "poseIntervalMs": {
+            "count": 945,
+            "p50": 6.916,
+            "p95": 7.842,
+            "p99": 20.601,
+            "max": 41.788
+          },
+          "deckPaintUs": {
+            "count": 947,
+            "p50": 100.584,
+            "p95": 112,
+            "p99": 125.75,
+            "max": 177.375
+          },
+          "frame": 1174781,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.6,
+          "diagnostic": "none"
+        }
+      ],
+      "reels-pressure": [
+        {
+          "kind": "combined",
+          "round": 10,
+          "distinctPosesPerSecond": 146.44,
+          "activeWindowPaints": 965,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 10,
+          "poseIntervalMs": {
+            "count": 954,
+            "p50": 6.435,
+            "p95": 11.173,
+            "p99": 13.434,
+            "max": 35.213
+          },
+          "deckPaintUs": {
+            "count": 965,
+            "p50": 101.709,
+            "p95": 114.167,
+            "p99": 144.416,
+            "max": 185.542
+          },
+          "frame": 1177725,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.3,
+          "diagnostic": "none"
+        },
+        {
+          "kind": "combined",
+          "round": 11,
+          "distinctPosesPerSecond": 152.113,
+          "activeWindowPaints": 962,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 3,
+          "poseIntervalMs": {
+            "count": 958,
+            "p50": 6.367,
+            "p95": 8.35,
+            "p99": 12.536,
+            "max": 24.936
+          },
+          "deckPaintUs": {
+            "count": 962,
+            "p50": 102.75,
+            "p95": 117.375,
+            "p99": 155.333,
+            "max": 174.667
+          },
+          "frame": 1177981,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.7,
+          "diagnostic": "none"
+        },
+        {
+          "kind": "combined",
+          "round": 12,
+          "distinctPosesPerSecond": 145.718,
+          "activeWindowPaints": 947,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 10,
+          "poseIntervalMs": {
+            "count": 936,
+            "p50": 6.575,
+            "p95": 8.533,
+            "p99": 13,
+            "max": 51.718
+          },
+          "deckPaintUs": {
+            "count": 947,
+            "p50": 103.75,
+            "p95": 118.292,
+            "p99": 155.25,
+            "max": 216.25
+          },
+          "frame": 1176957,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.5,
+          "diagnostic": "none"
+        },
+        {
+          "kind": "combined",
+          "round": 13,
+          "distinctPosesPerSecond": 153.313,
+          "activeWindowPaints": 981,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 5,
+          "poseIntervalMs": {
+            "count": 975,
+            "p50": 6.286,
+            "p95": 8.019,
+            "p99": 12.872,
+            "max": 21.168
+          },
+          "deckPaintUs": {
+            "count": 981,
+            "p50": 101.75,
+            "p95": 114.167,
+            "p99": 149.125,
+            "max": 264.167
+          },
+          "frame": 1178109,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.3,
+          "diagnostic": "none"
+        },
+        {
+          "kind": "combined",
+          "round": 14,
+          "distinctPosesPerSecond": 150.35,
+          "activeWindowPaints": 1014,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 15,
+          "poseIntervalMs": {
+            "count": 998,
+            "p50": 6.312,
+            "p95": 8.44,
+            "p99": 17.403,
+            "max": 30.708
+          },
+          "deckPaintUs": {
+            "count": 1014,
+            "p50": 100.875,
+            "p95": 112.084,
+            "p99": 150.75,
+            "max": 178.208
+          },
+          "frame": 1177341,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.2,
+          "diagnostic": "none"
+        },
+        {
+          "kind": "combined",
+          "round": 15,
+          "distinctPosesPerSecond": 146.544,
+          "activeWindowPaints": 956,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 5,
+          "poseIntervalMs": {
+            "count": 950,
+            "p50": 6.505,
+            "p95": 8.687,
+            "p99": 15.509,
+            "max": 33.749
+          },
+          "deckPaintUs": {
+            "count": 956,
+            "p50": 100.834,
+            "p95": 113.041,
+            "p99": 140.958,
+            "max": 189.541
+          },
+          "frame": 1177341,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.6,
+          "diagnostic": "none"
+        },
+        {
+          "kind": "combined",
+          "round": 16,
+          "distinctPosesPerSecond": 153.113,
+          "activeWindowPaints": 969,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 3,
+          "poseIntervalMs": {
+            "count": 965,
+            "p50": 6.29,
+            "p95": 8.562,
+            "p99": 12.816,
+            "max": 20.141
+          },
+          "deckPaintUs": {
+            "count": 969,
+            "p50": 101.417,
+            "p95": 127.542,
+            "p99": 157.292,
+            "max": 216.792
+          },
+          "frame": 1176957,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.9,
+          "diagnostic": "none"
+        },
+        {
+          "kind": "combined",
+          "round": 17,
+          "distinctPosesPerSecond": 163.976,
+          "activeWindowPaints": 1039,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 6,
+          "poseIntervalMs": {
+            "count": 1032,
+            "p50": 5.77,
+            "p95": 7.952,
+            "p99": 12.735,
+            "max": 28.152
+          },
+          "deckPaintUs": {
+            "count": 1039,
+            "p50": 100.875,
+            "p95": 113.917,
+            "p99": 151.541,
+            "max": 172.042
+          },
+          "frame": 1176317,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.1,
+          "diagnostic": "none"
+        },
+        {
+          "kind": "combined",
+          "round": 18,
+          "distinctPosesPerSecond": 162.171,
+          "activeWindowPaints": 1025,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 5,
+          "poseIntervalMs": {
+            "count": 1019,
+            "p50": 5.726,
+            "p95": 8.321,
+            "p99": 12.857,
+            "max": 26.158
+          },
+          "deckPaintUs": {
+            "count": 1025,
+            "p50": 99.459,
+            "p95": 111.291,
+            "p99": 140.583,
+            "max": 170.167
+          },
+          "frame": 1175933,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.3,
+          "diagnostic": "none"
+        },
+        {
+          "kind": "combined",
+          "round": 19,
+          "distinctPosesPerSecond": 162.065,
+          "activeWindowPaints": 1032,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 6,
+          "poseIntervalMs": {
+            "count": 1025,
+            "p50": 5.718,
+            "p95": 8.24,
+            "p99": 12.98,
+            "max": 24.641
+          },
+          "deckPaintUs": {
+            "count": 1032,
+            "p50": 99.666,
+            "p95": 110.583,
+            "p99": 138.708,
+            "max": 164.25
+          },
+          "frame": 1175549,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.3,
+          "diagnostic": "none"
+        },
+        {
+          "kind": "combined",
+          "round": 20,
+          "distinctPosesPerSecond": 162.285,
+          "activeWindowPaints": 1026,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 5,
+          "poseIntervalMs": {
+            "count": 1020,
+            "p50": 5.759,
+            "p95": 7.945,
+            "p99": 13.316,
+            "max": 19.72
+          },
+          "deckPaintUs": {
+            "count": 1026,
+            "p50": 100.542,
+            "p95": 113.75,
+            "p99": 141.625,
+            "max": 341.375
+          },
+          "frame": 1176573,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.5,
+          "diagnostic": "none"
+        }
+      ],
+      "reels-sample": [
+        {
+          "kind": "previous",
+          "round": 0,
+          "distinctPosesPerSecond": 24.086,
+          "activeWindowPaints": 454,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 302,
+          "poseIntervalMs": {
+            "count": 151,
+            "p50": 36.173,
+            "p95": 75.175,
+            "p99": 84.478,
+            "max": 306.026
+          },
+          "deckPaintUs": {
+            "count": 454,
+            "p50": 155.042,
+            "p95": 171.417,
+            "p99": 200.083,
+            "max": 2075.625
+          },
+          "frame": 1176445,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.3,
+          "diagnostic": "none"
+        },
+        {
+          "kind": "current",
+          "round": 0,
+          "distinctPosesPerSecond": 96.001,
+          "activeWindowPaints": 778,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 24,
+          "poseIntervalMs": {
+            "count": 753,
+            "p50": 9.599,
+            "p95": 18.969,
+            "p99": 31.074,
+            "max": 99.112
+          },
+          "deckPaintUs": {
+            "count": 778,
+            "p50": 103.125,
+            "p95": 114.792,
+            "p99": 3357.833,
+            "max": 5138.75
+          },
+          "frame": 1179389,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 5.2,
+          "diagnostic": "none"
+        },
+        {
+          "kind": "current",
+          "round": 1,
+          "distinctPosesPerSecond": 102.026,
+          "activeWindowPaints": 816,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 26,
+          "poseIntervalMs": {
+            "count": 789,
+            "p50": 9.255,
+            "p95": 16.658,
+            "p99": 34.056,
+            "max": 45.845
+          },
+          "deckPaintUs": {
+            "count": 816,
+            "p50": 103.166,
+            "p95": 117.666,
+            "p99": 2581.583,
+            "max": 4026.666
+          },
+          "frame": 1177341,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.3,
+          "diagnostic": "none"
+        },
+        {
+          "kind": "previous",
+          "round": 1,
+          "distinctPosesPerSecond": 25.549,
+          "activeWindowPaints": 486,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 325,
+          "poseIntervalMs": {
+            "count": 160,
+            "p50": 36.807,
+            "p95": 44.866,
+            "p99": 77.093,
+            "max": 83.604
+          },
+          "deckPaintUs": {
+            "count": 486,
+            "p50": 157.458,
+            "p95": 169.208,
+            "p99": 204.458,
+            "max": 243.75
+          },
+          "frame": 1175549,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.6,
+          "diagnostic": "none"
+        },
+        {
+          "kind": "previous",
+          "round": 2,
+          "distinctPosesPerSecond": 25.632,
+          "activeWindowPaints": 480,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 319,
+          "poseIntervalMs": {
+            "count": 160,
+            "p50": 38.503,
+            "p95": 44.731,
+            "p99": 76.28,
+            "max": 78.48
+          },
+          "deckPaintUs": {
+            "count": 480,
+            "p50": 159.333,
+            "p95": 174.458,
+            "p99": 198.709,
+            "max": 220.458
+          },
+          "frame": 1175549,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 3.7,
+          "diagnostic": "none"
+        },
+        {
+          "kind": "current",
+          "round": 2,
+          "distinctPosesPerSecond": 95.584,
+          "activeWindowPaints": 764,
+          "inactiveLimitRemovedForProbe": false,
+          "power": "Unknown",
+          "thermal": "Fair",
+          "repeatedPaints": 20,
+          "poseIntervalMs": {
+            "count": 743,
+            "p50": 9.523,
+            "p95": 16.627,
+            "p99": 31.233,
+            "max": 43.219
+          },
+          "deckPaintUs": {
+            "count": 764,
+            "p50": 103.375,
+            "p95": 115.042,
+            "p99": 148.958,
+            "max": 4136.167
+          },
+          "frame": 1175421,
+          "xruns": 0,
+          "faults": 0,
+          "engineLoadPercent": 10.9,
+          "diagnostic": "none"
+        }
+      ]
+    }
+  }
+}

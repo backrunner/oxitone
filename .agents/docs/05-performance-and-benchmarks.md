@@ -106,7 +106,8 @@ ACE 母带峰值、浏览器和原生整曲对照，以及长间隔回跳的耗�
   4,096 帧单声道固定噪声的两种 4× 插值、峰值统计、尾部排空与声道复位。
   `cargo test -p oxitone-dsp --lib meter::delivery` 核对脉冲、分块与两种滤波器各自较高的峰值。
 - `cargo bench -p oxitone-bench --bench dsp -- dsp/resampler` 同时测动态步进和
-  固定采样率，吞吐按实际输出采样数计算。每次确认完整消费输入。双声道以输出帧为单位，
+  固定采样率。固定时钟在同一输入块上分别跑离线导出的 64、256、512 抽头三档，
+  吞吐按实际输出采样数计算。每次确认完整消费输入。双声道以输出帧为单位，
   对照相同时钟下的两个独立声道与配对读头，覆盖升调、降调和高八度。
 - `cargo test -p oxitone-dsp -p oxitone-patina --lib oversample -- --nocapture` 检查
   归一化后的半带系数。以 5 Hz 步长扫过 0–20 kHz 和对应镜像，往返通带绝对偏差小于
@@ -254,6 +255,84 @@ ACE 母带峰值、浏览器和原生整曲对照，以及长间隔回跳的耗�
   100 次预热、1000 次采样，记录 p50/p95/p99。GPU 帧率、设备、sample rate、block size、
   callback、CPU utilization、xrun 未测记 null；不能用此基准宣称达到 FL Studio 完整交互/实时性能。
 
+- `preview/files` 用 `cargo test --release -p oxitone-preview benchmark_project_file_search -- --ignored --nocapture`
+  测量 64、1024 和 4096 个模块的索引重建和路径筛选。10 轮预热后测 100 轮，记录微秒 p50、p95 和 p99。
+  索引只处理文档中的路径，不含文件系统、界面绘制或引擎开销。
+- `cargo test --release -p oxitone-preview benchmark_dense_resolution -- --ignored --nocapture --test-threads=1`
+  使用 4096 个同名参数的本地描述，分别配置 0 或 2048 条实例自动化。预热 3 次，计时 40 次解析
+  已接受的参数、状态和 lane ID。按最近秩记录微秒 p50、p95、p99。每次结束均校验结果行数及
+  自动化参数个数，不计销毁。测试仅涉及控制侧数据，不加载厂商库，也不测窗口绘制或音频。
+- 开发构建保留断言和应用层调试信息。DSP 使用 `opt-level = 3`，GPUI、macOS 后端及 Taffy
+  使用 `opt-level = 2`，降低调试模式下采样处理、排版和绘制对交互的影响。
+  调试构建须以 `--viewer` 显式传入，在同一组设备中与另一调试构建交替测量，独立记录结果。
+- `cargo test --release -p oxitone-preview benchmark_dial_tracks -- --ignored --nocapture`
+  单独测混音台双极、普通和大号插件旋钮的 GPUI 圆弧路径构造。每组 32 个旋钮均匀覆盖全程，
+  预热 50 轮后测 1,000 轮。每轮包括底轨和非空的数值弧，给出 p50、p95、p99 纳秒。
+  不含刻度线、指针、文字、窗口布局、提交或屏幕呈现。
+- `node benchmarks/plugin-panels.mjs` 在 macOS 上依次打开 52 个临时 `.oxi` 工程。
+  先构建 Release 应用，可用 `--only=wavetable,tape` 选设备，`--gallery` 使用已校验的图册工程。
+  `--gallery --pages` 针对带连续参数的七个乐器副页，按页固定参数 ID。
+  重排控件后，任一版本找不到相同 ID 或不接受手势时该轮失败。结果不写入半对数据，保留失败日志，
+  继续测其余页面，最终退出非零。空路由矩阵没有连续控件，
+  使用 `smoke-builtin-panels.mjs --release --edit-panel` 验证选源和编辑。
+  `--oxp` 另测四个独立包的八个页面，可用 `--only=oxitone.bitwave,oxitone.patina` 过滤。
+  工程内置当前架构和摘要锁定的本地乐器及效果器，关闭内嵌插件与全局查找。每次记录页 ID、
+  工程采样率与块大小。普通设备和独立包分别运行。
+  `--reference=/path/to/Oxitone.app` 对比具备相同计时探针的旧版。两个应用分别用独立临时目录，
+  输入字节和操作参数必须相同。按设备和轮次交替先后顺序，`--rounds=N` 重复配对。
+  `failedAttempts` 记录失败的设备、页面、轮次、阶段和可用音频计数。配对未完成时双方都不计入结果。
+  显示同步消失或窗口焦点条件不成立就中止后续窗口，保留已经完成的配对。出现任何失败都以非零状态退出。
+  模拟输出。每个窗口先静置 500 ms，记录 750 ms 静止状态。开始播放后至少预热 500 ms，
+  等分析器收到有效信号，记录 1 s 播放，再用原生事件连续拖动可见参数 80 次，发送后等待 12 ms。
+  按 Escape 后检查投影已取消、工程版本和文件字节未变、播放继续、xrun 和 fault 为零。
+  在播放预热后、拖动前和结束时保存控制线程已采集的 worker 快照。累计块数、超期次数、
+  p95 / p99 / 最长耗时所在的 log₂ 直方图区间上界（ns）与当时的缓冲区帧数分列，欠载失败时也把快照留在日志中。
+  界面取到的累计值可能滞后一轮轮询。块超期和消费端欠载分别计数。
+  分别记录工作区开始组合到最后一层画布的 CPU 时间、相邻绘制间隔、动作派发耗时、
+  最早未绘制输入到新参数版本的时间，以及运动标记或卷盘发生移动的间隔。保留 p50、p95、p99、
+  最大值和超过 50 ms 的间隔明细。停止时统计面板实际重建次数。计时不包含 GPU 呈现。
+  默认只观察可见窗口的自然刷新，无帧或未激活则失败。独立的 `--forced` 适用于锁屏测试，
+  以名义 60 Hz 请求原生图层绘制，保留 GPUI 的后台限速。单独的 `--stress` 以名义 120 Hz 请求重绘，
+  在此模拟测试内取消非活动窗口间隔，保留系统电源和热保护。这两种手动刷新模式在未显示的
+  原生窗口中驱动图层，不激活应用。普通截图可设 `OXITONE_PREVIEW_CAPTURE_BACKGROUND=1`
+  保留可截图窗口并避免主动抢占焦点。前台计时仍要求自然刷新。
+  `--passive` 观察未聚焦窗口的系统显示同步。仅移除 GPUI 的后台间隔，不主动调用图层。
+  窗口必须露出可见区域，完全遮挡无帧或获得焦点均失败。记录实际间隔、`forcedRedraw`、
+  `requestedHz`、`inactiveLimitRemovedForProbe`、`passive` 和有效运动次数。四类结果分开报告。
+  手动刷新另记预定时刻和上次调用返回后到下一次调用的超时时间 `requestWakeDelayMs`，
+  以及同步请求原生图层使用的 `layerCallMs`。分别记录 `displayLayerMs` 和截屏驱动的
+  `captureFlushMs`。唤醒延迟或同步调用超过 16 ms 时，`slowRequests` 保留与绘制间隔
+  相同的相对时间原点，便于核对长帧。各项都可能包含调度等待。报告按下到确认开始
+  拖动的探测等待预算 `pointerWarmupMs`，只发送一次按下事件，500 ms 后仍未命中则失败。
+  `--gallery --forced --transitions` 在预热后额外进行四次后方窗口增减和插件聚焦，
+  验证前景面板在切换复用层级时仍能命中参数。每轮结束恢复 Mixer 和钢琴卷帘，
+  继续检查播放、拖动与取消。计时后再往返拖动，回到起点松开鼠标，验证实际移动过、参数值按位还原、
+  无待提交操作、手势投影已清除、源码版本不变。这个附加场景与默认性能样本分开报告。
+  `--narrow` 固定单个插件的内部窗口为 440 × 540 pt，验证实际窗口尺寸，保留相同的工作区大小。
+  若初始分组只有菜单或不含指定参数，计时前依次点击分组栏，记录首个可拖动目标所在的分组下标 `section`。
+  `--stack --forced` 使用一个临时工程，同时打开同一通道的 Wavetable、EQ、Tape 与 Spectrum。
+  四个窗口分别贴靠工作区四角，部分重叠。按轮次指定前景设备，检查四个视图均有控件边界、
+  频谱信号、EQ 通道数据、最前窗口与实际指针命中，再运行相同的播放和拖动序列。
+  此模式的重建数是四个面板的总次数，耗时仍是整个工作区的一帧。可与 `--stress` 或
+  `--transitions` 组合，单列报告。组合 `--transitions` 时再暂停和恢复，验证分析仪暂停后数据稳定，恢复后重新采集。
+- `node benchmarks/tape-motion.mjs` 在已解锁的桌面上运行打包后的 Release 应用，模拟输出
+  Glass Harbor 第 32 至 44 拍。预热一轮，测量六轮。每轮去掉首 500 ms，分列全部绘制间隔、
+  卷盘角度改变间隔、重复绘制次数、绘制指令耗时、窗口活跃状态、热状态和电源模式。
+  最大间隔包括测量开始至首次绘制和末次角度改变至结束。缺少动画样本时失败。
+  默认 `OXITONE_PREVIEW_CAPTURE_TAPE_FRAMES=1` 在播放过程中仅观察窗口自己的刷新，
+  不用截图驱动的 `displayLayer:` 重启显示同步。`--forced` 单独测截图驱动的强制刷新，
+  `--uncapped` 仅取消模拟截图时的非活跃窗口间隔，保留低电量和热保护。
+  `--passive` 使用相同限速设置，观察未聚焦但可见的窗口，不请求图层重绘，窗口获取焦点则失败。
+  各模式分开报告。可追加 `--sustained` 在一次 32 至 44 拍预热后，连续播放第 16 至 88 拍两轮，
+  每轮约 40 秒，跨越编配与音频活动变化。单列超过 50 ms 的相邻姿态间隔，重复姿态不重置时钟。
+  `poseGaps` 保存相对于预热结束的 [结束时间，间隔] 毫秒数。`uiPoll` 分列主线程定时唤醒迟到、
+  就绪检查与刷新准备、原生图层调用和采集事务提交；自然刷新组没有后两项请求。汇总时保留总耗时
+  超过 16 ms 的轮询记录，与卷盘使用同一时间原点。用 108 BPM 示例的起始帧、实际到达的音频帧和
+  包含首 500 ms 的墙钟时间计算 `playbackRate`。模拟时钟偏差超过 10%、缺帧、未取到 Metal drawable
+  或其他校验失败时退出非零，保留此前通过的轮次并单列 `failure` 及本轮可用的测量数据。
+  未完成的整组不报告 `maxGapMs`。锁屏期间定时器可能被降频，不能将这些样本当作正常播放。
+  此处不测屏幕呈现帧率、GPU 耗时、设备回调或扬声器声音。
+
 - `source-archive` 用 `node packages/cli/bench/source-archive.mjs` 测量 OXI1。
   使用 Glass Harbor 源文件和附加 8 MiB 确定性噪声两组输入，各预热一次、测量 20 次。
   分别报告打包与解包的端到端 p50、p95、p99 及存储大小，计时外逐文件校验 SHA-256。
@@ -261,7 +340,29 @@ ACE 母带峰值、浏览器和原生整曲对照，以及长间隔回跳的耗�
 - `source-daw`：`pnpm --filter @oxitone/cli build && node packages/cli/bench/source-daw.mjs`。
   测完整工程 edit/原生校验/接受、实际 dirty journal Save、投影和重开。报告源码控制延迟，
   不代替 GPUI 帧率或 callback/xrun 实测。每次 Save 测量前先在计时区外修改文档。
-  单 Pattern 文档及其 source-session 基准已删除；只维护实际工程使用的 source-daw 路径。
+  传 `--starter` 额外测目录与 `.oxi` 的新建、首次打开、从新建到首次接受、代码改音高、
+  钢琴窗语义编辑回写、保存与重开。每种格式预热 1 次，样本 10 次，逐次检查音高与源码。
+  计时范围是进程内文档服务，不含应用启动、输入防抖与界面绘制。两种格式都使用实际工程路径。
+  `packages/core/test/project/package-entries.test.ts` 在全新 Node 进程中分别检查默认与 browser 条件，
+  确认公开导出、文件操作与恢复行为，并将 Core 自身的 JS 加载数限制在 16 个以内。
+  这只约束构建产物的加载量，实际编辑耗时仍由 `source-daw` 测量。
+  [新建工程往返验证](../reports/2026-12-29-starter-roundtrip.md)记录同机交替对照、
+  [分项耗时](../../benchmarks/results/2026-12-29-starter-roundtrip.json)和应用包复测范围。
+  `@oxitone/protocol` 的运行入口独立打包，`generate` 和 `gen/output` 保持原相对位置。
+  验证公开导出、运行时加载数、生成器定位及重新生成的 schema 内容。
+  单 Pattern 文档及其 source-session 基准已删除。
+
+- `source-placements` 用 `node packages/cli/bench/source-placements.mjs` 复测目录工程。
+  分别把同一个四音符乐句放置 384 次、独立定义 384 份再各放置一次。预热一次，测量五次。
+  单列文档首次接受、再次读取可编辑视图、末尾片段改音高到接受的时间。逐个核对所有片段，
+  最后保存并重新打开，前 383 个片段不得改变。小样本的 p95 和 p99 都是样本最大值。
+
+- `daw-startup` 在 macOS 上先构建 `pnpm build:daw`，再运行 `node benchmarks/daw-startup.mjs`。
+  通过 Launch Services 轮换新建目录、单文件和示例副本。每种预热一次后测六次，计时从启动
+  `open` 到 GPUI 确认文档可编辑且原生图版本匹配，同时记录文档桥接和应用退出时间。
+  程序每 50 ms 检查状态，测量端每 20 ms 读取日志。采用模拟输出，不播放、不采集屏幕。
+  [本轮工作流验证](../reports/2026-12-29-studio-ux.md)和[测量数据](../../benchmarks/results/2026-12-29-studio-ux.json)
+  包含启动、编辑、文件树、Tape 卷盘和模拟回调的独立结果。
 
 - `source-writing`：`pnpm --filter @oxitone/cli build && node packages/cli/bench/source-writing.mjs`。
   100/1000 音符的 sparse edit 文本补丁、含 import 的拆散和 literal 回写；3 次预热、20 次

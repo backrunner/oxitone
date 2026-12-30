@@ -76,7 +76,10 @@ oxitone soundpacks verify all
 ## 持久化、导出与纯 Rust 宿主
 
 - `project.save(path)` 与 `Project.load(path)` 负责便携工程读写，保留采样资产和完整可编辑状态。
-- `project.renderWav({ path, tailSeconds?, loadBuiltins? })` 离线导出确定性 WAV；`project.exportMidi(path)` 导出标准 SMF MIDI。
+- `project.renderWav({ path, tailSeconds?, resampleQuality? })` 离线导出 WAV。`project.exportMidi({ path })` 导出标准 SMF MIDI。
+- `renderWav` 和 `renderAudio` 默认使用 `"256-sinc"`。快速试听可选 `"64-sinc"`，要保留更靠近奈奎斯特频率的高频可选 `"512-sinc"`。
+  一次导出的素材重采样、变速插值和编码前采样率转换共用该档位。命令行使用 `--resample-quality`，桌面导出窗口使用 **Resampling**。
+  位深、抖动和编码参数独立设置，例如 `quality` 单独控制 MP3 或 Ogg 的 VBR 编码质量。
 - 纯 Rust 宿主应用可以直接引用 `crates/oxitone` 与 `crates/plugin`（Plugin ABI SDK）。
 
 > 完整的类型签名、选项说明与底层原生门面接口见英文同步文档 [Authoring & Native API Guide](/docs/en/reference/api)。

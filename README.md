@@ -31,22 +31,40 @@ use `brew install backrunner/tap/oxitone` or build from this checkout with
 npm install -g @oxitone/cli
 ```
 
-Create a song in a new or empty directory. The first render uses the CLI's
-bundled SDK and needs no additional downloads.
+Run `oxitone create` to choose a folder or a single `.oxi` file, start with four
+editable notes or an empty arrangement, and set the tempo. For a repeatable
+setup, pass a path directly. The CLI includes the SDK for offline rendering.
 
 ```sh
-oxitone init my-song
+oxitone create my-song --bpm 120
 cd my-song
 oxitone project check .
-oxitone render src/song.ts song.wav
+oxitone render
 oxitone export-midi src/song.ts song.mid
 oxitone daw .
 ```
 
+A bare `oxitone render` writes `song.wav` in this folder. Later takes use
+`song-2.wav`, `song-3.wav`, and so on. No WebAssembly or player bundle is built.
+Run `oxitone init` to initialize the current empty directory without prompts.
+
 To work with a single editable file, run `oxitone init my-song.oxi`, then
 `oxitone daw my-song.oxi`. Both formats run TypeScript. Open only projects you trust.
 
-Edit `src/song.ts` in a directory project to change the melody.
+In either format, press **⌘E** to open Code beside the piano roll. Change the first
+pitch in `src/song.ts` from `60` to `61` and watch the note move. Drag it up one
+semitone in the piano roll and the same value becomes `62`. Press **⌘S** to save.
+Press **⇧⌘E** in Code to focus the file tree or **⌘P** to find a file by path.
+Use **+** to create a TypeScript module beside the current source file.
+
+To start with no notes, select **Empty** on the welcome screen before creating
+a project. From the terminal, run `oxitone create blank --template empty` and
+`oxitone daw blank`. Choose **+ Instrument track** and draw a note in the piano
+roll. The arrangement already contains the pattern at bar 1.
+
+In a folder project, saving files in an external editor also refreshes the DAW.
+For live edits before saving, use the [VS Code extension](packages/editor-vscode/README.md).
+Its **Oxitone: New Project** command opens the DAW and the linked `src/song.ts` together.
 For editor types and project-local scripts, run `pnpm install` or `npm install` in the new project.
 If pnpm 12 reports `ERR_PNPM_IGNORED_BUILDS` for esbuild in a standalone project
 created by 0.1.1, run `pnpm approve-builds '!esbuild'` and repeat `pnpm install`.
