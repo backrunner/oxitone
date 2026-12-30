@@ -20,7 +20,8 @@ function run(...args: string[]) {
 it("creates an editable source project and exports real audio and MIDI outside the workspace", async () => {
   const name = "Kai's 曲";
   const message = run("init", name);
-  expect(message).toContain("oxitone render src/song.ts song.wav");
+  expect(message).toContain("  oxitone render\n");
+  expect(message).toContain("cd 'Kai'\\''s 曲'");
   const root = join(cwd, name);
   expect(readFileSync(join(root, "pnpm-workspace.yaml"), "utf8")).toBe("allowBuilds:\n  esbuild: false\n");
   const entry = join(root, "src/song.ts");
@@ -28,6 +29,7 @@ it("creates an editable source project and exports real audio and MIDI outside t
   const doc = await ProjectDocument.open({ entry });
   try {
     expect(doc.view.status, doc.view.diagnostic?.message).toBe("ready");
+    expect(doc.frame?.snapshot.name).toBe(name);
     expect(doc.view.sites.some((site) => site.scope === "definition")).toBe(true);
   } finally {
     doc.close();
@@ -47,6 +49,39 @@ it("keeps a nested project under the existing pnpm workspace's build policy", ()
   run("init", "songs/demo");
   expect(readdirSync(join(cwd, "songs/demo"))).not.toContain("pnpm-workspace.yaml");
   expect(readFileSync(workspace, "utf8")).toBe(policy);
+});
+
+it("rejects destinations that cannot be opened for editing before writing any starter files", () => {
+  const attempt = (path: string) => {
+    const result = spawnSync(process.execPath, [cli, "init", path], { cwd, encoding: "utf8" });
+    expect(result.status).toBe(1);
+    return JSON.parse(result.stderr);
+  };
+  expect(attempt("target/song").code).toBe("InvalidProject");
+  expect(readdirSync(cwd)).toEqual([]);
+  const parent = join(cwd, "workspace");
+  const sdk = join(parent, "node_modules/oxitone");
+  mkdirSync(sdk, { recursive: true });
+  writeFileSync(join(sdk, "package.json"), JSON.stringify({ name: "oxitone", version: "0.0.1" }));
+  expect(attempt("workspace/songs/Intro").code).toBe("ProtocolVersionUnsupported");
+  expect(readdirSync(parent)).toEqual(["node_modules"]);
+  const existing = join(parent, "draft");
+  mkdirSync(existing);
+  writeFileSync(join(existing, ".DS_Store"), "Finder");
+  expect(attempt(existing).code).toBe("ProtocolVersionUnsupported");
+  expect(readdirSync(existing)).toEqual([".DS_Store"]);
+});
+
+it("keeps Finder metadata in an otherwise empty folder and uses its exact title in source", () => {
+  const name = 'Verse "$&" · 夜';
+  const root = join(cwd, name);
+  mkdirSync(root);
+  const metadata = join(root, ".DS_Store");
+  writeFileSync(metadata, "Finder");
+  run("init", name);
+  expect(readFileSync(metadata, "utf8")).toBe("Finder");
+  expect(readFileSync(join(root, "src/song.ts"), "utf8")).toContain(`name: ${JSON.stringify(name)}`);
+  expect(JSON.parse(readFileSync(join(root, "package.json"), "utf8")).name).toBe("verse");
 });
 
 it("defaults to the working directory and refuses to overwrite existing files or follow a target symlink", () => {
@@ -81,7 +116,10 @@ it("ignores global SDKs but still checks a hoisted workspace SDK", () => {
 });
 
 it("keeps help successful and bad usage actionable without creating files", () => {
-  expect(run("--help")).toContain("oxitone init my-song");
+  expect(run("--help")).toContain("oxitone create my-song\n  cd my-song\n  oxitone render\n  oxitone daw .");
+  const setup = run("create", "--help");
+  expect(setup).toContain("starter (4 editable notes) or empty (no tracks)");
+  expect(setup).toContain("20 to 999 BPM");
   expect(run("init", "-h")).toContain("empty directory");
   expect(run("render", "--help")).toContain("--bit-depth");
   const result = spawnSync(process.execPath, [cli, "init", "song", "--force"], { cwd, encoding: "utf8" });

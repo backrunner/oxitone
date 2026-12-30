@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import { statSync } from "node:fs";
 import { lstat } from "node:fs/promises";
 import { exportMidi, renderAudio } from "@oxitone/native";
 import { ErrorCode, OxitoneError, type PreviewSnapshotFrame, type RenderOptions } from "@oxitone/protocol";
@@ -12,7 +13,9 @@ import { withSourceDirectory } from "./source/archive/session.js";
 // Only explicitly named source files and .oxi archives opt into executing user code. Portable
 // directories and JSON snapshots always stay on the data-only loader.
 export function isSourceEntry(input: string): boolean {
-  return isOxi(input) || /\.(?:m?[jt]s|tsx)$/.test(input);
+  return (
+    (isOxi(input) || /\.(?:m?[jt]s|tsx)$/.test(input)) && !statSync(input, { throwIfNoEntry: false })?.isDirectory()
+  );
 }
 
 async function evaluateEntry(input: string): Promise<PreviewSnapshotFrame> {

@@ -1,3 +1,5 @@
+import { extname } from "node:path";
+import { renderInput, renderDestination } from "./render-path.js";
 import type { AudioExportFormat, RenderOptions, ResampleQuality } from "@oxitone/protocol";
 
 const FORMATS = new Set(["wav", "flac", "mp3", "ogg", "m4a", "aac"]);
@@ -5,9 +7,7 @@ const RESAMPLE_QUALITIES = new Set(["64-sinc", "256-sinc", "512-sinc"]);
 const STEMS = new Set(["none", "mixer-channels", "tracks"]);
 
 function inferFormatFromOutput(output: string): AudioExportFormat | undefined {
-  const dot = output.lastIndexOf(".");
-  if (dot < 0) return undefined;
-  const ext = output.slice(dot + 1).toLowerCase();
+  const ext = extname(output).slice(1).toLowerCase();
   return FORMATS.has(ext) ? (ext as AudioExportFormat) : undefined;
 }
 
@@ -29,12 +29,14 @@ function parseNumberArg(raw: string, flag: string, usage: () => never): number {
   return n;
 }
 
-/** Parse `oxitone render <input> <output> [flags...]` into validated `RenderOptions`. */
-export function parseRenderArgs(argv: string[], usage: () => never): RenderOptions {
-  const [, input, output, ...rest] = argv;
-  if (!input || !output || input.startsWith("-") || output.startsWith("-")) usage();
-  const options: RenderOptions = { path: output };
-  const inferred = inferFormatFromOutput(output);
+/** Resolve defaults only after parsing flags so --format and --stems can shape the target. */
+export async function parseRenderArgs(argv: string[], usage: () => never) {
+  const rest = argv.slice(1);
+  const source = rest[0]?.startsWith("-") ? undefined : rest.shift();
+  const output = rest[0]?.startsWith("-") ? undefined : rest.shift();
+  if (source === "" || output === "") usage();
+  const options: RenderOptions = { path: output ?? "" };
+  const inferred = output && inferFormatFromOutput(output);
   if (inferred) options.format = inferred;
 
   for (let i = 0; i < rest.length; i++) {
@@ -75,5 +77,15 @@ export function parseRenderArgs(argv: string[], usage: () => never): RenderOptio
       usage();
     }
   }
-  return options;
+  const stems = options.stems !== undefined && options.stems !== "none";
+  if (output && !stems && extname(output) && !inferred && !/\.oxi$/i.test(output)) {
+    console.error("Choose a supported audio extension for " + JSON.stringify(output));
+    usage();
+  }
+  const input = await renderInput(source);
+  if (!output) {
+    options.path = await renderDestination(input, options.format ?? "wav", stems);
+    options.ifExists = "number";
+  }
+  return { input, options };
 }

@@ -25,12 +25,16 @@ export class DawRunner {
       vst3Runtime?: Vst3Runtime;
     } = {},
   ) {}
-  async start(): Promise<void> {
-    this.document = await ProjectDocument.open({
-      entry: this.entry,
-      readPaths: this.options.watchPaths ?? [],
-      ...(this.options.vst3Runtime ? { vst3Runtime: this.options.vst3Runtime } : {}),
-    });
+  async start(opening?: AbortSignal): Promise<void> {
+    this.document = await ProjectDocument.open(
+      {
+        entry: this.entry,
+        readPaths: this.options.watchPaths ?? [],
+        ...(this.options.vst3Runtime ? { vst3Runtime: this.options.vst3Runtime } : {}),
+      },
+      opening,
+    );
+    opening?.throwIfAborted();
     this.dispatcher = new DocumentDispatcher(this.document);
     if (this.options.documentSocket) {
       this.closeBridge = await openDocumentBridge(this.options.documentSocket, this.document, this.dispatcher);

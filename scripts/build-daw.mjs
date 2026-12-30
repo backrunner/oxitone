@@ -177,5 +177,6 @@ try {
   console.log("Built " + destination + " (" + arch + ", ad-hoc signed)");
   if (zip) console.log("Verified app archive " + join(out, zip));
 } finally {
-  if (!existsSync(backup) || existsSync(destination)) rmSync(stage, { recursive: true, force: true });
+  // Removing the previous bundle's license tree can transiently report ENOTEMPTY on macOS.
+  if (!existsSync(backup) || existsSync(destination)) rmSync(stage, { recursive: true, force: true, maxRetries: 3 });
 }

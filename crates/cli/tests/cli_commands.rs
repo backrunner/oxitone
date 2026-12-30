@@ -2,12 +2,10 @@
 //! All audio verification uses offline WAV/MIDI export — never opens a system audio device.
 
 use std::fs;
-use std::io::Write;
 use std::process::Command;
 
-use crc32fast::Hasher as Crc32;
-use flate2::write::DeflateEncoder;
-use flate2::Compression;
+#[path = "fixtures/flp.rs"]
+mod flp;
 
 fn bin() -> Command {
     Command::new(env!("CARGO_BIN_EXE_oxitone"))
@@ -22,122 +20,6 @@ fn audio_and_midi_destinations_cannot_replace_project_archives() {
             assert!(String::from_utf8_lossy(&result.stderr).contains(".oxi extension"));
         }
     }
-}
-
-fn push_varint(buf: &mut Vec<u8>, mut n: usize) {
-    loop {
-        let mut b = (n & 0x7F) as u8;
-        n >>= 7;
-        if n != 0 {
-            b |= 0x80;
-        }
-        buf.push(b);
-        if n == 0 {
-            break;
-        }
-    }
-}
-
-fn push_data(buf: &mut Vec<u8>, id: u8, payload: &[u8]) {
-    buf.push(id);
-    push_varint(buf, payload.len());
-    buf.extend_from_slice(payload);
-}
-
-fn minimal_flp_bytes() -> Vec<u8> {
-    let mut dt = Vec::new();
-    push_data(&mut dt, 199, b"21.0.0\0");
-    let title: Vec<u8> = "CLI Smoke\0"
-        .encode_utf16()
-        .flat_map(u16::to_le_bytes)
-        .collect();
-    push_data(&mut dt, 194, &title);
-    dt.push(156);
-    dt.extend_from_slice(&120_000u32.to_le_bytes());
-
-    // Channel 0: synth
-    dt.push(64);
-    dt.extend_from_slice(&0u16.to_le_bytes());
-    dt.extend_from_slice(&[21, 2]);
-    // Pattern 1 with 1 note (C5, beat 0, 1 beat)
-    dt.push(65);
-    dt.extend_from_slice(&1u16.to_le_bytes());
-    let mut note = Vec::new();
-    note.extend_from_slice(&0u32.to_le_bytes());
-    note.extend_from_slice(&0u16.to_le_bytes());
-    note.extend_from_slice(&0u16.to_le_bytes());
-    note.extend_from_slice(&96u32.to_le_bytes());
-    note.extend_from_slice(&60u16.to_le_bytes());
-    note.extend_from_slice(&0u16.to_le_bytes());
-    note.extend_from_slice(&[120, 0, 64, 0, 64, 110, 128, 128]);
-    push_data(&mut dt, 224, &note);
-
-    let mut out = Vec::new();
-    out.extend_from_slice(b"FLhd");
-    out.extend_from_slice(&6u32.to_le_bytes());
-    out.extend_from_slice(&0i16.to_le_bytes());
-    out.extend_from_slice(&1u16.to_le_bytes());
-    out.extend_from_slice(&96u16.to_le_bytes());
-    out.extend_from_slice(b"FLdt");
-    out.extend_from_slice(&(dt.len() as u32).to_le_bytes());
-    out.extend_from_slice(&dt);
-    out
-}
-
-fn zip_single(name: &str, data: &[u8]) -> Vec<u8> {
-    let mut crc = Crc32::new();
-    crc.update(data);
-    let crc_val = crc.finalize();
-    let mut enc = DeflateEncoder::new(Vec::new(), Compression::default());
-    enc.write_all(data).unwrap();
-    let comp = enc.finish().unwrap();
-    let nb = name.as_bytes();
-
-    let mut out = Vec::new();
-    out.extend_from_slice(&0x0403_4b50u32.to_le_bytes());
-    out.extend_from_slice(&20u16.to_le_bytes());
-    out.extend_from_slice(&0u16.to_le_bytes());
-    out.extend_from_slice(&8u16.to_le_bytes());
-    out.extend_from_slice(&0u32.to_le_bytes());
-    out.extend_from_slice(&crc_val.to_le_bytes());
-    out.extend_from_slice(&(comp.len() as u32).to_le_bytes());
-    out.extend_from_slice(&(data.len() as u32).to_le_bytes());
-    out.extend_from_slice(&(nb.len() as u16).to_le_bytes());
-    out.extend_from_slice(&0u16.to_le_bytes());
-    out.extend_from_slice(nb);
-    out.extend_from_slice(&comp);
-
-    let cd_offset = out.len() as u32;
-    let mut cd = Vec::new();
-    cd.extend_from_slice(&0x0201_4b50u32.to_le_bytes());
-    cd.extend_from_slice(&((3u16 << 8) | 20).to_le_bytes());
-    cd.extend_from_slice(&20u16.to_le_bytes());
-    cd.extend_from_slice(&0u16.to_le_bytes());
-    cd.extend_from_slice(&8u16.to_le_bytes());
-    cd.extend_from_slice(&0u32.to_le_bytes());
-    cd.extend_from_slice(&crc_val.to_le_bytes());
-    cd.extend_from_slice(&(comp.len() as u32).to_le_bytes());
-    cd.extend_from_slice(&(data.len() as u32).to_le_bytes());
-    cd.extend_from_slice(&(nb.len() as u16).to_le_bytes());
-    cd.extend_from_slice(&0u16.to_le_bytes());
-    cd.extend_from_slice(&0u16.to_le_bytes());
-    cd.extend_from_slice(&0u16.to_le_bytes());
-    cd.extend_from_slice(&0u16.to_le_bytes());
-    cd.extend_from_slice(&(0o100_644u32 << 16).to_le_bytes());
-    cd.extend_from_slice(&0u32.to_le_bytes());
-    cd.extend_from_slice(nb);
-    let cd_size = cd.len() as u32;
-    out.extend_from_slice(&cd);
-
-    out.extend_from_slice(&0x0605_4b50u32.to_le_bytes());
-    out.extend_from_slice(&0u16.to_le_bytes());
-    out.extend_from_slice(&0u16.to_le_bytes());
-    out.extend_from_slice(&1u16.to_le_bytes());
-    out.extend_from_slice(&1u16.to_le_bytes());
-    out.extend_from_slice(&cd_size.to_le_bytes());
-    out.extend_from_slice(&cd_offset.to_le_bytes());
-    out.extend_from_slice(&0u16.to_le_bytes());
-    out
 }
 
 #[test]
@@ -166,7 +48,7 @@ fn version_help_and_list_formats_succeed() {
 fn native_cli_imports_zip_renders_wav_and_exports_midi_offline() {
     let dir = tempfile::tempdir().unwrap();
     let zip_path = dir.path().join("smoke.zip");
-    fs::write(&zip_path, zip_single("smoke.flp", &minimal_flp_bytes())).unwrap();
+    fs::write(&zip_path, flp::project_archive()).unwrap();
 
     let out_proj = dir.path().join("imported");
     let imp = bin()
@@ -209,6 +91,64 @@ fn native_cli_imports_zip_renders_wav_and_exports_midi_offline() {
     );
     let wav_bytes = fs::read(&wav_path).unwrap();
     assert!(wav_bytes.len() > 44 && &wav_bytes[..4] == b"RIFF");
+
+    // Portable projects stay data-only even with generated source beside the snapshot.
+    let render = || {
+        bin()
+            .current_dir(&out_proj)
+            .args(["render", "--bit-depth", "16"])
+            .env("PATH", "")
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .unwrap()
+    };
+    let mut paths = vec![];
+    for child in [render(), render()] {
+        let implicit = child.wait_with_output().unwrap();
+        assert!(implicit.status.success());
+        let report: serde_json::Value = serde_json::from_slice(&implicit.stdout).unwrap();
+        let path = out_proj.join(report["files"][0]["path"].as_str().unwrap());
+        assert_eq!(fs::read(&path).unwrap(), wav_bytes);
+        paths.push(path.file_name().unwrap().to_owned());
+    }
+    paths.sort();
+    assert_eq!(paths, ["song-2.wav", "song.wav"]);
+
+    let stems = bin()
+        .current_dir(&out_proj)
+        .args(["render", "--stems", "tracks"])
+        .env("PATH", "")
+        .output()
+        .unwrap();
+    assert!(
+        stems.status.success(),
+        "{}",
+        String::from_utf8_lossy(&stems.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&stems.stdout).unwrap();
+    for file in report["files"].as_array().unwrap() {
+        let path = out_proj.join(file["path"].as_str().unwrap());
+        assert!(path.starts_with(out_proj.join("song-stems")) && path.is_file());
+    }
+    let flac = bin()
+        .arg("render")
+        .arg(&out_proj)
+        .args(["--format", "flac"])
+        .env("PATH", "")
+        .output()
+        .unwrap();
+    assert!(flac.status.success());
+    assert_eq!(&fs::read(out_proj.join("song.flac")).unwrap()[..4], b"fLaC");
+    let wasm = out_proj.join("song.wasm");
+    assert!(!bin()
+        .arg("render")
+        .arg(&out_proj)
+        .arg(&wasm)
+        .output()
+        .unwrap()
+        .status
+        .success());
+    assert!(!wasm.exists());
 
     let mid_path = dir.path().join("out.mid");
     let midi = bin()

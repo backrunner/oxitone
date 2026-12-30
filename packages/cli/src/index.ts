@@ -27,6 +27,11 @@ async function main(argv: string[]): Promise<void> {
     console.log(syntax);
     return;
   }
+  if (command === "create") {
+    const { runCreate } = await import("./project-cmd/create.js");
+    await runCreate(argv.slice(1));
+    return;
+  }
   if (command === "init") {
     const { runInit } = await import("./project-cmd/init.js");
     await runInit(argv.slice(1));
@@ -112,9 +117,9 @@ async function main(argv: string[]): Promise<void> {
     await runDoctorCommand(argv.slice(1));
     return;
   }
-  if (command === "render" && input && output) {
-    const options = parseRenderArgs(argv, usage);
-    await checkExportDestination(input, options.path);
+  if (command === "render") {
+    const { input, options } = await parseRenderArgs(argv, usage);
+    if (options.ifExists !== "number") await checkExportDestination(input, options.path);
     if (isSourceEntry(input)) return exportSource(input, options);
     const project = await loadInput(input);
     const manifestOxp = await resolveManifestOxpPlugins(project.assetBaseDir);

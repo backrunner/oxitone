@@ -1,9 +1,11 @@
 /** Private Document Service entry for Oxitone.app. GPUI owns the window and the listening socket. */
 import { constants } from "node:fs";
 import { copyFile, writeFile } from "node:fs/promises";
+import { stop as stopBundler } from "esbuild";
 import { isOxi } from "../source/archive/format.js";
-import { basename, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 import { createProject } from "../project-cmd/init.js";
+import { defaults } from "../project-cmd/starter.js";
 import { openSocket, PreviewConnection } from "./connection.js";
 import { DawRunner } from "./daw-runner.js";
 import { PreviewVst3Client } from "./vst3-client.js";
@@ -20,6 +22,8 @@ async function attach(socketPath: string, action: string, project: string) {
     process.stdin.once("end", () => done());
     process.stdin.resume();
   });
+  const opening = new AbortController();
+  void stopped.then(() => opening.abort());
   const runner = new DawRunner(project, (frame) => connection.send(frame), {
     vst3Runtime: new PreviewVst3Client(socketPath),
     documentSocket: join(dirname(socketPath), "document"),
@@ -31,19 +35,27 @@ async function attach(socketPath: string, action: string, project: string) {
     true,
   );
   try {
-    if (action === "create") await createProject(project, basename(project));
+    if (action === "create") await createProject(project);
+    else if (action === "create-empty") await createProject(project, { ...defaults, template: "empty" });
     else if (action === "demo") {
       if (!isOxi(project)) throw new Error("Choose an .oxi file for the demo copy");
       const demo = new URL("../../../Glass Harbor.oxi", import.meta.url);
       await copyFile(demo, project, constants.COPYFILE_EXCL);
-    } else if (action !== "open") throw new Error("Expected open, create or demo");
-    await runner.start();
+    } else if (action !== "open") throw new Error("Expected open, create, create-empty or demo");
+    try {
+      await runner.start(opening.signal);
+    } catch (cause) {
+      if (!opening.signal.aborted || cause !== opening.signal.reason) throw cause;
+    }
     await stopped;
     if (error && !["EPIPE", "ECONNRESET"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
   } finally {
     process.stdin.pause();
     connection.close();
     socket.destroy();
+    // The desktop service owns a private esbuild process. An in-flight resolver may
+    // still be blocked on a filesystem after the author has closed this window.
+    await stopBundler();
     await runner.close();
   }
 }

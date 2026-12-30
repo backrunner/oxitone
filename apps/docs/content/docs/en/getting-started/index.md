@@ -6,7 +6,17 @@ order: 1
 
 ## Start with a song
 
-On a Mac, open [Oxitone.app](/docs/en/studio/preview) and choose **Glass Harbor** to save your own copy. Click the waveform icon on the first track, then drag **Position** to change the timbre. Press ⌘S to keep editing the song as a single `.oxi` file.
+On a Mac, open [Oxitone.app](/docs/en/studio/preview). Choose **New project…** (⌘N) to keep music and code in one `.oxi` file or **New TypeScript folder…** (⇧⌘N) to work with an external editor. Keep **Four notes** selected to start with a short melody in either format.
+
+1. Press **⌘E** to open Code. In `song.ts`, change the first `pitch: 60` to `pitch: 61`. The note moves in the piano roll.
+2. Drag that note up one more semitone. The same value becomes `62`. Try changing BPM in the title bar and watch `setTempo` update.
+3. Press **⌘S** to save. If the code fails to build, the last valid arrangement stays visible. Fix the error and press **⌘S** again.
+
+Click **+ Pattern** in the arrangement. The piano roll switches to the new pattern, labeled **Unplaced**. Draw a few notes and watch the `notes` array change in Code. With the Draw tool, click bar two on the Melody track to add the pattern to the arrangement.
+
+Press **⇧⌘E** in Code to focus the file tree. Navigate with the arrow keys and press Enter to open a file. Use **⌘P** to search paths, including files inside collapsed folders. Click **+** to add a module beside the active source file. Folder projects also pick up new modules saved in `src/` by an external editor. To explore a full arrangement, open a copy of **Glass Harbor** from the welcome window.
+
+With the Oxitone CLI and VS Code extension installed, run **Oxitone: New Project** in a trusted workspace. Pick either format to open the DAW alongside a linked `src/song.ts` tab. Edits to this tab reach the DAW before you save.
 
 With a CLI built from this checkout, you can also create a single file, unpack it to inspect the TypeScript and assets, and save a second version.
 
@@ -20,17 +30,21 @@ Packing and unpacking do not execute the song. Opening, previewing or exporting 
 
 ## Create a TypeScript folder with the CLI
 
-On macOS with Node.js 24+ and Oxitone CLI 0.1.1 or later, choose a new or empty directory.
-The bundled SDK can render the first song offline.
+On macOS with Node.js 24+ and the current Oxitone CLI, choose a new or empty directory.
+Use `oxitone create` to choose the project format, template and tempo, or pass
+a path to skip the prompts. The CLI can render offline. `oxitone render`
+writes `song.wav` in the starter folder and keeps earlier takes with numbered names.
 
 ```sh
-oxitone init my-song
+oxitone create my-song
 cd my-song
 oxitone project check .
-oxitone render src/song.ts song.wav
+oxitone render
 oxitone export-midi src/song.ts song.mid
 oxitone daw .
 ```
+
+To start without tracks, choose **Empty** on the welcome screen before creating the file or folder. From the terminal, run `oxitone create blank --template empty` followed by `oxitone daw blank`. Choose **+ Instrument track** to place a four-beat pattern at bar 1. Draw a note in the piano roll, save and render.
 
 Edit `src/song.ts` to change the melody. Only run source entries you trust.
 Run `pnpm install` or `npm install` for editor types and a project-local CLI.

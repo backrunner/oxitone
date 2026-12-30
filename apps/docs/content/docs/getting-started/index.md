@@ -6,7 +6,17 @@ order: 1
 
 ## 从一首歌开始
 
-在 Mac 上启动 [Oxitone.app](/docs/studio/preview)，选择 **Glass Harbor**，把示例保存到自己的文件夹。点击第一轨左侧的波形图标，试着拖动 **Position** 改变音色。按 ⌘S 后，你可以用同一个 `.oxi` 文件继续编辑。
+在 Mac 上启动 [Oxitone.app](/docs/studio/preview)。选 **New project…**（⌘N）可以把音乐和源码保存在一个 `.oxi` 文件里。想用外部编辑器直接改文件，选 **New TypeScript folder…**（⇧⌘N）。欢迎页默认选中 **Four notes**，两种格式都会打开一段四音符旋律。
+
+1. 按 **⌘E** 打开 Code，在 `song.ts` 把第一个 `pitch: 60` 改成 `pitch: 61`。钢琴窗会同步显示新音高。
+2. 在钢琴窗把这个音符再向上拖一个半音，代码里的值会变成 `62`。也可以修改标题栏的 BPM，观察 `setTempo` 的变化。
+3. 按 **⌘S** 保存。若代码报错，上一次有效的编排仍会保留，修正后再按 **⌘S**。
+
+试试在编排栏点 **+ Pattern**。钢琴窗会切换到新乐句，显示 **Unplaced**。画几个音符，观察代码里的 `notes` 数组。用绘制工具在 Melody 轨道第二小节单击，乐句就会加入编排。
+
+在 Code 里按 **⇧⌘E** 聚焦文件树，用方向键展开目录，回车打开文件。按 **⌘P** 可以直接搜索路径，包括折叠目录里的文件。点击 **+** 可在当前源码所在目录新建模块。目录工程也能识别外部编辑器保存到 `src/` 下的新模块。想体验完整编曲，可以在欢迎页打开 **Glass Harbor** 的副本。
+
+装好 Oxitone CLI 和 VS Code 扩展后，在受信任的工作区里运行 **Oxitone: New Project**。选好格式和保存位置后，DAW 和关联的 `src/song.ts` 标签页会一起打开。在关联标签页里改代码，保存前就能看到 DAW 更新。
 
 用当前仓库构建的 CLI 也能新建单文件工程。要查看其中的 TypeScript 和素材，可以解包到新目录。
 
@@ -20,17 +30,21 @@ oxitone pack ./song -o version-two.oxi
 
 ## 用 CLI 创建 TypeScript 目录
 
-macOS 上安装 Node.js 24+ 和 Oxitone CLI 0.1.1 或更高版本后，在新目录或空目录创建工程。
-CLI 自带 SDK，第一次导出可以离线完成。
+macOS 上安装 Node.js 24+ 和当前版 Oxitone CLI 后，在新目录或空目录创建工程。
+可以在终端运行 `oxitone create`，选择目录或单文件、起始模板和速度。提供路径就能跳过提问。
+CLI 自带 SDK。在可信的新工程目录里运行 `oxitone render` 会离线生成 `song.wav`。
+重复运行时新文件名会带上序号，保留已有版本。
 
 ```sh
-oxitone init my-song
+oxitone create my-song
 cd my-song
 oxitone project check .
-oxitone render src/song.ts song.wav
+oxitone render
 oxitone export-midi src/song.ts song.mid
 oxitone daw .
 ```
+
+从空白开始，在欢迎页选 **Empty** 再新建文件或目录。用命令行可以运行 `oxitone create blank --template empty` 和 `oxitone daw blank`。点击编排区的 **+ Instrument track**，第一小节会放好四拍乐句。在钢琴窗画入第一个音符后就能保存和导出。
 
 编辑 `src/song.ts` 即可修改旋律。命令会执行指定的入口文件，请只打开可信源码。
 运行 `pnpm install` 或 `npm install` 可安装编辑器类型和项目本地的 CLI。

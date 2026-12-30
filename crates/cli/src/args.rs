@@ -35,7 +35,8 @@ fn help_text() -> &'static str {
 Usage: oxitone <command> [options]
 
 Start a song
-  init [directory|song.oxi]    Create an editable folder or a single-file song
+  create [path]                Start a song with a guided setup or a path
+  init [directory|song.oxi]    Initialize an empty folder or a single-file song
   daw <project>                Open the editor
   preview <project>            Watch a song without editing
   build <project> [-o file]    Bundle a song as an ES module
@@ -44,7 +45,7 @@ Import and export
   pack <dir> [-o song.oxi]     Compress a TypeScript project and its assets
   unpack <song.oxi> [-o dir]   Restore a project in a new directory
   import <input> -o <dir>      Import an FL Studio project or ZIP
-  render <input> <audio>       Render WAV, FLAC, MP3, OGG, M4A or AAC
+  render [input] [audio]       Render offline to WAV or a chosen audio format
   export-midi <input> <mid>    Export a MIDI file
   inspect <input> <dir>        Analyze audio offline
 
@@ -56,8 +57,14 @@ Manage
   upgrade [--check]            Check for or install an update
   -v, --version                Show the installed version
 
-Try  oxitone init my-song
-     oxitone render my-song/src/song.ts song.wav"#
+Guided setup
+  oxitone create
+
+Quick start
+  oxitone create my-song
+  cd my-song
+  oxitone render
+  oxitone daw ."#
 }
 
 pub fn parse(argv: &[String]) -> Result<CliAction, String> {
@@ -65,12 +72,22 @@ pub fn parse(argv: &[String]) -> Result<CliAction, String> {
         return Ok(CliAction::PrintHelp(help_text().into()));
     };
     if matches!(command, "render" | "export-midi") {
-        if let Some(output) = argv.get(2) {
+        if let Some(output) = argv
+            .get(2)
+            .filter(|_| !argv[1].starts_with('-'))
+            .filter(|s| !s.starts_with('-'))
+        {
             if output.to_ascii_lowercase().ends_with(".oxi") {
                 return Err("Choose an audio or MIDI destination. The .oxi extension is reserved for projects.".into());
             }
-            if std::fs::symlink_metadata(output).is_ok_and(|info| info.is_symlink()) {
-                return Err("Choose a destination without a symbolic link.".into());
+            if let Ok(info) = std::fs::symlink_metadata(output) {
+                if info.is_symlink() {
+                    return Err("Choose a destination without a symbolic link.".into());
+                }
+                #[cfg(unix)]
+                if info.is_file() && std::os::unix::fs::MetadataExt::nlink(&info) != 1 {
+                    return Err("Choose a regular output file without links.".into());
+                }
             }
         }
         if let Some(input) = argv.get(1) {
@@ -80,6 +97,7 @@ pub fn parse(argv: &[String]) -> Result<CliAction, String> {
             if (matches!(extension, Some("ts" | "mts" | "js" | "mjs" | "tsx"))
                 || extension.is_some_and(|ext| ext.eq_ignore_ascii_case("oxi")))
                 && !input.starts_with('-')
+                && !std::path::Path::new(input).is_dir()
             {
                 return Ok(CliAction::Run(Command::Delegate(argv.to_vec())));
             }
@@ -120,6 +138,13 @@ pub fn parse(argv: &[String]) -> Result<CliAction, String> {
             Ok(CliAction::Run(Command::Import(parsed)))
         }
         "render" => {
+            if argv.get(1).is_none_or(|arg| arg.starts_with('-'))
+                && std::fs::symlink_metadata("oxitone.project.json")
+                    .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+                && std::path::Path::new("oxitone.json").is_file()
+            {
+                return Ok(CliAction::Run(Command::Delegate(argv.to_vec())));
+            }
             let parsed = crate::commands::render::parse_args(&argv[1..])?;
             Ok(CliAction::Run(Command::Render(parsed)))
         }
@@ -136,8 +161,10 @@ pub fn parse(argv: &[String]) -> Result<CliAction, String> {
             let sub = crate::commands::oxp_cmd::parse_args(&argv[1..])?;
             Ok(CliAction::Run(Command::Oxp(sub)))
         }
-        "init" | "pack" | "unpack" | "daw" | "preview" | "build" | "inspect" | "soundpacks"
-        | "upgrade" | "project" => Ok(CliAction::Run(Command::Delegate(argv.to_vec()))),
+        "create" | "init" | "pack" | "unpack" | "daw" | "preview" | "build" | "inspect"
+        | "soundpacks" | "upgrade" | "project" => {
+            Ok(CliAction::Run(Command::Delegate(argv.to_vec())))
+        }
         _ => Err(format!(
             "Unknown command {command:?}. Run 'oxitone --help'."
         )),

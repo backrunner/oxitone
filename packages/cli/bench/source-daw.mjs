@@ -1,8 +1,10 @@
+import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { cpus, platform, release, tmpdir } from "node:os";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
+import { createProject } from "../dist/project-cmd/init.js";
 import { ProjectDocument } from "../dist/source/index.js";
 import { runtime } from "../dist/runtime.js";
 
@@ -12,6 +14,12 @@ const iterations = 10,
   measurements = [];
 let document,
   step = 0;
+function distribution(name, times) {
+  assert.equal(times.length, iterations);
+  times.sort((a, b) => a - b);
+  const percentile = (p) => times[Math.ceil(p * times.length) - 1];
+  return { name, p50Ms: percentile(0.5), p95Ms: percentile(0.95), p99Ms: percentile(0.99) };
+}
 async function measure(name, run, prepare = async () => {}) {
   const times = [];
   for (let i = 0; i < warmup + iterations; i++) {
@@ -20,9 +28,76 @@ async function measure(name, run, prepare = async () => {}) {
     await run();
     if (i >= warmup) times.push(performance.now() - start);
   }
-  times.sort((a, b) => a - b);
-  measurements.push({ name, p50Ms: times[4], p95Ms: times[9], p99Ms: times[9] });
+  measurements.push(distribution(name, times));
 }
+
+/** Pair each new project's first edits with a save and fresh evaluation of the same destination. */
+async function starterJourney(entry, mark) {
+  const start = performance.now();
+  await createProject(entry);
+  const created = mark("init", start);
+  const doc = await ProjectDocument.open({ entry });
+  try {
+    mark("open", created);
+    mark("init-to-accepted", start);
+    assert.equal(doc.view.status, "ready", doc.view.diagnostic?.message);
+    const song = doc.view.entry;
+    const text = () => doc.view.files.find((file) => file.path === song).text;
+    const typed = text().replace("pitch: 60", "pitch: 61");
+    const code = performance.now();
+    await doc.changeCode(doc.view.revision, song, typed);
+    mark("code-to-daw", code);
+    assert.equal(doc.frame.snapshot.patterns[0].notes[0].pitch, 61);
+    const site = doc.view.sites.find((item) => item.scope === "reference" && item.placements.length === 1);
+    const { select, note } = site.outputs[0];
+    const edit = [{ select, expect: note, set: { ...note, pitch: 62 } }];
+    const drag = performance.now();
+    await doc.edit(doc.view.revision, site.handle, edit, site.placements[0]);
+    mark("daw-to-code", drag);
+    assert.equal(text(), typed.replace("pitch: 61", "pitch: 62"));
+    const save = performance.now();
+    await doc.save(doc.view.revision);
+    mark("save", save);
+    assert.equal(doc.view.modified, false);
+    assert.equal(doc.view.savedRevision, doc.view.revision);
+  } finally {
+    doc.close();
+  }
+  const reopen = performance.now();
+  const check = await ProjectDocument.open({ entry });
+  try {
+    mark("reopen", reopen);
+    assert.equal(check.view.status, "ready", check.view.diagnostic?.message);
+    assert.equal(check.frame.snapshot.patterns[0].notes[0].pitch, 62);
+  } finally {
+    check.close();
+  }
+}
+
+async function measureStarters() {
+  const samples = new Map();
+  for (let i = -warmup; i < iterations; i++) {
+    for (const format of ["folder", "archive"]) {
+      const path = join(root, "新歌 " + i + (format === "archive" ? ".oxi" : ""));
+      await starterJourney(path, (step, start) => {
+        const end = performance.now();
+        if (i >= 0) {
+          const key = format + "-" + step;
+          if (!samples.has(key)) samples.set(key, []);
+          samples.get(key).push(end - start);
+        }
+        return end;
+      });
+    }
+  }
+  return {
+    scope: "In-process document acceptance, excluding app startup, UI and editor debounce",
+    notes: 4,
+    placements: 1,
+    measurements: Array.from(samples, ([name, times]) => distribution(name, times)),
+  };
+}
+
 async function edit() {
   const view = document.view,
     site = view.sites.find((site) => site.scope === "definition" && site.label === "phrase");
@@ -118,6 +193,7 @@ try {
         callbackP99: null,
         xruns: null,
         measurements,
+        starter: process.argv.includes("--starter") ? await measureStarters() : undefined,
       },
       null,
       2,
