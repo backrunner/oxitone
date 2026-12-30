@@ -8,6 +8,21 @@ fn everything_fits_in_a_tall_strip() {
 }
 
 #[test]
+fn rack_bound_covers_all_wrapped_rows_and_send_labels() {
+    for editable in [false, true] {
+        for inserts in 0..8 {
+            for sends in 0..8 {
+                let h = super::height_bound(TALL, inserts, editable, sends);
+                let p = plan(TALL, &vec![TALL; inserts], editable, sends, h);
+                assert_eq!(p.well.len(), inserts + usize::from(editable));
+                assert!(!p.well.contains(&Entry::More));
+                assert_eq!(p.sends, sends);
+            }
+        }
+    }
+}
+
+#[test]
 fn overflowing_inserts_collapse_and_hide_add() {
     // 3 inset + 22 source + 4 gap + 2 border leave 66 px: two rows and "+N".
     let p = plan(SOURCE, &[ROW, ROW, ROW], true, 2, 97.);

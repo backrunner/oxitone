@@ -18,6 +18,23 @@ pub const LINE: f32 = 1.;
 /// Gap between send rows.
 pub const SEND_GAP: f32 = 3.;
 const WELL_BORDER: f32 = 2.;
+pub const FIRST_WELL_ROW: f32 = AREA_GAP + WELL_BORDER + ROW;
+
+/// Budget two lines per effect without a second text measurement pass. The strip
+/// planner still uses measured rows, so each visible slot can be a single line.
+pub fn height_bound(source: f32, inserts: usize, editable: bool, sends: usize) -> f32 {
+    let mut height = INSET + source;
+    if inserts > 0 || editable {
+        height += AREA_GAP + WELL_BORDER + inserts as f32 * (TALL + LINE) - LINE;
+        if editable {
+            height += ROW + LINE;
+        }
+    }
+    if sends > 0 {
+        height += AREA_GAP + LABEL + sends as f32 * (ROW + SEND_GAP) - SEND_GAP;
+    }
+    height
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Entry {

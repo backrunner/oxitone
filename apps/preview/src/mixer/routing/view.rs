@@ -65,12 +65,29 @@ pub fn view(this: &Preview, strip: &Strip, cx: &mut Context<Preview>) -> Div {
         content = content.child(section(theme, &label, sends.len()));
         let picker = send_bus.and_then(|b| Kind::Send.view(this, b, all, cx));
         if sends.is_empty() && picker.is_none() {
-            content = content.child(empty(theme, "No sends"));
+            content = content.child(empty(
+                theme,
+                if editable {
+                    "Add another bus to create a send."
+                } else {
+                    "No sends"
+                },
+            ));
         }
         for route in sends {
             content = content.child(card(this, route, Direction::Outgoing, editable, cx));
         }
         content = content.children(picker);
+    }
+    if editable && strip.instrument && send_bus.is_none() {
+        content = content.child(empty(
+            theme,
+            if all.iter().any(|b| !b.instrument && b.id != "mix_master") {
+                "Choose a bus as the output to use its sends."
+            } else {
+                "Add a bus and route this channel to it to use sends."
+            },
+        ));
     }
     if !strip.instrument {
         content = content.child(section(theme, "Inputs", strip.inputs.len()));

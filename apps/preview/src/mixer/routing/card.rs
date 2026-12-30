@@ -1,7 +1,12 @@
+//! Only the route name navigates. The rail edits gain without changing
+//! selection. Tap buttons and removal are independent document operations.
+use super::{
+    gain::{control, slider, Surface},
+    routes::{Route, RouteKind},
+};
 use crate::{
     app::preview::Preview,
-    mixer::model,
-    mixer::routing::routes::{Route, RouteKind},
+    mixer::{model::db, strip::scale},
     ui::icons::{icon, Icon},
 };
 use gpui::{prelude::*, *};
@@ -19,177 +24,192 @@ pub fn card(
     editable: bool,
     cx: &mut Context<Preview>,
 ) -> impl IntoElement {
-    let theme = this.theme;
+    let t = this.theme;
     let (id, name, glyph) = match direction {
         Direction::Incoming => (&route.source, &route.source_name, Icon::Input),
         Direction::Outgoing => (&route.destination, &route.destination_name, Icon::Output),
     };
     let target = id.clone();
-    let help = format!("Show {name}");
-    let tint = if route.kind == RouteKind::Sidechain {
-        theme.gold
+    let hint = format!("Show {name} · {}", route.label());
+    let tint = if matches!(route.kind, RouteKind::Sidechain | RouteKind::Master) {
+        t.gold
     } else {
-        theme.accent
+        t.accent
     };
-    let direct = route.is_output();
-    let is_send = matches!(route.kind, RouteKind::Send | RouteKind::Sidechain);
-    let is_master = route.kind == RouteKind::Master;
-    let mut el = div()
-        .id(SharedString::from(format!(
-            "route-{}-{}-{:?}-{id}",
-            route.source, route.destination, route.kind
-        )))
-        .p_2()
-        .bg(rgb(theme.panel))
-        .tooltip(move |_, cx| crate::ui::controls::tip(theme, help.clone(), cx))
-        .cursor_pointer()
-        .hover(move |s| s.bg(rgb(theme.button)))
+    let send = matches!(route.kind, RouteKind::Send | RouteKind::Sidechain);
+    let level = send || route.kind == RouteKind::Master;
+    let gain = if level {
+        this.mix_value(&route.source, control(route), route.ratio)
+    } else {
+        1.
+    };
+    let link = t
+        .ghost(
+            SharedString::from(format!(
+                "route-{}-{}-{:?}-{id}",
+                route.source, route.destination, route.kind
+            )),
+            "",
+        )
+        .h(px(22.))
+        .w_full()
+        .gap_1()
+        .px_0()
+        .child(icon(glyph, tint))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .text_size(px(12.))
+                .text_color(rgb(t.text))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(name.clone()),
+        )
+        .when(send && matches!(direction, Direction::Outgoing), |d| {
+            d.relative().child(crate::mixer::control::measure(
+                this,
+                format!("follow-send-{}-{}", route.source, route.destination),
+            ))
+        })
+        .when(level && !editable, |d| {
+            d.child(
+                div()
+                    .text_color(rgb(tint))
+                    .text_size(px(10.))
+                    .child(format!("{} dB", db(gain))),
+            )
+        })
+        .tooltip(move |_, cx| crate::ui::controls::tip(t, hint.clone(), cx))
         .on_click(cx.listener(move |this, _, _, cx| {
             this.select_mixer(&target);
+            cx.stop_propagation();
             cx.notify();
-        }))
-        .child(
+        }));
+    let overflow = this.workspace.mixer.max_offset();
+    let show_receiver = send
+        && editable
+        && this.selected_scope == route.source
+        && (overflow.x > px(0.) || overflow.y > px(0.));
+    let mut item = div()
+        .p_2()
+        .flex()
+        .flex_col()
+        .gap_1()
+        .rounded(px(4.))
+        .bg(rgb(t.panel))
+        .child(if show_receiver {
             div()
                 .flex()
-                .gap_2()
                 .items_center()
-                .child(icon(
-                    if route.kind == RouteKind::Sidechain {
-                        Icon::Route
-                    } else {
-                        glyph
-                    },
-                    tint,
-                ))
-                .child(
+                .gap_1()
+                .child(div().flex_1().min_w_0().child(link))
+                .child(reveal(this, route, cx))
+                .into_any_element()
+        } else {
+            link.into_any_element()
+        });
+    if level && editable {
+        item = item.child(slider(this, route, Surface::Inspector, 35., cx));
+        if send {
+            item = item.child(taps(this, route, cx));
+        }
+    } else {
+        if level {
+            item = item.child(
+                div().h(px(3.)).bg(rgb(t.border)).child(
                     div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .text_size(px(11.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(name.clone()),
-                )
-                .child(
-                    div()
-                        .flex_shrink_0()
-                        .text_size(px(10.))
-                        .font(crate::ui::theme::numeric_font(FontWeight::MEDIUM))
-                        .text_color(rgb(tint))
-                        .child(if direct {
-                            "→".into()
-                        } else {
-                            format!("{:.0}%", route.ratio * 100.)
-                        }),
+                        .h_full()
+                        .w(relative(scale::send_position(gain) as f32))
+                        .bg(rgb(tint)),
                 ),
-        )
-        .child(
+            );
+        }
+        item = item.child(
             div()
-                .mt_1()
-                .flex()
-                .justify_between()
-                .gap_2()
                 .text_size(px(10.))
-                .text_color(rgb(theme.muted))
+                .text_color(rgb(t.muted))
                 .child(format!(
                     "{}{}",
                     route.label(),
                     if route.automated { " · Auto" } else { "" }
-                ))
-                .when(!direct, |d| {
-                    d.child(format!("{} dB", model::db(route.ratio as f32)))
-                }),
-        );
-    if !direct {
-        el = el.child(
-            div()
-                .mt_2()
-                .h(px(3.))
-                .rounded_full()
-                .bg(rgb(theme.border))
-                .child(
-                    div()
-                        .h_full()
-                        .w(relative((route.ratio as f32).clamp(0., 1.)))
-                        .rounded_full()
-                        .bg(rgb(tint)),
-                ),
+                )),
         );
     }
-    if editable && (is_send || is_master) {
+    item
+}
+
+fn reveal(this: &Preview, route: &Route, cx: &Context<Preview>) -> Stateful<Div> {
+    let t = this.theme;
+    let src = route.source.clone();
+    let dst = route.destination.clone();
+    let key = format!("reveal-send-{src}-{dst}");
+    t.icon_button(
+        key.clone(),
+        Icon::Fit,
+        "Show receiving strip without changing the selected bus",
+    )
+    .relative()
+    .size(px(22.))
+    .child(crate::mixer::control::measure(this, key))
+    .on_click(cx.listener(move |this, _, _, cx| {
+        if this.selected_scope == src {
+            this.reveal_send(&dst);
+            cx.notify();
+        }
+        cx.stop_propagation();
+    }))
+}
+
+fn taps(this: &Preview, route: &Route, cx: &Context<Preview>) -> Div {
+    let t = this.theme;
+    let level = route.ratio;
+    let mut row = div().flex().gap(px(2.)).items_center().w_full();
+    let sidechain = route.kind == RouteKind::Sidechain;
+    for (label, pre, detector, help) in [
+        ("Post", false, false, "Send after the fader"),
+        ("Pre", true, false, "Send before the fader"),
+        (
+            "SC",
+            true,
+            true,
+            "Sidechain · Detector only, before the fader",
+        ),
+    ] {
         let src = route.source.clone();
         let dst = route.destination.clone();
-        let ratio = route.ratio;
-        let pre = route.pre_fader;
-        let sc = route.kind == RouteKind::Sidechain;
-        let mut bar = div().mt_2().flex().flex_wrap().items_center().gap_1();
-        for (label, next_ratio) in [
-            ("-10%", (ratio - 0.1).max(0.0)),
-            ("+10%", (ratio + 0.1).min(2.0)),
-        ] {
-            let s = src.clone();
-            let d = dst.clone();
-            bar = bar.child(
-                theme
-                    .ghost(
-                        SharedString::from(format!("route-step-{s}-{d}-{label}")),
-                        label,
-                    )
-                    .h(px(18.))
-                    .px(px(5.))
-                    .text_size(px(8.5))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        if is_master {
-                            this.set_bus_master_send(&s, next_ratio);
-                        } else {
-                            this.set_bus_send(&s, &d, next_ratio, Some(pre), Some(sc));
-                        }
-                        cx.stop_propagation();
-                        cx.notify();
-                    })),
-            );
-        }
-        if is_send {
-            let (s_pre, d_pre) = (src.clone(), dst.clone());
-            bar = bar.child(
-                theme
-                    .toggle_chip(
-                        format!("route-pre-{src}-{dst}"),
-                        "PRE",
-                        pre && !sc,
-                        theme.secondary,
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.set_bus_send(&s_pre, &d_pre, ratio, Some(!pre), Some(false));
-                        cx.stop_propagation();
-                        cx.notify();
-                    })),
-            );
-            let (s_sc, d_sc) = (src.clone(), dst.clone());
-            bar = bar.child(
-                theme
-                    .toggle_chip(format!("route-sc-{src}-{dst}"), "SC", sc, theme.gold)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.set_bus_send(&s_sc, &d_sc, ratio, Some(true), Some(!sc));
-                        cx.stop_propagation();
-                        cx.notify();
-                    })),
-            );
-            let (s_rm, d_rm) = (src, dst);
-            bar = bar.child(
-                theme
-                    .ghost(SharedString::from(format!("route-rm-{s_rm}-{d_rm}")), "×")
-                    .h(px(18.))
-                    .px(px(5.))
-                    .text_size(px(9.))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.remove_bus_send(&s_rm, &d_rm);
-                        cx.stop_propagation();
-                        cx.notify();
-                    })),
-            );
-        }
-        el = el.child(bar);
+        let active = sidechain == detector && route.pre_fader == pre;
+        let tone = if detector { t.gold } else { t.secondary };
+        row = row.child(
+            t.toggle_chip(format!("route-{label}-{src}-{dst}"), label, active, tone)
+                .w(px(if detector { 27. } else { 35. }))
+                .h(px(22.))
+                .px(px(2.))
+                .text_size(px(10.))
+                .tooltip(move |_, cx| crate::ui::controls::tip(t, help, cx))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if !active && this.document_ready() {
+                        this.set_bus_send(&src, &dst, level, Some(pre), Some(detector));
+                    }
+                    cx.stop_propagation();
+                    cx.notify();
+                })),
+        );
     }
-    el
+    let src = route.source.clone();
+    let dst = route.destination.clone();
+    row.child(div().flex_1()).child(
+        t.ghost(SharedString::from(format!("route-rm-{src}-{dst}")), "")
+            .size(px(22.))
+            .px_0()
+            .child(icon(Icon::Close, t.muted))
+            .tooltip(move |_, cx| crate::ui::controls::tip(t, "Remove send", cx))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if this.document_ready() {
+                    this.remove_bus_send(&src, &dst);
+                }
+                cx.stop_propagation();
+                cx.notify();
+            })),
+    )
 }

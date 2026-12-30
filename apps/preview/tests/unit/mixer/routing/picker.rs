@@ -59,4 +59,16 @@ fn route_pickers_offer_every_bus_except_the_current_destination_and_existing_sen
         assert!(!sends.contains(&id));
     }
     assert_eq!(sends.last(), Some(&"mix_9"));
+    assert!(!candidates(Kind::Send, 3).contains(&"mix_0"));
+    assert!(candidates(Kind::Send, 0).is_empty());
+    assert!(candidates(Kind::Send, 1).is_empty());
+    let mut second = strips[2].outputs[0].clone();
+    second.source = "mix_1".into();
+    second.destination = "mix_2".into();
+    second.kind = RouteKind::Sidechain;
+    strips[3].outputs.push(second);
+    assert!(!Kind::Send
+        .candidates(&strips[4], &strips)
+        .iter()
+        .any(|s| s.id == "mix_0" || s.id == "mix_1"));
 }

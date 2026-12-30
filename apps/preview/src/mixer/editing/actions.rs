@@ -1,4 +1,4 @@
-//! Keyboard navigation selects a scope and reveals its strip; musical values stay read-only.
+//! Navigation of the scrollable channel bank. Master is pinned outside it.
 use crate::{app::preview::Preview, mixer::model as mixer_model};
 use gpui::*;
 
@@ -20,6 +20,24 @@ pub fn scroll_details(scroll: &ScrollHandle, key: &str) -> bool {
 }
 
 impl Preview {
+    fn bank_index(&self, id: &str) -> Option<usize> {
+        self.ordered_strips()
+            .into_iter()
+            .filter(|s| s.id != "mix_master")
+            .position(|s| s.id == id)
+    }
+
+    /// A receiver's gain belongs to the selected source. Following the link
+    /// with select_mixer would switch sources and remove the requested rail.
+    pub fn reveal_send(&self, destination: &str) {
+        if let Some(index) = self.bank_index(destination) {
+            let scroll = &self.workspace.mixer;
+            let middle = px((index as f32 + 0.5) * mixer_model::STRIP_WIDTH);
+            let offset = scroll.bounds().size.width * 0.5 - middle;
+            scroll.set_offset(point(offset.clamp(-scroll.max_offset().x, px(0.)), px(0.)));
+        }
+    }
+
     pub fn mixer_key(&mut self, key: &str) -> bool {
         if self.project.is_none() {
             return false;
@@ -58,13 +76,8 @@ impl Preview {
 
     pub fn select_mixer(&mut self, id: &str) {
         self.document.playlist.focused = false;
-        let ids: Vec<String> = self
-            .ordered_strips()
-            .iter()
-            .filter(|s| s.id != "mix_master")
-            .map(|s| s.id.clone())
-            .collect();
-        if id != "mix_master" && !ids.iter().any(|s| s == id) {
+        let index = self.bank_index(id);
+        if id != "mix_master" && index.is_none() {
             return;
         }
         if self.selected_scope != id {
@@ -73,8 +86,7 @@ impl Preview {
             self.workspace.route_picker = None;
             self.workspace.inspector.set_offset(point(px(0.), px(0.)));
         }
-        if id != "mix_master" {
-            let index = ids.iter().position(|s| s == id).unwrap();
+        if let Some(index) = index {
             let scroll = &self.workspace.mixer;
             let left = px(index as f32 * mixer_model::STRIP_WIDTH);
             let visible_left = -scroll.offset().x;

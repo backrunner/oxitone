@@ -1,10 +1,24 @@
 //! Interactive wrappers around mixer readouts and measured control bounds.
 use crate::{app::preview::Preview, mixer::model::Strip};
 use gpui::{prelude::*, *};
+
+pub(crate) fn measure(this: &Preview, key: String) -> impl IntoElement {
+    let bounds = this.document.mixer.bounds.clone();
+    canvas(
+        move |area, _, _| {
+            bounds.borrow_mut().insert(key, area);
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .inset_0()
+    .size_full()
+}
+
 fn badge(label: &'static str, active: bool, color: u32, theme: crate::ui::theme::Theme) -> Div {
     div()
-        .w(px(22.))
-        .h(px(18.))
+        .w(px(21.))
+        .h(px(21.))
         .flex()
         .items_center()
         .justify_center()
@@ -28,7 +42,6 @@ pub fn control(
 ) -> Stateful<Div> {
     let id = strip.id.clone();
     let instrument = strip.instrument;
-    let bounds = this.document.mixer.bounds.clone();
     let key = format!(
         "{}-{}",
         id,
@@ -45,25 +58,36 @@ pub fn control(
             kind == crate::mixer::edit::Control::Pan
         )))
         .relative()
-        .child(
-            canvas(
-                move |area, _, _| {
-                    bounds.borrow_mut().insert(key.clone(), area);
-                },
-                |_, _, _, _| {},
-            )
-            .absolute()
-            .inset_0()
-            .size_full(),
-        )
+        .child(measure(this, key))
         .when(this.document_ready(), |div| {
-            div.cursor(CursorStyle::ResizeUpDown)
+            let pan = kind == crate::mixer::edit::Control::Pan;
+            let theme = this.theme;
+            div.cursor(if pan {
+                CursorStyle::ResizeLeftRight
+            } else {
+                CursorStyle::ResizeUpDown
+            })
+            .tooltip(move |_, cx| {
+                crate::ui::controls::tip(
+                    theme,
+                    if pan {
+                        if instrument {
+                            "Pan · Drag horizontally or vertically · Shift for precision · Double-click to center"
+                        } else {
+                            "Balance · Drag horizontally or vertically · Shift for precision · Double-click to center"
+                        }
+                    } else {
+                        "Level · Drag vertically · Shift for precision · Double-click for 0 dB"
+                    },
+                    cx,
+                )
+            })
         })
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, event, window, cx| {
                 window.focus(&this.workspace_focus, cx);
-                this.begin_mix(id.clone(), instrument, kind, value, event);
+                this.begin_mix(id.clone(), instrument, kind.clone(), value, event);
                 cx.stop_propagation();
                 cx.notify();
             }),
@@ -74,7 +98,6 @@ pub fn toggle(this: &Preview, strip: &Strip, solo: bool, cx: &Context<Preview>) 
     let id = strip.id.clone();
     let instrument = strip.instrument;
     let active = if solo { strip.solo } else { strip.mute };
-    let bounds = this.document.mixer.bounds.clone();
     let key = format!("{}-{}", id, if solo { "solo" } else { "mute" });
     let theme = this.theme;
     badge(
@@ -84,19 +107,13 @@ pub fn toggle(this: &Preview, strip: &Strip, solo: bool, cx: &Context<Preview>) 
         theme,
     )
     .relative()
-    .child(
-        canvas(
-            move |area, _, _| {
-                bounds.borrow_mut().insert(key.clone(), area);
-            },
-            |_, _, _, _| {},
-        )
-        .absolute()
-        .inset_0()
-        .size_full(),
-    )
+    .child(measure(this, key))
     .id(SharedString::from(format!("mix-toggle-{id}-{solo}")))
-    .when(this.document_ready(), |div| div.cursor_pointer())
+    .when(this.document_ready(), |div| {
+        div.cursor_pointer()
+            .hover(move |s| s.bg(rgb(theme.button_hover)))
+    })
+    .tooltip(move |_, cx| crate::ui::controls::tip(theme, if solo { "Solo" } else { "Mute" }, cx))
     .on_click(cx.listener(move |this, _, _, cx| {
         let mut values = crate::document::project_edit::MixValues::default();
         if solo {
@@ -104,7 +121,10 @@ pub fn toggle(this: &Preview, strip: &Strip, solo: bool, cx: &Context<Preview>) 
         } else {
             values.mute = Some(!active);
         }
-        this.commit_mix(&id, instrument, values);
+        if this.document_ready() {
+            this.select_mixer(&id);
+            this.commit_mix(&id, instrument, values);
+        }
         cx.stop_propagation();
         cx.notify();
     }))

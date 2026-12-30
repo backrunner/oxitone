@@ -17,6 +17,7 @@ pub fn view(
     strip: &Strip,
     height: f32,
     source: f32,
+    destinations: Option<&crate::mixer::routing::destinations::Destinations<'_>>,
     tint: u32,
     cx: &Context<Preview>,
 ) -> Div {
@@ -45,7 +46,9 @@ pub fn view(
     rack = rack.child(if strip.instrument {
         super::slots::source(this, strip, tint, source, cx)
     } else {
-        inputs(this, strip, source, cx)
+        destinations
+            .and_then(|d| d.receiver(this, strip, source, cx))
+            .unwrap_or_else(|| inputs(this, strip, source, cx))
     });
     if !plan.well.is_empty() {
         let count = plan.well.len();

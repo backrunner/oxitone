@@ -22,8 +22,33 @@ mod tests;
 
 pub(crate) const DESTINATION_HEIGHT: f32 = 26.;
 
+/// A new edge to any upstream source would close a loop. Include detector
+/// and insert routes. The engine still validates the complete graph on edit.
+fn upstream<'a>(source: &'a str, strips: &'a [Strip]) -> std::collections::HashSet<&'a str> {
+    use std::collections::{HashMap, HashSet};
+    let mut inputs: HashMap<&str, Vec<&str>> = HashMap::new();
+    for bus in strips.iter().filter(|s| !s.instrument) {
+        for r in &bus.outputs {
+            if r.destination != "mix_master" {
+                inputs.entry(&r.destination).or_default().push(&r.source);
+            }
+        }
+    }
+    let mut seen = HashSet::new();
+    let mut work = vec![source];
+    while let Some(id) = work.pop() {
+        if seen.insert(id) {
+            if let Some(next) = inputs.get(id) {
+                work.extend(next.iter().copied());
+            }
+        }
+    }
+    seen
+}
+
 impl Kind {
     pub(super) fn candidates<'a>(self, source: &Strip, strips: &'a [Strip]) -> Vec<&'a Strip> {
+        let blocked = (self == Self::Send).then(|| upstream(&source.id, strips));
         let active = source
             .output()
             .map_or("mix_master", |r| r.destination.as_str());
@@ -36,7 +61,13 @@ impl Kind {
                 match self {
                     Self::Output => s.id != active,
                     Self::Send => {
-                        s.id != "mix_master" && !source.sends().any(|r| r.destination == s.id)
+                        !source.instrument
+                            && source.id != "mix_master"
+                            && s.id != "mix_master"
+                            && !blocked
+                                .as_ref()
+                                .is_some_and(|ids| ids.contains(s.id.as_str()))
+                            && !source.sends().any(|r| r.destination == s.id)
                     }
                 }
             })

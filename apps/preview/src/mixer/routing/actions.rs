@@ -44,7 +44,7 @@ impl Preview {
             edit: ProjectEdit::BusSend {
                 index,
                 destination_index,
-                ratio: ratio.clamp(0.0, 2.0),
+                ratio: ratio.clamp(0.0, 1.0),
                 pre_fader,
                 sidechain,
             },
@@ -73,7 +73,7 @@ impl Preview {
         self.document_request(DocumentOperation::Project {
             edit: ProjectEdit::BusMasterSend {
                 index,
-                ratio: ratio.clamp(0.0, 2.0),
+                ratio: ratio.clamp(0.0, 1.0),
             },
         });
     }

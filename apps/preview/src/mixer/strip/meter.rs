@@ -1,14 +1,14 @@
-//! Meter/fader readouts: native canvas painting, no musical gestures or setters.
-//! Measured fader travel is shared with the gesture, including in a compact dock.
+//! Meter and fader share a calibrated scale with drag gestures and send sliders.
+use super::scale;
 use crate::{
     app::preview::alpha,
-    ui::theme::{mix, Theme},
+    ui::theme::{mix, numeric_font, Theme},
 };
 use gpui::{prelude::*, *};
 
-pub fn travel(height: f32) -> f32 {
-    (height - 30.).max(1.)
-}
+const SLOT: f32 = 37.;
+const PEAK: f32 = 60.;
+const RMS: f32 = 78.;
 
 pub fn meter(
     height: f32,
@@ -16,185 +16,204 @@ pub fn meter(
     peak: f32,
     rms: f32,
     tint: u32,
-    theme: Theme,
+    t: Theme,
 ) -> impl IntoElement {
-    let range = travel(height);
-    let scale = move |db: f32| (1. - (db + 60.) / 66.).clamp(0., 1.) * range;
-    const COLUMNS: [(f32, &str); 2] = [(52., "PK"), (70., "RMS")];
+    let travel = scale::travel(height);
+    let y = move |db: f64| scale::TOP + travel * (1. - scale::fraction(db) as f32);
     let mut root = div()
         .relative()
-        .w_full()
         .h(px(height))
+        .w_full()
         .flex_shrink_0()
-        .rounded(px(2.))
-        .bg(alpha(theme.inset, 0.52));
-    let labels: &[f32] = if range < 76. {
-        &[0., -24., -48.]
-    } else {
-        &[0., -12., -24., -48.]
-    };
-    for &v in labels {
+        .rounded(px(4.))
+        .bg(alpha(t.inset, 0.65))
+        .font(numeric_font(FontWeight::MEDIUM))
+        .text_size(px(9.));
+    for (x, label) in [(12., "dB"), (PEAK, "PK"), (RMS, "RMS")] {
         root = root.child(
             div()
                 .absolute()
-                .left(px(4.))
-                .top(px(12. + scale(v)))
-                .font(crate::ui::theme::numeric_font(FontWeight::MEDIUM))
+                .top(px(1.))
+                .left(px(x - 10.))
+                .w(px(20.))
+                .text_color(rgb(t.muted))
                 .text_size(px(8.))
-                .text_color(rgb(if v == 0. { theme.text } else { theme.muted }))
-                .child(format!("{v:.0}")),
+                .text_center()
+                .child(label),
         );
     }
-    for (center, label) in COLUMNS {
+    let ticks: &[f64] = if travel < 110. {
+        &[0., -6., -12., -24., -48.]
+    } else if travel < 180. {
+        &[6., 0., -6., -12., -24., -36., -60.]
+    } else {
+        &[
+            6., 3., 0., -3., -6., -9., -12., -18., -24., -36., -48., -60.,
+        ]
+    };
+    for &db in ticks {
+        let text = if db == -60. {
+            "−∞".into()
+        } else if db > 0. {
+            format!("+{db:.0}")
+        } else {
+            format!("{db:.0}")
+        };
         root = root.child(
             div()
                 .absolute()
-                .top(px(2.))
-                .left(px(center - 10.))
+                .left(px(0.))
+                .top(px(y(db) - 6.))
                 .w(px(20.))
-                .text_center()
-                .text_size(px(crate::ui::tokens::font::NANO))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgb(theme.muted))
-                .child(label),
+                .h(px(12.))
+                .flex()
+                .items_center()
+                .justify_end()
+                .text_color(rgb(if db == 0. { t.text } else { t.muted }))
+                .child(text),
         );
     }
     root.child(
         canvas(
             |_, _, _| {},
-            move |at, _, window, _| {
-                let draw = |window: &mut Window, x, y, w, h, color, round| {
-                    window.paint_quad(
-                        fill(
-                            Bounds::new(at.origin + point(px(x), px(y)), size(px(w), px(h))),
-                            color,
-                        )
-                        .corner_radii(px(round)),
-                    );
+            move |at, _, w, _| {
+                let rect = |x: f32, top: f32, wide: f32, high: f32| {
+                    Bounds::new(at.origin + point(px(x), px(top)), size(px(wide), px(high)))
                 };
-                let cap = 12. + scale(20. * level.max(1e-6).log10());
-                // Fader slot with the current level filled below the cap.
-                draw(window, 31., 16., 5., range + 4., rgb(theme.meter), 2.5);
-                draw(window, 32., 17., 3., range + 2., rgb(theme.border), 1.5);
-                draw(
-                    window,
-                    32.,
-                    cap + 6.,
-                    3.,
-                    (range + 19. - cap - 6.).max(0.),
-                    alpha(tint, 0.8),
-                    1.5,
+                let bottom = scale::TOP + travel;
+                let cap = bottom - travel * scale::position(f64::from(level)) as f32;
+                w.paint_quad(
+                    fill(
+                        rect(SLOT - 3.5, scale::TOP - 4., 7., travel + 8.),
+                        rgb(t.meter),
+                    )
+                    .corner_radii(px(3.)),
                 );
-                for i in 0..=11 {
-                    let v = 6. - 6. * i as f32;
-                    let major = i % 2 != 0;
-                    draw(
-                        window,
-                        if major { 23. } else { 26. },
-                        17. + scale(v),
-                        if major { 6. } else { 3. },
-                        1.,
-                        if v == 0. {
+                w.paint_quad(
+                    fill(
+                        rect(SLOT - 1.5, scale::TOP - 2., 3., travel + 4.),
+                        rgb(t.border_strong),
+                    )
+                    .corner_radii(px(1.5)),
+                );
+                w.paint_quad(
+                    fill(
+                        rect(SLOT - 1.5, cap, 3., bottom - cap + 2.),
+                        alpha(tint, 0.85),
+                    )
+                    .corner_radii(px(1.5)),
+                );
+                for i in 0..=22 {
+                    let db = 6. - i as f64 * 3.;
+                    let major = ticks.contains(&db);
+                    if !major && (travel < 140. || db < -24.) {
+                        continue;
+                    }
+                    let length = if major { 8. } else { 4. };
+                    w.paint_quad(fill(
+                        rect(SLOT - 5. - length, y(db) - 0.5, length, 1.),
+                        if db == 0. {
                             rgb(tint)
                         } else {
-                            alpha(theme.muted, if major { 0.58 } else { 0.3 })
+                            alpha(t.muted, if major { 0.65 } else { 0.33 })
                         },
-                        0.,
-                    );
+                    ));
                 }
-                for ((center, _), (value, color)) in COLUMNS
-                    .into_iter()
-                    .zip([(peak, theme.accent), (rms, theme.secondary)])
-                {
-                    let x = center - 4.;
-                    draw(window, x - 1., 16., 10., range + 3., rgb(theme.meter), 1.);
-                    let db = 20. * value.max(1e-6).log10();
-                    let count = if range < 90. { 22 } else { 33 };
-                    let height = range / count as f32;
-                    for i in 0..count {
-                        let tick = -60. + i as f32 * (66. / count as f32);
-                        let tone = if tick >= 0. {
-                            theme.danger
-                        } else if tick >= -6. {
-                            theme.gold
-                        } else {
-                            color
-                        };
-                        draw(
-                            window,
-                            x,
-                            17. + range - (i + 1) as f32 * height,
-                            8.,
-                            (height - 0.8).max(1.),
-                            alpha(tone, if db >= tick { 1. } else { 0.1 }),
-                            0.6,
-                        );
+                for (x, signal, color) in [(PEAK, peak, t.accent), (RMS, rms, t.secondary)] {
+                    w.paint_quad(
+                        fill(
+                            rect(x - 5., scale::TOP - 1., 10., travel + 2.),
+                            rgb(t.meter),
+                        )
+                        .corner_radii(px(1.5)),
+                    );
+                    let signal_y = bottom - travel * scale::position(f64::from(signal)) as f32;
+                    for (lo, hi, color) in [
+                        (y(-6.), bottom, color),
+                        (y(0.), y(-6.), t.gold),
+                        (scale::TOP, y(0.), t.danger),
+                    ] {
+                        w.paint_quad(fill(rect(x - 4., lo, 8., hi - lo), alpha(color, 0.13)));
+                        let lit = lo.max(signal_y);
+                        if hi > lit {
+                            w.paint_quad(fill(rect(x - 4., lit, 8., hi - lit), rgb(color)));
+                        }
                     }
                 }
-                // Fader cap: soft shadow, body and a tinted index line.
-                let body = if theme.dark {
-                    0xd3d7de
+                // The notch aligns to the same point as the scale and the live meters.
+                let ink = if t.dark { 0x12161c } else { 0xcad1db };
+                let (hi, lo) = if t.dark {
+                    (0xe4e9ed, 0x9fa8b3)
                 } else {
-                    mix(theme.text, 0xffffff, 0.15)
+                    (0x4f5966, 0x20242d)
                 };
-                draw(window, 20., cap + 2., 27., 13., alpha(0x000000, 0.33), 2.);
-                draw(window, 20., cap, 27., 13., rgb(body), 2.);
-                draw(
-                    window,
-                    21.,
-                    cap + 1.,
-                    25.,
-                    5.,
-                    alpha(0xffffff, if theme.dark { 0.28 } else { 0.10 }),
-                    1.,
+                w.paint_quad(
+                    fill(rect(SLOT - 12.5, cap - 7., 25., 17.), alpha(0x000000, 0.36))
+                        .corner_radii(px(3.)),
                 );
-                draw(window, 21., cap + 5., 25., 3., alpha(0x091422, 0.58), 1.);
-                draw(window, 22., cap + 5.5, 23., 2., rgb(tint), 1.);
-                for dy in [2.5, 10.] {
-                    draw(
-                        window,
-                        27.,
-                        cap + dy,
-                        13.,
-                        0.65,
-                        alpha(theme.inset, 0.45),
-                        0.,
-                    );
+                w.paint_quad(
+                    fill(
+                        rect(SLOT - 12., cap - 7.5, 24., 15.),
+                        linear_gradient(
+                            180.,
+                            linear_color_stop(rgb(hi), 0.),
+                            linear_color_stop(rgb(lo), 1.),
+                        ),
+                    )
+                    .corner_radii(px(2.5)),
+                );
+                for dy in [-4.5, 3.5] {
+                    w.paint_quad(fill(rect(SLOT - 8., cap + dy, 16., 1.), alpha(ink, 0.29)));
                 }
+                w.paint_quad(fill(rect(SLOT - 12., cap - 1.5, 24., 3.), rgb(ink)));
+                w.paint_quad(fill(
+                    rect(SLOT - 11., cap - 0.75, 22., 1.5),
+                    rgb(mix(tint, 0xffffff, 0.15)),
+                ));
             },
         )
         .size_full(),
     )
 }
 
-pub fn pan(value: f32, tint: u32, theme: Theme) -> impl IntoElement {
+pub fn pan(value: f32, tint: u32, theme: Theme) -> Div {
+    let active = value.abs() >= 0.005;
+    let side = |left: bool| {
+        let on = active && left == (value < 0.);
+        let label = if left { "L" } else { "R" };
+        div()
+            .flex_1()
+            .min_w_0()
+            .text_center()
+            .font(numeric_font(if on {
+                FontWeight::BOLD
+            } else {
+                FontWeight::MEDIUM
+            }))
+            .text_size(px(10.))
+            .text_color(rgb(if on {
+                mix(tint, theme.text, 0.36)
+            } else {
+                theme.muted
+            }))
+            .child(if on {
+                format!("{label}{:.0}", value.abs() * 100.)
+            } else {
+                label.into()
+            })
+    };
     div()
         .flex()
         .items_center()
-        .justify_center()
-        .gap_2()
-        .h(px(26.))
+        .h(px(32.))
+        .px(px(3.))
+        .child(side(true))
         .child(crate::mixer::knob::knob(
             (value + 1.) / 2.,
             true,
             rgb(tint),
             theme,
-            24.,
+            31.,
         ))
-        .child(
-            div()
-                .w(px(30.))
-                .font(crate::ui::theme::numeric_font(FontWeight::MEDIUM))
-                .text_size(px(crate::ui::tokens::font::CAPTION))
-                .text_color(rgb(theme.muted))
-                .child(if value.abs() < 0.005 {
-                    "C".into()
-                } else {
-                    format!(
-                        "{} {:.0}",
-                        if value < 0. { "L" } else { "R" },
-                        value.abs() * 100.
-                    )
-                }),
-        )
+        .child(side(false))
 }

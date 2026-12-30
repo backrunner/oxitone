@@ -14,7 +14,12 @@ pub fn view(this: &Preview, route: &Route, cx: &Context<Preview>) -> Stateful<Di
         t.secondary
     };
     let target = route.destination.clone();
-    let level = ((20. * (route.ratio as f32).max(1e-6).log10() + 60.) / 66.).clamp(0., 1.);
+    let value = if matches!(route.kind, RouteKind::Send | RouteKind::Sidechain) {
+        this.mix_value(&route.source, super::gain::control(route), route.ratio)
+    } else {
+        route.ratio
+    };
+    let level = crate::mixer::strip::scale::send_position(value) as f32;
     crate::mixer::inserts::slots::slot_base(format!(
         "rack-send-{}-{}-{:?}",
         route.source, route.destination, route.kind
@@ -72,7 +77,7 @@ pub fn view(this: &Preview, route: &Route, cx: &Context<Preview>) -> Stateful<Di
             "{} → {} · {} dB · {}{}",
             route.source_name,
             route.destination_name,
-            db(route.ratio as f32),
+            db(value),
             route.tap(),
             if route.automated { " · Automated" } else { "" }
         )

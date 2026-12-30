@@ -1,33 +1,24 @@
-//! One mixer channel strip, top to bottom: identity, insert/send rack, output,
-//! pan, fader/meter, level readout and mute/solo.
+//! Each strip aligns its rack, pan, fader, M/S buttons and output with the pinned master.
 use crate::mixer::control::{control, toggle};
 use crate::{
     app::preview::{alpha, Preview},
     mixer::inserts::insert::{Surface, Zone},
     mixer::model::{db, Strip, STRIP_WIDTH},
-    ui::{
-        icons::{icon, Icon},
-        theme::mix,
-    },
+    ui::theme::mix,
 };
 use gpui::{prelude::*, *};
 
-const HEADER: f32 = 40.;
-const OUTPUT: f32 = 26.;
-const FIXED: f32 = 3. + HEADER + OUTPUT + 26. + 26. + 26.;
-const RACK: f32 = 78.;
-pub const MINIMUM: f32 = FIXED + RACK + 80.;
+use super::geometry::{Geometry, HEADER};
 
-pub fn view(
+pub(super) fn view(
     this: &Preview,
     strip: &Strip,
     related: Option<&'static str>,
-    height: f32,
-    source_height: f32,
+    geometry: Geometry,
+    destinations: Option<&crate::mixer::routing::destinations::Destinations<'_>>,
     cx: &mut Context<Preview>,
 ) -> impl IntoElement {
     let theme = this.theme;
-    let meter_height = (height - FIXED - RACK).clamp(80., 160.);
     let tint = this.strip_tint(strip);
     let selected = this.selected_scope == strip.id;
     let id = strip.id.clone();
@@ -41,7 +32,7 @@ pub fn view(
         .id(SharedString::from(format!("strip-{}", strip.id)))
         .relative()
         .w(px(STRIP_WIDTH))
-        .h(px(height))
+        .h(px(geometry.height))
         .flex_shrink_0()
         .flex()
         .flex_col()
@@ -89,21 +80,22 @@ pub fn view(
         .child(crate::mixer::inserts::rack::view(
             this,
             strip,
-            height - FIXED - meter_height,
-            source_height,
+            geometry.rack,
+            geometry.source,
+            destinations,
             tint,
             cx,
         ))
-        .child(output(this, strip, related, tint, cx))
         .child(
             control(this, strip, crate::mixer::edit::Control::Pan, pan, cx)
                 .child(crate::mixer::meter::pan(pan as f32, tint, theme)),
         )
         .child(
             control(this, strip, crate::mixer::edit::Control::Level, level, cx)
-                .px_2()
+                .px(px(5.))
+                .flex_shrink_0()
                 .child(crate::mixer::meter::meter(
-                    meter_height,
+                    geometry.meter,
                     level as f32,
                     peak,
                     rms,
@@ -112,40 +104,27 @@ pub fn view(
                 )),
         )
         .child(
-            div().h(px(26.)).flex_shrink_0().px_2().py(px(3.)).child(
-                div()
-                    .h_full()
-                    .flex()
-                    .justify_center()
-                    .items_baseline()
-                    .gap(px(3.))
-                    .rounded(px(2.))
-                    .bg(rgb(theme.inset))
-                    .pt(px(2.))
-                    .font(crate::ui::theme::numeric_font(FontWeight::SEMIBOLD))
-                    .text_size(px(12.))
-                    .child(db(level as f32))
-                    .child(
-                        div()
-                            .text_size(px(9.))
-                            .text_color(rgb(theme.muted))
-                            .child("dB"),
-                    ),
-            ),
-        )
-        .child(
             div()
-                .h(px(26.))
+                .h(px(28.))
                 .flex_shrink_0()
-                .px_2()
-                .pb(px(4.))
+                .px(px(5.))
                 .flex()
+                .gap(px(2.))
                 .items_center()
-                .justify_center()
-                .gap(px(6.))
                 .child(toggle(this, strip, false, cx))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .text_center()
+                        .font(crate::ui::theme::numeric_font(FontWeight::SEMIBOLD))
+                        .text_size(px(11.))
+                        .text_color(rgb(if level > 1. { theme.gold } else { theme.text }))
+                        .child(db(level as f32)),
+                )
                 .child(toggle(this, strip, true, cx)),
         )
+        .child(super::output::view(this, strip, related, tint, cx))
         .when(target, |d| {
             d.child(crate::mixer::plugin_drop::highlight(theme))
         })
@@ -224,55 +203,5 @@ fn header(
                 .font_weight(FontWeight::SEMIBOLD)
                 .truncate()
                 .child(strip.name.clone()),
-        )
-}
-
-/// Selecting the output follows the connection.
-fn output(
-    this: &Preview,
-    strip: &Strip,
-    related: Option<&'static str>,
-    tint: u32,
-    cx: &Context<Preview>,
-) -> impl IntoElement {
-    let theme = this.theme;
-    let route = strip.output();
-    let destination = route.map(|r| r.destination.clone());
-    let label = route.map_or_else(|| "Device".into(), |r| r.destination_name.clone());
-    // Keep the destination visible and show the full name on hover.
-    let tip: SharedString = if strip.id == "mix_master" {
-        format!("Device output · {} inputs", strip.inputs.len()).into()
-    } else {
-        format!("Output → {label}").into()
-    };
-    let color = if related.is_some() { tint } else { theme.muted };
-    div()
-        .h(px(OUTPUT))
-        .flex_shrink_0()
-        .px(px(6.))
-        .py(px(3.))
-        .child(
-            div()
-                .id(SharedString::from(format!("strip-output-{}", strip.id)))
-                .h_full()
-                .px(px(5.))
-                .flex()
-                .items_center()
-                .gap(px(4.))
-                .rounded(px(2.))
-                .text_size(px(10.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(rgb(theme.muted))
-                .child(icon(Icon::Output, color))
-                .child(div().flex_1().min_w_0().truncate().child(label))
-                .tooltip(move |_, cx| crate::ui::controls::tip(theme, tip.clone(), cx))
-                .when_some(destination, |d, destination| {
-                    d.hover(move |s| s.bg(rgb(theme.button_hover)))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.select_mixer(&destination);
-                            cx.stop_propagation();
-                            cx.notify();
-                        }))
-                }),
         )
 }

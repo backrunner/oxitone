@@ -20,11 +20,10 @@ pub fn view(
         .copied()
         .find(|s| s.id == this.selected_scope)
         .unwrap_or(master);
+    let destinations = crate::mixer::routing::destinations::Destinations::new(this, selected);
     let chain = &this.workspace.chain;
     let layout = crate::mixer::chain::layout::Layout::for_mixer(height, chain.preferred);
     let chain_height = if chain.open { layout.height() } else { 0. };
-    let strip_height = (height - crate::ui::tokens::size::PANEL_HEADER - 10. - chain_height)
-        .max(super::channel::MINIMUM);
     let inspector_width = this
         .workspace
         .inspector_width
@@ -44,17 +43,23 @@ pub fn view(
         .filter(|s| s.instrument)
         .map(|s| this.slot_height(&s.kind, single, cx))
         .fold(single, f32::max);
+    let geometry = super::geometry::Geometry::fit(
+        height - crate::ui::tokens::size::PANEL_HEADER - 10. - chain_height,
+        source_height,
+        this.document.view.is_some(),
+        strips.iter().map(|s| (s.effects.len(), s.sends().count())),
+    );
     let mut bank = div()
         .flex()
-        .h(px(strip_height))
+        .h(px(geometry.height))
         .w(px((strips.len() - 1) as f32 * STRIP_WIDTH));
     for strip in strips.iter().filter(|s| s.id != "mix_master") {
         bank = bank.child(crate::mixer::strip::view(
             this,
             strip,
             selected.relation(&strip.id),
-            strip_height,
-            source_height,
+            geometry,
+            destinations.as_ref(),
             cx,
         ));
     }
@@ -62,6 +67,33 @@ pub fn view(
         bank = bank
             .w(px((strips.len() - 1) as f32 * STRIP_WIDTH + spare))
             .child(crate::mixer::flow::view(this, selected, spare, cx));
+    } else if strips.len() == 1 && spare >= 168. && this.document.view.is_some() {
+        let ready = this.document_ready();
+        bank = bank.w(px(spare)).child(
+            div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .items_center()
+                .justify_center()
+                .gap_3()
+                .child(crate::ui::sketch::draw(
+                    theme,
+                    crate::ui::sketch::Sketch::Faders,
+                ))
+                .child(theme.label("Mix instruments and effects"))
+                .child(
+                    theme
+                        .button("first-channel", "+ Channel")
+                        .when(!ready, |d| d.opacity(0.45))
+                        .when(ready, |d| {
+                            d.on_click(cx.listener(|this, _, _, cx| {
+                                this.create_channel();
+                                cx.notify();
+                            }))
+                        }),
+                ),
+        );
     }
     let mut body = div()
         .flex_1()
@@ -82,13 +114,13 @@ pub fn view(
                     div()
                         .absolute()
                         .top(this.workspace.mixer.offset().y)
-                        .h(px(strip_height))
+                        .h(px(geometry.height))
                         .child(crate::mixer::strip::view(
                             this,
                             master,
                             selected.relation(&master.id),
-                            strip_height,
-                            source_height,
+                            geometry,
+                            destinations.as_ref(),
                             cx,
                         )),
                 ),
