@@ -2538,7 +2538,7 @@
                     "ratio": {
                       "type": "number",
                       "minimum": 0,
-                      "maximum": 2
+                      "maximum": 1
                     },
                     "preFader": {
                       "type": "boolean"
@@ -2595,7 +2595,7 @@
                     "ratio": {
                       "type": "number",
                       "minimum": 0,
-                      "maximum": 2
+                      "maximum": 1
                     }
                   },
                   "required": [

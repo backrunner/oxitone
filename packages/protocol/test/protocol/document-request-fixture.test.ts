@@ -2,7 +2,21 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
-import { arrangementSingleEditSchema, documentRequestSchema } from "../../src/index.js";
+import { arrangementSingleEditSchema, documentRequestSchema, projectEditSchema } from "../../src/index.js";
+
+it("limits both types of send to the range supported by the engine", () => {
+  for (const send of [
+    { kind: "busMasterSend", index: 0 },
+    { kind: "busSend", index: 0, destinationIndex: 1 },
+  ]) {
+    for (const ratio of [0, 0.35, 1]) {
+      expect(projectEditSchema.parse({ ...send, ratio })).toEqual({ ...send, ratio });
+    }
+    for (const ratio of [-0.01, 1.001, 2]) {
+      expect(projectEditSchema.safeParse({ ...send, ratio }).success).toBe(false);
+    }
+  }
+});
 
 const fixture = JSON.parse(
   readFileSync(

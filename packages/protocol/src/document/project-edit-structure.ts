@@ -61,13 +61,13 @@ export const projectStructureEditSchemas = [
       kind: z.literal("busSend"),
       index,
       destinationIndex: index,
-      ratio: z.number().finite().min(0).max(2),
+      ratio: z.number().finite().min(0).max(1),
       preFader: z.boolean().optional(),
       sidechain: z.boolean().optional(),
     })
     .strict(),
   z.object({ kind: z.literal("removeBusSend"), index, destinationIndex: index }).strict(),
-  z.object({ kind: z.literal("busMasterSend"), index, ratio: z.number().finite().min(0).max(2) }).strict(),
+  z.object({ kind: z.literal("busMasterSend"), index, ratio: z.number().finite().min(0).max(1) }).strict(),
   z
     .object({
       kind: z.literal("tempoMap"),

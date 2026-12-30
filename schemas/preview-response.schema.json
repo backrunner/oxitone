@@ -3823,7 +3823,7 @@
                               "ratio": {
                                 "type": "number",
                                 "minimum": 0,
-                                "maximum": 2
+                                "maximum": 1
                               },
                               "preFader": {
                                 "type": "boolean"
@@ -3880,7 +3880,7 @@
                               "ratio": {
                                 "type": "number",
                                 "minimum": 0,
-                                "maximum": 2
+                                "maximum": 1
                               }
                             },
                             "required": [
@@ -10075,7 +10075,7 @@
                               "ratio": {
                                 "type": "number",
                                 "minimum": 0,
-                                "maximum": 2
+                                "maximum": 1
                               }
                             },
                             "required": [
@@ -10231,7 +10231,7 @@
                               "velocityScale": {
                                 "type": "number",
                                 "minimum": 0,
-                                "maximum": 2
+                                "maximum": 1
                               },
                               "probability": {
                                 "type": "number",
