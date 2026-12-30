@@ -244,7 +244,7 @@ try {
   }
   for (const rate of [44100, 48000, 88200, 96000, 176400, 192000]) render(engine, input, rate);
   checkVorbis({ engine, input, file, decode, frequencies });
-  checkBandwidth({ engine, ffmpeg, file, decode });
+  checkBandwidth({ engine, wasm, ffmpeg, file, decode });
   checkExternalImports({ ffmpeg, file, decode, inspect });
   checkChannelLayouts({ ffmpeg, file, decode, inspect });
   checkLossless({ engine, ffmpeg, file, decode, inspect });

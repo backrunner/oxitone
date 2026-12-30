@@ -321,6 +321,11 @@ Transport 状态：`stopped|playing|paused|rendering`，游标为 sample frame �
 
 引擎内置 Rust 合成的 metronome click（engine option，无需音频资产，accent 规则来自 time signature map），在最终 output limiter 之前混入输出；默认不进入 WAV export，render option 可显式包含。`renderWav` 支持 stem 导出（按 mixer channel 或 track 分文件）和 loudness 报告，规则见 `06-format-and-export.md`。
 
-Offline render 使用相同 RenderGraph 和 block renderer，显式给出 `sampleRate`、`blockSize`、`start`、`end`、`tailSeconds`、`respectSolo`、`seed`、`resampleQuality`，并支持单遍流式导出多格式音频（`renderAudio`/`renderWav` 支持 `wav` 16/24/32f、`flac` 16/24、`mp3` CBR/VBR、`ogg` Vorbis，以及 macOS 原生 `m4a`/`aac`；若导出采样率高于有损编码上限则以 `512-sinc` 自动降采样，在 `RenderFileReport.{format, sampleRate}` 返回实际格式与采样率）。实时和离线必须共享 DSP 代码路径。
+离线渲染与实时播放共享 RenderGraph 和 block renderer。导出可设置 `sampleRate`、`blockSize`、
+`start`、`end`、`tailSeconds`、`respectSolo`、`seed` 和 `resampleQuality`。原生与 Web
+默认使用 `256-sinc`，同一次导出的采样准备、播放插值和编码前变采样率使用同一档位。
+原生 `renderAudio` / `renderWav` 支持单遍流式导出 `wav` 16/24/32f、`flac` 16/24、
+`mp3` CBR/VBR、`ogg` Vorbis 以及 macOS 原生 `m4a` / `aac`。
+`RenderFileReport.{format, sampleRate}` 返回各文件实际格式与采样率。
 
 MIDI export 使用 SMF Type 1：tempo/time-signature 在 conductor track，所有 Track 按 channel/track 输出，Note velocity 映射 1..127，automation 只对声明 MIDI CC 的参数导出。16 channel 上限与显式 `midiChannel` 分配规则见 `06-format-and-export.md`，超限导出报 `MidiChannelLimit`。禁止 `importMidi`；多格式工程导入器独立置于 `crates/importers`（`oxitone-importers`）并经 `oxitone import` 暴露，见 [28-importers-and-rust-cli.md](28-importers-and-rust-cli.md)。

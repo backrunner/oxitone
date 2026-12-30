@@ -1,7 +1,7 @@
 //! Versioned control messages, intentionally separate from the block processor.
 use crate::engine::{invalid, Engine};
 use oxitone_core::{
-    wire::{BitDepth, Dither, ProjectSnapshot, SampleFormat, SampleInfo},
+    wire::{BitDepth, Dither, ProjectSnapshot, ResampleQuality, SampleFormat, SampleInfo},
     Beat, OxitoneError,
 };
 #[cfg(feature = "midi-export")]
@@ -59,6 +59,8 @@ enum Command {
         start_frame: Option<String>,
         bit_depth: Option<BitDepth>,
         dither: Option<Dither>,
+        #[serde(default)]
+        resample_quality: ResampleQuality,
     },
     ExportMidi {
         #[cfg(feature = "midi-export")]
@@ -178,6 +180,7 @@ impl Engine {
                 start_frame,
                 bit_depth,
                 dither,
+                resample_quality,
             } => {
                 #[cfg(feature = "wav-export")]
                 {
@@ -186,11 +189,12 @@ impl Engine {
                         frame(start_frame)?.unwrap_or(0),
                         bit_depth.unwrap_or_default(),
                         dither.unwrap_or_default(),
+                        resample_quality,
                     )
                 }
                 #[cfg(not(feature = "wav-export"))]
                 {
-                    let _ = (frames, start_frame, bit_depth, dither);
+                    let _ = (frames, start_frame, bit_depth, dither, resample_quality);
                     Err(invalid("WAV export is not enabled in this Wasm build"))
                 }
             }

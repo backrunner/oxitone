@@ -35,7 +35,10 @@ Open the displayed URL (default `http://127.0.0.1:4173`). Use `OXITONE_WEB_PORT`
 that port is occupied. Click Play to authorize the browser's AudioContext. Space
 toggles playback; the timeline seeks to any sample position. The page supports system
 light/dark appearance, an output waveform, parameter/graph updates and an 8-second WAV
-download. Edit `examples/web/src/song.ts` while playing: the server rebuilds and updates
+download. Choose a **Resampling** tier beside **Download 8 s WAV**. You can export
+24-bit PCM before clicking Play. The demo uses the snapshot's rate (48 kHz for Glass)
+until playback loads a project at the AudioContext rate.
+Edit `examples/web/src/song.ts` while playing. The server rebuilds and updates
 the accepted graph. Syntax, runtime and Rust validation failures retain the prior song.
 
 The Wasm artifacts are generated at `packages/web/dist/oxitone.wasm` (full, exported as
@@ -97,7 +100,14 @@ allocation/deallocation or memory growth; `memoryDiagnostics()` exposes allocato
 counters for verification. Control calls invalidate borrowed PCM views because Wasm
 memory may grow while compiling/decoding.
 
-`renderWav` uses the same options as native WAV export for bit depth and dither.
+`renderWav` uses the same resampling, bit depth and dither options as native WAV export.
+The default `resampleQuality` is `"256-sinc"`. For example,
+`engine.renderWav({ frames: 96000, resampleQuality: "512-sinc" })` uses the
+highest tier for sample preparation and playback interpolation. Choose
+`"64-sinc"` for a faster draft. The WAV keeps the project's sample rate.
+Changing the tier leaves live playback and its cursor intact. Converted PCM
+for a non-default tier uses temporary memory until the export finishes.
+
 Omit `bitDepth` for IEEE float32 or set it to `"float32"`, `16` or `24`.
 Integer PCM defaults to `dither: "tpdf"`. Use `"none"` to disable it.
 Float output never gets dither. Migrate numeric `32` to `"float32"` and boolean

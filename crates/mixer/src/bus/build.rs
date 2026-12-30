@@ -3,7 +3,7 @@ use super::{Bus, InsertSlot, MixerEngine, SendSlot};
 use crate::meter::{BusMeter, TruePeakMeter};
 use crate::pdc::{plan_pdc, DelayLine};
 use oxitone_core::error::OxitoneError;
-use oxitone_core::wire::{EntityId, MixerChannelSpec};
+use oxitone_core::wire::{EntityId, MixerChannelSpec, ResampleQuality};
 use oxitone_dsp::gain_pan::{LinearSmoother, OnePoleSmoother};
 use oxitone_graph::abi::HostContext;
 use oxitone_graph::registry::PluginRegistry;
@@ -20,7 +20,14 @@ impl MixerEngine {
         channels: &[MixerChannelSpec],
         registry: &PluginRegistry,
     ) -> Result<Self, OxitoneError> {
-        Self::build_with_resources(sample_rate, max_block_size, channels, registry, None)
+        Self::build_with_resources(
+            sample_rate,
+            max_block_size,
+            channels,
+            registry,
+            None,
+            ResampleQuality::default(),
+        )
     }
 
     pub fn build_with_resources(
@@ -29,6 +36,7 @@ impl MixerEngine {
         channels: &[MixerChannelSpec],
         registry: &PluginRegistry,
         resources: Option<&dyn crate::effects::space::convolver::ImpulseProvider>,
+        resample_quality: ResampleQuality,
     ) -> Result<Self, OxitoneError> {
         let routing = build_mixer_routing(channels)?;
         let specs: BTreeMap<&str, &MixerChannelSpec> =
@@ -45,7 +53,13 @@ impl MixerEngine {
         for id in &routing.order {
             let (slots, latency) = match specs.get(id.as_str()) {
                 Some(spec) => super::insert::build::build(
-                    spec, channels, &routing, registry, &host, resources,
+                    spec,
+                    channels,
+                    &routing,
+                    registry,
+                    &host,
+                    resources,
+                    resample_quality,
                 )?,
                 None => (Vec::new(), 0),
             };

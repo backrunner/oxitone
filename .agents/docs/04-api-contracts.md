@@ -67,7 +67,7 @@ VST3 stream 11 的 audioBuses 保留物理总线索引、通道数和激活状�
 提供 WasmEngine 和 WebAudioSession。内存资产、帧游标、WAV/MIDI bytes、生命周期、
 浏览器宿主约束和错误边界见 `12-wasm-web-audio.md` 与 `docs/web.md`；N-API 的
 路径/设备方法保持原生语义，不做隐式浏览器降级。
-`WasmRenderOptions` 复用 `RenderOptions` 的 `bitDepth` 和 `dither`。
+`WasmRenderOptions` 复用 `RenderOptions` 的 `bitDepth`、`dither` 和 `resampleQuality`。
 `WasmSampleInfo` 与原生 `SampleInfo` 为同一类型，提供原始声道数、可知的有效位深、
 实际解码器和声道处理结果。
 
@@ -851,14 +851,14 @@ export interface RenderOptions {
   bitrateKbps?: number;
   quality?: number;
   compressionLevel?: number;
-  resampleQuality?: ResampleQuality; // default '256-sinc'
+  resampleQuality?: ResampleQuality; // 默认 '256-sinc'，本次导出的所有格式和分轨共用
   assetBaseDir?: string; // 相对 assetUri 的解析基准目录
 }
 export interface RenderReport {
   files: {
     path: string;
     format: AudioExportFormat;
-    sampleRate: number; // 若有损编码上限低于渲染采样率，返回 Sinc512 降采样后的实际输出采样率
+    sampleRate: number; // 按 resampleQuality 适配编码器后该文件的实际输出采样率
     bitDepth?: 16 | 24 | "float32"; // WAV / FLAC 实际存储格式
     dither?: "tpdf" | "none"; // 仅 WAV / FLAC，浮点 WAV 始终为 none
     flacStreamableSubset?: boolean; // 仅 FLAC，编码器是否符合 RFC 9639 可流式解码子集

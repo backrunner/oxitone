@@ -54,8 +54,12 @@ export function compareRenderedImport({ engine, wasm, file }, input, info) {
   const native = readFileSync(path);
   wasm.compile(snapshot);
   const web = Buffer.from(wasm.renderWav({ frames, bitDepth: "float32" }));
+  return compareFloatWav(native, web, frames, sampleRate, input);
+}
+
+export function compareFloatWav(native, web, frames, rate, input) {
   assert.equal(native.length, headerBytes + frames * 8, input);
-  assert.equal(native.readUInt32LE(24), sampleRate, input);
+  assert.equal(native.readUInt32LE(24), rate, input);
   assert.equal(native.readUInt16LE(20), 3, input);
   assert.equal(web.length, native.length, input);
   assert.deepEqual(web.subarray(0, headerBytes), native.subarray(0, headerBytes), input);

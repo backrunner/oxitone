@@ -1,5 +1,6 @@
 use super::*;
 use oxitone_render::wav::{WavBitDepth, WavWriter};
+use oxitone_samples::CacheKey;
 use serde_json::json;
 use std::io::Cursor;
 use std::path::Path;
@@ -175,7 +176,8 @@ fn playback_staging_publishes_only_matching_complete_bytes() {
     .unwrap();
     let asset = &engine.assets[&info.sha256];
     asset.validate(&sample).unwrap();
-    asset.prepare(&engine.cache, &sample, 48000).unwrap();
+    let key = CacheKey::new(&sample, 48000).unwrap();
+    asset.prepare(&engine.cache, &sample, key).unwrap();
 }
 
 #[test]
@@ -237,11 +239,12 @@ fn raw_staging_metadata_cannot_bypass_memory_or_decode_validation() {
     }))
     .unwrap();
     let asset = &engine.assets[&info.sha256];
-    let result = asset.prepare(&engine.cache, &sample, 48000);
+    let key = CacheKey::new(&sample, 48000).unwrap();
+    let result = asset.prepare(&engine.cache, &sample, key);
     assert!(matches!(result, Err(e) if e.code == codes::ASSET_UNAVAILABLE));
     assert!(engine
         .cache
-        .get(&oxitone_samples::CacheKey::new(&sample, 48000).unwrap())
+        .get(&CacheKey::new(&sample, 48000).unwrap())
         .is_none());
     engine
         .store_sample(bytes.as_slice().into(), SampleFormat::Wav)
@@ -269,9 +272,9 @@ fn iso_aliases_do_not_relax_other_container_or_pcm_checks() {
     asset.validate(&reference("mp4")).unwrap();
     assert!(asset.validate(&reference("aac")).is_err());
     // Even a matching container alias cannot publish these disguised WAV bytes.
-    assert!(asset
-        .prepare(&engine.cache, &reference("mp4"), 48000)
-        .is_err());
+    let sample = reference("mp4");
+    let key = CacheKey::new(&sample, 48000).unwrap();
+    assert!(asset.prepare(&engine.cache, &sample, key).is_err());
     let mut other = info.clone();
     other.format = SampleFormat::Mp4;
     engine.stage_chunk(&bytes, other, 0, bytes.len()).unwrap();

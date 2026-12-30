@@ -1,10 +1,20 @@
 import { WebAudioSession, WasmEngine, type ProjectInput } from "@oxitone/web";
-import type { ProjectSnapshot } from "@oxitone/protocol";
+import { resampleQualitySchema, type ProjectSnapshot } from "@oxitone/protocol";
 import { createSong } from "./song.js";
 const status = document.querySelector<HTMLElement>("#status")!,
   play = document.querySelector<HTMLButtonElement>("#play")!;
 const seek = document.querySelector<HTMLInputElement>("#seek")!,
   select = document.querySelector<HTMLSelectElement>("#song")!;
+const download = document.querySelector<HTMLButtonElement>("#export")!;
+const quality = document.querySelector<HTMLSelectElement>("#resample-quality")!;
+const pending = { song: false, export: false };
+function setPending(action: keyof typeof pending, value: boolean) {
+  pending[action] = value;
+  play.disabled = pending.song;
+  select.disabled = pending.song || pending.export;
+  download.disabled = pending.song || pending.export;
+  quality.disabled = pending.export;
+}
 select.replaceChildren(
   ...[
     ["glass", "Glass after rain · synth + drums"],
@@ -21,23 +31,26 @@ const waveform = new Float32Array(1024);
 function report(error: unknown) {
   status.textContent = error instanceof Error ? error.message : String(error);
 }
+async function songInput(song: string, sampleRate?: number): Promise<ProjectInput> {
+  if (song === "glass") return createSong(sampleRate ?? 48_000);
+  const response = await fetch(`/songs/${song}.snapshot.json`);
+  if (!response.ok) throw new Error("Run pnpm example:horizon first to render the full song.");
+  const snapshot = (await response.json()) as ProjectSnapshot;
+  if (sampleRate !== undefined) snapshot.sampleRate = sampleRate;
+  return snapshot;
+}
+async function importAssets(engine: WasmEngine | WebAudioSession, snapshot: ProjectSnapshot) {
+  for (const sample of snapshot.samples) {
+    const asset = await fetch(`/assets/${sample.sha256}`);
+    if (!asset.ok) throw new Error("Sample asset unavailable");
+    await engine.importSample(new Uint8Array(await asset.arrayBuffer()), sample.format);
+  }
+}
 async function load() {
   if (!session) return;
-  let candidate: ProjectInput;
   const song = select.value;
-  if (song === "glass") candidate = createSong(session.context.sampleRate);
-  else {
-    const response = await fetch(`/songs/${song}.snapshot.json`);
-    if (!response.ok) throw new Error("Run pnpm example:horizon first to render the full song.");
-    const snapshot = (await response.json()) as ProjectSnapshot;
-    snapshot.sampleRate = session.context.sampleRate;
-    for (const sample of snapshot.samples) {
-      const asset = await fetch(`/assets/${sample.sha256}`);
-      if (!asset.ok) throw new Error("Sample asset unavailable");
-      await session.importSample(new Uint8Array(await asset.arrayBuffer()), sample.format);
-    }
-    candidate = snapshot;
-  }
+  const candidate = await songInput(song, session.context.sampleRate);
+  await importAssets(session, "snapshot" in candidate ? candidate.snapshot() : candidate);
   const state = await session.update(candidate, {
     buffering: song === "glass" ? "interactive" : "playback",
   });
@@ -49,8 +62,7 @@ async function load() {
 }
 play.onclick = async () => {
   try {
-    play.disabled = true;
-    select.disabled = true;
+    setPending("song", true);
     if (!session) {
       const context = new AudioContext({ latencyHint: "interactive" });
       await context.resume();
@@ -82,8 +94,7 @@ play.onclick = async () => {
   } catch (error) {
     report(error);
   } finally {
-    play.disabled = false;
-    select.disabled = false;
+    setPending("song", false);
   }
 };
 document.querySelector<HTMLButtonElement>("#stop")!.onclick = () => {
@@ -102,8 +113,7 @@ seek.onchange = () => {
 };
 select.onchange = async () => {
   if (!session) return;
-  play.disabled = true;
-  select.disabled = true;
+  setPending("song", true);
   try {
     if (project) {
       await session.stop();
@@ -115,8 +125,7 @@ select.onchange = async () => {
     if (activeSong) select.value = activeSong;
     report(error);
   } finally {
-    play.disabled = false;
-    select.disabled = false;
+    setPending("song", false);
   }
 };
 document.querySelector<HTMLButtonElement>("#update")!.onclick = () => {
@@ -139,29 +148,35 @@ document.querySelector<HTMLButtonElement>("#invalid")!.onclick = () => {
     status.textContent = "Invalid update rejected · previous song retained";
   });
 };
-document.querySelector<HTMLButtonElement>("#export")!.onclick = () => {
-  void (async () => {
-    if (!project) return;
-    const e = await WasmEngine.create("/oxitone.wasm");
-    try {
-      const snapshot = "snapshot" in project ? project.snapshot() : project;
-      for (const sample of snapshot.samples)
-        e.importSample(new Uint8Array(await (await fetch(`/assets/${sample.sha256}`)).arrayBuffer()), sample.format);
-      const state = e.compile(snapshot);
-      const bytes = e.renderWav({
-        frames: Math.min(Number(state.contentEndFrame), state.sampleRate * 8),
-        bitDepth: 24,
-      });
-      const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "audio/wav" }));
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "oxitone-wasm-preview.wav";
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } finally {
-      e.dispose();
-    }
-  })().catch(report);
+download.onclick = async () => {
+  setPending("export", true);
+  let engine: WasmEngine | undefined;
+  try {
+    const resampling = quality.selectedOptions[0]?.defaultSelected
+      ? {}
+      : { resampleQuality: resampleQualitySchema.parse(quality.value) };
+    const input = project ?? (await songInput(select.value));
+    const snapshot = "snapshot" in input ? input.snapshot() : input;
+    engine = await WasmEngine.create("/oxitone.wasm");
+    await importAssets(engine, snapshot);
+    const state = engine.compile(snapshot);
+    const bytes = engine.renderWav({
+      frames: Math.min(Number(state.contentEndFrame), state.sampleRate * 8),
+      bitDepth: 24,
+      ...resampling,
+    });
+    const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "audio/wav" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "oxitone-wasm-preview.wav";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (error) {
+    report(error);
+  } finally {
+    engine?.dispose();
+    setPending("export", false);
+  }
 };
 document.addEventListener("keydown", (event) => {
   if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;

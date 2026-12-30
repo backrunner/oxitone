@@ -62,10 +62,11 @@ CLI render/export-midi 同时接受这个工程目录或标准文件名 `oxitone
 
 导入阶段识别 WAV、AIFF/AIFC（含 8/12/16/20/24/32-bit int 与 IEEE float32/float64）、FLAC、MP3/MP4/M4A 音频轨、ADTS AAC（解析 ADTS 帧头并向 AAC 解码器注入 MPEG-4 AudioSpecificConfig）和 Ogg Vorbis。样本解码后统一转换到有限 `f32`，并与源采样率差异通过可配置 windowed-sinc（`64-sinc` / `256-sinc` / `512-sinc`，默认 `256-sinc`）高质量重采样对齐。大于 2 声道采用 Oxitone 矩阵下混为立体声（中置 C 按 `1/√2` 等功率混入 L/R，5.1 LFE 按 `0.5` 等量混入 L/R，Ls/Rs 各按 `1/√2` 分别混入 L/R）。不能静默覆盖用户原文件；失败时给出 asset path、format 和稳定错误码：容器/编码/位深/声道布局无法表示时报 `SampleFormatUnsupported`，content hash 不匹配或资产不可读时报 `AssetUnavailable`。
 
-原生离线渲染的 `resampleQuality` 控制录音转到渲染时钟以及采样播放、变速时的插值。
-未指定时使用 `256-sinc`。同速、整数位置的播放可逐样本直通。切换档位必须重新准备依赖
-该设置的样本。编码器另需改变时钟时，文件输出适配器独立使用 `512-sinc`。
-档位不改变 PCM 字长。以 44.1 与 48 kHz 互转为例，`64-sinc` 在 20 kHz 已有明显衰减，
+原生与 Web 离线渲染可通过 `resampleQuality` 选择 `64-sinc`、`256-sinc`（默认）或
+`512-sinc`。该档位控制录音转到渲染时钟、采样播放和变速插值，以及原生编码前的时钟转换。
+同次导出的所有格式和分轨共用该设置。整数位置的同速播放可逐样本直通。切换档位必须重新
+准备依赖该设置的样本。位深、抖动、码率、编码器的 `quality` 和 FLAC 压缩等级分别设置。
+以 44.1 与 48 kHz 互转为例，`64-sinc` 在 20 kHz 已有明显衰减，
 `256-sinc` 和 `512-sinc` 在此处接近单位增益，后者的通带更接近奈奎斯特频率。
 `pnpm test:audio-quality` 用公开接口切换这三个档位，检查实际写出文件的高频响应与混叠残留。
 
@@ -110,8 +111,8 @@ AIFF/AIFC 在原始 80 位字段上验证整数 Hz，并读取 `CHAN` 中的
   在工程允许范围内，超过 65535 Hz 且不能被 10 整除的采样率会触发此情况。
   此时 macOS 系统解码器可能读不到音频帧。需要保留原时钟并在 Mac 上播放时建议使用 WAV。
   MP3 / M4A / AAC 的输出上限为 48/44.1 kHz，Ogg 为 192/176.4 kHz。MP3 和 AAC
-  的低端非标准时钟向上匹配可用档位。时钟改变时，在对应编码器前使用 `Sinc512`
-  `RateAdapter`。转换后对幅度大于 0.985 的样本施加连续可微且低于满幅的软限制，
+  的低端非标准时钟向上匹配可用档位。时钟改变时，编码器前的 `RateAdapter` 使用本次
+  导出的 `resampleQuality`。转换后对幅度大于 0.985 的样本施加连续可微且低于满幅的软限制，
   其余样本保持原值。
 
 `RenderFileReport` 按文件报告实际格式和输出采样率。WAV 和 FLAC 返回最终

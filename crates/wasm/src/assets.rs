@@ -9,7 +9,7 @@ use oxitone_core::{
     OxitoneError,
 };
 use oxitone_samples::{
-    decode_bytes_with_limit, decode_pcm_bytes, prepare_cached, sample_info, CacheKey,
+    decode_bytes_with_limit, decode_pcm_bytes, prepare_with_quality, sample_info, CacheKey,
     PreparedSample, SampleCache,
 };
 use serde_json::{json, Value};
@@ -121,9 +121,9 @@ impl ImportedAsset {
         &self,
         cache: &SampleCache,
         sample: &SampleRef,
-        sample_rate: u32,
+        key: CacheKey,
     ) -> Result<Arc<PreparedSample>, OxitoneError> {
-        if let Some(hit) = cache.get(&CacheKey::new(sample, sample_rate)?) {
+        if let Some(hit) = cache.get(&key) {
             return Ok(hit);
         }
         let decoded = decode_bytes_with_limit(&self.bytes, self.info.format, remaining_bytes())?;
@@ -133,6 +133,12 @@ impl ImportedAsset {
                 "decoded sample metadata mismatch",
             ));
         }
-        prepare_cached(cache, sample, &decoded, sample_rate)
+        let prepared = prepare_with_quality(
+            sample,
+            &decoded,
+            key.target_sample_rate,
+            key.resample_quality,
+        )?;
+        Ok(cache.insert(key, prepared))
     }
 }

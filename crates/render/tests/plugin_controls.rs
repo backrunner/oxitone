@@ -1,6 +1,7 @@
 mod common;
 #[path = "plugin_controls/probe.rs"]
 mod probe;
+use oxitone_core::wire::ResampleQuality;
 use oxitone_render::{
     plugin_controls::ControlRegistry, RenderGraph, RenderGraphOptions, SampleStore,
 };
@@ -10,11 +11,20 @@ use std::{
 };
 
 fn graph(seeded: bool, ids: bool, barrier: Option<Arc<Barrier>>) -> RenderGraph {
+    graph_with_quality(seeded, ids, barrier, None)
+}
+
+fn graph_with_quality(
+    seeded: bool,
+    ids: bool,
+    barrier: Option<Arc<Barrier>>,
+    quality: Option<ResampleQuality>,
+) -> RenderGraph {
     let mut registry = oxitone_render::builtin_registry().unwrap();
     for effect in [false, true] {
-        registry
-            .register(Arc::new(probe::Probe::new(effect, seeded, barrier.clone())))
-            .unwrap();
+        let mut plugin = probe::Probe::new(effect, seeded, barrier.clone());
+        plugin.expected_quality = quality.unwrap_or(ResampleQuality::Sinc256);
+        registry.register(Arc::new(plugin)).unwrap();
     }
     let mut snapshot = common::base_snapshot();
     let mut instrument = common::wavetable_ref(&[("gain", 0.75)]);
@@ -36,14 +46,23 @@ fn graph(seeded: bool, ids: bool, barrier: Option<Arc<Barrier>>) -> RenderGraph 
         vec![effect("ins_master")],
         vec![],
     ));
-    RenderGraph::compile(
-        &snapshot,
-        &registry,
-        &SampleStore::new(None),
-        &RenderGraphOptions::default(),
-    )
-    .unwrap()
+    let mut options = RenderGraphOptions::default();
+    options.compile.resample_quality = quality;
+    RenderGraph::compile(&snapshot, &registry, &SampleStore::new(None), &options).unwrap()
 }
+
+#[test]
+fn instrument_channel_and_bus_inserts_receive_the_graph_resampling_tier() {
+    for quality in [
+        None,
+        Some(ResampleQuality::Sinc64),
+        Some(ResampleQuality::Sinc512),
+    ] {
+        let graph = graph_with_quality(true, true, None, quality);
+        assert_eq!(graph.plugin_controls().inventory("vst3").instances.len(), 3);
+    }
+}
+
 fn request(registry: &ControlRegistry, id: &str, command: &str) -> String {
     registry
         .request(

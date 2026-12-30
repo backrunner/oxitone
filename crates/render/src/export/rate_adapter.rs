@@ -1,4 +1,4 @@
-//! Sample-rate compatibility resolver and streaming `Sinc512` adapter for lossy codecs.
+//! Sample-rate compatibility resolver and streaming sinc adapter for lossy codecs.
 
 use oxitone_core::wire::{AudioExportFormat, ResampleQuality};
 use oxitone_core::OxitoneError;
@@ -71,23 +71,19 @@ fn guard_gibbs_overshoot(buf: &mut [f32]) {
     }
 }
 
-/// Pass-through or `Sinc512` streaming sample-rate adapter for one export file.
+/// Pass-through or streaming sample-rate adapter for one export file.
 pub struct RateAdapter {
     inner: Option<ResamplingState>,
 }
 
 impl RateAdapter {
-    pub fn new(in_rate: u32, out_rate: u32, max_block: usize) -> Self {
+    pub fn new(in_rate: u32, out_rate: u32, max_block: usize, quality: ResampleQuality) -> Self {
         if in_rate == out_rate {
             return Self { inner: None };
         }
         let block = max_block.max(1);
         let step = f64::from(in_rate) / f64::from(out_rate);
-        let plan = FixedRatePlan::new(
-            ResampleQuality::Sinc512,
-            f64::from(in_rate),
-            f64::from(out_rate),
-        );
+        let plan = FixedRatePlan::new(quality, f64::from(in_rate), f64::from(out_rate));
         let zeros = vec![0.0f32; block];
         let out_cap = ((block as f64 / step).ceil() as usize + 64).max(block);
         Self {

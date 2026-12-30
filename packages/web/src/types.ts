@@ -24,7 +24,7 @@ export interface WasmTransport {
   frame?: bigint | number;
   loop?: { startFrame: bigint | number; endFrame: bigint | number };
 }
-export interface WasmRenderOptions extends Pick<RenderOptions, "bitDepth" | "dither"> {
+export interface WasmRenderOptions extends Pick<RenderOptions, "bitDepth" | "dither" | "resampleQuality"> {
   frames: number;
   startFrame?: bigint | number;
 }

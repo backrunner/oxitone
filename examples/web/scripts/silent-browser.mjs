@@ -16,11 +16,14 @@ export async function silentPage(browser, options = {}) {
     throw new RangeError("Invalid test sample rate");
   }
   const page = await browser.newPage(options);
-  await page.addInitScript((rate) => {
-    const NativeContext = globalThis.AudioContext;
+  const install = (rate) => {
+    const NativeContext = globalThis.AudioContext ?? class {};
+    const supported =
+      globalThis.isSecureContext && location.href !== "about:blank" && "sinkId" in NativeContext.prototype;
     const contexts = [];
     globalThis.AudioContext = class SilentAudioContext extends NativeContext {
       constructor(options = {}) {
+        if (!supported) throw new Error("No safe audio sink in this document");
         super({ ...options, ...(rate ? { sampleRate: rate } : {}), sinkId: { type: "none" } });
         if (this.sinkId?.type !== "none" || (rate && this.sampleRate !== rate)) {
           void this.close();
@@ -37,6 +40,9 @@ export async function silentPage(browser, options = {}) {
       get: () =>
         contexts.map((context) => ({ sink: { type: context.sinkId?.type ?? context.sinkId }, state: context.state })),
     });
-  }, rate);
+  };
+  // addInitScript only applies to future documents. Guard the initial page too.
+  await page.addInitScript(install, rate);
+  await page.evaluate(install, rate);
   return page;
 }

@@ -136,6 +136,10 @@ try {
 
 ## ABI 1.0
 
+宿主为乐器、轨道插入、总线插入和主限制器创建实例时，`resample_quality` 均取当前
+渲染图的重采样档位，默认 `256-sinc`。离线导出传入 `resampleQuality` 后，即便插件
+没有绑定采样资源，创建上下文仍携带该档位。插件内部的固定过采样倍数由插件自行决定。
+
 权威 C 声明在 `include/oxitone_plugin.h`，权威 Rust C-ABI POD 定义在无外部依赖的 `oxitone-plugin` crate（`crates/plugin/src/abi.rs`），`oxitone-graph::abi_c` 直接重导出同一组 POD 类型与校验函数（`cstr`、`descriptor_from_c`）。使用平台原生对齐，禁止 packing；边界上没有 Rust trait object、String、Vec 或泛型。
 
 ### Pure Rust Plugin SDK (`oxitone-plugin`)

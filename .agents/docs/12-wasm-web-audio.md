@@ -68,11 +68,13 @@ ABI 导出（Wasm32 指针/长度均为 u32，所有调用均同步）：
 `cancelSampleImport`、`state`、
 `transport{command:play|pause|stop|seek,frame?:decimalString,loopRegion?:[start,end]}`、
 `setParameter{entityId,parameterId,value,atFrame?:decimalString}`、
-`renderWav{frames:u32,startFrame?:decimalString,bitDepth?:16|24|"float32",dither?:"tpdf"|"none"}`、
+`renderWav{frames:u32,startFrame?:decimalString,bitDepth?:16|24|"float32",dither?:"tpdf"|"none",resampleQuality?:"64-sinc"|"256-sinc"|"512-sinc"}`、
 `exportMidi{options?:{ppq,tempoEventResolutionTicks}}`、
 `resolveBeatDuration{snapshot,startBeat:BeatWire,durationSeconds}`、`dispose`。
 位置范围为 0..2^53-1，loop 必须 end>start，默认 WAV 为 float32，始终不加抖动。
 整数输出默认 `"tpdf"`，`"none"` 关闭。首路输出与同种子的原生渲染共用抖动序列。
+离线重采样默认 `"256-sinc"`。指定档位只影响这次导出的素材准备和播放插值。
+导出成功或失败均保留实时图、播放游标和原有实时重采样档位。
 Web 不再接受数字 32 或布尔抖动开关。控制消息使用 ABI 的 `"1.0"`，其中
 `importSample` 的返回值为原生 `SampleInfo`，使用共享协议的 `PROTOCOL_VERSION`。
 `sourceBitDepth` 来自实际文件，无法确定时省略。
@@ -105,8 +107,9 @@ Web Audio 播放期间，`session.importSample` 只复制调用方指定的字�
 WAV/AIFF 和声明总帧数的 FLAC 在分配完整 PCM 前检查可用字节，未知总帧数的 FLAC
 先用单块缓冲计数，其他压缩格式逐包检查。原始声道和下混期间的立体声输出一起计入
 解码峰值。无法容纳时返回 `BudgetExceeded`，拒绝用错误的格式标记绕过容器校验。
-编译时仅在 prepared cache（内容 hash、edit、引擎采样率）未命中时重新解码并立即释放该 PCM，因此
-已编译工程每个缓存键只常驻一份 prepared float 副本。编译及 WAV 重建图前，Rust 以
+编译时仅在 prepared cache（内容 hash、edit、引擎采样率、转换档位）未命中时重新解码并立即
+释放解码 PCM。同采样率素材跨档位共享编辑后的平面。离线非默认档位需要的转换副本在
+同一次导出内复用，导出结束即释放。编译及 WAV 重建图前，Rust 以
 当前分配量为起点，逐个计算未命中缓存的临时峰值。原始声道解码与下混、裁剪和
 重采样两个阶段分别计量后取较大者，仅准备好的 PCM 持续占用容量。
 目标时钟与源一致时，编辑后的平面直接进入缓存，跳过重采样和额外的整段复制。
@@ -153,7 +156,12 @@ Rust 接受后更新展示；无限循环 authoring 需调用方的有界 Worker
 随后停播、编译，播放已导入的片段。信号经过 Worker 与正式 AudioWorklet，在无设备输出之前用
 仅复制 PCM 的测试节点抓取 8192 帧。扣除启动前的整块零填充，两声道共用同一偏移，
 相对于相同构建的 Wasm 逐块参考，信号与差值能量比超过 100 dB，期间新增欠载为 0。
-示例切换失败时恢复先前选项，仍可播放原图。首次加载失败可重新选歌。
+示例切歌时禁用下载，避免导出上一首。切换失败时恢复先前选项，原图仍可播放和导出。
+首次加载失败可重新选歌。
+示例的 Resampling 初始及切回默认档时省略 `resampleQuality`，沿用引擎的 `256-sinc`。
+首次播放前可直接下载最长 8 秒的 PCM24 WAV，
+保留快照采样率，内置 Glass 使用 48 kHz。已加载工程沿用当前工程时钟。浏览器测试逐档下载，
+核对文件与同档 Wasm 输出逐字节一致，并检查离线导出没有创建 AudioContext。
 记录 Wasm/Worker microbench、浏览器 underrun 和运行环境，不把这些记录当成设备长测。
 准备完整示例后，用 `OXITONE_WEB_FULL_SONGS=continuous node examples/web/scripts/smoke.mjs`
 连续播放一圈。检查游标从头前进到末尾并回绕，记录峰值、缓冲帧数和欠载时间线到
@@ -161,5 +169,7 @@ Rust 接受后更新展示；无限循环 authoring 需调用方的有界 Worker
 
 测试约束：用户要求测试不走系统音频设备。浏览器自动化必须在任何图连接前使用
 AudioContext sinkId:{type:'none'}，不可用即失败；启动 Chromium 另加 --mute-audio。
+测试页创建时立即安装保护，导航后在每个新文档的脚本运行前重新安装。在初始空白页、
+非安全上下文或不支持 sinkId 的环境中，先拒绝构造 AudioContext，避免浏览器忽略输出选项。
 报告记录 sink.type=none，检查真实 PCM 和 worklet 上游数据。原生集成测试明确选择
 audioBackend=simulated，保留 worker/ring/transport/latency 断言而不打开 CoreAudio。

@@ -23,6 +23,9 @@ pnpm example:web
 
 打开终端显示的本地地址（默认 `http://127.0.0.1:4173`）后点击 Play 激活浏览器 `AudioContext`。页面支持实时输出示波器、进度拖动、8 秒 WAV 下载，以及修改 `examples/web/src/song.ts` 后的自动热更新。
 
+在下载按钮旁的 **Resampling** 选择重采样档位，默认 `256-sinc`。播放前即可下载 24 位 WAV。
+此时使用快照采样率，内置 Glass 示例使用 48 kHz。加载播放工程后，导出沿用该工程的采样率。
+
 如果只需要轻量产物，可运行 `pnpm build:wasm:lite`；若宿主机已安装 Binaryen 的 `wasm-opt`，构建脚本会自动执行 `wasm-opt -Os`。
 
 ## 在离线或非浏览器环境使用 `WasmEngine`
@@ -41,12 +44,16 @@ project
 const engine = await WasmEngine.create(await readFile("packages/web/dist/oxitone.wasm"));
 try {
   engine.compile(project);
-  const wavBytes = engine.renderWav({ tailSeconds: 0.25 });
+  const wavBytes = engine.renderWav({ frames: 96000, resampleQuality: "512-sinc" });
   console.log("Rendered bytes:", wavBytes.byteLength);
 } finally {
   engine.dispose();
 }
 ```
+
+示例在 48 kHz 下导出两秒浮点 WAV。`resampleQuality` 可选 `"64-sinc"`、`"256-sinc"`（默认）
+或 `"512-sinc"`，只影响本次导出的素材重采样和播放插值。输出采样率沿用工程设置，
+`bitDepth` 和 `dither` 可分别指定。
 
 在浏览器中实时播放请使用 `@oxitone/web` 提供的 `WebAudioSession`。它在 Web Worker 中渲染音频块并写入 `SharedArrayBuffer`，AudioWorklet 回调只从共享环形缓冲复制 PCM，不会阻塞主线程。
 

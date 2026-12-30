@@ -90,8 +90,16 @@
         border-color: #6de7bf;
         font-weight: 650;
       }
-      select {
+      #song,
+      .download {
         margin-left: auto;
+        max-width: 100%;
+      }
+      .download label {
+        font-size: 13px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
       }
       input {
         width: 100%;
@@ -113,9 +121,31 @@
         font-size: 13px;
         color: #7c9287;
       }
-      .controls button {
+      .controls button,
+      .controls select {
         font-size: 13px;
         padding: 9px 12px;
+      }
+      @media (max-width: 720px) {
+        .download {
+          margin-left: 0;
+        }
+      }
+      @media (max-width: 480px) {
+        #song {
+          font-size: 13px;
+          padding: 9px 7px;
+          margin-bottom: 12px;
+          text-overflow: ellipsis;
+        }
+        .download,
+        .download label {
+          width: 100%;
+        }
+        .controls button,
+        .download select {
+          flex: auto;
+        }
       }
       @media (prefers-color-scheme: light) {
         :root {
@@ -163,8 +193,18 @@
       <div class="row"><span id="metrics">Ready for audio</span><span id="clock">0.0 s</span></div>
     </section>
     <div class="row controls">
-      <button id="update">Update sound</button><button id="invalid">Test invalid update</button
-      ><button id="export">Download 8 s WAV</button>
+      <button id="update">Update sound</button><button id="invalid">Test invalid update</button>
+      <div class="row download">
+        <label>
+          Resampling
+          <select id="resample-quality">
+            <option value="64-sinc">64-sinc · Fast</option>
+            <option value="256-sinc" selected>256-sinc · Default</option>
+            <option value="512-sinc">512-sinc · Highest</option>
+          </select>
+        </label>
+        <button id="export">Download 8 s WAV</button>
+      </div>
     </div>
     <footer><span id="status">Press Play to start · Space to play or pause · Drag the timeline to seek</span></footer>
     <script type="module" src="/main.js"></script>

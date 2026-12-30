@@ -1,6 +1,7 @@
 //! Output throughput for resampling, half-band oversampling and time stretch.
 use super::{noise_buffer, FRAMES, SEED};
 use criterion::{Criterion, Throughput};
+use oxitone_core::wire::ResampleQuality;
 use oxitone_dsp::oversample::{Oversampler2x, Oversampler4x};
 use oxitone_dsp::resample::{FixedRatePlan, SincResampler, VarispeedReader};
 use oxitone_dsp::wsola::Wsola;
@@ -75,16 +76,22 @@ pub(super) fn bench_resampler(c: &mut Criterion) {
     ] {
         let produced = FRAMES as f64 * f64::from(to) / f64::from(from);
         group.throughput(Throughput::Elements(produced.round() as u64));
-        group.bench_function(format!("fixed256_{from}_to_{to}"), |b| {
-            let plan = FixedRatePlan::new(Default::default(), f64::from(from), f64::from(to));
-            let mut rs = plan.channel(FRAMES);
-            let mut out = vec![0.0f32; produced.ceil() as usize + 8];
-            b.iter(|| {
-                let done = rs.process(black_box(&input), black_box(&mut out));
-                assert_eq!(done.consumed, FRAMES);
-                black_box(done.produced)
+        for (taps, quality) in [
+            (64, ResampleQuality::Sinc64),
+            (256, ResampleQuality::Sinc256),
+            (512, ResampleQuality::Sinc512),
+        ] {
+            group.bench_function(format!("fixed{taps}_{from}_to_{to}"), |b| {
+                let plan = FixedRatePlan::new(quality, f64::from(from), f64::from(to));
+                let mut rs = plan.channel(FRAMES);
+                let mut out = vec![0.0f32; produced.ceil() as usize + 8];
+                b.iter(|| {
+                    let done = rs.process(black_box(&input), black_box(&mut out));
+                    assert_eq!(done.consumed, FRAMES);
+                    black_box(done.produced)
+                });
             });
-        });
+        }
     }
     group.finish();
 }

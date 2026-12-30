@@ -1,6 +1,6 @@
 //! Memory-only offline rendering, independent of live playback and its cursor.
 use crate::engine::{invalid, Engine};
-use oxitone_core::wire::{BitDepth, Dither};
+use oxitone_core::wire::{BitDepth, Dither, ResampleQuality};
 use oxitone_core::OxitoneError;
 use oxitone_render::wav::{export_dither_seed, WavWriter};
 use serde_json::{json, Value};
@@ -17,6 +17,7 @@ impl Engine {
         start: u64,
         depth: BitDepth,
         dither: Dither,
+        resample_quality: ResampleQuality,
     ) -> Result<Value, OxitoneError> {
         if frames == 0
             || u64::from(frames) * 2 * depth.bytes_per_sample()
@@ -33,7 +34,11 @@ impl Engine {
             .snapshot
             .as_ref()
             .ok_or_else(|| invalid("compile a project first"))?;
-        let mut graph = self.build(snapshot, frames as f64 / snapshot.sample_rate as f64)?;
+        let mut graph = self.build(
+            snapshot,
+            frames as f64 / snapshot.sample_rate as f64,
+            resample_quality,
+        )?;
         for event in &self.parameter_events {
             graph.enqueue_parameter(event)?;
         }

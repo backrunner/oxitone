@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use oxitone_core::pcg32::{hash64, Hash64Part};
-use oxitone_core::wire::{AudioExportFormat, ProjectSnapshot, ResampleQuality};
+use oxitone_core::wire::{AudioExportFormat, ProjectSnapshot};
 use oxitone_core::OxitoneError;
 use oxitone_graph::compile::CompileOptions;
 use oxitone_graph::PluginRegistry;
@@ -55,6 +55,7 @@ pub(crate) fn render_pass(
     let block_size = options.block_size.unwrap_or(snapshot.block_size);
     let seed = options.seed.unwrap_or(snapshot.seed);
     let tail_seconds = options.tail_seconds.unwrap_or(0.0);
+    let resample_quality = options.resample_quality.unwrap_or_default();
 
     let graph_options = RenderGraphOptions {
         compile: CompileOptions {
@@ -63,7 +64,7 @@ pub(crate) fn render_pass(
             seed: options.seed,
             tail_seconds: Some(tail_seconds),
             respect_solo: options.respect_solo,
-            resample_quality: options.resample_quality.or(Some(ResampleQuality::Sinc256)),
+            resample_quality: Some(resample_quality),
         },
         master_limiter: options.master_limiter,
         respect_solo: options.respect_solo,
@@ -187,7 +188,7 @@ pub(crate) fn render_pass(
             path,
             format: target.format,
             sample_rate: out_rate,
-            adapter: RateAdapter::new(sample_rate, out_rate, block),
+            adapter: RateAdapter::new(sample_rate, out_rate, block, resample_quality),
             sink,
             meter: FileMeter::new(out_rate, meter_block),
             sum_l: vec![0.0; block],

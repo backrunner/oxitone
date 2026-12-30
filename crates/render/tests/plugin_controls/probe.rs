@@ -1,4 +1,4 @@
-use oxitone_core::OxitoneError;
+use oxitone_core::{wire::ResampleQuality, OxitoneError};
 use oxitone_graph::{
     control::NativeControl, ChannelLayout, HostContext, Plugin, PluginCapabilities,
     PluginDescriptor, PluginInstance, PluginKind, ProcessContext,
@@ -13,6 +13,7 @@ use std::{
 };
 
 pub struct Probe {
+    pub expected_quality: ResampleQuality,
     descriptor: PluginDescriptor,
     seeded: bool,
     barrier: Option<Arc<Barrier>>,
@@ -20,6 +21,7 @@ pub struct Probe {
 impl Probe {
     pub fn new(effect: bool, seeded: bool, barrier: Option<Arc<Barrier>>) -> Self {
         Self {
+            expected_quality: ResampleQuality::default(),
             descriptor: PluginDescriptor {
                 plugin_id: if effect {
                     "fixture.effect"
@@ -66,6 +68,17 @@ impl Plugin for Probe {
             }),
             seeded: self.seeded,
         })
+    }
+    fn try_create_v3(
+        &self,
+        ctx: &oxitone_graph::CreateContext<'_>,
+    ) -> Result<Box<dyn PluginInstance>, OxitoneError> {
+        assert_eq!(
+            ctx.resample_quality, self.expected_quality,
+            "{}",
+            self.descriptor.plugin_id
+        );
+        self.try_create_configured(ctx.host, ctx.parameters, ctx.state)
     }
     fn try_create_configured(
         &self,

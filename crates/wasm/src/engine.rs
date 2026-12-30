@@ -1,6 +1,7 @@
 //! Host-independent, control-side ownership. Failed compilation never replaces a graph.
 use crate::assets::ImportedAsset;
-use oxitone_core::{codes, wire::ProjectSnapshot, OxitoneError};
+use oxitone_core::wire::{ProjectSnapshot, ResampleQuality};
+use oxitone_core::{codes, OxitoneError};
 use oxitone_graph::PluginRegistry;
 use oxitone_render::{RenderGraph, RenderGraphOptions, SampleStore};
 use oxitone_samples::SampleCache;
@@ -63,25 +64,32 @@ impl Engine {
         &self,
         snapshot: &ProjectSnapshot,
         tail: f64,
+        quality: ResampleQuality,
     ) -> Result<RenderGraph, OxitoneError> {
         oxitone_core::version::check_protocol_version(&snapshot.protocol_version)?;
         oxitone_graph::validate::validate(snapshot, &self.registry)?;
-        let assets = self.plan_samples(snapshot)?;
+        let assets = self.plan_samples(snapshot, quality)?;
+        // Share alternate conversions within this export only. Keeping them in
+        // the live cache would pin up to three copies of each recording.
+        let temporary = SampleCache::new();
         let mut prepared = Vec::with_capacity(snapshot.samples.len());
-        for (sample, asset) in snapshot.samples.iter().zip(assets) {
-            prepared.push((
-                sample.id.clone(),
-                asset.prepare(&self.cache, sample, snapshot.sample_rate)?,
-            ));
+        for (sample, (asset, key)) in snapshot.samples.iter().zip(assets) {
+            let cache = if key.resample_quality == ResampleQuality::default() {
+                &self.cache
+            } else {
+                &temporary
+            };
+            prepared.push((sample.id.clone(), asset.prepare(cache, sample, key)?));
         }
         let store = SampleStore::from_prepared(prepared, snapshot.sample_rate);
         let mut options = RenderGraphOptions::default();
         options.compile.tail_seconds = Some(tail);
+        options.compile.resample_quality = Some(quality);
         RenderGraph::compile(snapshot, &self.registry, &store, &options)
     }
 
     pub fn compile(&mut self, snapshot: ProjectSnapshot) -> Result<Value, OxitoneError> {
-        let mut graph = self.build(&snapshot, 10.0)?;
+        let mut graph = self.build(&snapshot, 10.0, ResampleQuality::default())?;
         // Transfer transport only after all graph/sample validation succeeds.
         if let Some(old) = &self.graph {
             graph.inherit_transport(old)?;

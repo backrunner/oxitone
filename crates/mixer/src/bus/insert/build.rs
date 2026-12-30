@@ -3,7 +3,8 @@ use super::super::{
     route::{self, InputRoute, OutputRoute, SidechainInput},
     InsertSlot,
 };
-use oxitone_core::{wire::MixerChannelSpec, OxitoneError};
+use oxitone_core::wire::{MixerChannelSpec, ResampleQuality};
+use oxitone_core::OxitoneError;
 use oxitone_dsp::gain_pan::{LinearSmoother, OnePoleSmoother};
 use oxitone_graph::{topology::MixerRouting, HostContext, PluginRegistry};
 
@@ -14,6 +15,7 @@ pub(in crate::bus) fn build(
     registry: &PluginRegistry,
     host: &HostContext,
     resources: Option<&dyn crate::effects::space::convolver::ImpulseProvider>,
+    resample_quality: ResampleQuality,
 ) -> Result<(Vec<InsertSlot>, u64), OxitoneError> {
     let block = host.max_block_size as usize;
     let mut slots = Vec::new();
@@ -60,7 +62,13 @@ pub(in crate::bus) fn build(
                     .iter()
                     .any(|send| send.sidechain.unwrap_or(false) && send.destination_id == spec.id)
             });
-        let mut instance = crate::effects::create_effect(plugin.as_ref(), effect, host, resources)?;
+        let mut instance = crate::effects::create_effect(
+            plugin.as_ref(),
+            effect,
+            host,
+            resources,
+            resample_quality,
+        )?;
         if (!inputs.is_empty() || !outputs.is_empty()) && !instance.requires_isolation() {
             return Err(OxitoneError::new(
                 "PluginCapabilityUnsupported",

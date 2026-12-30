@@ -22,6 +22,7 @@ pub(crate) use common::{
 
 use oxitone_core::wire::{
     ParameterMapping, ParameterRate, ParameterSmoothing, ParameterSpec, ParameterUnit,
+    ResampleQuality,
 };
 use oxitone_graph::{ChannelLayout, Plugin, PluginCapabilities, PluginDescriptor, PluginKind};
 
@@ -83,6 +84,7 @@ pub fn create_effect(
     reference: &oxitone_core::wire::EffectRef,
     host: &oxitone_graph::HostContext,
     resources: Option<&dyn space::convolver::ImpulseProvider>,
+    resample_quality: ResampleQuality,
 ) -> Result<Box<dyn oxitone_graph::PluginInstance>, oxitone_core::OxitoneError> {
     let mut resolved = oxitone_graph::PluginResources::new();
     if let Some(bindings) = &reference.resources {
@@ -105,7 +107,7 @@ pub fn create_effect(
     }
     let ctx = oxitone_graph::CreateContext {
         host,
-        resample_quality: oxitone_core::wire::ResampleQuality::Sinc256,
+        resample_quality,
         parameters: &reference.parameters,
         state: reference.state.as_ref(),
         resources: &resolved,

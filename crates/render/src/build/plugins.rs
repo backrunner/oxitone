@@ -146,8 +146,13 @@ pub(super) fn create_insert(
             }
         }
     }
-    let mut instance =
-        oxitone_mixer::effects::create_effect(plugin.as_ref(), &create_ref, host, Some(samples))?;
+    let mut instance = oxitone_mixer::effects::create_effect(
+        plugin.as_ref(),
+        &create_ref,
+        host,
+        Some(samples),
+        samples.resample_quality(),
+    )?;
     instance.configure_input_buses(&[])?;
     instance.configure_output_buses(&[])?;
     instance.configure_midi_output(midi_output)?;

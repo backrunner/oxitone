@@ -230,6 +230,7 @@ impl RenderGraph {
             &mixer_specs,
             registry,
             Some(samples),
+            samples.resample_quality(),
         )?;
         mixer.set_respect_solo(options.respect_solo);
 
@@ -255,7 +256,7 @@ impl RenderGraph {
             registry,
             &host,
             max_block,
-            options.compile.resample_quality,
+            samples.resample_quality(),
         )?;
 
         let pre_limiter_latency = channel_latency_max + mixer.graph_latency_frames();

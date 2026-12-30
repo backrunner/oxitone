@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { measurePrecision } from "./measure-precision.mjs";
+import { checkExport } from "./check-export.mjs";
 import { measureLoop } from "./measure-loop.mjs";
 import { launchSilentBrowser, silentPage } from "./silent-browser.mjs";
 const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -66,10 +67,17 @@ async function measure() {
   });
 }
 try {
+  assert.equal(page.url(), "about:blank");
+  assert.deepEqual(await page.evaluate(() => window.oxitoneTestAudioSinks), []);
+  await assert.rejects(
+    page.evaluate(() => new AudioContext({ sinkId: { type: "none" } })),
+    /No safe audio sink in this document/,
+  );
   const url = await resolveTargetUrl();
   console.log("[smoke] Web Audio at", url, "· no-device sink required; invalid-update rejection is intentional.");
   await page.goto(url);
   assert(await page.evaluate(() => crossOriginIsolated));
+  report.offlineExport = await checkExport(page);
   await page.click("#play");
   await page.waitForFunction(() => window.oxitone && document.querySelector("#play").textContent === "Pause");
   await page.waitForTimeout(500);
@@ -129,10 +137,16 @@ try {
     };
   }
   const songUrl = "**/songs/after-the-horizon.snapshot.json";
-  await page.route(songUrl, (route) => route.fulfill({ status: 404 }));
+  let exportBlocked;
+  await page.route(songUrl, async (route) => {
+    exportBlocked = await page.isDisabled("#export");
+    await route.fulfill({ status: 404 });
+  });
   await page.selectOption("#song", { value: "after-the-horizon" });
   await page.waitForFunction(() => document.querySelector("#status").textContent.includes("example:horizon"));
   await page.unroute(songUrl);
+  assert.equal(exportBlocked, true, "Do not export the previous song while switching");
+  assert(await page.isEnabled("#export"));
   assert.equal(await page.inputValue("#song"), "glass");
   await page.click("#play");
   await page.waitForFunction(() => window.oxitone.session.diagnostics().running);

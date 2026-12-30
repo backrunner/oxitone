@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Pattern, Project, sampler } from "@oxitone/core";
+import { Pattern, Project, type ResampleQuality, sampler } from "@oxitone/core";
 import { expect, it } from "vitest";
 import { WasmEngine } from "../src/wasm.js";
 
@@ -59,6 +59,23 @@ it.each([1, 2])("preserves %i-channel fractional pitch through full and lite rea
       engine.compile(project);
       engine.transport({ command: "play", frame: 0 });
     }
+    // At the source clock only the pitched instrument needs interpolation.
+    // The subsequent live blocks must still match the default-tier lite player.
+    const full = engines[0]!;
+    const before = full.state();
+    const render = (resampleQuality?: ResampleQuality) => Buffer.from(full.renderWav({ frames, resampleQuality }));
+    const standard = render();
+    const fast = render("64-sinc");
+    const best = render("512-sinc");
+    expect(fast.equals(standard)).toBe(false);
+    expect(best.equals(standard)).toBe(false);
+    expect(best.equals(fast)).toBe(false);
+    expect(standard.equals(render("256-sinc"))).toBe(true);
+    expect(fast.equals(render("64-sinc"))).toBe(true);
+    // @ts-expect-error Unknown tiers must also fail at the Wasm command boundary.
+    expect(() => full.renderWav({ frames, resampleQuality: "128-sinc" })).toThrow();
+    expect(standard.equals(render())).toBe(true);
+    expect(full.state()).toEqual(before);
     const power = [0, 0],
       error = [0, 0];
     for (let i = 0; i < frames; i += blockSize) {

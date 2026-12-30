@@ -4,7 +4,7 @@
 
 use crate::assets::ImportedAsset;
 use crate::engine::{invalid, Engine};
-use oxitone_core::wire::{ProjectSnapshot, SampleRef};
+use oxitone_core::wire::{ProjectSnapshot, ResampleQuality, SampleRef};
 use oxitone_core::{codes, rescale_frame, OxitoneError};
 use oxitone_samples::{decode_pcm_bytes, CacheKey, SampleCache};
 use std::collections::HashSet;
@@ -24,13 +24,15 @@ pub(crate) fn remaining_bytes() -> usize {
 
 struct SampleBudget {
     resident: u128,
+    quality: ResampleQuality,
     pending: HashSet<CacheKey>,
 }
 
 impl SampleBudget {
-    fn new(resident: usize) -> Self {
+    fn new(resident: usize, quality: ResampleQuality) -> Self {
         Self {
             resident: resident as u128,
+            quality,
             pending: HashSet::new(),
         }
     }
@@ -41,10 +43,16 @@ impl SampleBudget {
         sample: &SampleRef,
         source_channels: u8,
         rate: u32,
-    ) -> Result<(), OxitoneError> {
-        let key = CacheKey::new(sample, rate)?;
-        if cache.get(&key).is_some() || !self.pending.insert(key) {
-            return Ok(());
+    ) -> Result<CacheKey, OxitoneError> {
+        // At the source clock the edited PCM is identical for every tier.
+        // The graph still uses the requested tier for variable-rate playback.
+        let key = if sample.sample_rate == rate {
+            CacheKey::new(sample, rate)?
+        } else {
+            CacheKey::with_quality(sample, rate, self.quality)?
+        };
+        if cache.get(&key).is_some() || !self.pending.insert(key.clone()) {
+            return Ok(key);
         }
         let edits = sample.edits.as_ref();
         let start = edits.and_then(|e| e.start_frame).unwrap_or(0);
@@ -73,7 +81,7 @@ impl SampleBudget {
             )));
         }
         self.resident += prepared;
-        Ok(())
+        Ok(key)
     }
 }
 
@@ -81,10 +89,11 @@ impl Engine {
     pub(crate) fn plan_samples(
         &self,
         snapshot: &ProjectSnapshot,
-    ) -> Result<Vec<&ImportedAsset>, OxitoneError> {
+        quality: ResampleQuality,
+    ) -> Result<Vec<(&ImportedAsset, CacheKey)>, OxitoneError> {
         // Existing allocations include imported bytes, the active graph, cached
         // PCM and the ABI payload. Native tests do not replace the host allocator.
-        let mut budget = SampleBudget::new(live_bytes());
+        let mut budget = SampleBudget::new(live_bytes(), quality);
         let mut assets = Vec::with_capacity(snapshot.samples.len());
         for sample in &snapshot.samples {
             let asset = self
@@ -97,13 +106,13 @@ impl Engine {
                     )
                 })?;
             asset.validate(sample)?;
-            budget.include(
+            let key = budget.include(
                 &self.cache,
                 sample,
                 asset.info.source_channels,
                 snapshot.sample_rate,
             )?;
-            assets.push(asset);
+            assets.push((asset, key));
         }
         Ok(assets)
     }

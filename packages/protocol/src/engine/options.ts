@@ -68,6 +68,7 @@ export const renderOptionsSchema = z.object({
   bitrateKbps: z.number().int().min(8).max(320).optional(),
   quality: z.number().finite().min(-0.2).max(9).optional(),
   compressionLevel: z.number().int().min(0).max(8).optional(),
+  /** Sample preparation, playback and any encoder rate conversion. Defaults to 256-sinc. */
   resampleQuality: resampleQualitySchema.optional(),
   /** Base directory for resolving relative `SampleRef.assetUri` values during the render. */
   assetBaseDir: z.string().min(1).optional(),

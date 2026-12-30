@@ -1,5 +1,7 @@
 // Keep the master response separate from each codec's choice of bandwidth.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { compareFloatWav } from "./check-render-parity.mjs";
 import { writePcmFixture } from "./fixtures/pcm.mjs";
 import { Project } from "../../packages/core/dist/index.js";
 import { inspectSample, renderAudio } from "../../packages/native/dist/index.js";
@@ -100,7 +102,7 @@ function centerLevel(samples, rate, channel) {
   return 10 * Math.log10(energy / ((rate / 10) * (0.25 ** 2 / 2)));
 }
 
-function checkResampleTiers(from, to, { engine, file, ffmpeg, decode }) {
+function checkResampleTiers(from, to, { engine, wasm, file, ffmpeg, decode }) {
   const rightHz = from > to ? 23000 : 21500;
   const data = Buffer.alloc((from / 5) * 8);
   for (let i = 0; i < from / 5; i++) {
@@ -114,16 +116,21 @@ function checkResampleTiers(from, to, { engine, file, ffmpeg, decode }) {
   const sample = project.addSample({ ...info, frames: BigInt(info.frames), assetUri: input });
   project.addTrack().use(project.addChannel()).sample(sample).at({ bar: 1 });
   const snapshot = project.snapshot();
+  if (wasm) {
+    assert.deepEqual(wasm.importSample(readFileSync(input), "wav"), info);
+    wasm.compile(snapshot);
+  }
 
   // Change quality on a single engine and snapshot to exercise cache invalidation.
   const renders = ["default", "64-sinc", "512-sinc", "256-sinc", "64-sinc"].map((tier, i) => {
     const path = file(`tier-${from}-${i}.wav`);
+    const options = tier === "default" ? {} : { resampleQuality: tier };
     const report = renderAudio(engine, snapshot, {
       path,
       end: { frames: String(to / 5) },
       bitDepth: "float32",
       tailSeconds: 0,
-      ...(tier === "default" ? {} : { resampleQuality: tier }),
+      ...options,
     });
     assert.equal(report.files[0].sampleRate, to);
     const pcm = decode(path);
@@ -131,6 +138,10 @@ function checkResampleTiers(from, to, { engine, file, ffmpeg, decode }) {
     const leftDb = centerLevel(pcm, to, 0);
     const rightDb = centerLevel(pcm, to, 1);
     const id = `${from}→${to} ${tier}`;
+    if (wasm) {
+      const web = Buffer.from(wasm.renderWav({ frames: to / 5, ...options }));
+      compareFloatWav(readFileSync(path), web, to / 5, to, id);
+    }
     // 20 kHz is inside the short filter’s transition band at 44.1 kHz.
     assert(Math.abs(leftDb) < (tier === "64-sinc" ? 8 : 0.01), `${id} 20 kHz: ${leftDb} dB`);
     if (from > to) assert(rightDb < -100, `${id} 23 kHz leakage: ${rightDb} dB`);
@@ -149,9 +160,64 @@ function checkResampleTiers(from, to, { engine, file, ffmpeg, decode }) {
   }
 }
 
+// Test the adapter separately from sample preparation. The source and graph
+// clocks match. Measure at the encoder input because codecs can discard this tone.
+function checkEncoderTiers(rate, { engine, file, ffmpeg }) {
+  const clock = rate / 2;
+  const frames = rate / 5;
+  const data = Buffer.alloc(frames * 8);
+  const hz = clock * 0.485; // The 256-tap kernel's cutoff, between the other two.
+  for (let i = 0; i < frames; i++) {
+    const fade = Math.sin((Math.PI * i) / frames) ** 2;
+    const x = 0.25 * fade * Math.sin((2 * Math.PI * hz * i) / rate);
+    data.writeFloatLE(x, i * 8);
+    data.writeFloatLE(-x, i * 8 + 4);
+  }
+  const input = file(`adapter-${rate}.wav`);
+  writePcmFixture(ffmpeg, input, rate, data);
+  const project = new Project({ sampleRate: rate, blockSize: 128, seed: 142 });
+  const info = inspectSample(input);
+  const sample = project.addSample({ ...info, frames: BigInt(info.frames), assetUri: input });
+  project.addTrack().use(project.addChannel()).sample(sample).at({ bar: 1 });
+  const snapshot = project.snapshot();
+  const codecs = rate === 96_000 ? ["mp3"] : ["ogg"];
+  if (rate === 96_000 && process.platform === "darwin") codecs.push("m4a", "aac");
+  let master;
+  const peaks = ["default", "64-sinc", "256-sinc", "512-sinc"].map((tier) => {
+    const name = (format) => file(`adapter-${rate}-${tier}.${format}`);
+    const { files } = renderAudio(engine, snapshot, {
+      path: name("wav"),
+      formats: ["wav", ...codecs].map((format) => ({ format, path: name(format) })),
+      end: { frames: String(frames) },
+      tailSeconds: 0,
+      ...(tier === "default" ? {} : { resampleQuality: tier }),
+    });
+    assert.equal(files.length, 1 + codecs.length);
+    const wav = readFileSync(files[0].path);
+    master ??= wav;
+    assert(wav.equals(master), "same-clock PCM must bypass rate conversion");
+    assert.equal(files[0].sampleRate, rate);
+    for (const out of files.slice(1)) {
+      assert.equal(out.sampleRate, clock);
+      assert.equal(inspectSample(out.path).sampleRate, clock);
+      assert.equal(out.peakDbfs, files[1].peakDbfs);
+    }
+    return files[1].peakDbfs - files[0].peakDbfs;
+  });
+  console.log(JSON.stringify({ rate, clock, hz, codecs, adapterGainDb: peaks }));
+  assert.equal(peaks[0], peaks[2], "default conversion must use 256-sinc");
+  // DC-normalized Kaiser-sinc responses at 0.485 cycles per output frame.
+  // This frequency is in the short kernel's transition band.
+  for (const [i, expected] of [-41.065, -6.021, -0.004].entries()) {
+    assert(Math.abs(peaks[i + 1] - expected) < 0.1, `${rate}→${clock}: ${peaks[i + 1]} dB vs ${expected} dB`);
+  }
+}
+
 export function checkBandwidth(options) {
   checkResampleTiers(44100, 48000, options);
   checkResampleTiers(48000, 44100, options);
+  checkEncoderTiers(96_000, options);
+  checkEncoderTiers(384_000, options);
   const targets = [
     { format: "wav", bitDepth: "float32" },
     { format: "flac", bitDepth: 24 },

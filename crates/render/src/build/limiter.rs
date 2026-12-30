@@ -14,7 +14,7 @@ pub(super) fn build_master_limiter(
     registry: &PluginRegistry,
     host: &HostContext,
     max_block: u32,
-    resample_quality: Option<ResampleQuality>,
+    resample_quality: ResampleQuality,
 ) -> Result<(Option<Box<dyn PluginInstance>>, u64), OxitoneError> {
     if !enabled {
         return Ok((None, 0));
@@ -32,7 +32,7 @@ pub(super) fn build_master_limiter(
     let empty_res = oxitone_graph::PluginResources::new();
     let create_ctx = oxitone_graph::CreateContext {
         host,
-        resample_quality: resample_quality.unwrap_or(ResampleQuality::Sinc256),
+        resample_quality,
         parameters: &limiter_params,
         state: None,
         resources: &empty_res,
