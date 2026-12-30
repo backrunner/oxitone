@@ -15,7 +15,11 @@ describe("Oxitone VS Code language support model", () => {
   it("maps Document Service diagnostics onto concrete source files and 0-based lines/columns", () => {
     const files = ["/proj/src/index.ts", "/proj/src/drums.ts"];
     const direct = mapDocumentDiagnostic(
-      { code: "SourceError", message: "Unexpected token", file: "/proj/src/drums.ts", line: 12, column: 5 },
+      {
+        code: "SourceError",
+        message: "Unexpected token",
+        location: { file: "/proj/src/drums.ts", line: 12, column: 5 },
+      },
       files[0]!,
       files,
     );
@@ -41,5 +45,13 @@ describe("Oxitone VS Code language support model", () => {
     });
 
     expect(mapDocumentDiagnostic(undefined, files[0]!, files)).toBeUndefined();
+  });
+
+  it("does not redirect to an unrelated path or guess between duplicate names", () => {
+    const files = ["/proj/song.ts", "/proj/intro/beat.ts", "/proj/outro/beat.ts"];
+    const error = { code: "DraftInvalid", message: "beat.ts:8:12 - Unexpected token" };
+    for (const issue of [error, { ...error, location: { file: "/external/beat.ts", line: 9, column: 6 } }]) {
+      expect(mapDocumentDiagnostic(issue, files[0]!, files)).toMatchObject({ filePath: files[0], line: 0, column: 0 });
+    }
   });
 });

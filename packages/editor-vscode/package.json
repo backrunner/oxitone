@@ -30,6 +30,11 @@
   "contributes": {
     "commands": [
       {
+        "command": "oxitone.newProject",
+        "title": "Oxitone: New Project",
+        "icon": "$(new-file)"
+      },
+      {
         "command": "oxitone.start",
         "title": "Oxitone: Open Project in DAW"
       },
@@ -78,6 +83,15 @@
         "title": "Oxitone: Disconnect"
       }
     ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "oxitone.newProject",
+          "when": "view == oxitone.sources",
+          "group": "navigation"
+        }
+      ]
+    },
     "views": {
       "explorer": [
         {
@@ -105,21 +119,18 @@
       "properties": {
         "oxitone.executable": {
           "type": "string",
-          "default": "pnpm",
+          "default": "",
           "scope": "machine",
-          "description": "Executable used to launch the project's CLI. Runs with arguments below, without a shell."
+          "description": "CLI executable. Leave empty to use the nearest installed Oxitone CLI in this workspace, then oxitone on PATH."
         },
         "oxitone.arguments": {
           "type": "array",
           "items": {
             "type": "string"
           },
-          "default": [
-            "exec",
-            "oxitone"
-          ],
+          "default": [],
           "scope": "machine",
-          "description": "Arguments before daw <entry.ts>. For a standalone oxitone executable use []."
+          "description": "Arguments for a custom executable before daw <project>. Leave empty for Oxitone."
         },
         "oxitone.previewArguments": {
           "type": "array",

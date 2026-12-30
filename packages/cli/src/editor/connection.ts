@@ -50,6 +50,8 @@ export class EditorConnection {
     socket.on("data", (chunk: Buffer) => {
       try {
         for (const raw of decoder.push(chunk)) {
+          // A listener can close the connection while handling an earlier frame in this batch.
+          if (this.closed) return;
           if (
             typeof raw === "object" &&
             raw !== null &&
@@ -152,11 +154,13 @@ export class EditorConnection {
     this.pending.clear();
   }
   close(): void {
+    if (this.closed) return;
     this.closed = true;
     this.currentState = "closed";
     if (this.retry) clearTimeout(this.retry);
     this.rejectPending("editor connection closed");
     this.socket?.destroy();
+    this.socket = undefined;
     this.changed();
   }
 }

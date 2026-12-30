@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { EditorDocumentSession, type EditorSessionView } from "@oxitone/cli/editor";
 import { sourcePath, sourceUri } from "./uris";
 import { textChange } from "./text-change";
+import { projectLocation } from "./project-paths";
 
 export interface SessionMemory {
   socket: string;
@@ -25,6 +26,7 @@ export class LinkedSession implements vscode.Disposable {
     readonly id: string,
     readonly memory: SessionMemory,
     private readonly changed: () => void,
+    private readonly launchPath?: string,
   ) {
     this.editor = new EditorDocumentSession(memory.socket);
     this.view = this.editor.view;
@@ -60,6 +62,14 @@ export class LinkedSession implements vscode.Disposable {
   }
   owns(uri: vscode.Uri): boolean {
     return uri.scheme === "oxitone" && uri.authority === this.id;
+  }
+  get projectPath(): string {
+    return this.view.document ? projectLocation(this.view.document) : (this.launchPath ?? this.memory.socket);
+  }
+  get connectionLabel(): string {
+    // A task normally needs several socket retries while the CLI starts.
+    if (this.launchPath && !this.view.document && this.view.state === "disconnected") return "connecting";
+    return this.view.state;
   }
   get failure(): Error | undefined {
     return this.failures.values().next().value;

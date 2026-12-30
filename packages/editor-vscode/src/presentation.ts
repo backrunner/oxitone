@@ -1,6 +1,7 @@
-import { basename } from "node:path";
+import { basename, dirname } from "node:path";
 import * as vscode from "vscode";
 import type { LinkedSession } from "./linked-session";
+import { sourceLabel } from "./project-paths";
 import { sourceUri } from "./uris";
 
 type Item = { session: LinkedSession; fileName?: string };
@@ -8,13 +9,11 @@ export class Presentation implements vscode.TreeDataProvider<Item>, vscode.Dispo
   private readonly changes = new vscode.EventEmitter<Item | undefined>();
   readonly onDidChangeTreeData = this.changes.event;
   private readonly status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 20);
-  private readonly diagnostics = vscode.languages.createDiagnosticCollection("oxitone");
   constructor(private readonly sessions: ReadonlyMap<string, LinkedSession>) {
     this.status.command = "oxitone.openSource";
   }
   refresh(): void {
     this.changes.fire(undefined);
-    this.diagnostics.clear();
     const active = vscode.window.activeTextEditor?.document.uri;
     const session = active ? this.sessions.get(active.authority) : undefined;
     const selected = session ?? this.sessions.values().next().value;
@@ -30,7 +29,7 @@ export class Presentation implements vscode.TreeDataProvider<Item>, vscode.Dispo
         view.error?.message ??
         view.document?.diagnostic?.message ??
         (view.state !== "connected"
-          ? view.state
+          ? selected?.connectionLabel
           : view.submitting
             ? "synchronizing"
             : view.buffers.some((buffer) => buffer.apply)
@@ -43,19 +42,6 @@ export class Presentation implements vscode.TreeDataProvider<Item>, vscode.Dispo
     this.status.text = `$(music) Oxitone: ${(state ?? "connecting").slice(0, 55)}`;
     this.status.tooltip = `${state}\nSource revision ${view.document?.revision ?? "—"}; accepted ${view.document?.acceptedRevision ?? "—"}. Open linked project sources.`;
     this.status.show();
-    for (const session of this.sessions.values()) {
-      const diagnostic = session.view.document?.diagnostic;
-      if (!diagnostic) continue;
-      for (const file of session.view.document?.files ?? []) {
-        const item = new vscode.Diagnostic(
-          new vscode.Range(0, 0, 0, 1),
-          `[${diagnostic.code}] ${diagnostic.message}`,
-          vscode.DiagnosticSeverity.Error,
-        );
-        item.source = "Oxitone project";
-        this.diagnostics.set(sourceUri(session.id, file.path), [item]);
-      }
-    }
   }
   getChildren(parent?: Item): Item[] {
     if (parent?.fileName) return [];
@@ -68,26 +54,26 @@ export class Presentation implements vscode.TreeDataProvider<Item>, vscode.Dispo
   }
   getTreeItem(item: Item): vscode.TreeItem {
     if (!item.fileName) {
-      const node = new vscode.TreeItem(
-        basename(item.session.view.document?.files[0]?.path ?? item.session.memory.socket),
-        vscode.TreeItemCollapsibleState.Expanded,
-      );
+      const node = new vscode.TreeItem(basename(item.session.projectPath), vscode.TreeItemCollapsibleState.Expanded);
       node.id = item.session.id;
-      node.description = item.session.view.state;
-      node.tooltip = item.session.memory.socket;
+      node.description = item.session.connectionLabel;
+      node.tooltip = item.session.projectPath;
       return node;
     }
     const node = new vscode.TreeItem(sourceUri(item.session.id, item.fileName));
+    const label = sourceLabel(item.session.view.document, item.fileName);
+    node.tooltip = label;
     node.description = item.session.view.buffers.some((buffer) => buffer.fileName === item.fileName && buffer.conflict)
       ? "Conflict"
-      : item.fileName;
+      : dirname(label) === "."
+        ? ""
+        : dirname(label);
     node.command = { command: "oxitone.openSource", title: "Open source", arguments: [item] };
     return node;
   }
   dispose(): void {
     this.status.dispose();
     this.changes.dispose();
-    this.diagnostics.dispose();
   }
 }
 
@@ -106,7 +92,7 @@ export class ConflictReview implements vscode.TextDocumentContentProvider, vscod
   async review(session: LinkedSession): Promise<void> {
     const conflicts = session.view.buffers.filter((buffer) => buffer.conflict);
     const selected = await vscode.window.showQuickPick(
-      conflicts.map((buffer) => ({ label: basename(buffer.fileName), description: buffer.fileName, buffer })),
+      conflicts.map((buffer) => ({ label: sourceLabel(session.view.document, buffer.fileName), buffer })),
       { title: "Oxitone editor conflicts" },
     );
     if (!selected) return;

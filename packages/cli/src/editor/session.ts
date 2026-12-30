@@ -199,7 +199,8 @@ export class EditorDocumentSession {
   }
   close(): void {
     this.connection.close();
-    for (const listener of this.listeners) listener();
+    const listeners = [...this.listeners];
     this.listeners.clear();
+    for (const listener of listeners) listener();
   }
 }

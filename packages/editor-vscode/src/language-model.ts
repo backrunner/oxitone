@@ -1,4 +1,5 @@
 /** Pure Oxitone TypeScript authoring completion & diagnostic mapping (host-independent). */
+import type { EditorSessionView } from "@oxitone/cli/editor";
 
 export interface CompletionEntry {
   label: string;
@@ -158,25 +159,32 @@ export function completionsForLinePrefix(prefix: string): readonly CompletionEnt
 
 /** Map a Document Service diagnostic payload onto a concrete project file + 0-based position. */
 export function mapDocumentDiagnostic(
-  diagnostic: { code: string; message: string; file?: string; line?: number; column?: number } | undefined,
+  diagnostic: NonNullable<EditorSessionView["document"]>["diagnostic"],
   entryPath: string,
   knownFiles: readonly string[],
 ): DiagnosticLocation | undefined {
   if (!diagnostic) return undefined;
-  let filePath = diagnostic.file;
-  let line = diagnostic.line !== undefined ? Math.max(0, diagnostic.line - 1) : 0;
-  let column = diagnostic.column !== undefined ? Math.max(0, diagnostic.column - 1) : 0;
-  if (!filePath) {
+  const location = diagnostic.location;
+  let filePath = entryPath,
+    line = 0,
+    column = 0;
+  if (location && knownFiles.includes(location.file)) {
+    filePath = location.file;
+    line = location.line - 1;
+    column = location.column - 1;
+  } else if (!location) {
     const match = diagnostic.message.match(/([^\s:(]+\.[cm]?tsx?):(\d+)(?::(\d+))?/);
     if (match) {
-      const candidate = knownFiles.find((f) => f === match[1] || f.endsWith(`/${match[1]}`));
-      if (candidate) filePath = candidate;
-      line = Math.max(0, Number(match[2]) - 1);
-      if (match[3]) column = Math.max(0, Number(match[3]) - 1);
+      const candidates = knownFiles.filter((f) => f === match[1] || f.endsWith(`/${match[1]}`));
+      if (candidates.length === 1) {
+        filePath = candidates[0]!;
+        line = Math.max(0, Number(match[2]) - 1);
+        if (match[3]) column = Math.max(0, Number(match[3]) - 1);
+      }
     }
   }
   return {
-    filePath: filePath ?? entryPath,
+    filePath,
     line,
     column,
     message: diagnostic.message,

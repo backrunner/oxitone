@@ -1,5 +1,7 @@
-import { chmod, mkdtemp, rm } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join } from "node:path";
+import { basename, isAbsolute } from "node:path";
+import { canReleaseTask, startProject } from "./launch";
+import { newProject } from "./new-project";
+import { isSource, modulePath, sourceOptions, suggestedModule } from "./project-paths";
 import * as vscode from "vscode";
 import { SourceFileSystem } from "./filesystem";
 import { OxitoneLanguageSupport } from "./language";
@@ -9,6 +11,7 @@ import { connectionId, scheme } from "./uris";
 
 export function activate(context: vscode.ExtensionContext): void {
   const sessions = new Map<string, LinkedSession>();
+  const finished = new Set<LinkedSession>();
   const presentation = new Presentation(sessions),
     conflicts = new ConflictReview(),
     language = new OxitoneLanguageSupport(sessions);
@@ -20,6 +23,14 @@ export function activate(context: vscode.ExtensionContext): void {
       [...sessions.values()].map((session) => session.memory),
     );
   const changed = () => {
+    // Only a task we launched has a known lifetime. A manually connected socket
+    // can come back with another service, even after a long disconnect.
+    for (const session of finished) {
+      if (!canReleaseTask(session)) continue;
+      finished.delete(session);
+      sessions.delete(session.id);
+      session.dispose();
+    }
     presentation.refresh();
     language.refresh();
     if (persistence) clearTimeout(persistence);
@@ -27,7 +38,11 @@ export function activate(context: vscode.ExtensionContext): void {
       void remember();
     }, 100);
   };
-  function connect(socket: string, memory: SessionMemory = { socket, baselines: {} }): LinkedSession {
+  function connect(
+    socket: string,
+    memory: SessionMemory = { socket, baselines: {} },
+    launchPath?: string,
+  ): LinkedSession {
     if (!vscode.workspace.isTrusted) throw new Error("Trust the workspace before evaluating Oxitone source.");
     if (!isAbsolute(socket) || Buffer.byteLength(socket) >= 104)
       throw new Error("Use an absolute local Unix document socket path shorter than 104 bytes.");
@@ -35,7 +50,7 @@ export function activate(context: vscode.ExtensionContext): void {
       existing = sessions.get(id);
     if (existing) return existing;
     if (sessions.size >= 8) throw new Error("Disconnect an unused DAW session before opening another (limit: 8).");
-    const session = new LinkedSession(id, memory, changed);
+    const session = new LinkedSession(id, memory, changed, launchPath);
     sessions.set(id, session);
     changed();
     return session;
@@ -45,7 +60,11 @@ export function activate(context: vscode.ExtensionContext): void {
     if (active?.scheme === scheme && sessions.has(active.authority)) return sessions.get(active.authority);
     if (sessions.size === 1) return sessions.values().next().value;
     const item = await vscode.window.showQuickPick(
-      [...sessions.values()].map((session) => ({ label: session.memory.socket, session })),
+      [...sessions.values()].map((session) => ({
+        label: basename(session.projectPath),
+        description: session.projectPath,
+        session,
+      })),
       { title: "Choose Oxitone session" },
     );
     return item?.session;
@@ -58,11 +77,10 @@ export function activate(context: vscode.ExtensionContext): void {
     const session = await choose();
     if (!session) return;
     await session.ready();
-    const source = await vscode.window.showQuickPick(
-      (session.view.document?.files ?? []).map((file) => file.path),
-      { title: "Open linked TypeScript source" },
-    );
-    if (source) await session.openSource(source);
+    const doc = session.view.document;
+    if (!doc) return;
+    const source = await vscode.window.showQuickPick(sourceOptions(doc), { title: "Open linked TypeScript source" });
+    if (source) await session.openSource(source.path);
   }
   function command(name: string, action: (...args: never[]) => unknown): void {
     context.subscriptions.push(
@@ -88,84 +106,38 @@ export function activate(context: vscode.ExtensionContext): void {
     const target = session.view.document?.entry ?? session.view.document?.files[0]?.path;
     if (target) await session.openSource(target);
   });
-  command("oxitone.start", async () => {
-    const active = vscode.window.activeTextEditor?.document;
-    const entry =
-      active?.uri.scheme === "file" &&
-      (/\.[cm]?tsx?$/.test(active.fileName) || basename(active.fileName) === "oxitone.json")
-        ? active.uri
-        : (
-            await vscode.window.showOpenDialog({
-              canSelectMany: false,
-              filters: { "Oxitone Project": ["ts", "mts", "cts", "tsx", "json"] },
-            })
-          )?.[0];
-    if (!entry) return;
-    if (!vscode.workspace.isTrusted) throw new Error("Trust the workspace before starting a DAW project.");
-    if (
-      vscode.workspace.textDocuments.some(
-        (document) =>
-          document.uri.scheme === "file" &&
-          document.isDirty &&
-          document.uri.fsPath.startsWith(`${dirname(entry.fsPath)}/`),
-      )
-    ) {
-      throw new Error(
-        "Save existing file buffers before opening this project in the DAW; then continue in its linked sources.",
-      );
-    }
-    const directory = await mkdtemp("/tmp/oxitone-editor-");
-    await chmod(directory, 0o700);
-    const socket = join(directory, "document");
-    const config = vscode.workspace.getConfiguration("oxitone", entry);
-    const execution = new vscode.ProcessExecution(
-      config.get<string>("executable", "pnpm"),
-      [
-        ...config.get<string[]>("arguments", ["exec", "oxitone"]),
-        "daw",
-        entry.fsPath,
-        ...config.get<string[]>("previewArguments", []),
-        "--document-socket",
-        socket,
-      ],
-      { cwd: dirname(entry.fsPath) },
-    );
-    const task = new vscode.Task(
-      { type: "oxitone" },
-      vscode.workspace.getWorkspaceFolder(entry) ?? vscode.TaskScope.Workspace,
-      "DAW",
-      "Oxitone",
-      execution,
-    );
-    task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, panel: vscode.TaskPanelKind.Dedicated };
-    const running = await vscode.tasks.executeTask(task);
-    const ended = vscode.tasks.onDidEndTaskProcess((event) => {
-      if (event.execution !== running) return;
-      ended.dispose();
-      void rm(directory, { recursive: true, force: true });
-    });
-    context.subscriptions.push(ended);
-    const session = connect(socket);
-    await session.ready();
-    await session.openSource(session.view.document?.entry ?? entry.fsPath);
-  });
+  function forget(session: LinkedSession): void {
+    finished.delete(session);
+    session.dispose();
+    sessions.delete(session.id);
+    changed();
+  }
+  function taskFinished(session: LinkedSession): void {
+    if (sessions.get(session.id) !== session) return;
+    finished.add(session);
+    changed();
+  }
+  const start = (entry?: vscode.Uri) =>
+    startProject(context, (socket, path) => connect(socket, undefined, path), taskFinished, entry);
+  command("oxitone.start", start);
+  command("oxitone.newProject", (entry?: vscode.Uri) => newProject(start, entry));
   command("oxitone.openSource", openSource);
   command("oxitone.createSourceFile", async (requestedPath?: string) => {
     const session = await choose();
     if (!session) return;
     await session.ready();
-    const root = session.view.document?.projectRoot;
-    if (!root) throw new Error("The DAW session is disconnected.");
+    const project = session.view.document;
+    if (!project) throw new Error("The DAW session is disconnected.");
     const input =
       requestedPath ??
       (await vscode.window.showInputBox({
         title: "Create Oxitone TypeScript source",
-        prompt: "Path relative to the project source root",
-        value: "helpers.ts",
-        validateInput: (value) => (/(?<!\.d)\.(?:ts|mts)$/.test(value) ? undefined : "Use a .ts or .mts source file"),
+        prompt: "A file name goes next to the entry. Paths are relative to the project folder.",
+        value: suggestedModule(project),
+        validateInput: (value) => (isSource(value) ? undefined : "Use a .ts or .mts source file"),
       }));
     if (!input) return;
-    const fileName = isAbsolute(input) ? input : join(root, input);
+    const fileName = modulePath(project, input);
     await session.createFile(fileName);
     await session.openSource(fileName);
   });
@@ -173,25 +145,21 @@ export function activate(context: vscode.ExtensionContext): void {
     const session = item?.session ?? (await choose());
     if (!session) return;
     await session.ready();
-    const root = session.view.document?.projectRoot;
-    if (!root) throw new Error("The DAW session is disconnected.");
+    const project = session.view.document;
+    if (!project) throw new Error("The DAW session is disconnected.");
     const from =
       item?.fileName ??
-      (await vscode.window.showQuickPick(
-        (session.view.document?.files ?? [])
-          .filter((file) => file.path !== session.view.document?.entry && basename(file.path) !== "oxitone.json")
-          .map((file) => file.path),
-        { title: "Select TypeScript source to rename" },
-      ));
+      (await vscode.window.showQuickPick(sourceOptions(project, true), { title: "Select TypeScript source to rename" }))
+        ?.path;
     if (!from) return;
     const next = await vscode.window.showInputBox({
       title: "Rename Oxitone TypeScript source",
-      prompt: "New path (absolute or relative to the project root)",
+      prompt: "A file name stays in this folder. Paths are relative to the project folder.",
       value: basename(from),
-      validateInput: (value) => (/(?<!\.d)\.(?:ts|mts)$/.test(value) ? undefined : "Use a .ts or .mts source file"),
+      validateInput: (value) => (isSource(value) ? undefined : "Use a .ts or .mts source file"),
     });
     if (!next) return;
-    const to = isAbsolute(next) ? next : join(dirname(from), next);
+    const to = modulePath(project, next, from);
     await session.renameFile(from, to);
     await session.openSource(to);
   });
@@ -199,14 +167,12 @@ export function activate(context: vscode.ExtensionContext): void {
     const session = item?.session ?? (await choose());
     if (!session) return;
     await session.ready();
+    const project = session.view.document;
+    if (!project) throw new Error("The DAW session is disconnected.");
     const fileName =
       item?.fileName ??
-      (await vscode.window.showQuickPick(
-        (session.view.document?.files ?? [])
-          .filter((file) => file.path !== session.view.document?.entry && basename(file.path) !== "oxitone.json")
-          .map((file) => file.path),
-        { title: "Select TypeScript source to delete" },
-      ));
+      (await vscode.window.showQuickPick(sourceOptions(project, true), { title: "Select TypeScript source to delete" }))
+        ?.path;
     if (!fileName) return;
     await session.deleteFile(fileName);
   });
@@ -255,9 +221,7 @@ export function activate(context: vscode.ExtensionContext): void {
       throw new Error("Save or resolve pending edits before disconnecting.");
     if (vscode.workspace.textDocuments.some((document) => session.owns(document.uri)))
       throw new Error("Close this session's linked source editors before disconnecting.");
-    session.dispose();
-    sessions.delete(session.id);
-    changed();
+    forget(session);
   });
   context.subscriptions.push(
     fileSystem,
@@ -268,6 +232,9 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.workspace.registerTextDocumentContentProvider("oxitone-review", conflicts),
     vscode.window.registerTreeDataProvider("oxitone.sources", presentation),
     vscode.window.onDidChangeActiveTextEditor(() => presentation.refresh()),
+    vscode.window.tabGroups.onDidChangeTabs(() => {
+      if (finished.size) changed();
+    }),
     vscode.window.registerUriHandler({
       handleUri: async (uri) => {
         const socket = new URLSearchParams(uri.query).get("socket");

@@ -30,12 +30,30 @@ baseline 同时记录接受它的 sessionId。重启后远端若与 baseline 和
 避免 CommonJS 宿主直接 require 仅提供 import 的入口。扩展要求 trusted local workspace。启动命令
 通过 ProcessExecution（不用 shell 字符串）运行项目 CLI，传 `--document-socket`；专用临时
 目录 0700、socket 0600。也可连接 `oxitone daw` 输出的已有 socket。同机多个 session 共存。
+默认从工程目录向上查找已安装的 `node_modules/.bin/oxitone`，止于所属受信任的工作区根。
+没有本地 CLI 或项目在工作区外时直接运行 PATH 中的 `oxitone`，不调用包管理器，不触发
+自动安装或创建锁文件。`oxitone.executable` 和 `oxitone.arguments` 可显式指定命令及前置参数。
+`oxitone.newProject` 从命令面板或项目视图启动，先选单个 .oxi 文件或 TypeScript 目录，
+再选名字和位置。取消时不写入。扩展用同一套 CLI 配置直接执行 `init`，创建规则与桌面一致。
+创建成功后沿用打开流程，连接 DAW 并打开关联的入口源码。已有项目不能覆盖，
+创建后启动失败保留新项目并提示路径。
+启动中等待首次连接时显示 connecting，后台任务保留独立终端且不抢焦点。项目树和会话选择器
+使用原始 .oxi 文件名、项目目录名或独立入口名。文件列表显示项目相对路径，链接地址保持真实文件路径。
+打开命令接受本地工程目录、`oxitone.json`、`.oxi`、`.ts` 与 `.mts`，拒绝类型声明文件。
+扩展经 `@oxitone/cli/editor` 复用 `resolveSourceProject`，从登记模块启动时在工程根运行清单，
+打开对应的 linked 文件。启动前检查清单和各登记源码目录下的普通 dirty tab，遵循清单的排除路径。
+单文件工程从原 .oxi 所在目录启动，连接后读取本次会话的入口。
+扩展启动的任务结束且所有 linked 文档关闭后，若服务端没有未保存修改、本地没有保留的
+baseline，则释放该临时会话的名额。手动连接的 socket 断线后仍可重连。
+会话监听回调可以立即关闭连接，重复关闭只通告一次。关闭后忽略同一批里尚未处理的帧。
 
 linked `oxitone:` URI 的 authority 是 socket 的派生 key，不写 TS。路径保留原文件路径。
 SourceFileSystem 完整实现 `readFile` / `writeFile`（支持新建与保存）/ `readDirectory` / `createDirectory` / `rename` / `delete`，
 所有变更统一走 Document Service 事务与 journal 持久化；Cmd+S、Save All、auto save 不能绕过 journal。
 普通 `file:` tab 仍只有 disk watch，启动前要求保存原始 dirty tabs。
 提供 `oxitone.createSourceFile`、`oxitone.renameSourceFile`、`oxitone.deleteSourceFile` 命令；
+新建默认推荐入口旁未占用的 `part-N.ts`。单独文件名按入口（重命名时按原文件）所在目录解析，
+含目录的相对路径从项目根解析，实际写权限仍由 Document Service 判定。
 单文件工程的 `DocumentView.archivePath` 是用户文件，`projectRoot` 为本次会话的临时目录。
 编辑器只能在会话内使用工作树路径，重新打开时应使用原 `.oxi`。另存副本不能作为 Save 确认。
 详见 [29](29-oxi-desktop.md)。
@@ -43,6 +61,10 @@ SourceFileSystem 完整实现 `readFile` / `writeFile`（支持新建与保存�
 `DocumentView.projectRoot` 为必填字段。Undo/Redo 可移除/恢复文件，新文件在 Save 前即可被其他 linked 模块 import/re-export。
 扩展内置 `OxitoneLanguageSupport`：实时将 Document Service 编译/图校验诊断映射到 `vscode.DiagnosticCollection` 对应文件与行列，
 并为 `oxitone:` 虚拟缓冲区提供上下文感知的 Oxitone SDK 补全（`Project` / `Track` / `Channel` / `MixerChannel` / `Automation` 及内置乐器/效果器）。
+语法诊断按当前文档 `diagnostic.location` 转换成从 0 开始的行列，只在出错文件标注一次。
+内置 TypeScript 服务已在同一位置报告相同错误时，隐藏扩展的重复项。内置诊断关闭或清除后，
+若当前版本仍然无效，恢复 Document Service 的标注。
+没有结构化位置且不能唯一识别来源时，项目诊断只挂到入口。草稿修复后移除标注。
 
 新建文件、插件任务与 Save/Undo/Redo 共用客户端命令互斥；先提交已有文本，命令在途时保留
 后续键入，响应后用最新 revision 继续提交，第二个语义命令明确拒绝。普通请求等待 15 秒，
@@ -82,3 +104,13 @@ DAW 内的代码面板是同一 Document Service 的第三个编辑器客户端�
 被拒绝的提交在下一次 flush 重试；冲突期间不提交。远端写回缓冲区使用最小 UTF-16 区间替换，不拆分代理对或
 CRLF，因而保留滚动位置；该替换产生的 Change 事件按 baseline 比较，不误判为本地修改。Save 与关闭先等待本地
 文本被接受。编辑器内的普通文本 Undo 是新的 code 事务，项目 Undo/Redo 仍走 Document history。
+
+只保留当前文件的实时编辑缓冲。焦点离开时立即发送本地输入。若同一帧内进入又离开编辑器，
+文本变化事件送达时也要核对焦点，即使没有独立的失焦事件也不能再等防抖。
+隐藏面板继续接收视图和对应请求的回执。用户在请求在途时
+继续键入或退回旧 baseline，须以该次提交的实际结果为准，再发送更新的本地文本。切换文件、
+创建模块、Save、Save a Copy、项目 Undo/Redo 都先读取当前事件中的真实文本，等待同步，
+连续的待处理 Save 合并。无效草稿或冲突不可让旧的保存请求延迟到修复后执行。
+远端删除正在输入的文件时保留本地文本，用户可重建该模块或接受删除。会话更换时清除旧请求
+与待执行的命令，未保存文本同新会话不一致时须由用户选择。远端编辑按 UTF-8 字节范围映射
+光标与多选区，由编辑器转换为平台的 UTF-16 位置，并恢复滚动偏移。

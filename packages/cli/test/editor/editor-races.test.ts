@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import type { DocumentView, DocumentRequest } from "@oxitone/protocol";
 import { EditorBuffers } from "../../src/editor/buffers.js";
+import { EditorConnection } from "../../src/editor/connection.js";
 import { EditorDocumentSession } from "../../src/editor/session.js";
 import { FrameDecoder, encodeFrame } from "../../src/preview/framing.js";
 import { until } from "../helpers/preview-helpers.js";
@@ -25,6 +26,38 @@ const view = (text: string, revision: number, sessionId = "session-a"): Document
   plugins: [],
   conflicts: [],
   files: [{ path: fileName, text }],
+});
+
+it("closes once inside a listener and ignores the remainder of a batched socket message", async () => {
+  const root = await mkdtemp("/tmp/oxitone-editor-close-");
+  const path = join(root, "socket");
+  const events = [0, 1].map((revision) =>
+    encodeFrame({ documentProtocolVersion: "2.0", type: "event", view: view("A", revision) }),
+  );
+  const server = createServer((socket) => socket.end(Buffer.concat(events)));
+  await new Promise<void>((resolve) => server.listen(path, resolve));
+  const states: string[] = [];
+  const connection = new EditorConnection(path, () => {
+    states.push(connection.state);
+    if (states.length <= 2) connection.close();
+  });
+  try {
+    await until(() => states.length >= 2);
+    connection.close();
+    expect(states).toEqual(["connected", "closed"]);
+    expect(connection.view?.revision).toBe(0);
+    const session = new EditorDocumentSession(path);
+    let closed = 0;
+    session.subscribe(({ state }) => {
+      if (state === "closed" && ++closed === 1) session.close();
+    });
+    session.close();
+    expect(closed).toBe(1);
+  } finally {
+    connection.close();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 it("finishes an already proposed remote edit before applying a newer DAW revision", () => {

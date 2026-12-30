@@ -5,6 +5,7 @@ import { join } from "node:path";
 import * as vscode from "vscode";
 import { EditorConnection } from "@oxitone/cli/editor";
 import { checkSourceCreation } from "./source-creation";
+import { checkStarter, finishTask } from "./starter";
 
 async function until(check: () => boolean, label: string): Promise<void> {
   const deadline = Date.now() + 20_000;
@@ -176,13 +177,17 @@ export async function run(): Promise<void> {
     assert(await launched.edit((edit) => edit.insert(new vscode.Position(0, 0), "// CLI launched from VS Code\n")));
     assert(await launched.document.save());
     assert((await readFile(entry, "utf8")).startsWith("// CLI launched from VS Code"));
-    await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+    await finishTask(dawTask, until);
+    assert((await vscode.workspace.fs.readFile(editor.document.uri)).byteLength > 0, "manual connection stays active");
+    await launch.update("executable", undefined, vscode.ConfigurationTarget.Global);
+    await launch.update("arguments", undefined, vscode.ConfigurationTarget.Global);
+    await checkStarter(root, until);
     console.log(
       "PASS Oxitone Extension Host: unsaved TS, visible/hidden DAW edits, journal Save/auto save, Undo/Redo, version race, unsaved restart conflict, offline reconnect, dependency guard, production CLI task with simulated GPUI.",
     );
   } finally {
     taskMonitor.dispose();
-    dawTask?.terminate();
+    if (dawTask && vscode.tasks.taskExecutions.includes(dawTask)) dawTask.terminate();
     peer.close();
     await stop(service);
   }
