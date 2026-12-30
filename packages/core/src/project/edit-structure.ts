@@ -1,4 +1,5 @@
 import { ErrorCode, OxitoneError, type ProjectEdit } from "@oxitone/protocol";
+import { sourceNoteInput } from "../source/notes.js";
 import type { Project } from "./project.js";
 
 function requireTarget<T>(value: T | undefined, message = "Project edit target no longer exists"): T {
@@ -10,10 +11,16 @@ function requireTarget<T>(value: T | undefined, message = "Project edit target n
 export function applyStructureEdit(project: Project, edit: ProjectEdit): boolean {
   switch (edit.kind) {
     case "createPattern": {
-      project.addPattern({
+      const pattern = project.addPattern({
         lengthBeats: edit.lengthBeats,
         ...(edit.name === undefined ? {} : { name: edit.name }),
+        notes: edit.notes?.map(sourceNoteInput) ?? [],
       });
+      if (edit.placeOnNewTrack !== undefined) {
+        const name = edit.placeOnNewTrack;
+        const channel = project.addChannel({ name, level: 0.5 });
+        project.addTrack(name).use(channel).add(pattern).at({ bar: 1 });
+      }
       return true;
     }
     case "createTrack": {

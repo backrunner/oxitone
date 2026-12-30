@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PATTERN_SOURCE_LIMITS, sourceNoteSchema } from "../authoring/pattern-source.js";
 import { instrumentRefSchema } from "../authoring/refs.js";
 
 const index = z.number().int().nonnegative();
@@ -9,8 +10,11 @@ export const projectStructureEditSchemas = [
   z
     .object({
       kind: z.literal("createPattern"),
+      /** Also create a named track, its default instrument and the first placement at beat zero. */
+      placeOnNewTrack: label.optional(),
       lengthBeats: z.number().finite().positive(),
       name: label.optional(),
+      notes: z.array(sourceNoteSchema).max(PATTERN_SOURCE_LIMITS.events).optional(),
     })
     .strict(),
   z

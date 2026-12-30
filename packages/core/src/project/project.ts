@@ -19,7 +19,7 @@ import { ProjectAutomation, type TempoClipCandidate } from "./automation.js";
 import { registerPattern } from "../patterns/registration.js";
 import { recordAutomation } from "./recording.js";
 import { automateParameter } from "./parameter-automation.js";
-import { Pattern } from "../patterns/pattern.js";
+import { Pattern, type PatternOptions } from "../patterns/pattern.js";
 import { patternFromSource, patternSourceOf } from "../source/pattern-values.js";
 import { PatternClip } from "../arrangement/pattern-clip.js";
 import { ProjectTimeline } from "./timeline.js";
@@ -309,15 +309,15 @@ export class Project extends ProjectTimeline {
   detachAutomationClip(clip: AutomationClip, source: AutomationSource): AutomationLane {
     return this.automationStore.detachAutomationClip(clip, source);
   }
-  /** Create and register a new empty leaf Pattern owned by this project. */
-  addPattern(options: { lengthBeats: number; name?: string }): Pattern {
+  /** Create and register a leaf Pattern, initially empty when notes are omitted. */
+  addPattern(options: Pick<PatternOptions, "lengthBeats" | "name" | "notes">): Pattern {
     this.assertMutable();
     const id = this.ids.nextUnused(ID_PREFIXES.pattern, this.entityIds);
     const pattern = new Pattern({
       id,
       lengthBeats: options.lengthBeats,
       ...(options.name === undefined ? {} : { name: options.name }),
-      notes: [],
+      notes: options.notes ?? [],
     });
     registerPattern(this, pattern, this.patternsById, this.entityIds);
     this.touch();

@@ -308,6 +308,12 @@ PluginConfig 的 parameters/resources 字典在 TS 类型层标记 readonly，�
 不加载插件。VST3 厂商编辑器的 Apply 使用此契约保存捕获的 configuration。
 `Project.configure` / `arrange` 的输入校验失败统一为 `OxitoneError(InvalidProject)`，在修改
 builder 或 revision 前拒绝；`details.path` 以 `project.configure` / `project.arrange` 开头。
+`Project.addPattern({ lengthBeats, name?, notes? })` 创建已注册的独立 Pattern，省略音符时为空。
+`Project.configure({ kind: "createPattern", lengthBeats, name?, notes?, placeOnNewTrack? })` 接受最多 100,000 个
+SourceNote，保持与 Pattern 相同的稳定排序和冻结规则，源码字段中不能包含运行时 ID。
+默认只注册独立 Pattern。仅当 `createPattern` 显式提供 `placeOnNewTrack` 名称时，
+同时创建同名乐器通道（默认 Wavetable，level 0.5）和轨道，并将此 Pattern 放在第一小节起点。
+这个字段与 `notes` 一起保留在源码中，整次操作只需一条文档事务。
 
 PatternClip 的 `track` / `startBeat` 与 SampleClip 的 `track` / `startBeat` 是只读 getter。
 移动通过 `relocate(track, startBeat)` 或 `Project.arrange`，同时维护 Track membership、

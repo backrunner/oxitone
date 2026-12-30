@@ -2,6 +2,42 @@ import { describe, expect, it } from "vitest";
 import { createAutomationNamespace, Project } from "../../src/index.js";
 
 describe("Project.configure structural, routing, timeline and clip edits", () => {
+  it("creates a literal Pattern with ordered, immutable notes and validates the full edit before registering it", () => {
+    const project = new Project();
+    const beat = { pitch: 42, start: 1, duration: 0.5, velocity: 0.6, tags: ["low"] };
+    const root = { ...beat, start: 0, pitch: 40, voice: 2, offVelocity: 0.4 };
+    const edit = { kind: "createPattern" as const, lengthBeats: 2, notes: [beat, root] };
+    expect(() => project.configure({ ...edit, notes: [beat, { ...root, pitch: 128 }] })).toThrow();
+    const withId = { ...root, id: "runtime" };
+    expect(() => project.configure({ ...edit, notes: [withId] })).toThrow();
+    expect(project.patterns).toHaveLength(0);
+    project.configure(edit);
+    expect(project.patterns[0]!.notes).toEqual([root, beat]);
+    beat.tags[0] = "changed";
+    expect(project.patterns[0]!.notes[1]!.tags).toEqual(["low"]);
+    expect(project.patterns[0]!.toSource().nodes.map((node) => node.kind)).toEqual(["literal"]);
+    expect(project.addPattern({ lengthBeats: 2, notes: [root] }).notes).toHaveLength(1);
+    expect(project.addPattern({ lengthBeats: 2 }).notes).toEqual([]);
+  });
+
+  it("places a new pattern on an instrument track only on explicit request", () => {
+    const project = new Project();
+    const base = { kind: "createPattern" as const, lengthBeats: 3, name: "First" };
+    const before = project.snapshot();
+    expect(() => project.configure({ ...base, placeOnNewTrack: "" })).toThrow();
+    expect(project.snapshot()).toEqual(before);
+    project.configure(base);
+    expect(project.tracks).toHaveLength(0);
+    expect(project.channels).toHaveLength(0);
+    project.configure({ ...base, placeOnNewTrack: "Keys" });
+    const { channels, tracks, patternClips } = project.snapshot();
+    expect(channels).toMatchObject([{ name: "Keys", level: 0.5, instrument: { pluginId: "oxitone.wavetable" } }]);
+    expect(tracks).toMatchObject([{ name: "Keys", channelIds: [channels[0]!.id] }]);
+    expect(patternClips).toMatchObject([
+      { trackId: tracks[0]!.id, patternId: project.patterns[1]!.id, startBeat: { numerator: 0, denominator: 1 } },
+    ]);
+  });
+
   it("creates, renames, routes and removes tracks, channels, buses, patterns and sends", () => {
     const p = new Project({ sampleRate: 48_000, blockSize: 128 });
     p.configure({ kind: "createBus", name: "Drums" });

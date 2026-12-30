@@ -3433,6 +3433,11 @@
                                 "type": "string",
                                 "const": "createPattern"
                               },
+                              "placeOnNewTrack": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              },
                               "lengthBeats": {
                                 "type": "number",
                                 "exclusiveMinimum": 0
@@ -3441,6 +3446,61 @@
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 256
+                              },
+                              "notes": {
+                                "maxItems": 100000,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "pitch": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 127
+                                    },
+                                    "start": {
+                                      "type": "number",
+                                      "minimum": 0
+                                    },
+                                    "duration": {
+                                      "type": "number",
+                                      "exclusiveMinimum": 0
+                                    },
+                                    "velocity": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    "offVelocity": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    "chance": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    "voice": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "tags": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "pitch",
+                                    "start",
+                                    "duration",
+                                    "velocity"
+                                  ],
+                                  "additionalProperties": false
+                                }
                               }
                             },
                             "required": [
@@ -9628,6 +9688,11 @@
                                 "type": "string",
                                 "const": "createPattern"
                               },
+                              "placeOnNewTrack": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              },
                               "lengthBeats": {
                                 "type": "number",
                                 "exclusiveMinimum": 0
@@ -9636,6 +9701,61 @@
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 256
+                              },
+                              "notes": {
+                                "maxItems": 100000,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "pitch": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 127
+                                    },
+                                    "start": {
+                                      "type": "number",
+                                      "minimum": 0
+                                    },
+                                    "duration": {
+                                      "type": "number",
+                                      "exclusiveMinimum": 0
+                                    },
+                                    "velocity": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    "offVelocity": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    "chance": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    "voice": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "tags": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "pitch",
+                                    "start",
+                                    "duration",
+                                    "velocity"
+                                  ],
+                                  "additionalProperties": false
+                                }
                               }
                             },
                             "required": [
@@ -10018,7 +10138,7 @@
                               "ratio": {
                                 "type": "number",
                                 "minimum": 0,
-                                "maximum": 2
+                                "maximum": 1
                               },
                               "preFader": {
                                 "type": "boolean"
@@ -10231,7 +10351,7 @@
                               "velocityScale": {
                                 "type": "number",
                                 "minimum": 0,
-                                "maximum": 1
+                                "maximum": 2
                               },
                               "probability": {
                                 "type": "number",
