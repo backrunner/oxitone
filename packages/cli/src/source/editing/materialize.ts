@@ -1,8 +1,9 @@
 import ts from "typescript";
 import { Pattern } from "@oxitone/core";
-import { canonicalEncode, ErrorCode, OxitoneError, type PatternSourceDocument } from "@oxitone/protocol";
+import { ErrorCode, OxitoneError, type PatternSourceDocument } from "@oxitone/protocol";
 import { formatSourceExpression, reindentEmitted } from "../syntax/format.js";
-import { literal, hasComments, readLiteral } from "../syntax/literals.js";
+import { literal, hasComments } from "../syntax/literals.js";
+import { literalOrder, patchNoteValues, patternOptions, preservesDraws } from "./literal-notes.js";
 import { patternImport } from "../syntax/imports.js";
 import {
   anchorPatternExpression,
@@ -24,14 +25,6 @@ export interface MaterializeSummary {
 }
 export interface MaterializeCandidate extends PatternWriteResult {
   readonly summary: MaterializeSummary;
-}
-
-function patternOptions(pattern: Pattern) {
-  return {
-    lengthBeats: pattern.lengthBeats,
-    ...(pattern.name === undefined ? {} : { name: pattern.name }),
-    notes: pattern.notes,
-  };
 }
 
 function printPattern(pattern: Pattern, constructor: ts.Expression, file: ts.SourceFile): string {
@@ -153,8 +146,7 @@ export function writeLiteralPatternEdit(request: PatternWriteRequest): PatternWr
   ) {
     expression = ts.isParenthesizedExpression(expression) ? expression.expression : expression.right;
   }
-  if (!ts.isNewExpression(expression) || expression.arguments?.length !== 1 || hasComments(boundary.getText(file)))
-    return undefined;
+  if (!ts.isNewExpression(expression) || expression.arguments?.length !== 1) return undefined;
   const imported = patternImport(file, checker, expression);
   if (imported.patch) return undefined;
   const printer = ts.createPrinter();
@@ -165,23 +157,26 @@ export function writeLiteralPatternEdit(request: PatternWriteRequest): PatternWr
   // Literal/source equivalence is checked before rewriting; getters/spreads/factory calls are not read.
   const base = Pattern.fromSource(request.source);
   if (request.source.nodes.length !== 1 || request.source.nodes[0]?.kind !== "literal") return undefined;
-  try {
-    if (canonicalEncode(readLiteral(argument)) !== canonicalEncode(patternOptions(base))) return undefined;
-  } catch {
-    return undefined;
-  }
+  const order = literalOrder(argument, patternOptions(base));
+  if (!order) return undefined;
   if (request.operations.length === 0 && request.lengthBeats === undefined)
     return { text: request.text, anchor: request.anchor, source: base.toSource() };
   const edited = base.edit(
     request.operations,
     request.lengthBeats === undefined ? {} : { lengthBeats: request.lengthBeats },
   );
-  if ([...base.notes, ...edited.notes].some((note) => note.chance !== undefined && note.chance !== 1)) return undefined;
-  const detached = new Pattern({
-    lengthBeats: edited.lengthBeats,
-    notes: edited.notes,
-    ...(edited.name === undefined ? {} : { name: edited.name }),
-  });
+  if (!preservesDraws(base, edited)) return undefined;
+  const detached = new Pattern(patternOptions(edited));
+  const patched = patchNoteValues(request.text, argument, order, base, edited);
+  if (patched !== undefined) {
+    const end = request.anchor.end + patched.length - request.text.length;
+    return {
+      text: patched,
+      anchor: anchorPatternExpression(request.fileName, patched, request.anchor.start, end),
+      source: detached.toSource(),
+    };
+  }
+  if (hasComments(boundary.getText(file))) return undefined;
   return replaceExpression(
     request.fileName,
     request.text,

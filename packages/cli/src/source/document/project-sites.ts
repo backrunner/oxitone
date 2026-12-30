@@ -2,6 +2,7 @@ import { Pattern } from "@oxitone/core";
 import type { DocumentView } from "@oxitone/protocol";
 import type { ProjectEvaluation } from "../eval/project-evaluation.js";
 import type { SourceSite } from "../plugins/project-instrument.js";
+import { patternOutputs } from "./pattern-outputs.js";
 import { fallbackAutomationSites, fallbackConfigurationSites, fallbackPatternSites } from "./project-fallback-sites.js";
 
 /** Source projection is separate from the document's mutable transaction state. */
@@ -29,18 +30,9 @@ export function projectSites(
         start: site.anchor.start,
         end: site.anchor.end,
         invocations: site.invocations,
-        references: accepted!.frame.snapshot.patternClips.filter(
-          (clip) =>
-            clip.patternId === site.patternId ||
-            accepted!.frame.snapshot.patterns
-              .find((pattern) => pattern.id === clip.patternId)
-              ?.parts?.some((part) => part.patternId === site.patternId),
-        ).length,
+        references: accepted!.patternUsage.get(site.patternId)?.references ?? 0,
         placements: site.placements,
-        outputs: pattern.outputs.map((output) => ({
-          note: { ...output.note, tags: output.note.tags ? [...output.note.tags] : undefined },
-          select: output.select,
-        })),
+        outputs: patternOutputs(pattern),
       };
     });
   const directConfigs = (accepted?.configurationSites ?? []).map((site) => ({

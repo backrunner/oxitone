@@ -11,6 +11,7 @@ import type { ProjectEvaluation } from "../eval/project-evaluation.js";
 import { FALLBACK_PATTERN_CLIP_PREFIX, FALLBACK_PATTERN_PREFIX } from "../document/project-fallback-sites.js";
 import { noteEditExtent } from "./pattern-extent.js";
 import { appendProjectEdit } from "./project-edit-writer.js";
+import { writeProjectPatternLiteral } from "./project-pattern-literal.js";
 import { selectProjectSite } from "./project-site.js";
 
 export interface FallbackPatternTarget {
@@ -106,6 +107,14 @@ export function writeFallbackPatternCandidate(
         retainsOriginalEvaluation: true,
       },
     };
+  }
+  if (
+    target.clipIndex === undefined &&
+    target.source.nodes.length === 1 &&
+    target.source.nodes[0]?.kind === "literal"
+  ) {
+    const literal = writeProjectPatternLiteral(before, files, target.patternIndex, base, edited);
+    if (literal) return literal;
   }
   const edit: ProjectEdit = {
     kind: "patternNotes",

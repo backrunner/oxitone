@@ -25,9 +25,9 @@ import { DocumentStorage } from "./storage.js";
 import { evaluateSourceProject, type ProjectEvaluation } from "../eval/project-evaluation.js";
 import { assertProjectNoteEdit, assertProjectAutomationEdit, assertFrameConfiguration } from "./project-equivalence.js";
 import { validateProjectFrame } from "./project-validate.js";
-import { writePatternEdit, type PatternWriteResult } from "../editing/pattern-writer.js";
+import { writeSiteEdit } from "../editing/pattern-reference.js";
 import { noteEditExtent } from "../editing/pattern-extent.js";
-import { materializePatternReference, writeLiteralPatternEdit } from "../editing/materialize.js";
+import { materializePatternReference } from "../editing/materialize.js";
 import { checkSourceReads } from "../files/read-set.js";
 import { sourceHash } from "../syntax/program.js";
 import { SourceOwnership } from "../files/ownership.js";
@@ -468,7 +468,7 @@ export class ProjectDocument {
         ...(lengthBeats === undefined ? {} : { lengthBeats }),
       };
       const detached = mode === "materialize" ? materializePatternReference(request) : undefined;
-      const candidate: PatternWriteResult = detached ?? writeLiteralPatternEdit(request) ?? writePatternEdit(request);
+      const candidate = detached ?? writeSiteEdit(before, site, request);
       files = new Map(this.files);
       files.set(site.fileName, candidate.text);
       targetPatternId = site.patternId;

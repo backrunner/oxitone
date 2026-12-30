@@ -3,6 +3,7 @@ import { DOCUMENT_LIMITS, type AutomationSite, type ConfigurationSite, type Patt
 import type { ProjectEvaluation } from "../eval/project-evaluation.js";
 import { trySelectProjectSite } from "../editing/project-site.js";
 import type { SourceSite } from "../plugins/project-instrument.js";
+import { patternOutputs } from "./pattern-outputs.js";
 
 export const FALLBACK_PATTERN_PREFIX = "project:pattern:";
 export const FALLBACK_PATTERN_CLIP_PREFIX = "project:pattern-clip:";
@@ -21,42 +22,23 @@ export function fallbackPatternSites(
   const result: PatternSite[] = [];
   const remaining = () => DOCUMENT_LIMITS.sites - existing.length - result.length;
 
+  const defined = new Set<string>();
+  const isolated = new Set<string>();
+  for (const site of existing) {
+    if (site.scope === "definition" || site.references <= 1) defined.add(site.patternId);
+    if (site.scope === "reference" && site.placements.length === 1) isolated.add(site.placements[0]!);
+  }
   for (const pattern of snapshot.patterns) {
     if (remaining() <= 0) break;
     if (pattern.parts && pattern.parts.length > 0) continue;
     const rawSource = accepted.patternSources[pattern.id];
     if (!rawSource) continue;
-    const clips = snapshot.patternClips.filter((clip) => clip.patternId === pattern.id).map((clip) => clip.id);
-    const partRefs = snapshot.patternClips.filter((clip) =>
-      snapshot.patterns
-        .find((candidate) => candidate.id === clip.patternId)
-        ?.parts?.some((part) => part.patternId === pattern.id),
-    ).length;
-    const references = clips.length + partRefs;
-    const hasDef = existing.some(
-      (site) =>
-        site.patternId === pattern.id &&
-        (site.scope === "definition" || (references <= 1 && site.references === references)),
-    );
-    const missingClips =
-      references > 1
-        ? clips.filter(
-            (clipId) =>
-              !existing.some(
-                (site) =>
-                  site.patternId === pattern.id &&
-                  site.scope === "reference" &&
-                  site.placements.length === 1 &&
-                  site.placements[0] === clipId,
-              ),
-          )
-        : [];
+    const { clips, references } = accepted.patternUsage.get(pattern.id)!;
+    const hasDef = defined.has(pattern.id);
+    const missingClips = references > 1 ? clips.filter((clip) => !isolated.has(clip)) : [];
     if (hasDef && missingClips.length === 0) continue;
     const parsed = Pattern.fromSource(rawSource);
-    const outputs = parsed.outputs.map((output) => ({
-      note: { ...output.note, tags: output.note.tags ? [...output.note.tags] : undefined },
-      select: output.select,
-    }));
+    const outputs = patternOutputs(parsed);
     const base = {
       fileName: projectSite.fileName,
       start: projectSite.anchor.start,

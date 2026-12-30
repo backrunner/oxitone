@@ -17,6 +17,7 @@ import { formatSourceExpression, reindentEmitted } from "../syntax/format.js";
 import { hasComments, readLiteral } from "../syntax/literals.js";
 import { expressionAt, sourceProgram } from "../syntax/program.js";
 import { mergeProjectEdit } from "./project-edit-merge.js";
+import { writeProjectScalars } from "./project-scalars.js";
 import { projectWriteSite } from "./project-site.js";
 
 export type BuilderOrder = ProjectEvaluation["arrangementOrder"];
@@ -182,5 +183,10 @@ export function writeProjectEdit(before: ProjectEvaluation, files: ReadonlyMap<s
   const expected = expectProject(project);
   if (canonicalEncode({ ...original, revision: 0 }) === canonicalEncode({ ...expected.snapshot, revision: 0 }))
     return undefined;
-  return { files: appendProjectEdit(before, files, "configure", edit).files, expected };
+  // Give the piano roll an explicit source array from the first drawn note.
+  const authored = edit.kind === "createPattern" ? { ...edit, notes: edit.notes ?? [] } : edit;
+  return {
+    files: writeProjectScalars(before, files, edit) ?? appendProjectEdit(before, files, "configure", authored).files,
+    expected,
+  };
 }

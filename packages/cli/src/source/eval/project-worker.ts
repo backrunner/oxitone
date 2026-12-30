@@ -38,34 +38,43 @@ try {
     const snapshot = projectSnapshotSchema.parse(project.snapshot());
     const patterns: Pattern[] = project.patterns;
     const tracks: Track[] = project.tracks;
-    const placements = tracks
-      .flatMap((track) => track.clips)
-      .flatMap((clip) =>
-        [...captures]
-          .filter(([, capture]) => capture.count === 1 && capture.values.has(clip))
-          .map(([handle]) => ({ handle, clipId: clip.id })),
-      );
-    const sites = [];
-    const lanes: AutomationLane[] = project.automationLanes;
-    const automationSites = [...captures]
-      .filter(([, capture]) => capture.count === 1)
-      .flatMap(([handle, capture]) => {
-        const matching = lanes.filter((lane) => capture.values.has(lane.source));
-        return matching.length
-          ? [{ handle, lanes: matching.map((lane) => lane.id), source: matching[0]!.source.toSpec() }]
-          : [];
-      });
-    const laneCaptures = lanes.flatMap((lane) =>
-      [...captures]
-        .filter(([, capture]) => capture.count === 1 && capture.values.has(lane))
-        .map(([handle]) => ({ handle, laneId: lane.id })),
-    );
-    for (const pattern of patterns)
-      for (const [handle, capture] of captures) {
-        // Identity comparison does not invoke any getters on arbitrary captured user values.
-        if (pattern.parts.length === 0 && capture.values.has(pattern))
-          sites.push({ handle, patternId: pattern.id, invocations: capture.count, source: pattern.toSource() });
+    // Index identities without reading properties of arbitrary captured values.
+    // A repeated call can describe a Pattern but never one particular placement.
+    const single = new Map<unknown, string[]>();
+    const sources = new Map<unknown, { handle: string; invocations: number }[]>();
+    for (const pattern of patterns) if (!pattern.parts.length) sources.set(pattern, []);
+    for (const [handle, capture] of captures) {
+      for (const value of capture.values) {
+        sources.get(value)?.push({ handle, invocations: capture.count });
+        if (capture.count === 1) {
+          const handles = single.get(value);
+          if (handles) handles.push(handle);
+          else single.set(value, [handle]);
+        }
       }
+    }
+    const clips = tracks.flatMap((track) => track.clips);
+    const placements = clips.flatMap((clip) => (single.get(clip) ?? []).map((handle) => ({ handle, clipId: clip.id })));
+    const sites = patterns.flatMap((pattern) =>
+      (sources.get(pattern) ?? []).map((site) => ({ ...site, patternId: pattern.id, source: pattern.toSource() })),
+    );
+    const lanes: AutomationLane[] = project.automationLanes;
+    const laneSources = new Map<string, AutomationLane[]>();
+    for (const lane of lanes) {
+      for (const handle of single.get(lane.source) ?? []) {
+        const group = laneSources.get(handle);
+        if (group) group.push(lane);
+        else laneSources.set(handle, [lane]);
+      }
+    }
+    // Keep source order for shared sources and lane order within each boundary.
+    const automationSites = [...captures.keys()].flatMap((handle) => {
+      const matching = laneSources.get(handle);
+      return matching ? [{ handle, lanes: matching.map((lane) => lane.id), source: matching[0]!.source.toSpec() }] : [];
+    });
+    const laneCaptures = lanes.flatMap((lane) =>
+      (single.get(lane) ?? []).map((handle) => ({ handle, laneId: lane.id })),
+    );
     const arrangementOrder = {
       patterns: patterns.map((p) => p.id),
       tracks: tracks.map((t) => t.id),
@@ -73,17 +82,12 @@ try {
       mixerChannels: project.mixerChannels.map((b: { id: string }) => b.id),
       samples: project.samples.map((s: { id: string }) => s.id),
       automation: lanes.map((l) => l.id),
-      patternClips: tracks.flatMap((t) => t.clips).map((c) => c.id),
+      patternClips: clips.map((c) => c.id),
       sampleClips: project.sampleClips.map((c: { id: string }) => c.id),
       automationClips: project.automationClips.map((c: { id: string }) => c.id),
     };
-    const projectCaptures = [...captures]
-      .filter(([, c]) => c.count === 1 && c.values.has(project))
-      .map(([handle]) => handle);
-    const resultCaptures =
-      value === project
-        ? []
-        : [...captures].filter(([, c]) => c.count === 1 && c.values.has(value)).map(([handle]) => handle);
+    const projectCaptures = single.get(project) ?? [];
+    const resultCaptures = value === project ? [] : (single.get(value) ?? []);
     const patternSources = Object.fromEntries(
       patterns.filter((pattern) => pattern.parts.length === 0).map((pattern) => [pattern.id, pattern.toSource()]),
     );

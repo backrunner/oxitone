@@ -36,6 +36,7 @@ import {
 import { assertSourceProjectCompatibility } from "../files/project-compatibility.js";
 import { sourceSpan } from "./source-timing.js";
 import { projectBoundaries } from "../editing/project-site.js";
+import { encloses, indexPatternUsage, localPlacements, type PatternUsageIndex } from "./pattern-placements.js";
 
 export interface EvaluatedSite extends SourceSite {
   patternId: string;
@@ -63,6 +64,7 @@ export interface ProjectEvaluation {
   frame: PreviewSnapshotFrame;
   sites: EvaluatedSite[];
   patternSources: Readonly<Record<string, PatternSourceDocument>>;
+  patternUsage: PatternUsageIndex;
   automationSites: EvaluatedAutomationSite[];
   configurationSites: EvaluatedConfigurationSite[];
   rackSites: EvaluatedRackSite[];
@@ -157,76 +159,46 @@ export async function evaluateSourceProject(
       protocolVersion: "1.0",
       hash: "0".repeat(64),
     }) as PreviewSnapshotFrame;
+    const anchors = new Map(sites.map((site) => [site.handle, site]));
+    const patternUsage = indexPatternUsage(frame.snapshot);
+    const placements = localPlacements(patternUsage, anchors, value.placements);
     const captured = value.sites.map((site) => {
-      const anchor = sites.find((candidate) => candidate.handle === site.handle);
+      const anchor = anchors.get(site.handle);
       if (!anchor) throw new OxitoneError(ErrorCode.EditTargetMissing, "unknown captured source boundary");
-      const placements =
-        anchor.scope === "definition"
-          ? frame.snapshot.patternClips.filter((clip) => clip.patternId === site.patternId).map((clip) => clip.id)
-          : value.placements
-              .filter((placement) => {
-                const boundary = sites.find((candidate) => candidate.handle === placement.handle);
-                return (
-                  boundary?.fileName === anchor.fileName &&
-                  boundary.anchor.start <= anchor.anchor.start &&
-                  boundary.anchor.end >= anchor.anchor.end &&
-                  frame.snapshot.patternClips.some(
-                    (clip) => clip.id === placement.clipId && clip.patternId === site.patternId,
-                  )
-                );
-              })
-              .map((placement) => placement.clipId);
       return {
         ...anchor,
         patternId: site.patternId,
         invocations: site.invocations,
         source: Pattern.fromSource(site.source).toSource(),
-        placements: [...new Set(placements)],
+        placements:
+          anchor.scope === "definition"
+            ? (patternUsage.get(site.patternId)?.clips.slice() ?? [])
+            : placements(site.patternId, anchor),
       };
     });
     const automationSites = value.automationSites
       .map((site) => {
-        const anchor = sites.find((candidate) => candidate.handle === site.handle);
+        const anchor = anchors.get(site.handle);
         if (!anchor) throw new OxitoneError(ErrorCode.EditTargetMissing, "unknown automation boundary");
         const lanes =
           anchor.scope === "definition"
             ? site.lanes
             : value.laneCaptures
-                .filter((capture) => {
-                  const boundary = sites.find((candidate) => candidate.handle === capture.handle);
-                  return (
-                    site.lanes.includes(capture.laneId) &&
-                    boundary?.fileName === anchor.fileName &&
-                    boundary.anchor.start <= anchor.anchor.start &&
-                    boundary.anchor.end >= anchor.anchor.end
-                  );
-                })
+                .filter(
+                  (capture) => site.lanes.includes(capture.laneId) && encloses(anchors.get(capture.handle), anchor),
+                )
                 .map((capture) => capture.laneId);
         return { ...anchor, lanes: [...new Set(lanes)], source: new AutomationSource(site.source).toSpec() };
       })
       .filter((site) => site.lanes.length > 0);
     const configurationSites = value.configurationSites
       .map((site) => {
-        const anchor = sites.find((candidate) => candidate.handle === site.handle);
+        const anchor = anchors.get(site.handle);
         if (!anchor) throw new OxitoneError(ErrorCode.EditTargetMissing, "unknown configuration boundary");
-        const owners = value.ownerCaptures.filter((capture) => {
-          const boundary = sites.find((candidate) => candidate.handle === capture.handle);
-          return (
-            boundary?.fileName === anchor.fileName &&
-            boundary.anchor.start <= anchor.anchor.start &&
-            boundary.anchor.end >= anchor.anchor.end
-          );
-        });
+        const owners = value.ownerCaptures.filter((capture) => encloses(anchors.get(capture.handle), anchor));
         // Fluent Project.configure returns the Project, not the mutated Channel/Bus. The original
         // config object is still captured exactly once and matched to its concrete runtime usages.
-        const finalProject = value.projectCaptures.some((handle) => {
-          const boundary = sites.find((candidate) => candidate.handle === handle);
-          return (
-            boundary?.fileName === anchor.fileName &&
-            boundary.anchor.start <= anchor.anchor.start &&
-            boundary.anchor.end >= anchor.anchor.end
-          );
-        });
+        const finalProject = value.projectCaptures.some((handle) => encloses(anchors.get(handle), anchor));
         const usages =
           anchor.scope === "definition" || finalProject || site.usages.length === 1
             ? site.usages
@@ -241,17 +213,10 @@ export async function evaluateSourceProject(
       .filter((site) => site.usages.length > 0);
     const rackSites = value.rackSites
       .map((site) => {
-        const anchor = sites.find((candidate) => candidate.handle === site.handle);
+        const anchor = anchors.get(site.handle);
         if (!anchor) throw new OxitoneError(ErrorCode.EditTargetMissing, "unknown rack boundary");
         const owners = value.ownerCaptures
-          .filter((capture) => {
-            const boundary = sites.find((candidate) => candidate.handle === capture.handle);
-            return (
-              boundary?.fileName === anchor.fileName &&
-              boundary.anchor.start <= anchor.anchor.start &&
-              boundary.anchor.end >= anchor.anchor.end
-            );
-          })
+          .filter((capture) => encloses(anchors.get(capture.handle), anchor))
           .map((capture) => capture.owner);
         return {
           ...anchor,
@@ -272,7 +237,7 @@ export async function evaluateSourceProject(
     const effectOwnerSites = value.ownerCaptures
       .filter((capture) => !capture.instanceId)
       .flatMap((capture) => {
-        const anchor = sites.find((site) => site.handle === capture.handle);
+        const anchor = anchors.get(capture.handle);
         return anchor ? [{ ...anchor, owner: capture.owner }] : [];
       });
     const patternSources: Record<string, PatternSourceDocument> = {};
@@ -283,6 +248,7 @@ export async function evaluateSourceProject(
       frame,
       sites: captured,
       patternSources,
+      patternUsage,
       automationSites,
       configurationSites,
       rackSites,
