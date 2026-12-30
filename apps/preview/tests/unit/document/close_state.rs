@@ -27,6 +27,65 @@ fn event(view: DocumentView) -> DocumentMessage {
 }
 
 #[test]
+fn close_queued_while_typing_is_bound_to_the_code_ack_and_then_needs_a_separate_save() {
+    let mut state = CloseState::default();
+    state.open = true;
+    let mut view = view();
+    view.revision = 2;
+    state.wait_for_code("code".into(), &view);
+    state.observe(&response("another", true));
+    assert!(!state.take_code_save(&view, true));
+    state.observe(&response("code", true));
+    assert!(!state.take_code_save(&view, true));
+    view.revision = 3;
+    assert!(state.take_code_save(&view, true));
+    assert!(!state.take_code_save(&view, true));
+    assert!(!state.complete(Some(&view), false));
+}
+
+#[test]
+fn closing_follows_queued_typing_only_from_its_acknowledged_revision() {
+    for intervening in [false, true] {
+        let mut state = CloseState::default();
+        state.open = true;
+        let mut view = view();
+        state.wait_for_code("older".into(), &view);
+        state.observe(&response("older", true));
+        if intervening {
+            view.revision += 1;
+        }
+        state.follow_queued_code("last", &view);
+        assert!(!state.take_code_save(&view, false));
+        assert_eq!(state.saving(), !intervening);
+        state.observe(&response("last", true));
+        assert_eq!(state.take_code_save(&view, true), !intervening);
+    }
+}
+
+#[test]
+fn late_invalid_or_superseded_code_cannot_trigger_a_save_when_closing() {
+    for reason in ["cancel", "restart", "invalid", "rejected", "changed"] {
+        let mut state = CloseState::default();
+        let mut view = view();
+        state.open = true;
+        state.wait_for_code("code".into(), &view);
+        match reason {
+            "cancel" => state.cancel(),
+            "restart" => view.session_id = "new session".into(),
+            "invalid" => view.status = "invalid".into(),
+            "changed" => view.revision += 1,
+            _ => {}
+        }
+        state.observe(&event(view.clone()));
+        state.observe(&response("code", reason != "rejected"));
+        assert!(!state.take_code_save(&view, reason != "invalid"));
+        assert!(!state.saving());
+        assert!(!state.complete(Some(&view), false));
+        assert!(reason == "cancel" || state.error.is_some());
+    }
+}
+
+#[test]
 fn closing_waits_for_its_save_response_and_matching_clean_view_in_either_order() {
     for response_first in [false, true] {
         let mut state = CloseState::default();

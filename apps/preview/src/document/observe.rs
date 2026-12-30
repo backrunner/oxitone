@@ -15,7 +15,10 @@ impl Preview {
                     .as_ref()
                     .is_some_and(|old| old.session_id != view.session_id)
                 {
+                    self.code
+                        .disconnect(self.document.view.as_ref().is_some_and(|old| old.modified));
                     self.document.pending = None;
+                    self.document.new_pattern = None;
                     self.document.copy_destination = None;
                     self.document.saved_copy = None;
                     self.document.plugin.clear_pending();
@@ -33,6 +36,7 @@ impl Preview {
                     self.document.generators.error = None;
                 }
                 if changed {
+                    self.document.generators.picker = None;
                     self.document.playlist.brush = None;
                     self.document.browser.drag = None;
                     self.cancel_plugin_gesture();
@@ -49,7 +53,7 @@ impl Preview {
                 if let Some(error) = &view.diagnostic {
                     self.document.error = Some(Diagnostic {
                         code: error.code.clone(),
-                        message: error.message.clone(),
+                        message: error.display_message(&view.project_root),
                         path: None,
                     });
                 }
@@ -92,7 +96,7 @@ impl Preview {
                         }
                     }
                     self.document.pending = None;
-                    self.document.mixer.pending = None;
+                    self.resolve_mix(accepted);
                     if !accepted {
                         self.document.mixer.insert.reveal = None;
                     }

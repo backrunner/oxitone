@@ -103,7 +103,7 @@ impl Preview {
             return true;
         }
         if key.key == "escape" {
-            if self.piano.snap_menu.take().is_some() {
+            if self.piano.tool_menu.take().is_some() {
                 return true;
             }
             self.document.gesture = None;

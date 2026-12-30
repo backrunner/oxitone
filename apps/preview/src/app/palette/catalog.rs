@@ -14,6 +14,7 @@ use gpui::*;
 pub(super) enum Run {
     Playback(PlaybackShortcut),
     Document(Box<DocumentOperation>),
+    AfterCode(Box<DocumentOperation>),
     View(View),
     Save,
     Export,
@@ -98,7 +99,7 @@ fn commands(this: &Preview) -> Vec<Entry> {
         add(Icon::Fit, "Fit arrangement", "", Run::FitArrangement);
     }
     if this.document.view.is_some() {
-        let project = |edit| Run::Document(Box::new(DocumentOperation::Project { edit }));
+        let project = |edit| Run::AfterCode(Box::new(DocumentOperation::Project { edit }));
         add(
             Icon::Plus,
             "Add track",
@@ -115,6 +116,7 @@ fn commands(this: &Preview) -> Vec<Entry> {
             "",
             project(ProjectEdit::CreatePattern {
                 length_beats: 4.,
+                place_on_new_track: None,
                 name: None,
             }),
         );
@@ -124,13 +126,13 @@ fn commands(this: &Preview) -> Vec<Entry> {
             Icon::Undo,
             "Undo",
             "⌘Z",
-            Run::Document(Box::new(DocumentOperation::Undo)),
+            Run::AfterCode(Box::new(DocumentOperation::Undo)),
         );
         add(
             Icon::Undo,
             "Redo",
             "⇧⌘Z",
-            Run::Document(Box::new(DocumentOperation::Redo)),
+            Run::AfterCode(Box::new(DocumentOperation::Redo)),
         );
         add(Icon::Check, "Save", "⌘S", Run::Save);
     }
@@ -265,12 +267,11 @@ impl Preview {
         self.workspace_focus.focus(window, cx);
         match run {
             Run::Playback(shortcut) => self.playback_shortcut(shortcut),
-            Run::Document(operation) => {
-                self.document_request(*operation);
-            }
+            Run::Document(operation) => self.document_request(*operation),
+            Run::AfterCode(operation) => self.after_code(*operation, cx),
             Run::View(view) => self.open_view(view, window, cx),
             Run::Save => self.save_with_code(cx),
-            Run::Export => self.open_export(),
+            Run::Export => self.open_export(cx),
             Run::Shortcuts => self.show_shortcuts = true,
             Run::FitArrangement => {
                 self.workspace.playlist_fitted = false;

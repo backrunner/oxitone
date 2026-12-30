@@ -34,6 +34,19 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
         ("⌘ N / ⇧ ⌘ N", "New .oxi file / TypeScript folder"),
         ("⌘ O", "Open a file or project folder"),
     ];
+    let home = [
+        (
+            "↑ / ↓ · Tab / Shift Tab",
+            "Select a command, recent project or demo",
+        ),
+        (
+            "← / → on a new project",
+            "Start with four notes / an empty arrangement",
+        ),
+        ("Home / End", "Select the first command / demo"),
+        ("Return / Space", "Run the selected command"),
+        ("Escape", "Clear selection or cancel opening a project"),
+    ];
     let project = [
         (
             "Click overview / drag",
@@ -60,7 +73,15 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
     for (key, action) in desktop
         .into_iter()
         .filter(|_| this.desktop.is_some())
-        .chain(project)
+        .chain(
+            if this.desktop.is_some() && this.document.view.is_none() {
+                home.as_slice()
+            } else {
+                project.as_slice()
+            }
+            .iter()
+            .copied(),
+        )
     {
         panel = panel.child(
             div()
@@ -120,6 +141,8 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
             ),
             ("Escape · ⌘ Z / Shift Z", "Cancel gesture · undo / redo"),
             ("⌘ S · ⌘ E", "Save project · open / close the code editor"),
+            ("⇧ ⌘ E", "Focus project files in the code editor"),
+            ("⌘ P", "Find a file in Code"),
             ("⇧ ⌘ S", "Save a copy of this draft as .oxi"),
             (
                 "Playlist: Shift drag / ⌘ D",
@@ -160,8 +183,20 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
             );
         }
     }
-    panel = panel.child(div().pt_3().border_t_1().border_color(rgb(t.border)).text_size(px(font::CAPTION))
-        .text_color(rgb(t.muted)).child("⌥ = Option / Alt · ⌘ = Command / Ctrl. Playback keys also work in plugin windows. Locating outside a loop turns it off."));
+    let footer = if this.desktop.is_some() && this.document.view.is_none() {
+        "You can also drop a project here. Opening existing code requires confirmation."
+    } else {
+        "⌥ = Option / Alt · ⌘ = Command / Ctrl. Playback keys also work in plugin windows. Locating outside a loop turns it off."
+    };
+    panel = panel.child(
+        div()
+            .pt_3()
+            .border_t_1()
+            .border_color(rgb(t.border))
+            .text_size(px(font::CAPTION))
+            .text_color(rgb(t.muted))
+            .child(footer),
+    );
     let panel = panel
         .id("shortcut-list")
         .max_h(relative(0.9))

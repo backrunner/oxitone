@@ -107,3 +107,35 @@ fn resizing_after_editing_keeps_the_same_musical_center() {
         assert!(next.visible_keys().any(|p| p == 64));
     }
 }
+
+#[test]
+fn accepting_a_drag_keeps_the_released_note_at_the_pointer_until_fit() {
+    let mut state = PianoState::default();
+    state
+        .viewport
+        .set(gpui::size(gpui::px(331.), gpui::px(268.)));
+    let old = state.layout(4., [60, 67, 69, 64].into_iter());
+    state.set_offset((old.scroll_x, old.scroll_y));
+    let released = old.y(63);
+    for pitches in [vec![63, 67, 69, 64], vec![], vec![12, 63, 120]] {
+        let next = state.layout(4., pitches.into_iter());
+        assert_eq!(next.key_height, old.key_height);
+        assert_eq!(next.y(63), released);
+        assert!(next.y(63) >= RULER && next.y(63) + next.key_height <= RULER + next.grid_height);
+    }
+    state.fit();
+    let fit = state.layout(4., [84, 86].into_iter());
+    assert!(fit.visible_keys().any(|p| p == 84));
+    assert!(!fit.visible_keys().any(|p| p == 63));
+}
+
+#[test]
+fn changing_the_velocity_lane_keeps_the_anchored_pitch_center() {
+    let mut state = PianoState::default();
+    let old = state.layout(4., [60, 69].into_iter());
+    state.set_offset((0., old.scroll_y));
+    let center = (old.scroll_y + old.grid_height * 0.5) / old.key_height;
+    state.velocity_height = 104.;
+    let next = state.layout(4., [63, 69].into_iter());
+    assert!(((next.scroll_y + next.grid_height * 0.5) / next.key_height - center).abs() < 0.001);
+}

@@ -16,3 +16,4 @@ pub(crate) mod shortcuts;
 pub(crate) mod status_bar;
 pub(crate) mod status_panel;
 pub(crate) mod view_menu;
+mod workspace_keys;

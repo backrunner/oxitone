@@ -94,10 +94,14 @@ impl Preview {
             .find(|clip| clip.pattern_id == id)
             .map(|clip| clip.id.clone());
         self.document.patterns_selected = Some(id.into());
+        // Explicit Pattern choices supersede any previous clip or sample brush.
+        self.document.playlist.brush_clip = None;
+        self.document.playlist.selected = None;
+        self.document.playlist.selection.clear();
         self.piano.channel = None;
         self.document.notes.clear();
         crate::app::pointer_capture::cancel(self);
-        self.piano.fit();
+        self.piano.fit_length(self.piano_period().unwrap_or(8.));
     }
     pub fn step_pattern(&mut self, direction: isize) {
         let Some(project) = &self.project else {
@@ -191,7 +195,7 @@ pub fn selector(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                     (available && this.pattern_picker.selected.is_none()).then_some(index);
                 this.pattern_picker.scroll.scroll_to_item(index);
                 this.view_menu.selected = None;
-                this.piano.snap_menu = None;
+                this.piano.tool_menu = None;
                 this.document.tempo.input = None;
                 crate::app::pointer_capture::cancel(this);
                 this.workspace_focus.focus(window, cx);

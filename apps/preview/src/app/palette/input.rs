@@ -9,7 +9,7 @@ impl Preview {
             return;
         }
         crate::app::pointer_capture::cancel(self);
-        self.piano.snap_menu = None;
+        self.piano.tool_menu = None;
         self.palette.open = true;
         self.palette.query.clear();
         self.palette.selected = 0;

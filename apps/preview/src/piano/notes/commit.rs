@@ -42,6 +42,11 @@ impl Preview {
             return;
         }
         if gesture.action != NoteAction::Velocity {
+            // A click, brush or erase can change the fit range without ever receiving
+            // a mouse-move event. Anchor the rows before the accepted graph arrives.
+            if let Some(layout) = self.piano_layout() {
+                self.piano.set_offset((layout.scroll_x, layout.scroll_y));
+            }
             if let Some(change) = gesture.changes.first() {
                 self.piano.note_length = change.after.duration;
             }

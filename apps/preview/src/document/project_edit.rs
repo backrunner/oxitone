@@ -93,6 +93,8 @@ pub enum ProjectEdit {
     CreatePattern {
         length_beats: f64,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        place_on_new_track: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         name: Option<String>,
     },
     CreateTrack {

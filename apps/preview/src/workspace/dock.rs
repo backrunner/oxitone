@@ -77,7 +77,7 @@ impl Preview {
             mode
         };
         self.workspace.gesture = None;
-        self.piano.snap_menu = None;
+        self.piano.tool_menu = None;
         self.document.gesture = None;
         self.document.notes.marquee = None;
         self.document.manager.searching = false;

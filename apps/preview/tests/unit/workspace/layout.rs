@@ -1,6 +1,36 @@
 use super::*;
 
 #[test]
+fn both_sidebars_leave_the_arrangement_and_split_dock_reachable() {
+    for viewport in [1060., 1080., 1280., 1440., 1920., 2560.] {
+        for browser in [None, Some(MIN_BROWSER), Some(240.), Some(360.)] {
+            for code in [None, Some(MIN_CODE), Some(520.), Some(960.)] {
+                let layout = WorkspaceWidths::new(viewport, browser, code);
+                assert!(layout.desktop >= MIN_DESKTOP);
+                let mut total = layout.desktop + 2. * crate::ui::island::GUTTER;
+                for (actual, preferred, min) in [
+                    (layout.browser, browser, MIN_BROWSER),
+                    (layout.code, code, MIN_CODE),
+                ] {
+                    assert_eq!(actual.is_some(), preferred.is_some());
+                    if let Some(width) = actual {
+                        assert!(width >= min && width <= preferred.unwrap());
+                        total += DIVIDER + width;
+                    }
+                }
+                assert_eq!(total, viewport);
+            }
+        }
+    }
+    let wide = WorkspaceWidths::new(1920., Some(360.), Some(960.));
+    assert_eq!((wide.browser, wide.code), (Some(360.), Some(960.)));
+    assert_eq!(
+        WorkspaceWidths::new(1060., None, Some(520.)).code,
+        Some(520.)
+    );
+}
+
+#[test]
 fn arrangement_culling_follows_resize_detach_and_scope_height() {
     let layout = PanelLayout::new(1440., 820., 362., 0.54, None);
     assert_eq!(layout.arrangement_limit(920., true), 550.);

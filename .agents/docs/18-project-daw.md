@@ -21,6 +21,10 @@ Engine snapshot 支持 1.7，插件统一迁移至 **C ABI 1.0**（`oxitone_plug
 按 byte budget 分块读取，不先用无界 `readFile`/`Promise.all` 分配超限文件。超预算先拒绝，保持原草稿。
 
 每轮通过 esbuild 内存 overlay 及全新 Node 子进程执行工程 sync/async factory 一次。
+`ProjectDocument.open(options, opening?)` 的可选 AbortSignal 只管理首次打开，取消时以
+`opening.reason` 拒绝打开请求，交付文档后解除监听。
+中断时放弃待处理的打包结果、终止已启动的求值 worker，并按正常关闭规则释放私有归档目录。
+打包器由调用进程管理，普通文档取消不停止同进程其他工程使用的服务。
 AST 仅在完整值边界临时捕获，保留 directive prologue、callee/receiver/this/await；
 已知 Pattern 和已放置 PatternClip 通过对象身份关联。捕获 key/handle 不写用户文件。
 捕获函数由临时虚拟模块导入，模块自身的词法作用域读取运行时 hook；作者的 `globalThis`
@@ -32,7 +36,10 @@ AST 仅在完整值边界临时捕获，保留 directive prologue、callee/recei
 独立临时 engine 验证不表示播放引擎已经采用，GPUI 另核对原生 snapshot revision。
 GPUI 的 Code/CreateFile 请求在非 building/saving/closed 状态可提交，使错误草稿仍能修复；
 插件安装输入遵循同一操作就绪判定，工程因缺包而 invalid 时也可安装，不要求先得到合法音乐图。
-音乐编辑继续要求 accepted revision 与原生投影一致。源码诊断与 native 诊断隔离，
+Save 和 Save Copy 等待当前源稿通过控制侧校验且没有尚未同步的文本，无需等待播放引擎换图。
+音乐编辑还要求 accepted revision 与原生投影一致。
+面板的加号在入口文件旁按顺序创建 `part-N.ts` 并在请求确认后切换到新文件。
+源码诊断与 native 诊断隔离，
 未保存主窗口关闭保护与交互验收见 [09](09-preview-app.md)。
 
 Save 复用 SourceSaveStore 多文件 fsync journal、恢复、所有权和第三方 hash 检查；完整支持 `createFile`、
@@ -68,6 +75,11 @@ GPUI `SourceNote` 完整往返 offVelocity/chance/voice/tags：复制、⌘D、�
 Escape 取消；手势期间只改变本地预览，只有相关 response 结束 pending，接受后重新
 关联选择。来源版本变化取消活动手势。界面默认 This clip，可显式选择 Shared definition。
 
+每次求值仅在该版本内按对象身份、捕获编号和 Pattern ID 建立索引，保持源码锚点、
+片段及自动化顺序，不访问用户捕获值的属性。局部匹配要求同文件且源码范围完整包围。
+同一组合片段里某个声部出现多次，引用计数只加一次。组合片段不成为该声部的直接编辑目标。
+定义、单片段引用和工程级回退使用相同的引用计数与直接片段列表。新候选、撤销重做与重开均重建索引。
+
 定义范围的候选必须精确改变该 Pattern 的全部 placements。当前片段范围须有恰好一次
 执行的本地引用、包围该引用的已捕获 placement，以及全工程等价检查；其他 clip、Track、
 插件/资源/UI/路由/automation 和未使用 Pattern 不能顺带改变。对于循环或通用 helper 构造、
@@ -75,6 +87,11 @@ Escape 取消；手势期间只改变本地预览，只有相关 response 结束
 捕获的最终 Project return/default export 提供工程级回退边界，通过 builder 顺序的
 `Project.configure`（`patternNotes` / `patternLiteral` / `pluginParameters` / `automationRange`）
 写回入口表达式并复用同一全工程等价校验，仍不将执行实体 ID 写入用户源码；有直接 AST 边界时优先原位改写。
+
+对于可追踪到同一私有 Project 的简单构造式，单次 `setTempo` 的数值，以及通道或总线中
+已显式给定的音量、声像、静音、独奏可直接替换对应字面量。需要匹配实际捕获的 owner、
+当前值和最终工程边界。存在其他读取、同字段覆盖、计算值或无法证明的用法时走最终工程的
+`configure`。两条路径都要复核完整快照和 builder 顺序。
 
 稀疏编辑保留 chord/arp/repeat 等生成链；多次操作归约 `.edit`，已拆散 literal 直接更新。
 `planMaterialize` 求值和校验具体候选，不改变缓冲区、revision 或磁盘。View 中 review 带
@@ -94,6 +111,11 @@ import，避开 type-only、别名和遮蔽，保留其他 import/export。工�
 概率音符和 slice 窗口沿用 `oxitone-random-v2` 的音乐来源语义。候选仍需通过整份工程的范围校验。
 
 ## 文档 IPC、外部编辑器和冲突
+
+DocumentView 的 `diagnostic` 包含错误码和提示。解析当前草稿时，TypeScript 语法错误还会
+携带可选的 `location { file, line, column }`。文件必须是该 revision 的 `files[].path`，
+行号和 UTF-16 列号从 1 开始。构建工具包装的错误保留原始源码位置，候选改写失败时
+不得把候选位置标注到用户的草稿中。修复后清除诊断，失败期间保留上次接受的图。
 
 DocumentRequest 含 documentProtocolVersion/sessionId/requestId/baseRevision 和语义 operation。
 同 requestId、同内容幂等返回；异内容拒绝。保留 256 个结果，内容指纹为 SHA-256，
@@ -271,8 +293,10 @@ CLI 覆盖多文件共享/局部 edit、真实 npm 工厂拆散及副作用、im
 `schemas/fixtures/document-requests.json` 固定 GPUI serde 发出的每种 DocumentOperation 与 Playlist action
 形状（f64 保留小数位），协议测试逐条解析且不得丢字段；Rust viewer 应以同一 fixture 做反序列化/序列化往返。
 目录测试通过真实 C 动态库 helper 验证成功/坏 hash/缺库/越界路径，并证明发现不执行包入口。
-`scripts/smoke/smoke-daw.mjs` 启动真实 GPUI，执行音符控制器、Save/Undo/Redo，随后新进程重开；
-强制 simulated sink，不打开系统输出。聚焦 source-daw benchmark 测完整工程操作。
+`scripts/smoke/smoke-daw.mjs` 启动真实 GPUI，执行音符控制器、Save/Undo/Redo，随后新进程重开。
+默认使用 Debug Preview。运行 `pnpm build:preview` 后可加 `--release` 复测优化版，
+例如 `OXITONE_PREVIEW_CAPTURE_CODE=1 node scripts/smoke/smoke-daw.mjs --release`。
+两种构建都强制 simulated sink，不打开系统输出。聚焦 source-daw benchmark 测完整工程操作。
 
 完整剩余门禁包括完整 Definition resolver/typed runtime Target、多个 Playlist clip 的 automation 覆盖编辑、
 musical origin、原生 UI companion、Playlist/Mixer/Sample 完整编辑、lane/轮次 automation 范围、参数试听/

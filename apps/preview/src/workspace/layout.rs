@@ -15,6 +15,36 @@ pub enum DockMode {
     Split,
 }
 pub const ANALYSIS_BAR: f32 = 24.;
+pub const MIN_BROWSER: f32 = 190.;
+pub const MIN_CODE: f32 = 320.;
+// Keep the same usable split as the default 1060 px window with Code open.
+pub const MIN_DESKTOP: f32 = 516.;
+
+/// A single measurement for the rendered sidebars, their divider origins and DAW hit tests.
+/// Shrinking the window doesn't overwrite the user's preferred sizes.
+pub struct WorkspaceWidths {
+    pub browser: Option<f32>,
+    pub desktop: f32,
+    pub code: Option<f32>,
+}
+
+impl WorkspaceWidths {
+    pub fn new(viewport: f32, browser: Option<f32>, code: Option<f32>) -> Self {
+        let dividers = u8::from(browser.is_some()) + u8::from(code.is_some());
+        let content = viewport - 2. * crate::ui::island::GUTTER - f32::from(dividers) * DIVIDER;
+        let sides = content - MIN_DESKTOP;
+        let for_browser = sides - if code.is_some() { MIN_CODE } else { 0. };
+        let browser = browser.map(|width| width.clamp(MIN_BROWSER, for_browser.max(MIN_BROWSER)));
+        let remaining = sides - browser.unwrap_or_default();
+        let code = code.map(|width| width.clamp(MIN_CODE, remaining.max(MIN_CODE)));
+        let desktop = content - browser.unwrap_or_default() - code.unwrap_or_default();
+        Self {
+            browser,
+            desktop,
+            code,
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct PanelLayout {

@@ -7,24 +7,23 @@ use gpui::{prelude::*, *};
 
 impl Preview {
     pub fn request_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.code_open() && self.code.dirty {
+        self.refresh_code_dirty(cx);
+        if self.code.dirty {
             self.flush_code(cx);
         }
-        let unfinished = self.close.saving()
-            || (self.code_open() && self.code.dirty)
-            || self.document.pending.is_some()
-            || self
-                .document
-                .view
-                .as_ref()
-                .is_some_and(|v| v.modified || v.saving || v.status == "building");
+        if self.code.conflict.is_some() {
+            self.document.show_code = true;
+        }
+        let unfinished = self.close_busy()
+            || self.code.dirty
+            || self.document.view.as_ref().is_some_and(|v| v.modified);
         if !unfinished {
             cx.defer(|cx| cx.quit());
             return true;
         }
         self.close.open = true;
         self.document.export.open = false;
-        self.document.export.editing_path = false;
+        self.document.export.finish_path_edit();
         self.show_shortcuts = false;
         self.show_about = false;
         self.pattern_picker.selected = None;
@@ -34,19 +33,37 @@ impl Preview {
         cx.notify();
         false
     }
+    fn can_save_and_close(&self) -> bool {
+        self.close.open
+            && !self.close.saving()
+            && self.code.conflict.is_none()
+            && ((self.source_ready() && !self.code_commands_pending())
+                || (self.closing_code_request().is_some()
+                    && self.document.view.as_ref().is_some_and(|view| {
+                        !matches!(view.status.as_str(), "conflict" | "closed")
+                    })))
+    }
+
     pub fn save_and_close(&mut self, cx: &mut Context<Self>) {
-        if !self.close.open || self.close.saving() || !self.document_ready() {
+        if !self.can_save_and_close() {
+            return;
+        }
+        if let (Some(request), Some(view)) = (&self.code.request, &self.document.view) {
+            self.close.wait_for_code(request.clone(), view);
+            cx.notify();
             return;
         }
         self.document_request(DocumentOperation::Save);
         if let (Some(request), Some(view)) = (&self.document.pending, &self.document.view) {
             self.close.begin_save(request.clone(), view);
+        } else {
+            self.close.error = Some("The document service is unavailable.".into());
         }
         cx.notify();
     }
     pub fn close_busy(&self) -> bool {
         self.close.saving()
-            || (self.code_open() && self.code.dirty)
+            || self.code_commands_pending()
             || self.document.pending.is_some()
             || self
                 .document
@@ -80,10 +97,10 @@ impl Preview {
             cx.stop_propagation();
             cx.notify();
         } else if self.document.export.open {
-            if !self.document.export.handle_path_key(event)
-                && key.key == "escape"
-                && !self.document.export.running
-            {
+            if self.export_path_key(event, window, cx) {
+                return;
+            }
+            if key.key == "escape" && !self.document.export.running {
                 self.document.export.open = false;
                 self.workspace_focus.focus(window, cx);
             }
@@ -143,9 +160,11 @@ impl Preview {
             "Saving the .oxi project…".into()
         } else if self.close.saving() {
             "Saving your TypeScript files…".into()
+        } else if busy && self.can_save_and_close() {
+            "Save and close will finish after your latest code is checked.".into()
         } else if busy {
             "Wait for the current operation to finish, or cancel to keep working.".into()
-        } else if !self.document_ready() {
+        } else if !self.source_ready() {
             "The draft has errors or conflicts. Return to the project to resolve them, or close without saving.".into()
         } else if archive {
             "Save your changes to the .oxi project before closing?".into()
@@ -199,11 +218,7 @@ impl Preview {
                             )))
                             .child(
                                 t.primary("close-save", "Save & close")
-                                    .opacity(if !busy && self.document_ready() {
-                                        1.
-                                    } else {
-                                        0.4
-                                    })
+                                    .opacity(if self.can_save_and_close() { 1. } else { 0.4 })
                                     .on_click(
                                         cx.listener(|this, _, _, cx| this.save_and_close(cx)),
                                     ),

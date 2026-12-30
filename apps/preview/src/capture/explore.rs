@@ -44,7 +44,7 @@ impl Smoke {
         match tick {
             2 => view.update(cx, |v, cx| {
                 assert!(v.document_ready());
-                v.open_export();
+                v.open_export(cx);
                 let archive = v
                     .document
                     .view

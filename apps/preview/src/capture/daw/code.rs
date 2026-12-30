@@ -13,6 +13,7 @@ pub struct Smoke {
     stage: u8,
     file: String,
     revision: u64,
+    files: super::file_tree::Smoke,
 }
 
 fn key(key: &str, text: Option<&str>) -> Keystroke {
@@ -25,11 +26,15 @@ fn key(key: &str, text: Option<&str>) -> Keystroke {
 
 impl Smoke {
     pub fn complete(&self) -> bool {
-        std::env::var_os("OXITONE_PREVIEW_CAPTURE_CODE").is_none() || self.stage == 6
+        std::env::var_os("OXITONE_PREVIEW_CAPTURE_CODE").is_none() || self.files.complete()
     }
 
     pub fn step(&mut self, view: &Entity<Preview>, window: &mut Window, cx: &mut App) {
         if self.complete() {
+            return;
+        }
+        if self.stage == 6 {
+            self.files.step(view, window, cx);
             return;
         }
         match self.stage {
@@ -72,10 +77,16 @@ impl Smoke {
                 );
                 // The Change event (and dirty flag) arrives when this update's effects flush.
                 assert!(input.read(cx).value().ends_with(TYPED));
+                s.workspace_focus.clone().focus(window, cx);
             }
             2 => {
                 let s = view.read(cx);
                 let document = s.document.view.as_ref().unwrap();
+                assert!(!s.code_focused(window, cx));
+                assert!(
+                    s.code.request.is_some() || document.revision > self.revision,
+                    "leaving Code should submit the input before the typing timer"
+                );
                 let synced = document
                     .files
                     .iter()
@@ -116,6 +127,9 @@ impl Smoke {
                     "editor text survives the adopted DAW edit"
                 );
                 assert!(s.code.conflict.is_none() && !s.code.dirty);
+                let input = s.code.input.clone().unwrap();
+                input.update(cx, |state, cx| state.focus(window, cx));
+                assert!(view.read(cx).code_focused(window, cx));
                 window.dispatch_keystroke(Keystroke::parse("cmd-s").unwrap(), cx);
             }
             4 => {

@@ -75,19 +75,18 @@ impl Preview {
             cx.notify();
         })
         .detach();
-        cx.spawn(async move |this, cx| loop {
+        cx.spawn_in(window, async move |this, cx| loop {
             cx.background_executor()
                 .timer(Duration::from_millis(33))
                 .await;
-            if this
-                .update(cx, |view, cx| {
-                    view.poll(cx);
+            let Ok(Ok(())) = cx.update(|window, cx| {
+                this.update(cx, |view, cx| {
+                    view.poll(window, cx);
                     cx.notify();
                 })
-                .is_err()
-            {
+            }) else {
                 break;
-            }
+            };
         })
         .detach();
         Self {
@@ -139,16 +138,23 @@ impl Preview {
         }
     }
 
-    fn poll(&mut self, cx: &mut Context<Self>) {
+    fn poll(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.scroll_chain_drag();
+        let mut document_changed = false;
         while let Ok(event) = self.backend.events.try_recv() {
             match event {
                 UiEvent::Metronome(enabled) => {
                     self.metronome = enabled;
                     self.metronome_pending = None;
                 }
-                UiEvent::Document(message) => self.observe_document(message),
+                UiEvent::Document(message) => {
+                    document_changed = true;
+                    self.observe_document(message);
+                }
                 UiEvent::Accepted(project) => {
+                    // A queued creation also needs the matching native snapshot, which
+                    // can arrive in a later poll than the document acknowledgement.
+                    document_changed |= self.code_commands_pending();
                     if self.project.is_none() {
                         self.loop_end = project.plan.content_end_beat.to_f64().max(4.0);
                         self.workspace.dock_open = true;
@@ -213,10 +219,15 @@ impl Preview {
             }
         }
         self.poll_desktop();
-        if self
-            .close
-            .complete(self.document.view.as_ref(), self.document.pending.is_some())
-        {
+        // A minimized or occluded window may not paint again. Process the whole
+        // document batch before following an acknowledgement with the queued Save.
+        if document_changed {
+            self.sync_code(window, cx);
+        }
+        if self.close.complete(
+            self.document.view.as_ref(),
+            self.document.pending.is_some() || self.code.dirty || self.code_commands_pending(),
+        ) {
             self.close.cancel();
             cx.quit();
             return;

@@ -1,7 +1,7 @@
 //! An .oxi workspace is temporary. Write user exports beside the document instead.
 use crate::app::preview::Preview;
 use gpui::Context;
-use oxitone_render::StemMode;
+use oxitone_render::{OutputPolicy, StemMode};
 use std::{
     env,
     path::{Component, Path, PathBuf},
@@ -39,7 +39,11 @@ pub(super) fn default_path(
     }
 }
 
-pub(super) fn check_output(path: &Path, working: Option<&Path>) -> Result<(), String> {
+pub(super) fn check_output(
+    path: &Path,
+    working: Option<&Path>,
+    policy: OutputPolicy,
+) -> Result<(), String> {
     if path.as_os_str().is_empty() {
         return Err("Output path cannot be empty".into());
     }
@@ -54,15 +58,29 @@ pub(super) fn check_output(path: &Path, working: Option<&Path>) -> Result<(), St
             "Choose an audio destination. The .oxi extension is reserved for projects.".into(),
         );
     }
-    if path.symlink_metadata().is_ok_and(|stat| stat.is_symlink()) {
-        return Err("Choose a destination without a symbolic link.".into());
+    // Numbered output publishes a new entry and never follows an existing
+    // filename, even if a dangling link already occupies that name.
+    if policy == OutputPolicy::Replace {
+        if let Ok(stat) = path.symlink_metadata() {
+            if stat.is_symlink() {
+                return Err("Choose a destination without a symbolic link.".into());
+            }
+            #[cfg(unix)]
+            if stat.is_file() && std::os::unix::fs::MetadataExt::nlink(&stat) != 1 {
+                return Err("Choose a file without hard links.".into());
+            }
+        }
     }
     if let Some(root) = working {
         let absolute = std::path::absolute(path).map_err(|err| err.to_string())?;
         if absolute.components().any(|c| c == Component::ParentDir) {
             return Err("Choose an absolute destination without '..'.".into());
         }
-        for ancestor in absolute.ancestors() {
+        let check = match policy {
+            OutputPolicy::Replace => absolute.as_path(),
+            OutputPolicy::Number => absolute.parent().unwrap_or(&absolute),
+        };
+        for ancestor in check.ancestors() {
             match ancestor.canonicalize() {
                 Ok(prefix) => {
                     if prefix.starts_with(root) {
@@ -95,20 +113,12 @@ impl Preview {
         ))
     }
 
-    pub fn open_export(&mut self) {
-        let location = self.archive_location();
-        self.document.export.open_for(
-            self.project.as_deref(),
-            location.as_ref().map(|(path, _)| path.as_path()),
-        );
-    }
-
     pub(super) fn choose_export_path(&mut self, cx: &mut Context<Self>) {
         let state = &mut self.document.export;
         if state.running {
             return;
         }
-        state.editing_path = false;
+        state.commit_path_edit(cx);
         let current = Path::new(&state.output_path);
         let base = current
             .parent()
@@ -124,6 +134,10 @@ impl Preview {
                 }
                 match selection {
                     Ok(Ok(Some(mut path))) => {
+                        // Replacement only follows an explicit save-panel confirmation
+                        // for this exact file. A derived extension is a different target.
+                        state.replace_target =
+                            (state.stems == StemMode::None && path.is_file()).then(|| path.clone());
                         if state.stems == StemMode::None && path.extension().is_none() {
                             path.set_extension(super::state::format_extension(state.format));
                         }

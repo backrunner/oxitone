@@ -38,12 +38,12 @@ pub(super) fn check(view: &Entity<Preview>, window: &mut Window, cx: &mut App) {
     eprintln!("Command palette smoke passed: open, key isolation, search, run, Escape");
 }
 
-fn press(key: &str, window: &mut Window, cx: &mut App) {
+pub(super) fn press(key: &str, window: &mut Window, cx: &mut App) {
     let key = Keystroke::parse_with_os(key, gpui::OperatingSystem::Mac).unwrap();
     window.dispatch_keystroke(key, cx);
 }
 
-fn type_letter(letter: &'static str, window: &mut Window, cx: &mut App) {
+pub(super) fn type_letter(letter: &'static str, window: &mut Window, cx: &mut App) {
     let mut key = Keystroke::parse(letter).unwrap();
     key.key_char = Some(letter.into());
     window.dispatch_keystroke(key, cx);

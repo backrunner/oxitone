@@ -1,9 +1,9 @@
-//! Side-by-side code panel: file tabs, sync state, conflict choice and the editor.
+//! Document toolbar, source explorer, conflict choice and live editor.
 use crate::ui::tokens::font;
 use crate::{
     app::preview::Preview,
     document::code::theme::{editor_background, MONO_FONT},
-    ui::icons::{icon, Icon},
+    ui::icons::Icon,
     ui::notice::Tone,
 };
 use gpui::{prelude::*, *};
@@ -14,10 +14,14 @@ impl Preview {
     fn code_state(&self) -> (&'static str, u32) {
         let t = self.theme;
         let view = self.document.view.as_ref();
-        if self.code.conflict.is_some() {
+        if self.code.conflict.is_some() || view.is_some_and(|v| v.status == "conflict") {
             ("Conflict", t.danger)
         } else if view.is_some_and(|v| v.status == "invalid") {
             ("Invalid code", t.danger)
+        } else if view.is_some_and(|v| v.saving) {
+            ("Saving", t.gold)
+        } else if view.is_some_and(|v| v.status == "building") || self.code_commands_pending() {
+            ("Syncing", t.gold)
         } else if self.code.dirty {
             if self.code.request.is_some() {
                 ("Syncing", t.gold)
@@ -32,122 +36,40 @@ impl Preview {
     }
 }
 
-pub fn view(
-    this: &mut Preview,
-    window: &mut Window,
-    cx: &mut Context<Preview>,
-) -> impl IntoElement {
-    this.sync_code(window, cx);
+pub fn view(this: &mut Preview, width: f32, cx: &mut Context<Preview>) -> impl IntoElement {
     let t = this.theme;
-    let width = this.code.width;
-    let (root, entry, paths) = this.document.view.as_ref().map_or_else(
-        || (String::new(), None, Vec::new()),
-        |v| {
-            let paths = v.files.iter().map(|f| f.path.clone()).collect();
-            (v.project_root.clone(), v.entry.clone(), paths)
-        },
-    );
-    let files = tab_order(paths, entry.as_deref(), this.code.file.as_deref());
+    if let Some(doc) = this.document.view.as_ref() {
+        this.code.tree.sync(doc, this.code.file.as_deref(), width);
+    }
+    let add_bounds = this.code.add_bounds.clone();
     let (state, color) = this.code_state();
-    let mut tabs = div()
-        .id("code-file-tabs")
-        .flex_1()
-        .min_w_0()
-        .h_full()
-        .flex()
-        .items_center()
-        .gap_1()
-        .overflow_x_scroll();
-    let ts_count = files
-        .iter()
-        .filter(|path| relative(path, &root) != "oxitone.json")
-        .count();
-    for path in files {
-        let selected = this.code.file.as_deref() == Some(path.as_str());
-        let is_entry = entry.as_deref() == Some(path.as_str());
-        let name = relative(&path, &root);
-        let is_manifest = name == "oxitone.json";
-        let target = path.clone();
-        let delete_target = path.clone();
-        let tab = div()
-            .flex()
-            .items_center()
-            .flex_shrink_0()
-            .child(
-                t.tool(
-                    SharedString::from(format!("code-file-{path}")),
-                    name,
-                    selected,
-                )
-                .h(px(24.))
-                .px_2()
-                .text_size(px(font::SMALL))
-                .font_family(MONO_FONT)
-                .flex_shrink_0()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.select_code_file(target.clone(), cx);
-                })),
-            )
-            .when(
-                !is_entry && !is_manifest && selected && this.document_ready(),
-                |d| {
-                    d.child(
-                        t.ghost(SharedString::from(format!("code-del-{delete_target}")), "×")
-                            .h(px(20.))
-                            .px(px(4.))
-                            .text_size(px(10.))
-                            .tooltip(move |_, cx| crate::ui::controls::tip(t, "Delete module", cx))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.document_request(
-                                    crate::document::wire::DocumentOperation::DeleteFile {
-                                        file_name: delete_target.clone(),
-                                    },
-                                );
-                                cx.stop_propagation();
-                                cx.notify();
-                            })),
-                    )
-                },
-            );
-        tabs = tabs.child(tab);
-    }
-    if this.document_ready() {
-        let next_name = format!("part-{}.ts", ts_count + 1);
-        tabs = tabs.child(
-            t.ghost("code-add-file", "+")
-                .h(px(22.))
-                .px(px(6.))
-                .text_size(px(font::SMALL))
-                .flex_shrink_0()
-                .tooltip(move |_, cx| crate::ui::controls::tip(t, "New TypeScript module", cx))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.document_request(crate::document::wire::DocumentOperation::CreateFile {
-                        file_name: next_name.clone(),
-                        text: "export {};\n".into(),
-                    });
-                    cx.notify();
-                })),
-        );
-    }
     let header = div()
         .h(px(38.))
         .flex_shrink_0()
         .px_2()
         .flex()
         .items_center()
-        .gap_2()
+        .gap(px(if width < 480. { 3. } else { 7. }))
         .bg(rgb(t.panel))
         .border_b_1()
         .border_color(rgb(t.border))
-        .child(icon(Icon::Code, t.accent))
+        .child(super::tree::toggle(this, cx))
+        .child(super::tabs::view(this, cx))
         .child(
-            div()
-                .text_size(px(font::BODY))
-                .font_weight(FontWeight::SEMIBOLD)
+            t.ghost("code-add-file", "+")
+                .relative()
+                .child(
+                    canvas(move |area, _, _| add_bounds.set(area), |_, _, _, _| {})
+                        .absolute()
+                        .size_full(),
+                )
+                .h(px(22.))
+                .px(px(6.))
+                .text_size(px(font::SMALL))
                 .flex_shrink_0()
-                .child("Code"),
+                .tooltip(move |_, cx| crate::ui::controls::tip(t, "New TypeScript module", cx))
+                .on_click(cx.listener(|this, _, _, cx| this.create_code_module(cx))),
         )
-        .child(tabs)
         .child(
             div()
                 .flex()
@@ -157,12 +79,12 @@ pub fn view(
                 .text_size(px(font::CAPTION))
                 .text_color(rgb(t.muted))
                 .child(div().size(px(7.)).rounded_full().bg(rgb(color)))
-                .child(state),
+                .when(width >= 390. || state != "Saved", |d| d.child(state)),
         )
         .child(
             t.button("code-save", "Save")
                 .h(px(24.))
-                .opacity(if this.document_ready() || this.code.dirty {
+                .opacity(if this.source_ready() || this.code.dirty {
                     1.
                 } else {
                     0.45
@@ -174,10 +96,7 @@ pub fn view(
             t.icon_button("code-close", Icon::Close, "Close code editor")
                 .size(px(24.))
                 .on_click(cx.listener(|this, _, window, cx| {
-                    this.flush_code(cx);
-                    this.document.show_code = false;
-                    this.workspace_focus.focus(window, cx);
-                    cx.notify();
+                    this.toggle_code(window, cx);
                 })),
         );
     let mut panel = div()
@@ -191,40 +110,43 @@ pub fn view(
         .border_l_1()
         .border_color(rgb(t.border))
         .child(header);
-    if this.code.conflict.is_some() {
+    if let Some(conflict) = &this.code.conflict {
+        let (message, detail, keep, use_remote) = match conflict {
+            super::sync::Conflict::Removed => (
+                "This module was removed while you were typing",
+                "Recreate it with your text or accept the deletion.",
+                "Recreate module",
+                "Accept deletion",
+            ),
+            super::sync::Conflict::Changed(_) => (
+                "This file changed in the DAW while you were editing",
+                "Keep your text to replace the DAW change, or load the DAW version.",
+                "Keep mine",
+                "Use DAW version",
+            ),
+        };
         panel = panel.child(
             div().p_2().flex_shrink_0().child(
-                t.notice(
-                    Tone::Warning,
-                    "This file changed in the DAW while you were editing",
-                    "Keep your text to replace the DAW change, or load the DAW version.",
-                    2,
-                    &[],
-                )
-                .child(
+                t.notice(Tone::Warning, message, detail, 2, &[]).child(
                     div()
                         .flex()
                         .flex_col()
                         .gap_1()
                         .flex_shrink_0()
                         .child(
-                            t.primary("code-keep", "Keep mine")
+                            t.primary("code-keep", keep)
                                 .h(px(24.))
                                 .on_click(cx.listener(|this, _, _, cx| this.keep_code(cx))),
                         )
-                        .child(
-                            t.button("code-use-daw", "Use DAW version")
-                                .h(px(24.))
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.use_document_code(window, cx)
-                                })),
-                        ),
+                        .child(t.button("code-use-daw", use_remote).h(px(24.)).on_click(
+                            cx.listener(|this, _, window, cx| this.use_document_code(window, cx)),
+                        )),
                 ),
             ),
         );
     }
     let editor = match &this.code.input {
-        Some(input) => div().flex_1().min_h_0().child(
+        Some(input) => div().flex_1().min_w_0().h_full().child(
             Editor::new(input)
                 .appearance(false)
                 .h_full()
@@ -238,62 +160,7 @@ pub fn view(
                 .child("Waiting for project source…"),
         ),
     };
-    let breadcrumb = this
-        .pattern_site()
-        .filter(|site| this.code.file.as_deref() == Some(site.file_name.as_str()))
-        .map(|site| {
-            // Source expressions span lines; show one collapsed, bounded line.
-            let expression: String = site
-                .expression
-                .split_whitespace()
-                .collect::<Vec<_>>()
-                .join(" ")
-                .chars()
-                .take(160)
-                .collect();
-            format!("{} · {expression}", site.label)
-        });
-    panel.child(editor).when_some(breadcrumb, |d, text| {
-        d.child(
-            div()
-                .h(px(24.))
-                .flex_shrink_0()
-                .overflow_hidden()
-                .px_3()
-                .flex()
-                .items_center()
-                .bg(rgb(t.panel))
-                .border_t_1()
-                .border_color(rgb(t.border))
-                .font_family(MONO_FONT)
-                .text_size(px(font::CAPTION))
-                .text_color(rgb(t.muted))
-                .child(div().truncate().child(text)),
-        )
-    })
+    panel
+        .child(super::tree::body(this, width, editor, cx))
+        .child(super::source_bar::view(this, cx))
 }
-
-/// Entry first, then the open file, then the rest in Document order, so the
-/// active tab is visible even when a project has many modules.
-fn tab_order(paths: Vec<String>, entry: Option<&str>, open: Option<&str>) -> Vec<String> {
-    let mut ordered: Vec<String> = [entry, open]
-        .into_iter()
-        .flatten()
-        .filter(|p| paths.iter().any(|path| path == p))
-        .map(str::to_owned)
-        .collect();
-    ordered.dedup();
-    let rest: Vec<String> = paths.into_iter().filter(|p| !ordered.contains(p)).collect();
-    ordered.extend(rest);
-    ordered
-}
-
-fn relative(path: &str, root: &str) -> String {
-    std::path::Path::new(path)
-        .strip_prefix(root)
-        .map_or_else(|_| path.to_owned(), |p| p.to_string_lossy().into_owned())
-}
-
-#[cfg(test)]
-#[path = "../../../tests/unit/document/code/panel.rs"]
-mod tests;

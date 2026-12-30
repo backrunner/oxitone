@@ -99,10 +99,10 @@ impl Preview {
             })
             .collect()
     }
-    pub fn open_view(&mut self, view: View, window: &mut Window, cx: &mut gpui::App) {
+    pub fn open_view(&mut self, view: View, window: &mut Window, cx: &mut Context<Self>) {
         self.view_menu.selected = None;
         self.pattern_picker.selected = None;
-        self.piano.snap_menu = None;
+        self.piano.tool_menu = None;
         crate::app::pointer_capture::cancel(self);
         self.document.manager.searching = false;
         match view {
@@ -118,8 +118,8 @@ impl Preview {
             }
             View::About => self.show_about = true,
             View::Source => {
-                self.document.show_code = !self.document.show_code;
-                self.code.focus_pending = self.document.show_code;
+                self.toggle_code(window, cx);
+                return;
             }
             View::Automation => {
                 self.document.automation.open = true;
@@ -206,7 +206,7 @@ impl Preview {
                                 .unwrap_or(0),
                         )
                     };
-                    this.piano.snap_menu = None;
+                    this.piano.tool_menu = None;
                     this.pattern_picker.selected = None;
                     crate::app::pointer_capture::cancel(this);
                     this.workspace_focus.focus(window, cx);

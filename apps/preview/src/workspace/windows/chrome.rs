@@ -87,7 +87,7 @@ impl Preview {
                         ),
                     )
                     .when(
-                        self.document.view.as_ref().is_some_and(|v| v.modified),
+                        self.code.dirty || self.document.view.as_ref().is_some_and(|v| v.modified),
                         |d| {
                             d.child(
                                 div()

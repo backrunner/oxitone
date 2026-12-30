@@ -20,10 +20,10 @@ impl Preview {
     }
 }
 
-pub fn view(this: &mut Preview, cx: &mut Context<Preview>) -> impl IntoElement {
+pub fn view(this: &mut Preview, width: f32, cx: &mut Context<Preview>) -> impl IntoElement {
     let t = this.theme;
     div()
-        .w(px(this.workspace.browser_width))
+        .w(px(width))
         .flex_shrink_0()
         .h_full()
         .min_h_0()

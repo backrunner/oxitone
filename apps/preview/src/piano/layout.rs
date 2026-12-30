@@ -18,6 +18,7 @@ pub struct PianoLayout {
     pub grid_height: f32,
     pub beat_width: f32,
     pub key_height: f32,
+    pub(super) fitted_pitches: (u8, u8),
     pub scroll_x: f32,
     pub scroll_y: f32,
     pub max_x: f32,
@@ -27,6 +28,19 @@ pub struct PianoLayout {
 }
 
 impl PianoLayout {
+    pub(super) fn pitch_range(pitches: impl Iterator<Item = u8>) -> (u8, u8) {
+        let (mut low, mut high) = (127, 0);
+        for pitch in pitches {
+            low = low.min(pitch);
+            high = high.max(pitch);
+        }
+        if low > high {
+            (60, 72)
+        } else {
+            (low, high)
+        }
+    }
+
     #[cfg(test)]
     #[allow(clippy::too_many_arguments)]
     pub fn new(
@@ -39,28 +53,28 @@ impl PianoLayout {
         offset: Option<(f32, f32)>,
     ) -> Self {
         Self::with_velocity(
-            width, height, length, pitches, zoom, key_zoom, offset, VELOCITY,
+            width,
+            height,
+            length,
+            Self::pitch_range(pitches),
+            zoom,
+            key_zoom,
+            offset,
+            VELOCITY,
         )
     }
     #[allow(clippy::too_many_arguments)]
-    pub fn with_velocity(
+    pub(super) fn with_velocity(
         width: f32,
         height: f32,
         length: f64,
-        pitches: impl Iterator<Item = u8>,
+        fitted_pitches: (u8, u8),
         zoom: f32,
         key_zoom: f32,
         offset: Option<(f32, f32)>,
         velocity_height: f32,
     ) -> Self {
-        let (mut low, mut high) = (127, 0);
-        for pitch in pitches {
-            low = low.min(pitch);
-            high = high.max(pitch);
-        }
-        if low > high {
-            (low, high) = (60, 72);
-        }
+        let (low, high) = fitted_pitches;
         let grid_width = (width - KEY_WIDTH - SCROLLBAR).max(1.);
         let velocity_height = self::velocity_height(height, velocity_height);
         let grid_height = (height - RULER - velocity_height - SCROLLBAR).max(1.);
@@ -85,6 +99,7 @@ impl PianoLayout {
             grid_height,
             beat_width,
             key_height,
+            fitted_pitches,
             scroll_x: scroll_x.clamp(0., max_x),
             scroll_y: scroll_y.clamp(0., max_y),
             max_x,

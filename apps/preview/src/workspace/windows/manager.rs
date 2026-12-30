@@ -23,6 +23,15 @@ pub struct WindowBounds {
     pub height: f32,
 }
 impl WindowBounds {
+    /// All internal windows use the same opaque frame and corner radius.
+    /// Keep partially covered windows, even for a subpixel strip at an edge.
+    pub(super) fn covers(self, other: Self) -> bool {
+        self.x <= other.x
+            && self.y <= other.y
+            && self.x + self.width >= other.x + other.width
+            && self.y + self.height >= other.y + other.height
+    }
+
     pub fn fit(self, viewport: Size<Pixels>) -> Self {
         let w = f32::from(viewport.width).max(1.);
         let h = f32::from(viewport.height).max(1.);
@@ -105,7 +114,7 @@ impl WindowManager {
                 WindowId::Patterns => (290., 28., 560., 300.),
                 WindowId::Automation => (270., 28., 760., 420.),
                 WindowId::Plugins => (160., 44., 724., 560.),
-                WindowId::Generators => (210., 48., 620., 520.),
+                WindowId::Generators => (210., 48., 724., 668.),
                 WindowId::Configuration => (560., 44., 460., 480.),
                 WindowId::Piano => (260., 64., 900., 460.),
                 WindowId::Mixer => (220., 108., 960., 480.),

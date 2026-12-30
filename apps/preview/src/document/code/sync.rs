@@ -26,6 +26,12 @@ pub enum Remote {
     Conflict,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Conflict {
+    Changed(String),
+    Removed,
+}
+
 impl FileSync {
     pub fn new(text: &str) -> Self {
         Self {
@@ -35,6 +41,11 @@ impl FileSync {
     }
 
     pub fn observe(&mut self, local: &str, remote: &str) -> Remote {
+        // The user may have undone typing back to the old baseline before its request
+        // arrived. An unrelated view containing that baseline cannot settle the request.
+        if self.submitted.is_some() && remote == self.baseline {
+            return Remote::Unchanged;
+        }
         if remote == local {
             self.baseline = remote.into();
             self.submitted = None;
@@ -46,7 +57,7 @@ impl FileSync {
             Remote::Unchanged
         } else if remote == self.baseline {
             Remote::Unchanged
-        } else if local == self.baseline {
+        } else if local == self.baseline && self.submitted.is_none() {
             self.baseline = remote.into();
             self.submitted = None;
             Remote::Adopt
@@ -56,11 +67,20 @@ impl FileSync {
     }
 
     pub fn needs_submit(&self, local: &str) -> bool {
-        local != self.baseline && self.submitted.as_deref() != Some(local)
+        // Undo to the old baseline is itself a new edit until the request settles.
+        local != self.submitted.as_deref().unwrap_or(&self.baseline)
     }
 
     pub fn submit(&mut self, local: &str) {
         self.submitted = Some(local.into());
+    }
+
+    /// Several events can arrive in one UI frame. The correlated response establishes
+    /// the baseline even if a newer DAW edit has already replaced the echoed view.
+    pub fn accepted(&mut self) {
+        if let Some(text) = self.submitted.take() {
+            self.baseline = text;
+        }
     }
 
     /// A rejected submission is retried with the next change or flush.
@@ -79,9 +99,8 @@ impl FileSync {
     }
 }
 
-/// Smallest single replacement turning `old` into `new`, as a UTF-16 range of `old`
-/// plus its replacement text. Boundaries fall on characters and never split CRLF.
-pub fn minimal_edit(old: &str, new: &str) -> Option<(Range<usize>, String)> {
+/// The editor's selection offsets are UTF-8 bytes. Never split a character or CRLF.
+pub(super) fn byte_edit<'a>(old: &str, new: &'a str) -> Option<(Range<usize>, &'a str)> {
     if old == new {
         return None;
     }
@@ -104,16 +123,22 @@ pub fn minimal_edit(old: &str, new: &str) -> Option<(Range<usize>, String)> {
         suffix += a.len_utf8();
     }
     let old_end = old.len() - suffix;
+    let new_end = new.len() - suffix;
     if suffix > 0
-        && old_end > prefix
         && old.as_bytes()[old_end] == b'\n'
-        && old.as_bytes()[old_end - 1] == b'\r'
+        && (old[..old_end].ends_with('\r') || new[..new_end].ends_with('\r'))
     {
         suffix -= 1;
     }
-    let start = old[..prefix].encode_utf16().count();
-    let end = start + old[prefix..old.len() - suffix].encode_utf16().count();
-    Some((start..end, new[prefix..new.len() - suffix].to_owned()))
+    Some((prefix..old.len() - suffix, &new[prefix..new.len() - suffix]))
+}
+
+/// The platform text-input handler takes UTF-16 positions.
+pub fn minimal_edit(old: &str, new: &str) -> Option<(Range<usize>, String)> {
+    let (range, text) = byte_edit(old, new)?;
+    let start = old[..range.start].encode_utf16().count();
+    let end = start + old[range].encode_utf16().count();
+    Some((start..end, text.to_owned()))
 }
 
 #[cfg(test)]

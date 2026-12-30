@@ -1,9 +1,17 @@
 mod audio_export;
 pub(crate) mod code;
+mod code_conflicts;
 pub(crate) mod configuration;
 pub(crate) mod daw;
+mod empty;
+mod export_source;
 mod extended;
+mod file_tree;
+mod new_pattern;
 mod palette;
+mod piano_zoom;
+pub(crate) mod starter;
+pub(super) mod starter_input;
 pub(crate) mod studio;
 pub(crate) mod title_transport;
 pub(crate) mod transport;

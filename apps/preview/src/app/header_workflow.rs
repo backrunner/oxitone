@@ -52,7 +52,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
             .opacity(if this.project.is_some() { 1. } else { 0.4 })
             .on_click(cx.listener(|this, _, window, cx| {
                 if this.project.is_some() {
-                    this.open_export();
+                    this.open_export(cx);
                     this.workspace_focus.focus(window, cx);
                     cx.notify();
                 }

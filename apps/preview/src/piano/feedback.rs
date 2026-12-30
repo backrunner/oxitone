@@ -64,6 +64,8 @@ pub fn status(this: &Preview, total: usize) -> Div {
         format!("{} erased", g.changes.len())
     } else if count > 0 {
         format!("{count} selected")
+    } else if total == 1 {
+        "1 note".into()
     } else {
         format!("{total} notes")
     };

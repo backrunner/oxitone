@@ -19,7 +19,8 @@ const FORMATS: [AudioExportFormat; 6] = [
     AudioExportFormat::Aac,
 ];
 
-pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
+pub fn view(this: &mut Preview, cx: &mut Context<Preview>) -> impl IntoElement {
+    let status = this.sync_export_source();
     let t = this.theme;
     let exp = &this.document.export;
     let busy = exp.running;
@@ -42,12 +43,32 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                 .on_click(cx.listener(|this, _, window, cx| {
                     if !this.document.export.running {
                         this.document.export.open = false;
-                        this.document.export.editing_path = false;
+                        this.document.export.finish_path_edit();
                         this.workspace_focus.focus(window, cx);
                         cx.notify();
                     }
                 })),
         );
+
+    let overlay = div()
+        .id("export-overlay")
+        .absolute()
+        .inset_0()
+        .occlude()
+        .bg(alpha(0, 0.4))
+        .flex()
+        .items_center()
+        .justify_center();
+    let dialog = t
+        .dialog()
+        .w(px(580.))
+        .overflow_hidden()
+        .flex()
+        .flex_col()
+        .child(header);
+    if !busy && status != super::Source::Ready {
+        return overlay.child(dialog.child(super::source::message(this, status, cx)));
+    }
 
     let mut format_row = div()
         .flex()
@@ -60,6 +81,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
             t.tool(format!("export-fmt-{lbl}"), lbl, exp.format == fmt)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if !this.document.export.running {
+                        this.document.export.commit_path_edit(cx);
                         this.document.export.set_format(fmt);
                         cx.notify();
                     }
@@ -79,8 +101,14 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
         (ResampleQuality::Sinc256, "256-sinc"),
         (ResampleQuality::Sinc512, "512-sinc"),
     ] {
+        let label = if rq == ResampleQuality::default() {
+            format!("{lbl} · Default")
+        } else {
+            lbl.to_owned()
+        };
+        let selected = exp.resample_quality == rq;
         resample_row = resample_row.child(
-            t.tool(format!("export-rq-{lbl}"), lbl, exp.resample_quality == rq)
+            t.tool(format!("export-rq-{lbl}"), label, selected)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if !this.document.export.running {
                         this.document.export.resample_quality = rq;
@@ -104,43 +132,13 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
             t.tool(format!("export-stems-{lbl}"), lbl, exp.stems == st)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if !this.document.export.running {
+                        this.document.export.commit_path_edit(cx);
                         this.document.export.set_stems(st);
                         cx.notify();
                     }
                 })),
         );
     }
-
-    let path_row = div()
-        .flex()
-        .items_center()
-        .gap_2()
-        .child(field_label(t, "Destination"))
-        .child(
-            t.display()
-                .id("export-path-field")
-                .flex_1()
-                .min_w_0()
-                .h(px(30.))
-                .px_2()
-                .when(exp.editing_path, |d| d.border_color(rgb(t.accent)))
-                .child(
-                    div()
-                        .truncate()
-                        .text_size(px(font::SMALL))
-                        .child(exp.output_path.clone()),
-                )
-                .on_click(cx.listener(|this, _, _, cx| {
-                    if !this.document.export.running {
-                        this.document.export.editing_path = true;
-                        cx.notify();
-                    }
-                })),
-        )
-        .child(
-            t.button("export-choose", "Choose…")
-                .on_click(cx.listener(|this, _, _, cx| this.choose_export_path(cx))),
-        );
 
     let mut body = div()
         .p_4()
@@ -152,7 +150,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
         .child(codec_controls)
         .child(resample_row)
         .child(stems_row)
-        .child(path_row);
+        .child(super::output::view(this, cx));
     if let Some(err) = &exp.error {
         body = body.child(
             div()
@@ -193,7 +191,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                 .on_click(cx.listener(|this, _, window, cx| {
                     if !this.document.export.running {
                         this.document.export.open = false;
-                        this.document.export.editing_path = false;
+                        this.document.export.finish_path_edit();
                         this.workspace_focus.focus(window, cx);
                         cx.notify();
                     }
@@ -208,25 +206,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
                 })),
         );
 
-    div()
-        .id("export-overlay")
-        .absolute()
-        .inset_0()
-        .occlude()
-        .bg(alpha(0, 0.4))
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(
-            t.dialog()
-                .w(px(580.))
-                .overflow_hidden()
-                .flex()
-                .flex_col()
-                .child(header)
-                .child(body)
-                .child(footer),
-        )
+    overlay.child(dialog.child(body).child(footer))
 }
 
 fn rate_notice(format: AudioExportFormat, render_rate: u32) -> Option<String> {

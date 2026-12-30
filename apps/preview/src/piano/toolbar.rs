@@ -1,36 +1,77 @@
+use super::tool_menu::{zoom_button, zoom_controls, ToolMenu};
 use crate::{
     app::preview::Preview, piano::layout::NoteTool, ui::icons::Icon, workspace::layout::EditorMode,
 };
 use gpui::{prelude::*, *};
+
+/// A complete zoom group takes 154 px. Keep it together, including when
+/// switching from the short Clip label to Shared or changing the grid to Free.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ToolLayout {
+    HeaderZoom,
+    MenuZoom,
+    InlineZoom,
+    Full,
+}
+
+impl ToolLayout {
+    fn for_width(available: f32) -> Self {
+        if available < 336. {
+            Self::HeaderZoom
+        } else if available < 448. {
+            Self::MenuZoom
+        } else if available < 616. {
+            Self::InlineZoom
+        } else {
+            Self::Full
+        }
+    }
+}
+
+fn loop_button(this: &Preview, bounds: (f64, f64), cx: &mut Context<Preview>) -> impl IntoElement {
+    this.theme
+        .icon_button("loop-selection", Icon::Loop, "Loop clip")
+        .on_click(cx.listener(move |this, _, _, cx| {
+            this.loop_start = bounds.0;
+            this.loop_end = bounds.1;
+            this.loop_enabled = true;
+            this.seek(bounds.0);
+            if this.is_playing() {
+                this.play();
+            }
+            cx.notify();
+        }))
+}
 
 pub fn view(
     this: &Preview,
     width: f32,
     name: String,
     tint: u32,
-    clip: (f64, f64),
+    clip: Option<(f64, f64)>,
     cx: &mut Context<Preview>,
 ) -> impl IntoElement {
     let t = this.theme;
     let expanded = this.workspace.mode == EditorMode::Piano;
     let editable = this.document.view.is_some();
+    let floating = this.document.windows.piano_open;
+    let available = width - if floating && clip.is_some() { 32. } else { 0. };
+    let layout = ToolLayout::for_width(available);
+    let compact = layout != ToolLayout::Full;
+    let narrow = layout == ToolLayout::HeaderZoom;
+    let menu_zoom = matches!(layout, ToolLayout::HeaderZoom | ToolLayout::MenuZoom);
+    let header_zoom = !floating && (narrow || (!editable && menu_zoom));
     let header = t
         .panel_header(Icon::Piano, "Piano roll")
         .when(editable, |d| d.border_b_0())
-        .child(t.panel_context(Some(tint), name).flex_1())
-        .child(
-            t.icon_button("loop-selection", Icon::Loop, "Loop clip")
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.loop_start = clip.0;
-                    this.loop_end = clip.1;
-                    this.loop_enabled = true;
-                    this.seek(clip.0);
-                    if this.is_playing() {
-                        this.play();
-                    }
-                    cx.notify();
-                })),
-        )
+        .when(narrow, |d| d.px_1().gap(px(2.)))
+        .child(if narrow {
+            div().flex_1()
+        } else {
+            t.panel_context(Some(tint), name).flex_1()
+        })
+        .when(header_zoom, |d| d.child(zoom_button(this, cx)))
+        .when_some(clip, |d, bounds| d.child(loop_button(this, bounds, cx)))
         .child(
             t.icon_button("piano-float", Icon::Restore, "Float / dock piano roll")
                 .on_click(cx.listener(|this, _, window, cx| {
@@ -68,12 +109,23 @@ pub fn view(
         .px_2()
         .flex()
         .items_center()
-        .gap(px(if width < 560. { 2. } else { 8. }))
+        .gap(px(if compact { 2. } else { 8. }))
+        .when(narrow, |d| d.px_1())
         .overflow_x_scroll()
         .border_b_1()
         .border_color(crate::app::preview::alpha(t.border, 0.8));
     if this.document.view.is_some() {
-        let mut group = t.tool_group();
+        let grid = if this.piano.magnet {
+            this.piano.snap.label()
+        } else {
+            "Free"
+        };
+        let label = if compact {
+            grid.split(' ').next().unwrap_or(grid)
+        } else {
+            grid
+        };
+        let mut group = t.tool_group().when(narrow, |d| d.px_0());
         for (id, icon, tip, tool) in [
             ("note-draw", Icon::Draw, "Draw · P", NoteTool::Draw),
             ("note-paint", Icon::Paint, "Paint · B", NoteTool::Paint),
@@ -81,6 +133,7 @@ pub fn view(
         ] {
             group = group.child(
                 t.icon_tool(id, icon, tip, this.piano.tool == tool)
+                    .when(narrow, |d| d.w(px(24.)))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.piano.tool = tool;
                         this.piano_focus.focus(window, cx);
@@ -90,6 +143,7 @@ pub fn view(
         }
         tools = tools.child(group).child(
             t.tool_group()
+                .when(narrow, |d| d.px_0())
                 .child(
                     t.icon_tool(
                         "note-magnet",
@@ -101,6 +155,7 @@ pub fn view(
                         },
                         this.piano.magnet,
                     )
+                    .when(narrow, |d| d.w(px(24.)))
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.piano.magnet = !this.piano.magnet;
                         this.piano_focus.focus(window, cx);
@@ -108,60 +163,23 @@ pub fn view(
                     })),
                 )
                 .child(
-                    t.ghost(
-                        "note-snap",
-                        if this.piano.magnet {
-                            this.piano.snap.label()
-                        } else {
-                            "Free"
-                        },
-                    )
-                    .child(crate::ui::icons::icon(Icon::ChevronDown, t.muted))
-                    .gap_1()
-                    .on_click(cx.listener(
-                        |this, event: &ClickEvent, window, cx| {
-                            this.piano.snap_menu = Some(event.position() + point(px(0.), px(16.)));
+                    t.ghost("note-snap", label)
+                        .when(compact, |button| {
+                            button.px_1().tooltip(move |_, cx| {
+                                crate::ui::controls::tip(t, format!("Grid · {grid}"), cx)
+                            })
+                        })
+                        .child(crate::ui::icons::icon(Icon::ChevronDown, t.muted))
+                        .gap_1()
+                        .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
+                            this.piano.tool_menu =
+                                Some(ToolMenu::Grid(event.position() + point(px(0.), px(16.))));
                             this.piano_focus.focus(window, cx);
                             cx.notify();
-                        },
-                    )),
+                        })),
                 ),
         );
-    }
-    if this.document.view.is_some() {
-        tools = tools.child(this.pattern_controls(cx));
-    }
-    let mut zoom = t.tool_group().child(
-        t.icon_button("piano-fit", Icon::Fit, "Fit notes · F")
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.piano.fit();
-                cx.notify();
-            })),
-    );
-    for (id, icon, tip, horizontal, vertical) in [
-        ("piano-out", Icon::Minus, "Zoom out · −", 0.8, 1.),
-        ("piano-in", Icon::Plus, "Zoom in · +", 1.25, 1.),
-        (
-            "piano-keys-out",
-            Icon::PitchOut,
-            "Reduce key height",
-            1.,
-            0.8,
-        ),
-        (
-            "piano-keys-in",
-            Icon::PitchIn,
-            "Increase key height",
-            1.,
-            1.25,
-        ),
-    ] {
-        zoom = zoom.child(t.icon_button(id, icon, tip).on_click(cx.listener(
-            move |this, _, _, cx| {
-                this.zoom_piano(horizontal, vertical);
-                cx.notify();
-            },
-        )));
+        tools = tools.child(this.pattern_controls(layout, cx));
     }
     if !editable && !this.document.windows.piano_open {
         return div()
@@ -170,7 +188,9 @@ pub fn view(
             .flex()
             .flex_col()
             .bg(rgb(t.panel))
-            .child(header.child(t.separator()).child(zoom));
+            .child(header.when(!header_zoom, |d| {
+                d.child(t.separator()).child(zoom_controls(this, cx))
+            }));
     }
     div()
         .w(px(width))
@@ -181,22 +201,17 @@ pub fn view(
         .when(!this.document.windows.piano_open, |d| d.child(header))
         .child(
             tools
-                .when(this.document.windows.piano_open, |d| {
-                    d.child(
-                        t.icon_button("loop-selection-floating", Icon::Loop, "Loop clip")
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.loop_start = clip.0;
-                                this.loop_end = clip.1;
-                                this.loop_enabled = true;
-                                this.seek(clip.0);
-                                if this.is_playing() {
-                                    this.play();
-                                }
-                                cx.notify();
-                            })),
-                    )
-                })
+                .when_some(
+                    clip.filter(|_| this.document.windows.piano_open),
+                    |d, bounds| d.child(loop_button(this, bounds, cx)),
+                )
                 .child(div().flex_1())
-                .child(zoom),
+                .when(!header_zoom, |d| {
+                    if menu_zoom {
+                        d.child(zoom_button(this, cx))
+                    } else {
+                        d.child(zoom_controls(this, cx))
+                    }
+                }),
         )
 }

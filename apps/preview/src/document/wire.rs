@@ -77,6 +77,18 @@ pub struct DocumentError {
     pub message: String,
 }
 #[derive(Clone, Debug, Deserialize)]
+pub struct SourceLocation {
+    pub file: String,
+    pub line: usize,
+    pub column: usize,
+}
+#[derive(Clone, Debug, Deserialize)]
+pub struct DocumentDiagnostic {
+    pub code: String,
+    pub message: String,
+    pub location: Option<SourceLocation>,
+}
+#[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SourceConflict {
     pub path: String,
@@ -130,7 +142,7 @@ pub struct DocumentView {
     pub generator_takes: Vec<crate::generator::wire::GeneratorArtifact>,
     pub vst3_bundles: Option<Vec<String>>,
     pub vst3_recording: Option<crate::vst3::recording::Recording>,
-    pub diagnostic: Option<DocumentError>,
+    pub diagnostic: Option<DocumentDiagnostic>,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(

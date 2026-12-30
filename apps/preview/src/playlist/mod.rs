@@ -8,6 +8,7 @@ mod clip_header;
 pub(crate) mod clipboard;
 pub(crate) mod clips;
 pub(crate) mod edit;
+mod empty;
 pub(crate) mod group;
 pub(crate) mod keys;
 pub(crate) mod lane;

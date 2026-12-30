@@ -75,7 +75,8 @@ pub struct PianoState {
     pub note_length: f64,
     pub velocity_height: f32,
     pub pointer: Option<gpui::Point<Pixels>>,
-    pub snap_menu: Option<gpui::Point<Pixels>>,
+    pub tool_menu: Option<super::tool_menu::ToolMenu>,
+    pub zoom_button: Rc<Cell<gpui::Bounds<Pixels>>>,
 }
 
 impl Default for PianoState {
@@ -96,7 +97,8 @@ impl Default for PianoState {
             note_length: 0.25,
             velocity_height: VELOCITY,
             pointer: None,
-            snap_menu: None,
+            tool_menu: None,
+            zoom_button: Default::default(),
         }
     }
 }
@@ -128,18 +130,24 @@ impl PianoState {
 
     pub fn layout(&self, length: f64, pitches: impl Iterator<Item = u8>) -> PianoLayout {
         let size = self.viewport.get();
+        // A scroll offset is measured in the rows that were visible when the user
+        // edited or navigated. Changing the lowest note must not resize those rows.
+        let fitted_pitches = self.scroll_basis.map_or_else(
+            || PianoLayout::pitch_range(pitches),
+            |basis| basis.fitted_pitches,
+        );
         let mut layout = PianoLayout::with_velocity(
             f32::from(size.width),
             f32::from(size.height),
             length,
-            pitches,
+            fitted_pitches,
             self.zoom,
             self.key_zoom,
             self.offset,
             self.velocity_height,
         );
         if let (Some((x, y)), Some(basis)) = (self.offset, self.scroll_basis) {
-            if basis.width != layout.width || basis.height != layout.height {
+            if basis.grid_width != layout.grid_width || basis.grid_height != layout.grid_height {
                 layout.scroll_x = if x <= 0. {
                     0.
                 } else {

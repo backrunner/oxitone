@@ -10,6 +10,33 @@ fn manager() -> WindowManager {
     state
 }
 #[test]
+fn only_wholly_occluded_windows_can_skip_paint() {
+    let area = WindowBounds {
+        x: 42.,
+        y: 23.,
+        width: 410.,
+        height: 540.,
+    };
+    assert!(area.covers(area));
+    assert!(area.covers(WindowBounds {
+        x: 47.,
+        y: 23.,
+        width: 360.,
+        height: 200.
+    }));
+    for (dx, dy) in [(0.25, 0.), (-0.25, 0.), (0., 0.25), (0., -0.25)] {
+        assert!(!area.covers(WindowBounds {
+            x: area.x + dx,
+            y: area.y + dy,
+            ..area
+        }));
+    }
+    let mut m = manager();
+    m.toggle_maximize(WindowId::Mixer);
+    assert!(m.bounds(WindowId::Mixer).covers(area));
+}
+
+#[test]
 fn maximize_restore_and_host_resize_preserve_user_geometry() {
     let mut m = manager();
     let id = WindowId::Piano;

@@ -11,9 +11,14 @@ impl Render for Preview {
             crate::app::pointer_capture::cancel(self);
         }
         let theme = self.theme;
+        // Local navigation and focus requests can arrive between document events.
+        if self.code_open() && !self.close.open {
+            self.sync_code(window, cx);
+        }
         self.prepare_chain(window, cx);
         // Hit tests only use zones painted in this frame, including virtualized devices.
         self.document.mixer.insert.bounds.borrow_mut().clear();
+        self.document.mixer.bounds.borrow_mut().clear();
         let mut root = div()
             .id("preview-workspace")
             .track_focus(&self.workspace_focus)
@@ -62,6 +67,12 @@ impl Render for Preview {
             root = root.child(crate::app::diagnostic_banner::view(self, diagnostic, cx));
         }
         if self.project.is_some() {
+            let widths = super::layout::WorkspaceWidths::new(
+                f32::from(window.viewport_size().width),
+                (self.document.browser_open && self.workspace.browser_docked)
+                    .then_some(self.workspace.browser_width),
+                self.code_open().then_some(self.code.width),
+            );
             let desktop = self.document.windows.desktop.clone();
             let mut row = div()
                 .flex_1()
@@ -69,22 +80,20 @@ impl Render for Preview {
                 .px(px(GUTTER))
                 .flex()
                 .overflow_hidden();
-            if self.document.browser_open && self.workspace.browser_docked {
+            if let Some(width) = widths.browser {
                 row = row
                     .child(
                         theme
                             .island()
                             .h_full()
                             .flex_shrink_0()
-                            .child(crate::browser::sidebar::view(self, cx))
+                            .child(crate::browser::sidebar::view(self, width, cx))
                             .child(theme.rim()),
                     )
                     .child(crate::workspace::resize::divider(
                         "browser-width-divider",
                         crate::workspace::state::Axis::Horizontal,
-                        crate::workspace::resize::Resize::Browser {
-                            width: self.workspace.browser_width,
-                        },
+                        crate::workspace::resize::Resize::Browser { width },
                         self,
                         cx,
                     ));
@@ -103,17 +112,20 @@ impl Render for Preview {
                             .absolute()
                             .size_full(),
                     )
-                    .child(crate::workspace::state::panels(self, window, cx))
+                    .child(crate::workspace::state::panels(
+                        self,
+                        widths.desktop,
+                        window,
+                        cx,
+                    ))
                     .child(crate::workspace::windows::internal::overlay(self, cx)),
             );
-            if self.code_open() {
+            if let Some(width) = widths.code {
                 row = row
                     .child(crate::workspace::resize::divider(
                         "code-width-divider",
                         crate::workspace::state::Axis::Horizontal,
-                        crate::workspace::resize::Resize::Code {
-                            width: self.code.width,
-                        },
+                        crate::workspace::resize::Resize::Code { width },
                         self,
                         cx,
                     ))
@@ -122,35 +134,25 @@ impl Render for Preview {
                             .island()
                             .h_full()
                             .flex_shrink_0()
-                            .child(crate::document::code::panel::view(self, window, cx))
+                            .child(crate::document::code::panel::view(self, width, cx))
                             .child(theme.rim()),
                     );
             }
             root = root.child(row);
         } else if self.code_open() {
-            root = root.child(crate::document::code::panel::view(self, window, cx));
-        } else {
+            // No accepted graph yet. Give the repair editor all remaining space.
             root = root.child(
                 div()
                     .flex_1()
-                    .flex()
-                    .flex_col()
-                    .justify_center()
-                    .items_center()
-                    .gap_4()
-                    .child(div().text_lg().child("No project loaded"))
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_color(rgb(theme.muted))
-                            .child("Waiting for a project build."),
-                    )
-                    .when(self.document.view.is_some(), |d| {
-                        d.child(theme.button("fix-project", "Open source editor").on_click(
-                            cx.listener(|this, _, window, cx| this.toggle_code(window, cx)),
-                        ))
-                    }),
+                    .min_h_0()
+                    .child(crate::document::code::panel::view(
+                        self,
+                        f32::from(window.viewport_size().width),
+                        cx,
+                    )),
             );
+        } else {
+            root = root.child(crate::ui::loading::workspace(self, cx));
         }
         root.child(crate::playlist::brush::marquee(self))
             .child(crate::browser::sample_drop::ghost(self))
@@ -158,11 +160,11 @@ impl Render for Preview {
             .child(self.document_review(cx))
             .child(self.footer(cx))
             .when(self.status_details, |d| d.child(self.status_panel(cx)))
-            .when(
-                self.piano.snap_menu.is_some()
-                    && !self.document.manager.open
-                    && !self.document.automation.open,
-                |d| d.child(crate::piano::snap::menu(self, cx)),
+            .when_some(
+                self.piano
+                    .tool_menu
+                    .filter(|_| !self.document.manager.open && !self.document.automation.open),
+                |d, menu| d.child(menu.view(self, cx)),
             )
             .when(self.view_menu.selected.is_some(), |d| {
                 d.child(crate::app::view_menu::menu(self, cx))

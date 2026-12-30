@@ -60,7 +60,7 @@ pub fn view(
                     )
                 })
                 .child(
-                    crate::playlist::tools::view(this, cx)
+                    crate::playlist::tools::view(this, window_width, cx)
                         .id("arrangement-tools")
                         .min_w_0()
                         .overflow_x_scroll(),
@@ -114,6 +114,7 @@ pub fn view(
         )
         .child(
             div()
+                .relative()
                 .flex_1()
                 .min_h_0()
                 .flex()
@@ -194,7 +195,8 @@ pub fn view(
                     &this.workspace.arrangement,
                     this,
                     cx,
-                )),
+                ))
+                .children(super::empty::view(this, viewport, cx)),
         )
         .child(
             div()

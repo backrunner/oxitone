@@ -88,7 +88,7 @@ pub fn rows(
             })
             .child(playhead(theme, cursor)),
     );
-    headers = headers.child(empty_headers(theme, rest, used == 0.));
+    headers = headers.child(empty_headers(theme, rest));
     (lanes, headers)
 }
 
@@ -119,8 +119,8 @@ fn spacer(count: usize) -> Div {
     div().flex_shrink_0().h(px(count as f32 * ROW))
 }
 
-/// Track-header column below the last track; explains where tracks come from when none exist.
-fn empty_headers(theme: Theme, height: f32, no_tracks: bool) -> Div {
+/// Continue the track column to the bottom of the viewport.
+fn empty_headers(theme: Theme, height: f32) -> Div {
     div()
         .relative()
         .h(px(height))
@@ -128,13 +128,6 @@ fn empty_headers(theme: Theme, height: f32, no_tracks: bool) -> Div {
         .bg(rgb(theme.bg))
         .border_r_1()
         .border_color(rgb(theme.border))
-        .when(no_tracks, |d| {
-            d.child(
-                theme
-                    .empty_state("No tracks yet", "Add a track to start arranging.")
-                    .h(px(ROW * 2.)),
-            )
-        })
 }
 
 fn playhead(theme: Theme, cursor: f32) -> Div {

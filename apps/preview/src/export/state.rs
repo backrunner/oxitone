@@ -1,10 +1,10 @@
 //! State for the GPUI multi-format Audio Export dialog.
 use crate::engine::model::ViewProject;
-use gpui::KeyDownEvent;
 use oxitone_core::wire::{
     AllowPlugins, AudioExportFormat, RegisterOxpOptions, RegisterPluginOptions, ResampleQuality,
 };
-use oxitone_render::{BitDepth, DitherMode, RenderOptions, RenderReport, StemMode};
+pub use oxitone_render::export::format_extension;
+use oxitone_render::{BitDepth, DitherMode, OutputPolicy, RenderOptions, RenderReport, StemMode};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Default)]
@@ -19,6 +19,7 @@ pub struct ExportSource {
 
 pub struct ExportUi {
     pub open: bool,
+    pub(super) waiting_for_source: bool,
     pub format: AudioExportFormat,
     pub sample_rate: u32,
     wav_depth: BitDepth,
@@ -32,7 +33,8 @@ pub struct ExportUi {
     pub stems: StemMode,
     pub include_metronome: bool,
     pub output_path: String,
-    pub editing_path: bool,
+    pub(super) replace_target: Option<PathBuf>,
+    pub(super) editor: Option<super::path_editor::PathEditor>,
     pub running: bool,
     pub error: Option<String>,
     pub report: Option<RenderReport>,
@@ -42,6 +44,7 @@ impl Default for ExportUi {
     fn default() -> Self {
         Self {
             open: false,
+            waiting_for_source: false,
             format: AudioExportFormat::Wav,
             sample_rate: 48_000,
             wav_depth: BitDepth::Float32,
@@ -51,26 +54,16 @@ impl Default for ExportUi {
             ogg_quality: 0.6,
             mp3_vbr: None,
             compression_level: 5,
-            resample_quality: ResampleQuality::Sinc256,
+            resample_quality: ResampleQuality::default(),
             stems: StemMode::None,
             include_metronome: false,
             output_path: "export.wav".into(),
-            editing_path: false,
+            replace_target: None,
+            editor: None,
             running: false,
             error: None,
             report: None,
         }
-    }
-}
-
-pub fn format_extension(format: AudioExportFormat) -> &'static str {
-    match format {
-        AudioExportFormat::Wav => "wav",
-        AudioExportFormat::Flac => "flac",
-        AudioExportFormat::Mp3 => "mp3",
-        AudioExportFormat::Ogg => "ogg",
-        AudioExportFormat::M4a => "m4a",
-        AudioExportFormat::Aac => "aac",
     }
 }
 
@@ -89,7 +82,9 @@ impl ExportUi {
     pub fn open_for(&mut self, project: Option<&ViewProject>, archive: Option<&Path>) {
         self.open = true;
         self.error = None;
-        self.editing_path = false;
+        self.replace_target = None;
+        self.report = None;
+        self.finish_path_edit();
         if let Some(p) = project {
             self.sample_rate = p.snapshot.sample_rate;
             let path = super::destination::default_path(
@@ -119,41 +114,78 @@ impl ExportUi {
     }
 
     pub fn set_format(&mut self, format: AudioExportFormat) {
-        self.format = format;
-        if self.stems == StemMode::None {
-            let p = PathBuf::from(&self.output_path);
-            self.output_path = p
-                .with_extension(format_extension(format))
-                .to_string_lossy()
-                .into_owned();
+        if format == self.format {
+            return;
         }
+        self.finish_path_edit();
+        self.format = format;
         self.error = None;
+        self.report = None;
+        self.replace_target = None;
+        if self.stems == StemMode::None {
+            self.output_path = Path::new(&self.output_path)
+                .with_extension(format_extension(format))
+                .display()
+                .to_string();
+        }
     }
 
     pub fn set_stems(&mut self, stems: StemMode) {
+        let was_master = self.stems == StemMode::None;
+        self.finish_path_edit();
         self.stems = stems;
-        let current = PathBuf::from(&self.output_path);
-        if stems == StemMode::None {
-            if current.extension().is_none() {
-                self.output_path = current
-                    .with_extension(format_extension(self.format))
-                    .to_string_lossy()
-                    .into_owned();
+        self.replace_target = None;
+        self.report = None;
+        self.error = None;
+        if was_master == (stems == StemMode::None) || self.output_path.is_empty() {
+            return;
+        }
+        // Only remove our own suffix. Names such as "夜航.02" include meaningful dots.
+        if was_master {
+            let mut path = PathBuf::from(&self.output_path);
+            if path
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case(format_extension(self.format)))
+            {
+                path.set_extension("");
             }
-        } else if current.extension().is_some() {
-            self.output_path = current.with_extension("").to_string_lossy().into_owned();
+            self.output_path = format!("{}-stems", path.display());
+        } else {
+            let stem = self
+                .output_path
+                .strip_suffix("-stems")
+                .unwrap_or(&self.output_path);
+            self.output_path = format!("{stem}.{}", format_extension(self.format));
         }
     }
 
     pub fn to_render_options(&self) -> RenderOptions {
         let mut opts = RenderOptions::new(PathBuf::from(self.output_path.trim()));
+        if self.stems == StemMode::None
+            && opts.path.file_name().is_some()
+            && opts.path.extension().is_none()
+            && !self.output_path.trim().ends_with(std::path::MAIN_SEPARATOR)
+            && !opts
+                .path
+                .file_name()
+                .is_some_and(|s| s.eq_ignore_ascii_case(".oxi"))
+        {
+            opts.path.set_extension(format_extension(self.format));
+        }
+        opts.if_exists =
+            if self.replace_target.as_ref() == Some(&opts.path) && self.stems == StemMode::None {
+                OutputPolicy::Replace
+            } else {
+                OutputPolicy::Number
+            };
         opts.sample_rate = Some(self.sample_rate);
         opts.bit_depth = self.bit_depth();
         opts.dither = self.dither;
         opts.stems = self.stems;
         opts.include_metronome = self.include_metronome;
         opts.format = Some(self.format);
-        opts.resample_quality = Some(self.resample_quality);
+        opts.resample_quality =
+            (self.resample_quality != ResampleQuality::default()).then_some(self.resample_quality);
         match self.format {
             AudioExportFormat::Flac => opts.compression_level = Some(self.compression_level),
             AudioExportFormat::Ogg => opts.quality = Some(self.ogg_quality),
@@ -170,29 +202,6 @@ impl ExportUi {
             AudioExportFormat::Wav => {}
         }
         opts
-    }
-
-    pub fn handle_path_key(&mut self, event: &KeyDownEvent) -> bool {
-        if !self.editing_path {
-            return false;
-        }
-        let key = &event.keystroke;
-        if key.key == "escape" || key.key == "enter" {
-            self.editing_path = false;
-            return true;
-        }
-        if key.key == "backspace" || key.key == "delete" {
-            self.output_path.pop();
-            return true;
-        }
-        if !key.modifiers.platform && !key.modifiers.control && !key.modifiers.alt {
-            if let Some(ch) = key.key_char.as_deref() {
-                self.output_path.push_str(ch);
-            } else if key.key.len() == 1 {
-                self.output_path.push_str(&key.key);
-            }
-        }
-        true
     }
 }
 

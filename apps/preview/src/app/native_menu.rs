@@ -92,8 +92,7 @@ impl Preview {
 
     fn menu_document_operation(&mut self, operation: DocumentOperation, cx: &mut Context<Self>) {
         if self.menu_command_available() {
-            self.document_request(operation);
-            cx.notify();
+            self.after_code(operation, cx);
         }
     }
 
@@ -108,12 +107,18 @@ impl Preview {
     }
 
     pub fn prompt_save_copy(&mut self, cx: &mut Context<Self>) {
-        if !self.menu_command_available() || !self.document_ready() {
+        if !self.menu_command_available() {
             return;
         }
         let Some(view) = self.document.view.as_ref() else {
             return;
         };
+        if matches!(view.status.as_str(), "closed" | "conflict")
+            || self.code.conflict.is_some()
+            || (view.status == "invalid" && !self.code.dirty)
+        {
+            return;
+        }
         let Some((directory, suggested)) = view.copy_destination() else {
             return;
         };
@@ -136,7 +141,7 @@ impl Preview {
                     if !path.to_lowercase().ends_with(".oxi") {
                         path.push_str(".oxi");
                     }
-                    this.submit_save(DocumentOperation::SaveCopy { path }, cx);
+                    this.after_code(DocumentOperation::SaveCopy { path }, cx);
                 });
             }
         })
@@ -150,7 +155,7 @@ impl Preview {
         cx: &mut Context<Self>,
     ) {
         if self.menu_command_available() && self.project.is_some() {
-            self.open_export();
+            self.open_export(cx);
             self.workspace_focus.focus(window, cx);
             cx.notify();
         }

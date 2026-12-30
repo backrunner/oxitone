@@ -26,6 +26,32 @@ fn minimal_edits_round_trip_and_stay_small() {
     assert_eq!(minimal_edit("abc", "abXc"), Some((2..2, "X".into())));
     assert_eq!(minimal_edit("x 🎹 y", "x 🎹🎚 y").unwrap().0, 4..4);
     assert_eq!(minimal_edit("same", "same"), None);
+    assert_eq!(minimal_edit("a\nb", "a\r\nb"), Some((1..2, "\r\n".into())));
+    assert_eq!(minimal_edit("a\r\nb", "a\nb"), Some((1..3, "\n".into())));
+}
+
+#[test]
+fn typing_back_to_the_baseline_during_a_request_is_not_lost() {
+    let mut sync = FileSync::new("a");
+    sync.submit("ab");
+    assert_eq!(sync.observe("a", "a"), Remote::Unchanged);
+    assert!(!sync.synced("a"));
+    assert!(
+        sync.needs_submit("a"),
+        "queue a flush even before the first echo"
+    );
+    assert_eq!(sync.observe("a", "ab"), Remote::Unchanged);
+    assert!(sync.needs_submit("a"));
+}
+
+#[test]
+fn accepted_submission_and_later_remote_edit_can_arrive_in_one_frame() {
+    let mut sync = FileSync::new("a");
+    sync.submit("ab");
+    sync.accepted();
+    assert_eq!(sync.observe("abc", "ab!"), Remote::Conflict);
+    assert_eq!(sync.observe("ab", "ab!"), Remote::Adopt);
+    assert!(sync.synced("ab!"));
 }
 
 #[test]
@@ -60,4 +86,5 @@ fn rejected_submissions_are_retried() {
     sync.submit("ab");
     sync.rejected();
     assert!(sync.needs_submit("ab"));
+    assert!(!sync.needs_submit("a"));
 }

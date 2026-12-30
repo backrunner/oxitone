@@ -15,7 +15,26 @@ pub struct ExportJob {
 }
 
 pub fn run(job: ExportJob) -> Result<RenderReport, String> {
-    super::destination::check_output(&job.options.path, job.working.as_deref())?;
+    super::destination::check_output(
+        &job.options.path,
+        job.working.as_deref(),
+        job.options.if_exists,
+    )?;
+    if job.options.stems == oxitone_render::StemMode::None {
+        let expected = super::state::format_extension(
+            job.options
+                .format
+                .unwrap_or(oxitone_core::wire::AudioExportFormat::Wav),
+        );
+        if !job
+            .options
+            .path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case(expected))
+        {
+            return Err(format!("Use a .{expected} filename for this format."));
+        }
+    }
     let load_builtins = job.source.load_builtins.unwrap_or(true);
     let (registry, _loaded, _libraries) = LoadedPlugins::load(
         job.source.plugins,
@@ -37,14 +56,14 @@ pub fn run(job: ExportJob) -> Result<RenderReport, String> {
 
 impl Preview {
     pub fn start_export(&mut self, cx: &mut Context<Self>) {
-        if self.document.export.running {
+        if self.document.export.running || !self.document.export.open || !self.prepare_export(cx) {
             return;
         }
         let Some(project) = &self.project else {
             return;
         };
         self.document.export.running = true;
-        self.document.export.editing_path = false;
+        self.document.export.commit_path_edit(cx);
         self.document.export.error = None;
         self.document.export.report = None;
         let job = ExportJob {
@@ -53,6 +72,7 @@ impl Preview {
             options: self.document.export.to_render_options(),
             working: self.archive_location().map(|(_, root)| root),
         };
+        self.document.export.replace_target = None;
         let task = cx.background_executor().spawn(async move { run(job) });
         cx.spawn(async move |this, cx| {
             let result = task.await;

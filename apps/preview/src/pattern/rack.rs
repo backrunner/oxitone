@@ -14,13 +14,7 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> impl IntoElement {
         return rack;
     };
     let Some(pattern) = this.active_pattern() else {
-        return rack.child(
-            div()
-                .p_4()
-                .text_size(px(font::TITLE))
-                .text_color(rgb(t.muted))
-                .child("No patterns in this project."),
-        );
+        return rack.child(super::empty::view(this, false, cx));
     };
     rack = rack.child(
         div()

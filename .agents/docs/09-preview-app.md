@@ -25,7 +25,12 @@ macOS 两个架构的 npm 平台包通过 `publishConfig.executableFiles` 保留
 `Oxitone Preview.app/Contents/MacOS/oxitone-preview` 执行权限。打包后解压实际 tarball，
 校验签名并运行 `--help`，不修复文件模式，不依赖工作区 viewer 回退。
 
-原生截图使用 `OXITONE_PREVIEW_CAPTURE` 强制模拟 sink。布局 `readme` 和 `code` 选中第二个
+Debug 构建仅为 `oxitone-dsp` 启用 3 级优化，让变速重采样和过采样内核能跟上播放时钟。
+保留调试断言，界面和控制代码继续使用普通开发配置。正式性能数据使用 Release。
+
+原生截图使用 `OXITONE_PREVIEW_CAPTURE` 强制模拟 sink。设 `OXITONE_PREVIEW_CAPTURE_BACKGROUND=1`
+可以在应用打包、Launch Services 和 UI 检查时避免主动请求前台。自然刷新测量需要前台窗口。
+布局 `readme` 和 `code` 选中第二个
 Pattern，后者展开源码。布局 `status` 打开状态卡片。布局 `performance` 从 beat 32 启动模拟
 播放并校验实际 audible frame 前进，可用 `OXITONE_PREVIEW_CAPTURE_DEVICE` 打开首个指定的
 内置设备。截图不写入歌曲或合成假电平。
@@ -113,10 +118,19 @@ Engine 1.4 的乐器辅助输出也进入 Mixer 的 Routing/Signal Flow 和目�
   （`display_order`），只读 preview 没有该顺序时仍按 snapshot 顺序。
 - 编排区按 Track 展示；Track 是乐曲时间线容器，可以叠放多个 PatternClip、SampleClip 和 Automation 片段。Channel 负责乐器与 Mixer 绑定，Pattern 声部选择各自的 Channel。资源浏览器以紧凑行提供可拖入 Playlist 的 Pattern、Sample 与 Automation；拖放、移动和删除通过 Node Document Service 的单一语义事务写回源码。Browser 只保留资源名称与长度，不常驻显示 placements 详情或操作教程。Automation 片段显示参数归属和原生求值的本地曲线缩略图。
 - **Piano roll**：完整 128 MIDI 音高范围，固定琴键、局部 Pattern bar.beat 标尺和 velocity lane；琴键按真实钢琴比例绘制（白键跨相邻黑键半行、短黑键、C 键标注八度），悬停行与发声键高亮；网格按小节分带并区分小节/拍/细分线，超出 Pattern 长度的网格、标尺与 velocity 区加暗并叠加斜线纹理、标出 2 px 结束线（仍可编辑并延长）；空 Pattern 在网格中央显示可编辑/只读对应的提示；音符与力度柄使用所在 Track 颜色，选中色向文本色提升；自动适配选中音符，播放头及 native note-on/off 高亮。音符与琴键可滚动、缩放；DAW 的音符手势通过 Document Service 回写。网格与 velocity lane 各在一个 GPUI paint layer 中绘制（均为矩形，保持绘制顺序），每个可见音符一个 layer（主体、标记与标签顺序不变，后绘音符仍在上方）；每帧的源音符只构造一次并移入绘制列表，16k 音符 Pattern 的滚动成本与 4k 音符相当。
-- **Mixer**：紧凑通道条、固定 Master、通道颜色、level/pan/mute/solo、分段 peak/RMS 表（两列不是 L/R）；推子槽以通道色填充当前电平，pan 旋钮显示自中心的数值弧，dB 读数位于凹陷显示框，选中通道以自身颜色轻度染色；通道条自上而下为编号与常驻 FX 数量、名称、按剩余高度适配的 rack（Source、insert 与 SENDS 分区，名称放不下时换为两行）、主输出行、pan、推子/电平表、dB 与 M/S。Sends 行显示目的地、比例条与 PRE/SC 标记，单击跟随连接。
-  Master 和 Bus 的可点击输入数与各通道乐器行同高，推子上方对齐 PK、RMS 标记。
+- **Mixer**：固定 Master，选中通道以自身颜色轻度染色。通道条从上到下为编号与常驻 FX 数量、名称、
+  按剩余高度适配的 rack（Source、insert 与 SENDS）、带中央定位刻度和左右读数的 pan、长推子与
+  共用 dB 标尺的 PK/RMS 双表、M／电平／S 和输出目标。各通道按相同高度预留推子行程，随窗口增高。
+  rack 共用一套高度。按最长链所需的双行名称、添加按钮和发送摘要限制高度，多出的空间留给推子。
+  增高时连续分配空间，新一行完整放得下才出现，推子行程不会因多显示一行而缩短。
+  rack 中的发送摘要显示目标、比例条与 PRE/SC 标记，单击跟随连接。
+  Master 和 Bus 的输入数与各通道乐器行同高。选中发送源 Bus 时，其他目标的这一行改为发送电平或
+  “+ Send”。Master 行独立调节直达比例。详情保留完整的输入列表与发送点选择。
+  通道区放不下全部通道时，可在发送卡片上定位接收条。此操作保留当前发送源，仍可直接拖动
+  接收条上的发送电平。单击名称则跟随连接并切换选择。
   DAW 详情通过 Change output 和 Add send 展开完整候选列表。已连接的目标、自身与发送到
-  Master 的专用路径不重复列出。Esc 或切换通道收起列表，展开或收起不修改工程。
+  Master 的专用路径不重复列出。发送候选排除会导致反馈的上游总线（包括侧链与 insert 路径）。
+  Esc 或切换通道收起列表，展开或收起不修改工程。
 - **Chain**：点击通道条 FX 数量或 Mixer 标题栏 Chain 打开底部横向设备面板，随所选 Channel、Bus 或 Master 切换。“+N more”直接定位首个未显示的效果器。音源与编号效果器按信号顺序连接，可按名称、槽号或旁通状态定位。插件菜单、旋钮、添加、替换与拖动重排通过 [23](23-daw-controls.md) 写回，preview 保持只读。
 - **Routing**：右侧面板独立开关，可与 Chain 同时打开。路由卡片显示直接输出、独立 Master 比例、aux/sidechain sends 和输入来源，含比例/dB、实际 pre/post tap 和自动化标识。Channel 只拥有直达 bus 的输出；其下游 send 标为 “Sends via …”，不冒充 Channel 自己的 send。侧链遵循引擎固定 post-insert/pre-fader detector tap，不进入目标音频求和。
 - 通道条显示输出目标与 send 数；选择连接跳转并显示目标通道，关联输入/输出标为 IN/OUT。Inspector 按宽度适配，Mixer 可展开到整个编辑区并恢复 Split。所有导航仅改变视图；路由模型随已接受快照缓存，换图更新，拒绝换图保持上次合法连接。
@@ -197,16 +211,25 @@ Engine 1.4 的乐器辅助输出也进入 Mixer 的 Routing/Signal Flow 和目�
   不是新建第二个文档或 DSP 实例。Analysis 默认折叠，不占工作区行，通过底栏波形图标展开；Mixer 详情默认收起。
   Space 播放/暂停，位置输入框独立处理文字。所有视口状态仅在 viewer 内持有，watch 换图保留仍有效的选择并按新边界夹紧视口。
 - 详情由 GPUI Entity 嵌入主窗口的统一内部窗口框架，使用公共标题栏和宿主 appearance；支持参数筛选、滚动、参数/资源/插件信息切换和复制该引用的 JSON。重复打开聚焦已有窗口；独立关闭不影响播放或其他窗口，关闭主窗口退出整个配对 session。有效 watch revision 才更新详情，失败编译保持上次合法数据。声明式自定义 GPUI 面板通过 Project.registerPluginUi 注册，详见 `11-plugin-ui.md`；不执行插件 UI 代码。
-- DAW 有未保存修改或在途操作时，原生关闭与 ⌘Q 打开保存确认。Cancel 返回编辑；
-  Close without saving 在操作结束后可用；Save & close 必须收到自身 Save 成功应答，且
+- DAW 有未保存修改或在途操作时，原生关闭与 ⌘Q 打开保存确认。Cancel 返回编辑。
+  Close without saving 在操作结束后可用。最后一次 Code 提交在途时可直接选 Save & close，
+  等待同一 session 和请求的应答，仅保存与该应答 revision 一致且校验通过的草稿。
+  若关闭时上一笔仍在处理且已有后续输入，最后一次提交必须从上一笔应答的 revision 发出，
+  以其自身回执为准。期间插入其他版本、出现冲突或取消关闭时不得自动退出。
+  Save & close 必须收到自身 Save 成功应答，且
   同一 session/revision 已保存、无在途操作才退出。保存失败或期间代码发生变化保留窗口与草稿；
   Cancel 仅取消自动关闭意图，不撤销已经提交的 Save。进程强制终止不属于窗口关闭保护。
 - 快捷键帮助和关闭确认在根捕获阶段隔离键盘及指针，阻止底层音符、Undo、播放和内部窗口快捷键，
   并取消活动手势。源码错误与 native 图诊断分别持有，迟到的 native Accepted 不清除源码失败；
   底栏区分 Saved、Modified、Syncing、Updating audio、Saving、Invalid code、Conflict、Error 与 Disconnected。
 - Patterns、浮动 Browser、Piano、Mixer、Automation、Plugin Library、实例配置和插件面板共用一个内部窗口管理器。
+  在 Code 或工作区按 ⇧⌘R 打开音频导出。先提交尚未发出的编辑，等待草稿、接受版本与可播放图一致；
+  使用这次接受后的工程名和采样率。导出开始前再次检查，编译失败或冲突时可返回 Code 修复。
+  目标路径支持选区、粘贴、输入法和撤销，单击默认选中主名，回车确认路径、Esc 撤销本次改名。
   音频导出初始采用工程的实际采样率，保留自定义值，选项包含 176.4 kHz。WAV
-  和 FLAC 的位深选择独立保存，首次分别为 float32 与 PCM24。VST3 离线工作台
+  和 FLAC 的位深选择独立保存，首次分别为 float32 与 PCM24。Resampling 显示引擎默认档
+  `256-sinc`。初始及切回默认档时省略重采样覆盖值，选 `64-sinc` 或 `512-sinc` 时才传入。
+  切换文件格式保留重采样档位，调整重采样档位保留位深、抖动和编码选项。VST3 离线工作台
   用同一工程时钟换算内容、尾音和音符的帧位置，范围约束见 [24](24-vst3-sdk.md)。
   Plugin Library 的 Add VST3 / Offline tools 提供本地检查、参数和 WAV 渲染；Files / project
   保存/加载独立预设，并把最近渲染冻结为可 Undo/Save 的 Playlist 音轨。所有操作经过
@@ -251,12 +274,42 @@ Engine 1.4 的乐器辅助输出也进入 Mixer 的 Routing/Signal Flow 和目�
 
 - **Code editor**（仅 DAW）：标题栏 `</>` 按钮、⌘E 或 Views → Code editor 在工作区右侧打开可调宽度的代码面板，
   与编排/钢琴/Mixer 并排；默认打开选中 Pattern 所在文件，否则打开 DocumentView `entry`，文件页签按入口、当前文件、
-  其余顺序排列并显示相对路径。编辑器为 tree-sitter TypeScript 高亮、行号、搜索与软换行，配色来自当前主题。
-  编辑经 350 ms 防抖作为 Document `code` 操作提交（GUI 不写文件），DocumentView 回传草稿；以共同 baseline 区分本地输入、
+  其余模块和清单排列。短文件名重名时显示相对路径，悬停可看完整相对路径。加号保持在页签滚动区外。
+  文件树由 Document Service 已声明的文件构建，按相对路径组织目录，不递归访问用户磁盘。
+  入口、草稿、错误和冲突以行标记呈现，单文件工程显示归档名。目录可折叠，行按可见范围绘制。
+  打开 Code 后用 ⇧⌘E 聚焦文件树，方向键选择与展开，回车打开，Esc 返回编辑器。
+  ⌘P 或树顶放大镜按相对路径搜索所有已声明文件，包括折叠目录；空格分词、忽略大小写、各词均须匹配。
+  搜索时上下键移动，回车打开，Esc 退出，输入中的空格与回车不触发传输。
+  关闭搜索后保留之前的目录展开状态和文件树可见偏好。外部增加文件时，键盘焦点按路径跟随。
+  文件树展开时只保留入口和当前页签；收起且工程超过 12 个文件时，使用 All files… 打开搜索。
+  树宽可拖动。面板不足 480 px 时文件树以可收起的抽屉显示。**+** 在当前源模块所在目录
+  新建文件，查看配置时使用入口目录。切换文件或新建前先提交尚未同步的本地输入。
+  同时停靠 Browser 和 Code 时，按可用空间收窄两侧，保留至少 516 px 的编排及底部工作区。
+  分隔条拖动和命中测试使用本帧显示宽度，窗口变宽后恢复偏好。没有合法图时允许编辑器占满剩余空间修复源码。
+  钢琴卷帘编辑工具可用宽度小于 616 px 时使用 Clip / Shared / Part 短标签，保留范围提示、网格和独立副本操作。
+  小于 448 px 时将 Fit、时间缩放和琴键高度五个按钮收进 Zoom 菜单，小于 336 px 的停靠面板把 Zoom 放到标题栏。
+  弹层与宽屏复用同一组控件，按 Esc 或点击外部可收起。网格菜单和缩放菜单互斥。
+  页签只切换文件。底栏标明当前路径，非入口源码提供 Delete file… 和二次确认，
+  只允许删同一 revision 的当前模块。输入、切换文件、收起面板或换会话时取消确认。
+  当前草稿有语法错误时，底栏显示相对文件名、行列和错误信息。点击 **Show error** 才切换到
+  出错的文件并定位光标。切换前复核当前 revision、文件归属和编辑状态，不能跳过尚未同步的输入。
+  编辑器为 tree-sitter TypeScript 高亮、行号、搜索与软换行，配色来自当前主题。
+  输入暂停 350 ms 后作为 Document `code` 操作提交（GUI 不写文件）。焦点离开编辑器时立即提交待发文本，
+  无需等完整防抖周期，已有请求在途时继续保留最新文本。DocumentView 回传草稿；以共同 baseline 区分本地输入、
   DAW 修改与冲突：仅 DAW 改变时以最小 UTF-16 差异写回缓冲区（保留滚动），双方都改变时显示 Keep mine / Use DAW version。
   编辑器获得焦点时其按键不触发播放/编排快捷键，⌘S 先提交未同步文本再保存，⌘E 关闭；关闭窗口与 Save & close
-  把未同步文本视为未完成操作。`OXITONE_PREVIEW_CAPTURE_CODE=1` 以真实 GPUI 按键验证输入隔离、code→Document、
-  DAW tempo→编辑器与 ⌘S 保存，`OXITONE_PREVIEW_CAPTURE_LAYOUT=code` 只打开该视图偏好。
+  把未同步文本视为未完成操作。收起面板仍同步，切换页签保留选择和滚动位置，远端删除与本地输入冲突时可重建或接受删除。
+  文档消息批次在 UI 线程收到后立即对齐编辑器状态并推进待执行的操作。窗口被遮挡或最小化，
+  即使没有下一次绘制，也必须提交最后一次输入并等待同一版本的保存回执。
+  `OXITONE_PREVIEW_CAPTURE_CODE=1` 以真实 GPUI 按键验证输入隔离、code→Document、
+  DAW tempo→编辑器、嵌套目录同名文件切换、折叠、键盘导航、同目录新建及 ⌘S 保存，
+  `OXITONE_PREVIEW_CAPTURE_LAYOUT=code` 只打开该视图偏好。
+  `pnpm smoke:daw-app` 在模拟输出和匹配的临时新工程上启用 `OXITONE_PREVIEW_CAPTURE_STARTER`，
+  验证连续输入、收起保存、Piano Roll 回写、实际点击加号、模块切换、无效草稿、冲突分支、输入后立即保存关闭与重载导出。
+
+首个合法快照到达前，等待区域显示工程名、当前阶段和按 UI 时钟变化的波形。
+启用减少动态效果时保持静态。解析失败或连接中断时显示错误和可用的修复操作，
+后续编辑出错仍保留上一次有效投影。合法的空项目显示可操作的编排、钢琴窗和混音台空状态。
 
 ## 打包与启动
 
@@ -297,6 +350,13 @@ voice；启动 realtime session 后改变 sampleRate/blockSize 需重启。大�
 手动主题覆盖/偏好持久化、未锁屏桌面的原生交互验收及真实设备 endurance 继续单独追踪。
 
 ## 测试
+
+`pnpm smoke:daw-empty` 默认使用 Debug Preview，`--release` 使用 Release。
+默认从 CLI 创建目录和 `.oxi` 空工程，`--desktop` 切到同一构建类型的独立应用。
+独立应用测试在欢迎页用 Tab 与方向键选定操作和空白模板，用临时路径代替系统保存面板。
+通过模拟输出的真实窗口打开 Code、建轨、撤销重做、
+绘制音符、改源码、保存，检查播放位置与事务次数。独立重新求值保存的两个工程，
+默认导出的立体声 WAV 必须有信号、逐字节相同，且工程内无 Wasm 产物。
 
 原生窗口截图由本次专属的临时目录接收。进程写完 PNG 尾块后若未自行退出，
 等待三秒再回收该子进程。后台线程完整解码并校验 PNG 后才原子替换目标，

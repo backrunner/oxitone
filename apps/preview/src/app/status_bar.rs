@@ -9,7 +9,7 @@ impl Preview {
     pub(crate) fn document_state(&self) -> (&'static str, u32) {
         let t = self.theme;
         let view = self.document.view.as_ref();
-        if view.is_some_and(|v| !v.conflicts.is_empty()) {
+        if self.code.conflict.is_some() || view.is_some_and(|v| !v.conflicts.is_empty()) {
             ("Conflict", t.danger)
         } else if view.is_some_and(|v| v.status == "closed") {
             ("Disconnected", t.danger)
@@ -26,9 +26,11 @@ impl Preview {
             || view.is_some_and(|v| v.saving || v.status != "ready")
         {
             ("Syncing", t.gold)
+        } else if self.code.dirty {
+            ("Editing", t.gold)
         } else if view.is_some() && !self.document_ready() {
             ("Updating audio", t.gold)
-        } else if self.code.dirty || view.is_some_and(|v| v.modified) {
+        } else if view.is_some_and(|v| v.modified) {
             ("Modified", t.gold)
         } else if view.is_some() {
             ("Saved", t.accent)

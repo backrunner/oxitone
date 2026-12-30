@@ -19,6 +19,12 @@ impl Smoke {
         if self.complete() || !view.read(cx).document_ready() {
             return;
         }
+        if let Some(diagnostic) = &view.read(cx).document.error {
+            panic!(
+                "Editing stage {} rejected: {} · {}",
+                self.stage, diagnostic.code, diagnostic.message
+            );
+        }
         if view.read(cx).document.automation.open {
             self.curve(view, window, cx);
             return;
@@ -89,7 +95,16 @@ impl Smoke {
             }
             5 if revision == self.revision + 4 => {
                 window.dispatch_keystroke(Keystroke::parse("cmd-a").unwrap(), cx);
+                assert_eq!(
+                    view.read(cx).document.notes.indices.len(),
+                    self.notes.len(),
+                    "Select All must target the piano after Undo"
+                );
                 window.dispatch_keystroke(Keystroke::parse("shift-right").unwrap(), cx);
+                assert!(
+                    view.read(cx).document.pending.is_some(),
+                    "Shift-Right must submit a group resize"
+                );
                 self.stage = 6;
             }
             6 if revision == self.revision + 5 => {

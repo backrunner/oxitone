@@ -1,4 +1,4 @@
-use crate::ui::{island::GUTTER, tokens::font};
+use crate::ui::tokens::font;
 use crate::{
     app::preview::Preview,
     workspace::layout::{DockMode, EditorMode, PanelLayout, ANALYSIS_BAR},
@@ -7,22 +7,15 @@ use crate::{
 };
 use gpui::{prelude::*, *};
 
-pub fn panels(this: &mut Preview, window: &Window, cx: &mut Context<Preview>) -> impl IntoElement {
+pub fn panels(
+    this: &mut Preview,
+    width: f32,
+    window: &Window,
+    cx: &mut Context<Preview>,
+) -> impl IntoElement {
     let t = this.theme;
     let bounds = this.workspace.bounds.clone();
     let measured = bounds.get().size;
-    let width = f32::from(window.viewport_size().width)
-        - 2. * GUTTER
-        - if this.document.browser_open && this.workspace.browser_docked {
-            this.workspace.browser_width + crate::workspace::layout::DIVIDER
-        } else {
-            0.
-        }
-        - if this.code_open() {
-            this.code.width + crate::workspace::layout::DIVIDER
-        } else {
-            0.
-        };
     let height = if measured.height > px(0.) {
         f32::from(measured.height)
     } else {
