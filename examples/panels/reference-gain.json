@@ -1,0 +1,30 @@
+{
+  "uiVersion": "1.0",
+  "pluginId": "fixture.gain",
+  "pluginVersion": "1.0.0",
+  "title": "Reference Gain",
+  "size": {
+    "width": 440,
+    "height": 280
+  },
+  "pages": [
+    {
+      "id": "gain",
+      "title": "Trim",
+      "groups": [
+        {
+          "id": "output",
+          "title": "Output",
+          "columns": 1,
+          "controls": [
+            {
+              "kind": "fader",
+              "parameter": "gain",
+              "label": "Gain ×"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

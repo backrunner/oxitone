@@ -22,7 +22,7 @@ function panel({ pluginId, pluginVersion }) {
     pluginId,
     pluginVersion,
     title: "Bitwave",
-    size: { width: 640, height: 620 },
+    size: { width: 760, height: 428 },
     pages: [
       {
         id: "chip",
@@ -31,25 +31,25 @@ function panel({ pluginId, pluginVersion }) {
           {
             id: "mix",
             title: "Mixer",
-            columns: 4,
-            controls: knobs("pulseA", "pulseB", "triangle", "noise"),
+            columns: 5,
+            controls: knobs("pulseA", "pulseB", "triangle", "noise", "volume"),
           },
           {
             id: "tone",
-            title: "Oscillators",
-            columns: 3,
-            controls: [
-              choice("dutyA", duties),
-              choice("dutyB", duties),
-              choice("octave", ["−1", "Unison", "+1"]),
-              ...knobs("interval", "width", "volume"),
-            ],
+            title: "Pulse pair",
+            columns: 2,
+            controls: [choice("dutyA", duties), choice("dutyB", duties), ...knobs("interval", "width")],
           },
           {
             id: "noise",
-            title: "Noise",
+            title: "Triangle & noise",
             columns: 2,
-            controls: [choice("noiseMode", ["Long", "Short"]), ...knobs("noiseHz", "noiseDecay")],
+            controls: [
+              choice("octave", ["−1", "Unison", "+1"]),
+              choice("noiseMode", ["Long", "Short"]),
+              { kind: "knob", parameter: "noiseHz", label: "Clock" },
+              { kind: "knob", parameter: "noiseDecay", label: "Fade (0 holds)" },
+            ],
           },
         ],
       },
@@ -68,18 +68,15 @@ function panel({ pluginId, pluginVersion }) {
           },
           {
             id: "pitch",
-            title: "Pitch sweep",
-            columns: 2,
-            controls: [choice("clock", ["Smooth", "60 Hz"]), ...knobs("sweep", "sweepTime")],
-          },
-          {
-            id: "tracker",
-            title: "Arpeggio & vibrato",
+            title: "Pitch motion",
             columns: 3,
             controls: [
+              choice("clock", ["Smooth", "60 Hz"]),
+              ...knobs("sweep", "sweepTime"),
               choice("arp", ["Off", "Octave", "Major", "Minor", "Sus4", "Fifths"]),
               { kind: "knob", parameter: "arpRate", label: "Step Rate" },
-              ...knobs("vibrato", "vibratoRate"),
+              ...knobs("vibrato"),
+              { kind: "knob", parameter: "vibratoRate", label: "Vibrato rate" },
             ],
           },
         ],
@@ -91,8 +88,8 @@ function panel({ pluginId, pluginVersion }) {
           {
             id: "analog",
             title: "Analog",
-            columns: 3,
-            controls: knobs("warmth", "driveDb", "toneHz"),
+            columns: 2,
+            controls: [{ kind: "fader", parameter: "warmth", label: "Warmth" }, ...knobs("driveDb", "toneHz")],
           },
           {
             id: "crush",

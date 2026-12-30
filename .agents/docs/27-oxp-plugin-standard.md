@@ -180,6 +180,10 @@
   ```
   `examples/drum-machine`（Midnight Circuit，5 个 `.oxp`）与 `examples/after-the-horizon`（After the Horizon，26 个 `.oxp`）均已全面迁移到 `loadBuiltins: false` 纯 `.oxp` 路径执行，并与内嵌内置插件保持 WAV 位级 SHA-256 一致。
 
+打包器和两个示例工程共用 `examples/panels/circuit-drums.json`，按 Kick、Snare、Hi-hats、Master
+排列 12 个参数。`examples/panels/reference-gain.json` 声明单个 Gain 倍率推子。面板文件和
+`scripts/oxp` 下的预设或打包代码变化时重新构建，校验新包并更新索引。
+
 ## 7. 独立乐器 Bitwave
 
 `oxitone.bitwave@1.0.0` 由 `crates/bitwave` 实现，仅通过 OXP 分发，内置注册表仍为 52 项。
@@ -198,7 +202,7 @@
 
 ## 8. 独立复古染色效果器 Patina
 
-`oxitone.patina@1.0.0` 由 `crates/patina` 实现（`#![forbid(unsafe_code)]`，仅依赖 `oxitone-plugin`），仅通过 OXP 分发，内置注册表仍为 52 项。`pnpm build:oxp --plugins oxitone.patina` 同次编译动态库与 manifest 生成器；`scripts/oxp/patina.mjs` 打包本机目标、`Color & Digital` / `Timbre & Master` / `Drift & Texture` 三页声明式 UI（完整绑定全部 27 项参数）、类型声明以及 `patina-presets.mjs` 中的 14 份完整 `{ parameters }` 出厂预设。
+`oxitone.patina@1.0.0` 由 `crates/patina` 实现（`#![forbid(unsafe_code)]`，仅依赖 `oxitone-plugin`），仅通过 OXP 分发，内置注册表仍为 52 项。`pnpm build:oxp --plugins oxitone.patina` 同次编译动态库与 manifest 生成器；`scripts/oxp/patina.mjs` 打包本机目标、`Color` / `Tone` / `Motion` 三页声明式 UI（完整绑定全部 27 项参数）、类型声明以及 `patina-presets.mjs` 中的 14 份完整 `{ parameters }` 出厂预设。
 
 - 立体声输入与立体声输出，拒绝音符事件、外部采样资源与 structured state；`create` 支持 `OXI_INITIAL_PARAMS_IN_CREATE`，`reset` 后首帧参数直接对齐目标值，运行期连续参数采用 8 ms 逐样本线性平滑，跨任意块分片位级确定性一致。固定上报 `48 + round(0.005 × sampleRate)` 帧准备期 PDC 延迟（48 kHz 下为 288 帧）。
 - **Drift & Wear**：无源 4 点三阶 Lagrange 分数延迟线（`f64` 环形缓冲，全频带增益 `<= 1`）驱动立体声 `wow`、`flutter` 与 `driftRate` 速率倍率；`dropout` 以确定性伪随机余弦包络模拟磁带掉磁，同时联动一阶高频闷化滤波。

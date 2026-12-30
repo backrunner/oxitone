@@ -4,63 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
 import { promisify } from "node:util";
+import drums from "../examples/panels/circuit-drums.json" with { type: "json" };
+import gain from "../examples/panels/reference-gain.json" with { type: "json" };
 import { defaultBinaryFilename, packOxp } from "../packages/oxp/dist/index.js";
 
 const execFile = promisify(execFileCb);
-
-export const EXAMPLE_DRUMS_UI = {
-  uiVersion: "1.0",
-  pluginId: "example.drums",
-  pluginVersion: "1.0.0",
-  title: "Circuit Drums",
-  size: { width: 620, height: 460 },
-  pages: [
-    {
-      id: "kit",
-      title: "Kit",
-      groups: [
-        {
-          id: "kit",
-          title: "Kit shaping",
-          columns: 4,
-          controls: [
-            { kind: "knob", parameter: "decay", label: "Decay" },
-            { kind: "knob", parameter: "volume", label: "Output" },
-            ...[
-              "kickTune",
-              "kickSweep",
-              "kickClick",
-              "kickDecay",
-              "snareTune",
-              "snareSnap",
-              "snareDecay",
-              "hatTone",
-              "closedDecay",
-              "openDecay",
-            ].map((parameter) => ({ kind: "knob", parameter })),
-          ],
-        },
-      ],
-    },
-  ],
-};
-
-export const FIXTURE_GAIN_UI = {
-  uiVersion: "1.0",
-  pluginId: "fixture.gain",
-  pluginVersion: "1.0.0",
-  title: "Reference Gain",
-  size: { width: 440, height: 320 },
-  pages: [
-    {
-      id: "gain",
-      title: "Gain",
-      groups: [
-        { id: "output", title: "Output", columns: 1, controls: [{ kind: "fader", parameter: "gain", label: "Gain" }] },
-      ],
-    },
-  ],
-};
 
 export function cargoDylibPath(repoRoot, profile, libName) {
   const dir = join(repoRoot, "target", profile);
@@ -90,7 +38,7 @@ export async function packExampleDrums(repoRoot, outPath, { format, compression,
       license: "MPL-2.0",
     },
     targets: [{ target, filePath: dylibPath, filename: defaultBinaryFilename("example.drums", target) }],
-    ui: { declarative: EXAMPLE_DRUMS_UI },
+    ui: { declarative: drums },
   });
 }
 
@@ -127,7 +75,7 @@ export async function packFixtureGain(repoRoot, outPath, { format, compression, 
         license: "MPL-2.0",
       },
       targets: [{ target, filePath: cDylib, filename: defaultBinaryFilename("fixture.gain", target) }],
-      ui: { declarative: FIXTURE_GAIN_UI },
+      ui: { declarative: gain },
     });
   } finally {
     await rm(tempDir, { recursive: true, force: true });

@@ -3,58 +3,23 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import type { PluginUiManifest, Project } from "@oxitone/core";
+import type { Project } from "@oxitone/core";
 import {
   oxpPluginSpecSchema,
   pluginManifestSchema,
+  pluginUiManifestSchema,
   registerOxpOptionsSchema,
   type ProjectSnapshot,
   type RegisterOxpOptions,
 } from "@oxitone/protocol";
 import { currentTargetId, defaultBinaryFilename, inspectOxp, packOxp } from "oxitone/oxp";
+import drums from "../../panels/circuit-drums.json" with { type: "json" };
 import { outputRoot } from "./paths.js";
 
 export const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const execute = promisify(execFile);
 
-export const drumPanel: PluginUiManifest = {
-  uiVersion: "1.0",
-  pluginId: "example.drums",
-  pluginVersion: "1.0.0",
-  title: "Circuit Drums",
-  size: { width: 620, height: 460 },
-  pages: [
-    {
-      id: "kit",
-      title: "Kit",
-      groups: [
-        {
-          id: "kit",
-          title: "Kit shaping",
-          columns: 4,
-          controls: [
-            { kind: "knob", parameter: "decay", label: "Decay" },
-            { kind: "knob", parameter: "volume", label: "Output" },
-            ...(
-              [
-                "kickTune",
-                "kickSweep",
-                "kickClick",
-                "kickDecay",
-                "snareTune",
-                "snareSnap",
-                "snareDecay",
-                "hatTone",
-                "closedDecay",
-                "openDecay",
-              ] as const
-            ).map((parameter) => ({ kind: "knob" as const, parameter })),
-          ],
-        },
-      ],
-    },
-  ],
-};
+export const drumPanel = pluginUiManifestSchema.parse(drums);
 
 /** Collect every plugin ID required to compile and render a snapshot with `loadBuiltins: false`. */
 export function collectSnapshotPluginIds(snapshot: ProjectSnapshot): string[] {

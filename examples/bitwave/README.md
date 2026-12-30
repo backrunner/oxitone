@@ -43,6 +43,8 @@ Start with `instrumentPlugin("oxitone.bitwave")` for Beacon Lead. On **Chip**, b
 
 The instrument synthesizes at 4× and reports 36 frames of latency for host compensation. The analog model is a creative saturation and filtering stage. For a clear melody above a low hold rate, blend some of the dry sound back in.
 
+In the **Chip** mixer, **Output** sets the overall instrument level. The two pulse duty controls sit together. On a narrow **Motion** page, switch between **Amplifier** and **Pitch motion** above the controls. Widen the window to see the envelope beside the pitch tools.
+
 ## Factory sounds
 
 The package contains complete parameter sets. [song.ts](src/song.ts) reads them through `resolveProjectOxp`, `openOxp` and `readOxpPreset` from `oxitone/oxp`. Change a patch ID or spread its parameters and override individual values as in the Orbit track.

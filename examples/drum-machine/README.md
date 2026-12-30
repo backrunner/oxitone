@@ -24,6 +24,8 @@ It executes the full render on a pure-`.oxp` decoupled engine (`loadBuiltins: fa
 [OXP & Plugin ABI](../../docs/oxp.md)). All audio DSP runs entirely in native `.oxp` plugins; TypeScript
 only writes notes and control data.
 
+The native panel groups **Kick**, **Snare**, **Hi-hats** and **Master**. The local decay multipliers act on one sound, while **Master** sets decay and output across the kit. The OXP build and both drum projects read the same [Circuit Drums layout](../panels/circuit-drums.json). [Reference Gain](../panels/reference-gain.json) uses a calibrated fader with unity at its center.
+
 Outputs in `target/examples/drum-machine`:
 
 - `midnight-circuit.wav`: 48 kHz stereo, 24-bit, deterministic TPDF dither.

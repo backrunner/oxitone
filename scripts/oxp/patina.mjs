@@ -8,7 +8,18 @@ import { presets } from "./patina-presets.mjs";
 const execFile = promisify(execFileCb);
 export const PATINA_ID = "oxitone.patina";
 
-const knobs = (...ids) => ids.map((parameter) => ({ kind: "knob", parameter }));
+const labels = {
+  driveMix: "Mix",
+  digitalMix: "Mix",
+  rateHz: "Clock",
+  jitter: "Jitter",
+  driftRate: "Speed ×",
+  width: "Width ×",
+  noiseLevel: "Level",
+  noiseFollow: "Follow",
+  noiseTone: "Tone",
+};
+const knobs = (...ids) => ids.map((parameter) => ({ kind: "knob", parameter, label: labels[parameter] }));
 const choice = (parameter, labels) => ({
   kind: "choice",
   parameter,
@@ -21,15 +32,15 @@ function panel({ pluginId, pluginVersion }) {
     pluginId,
     pluginVersion,
     title: "Patina",
-    size: { width: 680, height: 600 },
+    size: { width: 644, height: 474 },
     pages: [
       {
         id: "color",
-        title: "Color & Digital",
+        title: "Color",
         groups: [
           {
             id: "drive",
-            title: "Analog Saturation",
+            title: "Analog saturation",
             columns: 4,
             controls: [
               choice("driveMode", ["Tube", "Tape", "Transistor", "Transformer"]),
@@ -38,7 +49,7 @@ function panel({ pluginId, pluginVersion }) {
           },
           {
             id: "digital",
-            title: "Digital & Sampler",
+            title: "Digital sampler",
             columns: 4,
             controls: [
               choice("digitalMode", ["Vintage DAC", "Hard Crush", "Wavefold"]),
@@ -49,11 +60,11 @@ function panel({ pluginId, pluginVersion }) {
       },
       {
         id: "timbre",
-        title: "Timbre & Master",
+        title: "Tone",
         groups: [
           {
             id: "contour",
-            title: "Medium & Cabinet",
+            title: "Medium & cabinet",
             columns: 4,
             controls: [
               choice("timbreProfile", [
@@ -70,7 +81,7 @@ function panel({ pluginId, pluginVersion }) {
           },
           {
             id: "master",
-            title: "Stereo & Output",
+            title: "Stereo & output",
             columns: 4,
             controls: knobs("inputDb", "monoLowHz", "width", "outputDb"),
           },
@@ -78,17 +89,17 @@ function panel({ pluginId, pluginVersion }) {
       },
       {
         id: "motion",
-        title: "Drift & Texture",
+        title: "Motion",
         groups: [
           {
             id: "drift",
-            title: "Pitch Drift & Wear",
+            title: "Pitch drift & wear",
             columns: 4,
             controls: knobs("wow", "flutter", "driftRate", "dropout"),
           },
           {
             id: "texture",
-            title: "Surface Texture",
+            title: "Surface texture",
             columns: 3,
             controls: [
               choice("noiseType", ["Vinyl", "Tape Hiss", "Tube Hum", "Radio Static"]),

@@ -28,7 +28,19 @@ it("controls real .oxp plugins through both native and Project/Session APIs", as
       const pkg = await openOxp(options.path);
       const ui = await readOxpDeclarativeUi(pkg);
       expect(ui).toBeDefined();
-      expect(() => pluginUiManifestSchema.parse(ui)).not.toThrow();
+      const panel = pluginUiManifestSchema.parse(ui);
+      const spec = pkg.manifest.plugin;
+      expect([panel.pluginId, panel.pluginVersion]).toEqual([spec.pluginId, spec.pluginVersion]);
+      const groups = panel.pages.flatMap((page) => page.groups);
+      const bindings = groups.flatMap((group) => {
+        expect(group.columns).toBe(group.controls.length);
+        return group.controls.map((control) => {
+          if (!("parameter" in control)) throw new Error(`Missing binding in ${group.title}`);
+          expect(control.label?.length).toBeLessThanOrEqual(9);
+          return control.parameter;
+        });
+      });
+      expect(bindings.sort()).toEqual(spec.parameters.map((p) => p.id).sort());
     }
     expect(verifyPlugins(engine, output).diagnostics.every((plugin) => plugin.faults === 0)).toBe(true);
     const project = createDrumSong();

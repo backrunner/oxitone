@@ -1,0 +1,106 @@
+{
+  "uiVersion": "1.0",
+  "pluginId": "example.drums",
+  "pluginVersion": "1.0.0",
+  "title": "Circuit Drums",
+  "size": {
+    "width": 752,
+    "height": 368
+  },
+  "pages": [
+    {
+      "id": "kit",
+      "title": "Kit shaping",
+      "groups": [
+        {
+          "id": "kick",
+          "title": "Kick",
+          "columns": 4,
+          "controls": [
+            {
+              "kind": "knob",
+              "parameter": "kickTune",
+              "label": "Tune"
+            },
+            {
+              "kind": "knob",
+              "parameter": "kickSweep",
+              "label": "Sweep"
+            },
+            {
+              "kind": "knob",
+              "parameter": "kickClick",
+              "label": "Click"
+            },
+            {
+              "kind": "knob",
+              "parameter": "kickDecay",
+              "label": "Decay ×"
+            }
+          ]
+        },
+        {
+          "id": "snare",
+          "title": "Snare",
+          "columns": 3,
+          "controls": [
+            {
+              "kind": "knob",
+              "parameter": "snareTune",
+              "label": "Body"
+            },
+            {
+              "kind": "knob",
+              "parameter": "snareSnap",
+              "label": "Snap"
+            },
+            {
+              "kind": "knob",
+              "parameter": "snareDecay",
+              "label": "Decay ×"
+            }
+          ]
+        },
+        {
+          "id": "hats",
+          "title": "Hi-hats",
+          "columns": 3,
+          "controls": [
+            {
+              "kind": "knob",
+              "parameter": "hatTone",
+              "label": "Color"
+            },
+            {
+              "kind": "knob",
+              "parameter": "closedDecay",
+              "label": "Closed ×"
+            },
+            {
+              "kind": "knob",
+              "parameter": "openDecay",
+              "label": "Open ×"
+            }
+          ]
+        },
+        {
+          "id": "master",
+          "title": "Master",
+          "columns": 2,
+          "controls": [
+            {
+              "kind": "knob",
+              "parameter": "decay",
+              "label": "Decay ×"
+            },
+            {
+              "kind": "knob",
+              "parameter": "volume",
+              "label": "Output"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

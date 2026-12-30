@@ -16,7 +16,9 @@ pnpm example:patina
 pnpm daw examples/patina
 ```
 
-The first command builds `oxitone.patina.oxp`, `oxitone.additive.oxp` and `example.drums.oxp` into `examples/patina/target/` and renders `target/velvet-attic.wav` offline without opening an audio device. The second opens the project in the native DAW with Patina's three-page GPUI panel (**Color & Digital**, **Timbre & Master**, **Drift & Texture**).
+The first command builds `oxitone.patina.oxp`, `oxitone.additive.oxp` and `example.drums.oxp` into `examples/patina/target/` and renders `target/velvet-attic.wav` offline without opening an audio device. The second opens the project in the native DAW with Patina's three-page GPUI panel (**Color**, **Tone**, **Motion**).
+
+**Color** pairs saturation with digital processing. **Tone** combines the medium profile and filters with stereo and output controls. **Motion** holds pitch drift and surface texture. A × label indicates a multiplier. Set **Width ×** to 1 for the original stereo width, or 0 to collapse it to mono.
 
 ## Signal chain & parameters
 
