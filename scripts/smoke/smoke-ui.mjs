@@ -67,7 +67,9 @@ const startedAt = new Date().toISOString();
 await record("running");
 for (const [name, size, appearance, flags, expected] of scenarios) {
   const env = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !key.startsWith("OXITONE_PREVIEW_CAPTURE")),
+    Object.entries(process.env).filter(
+      ([key]) => key === "OXITONE_PREVIEW_CAPTURE_BACKGROUND" || !key.startsWith("OXITONE_PREVIEW_CAPTURE"),
+    ),
   );
   for (const [key, value] of Object.entries(flags)) env[`OXITONE_PREVIEW_CAPTURE_${key}`] = value;
   env.OXITONE_PREVIEW_CAPTURE_SIZE = size;

@@ -1,16 +1,7 @@
 /** Exercise a relocated app with no shell Node, checkout module path, speaker output or user projects. */
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -18,6 +9,8 @@ import { fileURLToPath } from "node:url";
 import { exportDemoKit } from "../release/daw-demo-kit.mjs";
 import { editArchive } from "./daw-archive-edit.mjs";
 import { captureMeters } from "./daw-meters.mjs";
+import { exerciseLaunchServices } from "./daw-launch.mjs";
+import { exerciseStarter } from "./daw-starter.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const profile = process.argv.includes("--debug") ? "debug" : "release";
@@ -25,7 +18,8 @@ const kit = process.argv.includes("--demo-kit");
 if (kit) assert.equal(profile, "release", "Capture demo media with a release build");
 const source = join(root, "target", profile, "Oxitone.app");
 const work = mkdtempSync(join(realpathSync(tmpdir()), "Oxitone smoke 音乐 "));
-const app = join(work, "Oxitone.app");
+const installation = join(work, "Installation");
+const app = join(installation, "Oxitone.app");
 const executable = join(app, "Contents/MacOS/Oxitone");
 const report = join(root, "target/daw-review", profile);
 const env = {
@@ -33,6 +27,7 @@ const env = {
   TMPDIR: work,
   PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
   OXITONE_PREVIEW_SIMULATED: "1",
+  OXITONE_PREVIEW_CAPTURE_BACKGROUND: process.env.OXITONE_PREVIEW_CAPTURE_BACKGROUND,
   OXITONE_PREVIEW_APPEARANCE: "dark",
   OXITONE_NO_UPDATE_CHECK: "1",
 };
@@ -72,7 +67,7 @@ async function capture(name, args, overrides = {}, { testSave = false, command =
   assert.equal(code, 0, log);
   assert(existsSync(path) && statSync(path).size > 10000, log);
   if (overrides.OXITONE_PREVIEW_CAPTURE_DESKTOP) {
-    assert(!log.includes("Oxitone document bridge"), "No project should have run");
+    assert.equal(log.includes("Oxitone document bridge"), overrides.OXITONE_PREVIEW_CAPTURE_DESKTOP === "loading", log);
     assert(log.includes("Desktop " + overrides.OXITONE_PREVIEW_CAPTURE_DESKTOP + " verified"), log);
   } else assert(log.includes("Preview capture saved"), log);
   if (overrides.OXITONE_PREVIEW_CAPTURE_LAYOUT === "explore") {
@@ -113,6 +108,8 @@ async function capture(name, args, overrides = {}, { testSave = false, command =
 
 try {
   mkdirSync(report, { recursive: true });
+  // A manifest outside the SDK that would fail if a worker tried to hash it like a project file.
+  mkdirSync(join(installation, "pnpm-lock.yaml"), { recursive: true });
   execFileSync("ditto", [source, app]);
   execFileSync("codesign", ["--verify", "--strict", "--deep", app]);
   const plist = (key) =>
@@ -126,6 +123,12 @@ try {
   assert.equal(plist("CFBundleDocumentTypes.0.LSItemContentTypes.0"), "org.oxitone.project");
   assert.equal(plist(declaration + ".UTTypeIdentifier"), "org.oxitone.project");
   await capture("welcome", [], { OXITONE_PREVIEW_CAPTURE_DESKTOP: "welcome" });
+  await capture("recent", [], {
+    OXITONE_PREVIEW_CAPTURE_DESKTOP: "recent",
+    OXITONE_PREVIEW_CAPTURE_SIZE: "1060x720",
+    OXITONE_PREVIEW_APPEARANCE: "light",
+  });
+  await capture("loading", ["--create", join(work, "Launch.oxi")], { OXITONE_PREVIEW_CAPTURE_DESKTOP: "loading" });
   await capture(
     "project",
     ["--create", fresh],
@@ -162,8 +165,7 @@ try {
     assert(Math.abs(60_000_000 / data.readUIntBE(marker + 3, 3) - bpm) < 0.001, "Unexpected tempo after unpack");
   }
   console.log("Verified independent saves and MIDI tempos at 127 and 131 BPM");
-  await capture("folder", ["--create", join(work, "Folder")]);
-  assert(existsSync(join(work, "Folder/src/song.ts")));
+  await exerciseStarter({ capture, node, cli, work, env: cliEnv });
   // The graph may arrive before the document's channel order. Wait for both
   // so the first wavetable in the demo is always the same instrument.
   const performance = { OXITONE_PREVIEW_CAPTURE_LAYOUT: "performance", OXITONE_PREVIEW_CAPTURE_SAVED: "1" };
@@ -213,34 +215,8 @@ try {
     OXITONE_PREVIEW_CAPTURE_SIZE: "1060x720",
   });
   assert.deepEqual(readFileSync(demo), original);
-  const finder = join(work, "finder.log");
-  writeFileSync(finder, "");
-  execFileSync(
-    "/usr/bin/open",
-    [
-      "-n",
-      "-W",
-      "-a",
-      app,
-      "--stderr",
-      finder,
-      "--env",
-      "OXITONE_PREVIEW_SIMULATED=1",
-      "--env",
-      "OXITONE_PREVIEW_CAPTURE=" + finder,
-      "--env",
-      "OXITONE_PREVIEW_CAPTURE_DESKTOP=finder",
-      "--env",
-      "OXITONE_PREVIEW_APPEARANCE=dark",
-      demo,
-    ],
-    { timeout: 90000 },
-  );
-  const log = readFileSync(finder, "utf8").normalize();
-  assert(log.includes("Finder confirmation presented for " + demo.normalize()), log);
-  assert(!log.includes("Oxitone document bridge"), log);
-  assert.deepEqual(readFileSync(demo), original);
-  console.log("Verified Launch Services and .oxi association. Screenshots in " + report);
+  exerciseLaunchServices({ source, app, work, demo });
+  console.log("Screenshots in " + report);
   if (kit) {
     const meters = await captureMeters({ work, demo, node, cli, app, env: cliEnv, capture });
     exportDemoKit({ node, cli, env: cliEnv, report, demo, meters });

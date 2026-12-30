@@ -5,10 +5,13 @@ import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { ProjectDocument } from "../../packages/cli/dist/source/index.js";
+import { dawCodeFixture } from "./daw-code-fixture.mjs";
 import { dawPluginFixture } from "./daw-plugin-fixture.mjs";
 import { dawSampleFixture } from "./daw-sample-fixture.mjs";
 
 const root = await mkdtemp(join(tmpdir(), "oxitone-daw-smoke-"));
+const profile = process.argv.includes("--release") ? "release" : "debug";
+const viewer = resolve("target", profile, "Oxitone Preview.app");
 const automation = !!process.env.OXITONE_PREVIEW_CAPTURE_AUTOMATION;
 const configuration = !!process.env.OXITONE_PREVIEW_CAPTURE_CONFIGURATION;
 const patterns = !!process.env.OXITONE_PREVIEW_CAPTURE_PATTERNS;
@@ -103,15 +106,21 @@ export default project;
         "instrument: wavetable({ oscA: { wave: 'triangle' } }), effectChain: [{ pluginId: 'oxitone.multiband-dynamics', pluginVersion: '1.0.0', parameters: {} }, { pluginId: 'oxitone.delay', pluginVersion: '1.0.0', parameters: {}, mix: 0.35 }, { pluginId: 'oxitone.reverb', pluginVersion: '1.0.0', parameters: {}, mix: 0.6, bypass: true }]",
       ),
     );
+  const checkCodeFiles = process.env.OXITONE_PREVIEW_CAPTURE_CODE ? await dawCodeFixture(root) : undefined;
   const checkPluginFiles = configuration ? await dawPluginFixture(root, entry) : undefined;
   if (process.env.OXITONE_PREVIEW_CAPTURE_SAMPLES) await dawSampleFixture(root, entry);
   // An explicit abort remains a failure even if the CLI handles SIGTERM and exits with status 0.
   const deadline = AbortSignal.timeout(150_000);
   const result = await promisify(execFile)(
     process.execPath,
-    ["packages/cli/dist/index.js", "daw", entry, "--viewer", resolve("target/debug/Oxitone Preview.app")],
+    ["packages/cli/dist/index.js", "daw", entry, "--viewer", viewer],
     {
-      env: { ...process.env, OXITONE_PREVIEW_CAPTURE: output, OXITONE_PREVIEW_CAPTURE_DAW: "1" },
+      env: {
+        ...process.env,
+        OXITONE_PREVIEW_SIMULATED: "1",
+        OXITONE_PREVIEW_CAPTURE: output,
+        OXITONE_PREVIEW_CAPTURE_DAW: "1",
+      },
       signal: deadline,
       maxBuffer: 1024 * 1024,
     },
@@ -165,6 +174,7 @@ export default project;
   const exported = process.env.OXITONE_PREVIEW_CAPTURE_EXPORT;
   if (exported && !result.stderr.includes(`Audio export smoke passed for ${exported} at `))
     throw new Error(result.stderr);
+  await checkCodeFiles?.();
   await checkPluginFiles?.();
   if (process.env.OXITONE_PREVIEW_CAPTURE_SAMPLES && !result.stderr.includes("Sample browser smoke passed:"))
     throw new Error(result.stderr);
@@ -181,6 +191,13 @@ export default project;
   const reopened = await ProjectDocument.open({ entry });
   try {
     const snapshot = reopened.frame?.snapshot;
+    if (
+      exported === "wav" &&
+      (!result.stderr.includes("Export source smoke passed:") ||
+        snapshot?.name !== "Revised" ||
+        snapshot.sampleRate !== 96000)
+    )
+      throw new Error("The corrected export draft did not survive Save and reopen");
     if (process.env.OXITONE_PREVIEW_CAPTURE_INSERTS === "1") {
       const chain = snapshot?.channels.find((channel) => channel.name === "Keys")?.effectChain;
       const automation = snapshot?.automation.find(
@@ -197,7 +214,9 @@ export default project;
         !destination ||
         bus.sends.length !== 1 ||
         bus.sends[0].destinationId !== destination.id ||
-        bus.sends[0].ratio !== 0.5
+        bus.sends[0].ratio !== 1 ||
+        bus.sends[0].preFader ||
+        bus.sends[0].sidechain
       )
         throw new Error("Routing picker failed to persist the channel output and seventh available send");
     }

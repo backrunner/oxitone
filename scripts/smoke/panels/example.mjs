@@ -79,7 +79,7 @@ function addEffect(id) {
   return `channel.addEffect(effectPlugin("oxitone.${id}"${parameters}${extra}));\n`;
 }
 
-function source(id, samples) {
+function source(id, samples, before) {
   const instrument = instruments.includes(id);
   const scope = instrument ? id : "wavetable";
   const api = scope === "noise" ? "whiteNoise" : scope;
@@ -95,19 +95,19 @@ project.setTempo(120);
 
 ${samples}const sound = ${voice};
 const channel = project.addChannel({ name: "${channel}", level: ${level}, instrument: sound });
-${instrument ? "" : addEffect(id)}
+${instrument ? "" : [...before, id].map(addEffect).join("")}
 ${phrase(id)}
 export default project;
 `;
 }
 
-export async function createExample(id, root, cli) {
+export async function createExample(id, root, cli, before = []) {
   const load = (file) => import(pathToFileURL(join(cli, "dist", file)).href);
   const { createProject } = await load("project-cmd/init.js");
   const { packProject } = await load("source/index.js");
   const directory = join(root, id);
   await createProject(directory, "Oxitone " + title(id));
   const samples = await exampleSamples(directory, id);
-  await writeFile(join(directory, "src/song.ts"), source(id, samples));
+  await writeFile(join(directory, "src/song.ts"), source(id, samples, before));
   return packProject(directory);
 }
