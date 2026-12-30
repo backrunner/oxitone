@@ -68,7 +68,6 @@ pub struct GeneratorClipRef {
 #[serde(rename_all = "camelCase")]
 pub struct GeneratorJobView {
     pub id: String,
-    #[allow(dead_code)]
     pub generator: String,
     pub generator_name: String,
     pub action_id: String,
@@ -121,7 +120,6 @@ pub enum GeneratorArtifact {
         start_beat: f64,
         duration_beats: f64,
         #[serde(default)]
-        #[allow(dead_code)]
         source_clip: Option<GeneratorClipRef>,
     },
     Pattern {

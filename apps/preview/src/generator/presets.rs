@@ -1,4 +1,4 @@
-//! Built-in Suno MCP presets, field defaults, and server registration submission.
+//! Built-in Suno MCP presets and generator request submission.
 use crate::{
     app::preview::Preview,
     document::wire::DocumentOperation,
@@ -7,8 +7,6 @@ use crate::{
         McpTransportSpec,
     },
 };
-use serde_json::Value;
-use std::collections::BTreeMap;
 
 impl Preview {
     pub fn submit_add_mcp(&mut self) {
@@ -114,24 +112,26 @@ impl Preview {
             .filter(|v| v.is_finite() && *v > 0.);
         let (Some(start_beat), Some(duration_beats)) = (start_beat, duration_beats) else {
             self.document.generators.error =
-                Some("Start beat (>= 0) and length beats (> 0) must be finite numbers".into());
+                Some("Use a start beat of 0 or later and a length greater than 0.".into());
+            self.document
+                .generators
+                .scroll
+                .set_offset(gpui::Point::default());
             return;
         };
         let key = format!("{handle}/{}", action.id);
-        let mut values: BTreeMap<String, Value> = self
-            .document
-            .generators
-            .field_values
-            .get(&key)
-            .cloned()
-            .unwrap_or_default();
-        for field in &action.fields {
-            if !values.contains_key(&field.id) {
-                if let Some(default) = default_field_value(field) {
-                    values.insert(field.id.clone(), default);
-                }
+        let values = match super::values::submission(
+            &action.fields,
+            self.document.generators.field_values.get(&key),
+        ) {
+            Ok(values) => values,
+            Err(message) => {
+                let ui = &mut self.document.generators;
+                ui.error = Some(message);
+                ui.scroll.set_offset(gpui::Point::default());
+                return;
             }
-        }
+        };
         let track = self.effective_target_track();
         let source_clip = (action.kind == "transformAudio")
             .then(|| self.selected_sample_clip_ref())
@@ -152,24 +152,6 @@ impl Preview {
             },
         });
     }
-}
-
-pub fn default_field_value(field: &GeneratorField) -> Option<Value> {
-    if let Some(v) = &field.default_text {
-        return Some(Value::String(v.clone()));
-    }
-    if let Some(v) = field.default_number {
-        return Some(Value::from(v));
-    }
-    if let Some(v) = field.default_toggle {
-        return Some(Value::Bool(v));
-    }
-    if field.kind == "select" {
-        if let Some(first) = field.options.as_ref().and_then(|o| o.first()) {
-            return Some(Value::String(first.clone()));
-        }
-    }
-    None
 }
 
 fn suno_polling_spec() -> McpPollingSpec {

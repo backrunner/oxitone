@@ -114,6 +114,9 @@ impl Preview {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.generator_focused(window, cx) {
+            return;
+        }
         let key = &event.keystroke;
         let command = key.modifiers.platform || key.modifiers.control;
         if command && key.key == "e" && !key.modifiers.alt && !key.modifiers.shift {
@@ -176,7 +179,9 @@ impl Preview {
         if self.plugin_search_key(event, cx) {
             return;
         }
-        if self.generator_key(event, cx) {
+        if self.generator_picker_key(key.key.as_str()) {
+            cx.stop_propagation();
+            cx.notify();
             return;
         }
         let key = &event.keystroke;

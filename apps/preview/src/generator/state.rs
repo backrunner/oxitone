@@ -5,9 +5,10 @@ use crate::{
     playlist::edit::ResourceKind,
     workspace::windows::manager::WindowId,
 };
-use gpui::ScrollHandle;
+use gpui::{ScrollHandle, UniformListScrollHandle};
 use serde_json::Value;
 use std::collections::BTreeMap;
+use std::{cell::RefCell, rc::Rc};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GeneratorInputTarget {
@@ -22,10 +23,13 @@ pub enum GeneratorInputTarget {
     Field(String),
 }
 
+pub type GeneratorAreas = Rc<RefCell<BTreeMap<String, gpui::Bounds<gpui::Pixels>>>>;
+
 pub struct GeneratorUi {
     pub open: bool,
     pub selected_generator: Option<String>,
     pub selected_action: Option<String>,
+    pub(crate) picker: Option<super::picker::Picker>,
     pub adding_mcp: bool,
     pub mcp_transport: String,
     pub mcp_id: String,
@@ -42,10 +46,12 @@ pub struct GeneratorUi {
     pub mute_source_clip: bool,
     pub add_mcp_pending: Option<String>,
     pub field_values: BTreeMap<String, BTreeMap<String, Value>>,
-    pub active_input: Option<(GeneratorInputTarget, String)>,
-    pub select_all: bool,
+    pub active_input: Option<super::input::FieldEditor>,
+    pub areas: Option<GeneratorAreas>,
     pub error: Option<String>,
     pub scroll: ScrollHandle,
+    pub take_scroll: UniformListScrollHandle,
+    pub job_scroll: UniformListScrollHandle,
 }
 
 impl Default for GeneratorUi {
@@ -54,6 +60,7 @@ impl Default for GeneratorUi {
             open: false,
             selected_generator: None,
             selected_action: None,
+            picker: None,
             adding_mcp: false,
             mcp_transport: "http".into(),
             mcp_id: String::new(),
@@ -71,9 +78,11 @@ impl Default for GeneratorUi {
             add_mcp_pending: None,
             field_values: BTreeMap::new(),
             active_input: None,
-            select_all: false,
+            areas: Default::default(),
             error: None,
             scroll: ScrollHandle::new(),
+            take_scroll: UniformListScrollHandle::new(),
+            job_scroll: UniformListScrollHandle::new(),
         }
     }
 }
@@ -82,6 +91,8 @@ impl Preview {
     pub fn prefill_suno_mcp(&mut self) {
         let ui = &mut self.document.generators;
         ui.adding_mcp = true;
+        ui.picker = None;
+        ui.scroll.set_offset(gpui::Point::default());
         ui.mcp_transport = "http".into();
         ui.mcp_id = "oxitone.suno".into();
         ui.mcp_name = "Suno MCP".into();
@@ -131,6 +142,7 @@ impl Preview {
             .and_then(|id| order.and_then(|o| o.tracks.iter().position(|t| t == id)));
         let ui = &mut self.document.generators;
         ui.open = true;
+        ui.picker = None;
         ui.active_input = None;
         ui.error = None;
         ui.target_track = target_track;
@@ -166,16 +178,10 @@ impl Preview {
                 }
             }
         }
-        if self.active_generator().is_none() && !self.document.generators.adding_mcp {
-            let empty = self
-                .document
-                .view
-                .as_ref()
-                .is_none_or(|v| v.generators.is_empty());
-            if empty {
-                self.prefill_suno_mcp();
-            }
-        }
+        self.document
+            .generators
+            .scroll
+            .set_offset(gpui::Point::default());
         self.document.windows.focus(WindowId::Generators);
     }
 
