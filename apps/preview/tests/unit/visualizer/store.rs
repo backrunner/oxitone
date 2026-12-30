@@ -15,7 +15,7 @@ fn a_full_window_of_silence_does_not_qualify_as_a_signal() {
     let mut fft = FftScratch::default();
     let mut spectrum = SpectrumState::default();
     let mut osc = OscilloscopeState::default();
-    let mut vectors = VectorscopeState::default();
+    let mut vectors = VectorscopeState::new(48_000);
     let mut spectrogram = SpectrogramState::default();
     let mut loudness = LoudnessState::new(48000);
     let silent = vec![0.; 9600];

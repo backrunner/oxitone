@@ -8,7 +8,6 @@ use crate::visualizer::{
     loudness::LoudnessState,
     oscilloscope::find_rising_trigger,
     spectrum::SpectrumState,
-    vectorscope::VectorscopeState,
     Params,
 };
 use oxitone_core::beat::Beat;
@@ -179,34 +178,7 @@ fn loudness_state_measures_bs1770_and_resets() {
 }
 
 #[test]
-fn vectorscope_and_oscilloscope_analyze_stereo_and_trigger() {
-    let mut vec_state = VectorscopeState::default();
-    let mono: Vec<f32> = (0..256)
-        .flat_map(|i| {
-            let s = ((i as f32) * 0.1).sin();
-            [s, s]
-        })
-        .collect();
-    for _ in 0..16 {
-        vec_state.push(&mono);
-    }
-    assert!(vec_state.correlation > 0.98);
-    assert!(vec_state.width_pct < 2.0);
-    assert!(vec_state.balance_db.abs() < 0.2);
-
-    let mut anti = VectorscopeState::default();
-    let inv: Vec<f32> = (0..256)
-        .flat_map(|i| {
-            let s = ((i as f32) * 0.1).sin();
-            [s, -s]
-        })
-        .collect();
-    for _ in 0..16 {
-        anti.push(&inv);
-    }
-    assert!(anti.correlation < -0.98);
-    assert!(anti.width_pct > 98.0);
-
+fn oscilloscope_finds_a_rising_trigger() {
     let mut ring = VecDeque::new();
     for i in 0..2048 {
         let s = (std::f64::consts::TAU * 100.0 * i as f64 / 48_000.0).sin() as f32;

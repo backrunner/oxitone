@@ -1,6 +1,5 @@
-//! GPUI canvas rendering for polar goniometer, Lissajous scope, and stereo meters.
-use super::vectorscope::{VectorscopeState, MAX_CHUNKS};
-use super::Params;
+//! GPUI canvas rendering for the stereo point cloud and meters.
+use super::{vectorscope::VectorscopeState, vectorscope_trace::Display, Params};
 use crate::app::preview::alpha;
 use crate::plugin::panel::window::PluginWindow;
 use crate::ui::tokens::font;
@@ -8,15 +7,13 @@ use gpui::{prelude::*, *};
 
 pub fn view(state: Option<&VectorscopeState>, p: &Params<'_>, this: &PluginWindow) -> Div {
     let t = this.screen_theme();
-    let xy = p.i("mode", 0) == 1;
-    let signal = state.is_some_and(|s| s.signal);
-    let persistence = p.v("persistence", 0.6) as f32;
-    let gain_lin = 10.0_f32.powf(p.v("gainDb", 0.0) as f32 / 20.0);
-    let keep = (1.0 + persistence * (MAX_CHUNKS - 1) as f32).round() as usize;
-    let chunks = state.map(|s| s.tail_chunks(keep)).unwrap_or_default();
-    let corr = state.map_or(0.0, |s| s.correlation);
-    let width_pct = state.map_or(0.0, |s| s.width_pct);
-    let balance_db = state.map_or(0.0, |s| s.balance_db);
+    let display = Display::new(p, t.accent, this.width, this.height);
+    let image = state.map(|s| s.texture.frame(s, display));
+    let meters = state.and_then(VectorscopeState::meters);
+    let correlation = meters.as_ref().and_then(|m| m.correlation);
+    let corr = correlation.unwrap_or_default();
+    let width_pct = meters.as_ref().map_or(0., |m| m.width_pct);
+    let balance_db = meters.as_ref().map_or(0., |m| m.balance_db);
 
     div()
         .w_full()
@@ -37,24 +34,16 @@ pub fn view(state: Option<&VectorscopeState>, p: &Params<'_>, this: &PluginWindo
                                     (bounds.size.width - side) * 0.5,
                                     (bounds.size.height - side) * 0.5,
                                 ),
-                            size(side.max(px(1.0)), side.max(px(1.0))),
+                            size(side, side),
                         );
-                        super::goniometer::guides(at, bounds, xy, t, window, cx);
-                        let total = chunks.len().max(1);
-                        window.with_content_mask(Some(ContentMask { bounds }), |window| {
-                            for (age, chunk) in chunks.iter().enumerate() {
-                                let a = 0.06 + 0.78 * ((age + 1) as f32 / total as f32).powi(2);
-                                crate::plugin::plot::visuals::trace(
-                                    at,
-                                    chunk
-                                        .iter()
-                                        .map(|&s| super::goniometer::project(s, gain_lin, xy)),
-                                    alpha(t.accent, a).into(),
-                                    if age + 1 == total { 1.35 } else { 0.9 },
-                                    window,
-                                );
+                        super::goniometer::guides(at, bounds, display.mode, t, window, cx);
+                        if let Some(image) = image {
+                            if let Err(e) =
+                                window.paint_image(at, at, Corners::default(), image, 0, false)
+                            {
+                                eprintln!("Could not draw vectorscope: {e}");
                             }
-                        });
+                        }
                     },
                 )
                 .size_full(),
@@ -74,7 +63,7 @@ pub fn view(state: Option<&VectorscopeState>, p: &Params<'_>, this: &PluginWindo
                     true,
                     ["−1", "0", "+1"],
                     format!("{corr:+.2}"),
-                    signal.then_some(corr),
+                    correlation,
                     if corr < 0. { t.danger } else { t.accent },
                     t,
                 ))
@@ -83,7 +72,7 @@ pub fn view(state: Option<&VectorscopeState>, p: &Params<'_>, this: &PluginWindo
                     false,
                     ["0", "50", "100%"],
                     format!("{width_pct:.0}%"),
-                    signal.then_some(width_pct * 0.01),
+                    meters.as_ref().map(|m| m.width_pct * 0.01),
                     t.secondary,
                     t,
                 ))
@@ -98,7 +87,7 @@ pub fn view(state: Option<&VectorscopeState>, p: &Params<'_>, this: &PluginWindo
                     } else {
                         format!("R {balance_db:.1} dB")
                     },
-                    signal.then_some(balance_db / 24.),
+                    meters.as_ref().map(|m| m.balance_db / 24.),
                     t.gold,
                     t,
                 )),

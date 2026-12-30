@@ -27,7 +27,7 @@ impl AnalyzerState {
         match self {
             Self::Spectrum(s) => s.peak().is_some_and(|(_, db)| db > -90.),
             Self::Oscilloscope(s) => s.rms() > 1e-4,
-            Self::Vectorscope(s) => s.width_pct > 0.5,
+            Self::Vectorscope(s) => s.meters().is_some_and(|m| m.width_pct > 0.5),
             Self::Spectrogram(s) => s.has_full_signal(),
             Self::Loudness(s) => {
                 // The capture project sets a five-second window with 100 ms hops.
@@ -103,7 +103,7 @@ impl VisualizerStore {
                         AnalyzerState::Oscilloscope(OscilloscopeState::default())
                     }
                     "oxitone.vectorscope" => {
-                        AnalyzerState::Vectorscope(VectorscopeState::default())
+                        AnalyzerState::Vectorscope(VectorscopeState::new(sample_rate))
                     }
                     "oxitone.spectrogram" => {
                         AnalyzerState::Spectrogram(SpectrogramState::default())

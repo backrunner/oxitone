@@ -111,7 +111,14 @@ Freeze holds the current display. Bypass stops new measurements.
 - **Oscilloscope** shows sample amplitudes against time or beats. In Trigger mode,
   drag the trigger level. Split L/R triggers on the left channel. Overlay L/R and
   Mid/Side trigger on the mid signal. Hover to read both sample values.
-- **Vectorscope** offers a polar mid/side display or a left/right Lissajous plot.
+- **Vectorscope** plots each stereo sample pair as a dot. Repeated hits brighten
+  the same spot. The default Lissajous M/S view centers the cloud in a diamond.
+  Left and right follow the two diagonal axes. Identical channels form a vertical
+  line. Inverting one of them turns the line horizontal. Switch to XY L/R to
+  plot L horizontally and R vertically.
+  Persistence sets the fade time from 33 to 267 ms. Correlation, width and balance
+  use the last 100 ms regardless of zoom or persistence. Correlation is blank
+  when either channel is silent.
 - **Spectrogram** shows 3.2, 6.4 or 12.8 seconds of captured audio. Stereo averages
   channel power so opposite phases remain visible. Hover for a cell’s time,
   pitch and level before the display tilt.

@@ -21,6 +21,7 @@ pub mod store;
 #[path = "../../tests/unit/visualizer/tests.rs"]
 mod tests;
 pub mod vectorscope;
+mod vectorscope_trace;
 mod vectorscope_view;
 
 pub use store::{AnalyzerState, VisualizerStore};
@@ -44,7 +45,7 @@ pub fn choice_labels(plugin_id: &str, id: &str) -> &'static [&'static str] {
         ("oxitone.spectrum", "channelMode") => &["Stereo", "Left / Right", "Mid / Side"],
         ("oxitone.oscilloscope", "syncMode") => &["Trigger", "Free", "Beat"],
         ("oxitone.oscilloscope", "channelMode") => &["Overlay L/R", "Split L/R", "Mid / Side"],
-        ("oxitone.vectorscope", "mode") => &["Polar M/S", "Lissajous L/R"],
+        ("oxitone.vectorscope", "mode") => &["Lissajous M/S", "XY L/R"],
         ("oxitone.spectrogram", "resolution") => &["512", "1024", "2048"],
         ("oxitone.spectrogram", "speed") => &["Slow", "Medium", "Fast"],
         ("oxitone.spectrogram", "channelMode") => &["Stereo", "Mid", "Side"],

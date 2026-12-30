@@ -1,75 +1,91 @@
-//! Real-time Polar M/S goniometer and Lissajous L/R vectorscope state and stereo metrics.
+//! Full-rate stereo pairs on the insert's sample clock, independent of UI cadence.
+use super::vectorscope_trace::Texture;
 use std::collections::VecDeque;
 
-pub(super) const MAX_CHUNKS: usize = 8;
-const MAX_PER_CHUNK: usize = 512;
+// Eight full tap reads bound the history even for unusually high project rates.
+const MAX_FRAMES: usize = 8 * 8192;
 
-#[derive(Default)]
 pub struct VectorscopeState {
-    chunks: VecDeque<Vec<[f32; 2]>>,
-    pub correlation: f32,
-    pub signal: bool,
+    pairs: VecDeque<[f32; 2]>,
+    sample_rate: u32,
+    pub(super) texture: Texture,
+}
+
+#[derive(Debug, PartialEq)]
+pub(super) struct Meters {
+    pub correlation: Option<f32>,
     pub width_pct: f32,
     pub balance_db: f32,
 }
 
 impl VectorscopeState {
-    pub fn push(&mut self, interleaved: &[f32]) {
-        if interleaved.len() < 2 {
+    pub(super) fn new(sample_rate: u32) -> Self {
+        Self {
+            pairs: VecDeque::new(),
+            sample_rate,
+            texture: Texture::default(),
+        }
+    }
+
+    // Match the former 1–8 refreshes at nominal 30 Hz, including between settings.
+    fn span(&self, persistence: f32) -> usize {
+        let seconds = (1. + 7. * persistence.clamp(0., 1.)) / 30.;
+        ((self.sample_rate as f32 * seconds).round() as usize).clamp(1, MAX_FRAMES)
+    }
+
+    pub(super) fn push(&mut self, interleaved: &[f32]) {
+        let (pairs, _) = interleaved.as_chunks::<2>();
+        if pairs.is_empty() {
             return;
         }
-        let total = interleaved.len() / 2;
-        let stride = total.div_ceil(MAX_PER_CHUNK);
-        let mut chunk = Vec::with_capacity(total.min(MAX_PER_CHUNK));
-        let (mut ll, mut rr, mut lr, mut mm, mut ss) =
-            (0.0_f64, 0.0_f64, 0.0_f64, 0.0_f64, 0.0_f64);
-        for (idx, frame) in interleaved.chunks_exact(2).enumerate() {
-            let l = f64::from(frame[0]);
-            let r = f64::from(frame[1]);
+        let capacity = self.span(1.);
+        let incoming = &pairs[pairs.len().saturating_sub(capacity)..];
+        let discard = (self.pairs.len() + incoming.len()).saturating_sub(capacity);
+        self.pairs.drain(..discard);
+        self.pairs.extend(incoming.iter().copied());
+        self.texture.invalidate();
+    }
+
+    pub(super) fn trail(&self, persistence: f32) -> impl Iterator<Item = ([f32; 2], f32)> + '_ {
+        let span = self.span(persistence);
+        self.pairs
+            .iter()
+            .rev()
+            .take(span)
+            .enumerate()
+            .map(move |(age, &pair)| (pair, 1. - age as f32 / span as f32))
+    }
+
+    /// Integrate raw powers over the last 100 ms before normalizing. Zoom and
+    /// persistence affect the plot only. At startup use just the available frames.
+    pub(super) fn meters(&self) -> Option<Meters> {
+        let count = self
+            .pairs
+            .len()
+            .min((self.sample_rate / 10).max(1) as usize);
+        let (mut ll, mut rr, mut lr, mut ss) = (0., 0., 0., 0.);
+        for &[left, right] in self.pairs.iter().rev().take(count) {
+            let (l, r) = (f64::from(left), f64::from(right));
             ll += l * l;
             rr += r * r;
             lr += l * r;
-            let m = 0.5 * (l + r);
-            let s = 0.5 * (l - r);
-            mm += m * m;
-            ss += s * s;
-            if idx % stride == 0 && chunk.len() < MAX_PER_CHUNK {
-                chunk.push([frame[0], frame[1]]);
-            }
+            ss += (l - r) * (l - r) * 0.25;
         }
-        if !chunk.is_empty() {
-            if self.chunks.len() >= MAX_CHUNKS {
-                self.chunks.pop_front();
-            }
-            self.chunks.push_back(chunk);
+        let floor = count as f64 * 1e-12;
+        if ll.max(rr) <= floor {
+            return None;
         }
-        let denom = (ll * rr).sqrt();
-        let corr = if denom > 1e-12 {
-            (lr / denom).clamp(-1.0, 1.0) as f32
-        } else {
-            0.0
-        };
-        let total_ms = mm + ss;
-        let width = if total_ms > 1e-12 {
-            ((ss / total_ms).sqrt() * 100.0).clamp(0.0, 100.0) as f32
-        } else {
-            0.0
-        };
-        let bal = if ll > 1e-12 || rr > 1e-12 {
-            let rms_l = (ll / total as f64).sqrt().max(1e-6);
-            let rms_r = (rr / total as f64).sqrt().max(1e-6);
-            (20.0 * (rms_r / rms_l).log10()).clamp(-24.0, 24.0) as f32
-        } else {
-            0.0
-        };
-        self.signal = total_ms > 1e-12;
-        self.correlation = self.correlation * 0.65 + corr * 0.35;
-        self.width_pct = self.width_pct * 0.65 + width * 0.35;
-        self.balance_db = self.balance_db * 0.65 + bal * 0.35;
-    }
-
-    pub(super) fn tail_chunks(&self, keep: usize) -> Vec<Vec<[f32; 2]>> {
-        let skip = self.chunks.len().saturating_sub(keep);
-        self.chunks.iter().skip(skip).cloned().collect()
+        let correlation =
+            (ll.min(rr) > floor).then(|| (lr / (ll * rr).sqrt()).clamp(-1., 1.) as f32);
+        let total_ms = (ll + rr) * 0.5;
+        Some(Meters {
+            correlation,
+            width_pct: (100. * (ss / total_ms).sqrt()).min(100.) as f32,
+            balance_db: (10. * (rr / ll).log10()).clamp(-24., 24.) as f32,
+        })
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/visualizer/vectorscope.rs"]
+mod tests;
