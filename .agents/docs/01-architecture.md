@@ -92,6 +92,13 @@ oxitone/
 
 The first npm package may bundle `@oxitone/core`, `@oxitone/protocol`, and the native resolver for ergonomics. Subpath packages remain separately testable and must not create circular dependencies.
 
+为降低新建和双向编辑时每次独立求值的装载与读集复核开销，`@oxitone/core` 的 JS 将内部模块
+合并为共享分块，保留 `index` 和 `package.json` 中三个条件导入各自的 Node、browser 入口。
+每次加载的 `@oxitone/protocol` 只用一个 JS 入口，构建期的 `generate` 与 `gen/output`
+分离，确保浏览器和求值进程不加载生成器，schema 路径仍以 `dist/gen/output.js` 定位仓库。
+声明文件仍逐模块生成。其他包默认保持模块路径，尤其是 CLI worker 和 Wasm 的相对资源路径。
+每次求值继续在新进程内执行，并逐个复核实际加载的文件。
+
 统一入口 `oxitone`（packages/sdk）依赖 core、samples、native；可选 `oxitone/oxp`、`oxitone/vst3`、`oxitone/mcp` 与
 `oxitone/soundpacks` 子路径分别转出 `@oxitone/oxp`、`@oxitone/vst3`、`@oxitone/mcp` 与 `@oxitone/soundpacks`，
 不会改变主入口运行时；core/samples/midi/oxp 依赖底层 `@oxitone/native` 或 `@oxitone/protocol`，不能反向依赖统一入口。

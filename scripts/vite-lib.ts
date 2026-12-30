@@ -13,13 +13,14 @@ export interface LibBuildOptions {
   emptyOutDir?: boolean;
   /** Extra externals beyond dependencies/peerDependencies/node builtins. */
   externals?: (string | RegExp)[];
+  /** Opt into shared chunks behind these src-relative entry names (without .ts). */
+  bundleEntries?: readonly string[];
 }
 
 /**
- * Library build shared by every workspace package: vite/rolldown emits one ESM
- * module per source file (like `tsc -p tsconfig.build.json`) so relative
- * `import.meta.url` lookups (worker files, wasm, package resources) keep
- * working, while declarations come from vite-plugin-dts.
+ * Default to one ESM file per module so relative import.meta.url lookups
+ * (workers, wasm and package resources) keep working. Declarations always
+ * follow the TypeScript source tree, even for packages with bundled JS.
  */
 export function libConfig(options: LibBuildOptions): UserConfig {
   const { packageDir } = options;
@@ -44,11 +45,8 @@ export function libConfig(options: LibBuildOptions): UserConfig {
 
   const srcRoot = join(packageDir, "src");
   const outDir = join(packageDir, "dist");
-  const input = Object.fromEntries(
-    globSync("**/*.ts", { cwd: srcRoot })
-      .map((file) => file.replace(/\.ts$/, ""))
-      .map((name) => [name, join(srcRoot, `${name}.ts`)]),
-  );
+  const entries = options.bundleEntries ?? globSync("**/*.ts", { cwd: srcRoot }).map((file) => file.slice(0, -3));
+  const input = Object.fromEntries(entries.map((name) => [name, join(srcRoot, `${name}.ts`)]));
 
   const binEntries: string[] =
     typeof manifest.bin === "string"
@@ -70,8 +68,7 @@ export function libConfig(options: LibBuildOptions): UserConfig {
       sourcemap: true,
       minify: false,
       target: options.target ?? "es2022",
-      // Every source file is a lib entry so preserveModules can emit the full
-      // tree; rollupOptions.input alone lets rolldown drop re-export facades.
+      // rollupOptions.input alone lets rolldown drop re-export facades.
       lib: { entry: input, formats: ["es"] },
       rollupOptions: {
         external: isExternal,
@@ -84,8 +81,7 @@ export function libConfig(options: LibBuildOptions): UserConfig {
         treeshake: false,
         output: {
           format: "es",
-          preserveModules: true,
-          preserveModulesRoot: "src",
+          ...(options.bundleEntries ? {} : { preserveModules: true, preserveModulesRoot: "src" }),
           entryFileNames: "[name].js",
         },
       },
