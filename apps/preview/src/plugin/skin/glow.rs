@@ -35,28 +35,13 @@ fn stroke(points: &[Point<Pixels>], width: f32, color: impl Into<Background>, w:
     }
 }
 
-/// A trace on a lit display: wide halo, saturated body and a nearly white core.
+/// A narrow light spill keeps neighboring curves distinguishable at crossings.
 pub(crate) fn beam(points: &[Point<Pixels>], color: u32, width: f32, w: &mut Window) {
     if points.len() < 2 {
         return;
     }
-    for (spread, opacity) in [
-        (9., 0.018),
-        (7., 0.024),
-        (5.4, 0.034),
-        (4., 0.05),
-        (2.9, 0.08),
-        (2., 0.15),
-    ] {
-        stroke(points, width * spread, alpha(color, opacity), w);
-    }
-    stroke(points, width, rgb(color), w);
-    stroke(
-        points,
-        width * 0.42,
-        alpha(mix(color, 0xffffff, 0.72), 0.85),
-        w,
-    );
+    stroke(points, width * 2.8, alpha(color, 0.11), w);
+    stroke(points, width, rgb(mix(color, 0xffffff, 0.13)), w);
 }
 
 /// A lamp or tracking dot.

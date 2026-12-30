@@ -14,6 +14,13 @@ fn range(text: &str) -> Option<Range<u32>> {
     (!beats.is_empty()).then_some(beats)
 }
 
+pub(super) fn revision() -> u64 {
+    std::env::var("OXITONE_PREVIEW_CAPTURE_REVISION")
+        .ok()
+        .map(|v| v.parse::<u64>().expect("capture revision must be u64"))
+        .unwrap_or(1)
+}
+
 impl Timing {
     pub fn read(multi_stage: bool, watch: bool) -> Self {
         let beats = std::env::var("OXITONE_PREVIEW_CAPTURE_BEATS")

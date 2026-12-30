@@ -3,10 +3,10 @@ use super::{
     fft::FftScratch, loudness::LoudnessState, oscilloscope::OscilloscopeState,
     spectrogram::SpectrogramState, spectrum::SpectrumState, vectorscope::VectorscopeState, Params,
 };
-use crate::{engine::model::ViewProject, plugin::details::DetailTarget};
-use oxitone_core::wire::EffectRef;
-use oxitone_render::preview::InsertTapSlot;
-use std::collections::{HashMap, HashSet};
+use crate::plugin::details::DetailTarget;
+use oxitone_core::wire::{EffectRef, ProjectSnapshot};
+use oxitone_render::preview::{InsertTapNode, InsertTapSlot};
+use std::collections::HashMap;
 
 #[cfg(test)]
 #[path = "../../tests/unit/visualizer/store.rs"]
@@ -21,6 +21,23 @@ pub enum AnalyzerState {
 }
 
 impl AnalyzerState {
+    fn attach(plugin: &str, previous: Option<Self>, rate: u32) -> Option<Self> {
+        use AnalyzerState::*;
+        Some(match (plugin, previous) {
+            ("oxitone.spectrum", Some(state @ Spectrum(_)))
+            | ("oxitone.oscilloscope", Some(state @ Oscilloscope(_)))
+            | ("oxitone.vectorscope", Some(state @ Vectorscope(_)))
+            | ("oxitone.spectrogram", Some(state @ Spectrogram(_)))
+            | ("oxitone.loudness", Some(state @ Loudness(_))) => state,
+            ("oxitone.spectrum", _) => Spectrum(SpectrumState::default()),
+            ("oxitone.oscilloscope", _) => Oscilloscope(OscilloscopeState::default()),
+            ("oxitone.vectorscope", _) => Vectorscope(VectorscopeState::new(rate)),
+            ("oxitone.spectrogram", _) => Spectrogram(SpectrogramState::default()),
+            ("oxitone.loudness", _) => Loudness(Box::new(LoudnessState::new(rate))),
+            _ => return None,
+        })
+    }
+
     /// Only for the offline gallery's stereo fixture. Wait for the visible panel,
     /// not the transport or a second, silent instance of the same effect.
     pub(crate) fn ready_for_capture(&self) -> bool {
@@ -41,18 +58,34 @@ impl AnalyzerState {
     }
 }
 
+struct Instance {
+    tick: u64,
+    state: AnalyzerState,
+}
+
+impl Instance {
+    fn reset_loudness(&mut self) {
+        if let AnalyzerState::Loudness(state) = &mut self.state {
+            state.reset();
+            self.tick = self.tick.wrapping_add(1);
+        }
+    }
+}
+
 pub struct VisualizerStore {
-    pub tick: u64,
+    sample_rate: u32,
+    keys: Vec<String>,
     epoch: u64,
     fft: FftScratch,
     scratch: Vec<f32>,
-    pub states: HashMap<String, AnalyzerState>,
+    states: HashMap<String, Instance>,
 }
 
 impl Default for VisualizerStore {
     fn default() -> Self {
         Self {
-            tick: 0,
+            sample_rate: 0,
+            keys: Vec::new(),
             epoch: 0,
             fft: FftScratch::default(),
             scratch: vec![0.0; 16_384],
@@ -62,26 +95,30 @@ impl Default for VisualizerStore {
 }
 
 impl VisualizerStore {
+    pub fn state(&self, identity: &str) -> Option<&AnalyzerState> {
+        self.states.get(identity).map(|entry| &entry.state)
+    }
+
+    pub fn tick(&self, identity: &str) -> Option<u64> {
+        self.states.get(identity).map(|entry| entry.tick)
+    }
+
     pub fn reset_loudness(&mut self, identity: &str) {
-        if let Some(AnalyzerState::Loudness(state)) = self.states.get_mut(identity) {
-            state.reset();
+        if let Some(entry) = self.states.get_mut(identity) {
+            entry.reset_loudness();
         }
     }
 
-    pub fn update(&mut self, project: &ViewProject, epoch: u64, playing: bool) {
-        if epoch != self.epoch {
-            self.epoch = epoch;
-            for state in self.states.values_mut() {
-                if let AnalyzerState::Loudness(l) = state {
-                    l.reset();
-                }
-            }
+    /// Only a new telemetry graph changes the tap order. A source edit can keep an
+    /// instance id but change the analyzer type, even while playback is paused.
+    pub fn attach(&mut self, nodes: &[InsertTapNode], sample_rate: u32) {
+        let mut previous = std::mem::take(&mut self.states);
+        if self.sample_rate != sample_rate {
+            previous.clear();
+            self.sample_rate = sample_rate;
         }
-        let sample_rate = project.snapshot.sample_rate;
-        let sr_f64 = f64::from(sample_rate);
-        let mut active = HashSet::new();
-        let mut any_updated = false;
-        for node in &project.telemetry.inserts {
+        self.keys.clear();
+        for node in nodes {
             let key = node.instance_id.clone().unwrap_or_else(|| {
                 let target = match &node.slot {
                     InsertTapSlot::Channel { channel_id, slot } => {
@@ -91,58 +128,69 @@ impl VisualizerStore {
                         DetailTarget::BusInsert(bus_id.clone(), *slot)
                     }
                 };
-                format!("legacy:{target:?}")
+                crate::plugin::identity::legacy_key(&target)
             });
-            active.insert(key.clone());
-            let entry = self
-                .states
-                .entry(key)
-                .or_insert_with(|| match node.plugin_id.as_str() {
-                    "oxitone.spectrum" => AnalyzerState::Spectrum(SpectrumState::default()),
-                    "oxitone.oscilloscope" => {
-                        AnalyzerState::Oscilloscope(OscilloscopeState::default())
-                    }
-                    "oxitone.vectorscope" => {
-                        AnalyzerState::Vectorscope(VectorscopeState::new(sample_rate))
-                    }
-                    "oxitone.spectrogram" => {
-                        AnalyzerState::Spectrogram(SpectrogramState::default())
-                    }
-                    _ => AnalyzerState::Loudness(Box::new(LoudnessState::new(sample_rate))),
-                });
+            let old = previous.remove(&key).map(|entry| entry.state);
+            if let Some(state) = AnalyzerState::attach(&node.plugin_id, old, sample_rate) {
+                self.states.insert(key.clone(), Instance { tick: 0, state });
+            }
+            self.keys.push(key);
+        }
+    }
 
-            let effect = find_effect(&project.snapshot, &node.slot);
+    pub fn update(
+        &mut self,
+        snapshot: &ProjectSnapshot,
+        nodes: &[InsertTapNode],
+        epoch: u64,
+        playing: bool,
+    ) {
+        if epoch != self.epoch {
+            self.epoch = epoch;
+            for entry in self.states.values_mut() {
+                entry.reset_loudness();
+            }
+        }
+        let sample_rate = snapshot.sample_rate;
+        let sr_f64 = f64::from(sample_rate);
+        debug_assert_eq!(nodes.len(), self.keys.len());
+        for (node, key) in nodes.iter().zip(&self.keys) {
+            let Some(entry) = self.states.get_mut(key) else {
+                continue;
+            };
+            // Drain frozen and paused taps too. Resuming must display new audio.
+            let count = node.tap.read_frames(&mut self.scratch);
+            if count == 0 || !playing {
+                continue;
+            }
+            let effect = find_effect(snapshot, &node.slot);
             let frozen =
                 effect.is_some_and(|e| e.parameters.get("freeze").is_some_and(|&v| v >= 0.5));
             let bypassed = node
                 .tap
                 .effective_bypass(effect.and_then(|e| e.bypass).unwrap_or(false));
-            let count = node.tap.read_frames(&mut self.scratch);
-            if count == 0 || frozen || bypassed || !playing {
+            if frozen || bypassed {
                 continue;
             }
-            any_updated = true;
             let frames = &self.scratch[..count * 2];
             let p = Params::from_effect(effect);
-            match entry {
+            match &mut entry.state {
                 AnalyzerState::Spectrum(s) => s.push(frames, sr_f64, &mut self.fft, &p),
                 AnalyzerState::Oscilloscope(s) => s.push(frames, sr_f64),
                 AnalyzerState::Vectorscope(s) => s.push(frames),
-                AnalyzerState::Spectrogram(s) => s.push(frames, sr_f64, &mut self.fft, &p),
+                AnalyzerState::Spectrogram(s) => {
+                    if !s.push(frames, sr_f64, &mut self.fft, &p) {
+                        continue;
+                    }
+                }
                 AnalyzerState::Loudness(s) => s.push(frames, sample_rate),
             }
-        }
-        self.states.retain(|key, _| active.contains(key));
-        if any_updated {
-            self.tick = self.tick.wrapping_add(1);
+            entry.tick = entry.tick.wrapping_add(1);
         }
     }
 }
 
-fn find_effect<'a>(
-    snapshot: &'a oxitone_core::wire::ProjectSnapshot,
-    slot: &InsertTapSlot,
-) -> Option<&'a EffectRef> {
+fn find_effect<'a>(snapshot: &'a ProjectSnapshot, slot: &InsertTapSlot) -> Option<&'a EffectRef> {
     match slot {
         InsertTapSlot::Channel { channel_id, slot } => snapshot
             .channels

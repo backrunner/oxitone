@@ -15,6 +15,7 @@ pub(crate) mod panel;
 pub(crate) mod parameters;
 pub(crate) mod picker;
 pub(crate) mod plot;
+pub(crate) mod readout;
 pub(crate) mod resources;
 pub(crate) mod sample_map;
 pub(crate) mod scroll;

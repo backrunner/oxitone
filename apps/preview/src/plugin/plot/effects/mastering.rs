@@ -103,7 +103,7 @@ fn imager_field(p: &Input<'_>) -> Plot {
 }
 
 fn dynamic_eq(p: &Input<'_>) -> Plot {
-    let mut plot = Plot::new("Dynamic EQ", "Static and maximum response");
+    let mut plot = Plot::new("Dynamic EQ", "Static / max");
     plot.diagram = crate::plugin::plot::dispatch::Diagram::Equalizer;
     p.frequency_axis(&mut plot);
     plot.baseline = 0.5;

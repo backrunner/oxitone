@@ -54,7 +54,7 @@ pub fn build(p: &Input<'_>) -> Vec<Plot> {
                 rect: [close as f32, 0., (end - close) as f32, 1.],
                 color: 1,
             });
-            plot.detail = "Shaded range retains the current gate state".into();
+            plot.detail = "Shaded range holds the gate state".into();
         }
     }
     crate::plugin::plot::effects::dynamics_handles::transfer(p, &mut plot);

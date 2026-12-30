@@ -79,12 +79,41 @@ pub struct Binding {
     pub horizontal: bool,
     pub pixels: f64,
     fraction: f64,
+    source_fraction: f64,
+    source_value: f64,
     bounded: bool,
 }
+/// Continuous controls with a rail use its actual point length. A waveform
+/// is a relative scrub surface, so its sensitivity is independent of zoom.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Drag {
+    Dial,
+    Waveform,
+    Fader(f32),
+}
+
+impl Drag {
+    pub(crate) fn bind(self, parameter: &ParameterDetail) -> Binding {
+        let (horizontal, length) = match self {
+            Self::Dial => (false, 180.),
+            Self::Waveform => (true, 180.),
+            Self::Fader(width) => (true, f64::from(width)),
+        };
+        Binding::new(
+            parameter.clone(),
+            Range::parameter(&parameter.spec),
+            horizontal,
+            length,
+        )
+    }
+}
+
 impl Binding {
     pub fn new(parameter: ParameterDetail, range: Range, horizontal: bool, pixels: f64) -> Self {
         let fraction = range.fraction(parameter.value);
         Self {
+            source_fraction: fraction,
+            source_value: parameter.value,
             parameter,
             range,
             horizontal,
@@ -115,9 +144,29 @@ impl Binding {
         };
         self.fraction =
             (self.fraction + distance / self.pixels * if fine { 0.1 } else { 1. }).clamp(low, high);
+        // Inverting a log mapping can turn 1000 into 999.9999999999999.
+        // Reuse the exact source at the initial position so a return drag
+        // cannot create an edit. Never resurrect an out-of-view sample offset.
+        if (self.fraction - self.source_fraction).abs() <= 1e-12
+            && (!self.bounded || (0.0..=1.0).contains(&self.source_fraction))
+        {
+            self.fraction = self.source_fraction;
+            self.parameter.value = self.source_value;
+            return self.source_value;
+        }
         let value = self.range.value(self.fraction).clamp(spec.min, spec.max);
         self.parameter.value = if spec.unit == ParameterUnit::Enum {
             value.round()
+        } else if self.parameter.host && spec.id == "mix" {
+            // Subtracting f32 window coordinates can leave a 70% drag at
+            // 0.7000000565. Only remove that noise near a whole percent.
+            // Keep the accumulator continuous for slow moves and Shift.
+            let percent = (value * 100.).round() / 100.;
+            if (value - percent).abs() <= 1e-6 {
+                percent
+            } else {
+                value
+            }
         } else {
             value
         };

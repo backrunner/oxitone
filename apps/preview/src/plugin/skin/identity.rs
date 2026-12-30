@@ -3,16 +3,16 @@ use super::cap::Cap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Finish {
-    /// Deep lacquer lit by the device's two colors.
+    /// Tinted synth panel.
     Aurora,
     /// Neutral powder coat.
     Graphite,
-    /// Brushed rack steel with screws.
+    /// Cool rack steel.
     Steel,
-    /// Satin panel between walnut cheeks.
-    Walnut,
-    /// Fibre weave.
-    Carbon,
+    /// Warm satin finish.
+    Bronze,
+    /// Dark slate finish.
+    Slate,
     /// Smooth coated glass for analysis and correction.
     Glass,
 }
@@ -20,6 +20,7 @@ pub(crate) enum Finish {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Identity {
     pub tagline: &'static str,
+    pub mark: super::mark::Mark,
     /// Light source of the primary trace, dials and lamps on a dark display.
     pub accent: u32,
     pub second: u32,
@@ -29,7 +30,8 @@ pub(crate) struct Identity {
 
 pub(crate) fn identity(plugin_id: &str) -> Option<Identity> {
     use {Cap::*, Finish::*};
-    let (tagline, accent, second, finish, cap) = match plugin_id.strip_prefix("oxitone.")? {
+    let id = plugin_id.strip_prefix("oxitone.")?;
+    let (tagline, accent, second, finish, cap) = match id {
         "wavetable" => (
             "Three-oscillator morphing synth",
             0x45e6c5,
@@ -59,7 +61,7 @@ pub(crate) fn identity(plugin_id: &str) -> Option<Identity> {
             Graphite,
             Spun,
         ),
-        "drumkit" => ("Drum sampler", 0xff6d5a, 0xffb84a, Carbon, Rubber),
+        "drumkit" => ("Drum sampler", 0xff6d5a, 0xffb84a, Slate, Rubber),
         "slicer" => ("Loop slicer", 0x4fc9ff, 0xffd05c, Graphite, Rubber),
 
         "eq" => ("Four-band equalizer", 0xa6ec62, 0x59c5ff, Glass, Halo),
@@ -70,7 +72,7 @@ pub(crate) fn identity(plugin_id: &str) -> Option<Identity> {
             Glass,
             Halo,
         ),
-        "filter" => ("Multimode filter", 0xffab4a, 0x6fd0ff, Walnut, Bakelite),
+        "filter" => ("Multimode filter", 0xffab4a, 0x6fd0ff, Bronze, Bakelite),
         "nonlinear-filter" => ("Driven resonant filter", 0xd4f53c, 0xff7a4a, Steel, Rubber),
         "isolator" => ("Three-band isolator", 0xff5f6d, 0x5ab8ff, Steel, Rubber),
         "bass-contour" => ("Low-end shaper", 0xff9d57, 0x7fd6ff, Graphite, Console),
@@ -118,14 +120,14 @@ pub(crate) fn identity(plugin_id: &str) -> Option<Identity> {
             Rubber,
         ),
 
-        "distortion" => ("Four-mode distortion", 0xff5b36, 0xffc04a, Carbon, Bakelite),
-        "clipper" => ("Hard and soft clipper", 0xff7f3a, 0xffd36a, Carbon, Rubber),
-        "saturator" => ("Smooth saturation", 0xffa24f, 0xff6e54, Walnut, Pearl),
+        "distortion" => ("Four-mode distortion", 0xff5b36, 0xffc04a, Slate, Bakelite),
+        "clipper" => ("Hard and soft clipper", 0xff7f3a, 0xffd36a, Slate, Rubber),
+        "saturator" => ("Smooth saturation", 0xffa24f, 0xff6e54, Bronze, Pearl),
         "bitcrush" => (
             "Bit depth and sample rate reducer",
             0x7dff72,
             0x59d7ff,
-            Carbon,
+            Slate,
             Rubber,
         ),
         "exciter" => (
@@ -139,17 +141,17 @@ pub(crate) fn identity(plugin_id: &str) -> Option<Identity> {
             "Valve and transformer color",
             0xffa03f,
             0xff5f45,
-            Walnut,
+            Bronze,
             Bakelite,
         ),
         "bass-enhancer" => (
             "Low harmonics generator",
             0xff8a47,
             0xb88cff,
-            Carbon,
+            Slate,
             Console,
         ),
-        "tape" => ("Two-track tape machine", 0xf5b660, 0x86b9e8, Walnut, Pearl),
+        "tape" => ("Two-track tape machine", 0xffab55, 0x86dcd4, Steel, Spun),
 
         "delay" => ("Tempo delay", 0x4fdcec, 0xff8ccf, Aurora, Halo),
         "reverb" => ("Algorithmic reverb", 0xa48dff, 0x5fd3ff, Aurora, Halo),
@@ -200,6 +202,7 @@ pub(crate) fn identity(plugin_id: &str) -> Option<Identity> {
     };
     Some(Identity {
         tagline,
+        mark: super::mark::for_device(id)?,
         accent,
         second,
         finish,

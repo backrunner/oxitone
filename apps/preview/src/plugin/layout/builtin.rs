@@ -45,7 +45,9 @@ pub fn panel(details: &PluginDetails) -> Layout {
     {
         pages
     } else {
+        // Use first-seen order for the panel, including interleaved dotted IDs.
         let mut groups: Vec<Group> = Vec::new();
+        let mut indices = std::collections::HashMap::new();
         for spec in &descriptor.parameters {
             let group = spec
                 .id
@@ -53,14 +55,15 @@ pub fn panel(details: &PluginDetails) -> Layout {
                 .map_or("Controls", |(group, _)| group);
             // A descriptor's label is authoritative, including external dotted IDs.
             let label = spec.label.as_str();
-            if !groups.iter().any(|g| g.id == group) {
+            let &mut index = indices.entry(group).or_insert_with(|| {
                 groups.push(Group {
                     id: group.into(),
                     title: crate::plugin::group_names::title(group),
                     columns: 4,
                     controls: vec![],
                 });
-            }
+                groups.len() - 1
+            });
             let control = if spec.unit == ParameterUnit::Enum && spec.min == 0. && spec.max == 1. {
                 Control::Toggle {
                     parameter: spec.id.clone(),
@@ -74,12 +77,7 @@ pub fn panel(details: &PluginDetails) -> Layout {
             } else {
                 knob(&spec.id, label)
             };
-            groups
-                .iter_mut()
-                .find(|g| g.id == group)
-                .unwrap()
-                .controls
-                .push(control);
+            groups[index].controls.push(control);
         }
         for group in &mut groups {
             group.columns = (group.controls.len() as u32).clamp(1, 4);
@@ -91,8 +89,6 @@ pub fn panel(details: &PluginDetails) -> Layout {
         }]
     };
     let count = descriptor.parameters.len();
-    let wide =
-        pages.iter().any(|page| page.groups.len() > 1) || descriptor.plugin_id == "oxitone.limiter";
     let mut layout = Layout {
         ui_version: "1.0".into(),
         plugin_id: descriptor.plugin_id.clone(),
@@ -137,10 +133,10 @@ pub fn panel(details: &PluginDetails) -> Layout {
             PanelSize {
                 width: 1120,
                 height: match descriptor.plugin_id.as_str() {
-                    "oxitone.tape" => 582,
+                    "oxitone.tape" => 612,
                     "oxitone.sampler" => 664,
                     "oxitone.multisampler" => 624,
-                    _ if simple => 612,
+                    _ if simple => 564,
                     _ => 740,
                 },
             }
@@ -156,27 +152,16 @@ pub fn panel(details: &PluginDetails) -> Layout {
                     1120
                 } else if count > 8 {
                     840
-                } else if count > 4 || wide {
-                    760
                 } else {
-                    640
+                    760
                 },
                 height: if bundled {
-                    if descriptor.plugin_id == "oxitone.convolver" {
-                        660
-                    } else if descriptor.plugin_id == "oxitone.spectral-balancer" {
-                        692
-                    } else if pages.iter().any(|page| page.groups.len() > 2) {
-                        748
-                    } else if pages.len() == 1
-                        && pages[0]
-                            .groups
-                            .iter()
-                            .all(|g| g.controls.len() <= g.columns as usize)
-                    {
-                        576
-                    } else {
-                        640
+                    match descriptor.plugin_id.as_str() {
+                        "oxitone.filter" | "oxitone.saturator" | "oxitone.clipper" => 480,
+                        "oxitone.slicer" => 512,
+                        "oxitone.convolver" | "oxitone.spectral-balancer" => 596,
+                        _ if pages.iter().any(|page| page.groups.len() > 2) => 748,
+                        _ => 532,
                     }
                 } else {
                     500
@@ -198,3 +183,7 @@ pub fn panel(details: &PluginDetails) -> Layout {
     }
     layout
 }
+
+#[cfg(test)]
+#[path = "../../../tests/unit/plugin/layout/builtin.rs"]
+mod tests;

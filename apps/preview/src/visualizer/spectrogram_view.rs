@@ -21,10 +21,46 @@ const PLOT: PlotArea = PlotArea {
     bottom: 28.,
 };
 
+/// GPUI re-composes this panel on hover and parameter drags between FFT hops.
+/// Hold only the current image, scoped to its analysis history.
+#[derive(Default)]
+pub(super) struct Texture(std::cell::RefCell<Option<Bitmap>>);
+
+struct Bitmap {
+    floor: f32,
+    frequency: Frequency,
+    palette: (i32, bool),
+    image: Arc<RenderImage>,
+}
+
+impl Texture {
+    pub(super) fn invalidate(&mut self) {
+        self.0.get_mut().take();
+    }
+
+    fn frame(&self, state: &SpectrogramState, scale: &Scale, freq: Frequency) -> Arc<RenderImage> {
+        let mut cached = self.0.borrow_mut();
+        if let Some(old) = cached.as_ref().filter(|old| {
+            old.floor == scale.floor && old.palette == scale.palette && old.frequency == freq
+        }) {
+            return old.image.clone();
+        }
+        let image = scale.bitmap(state, freq);
+        *cached = Some(Bitmap {
+            floor: scale.floor,
+            palette: scale.palette,
+            frequency: freq,
+            image: image.clone(),
+        });
+        image
+    }
+}
+
 #[derive(Clone, Copy)]
 struct Scale {
     floor: f32,
     colors: [u32; 256],
+    palette: (i32, bool),
 }
 
 impl Scale {
@@ -32,6 +68,7 @@ impl Scale {
         let palette = p.i("palette", 0);
         Self {
             floor: p.v("floorDb", -84.) as f32,
+            palette: (palette, t.dark),
             colors: std::array::from_fn(|i| heat_color(i as f32 / 255., palette, t.dark)),
         }
     }
@@ -55,12 +92,24 @@ impl Scale {
 
     fn legend(&self, at: Bounds<Pixels>, t: Theme, w: &mut Window, cx: &mut App) {
         let origin = at.top_right() + point(px(10.), px(0.));
-        let step = at.size.height / 128.;
-        for i in 0..128 {
+        // Four continuous spans use the same five color stops as the image.
+        let step = at.size.height / 4.;
+        for i in 0..4 {
             let pos = origin + point(px(0.), step * i as f32);
+            let stop = |j| {
+                rgb(heat_color(
+                    1. - j as f32 / 4.,
+                    self.palette.0,
+                    self.palette.1,
+                ))
+            };
             w.paint_quad(fill(
-                Bounds::new(pos, size(px(7.), step + px(0.5))),
-                rgb(self.colors[255 - i * 2]),
+                Bounds::new(pos, size(px(7.), step)),
+                linear_gradient(
+                    180.,
+                    linear_color_stop(stop(i), 0.),
+                    linear_color_stop(stop(i + 1), 1.),
+                ),
             ));
         }
         let divisions = if at.size.height >= px(225.) { 6 } else { 4 };
@@ -90,7 +139,7 @@ pub fn view(
     let scale = Scale::new(p, t);
     let bitmap = state
         .filter(|s| !s.columns.is_empty())
-        .map(|s| scale.bitmap(s, freq));
+        .map(|s| s.texture.frame(s, &scale, freq));
     let mode = match a.mode {
         1 => "Mid",
         2 => "Side",
@@ -174,3 +223,7 @@ fn heat_color(u: f32, palette: i32, dark: bool) -> u32 {
     let idx = (scaled.floor() as usize).min(stops.len() - 2);
     crate::ui::theme::mix(stops[idx], stops[idx + 1], scaled - idx as f32)
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/visualizer/spectrogram_view.rs"]
+mod tests;

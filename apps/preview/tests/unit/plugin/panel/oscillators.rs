@@ -12,6 +12,16 @@ fn laptop_window_fits_three_oscillators_without_truncating_names_for_a_second_ic
 }
 
 #[test]
+fn miniatures_yield_to_bank_and_wave_names_in_narrow_columns() {
+    for width in [318., 338., 375., 720., 799., 940., 1099.] {
+        assert!(!Oscillators::new(width, 515.).inline_wave);
+    }
+    for width in [376., 560., 719., 800., 939., 1100.] {
+        assert!(Oscillators::new(width, 515.).inline_wave);
+    }
+}
+
+#[test]
 fn chooser_fits_nine_tiles_in_exactly_the_waveform_slot_at_every_height() {
     for height in 330..760 {
         let panel = Oscillators::new(952., height as f32);

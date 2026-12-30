@@ -4,6 +4,7 @@ use gpui::{prelude::*, *};
 
 impl Render for Preview {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let probe = crate::capture::panel_frames::begin_render(self.document.plugin.stamp);
         if self.close.open || self.document.export.open || self.show_shortcuts || self.show_about {
             self.view_menu.selected = None;
             self.pattern_picker.selected = None;
@@ -188,5 +189,6 @@ impl Render for Preview {
                 d.child(crate::app::shortcut_help::view(self, cx))
             })
             .when(self.close.open, |d| d.child(self.close_review(cx)))
+            .when_some(probe, |root, frame| root.child(frame.marker()))
     }
 }

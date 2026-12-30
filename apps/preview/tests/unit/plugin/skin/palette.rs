@@ -1,8 +1,8 @@
 //! Every bundled identity stays readable on its own faceplate and display, in both appearances.
-use super::{faceplate, plate, screen};
+use super::{faceplate, screen, stops};
 use crate::{
     plugin::skin::identity::identity,
-    ui::theme::{contrast, mix, Theme},
+    ui::theme::{contrast, Theme},
 };
 use gpui::WindowAppearance;
 
@@ -76,16 +76,7 @@ fn faceplate_text_and_accents_stay_readable() {
         for id in DEVICES {
             let skin = identity(&format!("oxitone.{id}")).expect(id);
             let t = faceplate(host, skin);
-            let top = mix(
-                plate(skin, t.dark),
-                0xffffff,
-                if t.dark { 0.055 } else { 0.45 },
-            );
-            let foot = mix(
-                plate(skin, t.dark),
-                0x000000,
-                if t.dark { 0.30 } else { 0.05 },
-            );
+            let [top, foot] = stops(skin, t.dark);
             for surface in [top, t.panel, foot, t.inset, t.raised] {
                 readable(id, "text", t.text, surface, 7.);
                 readable(id, "muted", t.muted, surface, 4.5);

@@ -1,7 +1,7 @@
 use crate::{
     engine::wire,
     plugin::details::{resolve, DetailTarget},
-    plugin::layout::model::Layout,
+    plugin::layout::model::{Control, Layout},
     plugin::layout::registry as plugin_layout_registry,
     plugin::layout::validation::validate,
 };
@@ -46,7 +46,23 @@ fn typescript_layout_fixture_and_builtin_wavetable_bind_real_descriptor_paramete
         .iter()
         .flat_map(|p| &p.groups)
         .flat_map(|g| &g.controls)
-        .flat_map(|c| c.bindings())
+        .flat_map(|c| {
+            let bindings = c.bindings();
+            if let Some(id) = c.parameter() {
+                assert_eq!(bindings, [id]);
+            } else {
+                assert!(matches!(
+                    c,
+                    Control::Envelope { .. }
+                        | Control::Oscillator { .. }
+                        | Control::SubOscillator { .. }
+                        | Control::FilterResponse { .. }
+                        | Control::LfoCurve { .. }
+                        | Control::Modulation { .. }
+                ));
+            }
+            bindings
+        })
         .collect();
     assert!(detail
         .info

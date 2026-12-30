@@ -1,7 +1,7 @@
 //! Owned descriptor copies: detail windows never keep factories or library handles alive.
 use oxitone_core::wire::ProjectSnapshot;
 use oxitone_graph::{PluginDescriptor, PluginRegistry};
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 #[derive(Clone, Debug)]
 pub struct LibraryInfo {
@@ -11,15 +11,15 @@ pub struct LibraryInfo {
 }
 #[derive(Clone, Debug)]
 pub struct PluginInfo {
-    pub descriptor: PluginDescriptor,
+    pub descriptor: Arc<PluginDescriptor>,
     pub library: Option<LibraryInfo>,
-    pub instances: BTreeMap<String, std::sync::Arc<PluginDescriptor>>,
+    pub instances: BTreeMap<String, Arc<PluginDescriptor>>,
 }
 impl PluginInfo {
-    pub fn descriptor_for(&self, instance: Option<&str>) -> &PluginDescriptor {
+    pub fn descriptor_for(&self, instance: Option<&str>) -> &Arc<PluginDescriptor> {
         instance
             .and_then(|id| self.instances.get(id))
-            .map_or(&self.descriptor, |value| value.as_ref())
+            .unwrap_or(&self.descriptor)
     }
 }
 pub type Catalog = BTreeMap<(String, String), PluginInfo>;
@@ -49,20 +49,22 @@ pub fn collect(
         .flat_map(|c| &c.effect_chain)
         .chain(snapshot.mixer_channels.iter().flat_map(|b| &b.inserts))
         .map(|e| (&e.plugin_id, &e.plugin_version));
-    instruments
-        .chain(effects)
-        .filter_map(|(id, version)| {
-            let key = (id.clone(), version.clone());
-            registry.lookup_descriptor(id, version).map(|descriptor| {
-                let info = PluginInfo {
-                    descriptor: descriptor.clone(),
-                    library: libraries.get(&key).cloned(),
-                    instances: BTreeMap::new(),
-                };
-                (key, info)
-            })
-        })
-        .collect()
+    let mut catalog = Catalog::new();
+    for (id, version) in instruments.chain(effects) {
+        let key = (id.clone(), version.clone());
+        if catalog.contains_key(&key) {
+            continue;
+        }
+        if let Some(descriptor) = registry.lookup_descriptor(id, version) {
+            let info = PluginInfo {
+                descriptor: Arc::new(descriptor.clone()),
+                library: libraries.get(&key).cloned(),
+                instances: BTreeMap::new(),
+            };
+            catalog.insert(key, info);
+        }
+    }
+    catalog
 }
 
 pub fn collect_instances(
@@ -74,10 +76,8 @@ pub fn collect_instances(
             catalog.get_mut(&(instance.plugin_id, instance.plugin_version)),
             controls.descriptor(&instance.instance_id),
         ) {
-            info.instances.insert(
-                instance.instance_id,
-                std::sync::Arc::new(descriptor.clone()),
-            );
+            info.instances
+                .insert(instance.instance_id, Arc::new(descriptor.clone()));
         }
     }
 }

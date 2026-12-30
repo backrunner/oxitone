@@ -92,6 +92,8 @@ impl Smoke {
                 pointer(window, self.at, 1, cx);
             }
             6 => {
+                // A diagonal release must not turn a horizontal pan back to the left.
+                self.at.y += px(6.);
                 pointer(window, self.at, 2, cx);
             }
             7 => {

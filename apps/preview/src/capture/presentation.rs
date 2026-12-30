@@ -36,6 +36,14 @@ pub(super) fn ready_revision(view: &Preview, wait_for_save: bool) -> Option<u64>
     Some(projected)
 }
 
+fn plugin_id(device: &str) -> String {
+    if device.contains('.') {
+        device.to_owned()
+    } else {
+        format!("oxitone.{device}")
+    }
+}
+
 fn device_on(song: &ProjectSnapshot, id: &str, plugin: &str) -> Option<DetailTarget> {
     if let Some(channel) = song.channels.iter().find(|c| c.id == id) {
         if channel.instrument.plugin_id == plugin {
@@ -58,8 +66,16 @@ fn performance(view: &mut Preview, cx: &mut Context<Preview>, start: f64) {
     let end = project.plan.content_end_beat.to_f64();
     let start = if start < end { start } else { end * 0.25 };
     let position = crate::transport::playback::frame(project, start);
+    open_device(view, cx);
+    view.play_from(position);
+    super::tape_frames::begin();
+    cx.notify();
+}
+
+pub(crate) fn open_device(view: &mut Preview, cx: &mut Context<Preview>) {
+    let project = view.project.as_ref().unwrap();
     if let Ok(device) = std::env::var("OXITONE_PREVIEW_CAPTURE_DEVICE") {
-        let plugin = format!("oxitone.{device}");
+        let plugin = plugin_id(&device);
         let target = view
             .ordered_strips()
             .into_iter()
@@ -73,18 +89,18 @@ fn performance(view: &mut Preview, cx: &mut Context<Preview>, start: f64) {
         view.open_plugin(target, cx)
             .expect("Capture device needs a valid panel");
     }
-    view.play_from(position);
     cx.notify();
 }
 
 pub fn verify(view: &Preview, cx: &App) {
+    super::tape_frames::finish(cx);
     if std::env::var("OXITONE_PREVIEW_CAPTURE_LAYOUT").as_deref() == Ok("performance") {
         assert!(
             view.playback.playing && view.playback.audible > view.cue_frame,
             "simulated playback did not advance"
         );
         let device = std::env::var("OXITONE_PREVIEW_CAPTURE_DEVICE").unwrap_or_default();
-        let plugin = format!("oxitone.{device}");
+        let plugin = plugin_id(&device);
         if crate::visualizer::is_visualizer(&plugin) {
             let panel = view
                 .plugin_windows
@@ -98,8 +114,7 @@ pub fn verify(view: &Preview, cx: &App) {
                 .expect("analyzer panel");
             assert!(
                 view.visualizers
-                    .states
-                    .get(&panel.identity)
+                    .state(&panel.identity)
                     .is_some_and(|s| s.ready_for_capture()),
                 "expected live signal on the selected analyzer"
             );
@@ -133,6 +148,16 @@ pub fn verify(view: &Preview, cx: &App) {
             view.active_diagnostic().map_or("none", |d| d.code.as_str())
         );
     }
+}
+
+pub(super) fn prepare_gestures(view: &mut Preview, cx: &mut Context<Preview>) {
+    assert!(view.workspace.dock_open && !view.document.patterns_open);
+    assert_eq!(view.workspace.dock, DockMode::Split);
+    assert!(!view.document.browser_open && !view.document.windows.piano_open);
+    eprintln!("Default workspace verified: arrangement, piano and mixer");
+    // Legacy gesture scenarios exercise a full-width docked piano.
+    view.workspace.dock = DockMode::Piano;
+    cx.notify();
 }
 
 pub fn prepare(view: &mut Preview, cx: &mut Context<Preview>, start: f64) {

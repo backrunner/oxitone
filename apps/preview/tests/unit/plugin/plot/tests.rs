@@ -25,6 +25,7 @@ pub fn details(descriptor: PluginDescriptor) -> PluginDetails {
             .iter()
             .map(|s| ParameterDetail {
                 spec: s.clone(),
+                readout: crate::plugin::readout::Readout::builtin(s),
                 value: s.default,
                 explicit: false,
                 host: false,
@@ -33,7 +34,7 @@ pub fn details(descriptor: PluginDescriptor) -> PluginDetails {
             .collect(),
         info: PluginInfo {
             instances: Default::default(),
-            descriptor,
+            descriptor: descriptor.into(),
             library: None,
         },
         settings: vec![],

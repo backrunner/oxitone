@@ -5,7 +5,8 @@ use crate::{
         library::manager::CatalogEntry,
         skin::{
             identity::{identity, Identity},
-            nameplate::badge,
+            mark::mark,
+            palette::legible,
         },
     },
     ui::tokens::{font, radius},
@@ -103,7 +104,7 @@ fn card(
     };
     let glow = identity.map_or(t.accent, |i| i.accent);
     let mark = match identity {
-        Some(identity) => badge(device, identity, 32.),
+        Some(identity) => mark(identity.mark, legible(identity.accent, t.panel, 3.5), 32.),
         None => div()
             .size(px(32.))
             .flex_shrink_0()

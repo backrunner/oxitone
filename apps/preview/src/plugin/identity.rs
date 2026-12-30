@@ -21,7 +21,11 @@ pub fn key(project: &ViewProject, target: &DetailTarget) -> String {
             .and_then(|c| c.inserts.get(*slot))
             .and_then(|e| e.instance_id.clone()),
     };
-    id.unwrap_or_else(|| format!("legacy:{target:?}"))
+    id.unwrap_or_else(|| legacy_key(target))
+}
+
+pub(crate) fn legacy_key(target: &DetailTarget) -> String {
+    format!("legacy:{target:?}")
 }
 pub fn follow(
     project: &ViewProject,

@@ -63,13 +63,10 @@ pub fn groups(id: &str) -> Option<&'static [(&'static str, &'static [&'static st
             ),
         ],
         "oxitone.spectral-balancer" => &[
+            ("Correction", &["mode", "amount", "crestDb", "speed"]),
             (
-                "Correction",
-                &["profile", "mode", "amount", "crestDb", "speed"],
-            ),
-            (
-                "Focus & output",
-                &["focusLowHz", "focusHighHz", "delta", "outputDb"],
+                "Target & output",
+                &["profile", "focusLowHz", "focusHighHz", "delta", "outputDb"],
             ),
         ],
         "oxitone.bus-compressor" => &[
@@ -116,11 +113,8 @@ pub fn groups(id: &str) -> Option<&'static [(&'static str, &'static [&'static st
             ("High & output", &["highDriveDb", "highAmount", "outputDb"]),
         ],
         "oxitone.tape" => &[
-            (
-                "Machine & saturation",
-                &["speed", "driveDb", "bias", "hfComp"],
-            ),
-            ("Head bump & tone", &["headBumpHz", "headBumpDb", "toneHz"]),
+            ("Input", &["speed", "driveDb", "bias", "hfComp"]),
+            ("Playback head", &["headBumpHz", "headBumpDb", "toneHz"]),
             (
                 "Motion & output",
                 &["wow", "flutter", "crosstalk", "outputDb"],

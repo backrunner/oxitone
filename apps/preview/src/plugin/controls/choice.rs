@@ -22,10 +22,7 @@ pub fn view(
     let selected = options
         .iter()
         .find(|o| o.value == parameter.value)
-        .map_or_else(
-            || crate::plugin::controls::render::value(parameter),
-            |o| o.label.clone(),
-        );
+        .map_or_else(|| parameter.display_value(), |o| o.label.clone());
     let selected_page = options
         .iter()
         .position(|o| o.value == parameter.value)
@@ -39,7 +36,10 @@ pub fn view(
         .gap_1()
         .justify_start()
         .bg(rgb(t.inset))
-        .rounded(px(radius::XS))
+        .rounded(px(radius::SM))
+        .border_1()
+        .border_color(rgb(if open { t.accent } else { t.border }))
+        .when(!enabled && !open, |d| d.cursor_default())
         .child(
             div()
                 .text_color(rgb(t.muted))
@@ -47,21 +47,11 @@ pub fn view(
                 .child(control.label().unwrap_or(&parameter.spec.label).to_owned()),
         );
     button = button.child(div().flex_1());
-    if let Some(preview) = preview(this, &id, parameter.value) {
-        // Pair the shape and its complete name even in the three-oscillator layout.
-        if !id.starts_with("osc") || this.oscillators().inline_wave {
+    if !id.starts_with("osc") || this.oscillators().inline_wave {
+        if let Some(preview) = preview(this, &id, parameter.value) {
             button = button.child(preview.w(px(26.)).h(px(18.)));
         }
     }
-    let p_auto = parameter.clone();
-    let target_auto = this.target.clone();
-    let automatable = this.owner.upgrade().is_some_and(|owner| {
-        let owner = owner.read(cx);
-        owner.document_ready()
-            && owner
-                .parameter_automation_operation(&this.target, parameter)
-                .is_some()
-    });
     button = button
         .child(
             div()
@@ -87,36 +77,24 @@ pub fn view(
             }
             this.choice_open = if open { None } else { Some(id.clone()) };
             cx.notify();
-        }))
-        .on_mouse_down(
-            MouseButton::Right,
-            cx.listener(move |this, _, window, cx| {
-                if !automatable {
-                    return;
-                }
-                this.focus(window, cx);
-                this.choice_open = None;
-                let _ = this.owner.update(cx, |owner, cx| {
-                    owner.automate_plugin_parameter(&target_auto, &p_auto);
-                    cx.notify();
-                });
-                cx.stop_propagation();
-            }),
-        );
+        }));
     let root = div()
         .w_full()
         .py_1()
         .when(this.small_panel(), |d| d.py(px(2.)))
+        .when(
+            this.device == crate::plugin::appearance::Device::External && this.width < 720.,
+            |d| d.py(px(1.)),
+        )
         .child(crate::plugin::controls::input::record(
-            button, parameter, this,
+            super::menu::automate(div().child(button), parameter, this, cx),
+            parameter,
+            this,
         ));
     if !open || super::oscillator_picker::owns(this, &parameter.spec.id) {
         return root;
     }
-    if matches!(
-        this.device,
-        crate::plugin::appearance::Device::External | crate::plugin::appearance::Device::Wave
-    ) {
+    if this.oscillator_page() {
         root.child(tiles(options, parameter, this, enabled, cx))
     } else {
         root.child(super::menu::view(options, parameter, this, enabled, cx))

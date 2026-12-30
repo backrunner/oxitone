@@ -20,7 +20,6 @@ pub fn plot(
     bounds: Bounds<Pixels>,
     theme: Theme,
     right: f32,
-    output: Option<&crate::engine::output_spectrum::Curve>,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -91,9 +90,6 @@ pub fn plot(
         }
         if plot.diagram == Diagram::GainStep {
             super::compressor::step(plot, at, theme, window, cx);
-        }
-        if let Some(output) = output {
-            super::monitor::paint(output, at, theme, window, cx);
         }
         window.with_content_mask(Some(ContentMask { bounds: at }), |window| {
             super::diagram::backdrop(plot, at, theme, window);

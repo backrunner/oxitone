@@ -2,7 +2,7 @@
 use super::handle::{Handle, RADIUS};
 use gpui::*;
 
-fn shape(label: &str, color: u32, window: &Window) -> ShapedLine {
+pub(super) fn shape(label: &str, color: u32, window: &Window) -> ShapedLine {
     let run = TextRun {
         len: label.len(),
         font: font(crate::ui::theme::UI_FONT),

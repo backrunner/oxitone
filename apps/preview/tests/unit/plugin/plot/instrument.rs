@@ -226,3 +226,47 @@ fn extreme_frequency_translation_remains_visible() {
         }
     }
 }
+
+#[test]
+fn shifters_label_the_active_signals_and_show_the_limited_frequency() {
+    let plots = |name: &str, params: &[(&str, f64)]| {
+        let descriptor = oxitone_mixer::builtin_effect_plugins()
+            .into_iter()
+            .find(|p| p.descriptor().plugin_id == format!("oxitone.{name}"))
+            .unwrap()
+            .descriptor()
+            .clone();
+        let mut d = details(descriptor);
+        for (id, value) in params {
+            d.parameters
+                .iter_mut()
+                .find(|p| p.spec.id == *id)
+                .unwrap()
+                .value = *value;
+        }
+        let p = Input {
+            details: &d,
+            sample_rate: 48_000.,
+        };
+        let plot = crate::plugin::plot::effects::color::build(&p).remove(0);
+        (
+            plot.traces.into_iter().map(|t| t.label).collect::<Vec<_>>(),
+            plot.detail,
+        )
+    };
+    let (labels, detail) = plots(
+        "pitch-shifter",
+        &[("mode", 1.), ("sourceHz", 100.), ("targetHz", 2400.)],
+    );
+    assert_eq!(labels, ["Input", "Output"]);
+    assert!(detail.contains("100.0 → 400.0 Hz (+24.00 st) · limit"));
+    assert_eq!(
+        plots("pitch-shifter", &[("mode", 2.)]).0,
+        ["Input", "Output"]
+    );
+    assert_eq!(plots("frequency-shifter", &[]).0, ["Input", "Output"]);
+    assert_eq!(
+        plots("frequency-shifter", &[("stereoHz", 20.)]).0,
+        ["Input", "L", "R"]
+    );
+}

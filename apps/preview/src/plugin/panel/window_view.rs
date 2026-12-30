@@ -15,7 +15,7 @@ impl PluginWindow {
             || d.owner_name.clone(),
             |slot| format!("{}, insert {}", d.owner_name, slot + 1),
         );
-        if self.nameplate() {
+        if self.nameplate() || self.authored_title() == Some(d.name.as_str()) {
             place
         } else {
             format!("{} — {place}", d.name)
@@ -42,10 +42,11 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
     };
     let descriptor = &details.info.descriptor;
     let tabs = crate::plugin::panel::navigation::view(this, cx);
+    let list = this.parameter_list();
+    let host_below = this.authored_title().is_some();
     let mut content = div().w_full().flex().flex_col();
     match this.tab {
         DetailTab::Panel => {
-            let width = width - 2. * this.cheeks();
             content = crate::plugin::panel::view::view(this, width, cx);
         }
         DetailTab::Parameters => content = crate::plugin::parameters::view(this, cx),
@@ -122,6 +123,8 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
                     ))
                     .child(field(theme, "Library", library.path.clone()))
                     .child(field(theme, "SHA-256", library.sha256.clone()));
+            } else if descriptor.plugin_id.starts_with("vst3.") {
+                content = content.child(field(theme, "Source", "VST3 · Isolated host".into()));
             } else {
                 content = content.child(field(theme, "Source", "Built-in Rust plugin".into()));
             }
@@ -137,11 +140,14 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
         .flex_col()
         .relative()
         .text_color(rgb(this.panel_theme().text))
-        .children(
-            this.identity()
-                .map(|skin| crate::plugin::skin::faceplate::view(skin, theme.dark, this.cheeks())),
+        .when(
+            this.device == crate::plugin::appearance::Device::External
+                && this.tab == DetailTab::Panel,
+            |d| d.bg(rgb(theme.panel)),
         )
-        .px(px(this.cheeks()))
+        .when_some(this.identity(), |d, skin| {
+            d.bg(crate::plugin::skin::palette::finish(skin, theme.dark))
+        })
         .when(this.sync_status != "Synced", |d| {
             d.child(
                 div()
@@ -152,16 +158,20 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
                     .child(this.sync_status.clone()),
             )
         })
-        .when(!this.single_page(), |d| {
+        .when(!this.inline_host() && !host_below, |d| {
             d.child(crate::plugin::controls::host::view(this, cx))
         })
         .child(tabs)
-        .when(
-            this.device != crate::plugin::appearance::Device::Wave,
-            |d| d.children(this.section_bar(cx)),
-        )
+        .when(!this.inline_host() && host_below, |d| {
+            d.child(crate::plugin::controls::host::view(this, cx))
+        })
+        .when(!this.oscillator_page(), |d| {
+            d.children(this.section_bar(cx))
+        })
         .child(crate::plugin::controls::sample_slots::view(this, cx))
-        .child(
+        .child(if list {
+            content
+        } else {
             div()
                 .flex_1()
                 .min_h_0()
@@ -177,8 +187,8 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
                         .track_scroll(&this.scroll)
                         .child(content),
                 )
-                .child(crate::plugin::scroll::view(this, cx)),
-        )
+                .child(crate::plugin::scroll::view(this, cx))
+        })
         .children(super::keybed::view(this))
 }
 

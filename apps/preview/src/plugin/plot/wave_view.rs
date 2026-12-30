@@ -7,17 +7,28 @@ use crate::{
 use gpui::{prelude::*, *};
 use oxitone_instruments::wavetable::preview_sub_cycle;
 
-pub fn oscillator(source: WaveSource<'_>, theme: Theme, stacked: bool, height: f32) -> Div {
-    let position = source.position;
-    let selected = source.cycle(position as f32);
-    let layers: Vec<_> = if stacked {
-        (0..12).map(|i| source.cycle(i as f32 / 11.)).collect()
-    } else {
-        Vec::new()
-    };
-    let footer = match source.source_note() {
-        Some(note) => caption(note.into(), format!("{:.0}%", position * 100.), theme),
-        None => super::partials::view(&selected, theme),
+pub fn oscillator(
+    panel: &crate::plugin::panel::window::PluginWindow,
+    id: &str,
+    source: WaveSource<'_>,
+    theme: Theme,
+    cx: &mut App,
+) -> Div {
+    let (graph, bins) = panel.waves.display(
+        id,
+        &source,
+        theme,
+        panel.stacked_waveforms,
+        panel.retained,
+        cx,
+    );
+    let footer = match bins {
+        Some(bins) => super::partials::view(bins, theme),
+        None => caption(
+            source.source_note().unwrap().into(),
+            format!("{:.0}%", source.position * 100.),
+            theme,
+        ),
     };
     div()
         .w_full()
@@ -33,27 +44,11 @@ pub fn oscillator(source: WaveSource<'_>, theme: Theme, stacked: bool, height: f
                 "{} voice{} · {:.0}°",
                 source.voices,
                 if source.voices == 1 { "" } else { "s" },
-                source.phase * 360.
+                source.phase() * 360.
             ),
             theme,
         ))
-        .child(
-            canvas(
-                |_, _, _| {},
-                move |at, _, window, _| {
-                    super::wave_paint::table(
-                        at,
-                        &selected,
-                        &layers,
-                        position as f32,
-                        theme,
-                        window,
-                    );
-                },
-            )
-            .w_full()
-            .h(px(height)),
-        )
+        .child(graph.h(px(panel.oscillators().canvas)))
         .child(footer)
 }
 
@@ -99,6 +94,6 @@ pub fn sub(values: &[f64], theme: Theme) -> Div {
                 },
             )
             .w_full()
-            .h(px(108.)),
+            .h(px(152.)),
         )
 }

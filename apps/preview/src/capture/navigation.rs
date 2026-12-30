@@ -5,6 +5,37 @@ use crate::{
 };
 use gpui::*;
 
+#[cfg(target_os = "macos")]
+pub(super) enum Scenario {
+    Navigation,
+    Explore(super::explore::Smoke),
+    Generator(super::generator::Smoke),
+}
+
+#[cfg(target_os = "macos")]
+impl Scenario {
+    pub fn new(navigation: bool) -> Option<Self> {
+        super::generator::Smoke::new()
+            .map(Self::Generator)
+            .or_else(|| super::explore::Smoke::new().map(Self::Explore))
+            .or_else(|| navigation.then_some(Self::Navigation))
+    }
+    pub fn complete(&self) -> bool {
+        match self {
+            Self::Navigation => true,
+            Self::Explore(s) => s.complete,
+            Self::Generator(s) => s.complete,
+        }
+    }
+    pub fn step(&mut self, tick: usize, view: &Entity<Preview>, w: &mut Window, cx: &mut App) {
+        match self {
+            Self::Navigation => step(tick, view, w, cx),
+            Self::Explore(s) => s.step(tick, view, w, cx),
+            Self::Generator(s) => s.step(view, w, cx),
+        }
+    }
+}
+
 pub fn step(frame: usize, view: &Entity<Preview>, window: &mut Window, cx: &mut App) {
     match frame {
         3 => view.read(cx).piano_focus.clone().focus(window, cx),

@@ -65,18 +65,21 @@ impl Surface {
             }
         }
     }
-    pub fn redraw(&self) {
+    /// Return the boundary between the native redraw and the screenshot flush.
+    pub fn redraw(&self) -> std::time::Instant {
         // SAFETY: retained NSView, invoked outside all GPUI borrows on the UI executor.
         unsafe {
             let native: *mut Object = msg_send![*self.view, window];
             if native.is_null() {
-                return;
+                return std::time::Instant::now();
             }
             let layer: *mut Object = msg_send![*self.view, layer];
             let _: () = msg_send![*self.view, displayLayer: layer];
+            let displayed = std::time::Instant::now();
             // Capture runs without a live display link on locked desktops. Commit the
             // transaction used by GPUI's displayLayer path before the system screenshot.
             let _: () = msg_send![class!(CATransaction), flush];
+            displayed
         }
     }
     /// Reap the capture process without parking a shared Apple dispatch worker

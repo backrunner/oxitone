@@ -13,6 +13,7 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
     let t = this.panel_theme();
     let builtin = this.device != crate::plugin::appearance::Device::External;
     let plate = this.identity().filter(|_| this.nameplate());
+    let wordmark = this.authored_title();
     let mut tabs = div()
         .flex()
         .items_center()
@@ -20,6 +21,8 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
         .px_2()
         .min_h(px(if plate.is_some() {
             nameplate::HEIGHT
+        } else if wordmark.is_some() {
+            38.
         } else {
             33.
         }))
@@ -29,15 +32,7 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
         .border_color(rgb(t.border))
         .when(!builtin, |d| d.bg(rgb(t.panel)))
         .children(plate.map(|skin| nameplate::brand(this, skin, t)))
-        .when(builtin && plate.is_none() && !this.single_page(), |d| {
-            d.child(
-                div()
-                    .mx_1()
-                    .flex()
-                    .items_center()
-                    .child(this.device.glyph(t.accent, 20.)),
-            )
-        });
+        .children(wordmark.map(|title| super::authored::wordmark(title, this)));
     let source = (this.tab == DetailTab::Panel)
         .then(|| sample_slots::header_source(this))
         .flatten();
@@ -71,17 +66,48 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
             }
             tabs = tabs.child(crate::plugin::controls::host::view(this, cx));
         } else if let Some(layout) = &this.panel {
-            for page in &layout.pages {
+            let pages = &layout.pages;
+            if wordmark.is_some() && pages.len() == 1 {
+                let title = &pages[0].title;
+                if title != &layout.title && title != "Controls" && this.width >= 500. {
+                    tabs = tabs.child(t.label(title.clone()));
+                }
+            }
+            for page in pages
+                .iter()
+                .filter(|_| wordmark.is_none() || pages.len() > 1)
+            {
                 let id = page.id.clone();
+                let key = format!("page:{id}");
+                let bounds = this.parameter_bounds.clone();
                 tabs = tabs.child(
                     t.tab(
                         format!("panel-page-{id}"),
                         page.title.clone(),
                         this.page == id,
                     )
+                    .relative()
+                    .child(
+                        canvas(
+                            move |area, _, _| {
+                                bounds.borrow_mut().insert(key.clone(), area);
+                            },
+                            |_, _, _, _| {},
+                        )
+                        .absolute()
+                        .inset_0()
+                        .size_full(),
+                    )
+                    .when(
+                        this.device == crate::plugin::appearance::Device::Wave && this.width < 540.,
+                        |d| d.px_1(),
+                    )
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.focus(window, cx);
                         this.page = id.clone();
+                        this.section = 0;
+                        this.graph_selected = None;
+                        this.compact_plot = 0;
                         this.choice_open = None;
                         this.scroll.set_offset(point(px(0.), px(0.)));
                         cx.notify();
@@ -92,24 +118,22 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
     } else {
         tabs = tabs.child(
             t.icon_button("panel-back", Icon::Left, "Back to controls")
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.tab = DetailTab::Panel;
-                    this.scroll.set_offset(point(px(0.), px(0.)));
-                    cx.notify();
-                })),
+                .relative()
+                .child(crate::plugin::controls::input::marker(
+                    this,
+                    "nav:back".into(),
+                ))
+                .on_click(cx.listener(|this, _, w, cx| this.change_tab(DetailTab::Panel, w, cx))),
         );
         for (tab, title) in [
             (DetailTab::Parameters, "Parameters"),
             (DetailTab::Resources, "Assets"),
             (DetailTab::Plugin, "Info"),
         ] {
-            tabs = tabs.child(t.tab(title, title, this.tab == tab).on_click(cx.listener(
-                move |this, _, _, cx| {
-                    this.tab = tab;
-                    this.scroll.set_offset(point(px(0.), px(0.)));
-                    cx.notify();
-                },
-            )));
+            tabs = tabs.child(
+                t.tab(title, title, this.tab == tab)
+                    .on_click(cx.listener(move |this, _, w, cx| this.change_tab(tab, w, cx))),
+            );
         }
     }
     // Wrap the actions together when an instrument has too many pages for one line.
@@ -121,6 +145,9 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
         .min_h(px(30.))
         .gap_2()
         .children(plate.and_then(|skin| nameplate::output(this, skin)));
+    if !builtin && this.inline_host() {
+        actions = actions.child(crate::plugin::controls::host::view(this, cx));
+    }
     let oscillator = this.tab == DetailTab::Panel
         && this.panel.as_ref().is_some_and(|p| {
             p.pages
@@ -159,12 +186,12 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
                 Icon::Info,
                 "Inspect parameters, assets and plugin information",
             )
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.tab = DetailTab::Parameters;
-                this.choice_open = None;
-                this.scroll.set_offset(point(px(0.), px(0.)));
-                cx.notify();
-            })),
+            .relative()
+            .child(crate::plugin::controls::input::marker(
+                this,
+                "nav:inspect".into(),
+            ))
+            .on_click(cx.listener(|this, _, w, cx| this.change_tab(DetailTab::Parameters, w, cx))),
         );
     }
     if this.tab == DetailTab::Plugin {

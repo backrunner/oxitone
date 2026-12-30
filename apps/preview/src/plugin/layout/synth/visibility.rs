@@ -21,8 +21,7 @@ pub fn advanced(id: &str) -> bool {
             "octave" | "pitch" | "phase" | "spread" | "phaseSpread"
         ))
     ) || id.ends_with("Curve")
-        || id.ends_with(".curve")
-        || id.ends_with(".phase")
+        || matches!(id.split_once(".point"), Some(("lfo3" | "lfo4", _)))
 }
 pub fn active(details: &PluginDetails, id: &str) -> bool {
     if let Some((curve @ ("lfo3" | "lfo4"), point)) = id.split_once(".point") {
@@ -61,15 +60,22 @@ pub fn group_visible(details: &PluginDetails, id: &str) -> bool {
     value(details, &format!("mod.{slot}.source")) != 0.
         || (0..slot).all(|i| value(details, &format!("mod.{i}.source")) != 0.)
 }
-pub fn control(control: &Control) -> Control {
-    let id = control.bindings()[0];
-    if id.ends_with(".position") || id.ends_with(".amount") || id == "osc.mix" {
-        Control::Fader {
+pub fn control(control: &Control) -> std::borrow::Cow<'_, Control> {
+    use std::borrow::Cow;
+    let Some(id) = control.parameter() else {
+        return Cow::Borrowed(control);
+    };
+    if (id.starts_with("mod.") && id.ends_with(".curve"))
+        || id.ends_with(".position")
+        || id.ends_with(".amount")
+        || id == "osc.mix"
+    {
+        Cow::Owned(Control::Fader {
             parameter: id.into(),
             label: control.label().map(str::to_owned),
-        }
+        })
     } else {
-        control.clone()
+        Cow::Borrowed(control)
     }
 }
 

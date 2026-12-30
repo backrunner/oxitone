@@ -31,6 +31,7 @@ pub struct Preview {
     pub diagnostic_expanded: bool,
     pub close: crate::document::close_state::CloseState,
     pub analysis: AnalysisMap,
+    pub analysis_updated: std::time::Instant,
     pub selected_clip: Option<String>,
     pub selected_scope: String,
     pub zoom: f32,
@@ -112,6 +113,7 @@ impl Preview {
             diagnostic_expanded: false,
             close: Default::default(),
             analysis: AnalysisMap::new(),
+            analysis_updated: std::time::Instant::now(),
             selected_clip: None,
             selected_scope: "mix_master".into(),
             zoom: 17.0,
@@ -182,7 +184,13 @@ impl Preview {
                     if !self.project.as_ref().is_some_and(|old| {
                         std::sync::Arc::ptr_eq(&old.telemetry, &project.telemetry)
                     }) {
+                        let telemetry = &project.telemetry;
                         self.analysis.clear();
+                        for node in telemetry.channels.iter().chain(&telemetry.buses) {
+                            self.analysis.insert(node.id.clone(), Default::default());
+                        }
+                        self.visualizers
+                            .attach(&telemetry.inserts, project.snapshot.sample_rate);
                     }
                     self.reconcile_chain(&project);
                     self.project = Some(project);
@@ -243,15 +251,17 @@ impl Preview {
                 .iter()
                 .chain(project.telemetry.buses.iter())
             {
-                self.analysis.entry(node.id.clone()).or_default().update(
-                    node,
-                    self.playback.audible,
-                    epoch,
-                    self.playback.playing,
-                );
+                if let Some(analysis) = self.analysis.get_mut(&node.id) {
+                    analysis.update(node, self.playback.audible, epoch, self.playback.playing);
+                }
             }
-            self.visualizers
-                .update(project, epoch, self.playback.playing);
+            self.visualizers.update(
+                &project.snapshot,
+                &project.telemetry.inserts,
+                epoch,
+                self.playback.playing,
+            );
+            self.analysis_updated = std::time::Instant::now();
         }
     }
 

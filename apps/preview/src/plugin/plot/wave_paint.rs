@@ -17,85 +17,86 @@ fn project(x: f32, value: f32, z: f32) -> (f32, f32) {
     )
 }
 
-pub(super) fn table(
+pub(super) fn table(at: Bounds<Pixels>, layers: &[Vec<f32>], theme: Theme, window: &mut Window) {
+    if layers.is_empty() {
+        grid(at, theme, window);
+        return;
+    }
+    let depth = (layers.len() - 1) as f32;
+    let screen = |(x, y): (f32, f32)| at.origin + point(at.size.width * x, at.size.height * y);
+    // The projected floor and the selected section use identical coordinates.
+    let mut floor = PathBuilder::fill();
+    floor.move_to(screen(project(0., -1., 0.)));
+    for (u, v) in [(0., 1.), (1., 1.), (1., 0.)] {
+        floor.line_to(screen(project(u, -1., v)));
+    }
+    floor.close();
+    if let Ok(path) = floor.build() {
+        window.paint_path(path, alpha(theme.accent, 0.045));
+    }
+    // A faint floor grid follows the same projection as the displayed bank.
+    for i in 0..=8 {
+        let x = i as f32 / 8.;
+        trace(
+            at,
+            [project(x, -1., 0.), project(x, -1., 1.)].into_iter(),
+            alpha(theme.faint, 0.20).into(),
+            1.,
+            window,
+        );
+    }
+    for (i, samples) in layers.iter().enumerate().rev() {
+        let z = i as f32 / depth;
+        let color = mix(theme.accent, theme.secondary, 0.15 + 0.85 * z);
+        let slice = |index: usize| project(index as f32 / 256., samples[index], z);
+        let mut ribbon = PathBuilder::fill();
+        ribbon.move_to(screen(slice(0)));
+        for j in (2..=256).step_by(2) {
+            ribbon.line_to(screen(slice(j)));
+        }
+        if let Some(back) = layers.get(i + 1) {
+            let behind = |j: usize| project(j as f32 / 256., back[j], z + 1. / depth);
+            for j in (0..=256).rev().step_by(2) {
+                ribbon.line_to(screen(behind(j)));
+            }
+            ribbon.close();
+            if let Ok(ribbon) = ribbon.build() {
+                window.paint_path(
+                    ribbon,
+                    linear_gradient(
+                        165.,
+                        linear_color_stop(alpha(color, 0.32 - 0.12 * z), 0.),
+                        linear_color_stop(alpha(color, 0.07), 1.),
+                    ),
+                );
+            }
+            let mut mesh = PathBuilder::stroke(px(0.85));
+            for j in (0..=256).step_by(16) {
+                mesh.move_to(screen(behind(j)));
+                mesh.line_to(screen(slice(j)));
+            }
+            if let Ok(mesh) = mesh.build() {
+                window.paint_path(mesh, alpha(color, 0.20));
+            }
+        }
+        trace(
+            at,
+            (0..=256).step_by(2).map(slice),
+            alpha(color, 0.77 - 0.4 * z).into(),
+            1.25,
+            window,
+        );
+    }
+}
+
+pub(super) fn selected(
     at: Bounds<Pixels>,
     selected: &[f32],
-    layers: &[Vec<f32>],
     position: f32,
+    stacked: bool,
     theme: Theme,
     window: &mut Window,
 ) {
-    let stacked = !layers.is_empty();
-    if stacked {
-        let depth = (layers.len() - 1) as f32;
-        let screen = |(x, y): (f32, f32)| at.origin + point(at.size.width * x, at.size.height * y);
-        // The projected floor and the selected section use identical coordinates.
-        let mut floor = PathBuilder::fill();
-        floor.move_to(screen(project(0., -1., 0.)));
-        for (u, v) in [(0., 1.), (1., 1.), (1., 0.)] {
-            floor.line_to(screen(project(u, -1., v)));
-        }
-        floor.close();
-        if let Ok(path) = floor.build() {
-            window.paint_path(path, alpha(theme.accent, 0.045));
-        }
-        // A faint floor grid follows the same projection as the displayed bank.
-        for i in 0..=8 {
-            let x = i as f32 / 8.;
-            trace(
-                at,
-                [project(x, -1., 0.), project(x, -1., 1.)].into_iter(),
-                alpha(theme.faint, 0.20).into(),
-                1.,
-                window,
-            );
-        }
-        for (i, samples) in layers.iter().enumerate().rev() {
-            let z = i as f32 / depth;
-            let color = mix(theme.accent, theme.secondary, 0.15 + 0.85 * z);
-            let slice = |index: usize| project(index as f32 / 256., samples[index], z);
-            let mut ribbon = PathBuilder::fill();
-            ribbon.move_to(screen(slice(0)));
-            for j in (2..=256).step_by(2) {
-                ribbon.line_to(screen(slice(j)));
-            }
-            if let Some(back) = layers.get(i + 1) {
-                let behind = |j: usize| project(j as f32 / 256., back[j], z + 1. / depth);
-                for j in (0..=256).rev().step_by(2) {
-                    ribbon.line_to(screen(behind(j)));
-                }
-                ribbon.close();
-                if let Ok(ribbon) = ribbon.build() {
-                    window.paint_path(
-                        ribbon,
-                        linear_gradient(
-                            165.,
-                            linear_color_stop(alpha(color, 0.32 - 0.12 * z), 0.),
-                            linear_color_stop(alpha(color, 0.07), 1.),
-                        ),
-                    );
-                }
-                let mut mesh = PathBuilder::stroke(px(0.85));
-                for j in (0..=256).step_by(16) {
-                    mesh.move_to(screen(behind(j)));
-                    mesh.line_to(screen(slice(j)));
-                }
-                if let Ok(mesh) = mesh.build() {
-                    window.paint_path(mesh, alpha(color, 0.20));
-                }
-            }
-            trace(
-                at,
-                (0..=256).step_by(2).map(slice),
-                alpha(color, 0.77 - 0.4 * z).into(),
-                1.25,
-                window,
-            );
-        }
-    } else {
-        grid(at, theme, window);
-    }
-
     let points: Vec<_> = selected
         .iter()
         .enumerate()

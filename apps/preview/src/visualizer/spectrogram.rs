@@ -46,6 +46,7 @@ pub struct SpectrogramState {
     settings: Analysis,
     ring: VecDeque<[f32; 2]>,
     pub(super) columns: VecDeque<Vec<f32>>,
+    pub(super) texture: super::spectrogram_view::Texture,
     pending: usize,
     primary: Vec<f32>,
     right: Vec<f32>,
@@ -53,15 +54,17 @@ pub struct SpectrogramState {
 }
 
 impl SpectrogramState {
+    /// Returns whether any visible column changed, including a settings reset.
     pub fn push(
         &mut self,
         interleaved: &[f32],
         sample_rate: f64,
         fft: &mut FftScratch,
         p: &Params<'_>,
-    ) {
+    ) -> bool {
         let settings = Analysis::new(sample_rate, p);
-        if self.settings != settings {
+        let mut changed = self.settings != settings;
+        if changed {
             *self = Self {
                 settings,
                 ..Self::default()
@@ -76,8 +79,10 @@ impl SpectrogramState {
             if self.pending == settings.hop {
                 self.pending = 0;
                 self.analyze(fft);
+                changed = true;
             }
         }
+        changed
     }
 
     fn analyze(&mut self, fft: &mut FftScratch) {
@@ -115,6 +120,7 @@ impl SpectrogramState {
         };
         map_log_spectrum(&fft.raw_db, sample_rate, size, 0., BANDS, &mut column);
         self.columns.push_back(column);
+        self.texture.invalidate();
     }
 
     pub(super) fn has_full_signal(&self) -> bool {

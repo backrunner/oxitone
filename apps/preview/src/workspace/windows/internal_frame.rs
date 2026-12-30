@@ -12,16 +12,24 @@ const BOTTOM_INSET: f32 = 7.;
 // Include both one-point borders in the height reserved outside content.
 pub(crate) const FRAME_HEIGHT: f32 = TITLE_HEIGHT + BOTTOM_INSET + 2.;
 
-pub fn view(
+/// An internal device can supply a leading mark when its full nameplate
+/// does not fit. Keep it inside the same move and double-click hit area.
+pub(super) struct FrameSkin {
+    pub theme: Theme,
+    pub leading: Option<Div>,
+}
+
+pub(super) fn view(
     this: &Preview,
     id: WindowId,
     title: String,
     content: AnyElement,
     // A bundled device extends its own finish to the frame.
-    skin: Option<Theme>,
+    skin: Option<FrameSkin>,
     cx: &mut Context<Preview>,
 ) -> impl IntoElement {
-    let t = skin.unwrap_or(this.theme);
+    let themed = skin.is_some();
+    let (t, leading) = skin.map_or((this.theme, None), |skin| (skin.theme, skin.leading));
     let bounds = this.document.windows.bounds(id);
     let state = this.document.windows.state(id);
     let mut header = div()
@@ -45,7 +53,8 @@ pub fn view(
                 .items_center()
                 .text_size(px(font::SMALL))
                 .font_weight(FontWeight::SEMIBOLD)
-                .child(div().truncate().child(title))
+                .when_some(leading, |d, mark| d.gap(px(7.)).child(mark))
+                .child(div().min_w_0().truncate().child(title))
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, event: &MouseDownEvent, window, cx| {
@@ -114,7 +123,7 @@ pub fn view(
         .flex_col()
         .overflow_hidden()
         .rounded(px(radius::LG))
-        .bg(rgb(if skin.is_some() { t.panel } else { t.bg }))
+        .bg(rgb(if themed { t.panel } else { t.bg }))
         .border_1()
         .border_color(if state.z == this.document.windows.next_z {
             crate::app::preview::alpha(t.accent, 0.75)

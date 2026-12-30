@@ -103,31 +103,11 @@ pub fn lfo(values: &[f64], theme: Theme) -> Div {
         format!("{rate:.2} Hz"),
         format!("Cycle {:.3} s", 1. / rate.max(0.01)),
         theme,
+        100.,
     )
 }
 
-pub fn drawn_lfo(id: &str, details: &crate::plugin::details::PluginDetails, theme: Theme) -> Div {
-    let value = |key: &str| {
-        crate::plugin::layout::synth::visibility::value(details, &format!("{id}.{key}"))
-    };
-    let points: Vec<_> = (1..=value("count") as usize)
-        .map(|i| value(&format!("point{i}")) as f32)
-        .collect();
-    let once = value("mode") == 1.;
-    let samples = oxitone_instruments::wavetable::preview_drawn_lfo(
-        &points,
-        once,
-        value("interpolation") == 1.,
-    );
-    shape_view(
-        samples,
-        format!("{} beats", value("beats")),
-        if once { "One shot" } else { "Loop" }.into(),
-        theme,
-    )
-}
-
-fn shape_view(samples: Vec<f32>, rate: String, duration: String, theme: Theme) -> Div {
+fn shape_view(samples: Vec<f32>, rate: String, duration: String, theme: Theme, height: f32) -> Div {
     div()
         .w_full()
         .rounded_md()
@@ -162,7 +142,7 @@ fn shape_view(samples: Vec<f32>, rate: String, duration: String, theme: Theme) -
                 },
             )
             .w_full()
-            .h(px(124.)),
+            .h(px(height)),
         )
         .child(caption("−1    /    0    /    +1".into(), duration, theme))
 }
@@ -205,7 +185,7 @@ pub fn interactive_filter(
     );
     let handle = Handle {
         auxiliary: None,
-        label: "F".into(),
+        label: if mode == "filter2.type" { "2" } else { "F" }.into(),
         position: (
             range.fraction(p(cutoff).value) as f32,
             ((24. - gain) / 72.) as f32,

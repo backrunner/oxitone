@@ -2,7 +2,7 @@
 //! does on hardware, so a cap needs a single sprite for all of its positions.
 use super::pixels::{cached, hash, render, smooth, Pixel, SCALE};
 use gpui::*;
-use std::{cell::RefCell, collections::HashMap, f32::consts::TAU, sync::Arc};
+use std::{cell::RefCell, collections::HashMap, sync::Arc};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Cap {
@@ -39,9 +39,9 @@ impl Cap {
     /// Pointer extent as fractions of the cap radius.
     pub fn reach(self) -> (f32, f32) {
         match self {
-            Self::Spun => (0.30, 0.76),
-            Self::Halo => (0.52, 0.86),
-            Self::Rubber => (0.40, 0.92),
+            Self::Spun => (0.21, 0.79),
+            Self::Halo => (0.24, 0.85),
+            Self::Rubber => (0.24, 0.87),
             _ => (0.22, 0.90),
         }
     }
@@ -55,7 +55,7 @@ impl Cap {
         let shadow = {
             let far = x.hypot(y - 4.5);
             let near = x.hypot(y - 1.5);
-            0.46 * smooth(RADIUS + 9., RADIUS - 6., far) + 0.4 * smooth(RADIUS + 2.5, RADIUS, near)
+            0.28 * smooth(RADIUS + 7., RADIUS - 5., far) + 0.35 * smooth(RADIUS + 2.5, RADIUS, near)
         };
         let base = Pixel::gray(0., shadow.min(0.8));
         let body = match self {
@@ -67,7 +67,7 @@ impl Cap {
                 // Concentric turning marks scatter light into opposed bright wedges.
                 let sheen = |at: f32| ((angle - at).cos().abs()).powf(9.);
                 let groove = hash((r * SCALE * 1.5) as i32, 0, 11) - 0.5;
-                let level = 0.10 + 0.52 * sheen(-1.05) + 0.24 * sheen(0.45) + groove * 0.09;
+                let level = 0.10 + 0.40 * sheen(-1.05) + 0.20 * sheen(0.45) + groove * 0.05;
                 let face = Pixel::hex(0x9ea4ad)
                     .lit(level + lambert * 0.10)
                     .lit(ring(RADIUS * 0.82, 0.9) * 0.55 * (0.5 + lambert))
@@ -96,7 +96,7 @@ impl Cap {
                     .lit(lambert * 0.24)
                     .faded(edge(RADIUS * 0.78));
                 let gloss =
-                    Pixel::gray(1., 0.42 * smooth(7.5, 0., (x + 5.).hypot((y + 7.5) * 1.7)));
+                    Pixel::gray(1., 0.23 * smooth(7.5, 0., (x + 5.).hypot((y + 7.5) * 1.7)));
                 let bevel = Pixel::gray(
                     1.,
                     ring(RADIUS * 0.78, 0.9) * (0.05 + 0.3 * lambert.max(0.)),
@@ -109,7 +109,7 @@ impl Cap {
                     .lit(lambert * 0.30 - 0.10 * (r / RADIUS).powi(3))
                     .faded(edge(RADIUS * 0.84));
                 let gloss =
-                    Pixel::gray(1., 0.5 * smooth(8.5, 0., (x + 4.5).hypot((y + 7.5) * 1.6)));
+                    Pixel::gray(1., 0.32 * smooth(8.5, 0., (x + 4.5).hypot((y + 7.5) * 1.6)));
                 wall.over(dome).over(gloss)
             }
             Self::Console => {
@@ -189,13 +189,8 @@ impl Cap {
         };
         let color = self.pointer(tint);
         if matches!(self, Self::Halo | Self::Rubber) {
-            line(radius * 0.32, crate::app::preview::alpha(tint, 0.35));
+            line(radius * 0.22, crate::app::preview::alpha(0x05080c, 0.5));
         }
-        line((radius * 0.125).max(1.4), rgb(color));
+        line((radius * 0.116).max(1.7), rgb(color));
     }
-}
-
-/// Sweep of a dial in radians for a 0..=1 value, from seven to five o'clock.
-pub(crate) fn sweep(value: f32) -> f32 {
-    TAU * (-0.625 + 0.75 * value)
 }

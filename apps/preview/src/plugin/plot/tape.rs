@@ -8,7 +8,47 @@ use crate::{
     ui::tokens::font,
 };
 use gpui::{prelude::*, *};
-use std::f32::consts::TAU;
+use std::{f32::consts::TAU, time::Instant};
+
+/// Own frame requests on the moving surface. The rest of the instrument
+/// follows document, level and transport notifications as before.
+pub(super) struct Surface(WeakEntity<PluginWindow>);
+
+impl Render for Surface {
+    fn render(&mut self, _: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let panel = self.0.clone();
+        canvas(
+            |_, _, _| {},
+            move |at, _, w, cx| {
+                let Some(window) = panel.upgrade() else {
+                    return;
+                };
+                let plugin = window.read(cx);
+                let (phase, moving) = plugin.reels.pose(Instant::now());
+                let t = plugin.screen_theme();
+                let amount = |id: &str| {
+                    plugin
+                        .details
+                        .as_ref()
+                        .and_then(|d| d.parameters.iter().find(|p| !p.host && p.spec.id == id))
+                        .map_or(0., |p| p.value as f32)
+                };
+                let (wow, flutter) = (amount("wow"), amount("flutter"));
+                crate::capture::panel_frames::animated(phase);
+                crate::capture::tape_frames::paint(phase, w.is_window_active(), || {
+                    super::deck::paint(at, wow, flutter, phase, t, w, cx)
+                });
+                if moving
+                    && !crate::ui::motion::reduced(cx)
+                    && w.content_mask().bounds.intersects(&at)
+                {
+                    w.request_animation_frame();
+                }
+            },
+        )
+        .size_full()
+    }
+}
 
 pub(super) fn view(
     this: &PluginWindow,
@@ -17,7 +57,7 @@ pub(super) fn view(
     cx: &mut Context<PluginWindow>,
 ) -> Div {
     let t = this.screen_theme();
-    let compact = layout.columns != 3;
+    let compact = layout.narrow;
     let Some(details) = this.details.as_ref() else {
         return div();
     };
@@ -28,22 +68,20 @@ pub(super) fn view(
             .find(|p| !p.host && p.spec.id == id)
             .map_or(0., |p| p.value as f32)
     };
-    let phase = this.reels.angle();
-    let (wow, flutter) = (get("wow"), get("flutter"));
-    let footprint = if compact { 62. } else { 76. };
+    let panel = cx.weak_entity();
+    let surface = this
+        .reels
+        .surface
+        .get_or_init(|| cx.new(|_| Surface(panel)))
+        .clone();
+    let footprint = if compact { 42. } else { 57. };
     let mut rolls = div().flex().flex_grow(1.).flex_shrink_0().relative().child(
         div()
             .absolute()
             .top_0()
             .bottom(px(footprint))
             .w_full()
-            .child(
-                canvas(
-                    |_, _, _| {},
-                    move |at, _, w, _| super::deck::paint(at, wow, flutter, phase, t, w),
-                )
-                .size_full(),
-            ),
+            .child(surface),
     );
     for (id, label, rate, scale, color) in [
         ("wow", "Wow", 0.37, 1000., t.accent),
@@ -56,14 +94,26 @@ pub(super) fn view(
             .flex()
             .flex_col()
             .items_center()
-            .gap_1()
-            .child(div().flex_grow(1.).h(px(if compact { 102. } else { 155. })))
+            .child(div().flex_grow(1.).h(px(if compact { 124. } else { 201. })))
             .child(
                 div()
-                    .text_color(rgb(color))
-                    .text_size(px(font::SMALL))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(format!("{label}  {:.0}%", amount * 100.)),
+                    .w_full()
+                    .px_4()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .text_size(px(if compact { font::CAPTION } else { font::SMALL }))
+                    .child(
+                        div()
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(rgb(color))
+                            .child(format!("{label}  {:.0}%", amount * 100.)),
+                    )
+                    .child(div().text_color(rgb(t.muted)).child(if compact {
+                        format!("{rate:.2} Hz")
+                    } else {
+                        format!("{rate:.2} Hz   {:.0} µs", scale * amount)
+                    })),
             )
             .child(
                 canvas(
@@ -96,13 +146,7 @@ pub(super) fn view(
                     },
                 )
                 .w_full()
-                .h(px(if compact { 25. } else { 39. })),
-            )
-            .child(
-                div()
-                    .text_color(rgb(t.muted))
-                    .text_size(px(font::CAPTION))
-                    .child(format!("{rate:.2} Hz  ·  {:.0} µs", scale * amount)),
+                .h(px(if compact { 23. } else { 37. })),
             );
         rolls = rolls.child(horizontal_surface(roll, id, this, cx));
     }
@@ -115,7 +159,7 @@ pub(super) fn view(
         .min_w_0()
         .child(
             layout.heading(
-                "Tape motion".into(),
+                Some("Tape transport".into()),
                 div()
                     .text_right()
                     .text_size(px(font::CAPTION))

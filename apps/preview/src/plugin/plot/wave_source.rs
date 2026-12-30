@@ -6,16 +6,23 @@ use crate::plugin::{
 use oxitone_instruments::wavetable::{preview_cycle, BANK_LABELS};
 use serde_json::Value;
 
-pub(crate) struct WaveSource<'a> {
+/// The position and voice count leave the table itself unchanged. Imported
+/// samples/frames belong to a single accepted project and oscillator slot.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) struct Shape {
     wave: usize,
     target: usize,
     bank: usize,
     warp_mode: usize,
     warp: f32,
+    phase: f64,
+}
+
+pub(crate) struct WaveSource<'a> {
+    pub(super) shape: Shape,
     frames: Option<&'a Vec<Value>>,
     pcm: Option<&'a Vec<Value>>,
     layer: Option<&'a Value>,
-    pub phase: f64,
     pub position: f64,
     pub voices: usize,
 }
@@ -48,18 +55,24 @@ impl<'a> WaveSource<'a> {
             .and_then(|layer| layer.get("source")?.get("pcm")?.as_array())
             .filter(|samples| !samples.is_empty());
         Some(Self {
-            wave: value(details, wave) as usize,
-            target: value(details, morph_to) as usize,
-            bank,
-            warp_mode: get(warp_mode) as usize,
-            warp: get(warp) as f32,
+            shape: Shape {
+                wave: value(details, wave) as usize,
+                target: value(details, morph_to) as usize,
+                bank,
+                warp_mode: get(warp_mode) as usize,
+                warp: get(warp) as f32,
+                phase: value(details, phase),
+            },
             frames,
             pcm,
             layer,
-            phase: value(details, phase),
             position: value(details, position),
             voices: value(details, unison) as usize,
         })
+    }
+
+    pub(super) fn phase(&self) -> f64 {
+        self.shape.phase
     }
 
     pub fn title(&self) -> String {
@@ -76,14 +89,14 @@ impl<'a> WaveSource<'a> {
             format!("{mode} · {} samples", pcm.len())
         } else if let Some(frames) = self.frames {
             format!("Custom · {} frames", frames.len())
-        } else if self.bank == 0 {
+        } else if self.shape.bank == 0 {
             format!(
                 "{} → {}",
-                names[self.wave.min(5)],
-                names[self.target.min(5)]
+                names[self.shape.wave.min(5)],
+                names[self.shape.target.min(5)]
             )
         } else {
-            BANK_LABELS[self.bank.min(BANK_LABELS.len() - 1)].to_string()
+            BANK_LABELS[self.shape.bank.min(BANK_LABELS.len() - 1)].to_string()
         }
     }
 
@@ -111,16 +124,16 @@ impl<'a> WaveSource<'a> {
                 .collect();
         }
         if let Some(frames) = self.frames {
-            return source_cycle(frames, blend, self.phase);
+            return source_cycle(frames, blend, self.shape.phase);
         }
         preview_cycle(
-            self.bank,
-            self.wave,
-            self.target,
+            self.shape.bank,
+            self.shape.wave,
+            self.shape.target,
             blend,
-            self.phase,
-            self.warp_mode,
-            self.warp,
+            self.shape.phase,
+            self.shape.warp_mode,
+            self.shape.warp,
         )
     }
 }

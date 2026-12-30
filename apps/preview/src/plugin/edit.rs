@@ -3,7 +3,7 @@ use crate::{
     app::preview::Preview,
     document::configuration::wire::{ConfigurationEdit, HostEdit},
     document::wire::DocumentOperation,
-    plugin::controls::parameter_drag::{Binding, Range},
+    plugin::controls::parameter_drag::{Binding, Drag},
     plugin::details::{DetailTarget, ParameterDetail},
 };
 use gpui::{MouseDownEvent, MouseMoveEvent, Pixels, Point};
@@ -43,25 +43,15 @@ impl PluginEdit {
     }
 }
 impl Preview {
-    pub fn begin_plugin_parameter(
+    pub(crate) fn begin_plugin_parameter(
         &mut self,
         target: &DetailTarget,
         identity: &str,
         parameter: &ParameterDetail,
         event: &MouseDownEvent,
-        horizontal: bool,
+        drag: Drag,
     ) {
-        self.begin_plugin_gesture(
-            target,
-            identity,
-            vec![Binding::new(
-                parameter.clone(),
-                Range::parameter(&parameter.spec),
-                horizontal,
-                180.,
-            )],
-            event,
-        );
+        self.begin_plugin_gesture(target, identity, vec![drag.bind(parameter)], event);
     }
     pub fn begin_plugin_gesture(
         &mut self,
@@ -87,7 +77,7 @@ impl Preview {
             changes: bindings
                 .iter()
                 .map(|binding| Change {
-                    identity: crate::plugin::identity::key(project, target),
+                    identity: identity.to_owned(),
                     parameter: binding.parameter.spec.id.clone(),
                     host: binding.parameter.host,
                     before: binding.parameter.value,
@@ -134,28 +124,22 @@ impl Preview {
             );
         }
         gesture.pointer = event.position;
-        let preview_items: Vec<_> = gesture
-            .changes
-            .iter()
-            .map(|c| (gesture.target.clone(), c.clone(), c.value))
-            .collect();
         self.document.plugin.stamp += 1;
-        for (target, change, value) in preview_items {
-            self.preview_plugin_change(&target, &change, value);
+        if let Some(gesture) = &self.document.plugin.gesture {
+            for change in &gesture.changes {
+                self.preview_plugin_change(&gesture.target, change, change.value);
+            }
         }
     }
     pub fn finish_plugin_parameter(&mut self) {
-        let Some(gesture) = self.document.plugin.gesture.take() else {
+        let Some(gesture) = &self.document.plugin.gesture else {
             return;
         };
-        let unchanged = gesture.changes.iter().all(|c| c.value == c.before);
-        if unchanged {
-            for change in &gesture.changes {
-                self.preview_plugin_change(&gesture.target, change, change.before);
-            }
-            return;
+        if gesture.changes.iter().all(|c| c.value == c.before) {
+            self.cancel_plugin_gesture();
+        } else if let Some(gesture) = self.document.plugin.gesture.take() {
+            self.submit_plugin_changes(gesture.changes, gesture.site, gesture.usage);
         }
-        self.submit_plugin_changes(gesture.changes, gesture.site, gesture.usage);
     }
     pub fn set_plugin_parameter(
         &mut self,

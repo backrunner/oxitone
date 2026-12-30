@@ -47,7 +47,13 @@ pub fn view(
     let total = axis.end;
     let points = axis.points(values);
     let handles = axis.handles(ids, &points);
-    let mut values = div().px_3().py_2().flex().justify_between().gap_2();
+    let mut values = div()
+        .px_3()
+        .py_1()
+        .flex()
+        .justify_between()
+        .gap_2()
+        .text_color(rgb(theme.text));
     for (p, label) in parameters.iter().zip(["A", "D", "S", "R"]) {
         values = values.child(
             div()
@@ -55,7 +61,7 @@ pub fn view(
                 .gap_1()
                 .text_size(px(font::CAPTION))
                 .child(div().text_color(rgb(theme.accent)).child(label))
-                .child(crate::plugin::controls::render::value(p)),
+                .child(p.display_value()),
         );
     }
     div()
@@ -64,11 +70,15 @@ pub fn view(
         .bg(rgb(theme.scope))
         .border_1()
         .border_color(alpha(theme.border, 0.5))
-        .mb_2()
+        .mb_1()
         .child(values)
         .child(
             div()
-                .h(px(136.))
+                .h(px(if this.page == "modulation" {
+                    100.
+                } else {
+                    136.
+                }))
                 .relative()
                 .overflow_hidden()
                 .child(

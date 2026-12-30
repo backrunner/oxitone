@@ -1,5 +1,6 @@
 //! Insert wet/dry knob. Vertical drag is one host configuration transaction (Shift for fine
 //! steps), double click resets to 100%, and right click offers reset and automation.
+use crate::plugin::controls::parameter_drag::Drag;
 use crate::{
     app::preview::Preview, mixer::chain::layout::Layout, mixer::inserts::menu::Action,
     mixer::model::Strip, workspace::windows::manager::WindowId,
@@ -73,7 +74,7 @@ pub fn knob(
                 if event.click_count == 2 {
                     this.set_plugin_parameter(&target, identity, &parameter, 1.);
                 } else {
-                    this.begin_plugin_parameter(&target, identity, &parameter, event, false);
+                    this.begin_plugin_parameter(&target, identity, &parameter, event, Drag::Dial);
                 }
                 cx.notify();
             }),

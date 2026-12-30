@@ -1,4 +1,4 @@
-//! Flat option menu for built-in selectors. It floats outside the scroll
+//! Flat option menu for device and authored selectors. It floats outside the scroll
 //! container so opening it never pushes the parameter being edited off screen.
 use crate::{
     plugin::{details::ParameterDetail, layout::model::Choice, panel::window::PluginWindow},
@@ -30,45 +30,18 @@ pub(super) fn view(
             cx.notify();
         }));
     for option in options {
-        let target = this.target.clone();
-        let identity = this.identity.clone();
-        let p = parameter.clone();
-        let value = option.value;
-        let active = value == p.value;
-        let key = format!("choice:{}:{value}", p.spec.id);
-        let bounds = this.parameter_bounds.clone();
         let entry = t
-            .ghost(key.clone(), option.label.clone())
-            .relative()
+            .ghost(
+                format!("choice:{}:{}", parameter.spec.id, option.value),
+                option.label.clone(),
+            )
             .flex_shrink_0()
             .justify_between()
             .h(px(29.))
-            .when(active, |d| d.child(icon(Icon::Check, t.accent)))
-            .when(!enabled, |d| d.cursor_default())
-            .child(
-                canvas(
-                    move |area, _, _| {
-                        bounds.borrow_mut().insert(key.clone(), area);
-                    },
-                    |_, _, _, _| {},
-                )
-                .absolute()
-                .inset_0()
-                .size_full(),
-            )
-            .on_click(cx.listener(move |this, _, window, cx| {
-                this.focus(window, cx);
-                this.choice_open = None;
-                if enabled && !active {
-                    let _ = this.owner.update(cx, |owner, cx| {
-                        owner.set_plugin_parameter(&target, &identity, &p, value);
-                        cx.notify();
-                    });
-                }
-                cx.notify();
-                cx.stop_propagation();
-            }));
-        menu = menu.child(entry);
+            .when(option.value == parameter.value, |d| {
+                d.child(icon(Icon::Check, t.accent))
+            });
+        menu = menu.child(select(entry, option.value, parameter, this, enabled, cx));
     }
     deferred(
         anchored()
@@ -77,4 +50,73 @@ pub(super) fn view(
             .child(menu),
     )
     .with_priority(1)
+}
+
+/// Right-click automation follows the complete choice control, including
+/// fixed alternatives such as the routing matrix and oversampling switches.
+pub(super) fn automate(
+    group: Div,
+    parameter: &ParameterDetail,
+    this: &PluginWindow,
+    cx: &mut Context<PluginWindow>,
+) -> Div {
+    if parameter.spec.automation != Some(true) {
+        return group;
+    }
+    let p = parameter.clone();
+    let target = this.target.clone();
+    group.on_mouse_down(
+        MouseButton::Right,
+        cx.listener(move |this, _, window, cx| {
+            this.focus(window, cx);
+            this.choice_open = None;
+            let _ = this.owner.update(cx, |owner, cx| {
+                owner.automate_plugin_parameter(&target, &p);
+                cx.notify();
+            });
+            cx.stop_propagation();
+        }),
+    )
+}
+
+/// The popover and direct switches share the same hit recording and transaction.
+pub(super) fn select(
+    entry: Stateful<Div>,
+    value: f64,
+    parameter: &ParameterDetail,
+    this: &PluginWindow,
+    enabled: bool,
+    cx: &mut Context<PluginWindow>,
+) -> Stateful<Div> {
+    let target = this.target.clone();
+    let identity = this.identity.clone();
+    let p = parameter.clone();
+    let key = format!("choice:{}:{value}", p.spec.id);
+    let bounds = this.parameter_bounds.clone();
+    entry
+        .relative()
+        .when(!enabled, |d| d.cursor_default())
+        .child(
+            canvas(
+                move |area, _, _| {
+                    bounds.borrow_mut().insert(key.clone(), area);
+                },
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .inset_0()
+            .size_full(),
+        )
+        .on_click(cx.listener(move |this, _, window, cx| {
+            this.focus(window, cx);
+            this.choice_open = None;
+            if enabled && value != p.value {
+                let _ = this.owner.update(cx, |owner, cx| {
+                    owner.set_plugin_parameter(&target, &identity, &p, value);
+                    cx.notify();
+                });
+            }
+            cx.notify();
+            cx.stop_propagation();
+        }))
 }

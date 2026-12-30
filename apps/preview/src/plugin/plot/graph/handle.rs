@@ -63,10 +63,7 @@ pub fn overlay(handles: &[Handle], this: &PluginWindow, cx: &mut Context<PluginW
     let Some(details) = &this.details else {
         return root;
     };
-    let enabled = this.owner.upgrade().is_some_and(|o| {
-        let owner = o.read(cx);
-        owner.document_ready() && owner.plugin_configuration_target(&this.target).is_some()
-    });
+    let enabled = this.editable;
     let theme = this.screen_theme();
     let hint = super::readout::hint(handles);
     for handle in handles {

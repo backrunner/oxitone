@@ -33,12 +33,11 @@ pub(super) fn view(
     let t = this.screen_theme();
     let owner = this.output_label();
     let level = this.levels.needle;
-    let clipped = this.levels.hold.iter().any(|v| *v >= 1.);
     let (title, caption, help) = match companion {
         Companion::Needle => (
             "Output level",
-            format!("{owner} · average dBFS"),
-            format!("{owner} average level, after all inserts"),
+            format!("{owner} · dBFS"),
+            format!("{owner} average and held peak after all inserts"),
         ),
         Companion::Valves => (
             "Valve stage",
@@ -68,20 +67,32 @@ pub(super) fn view(
         .flex_col()
         .child(
             layout
-                .heading(title.into(), caption, this, cx)
+                .heading(Some(title.into()), caption, this, cx)
                 .id("companion-heading")
                 .tooltip(move |_, cx| crate::ui::controls::tip(t, help.clone(), cx)),
         )
         .child(
-            div().flex_grow(1.).h(px(120.)).px_3().pb_3().child(
-                canvas(
-                    |_, _, _| {},
-                    move |at, _, w, cx| match companion {
-                        Companion::Needle => needle::paint(at, level, clipped, t, w, cx),
-                        Companion::Valves => valves::paint(at, drive, level, t, w),
-                    },
+            div()
+                .flex_grow(1.)
+                .h(px(120.))
+                .px_3()
+                .pb_3()
+                .flex()
+                .flex_col()
+                .child(
+                    canvas(
+                        |_, _, _| {},
+                        move |at, _, w, cx| match companion {
+                            Companion::Needle => needle::paint(at, level, t, w, cx),
+                            Companion::Valves => valves::paint(at, drive, level, t, w),
+                        },
+                    )
+                    .w_full()
+                    .flex_1()
+                    .min_h_0(),
                 )
-                .size_full(),
-            ),
+                .when(companion == Companion::Needle, |d| {
+                    d.child(needle::readouts(&this.levels, t))
+                }),
         )
 }

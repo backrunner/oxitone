@@ -37,8 +37,9 @@ fn repeated_external_effects_use_descriptor_labels_and_follow_reordering() {
     let mut p = crate::engine::tests::engine().current.unwrap();
     let p = std::sync::Arc::get_mut(&mut p).unwrap();
     let mut info = p.plugins.values().next().unwrap().clone();
-    info.descriptor.plugin_id = "vendor.texture".into();
-    let spec = &mut info.descriptor.parameters[0];
+    let descriptor = std::sync::Arc::make_mut(&mut info.descriptor);
+    descriptor.plugin_id = "vendor.texture".into();
+    let spec = &mut descriptor.parameters[0];
     spec.id = "grain.blurAmount".into();
     spec.label = "Grain diffusion".into();
     p.plugins

@@ -3,11 +3,11 @@
 use super::parameter_drag::Range;
 use crate::{
     app::preview::alpha,
-    plugin::{
-        details::ParameterDetail,
-        skin::cap::{sweep, Cap},
+    plugin::{details::ParameterDetail, skin::cap::Cap},
+    ui::{
+        dial_track::{band, sweep},
+        theme::{mix, Theme},
     },
-    ui::theme::{mix, Theme},
 };
 use gpui::{prelude::*, *};
 
@@ -15,7 +15,7 @@ use gpui::{prelude::*, *};
 pub const LARGE: f32 = 1.64;
 const CENTER: f32 = 30.;
 const TRACK: f32 = 23.;
-const CAP: f32 = 17.5;
+const CAP: f32 = 18.;
 
 pub fn dial(parameter: &ParameterDetail, theme: Theme, cap: Cap, scale: f32) -> impl IntoElement {
     let range = Range::parameter(&parameter.spec);
@@ -41,46 +41,36 @@ pub fn dial(parameter: &ParameterDetail, theme: Theme, cap: Cap, scale: f32) -> 
                 center + point(px(angle.cos() * radius), px(angle.sin() * radius))
             };
             let mut ticks = PathBuilder::stroke(px(1.));
-            for tick in 0..=8 {
-                let value = tick as f32 / 8.;
-                ticks.move_to(position(value, track + 3.2 * scale));
+            for tick in 0..=12 {
+                let value = tick as f32 / 12.;
+                if (value - default).abs() < 0.018 {
+                    continue;
+                }
+                ticks.move_to(position(value, track + 2.6 * scale));
                 ticks.line_to(position(
                     value,
-                    track + if tick % 4 == 0 { 6. } else { 4.6 } * scale,
+                    track + if tick % 3 == 0 { 5.8 } else { 4.3 } * scale,
                 ));
             }
             if let Ok(path) = ticks.build() {
-                window.paint_path(path, alpha(theme.muted, 0.5));
+                window.paint_path(path, alpha(theme.muted, 0.62));
             }
-            let arc = |start: f32, end: f32, width: f32, color: Rgba, window: &mut Window| {
-                if (start - end).abs() < 0.002 {
-                    return;
-                }
-                let mut path = PathBuilder::stroke(px(width));
-                let samples = ((end - start).abs() * 54. * scale).ceil() as usize;
-                path.move_to(position(start, track));
-                for i in 1..=samples {
-                    let value = start + (end - start) * i as f32 / samples as f32;
-                    path.line_to(position(value, track));
-                }
-                if let Ok(path) = path.build() {
-                    window.paint_path(path, color);
-                }
-            };
-            // A dark groove with a lit filament reads as a light ring on every finish.
             let groove = if theme.dark {
-                mix(theme.panel, 0x000000, 0.62)
+                mix(theme.panel, theme.muted, 0.20)
             } else {
-                mix(theme.panel, 0x101828, 0.24)
+                mix(theme.panel, 0x101828, 0.21)
             };
-            arc(0., 1., 4. * scale, rgb(groove), window);
-            if theme.dark {
-                arc(neutral, fraction, 8.5 * scale, alpha(lit, 0.13), window);
+            if let Some(path) = band(center, track, 3.1 * scale, 0., 1.) {
+                window.paint_path(path, rgb(groove));
             }
-            arc(neutral, fraction, 2.6 * scale, rgb(lit), window);
+            if (neutral - fraction).abs() >= 0.002 {
+                if let Some(path) = band(center, track, 3.1 * scale, neutral, fraction) {
+                    window.paint_path(path, rgb(lit));
+                }
+            }
             let mut mark = PathBuilder::stroke(px(1.6));
-            mark.move_to(position(default, track + 2.6 * scale));
-            mark.line_to(position(default, track + 6.6 * scale));
+            mark.move_to(position(default, track + 2.3 * scale));
+            mark.line_to(position(default, track + 6.3 * scale));
             if let Ok(path) = mark.build() {
                 window.paint_path(path, rgb(theme.text));
             }

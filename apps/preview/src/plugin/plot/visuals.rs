@@ -6,17 +6,7 @@ use crate::{
 };
 use gpui::{prelude::*, *};
 
-pub fn view(
-    control: &Control,
-    details: &PluginDetails,
-    theme: Theme,
-    sample_rate: f64,
-    stacked: bool,
-    wave_height: f32,
-) -> Div {
-    if let Some(source) = super::wave_source::WaveSource::new(control, details) {
-        return super::wave_view::oscillator(source, theme, stacked, wave_height);
-    }
+pub fn view(control: &Control, details: &PluginDetails, theme: Theme, sample_rate: f64) -> Div {
     let parameter = |id: &str| {
         details
             .parameters
@@ -111,7 +101,7 @@ pub fn view(
                                 } else {
                                     theme.muted
                                 }))
-                                .child(crate::plugin::controls::render::value(p)),
+                                .child(p.display_value()),
                         ),
                 );
             }

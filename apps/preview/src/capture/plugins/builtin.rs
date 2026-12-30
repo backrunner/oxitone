@@ -1,7 +1,6 @@
 //! Opt-in panel capture and real pointer/source regression on a disposable project.
 use crate::{
-    app::preview::Preview, document::wire::DocumentOperation, plugin::details::DetailTarget,
-    plugin::panel::window::PluginWindow,
+    app::preview::Preview, document::wire::DocumentOperation, plugin::panel::window::PluginWindow,
 };
 use gpui::*;
 
@@ -16,12 +15,16 @@ pub struct Smoke {
     synth: crate::capture::plugins::synth::Smoke,
     graph: crate::capture::plugins::graph::Smoke,
     sections: super::sections::Smoke,
+    edits: super::panel_edit::Smoke,
+    resizing: super::resizing::Smoke,
     bank: super::bank::Smoke,
+    #[cfg(target_os = "macos")]
+    inspector: super::inspector::Smoke,
 }
 impl Smoke {
     pub fn verify_toolbar(&self, cx: &App) {
         let Some(panel) = &self.panel else { return };
-        super::panel::verify(panel.read(cx));
+        super::panel::verify(panel, cx);
     }
 
     pub fn complete(&self) -> bool {
@@ -31,57 +34,59 @@ impl Smoke {
         if self.complete() || !view.read(cx).document_ready() {
             return;
         }
+        // A cold document can be ready before its first workspace layout.
+        // Opening then would bypass both laptop fitting and gallery placement.
+        if self.stage == 0 {
+            let desktop = view.read(cx).document.windows.desktop.get().size;
+            if desktop.width <= px(0.) || desktop.height <= px(0.) {
+                return;
+            }
+        }
         if self.stage == 1 && self.settled < 4 {
             self.settled += 1;
             return;
         }
         eprintln!("Builtin panel capture · {mode} · stage {}", self.stage);
         if self.stage == 0 {
-            self.panel = view.update(cx, |s, cx| {
-                let project = s.project.as_ref().unwrap();
-                let channel = &project.snapshot.channels[0];
-                let target =
-                    if mode == "instrument" || mode == "synth" || mode == "graph-instrument" {
-                        DetailTarget::Instrument(channel.id.clone())
-                    } else {
-                        DetailTarget::ChannelInsert(channel.id.clone(), 0)
-                    };
-                let panel = s.open_plugin(target, cx).unwrap();
-                if let Ok(page) = std::env::var("OXITONE_PREVIEW_CAPTURE_PAGE") {
-                    panel.update(cx, |view, cx| {
-                        assert!(view
-                            .panel
-                            .as_ref()
-                            .unwrap()
-                            .pages
-                            .iter()
-                            .any(|p| p.id == page));
-                        view.page = page;
-                        cx.notify();
-                    });
-                }
-                let id = crate::workspace::windows::manager::WindowId::Plugin(
-                    panel.entity_id().as_u64(),
-                );
-                let mut bounds = s.document.windows.state(id).bounds;
-                if let Ok(size) = std::env::var("OXITONE_PREVIEW_CAPTURE_PLUGIN_SIZE") {
-                    let (w, h) = size.split_once('x').unwrap();
-                    bounds.width = w.parse().unwrap();
-                    bounds.height = h.parse().unwrap();
-                }
-                if s.document.windows.desktop.get().size.width >= px(1200.) {
-                    bounds.x = 80.;
-                    bounds.y = 22.;
-                }
-                s.document.windows.set_bounds(id, bounds);
-                cx.notify();
-                Some(panel)
-            });
+            #[cfg(target_os = "macos")]
+            self.inspector.begin();
+            self.panel = super::panel::open(view, mode, cx);
             self.stage = 1;
             return;
         }
         let panel = self.panel.as_ref().unwrap().clone();
+        // The document may be ready one frame before GPUI has displayed the
+        // accepted graph. Never send the next click to the disabled old layout.
+        let owner = view.read(cx);
+        assert!(
+            owner.plugin_windows.values().any(|p| p == &panel),
+            "panel closed during capture"
+        );
+        let state = panel.read(cx);
+        if !std::sync::Arc::ptr_eq(&state.project, owner.project.as_ref().unwrap())
+            || (mode.starts_with("graph-") && !state.editable)
+        {
+            return;
+        }
+        #[cfg(target_os = "macos")]
+        if self.inspector.active {
+            if self.inspector.step(view, &panel, window, cx) {
+                self.stage = 24;
+            }
+            return;
+        }
+        if std::env::var_os("OXITONE_PREVIEW_CAPTURE_RESIZE").is_some()
+            && !self.resizing.step(view, &panel, window, cx)
+        {
+            return;
+        }
         if matches!(mode, "instrument" | "effect") {
+            if std::env::var_os("OXITONE_PREVIEW_CAPTURE_PANEL_EDITS").is_some() {
+                if self.edits.step(view, &panel, window, cx) {
+                    self.stage = 24;
+                }
+                return;
+            }
             if std::env::var_os("OXITONE_PREVIEW_CAPTURE_BANK").is_some()
                 && !self.bank.step(view, &panel, window, cx)
             {
@@ -93,9 +98,10 @@ impl Smoke {
             return;
         }
         if mode == "analyzer" {
-            let states = &view.read(cx).visualizers.states;
-            if states
-                .get(&panel.read(cx).identity)
+            if view
+                .read(cx)
+                .visualizers
+                .state(&panel.read(cx).identity)
                 .is_some_and(|s| s.ready_for_capture())
                 && self.sections.step(view, &panel, window, cx)
             {
@@ -201,7 +207,10 @@ impl Smoke {
             }
             11 => {
                 assert!(view.read(cx).document.plugin.gesture.is_some());
-                self.at.x -= px(54.);
+                let rail = panel.read(cx).parameter_bounds.borrow()["host:mix"]
+                    .size
+                    .width;
+                self.at.x -= rail * 0.3;
                 pointer(window, self.at, 1, cx);
             }
             12 => {
@@ -210,7 +219,7 @@ impl Smoke {
             13 => {
                 let s = view.read(cx);
                 let effect = &s.project.as_ref().unwrap().snapshot.channels[0].effect_chain[0];
-                assert!((effect.mix.unwrap() - 0.7).abs() < 0.001);
+                assert_eq!(effect.mix, Some(0.7));
                 assert!(!effect.parameters.contains_key("mix"));
                 self.at = panel.read(cx).parameter_bounds.borrow()["host:bypass"].center();
                 pointer(window, self.at, 0, cx);

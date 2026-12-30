@@ -25,11 +25,11 @@ impl Preview {
             cx.notify();
             return Some(entity);
         }
-        details::resolve(&project, &target)?;
+        let details = details::resolve(&project, &target)?;
         let owner = cx.entity();
         let status = crate::plugin::panel::resolve::sync_status(self);
         let theme = self.theme;
-        let entity = cx.new(|cx| PluginWindow::new(target, project, owner, status, theme, cx));
+        let entity = cx.new(|cx| PluginWindow::new(details, project, owner, status, theme, cx));
         entity.update(cx, |panel, _| {
             panel.recording = self
                 .document

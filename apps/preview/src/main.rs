@@ -139,7 +139,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ),
                 }),
                 window_min_size: Some(size(px(1060.), px(720.))),
-                ..Default::default()
+                ..capture::window_defaults()
             },
             |window, cx| {
                 let view = cx.new(|cx| app::preview::Preview::new(backend, desktop, window, cx));
@@ -158,7 +158,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         })
         .detach();
-        cx.activate(true);
+        if !capture::background() {
+            cx.activate(true);
+        }
     });
     Ok(())
 }

@@ -1,5 +1,3 @@
-use oxitone_core::wire::ParameterUnit;
-
 pub fn number(value: f64) -> String {
     if value == 0. {
         return "0".into();
@@ -11,15 +9,4 @@ pub fn number(value: f64) -> String {
         .trim_end_matches('0')
         .trim_end_matches('.')
         .to_owned()
-}
-pub fn unit(value: ParameterUnit) -> &'static str {
-    match value {
-        ParameterUnit::Normalized => "normalized",
-        ParameterUnit::Db => "dB",
-        ParameterUnit::Hz => "Hz",
-        ParameterUnit::Semitones => "semitones",
-        ParameterUnit::Seconds => "s",
-        ParameterUnit::Beats => "beats",
-        ParameterUnit::Enum => "index",
-    }
 }

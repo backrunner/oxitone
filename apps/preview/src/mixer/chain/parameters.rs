@@ -1,13 +1,11 @@
 //! Compact device controls use the same instance-specific descriptor, parameter
 //! projection and edit gestures as the full plugin panel.
 use super::layout::Layout;
+use crate::plugin::controls::parameter_drag::Drag;
 use crate::{
     app::preview::Preview,
     mixer::model::Strip,
-    plugin::{
-        controls::render::value,
-        details::{self, DetailTarget, ParameterDetail},
-    },
+    plugin::details::{self, DetailTarget, ParameterDetail},
     ui::{
         theme::Theme,
         tokens::{font, radius},
@@ -97,7 +95,8 @@ pub fn controls(this: &Preview, strip: &Strip, target: DetailTarget, cx: &Contex
         } else {
             this.strip_tint(strip)
         };
-        let tip: SharedString = format!("{} · {}", parameter.spec.label, value(&parameter)).into();
+        let tip: SharedString =
+            format!("{} · {}", parameter.spec.label, parameter.display_value()).into();
         let target = target.clone();
         let identity = identity.clone();
         let id = format!("chain-{identity}-{}", parameter.spec.id);
@@ -121,7 +120,11 @@ pub fn controls(this: &Preview, strip: &Strip, target: DetailTarget, cx: &Contex
                                     );
                                 } else {
                                     this.begin_plugin_parameter(
-                                        &target, &identity, &parameter, event, false,
+                                        &target,
+                                        &identity,
+                                        &parameter,
+                                        event,
+                                        Drag::Dial,
                                     );
                                 }
                                 cx.stop_propagation();
@@ -173,7 +176,7 @@ pub fn dial(t: Theme, p: &ParameterDetail, color: u32, layout: Layout) -> Div {
                 } else if p.spec.unit == ParameterUnit::Beats {
                     format!("{:.2} beats", p.value)
                 } else {
-                    value(p)
+                    p.display_value()
                 }),
         )
 }

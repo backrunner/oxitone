@@ -1,6 +1,9 @@
 //! Compare the actual on-screen control columns with single-line system text.
 use crate::{
-    plugin::{controls::render, layout::model::Control, panel::window::PluginWindow},
+    plugin::{
+        controls::render, details::ParameterDetail, layout::model::Control,
+        panel::window::PluginWindow,
+    },
     ui::{theme, tokens::font as sizes},
 };
 use gpui::*;
@@ -17,7 +20,11 @@ pub(super) fn measure(this: &PluginWindow, window: &Window) {
     let bounds = this.parameter_bounds.borrow();
     if let Some(page) = this.sections() {
         for (index, group) in page.groups.iter().enumerate() {
-            let caption = crate::plugin::panel::sections::caption(&group.title);
+            let caption = if this.device == crate::plugin::appearance::Device::External {
+                &group.title
+            } else {
+                crate::plugin::panel::sections::caption(&group.title)
+            };
             let needed = width(caption, &labels, sizes::SMALL, window) + px(8.);
             let available = bounds[&format!("section-{index}")].size.width;
             if needed > available {
@@ -56,48 +63,84 @@ pub(super) fn measure(this: &PluginWindow, window: &Window) {
         let label = control.label().unwrap_or(&p.spec.label);
         count += 1;
         if matches!(control, Control::Fader { .. }) {
-            let value = render::value(p);
+            let value = widest_value(
+                p,
+                &theme::numeric_font(FontWeight::MEDIUM),
+                sizes::SMALL,
+                window,
+            );
             let face = font(theme::UI_FONT);
             let available = area.size.width - px(16.);
-            let needed = width(label, &face, sizes::CAPTION, window)
-                + width(&value, &face, sizes::CAPTION, window);
+            let needed = width(label, &face, sizes::SMALL, window)
+                + width(
+                    &value,
+                    &theme::numeric_font(FontWeight::MEDIUM),
+                    sizes::SMALL,
+                    window,
+                );
             if needed > available {
                 eprintln!("Control text overflow · {parameter} · {label:?} + {value:?} needs {needed:?}, available {available:?}");
             }
             continue;
         }
         if let Control::Choice { options, .. } = control {
-            let value = options
-                .iter()
-                .find(|v| v.value == p.value)
-                .map_or_else(|| render::value(p), |option| option.label.clone());
-            // The ghost button reserves two insets, three gaps, a chevron, and in the
-            // oscillator bank, another gap and a miniature waveform when enabled.
-            let wave = parameter.starts_with("osc")
-                && this.oscillators().inline_wave
-                && (parameter.ends_with(".wavetable")
-                    || parameter.ends_with(".morphTo")
-                    || (parameter.ends_with(".bank") && p.value > 0.));
-            let available = area.size.width - px(16. + 12. + 16. + if wave { 30. } else { 0. });
-            let needed = width(label, &labels, sizes::CAPTION, window)
-                + width(&value, &labels, sizes::SMALL, window);
-            if needed > available {
-                eprintln!("Control text overflow · {parameter} · {label:?} + {value:?} needs {needed:?}, available {available:?}");
+            if (2..=3).contains(&options.len())
+                && this.choice_open.is_none()
+                && bounds.contains_key(&format!("choice:{parameter}:{}", options[0].value))
+            {
+                for option in options {
+                    let hit = bounds[&format!("choice:{parameter}:{}", option.value)];
+                    let needed = width(&option.label, &values, sizes::SMALL, window) + px(8.);
+                    assert!(
+                        needed <= hit.size.width && hit.size.height >= px(28.),
+                        "direct selector clipped · {parameter} · {} · {hit:?}",
+                        option.label
+                    );
+                }
+                choices += 1;
+                continue;
+            }
+            // A closed picker must keep its geometry for every value, including
+            // a bank that adds a miniature and a longer name than the default.
+            let label_width = width(label, &labels, sizes::CAPTION, window);
+            let mut widest = None;
+            for option in options {
+                let wave = synth
+                    && if parameter.starts_with("osc") {
+                        this.oscillators().inline_wave
+                            && (parameter.ends_with(".wavetable")
+                                || parameter.ends_with(".morphTo")
+                                || (parameter.ends_with(".bank") && option.value > 0.))
+                    } else {
+                        parameter == "sub.wave" || parameter.ends_with(".shape")
+                    };
+                let needed = label_width
+                    + width(&option.label, &labels, sizes::SMALL, window)
+                    + px(16. + 12. + 16. + if wave { 30. } else { 0. });
+                if widest.is_none_or(|(_, prior)| needed > prior) {
+                    widest = Some((&option.label, needed));
+                }
+            }
+            if let Some((value, needed)) = widest {
+                let available = area.size.width;
+                if needed > available {
+                    eprintln!("Control text overflow · {parameter} · {label:?} + {value:?} needs {needed:?}, available {available:?}");
+                }
             }
             choices += 1;
             continue;
         }
         let value = if matches!(control, Control::Toggle { .. }) {
-            if p.value >= 0.5 { "On" } else { "Off" }.to_owned()
+            "Off".to_owned()
         } else {
-            render::value(p)
+            widest_value(p, &values, render::control_size(this.hero()), window)
         };
         for (text, face, inset) in [
             (label, &labels, 0.),
             (value.as_str(), &values, render::VALUE_INSET),
         ] {
             let available = area.size.width - px(2. * (inset + render::CELL_INSET));
-            let needed = width(text, face, sizes::SMALL, window);
+            let needed = width(text, face, render::control_size(this.hero()), window);
             if needed > available {
                 eprintln!(
                     "Control text overflow · {parameter} · {text:?} needs {needed:?}, available {available:?}"
@@ -106,6 +149,46 @@ pub(super) fn measure(this: &PluginWindow, window: &Window) {
         }
     }
     eprintln!("Control text measured · {count} controls · {choices} choices");
+}
+
+/// Check the full intrinsic line against the clipping slot, including Q and units.
+pub(super) fn graph_values(state: &PluginWindow) -> bool {
+    let areas = state.parameter_bounds.borrow();
+    let Some(values) = areas.get("graph-values") else {
+        return false;
+    };
+    let slot = areas["graph-value-slot"];
+    if values.size.width <= px(0.) || values.right() > slot.right() + px(1.) {
+        eprintln!("Control text overflow · graph values {values:?} in {slot:?}");
+    } else {
+        eprintln!(
+            "Graph values visible · {} of {} pt",
+            f32::from(values.size.width),
+            f32::from(slot.size.width)
+        );
+    }
+    true
+}
+
+// Include both endpoints and the changes in unit or precision that a drag can
+// pass through. Only this private copy changes, never a document or live value.
+fn widest_value(p: &ParameterDetail, face: &Font, size: f32, window: &Window) -> String {
+    let mut probe = p.clone();
+    let mut widest = p.display_value();
+    let mut best = width(&widest, face, size, window);
+    for value in [p.spec.min, p.spec.max, 0., 0.999, 9.99, 999.9, 1000.] {
+        if !(p.spec.min..=p.spec.max).contains(&value) {
+            continue;
+        }
+        probe.value = value;
+        let text = probe.display_value();
+        let needed = width(&text, face, size, window);
+        if needed > best {
+            widest = text;
+            best = needed;
+        }
+    }
+    widest
 }
 
 fn width(label: &str, face: &Font, size: f32, window: &Window) -> Pixels {

@@ -54,6 +54,35 @@ pub(super) fn columns(content_width: f32, dials: u32, narrow: bool) -> u32 {
     }
 }
 
+pub(super) fn dial_count(
+    group: &crate::plugin::layout::model::Group,
+    width: f32,
+    across: usize,
+    synth: bool,
+    pinned: bool,
+) -> u32 {
+    use crate::plugin::layout::model::Control;
+    if synth && group.id == "depths" && width >= 332. {
+        return 5;
+    }
+    if pinned && !synth {
+        let dials = group
+            .controls
+            .iter()
+            .filter(|c| matches!(c, Control::Knob { .. } | Control::Toggle { .. }))
+            .count() as u32;
+        return columns(width - 18., dials, width < ROOMY);
+    }
+    let cell = match across {
+        4 => 72.,
+        3 => 76.,
+        _ => 82.,
+    };
+    group
+        .columns
+        .min(((width - 18.) / cell).floor().max(1.) as u32)
+}
+
 fn shrink(preferred: f32, height: f32, full: f32, minimum: f32) -> f32 {
     let ideal = preferred + TITLE_HEIGHT - FRAME_HEIGHT;
     let missing = (ideal - height).max(0.);
@@ -84,6 +113,11 @@ impl PluginWindow {
             return full;
         }
         if self.visible_section().is_some() && self.width >= 720. {
+            if self.device == Device::Tape {
+                // The two response charts share one column alongside the reels.
+                // Allow for both headings, display insets and the speed selector.
+                return ((self.height - 348.) * 0.5).clamp(minimum, full);
+            }
             // The selected group has one dial row, possibly a choice and sample picker.
             let fixed = if self.device == Device::Pads {
                 422.

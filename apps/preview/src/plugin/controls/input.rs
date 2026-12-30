@@ -1,4 +1,5 @@
 //! Interactive wrappers shared by bundled and third-party declarative controls.
+use super::parameter_drag::Drag;
 use crate::{
     plugin::details::ParameterDetail, plugin::layout::model::Control,
     plugin::panel::window::PluginWindow,
@@ -32,17 +33,7 @@ pub fn view(
             theme.on_accent = theme.on_color(theme.accent);
         }
     }
-    let (enabled, automatable) = this.owner.upgrade().map_or((false, false), |owner| {
-        let owner = owner.read(cx);
-        let ready = owner.document_ready();
-        (
-            ready && owner.plugin_configuration_target(&this.target).is_some(),
-            ready
-                && owner
-                    .parameter_automation_operation(&this.target, parameter)
-                    .is_some(),
-        )
-    });
+    let enabled = this.editable;
     if let Control::Choice { options, .. } = control {
         return crate::plugin::controls::choice::view(
             control, options, parameter, this, enabled, cx,
@@ -64,80 +55,105 @@ pub fn view(
     } else {
         1.
     };
-    let root = crate::plugin::controls::render::control_view(control, parameter, theme, cap, scale)
-        .when(editable, |d| {
-            d.cursor(if toggle {
-                CursorStyle::PointingHand
-            } else {
-                if horizontal {
-                    CursorStyle::ResizeLeftRight
-                } else {
-                    CursorStyle::ResizeUpDown
-                }
-            })
-        })
-        .on_mouse_down(
-            MouseButton::Left,
-            cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                if !editable {
-                    return;
-                }
-                this.focus(window, cx);
-                this.choice_open = None;
-                let _ = this.owner.update(cx, |owner, cx| {
-                    if event.click_count == 2 {
-                        owner.set_plugin_parameter(&target, &identity, &p, p.spec.default);
-                    } else if toggle {
-                        owner.set_plugin_parameter(
-                            &target,
-                            &identity,
-                            &p,
-                            if p.value >= 0.5 { 0. } else { 1. },
-                        );
-                    } else {
-                        owner.begin_plugin_parameter(&target, &identity, &p, event, horizontal);
-                    }
-                    cx.notify();
-                });
-                cx.stop_propagation();
-            }),
+    let large_fader = horizontal && this.lone_fader();
+    let root = if large_fader {
+        super::trim::view(
+            control.label().unwrap_or(&parameter.spec.label),
+            parameter,
+            theme,
         )
-        .on_mouse_down(
-            MouseButton::Right,
-            cx.listener(move |this, _, window, cx| {
-                if !automatable {
-                    return;
+    } else {
+        super::render::control_view(control, parameter, theme, cap, scale)
+    }
+    .when(editable, |d| {
+        d.cursor(if toggle {
+            CursorStyle::PointingHand
+        } else {
+            if horizontal {
+                CursorStyle::ResizeLeftRight
+            } else {
+                CursorStyle::ResizeUpDown
+            }
+        })
+    })
+    .on_mouse_down(
+        MouseButton::Left,
+        cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+            if !editable {
+                return;
+            }
+            this.focus(window, cx);
+            this.choice_open = None;
+            let _ = this.owner.update(cx, |owner, cx| {
+                if event.click_count == 2 {
+                    owner.set_plugin_parameter(&target, &identity, &p, p.spec.default);
+                } else if toggle {
+                    owner.set_plugin_parameter(
+                        &target,
+                        &identity,
+                        &p,
+                        if p.value >= 0.5 { 0. } else { 1. },
+                    );
+                } else {
+                    let drag = if horizontal {
+                        let inset = if large_fader {
+                            super::trim::INSET
+                        } else {
+                            super::render::FADER_INSET
+                        };
+                        let bounds = this.parameter_bounds.borrow();
+                        let Some(area) = bounds.get(&format!("plugin:{}", p.spec.id)) else {
+                            return;
+                        };
+                        Drag::Fader(f32::from(area.size.width) - inset * 2.)
+                    } else {
+                        Drag::Dial
+                    };
+                    owner.begin_plugin_parameter(&target, &identity, &p, event, drag);
                 }
-                this.focus(window, cx);
-                this.choice_open = None;
-                let _ = this.owner.update(cx, |owner, cx| {
-                    owner.automate_plugin_parameter(&target_auto, &p_auto);
-                    cx.notify();
-                });
-                cx.stop_propagation();
-            }),
-        );
+                cx.notify();
+            });
+            cx.stop_propagation();
+        }),
+    )
+    .on_mouse_down(
+        MouseButton::Right,
+        cx.listener(move |this, _, window, cx| {
+            if p_auto.spec.automation != Some(true) {
+                return;
+            }
+            this.focus(window, cx);
+            this.choice_open = None;
+            let _ = this.owner.update(cx, |owner, cx| {
+                owner.automate_plugin_parameter(&target_auto, &p_auto);
+                cx.notify();
+            });
+            cx.stop_propagation();
+        }),
+    );
     record(root, parameter, this)
 }
 
 pub fn record(element: impl IntoElement, parameter: &ParameterDetail, this: &PluginWindow) -> Div {
-    let bounds = this.parameter_bounds.clone();
     let id = format!(
         "{}:{}",
         if parameter.host { "host" } else { "plugin" },
         parameter.spec.id
     );
-    div().relative().child(element).child(
-        canvas(
-            move |area, _, _| {
-                bounds.borrow_mut().insert(id.clone(), area);
-            },
-            |_, _, _, _| {},
-        )
-        .absolute()
-        .inset_0()
-        .size_full(),
+    div().relative().child(element).child(marker(this, id))
+}
+
+pub(crate) fn marker(this: &PluginWindow, id: String) -> impl IntoElement {
+    let bounds = this.parameter_bounds.clone();
+    canvas(
+        move |area, _, _| {
+            bounds.borrow_mut().insert(id.clone(), area);
+        },
+        |_, _, _, _| {},
     )
+    .absolute()
+    .inset_0()
+    .size_full()
 }
 
 /// A horizontal drag on a source display uses the same transaction as a fader.
@@ -196,7 +212,7 @@ pub fn horizontal_surface(
                     if event.click_count == 2 {
                         owner.set_plugin_parameter(&target, &identity, &p, p.spec.default);
                     } else {
-                        owner.begin_plugin_parameter(&target, &identity, &p, event, true);
+                        owner.begin_plugin_parameter(&target, &identity, &p, event, Drag::Waveform);
                     }
                     cx.notify();
                 });

@@ -91,6 +91,7 @@ impl Strip {
     pub fn insert_mix(&self, index: usize) -> ParameterDetail {
         ParameterDetail {
             spec: insert_parameter(InsertParam::Mix),
+            readout: crate::plugin::readout::Readout::Descriptor,
             value: self.effects[index].mix,
             explicit: true,
             host: true,

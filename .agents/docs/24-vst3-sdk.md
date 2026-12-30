@@ -20,6 +20,11 @@ DAW 的 Apply state to code 文档事务恢复。后者仍支持 Undo/Redo/Save/
 
 ## DAW 录制事务
 
+选择 Record automation 后按厂商参数 ID 布防。紧凑面板为同名参数标出 ID。
+无定制面板且参数多于 32 个时，Arm 直接跟随虚拟化的每行控件，支持 ⌘F 和 Armed 筛选。
+最多选择 32 个可录参数，满额后可取消其中任一个。切换筛选、搜索、模式和布防不启动录制，
+只有 Start recording 提交请求。宿主 Mix、Bypass 和不可自动化参数不提供 Arm。
+
 实例面板按参数选择 Touch/Write，Document startRecording 绑定单个配置使用、源码 revision、
 read set 与 Preview graph generation；每份文档最多一个录制。播放仍由原 transport 控制。
 stopRecording 在播放边界停止、收齐 take，并提交一次完整候选源码事务；cancelRecording

@@ -67,6 +67,7 @@ pub fn toggle(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Stateful<D
     let active = !this.monitor.hidden;
     let color = if active { t.secondary } else { t.muted };
     let label = this.output_label();
+    let compact = this.width < 420.;
     let bounds = this.parameter_bounds.clone();
     t.ghost("output-spectrum", "")
         .h(px(26.))
@@ -74,19 +75,23 @@ pub fn toggle(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Stateful<D
         .gap_1()
         .relative()
         .child(Device::Monitor.glyph(color, 16.))
-        .child(format!("{label} · dBFS"))
+        .child(if compact {
+            "dBFS".into()
+        } else {
+            format!("{label} · dBFS")
+        })
         .text_color(rgb(color))
         .text_size(px(font::CAPTION))
         .font_weight(FontWeight::SEMIBOLD)
-        .w(px(134.))
+        .flex_shrink_0()
+        .w(px(if compact { 66. } else { 134. }))
         .tooltip(move |_, cx| {
             crate::ui::controls::tip(
                 t,
-                if active {
-                    "Hide output spectrum · stereo peak after all inserts"
-                } else {
-                    "Show output spectrum · stereo peak after all inserts"
-                },
+                format!(
+                    "{} {label} spectrum · stereo peak after all inserts",
+                    if active { "Hide" } else { "Show" },
+                ),
                 cx,
             )
         })

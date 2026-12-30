@@ -59,10 +59,10 @@ pub fn pages(descriptor: &PluginDescriptor) -> Option<Vec<Page>> {
             ),
         ],
         "oxitone.clipper" => &[("Clipping", &["mode", "driveDb", "outputDb"])],
-        "oxitone.saturator" => &[
-            ("Color", &["curve", "driveDb", "outputDb"]),
-            ("Quality", &["oversample"]),
-        ],
+        "oxitone.saturator" => &[(
+            "Saturation",
+            &["driveDb", "curve", "oversample", "outputDb"],
+        )],
         "oxitone.distortion" => &[
             ("Shaping", &["mode", "driveDb", "bias"]),
             ("Output", &["toneHz", "outputDb"]),
@@ -123,7 +123,7 @@ pub fn pages(descriptor: &PluginDescriptor) -> Option<Vec<Page>> {
             ("Color", &["brightness", "spread", "outputDb"]),
         ],
         "oxitone.chorus" => &[
-            ("Voices", &["voices", "rateHz", "depth", "delayMs"]),
+            ("Modulation", &["voices", "rateHz", "depth", "delayMs"]),
             ("Feedback & stereo", &["feedback", "width"]),
             ("Wet filter", &["highpassHz", "lowpassHz"]),
         ],
@@ -136,13 +136,18 @@ pub fn pages(descriptor: &PluginDescriptor) -> Option<Vec<Page>> {
             ("Notches", &["stages", "feedback"]),
         ],
         "oxitone.frequency-shifter" => &[("Translation", &["shiftHz", "stereoHz", "outputDb"])],
-        "oxitone.pitch-shifter" => &[
-            ("Pitch", &["mode", "semitones", "cents"]),
-            (
-                "Frequency (Hz)",
-                &["sourceHz", "targetHz", "shiftHz", "outputDb"],
-            ),
-        ],
+        "oxitone.pitch-shifter" => &[(
+            "Transpose",
+            &[
+                "mode",
+                "semitones",
+                "cents",
+                "sourceHz",
+                "targetHz",
+                "shiftHz",
+                "outputDb",
+            ],
+        )],
         "oxitone.bitcrush" => &[
             ("Quantizer", &["mode", "bits", "rateHz", "jitter"]),
             ("Drive & filter", &["driveDb", "lowpassHz", "outputDb"]),

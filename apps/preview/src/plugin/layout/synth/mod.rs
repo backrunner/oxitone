@@ -87,14 +87,20 @@ fn shaping() -> Page {
                 vec![
                     choice(
                         "filter2.routing",
-                        "Routing",
-                        &["Off", "Serial", "Parallel", "Split A / B+C"],
+                        "Route",
+                        &["Off", "Serial", "Parallel", "Split"],
                     ),
                     choice(
                         "filter2.type",
                         "Mode",
                         &["Low pass", "High pass", "Band pass"],
                     ),
+                    Control::FilterResponse {
+                        label: None,
+                        mode: "filter2.type".into(),
+                        cutoff: "filter2.cutoff".into(),
+                        resonance: "filter2.resonance".into(),
+                    },
                     knob("filter2.cutoff", "Cutoff"),
                     knob("filter2.resonance", "Resonance"),
                     knob("filter2.mix", "Mix"),
@@ -151,6 +157,11 @@ fn modulation() -> Page {
         id: "modulation".into(),
         title: "Modulation".into(),
         groups: vec![
+            envelope("amp", "Amplitude envelope"),
+            envelope("filterEnv", "Filter envelope"),
+            envelope("modEnv", "Modulation envelope"),
+            lfo("lfo", "LFO 1"),
+            lfo("lfo2", "LFO 2"),
             group(
                 "macros",
                 "Macros",
@@ -159,9 +170,6 @@ fn modulation() -> Page {
                     .map(|i| knob(&format!("macro{i}"), &format!("Macro {i}")))
                     .collect(),
             ),
-            envelope("amp", "Amplitude envelope"),
-            envelope("filterEnv", "Filter envelope"),
-            lfo("lfo", "LFO 1"),
             group(
                 "depths",
                 "LFO 1 destinations",
@@ -174,8 +182,6 @@ fn modulation() -> Page {
                     knob("lfo.positionB", "B position"),
                 ],
             ),
-            lfo("lfo2", "LFO 2"),
-            envelope("modEnv", "Modulation envelope"),
         ],
     }
 }

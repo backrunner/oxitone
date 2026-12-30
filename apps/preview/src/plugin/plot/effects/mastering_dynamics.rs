@@ -20,7 +20,7 @@ fn hz_x(p: &Input<'_>, hz: f64) -> f32 {
 fn transient_bands(p: &Input<'_>) -> Plot {
     let mut plot = Plot::new(
         "Crossover bands",
-        "Attack (solid) & Sustain (secondary) per LR4 band",
+        "Attack (solid) · Sustain (secondary) · LR4 bands",
     );
     p.frequency_axis(&mut plot);
     plot.baseline = 0.5;

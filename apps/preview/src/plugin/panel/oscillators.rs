@@ -25,7 +25,10 @@ impl Oscillators {
         let tile = ((canvas + CAPTIONS - PICKER_CHROME) / 3.).floor().min(58.);
         Self {
             three_across: width >= TRIO_WIDTH,
-            inline_wave: width >= 1100. || (800.0..TRIO_WIDTH).contains(&width) || width < 720.,
+            // Keep both names readable with Triangle or the longest bank selected.
+            inline_wave: width >= 1100.
+                || (800.0..TRIO_WIDTH).contains(&width)
+                || (376.0..720.).contains(&width),
             canvas,
             tile,
         }

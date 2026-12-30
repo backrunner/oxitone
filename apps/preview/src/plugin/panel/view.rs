@@ -3,7 +3,9 @@ use crate::plugin::panel::window::PluginWindow;
 use gpui::{prelude::*, *};
 
 pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> Div {
-    let theme = this.theme;
+    if this.parameter_list() {
+        return crate::plugin::parameters::view(this, cx);
+    }
     let Some(layout) = &this.panel else {
         return div();
     };
@@ -15,29 +17,13 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
         .w_full()
         .flex()
         .flex_col()
-        .when(!builtin, |d| d.p_3().gap_2());
-    if details.info.descriptor.plugin_id.starts_with("vst3.") {
-        content = content.child(crate::plugin::controls::vst3::view(this, cx));
-        content = content.child(crate::plugin::controls::vst3_recording::view(this, cx));
-    }
+        .when(!builtin, |d| d.gap_2())
+        .when(this.lone_fader(), |d| d.min_h_full().justify_center());
+    content = content.children(actions(this, cx));
     let key = (
         details.info.descriptor.plugin_id.clone(),
         details.info.descriptor.plugin_version.clone(),
     );
-    if let Some(error) = this.project.panels.error(&key) {
-        let fallback = if this.project.panels.layouts.contains_key(&key) {
-            "Showing the last valid layout"
-        } else {
-            "Showing the default layout"
-        };
-        content = content.child(theme.notice(
-            crate::ui::notice::Tone::Warning,
-            "Custom panel layout was rejected",
-            &format!("{error}\n{fallback}"),
-            4,
-            &[],
-        ));
-    }
     let Some(page) = layout
         .pages
         .iter()
@@ -46,12 +32,19 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
     else {
         return content;
     };
-    let groups = crate::plugin::panel::groups::view(this, &page.groups, width, cx);
+    let groups = if !builtin {
+        super::authored::view(this, page, width, cx)
+    } else if this.device == crate::plugin::appearance::Device::Wave {
+        super::synth_rack::view(this, page, width, cx)
+    } else {
+        super::groups::view(this, &page.groups, width, cx)
+    };
     let mut diagrams = None;
     if !this.project.panels.layouts.contains_key(&key) {
         if crate::visualizer::is_visualizer(&details.info.descriptor.plugin_id) {
             diagrams = Some(crate::visualizer::panel_view(this, cx));
-        } else if !this.plots.is_empty() {
+        } else if !this.plots.is_empty() && !(page.id == "modulation" && this.sections().is_some())
+        {
             diagrams = Some(crate::plugin::plot::view::view(this, width, cx));
         }
     }
@@ -65,6 +58,39 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
         content.children(diagrams).child(groups)
     };
     content.when(details.parameters.is_empty(), |d| {
-        d.child(theme.label("No parameter controls"))
+        d.child(this.theme.label("No parameter controls"))
     })
+}
+
+/// Keep recovery notices and native actions accessible above either layout.
+pub(crate) fn actions(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Option<Div> {
+    let desc = &this.details.as_ref()?.info.descriptor;
+    let key = (desc.plugin_id.clone(), desc.plugin_version.clone());
+    let vst3 = desc.plugin_id.starts_with("vst3.");
+    let error = this.project.panels.error(&key);
+    if !vst3 && error.is_none() {
+        return None;
+    }
+    let mut content = div().w_full().flex().flex_col().gap_1().p_2();
+    if vst3 {
+        content = content.child(crate::plugin::controls::vst3::view(this, cx));
+        if this.recording.is_some() || this.recording_selection.expanded {
+            content = content.child(crate::plugin::controls::vst3_recording::view(this, cx));
+        }
+    }
+    if let Some(error) = error {
+        let fallback = if this.project.panels.layouts.contains_key(&key) {
+            "Showing the last valid layout"
+        } else {
+            "Showing the default layout"
+        };
+        content = content.child(this.theme.notice(
+            crate::ui::notice::Tone::Warning,
+            "Custom panel layout was rejected",
+            &format!("{error}\n{fallback}"),
+            4,
+            &[],
+        ));
+    }
+    Some(content)
 }

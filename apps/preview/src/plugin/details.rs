@@ -1,9 +1,11 @@
 //! Pure slot resolution against accepted source data. No runtime plugin access.
+mod automation;
+#[cfg(test)]
+#[path = "../../tests/unit/plugin/details/dense.rs"]
+mod dense;
 use crate::{engine::model::ViewProject, plugin::catalog::PluginInfo};
-use oxitone_core::wire::{ParameterSpec, ProjectSnapshot};
-use oxitone_graph::builtin_params::{
-    find_parameter, insert_parameter, BuiltinEntityKind, InsertParam,
-};
+use oxitone_core::wire::{ParameterScope, ParameterSpec, ProjectSnapshot};
+use oxitone_graph::builtin_params::{insert_parameter, InsertParam};
 use serde_json::Value;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -37,6 +39,7 @@ impl DetailTarget {
 #[derive(Clone)]
 pub struct ParameterDetail {
     pub spec: ParameterSpec,
+    pub(crate) readout: super::readout::Readout,
     pub value: f64,
     pub explicit: bool,
     pub host: bool,
@@ -170,33 +173,26 @@ pub fn resolve(project: &ViewProject, target: &DetailTarget) -> Option<PluginDet
     let instance_id = source.get("instanceId").and_then(Value::as_str);
     let mut info = project.plugins.get(&(id.clone(), version.clone()))?.clone();
     info.descriptor = info.descriptor_for(instance_id).clone();
-    let mut rows = Vec::new();
+    let mut links = automation::Links::index(&snapshot.automation, target, instance_id);
+    let mut rows = Vec::with_capacity(info.descriptor.parameters.len() + 2);
     if let Some((mix, bypass)) = host {
         for (kind, value) in [
             (InsertParam::Mix, mix),
             (InsertParam::Bypass, bypass.map(|v| if v { 1. } else { 0. })),
         ] {
             let spec = insert_parameter(kind);
-            let path = format!("insert.{}.{}", target.slot().unwrap(), spec.id);
             rows.push(parameter(
-                snapshot,
-                target.owner(),
-                instance_id,
+                &mut links,
+                ParameterScope::EffectHost,
                 spec,
                 value,
-                &path,
-                true,
             ));
         }
     }
     for spec in &info.descriptor.parameters {
-        let path = target.parameter_path(&spec.id);
-        let legacy_shadowed = target.slot().is_none()
-            && find_parameter(BuiltinEntityKind::Channel, &spec.id).is_some();
-        let row = parameter(
-            snapshot,
-            if legacy_shadowed { "" } else { target.owner() },
-            instance_id,
+        let mut row = parameter(
+            &mut links,
+            ParameterScope::Plugin,
             spec.clone(),
             parameters.get(&spec.id).copied().or_else(|| {
                 if !id.starts_with("vst3.") {
@@ -204,9 +200,10 @@ pub fn resolve(project: &ViewProject, target: &DetailTarget) -> Option<PluginDet
                 }
                 state.as_ref()?.get("parameters")?.get(&spec.id)?.as_f64()
             }),
-            &path,
-            false,
         );
+        if info.library.is_none() && id.starts_with("oxitone.") && version == "1.0.0" {
+            row.readout = super::readout::Readout::builtin(spec);
+        }
         rows.push(row);
     }
     let mut resources: Vec<_> = resources
@@ -235,42 +232,18 @@ pub fn resolve(project: &ViewProject, target: &DetailTarget) -> Option<PluginDet
 }
 
 fn parameter(
-    snapshot: &ProjectSnapshot,
-    owner: &str,
-    instance: Option<&str>,
+    links: &mut automation::Links<'_>,
+    scope: ParameterScope,
     spec: ParameterSpec,
     value: Option<f64>,
-    path: &str,
-    host: bool,
 ) -> ParameterDetail {
-    use oxitone_core::wire::ParameterScope;
-    let automation = snapshot
-        .automation
-        .iter()
-        .filter(|lane| {
-            let t = &lane.target;
-            let expected_scope = if host {
-                ParameterScope::EffectHost
-            } else {
-                ParameterScope::Plugin
-            };
-            let typed = instance.is_some()
-                && t.entity_id.as_str() == instance.unwrap()
-                && t.parameter_id == spec.id
-                && t.scope == Some(expected_scope);
-            let legacy = !owner.is_empty()
-                && t.scope.is_none()
-                && t.entity_id == owner
-                && t.parameter_id == path;
-            typed || legacy
-        })
-        .map(|lane| lane.id.clone())
-        .collect();
+    let automation = links.take(scope, &spec.id);
     ParameterDetail {
         value: value.unwrap_or(spec.default),
+        readout: super::readout::Readout::Descriptor,
         explicit: value.is_some(),
         spec,
-        host,
+        host: scope == ParameterScope::EffectHost,
         automation,
     }
 }

@@ -1,10 +1,19 @@
 use crate::ui::tokens::{font, radius};
 use crate::{plugin::details::ParameterDetail, plugin::layout::model::Control, ui::theme::Theme};
 use gpui::{prelude::*, *};
-use oxitone_core::wire::ParameterUnit;
 
+pub(super) const FADER_INSET: f32 = 8.;
 pub(crate) const CELL_INSET: f32 = 1.;
 pub(crate) const VALUE_INSET: f32 = 3.;
+
+/// Label and value rows stay fixed while the value changes digit count.
+pub(crate) fn control_size(large: bool) -> f32 {
+    if large {
+        font::BODY
+    } else {
+        font::SMALL
+    }
+}
 
 pub fn control_view(
     control: &Control,
@@ -18,6 +27,7 @@ pub fn control_view(
         return fader(label, parameter, theme);
     }
     let body = px(58. * scale);
+    let size = px(control_size(scale > 1.));
     let mut root = div()
         .h(px(44.) + body)
         .px(px(CELL_INSET))
@@ -31,12 +41,14 @@ pub fn control_view(
             .w_full()
             .truncate()
             .text_center()
-            .text_size(px(font::SMALL))
+            .h(px(21.))
+            .line_height(px(19.))
+            .text_size(size)
             .font_weight(FontWeight::MEDIUM)
             .text_color(rgb(theme.muted))
             .child(label.to_owned()),
     );
-    let mut text = value(parameter);
+    let mut text = parameter.display_value();
     match control {
         Control::Knob { .. } => {
             root = root.child(crate::plugin::controls::dial::dial(
@@ -69,30 +81,6 @@ pub fn control_view(
                 ),
             );
         }
-        Control::Choice { options, .. } => {
-            text = options
-                .iter()
-                .find(|o| o.value == parameter.value)
-                .map_or_else(|| value(parameter), |o| o.label.clone());
-            root = root.child(
-                div()
-                    .h(body)
-                    .w_full()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(
-                        div()
-                            .px_2()
-                            .py_2()
-                            .rounded_md()
-                            .bg(rgb(theme.button))
-                            .text_size(px(font::SMALL))
-                            .child(text.clone()),
-                    ),
-            );
-            text = String::new();
-        }
         _ => {
             root = root.child(
                 div()
@@ -112,9 +100,10 @@ pub fn control_view(
             .whitespace_nowrap()
             .min_w(px(46.))
             .text_center()
-            .py(px(2.))
-            .text_size(px(font::SMALL))
-            .font(crate::ui::theme::numeric_font(FontWeight::MEDIUM))
+            .h(px(23.))
+            .line_height(px(19.))
+            .text_size(size)
+            .font(crate::ui::theme::numeric_font(FontWeight::SEMIBOLD))
             .text_color(rgb(if parameter.automation.is_empty() {
                 theme.text
             } else {
@@ -122,50 +111,6 @@ pub fn control_view(
             }))
             .child(text),
     )
-}
-
-pub fn value(parameter: &ParameterDetail) -> String {
-    let v = parameter.value;
-    if parameter.spec.id == "targetLufs" {
-        return format!("{v:.1} LUFS");
-    }
-    if parameter.spec.id == "tiltDb" {
-        return format!("{v:+.1} dB/oct");
-    }
-    if parameter.spec.id.ends_with("Ms") {
-        return format!("{v:.1} ms");
-    }
-    if parameter.spec.id == "rootKey" {
-        return crate::piano::layout::note_name(v as u8);
-    }
-    if matches!(parameter.spec.id.as_str(), "ratio" | "downwardRatio") {
-        return format!("{v:.1}:1");
-    }
-    if parameter.spec.id == "time" {
-        return format!("{v:.2}×");
-    }
-    if parameter.spec.unit == ParameterUnit::Normalized && parameter.spec.id.ends_with(".q") {
-        return format!("{v:.2}");
-    }
-    match parameter.spec.unit {
-        ParameterUnit::Beats if v == 1. => "1 beat".into(),
-        ParameterUnit::Db => format!("{v:.1} dB"),
-        ParameterUnit::Hz if v >= 1000. => format!("{:.2} kHz", v / 1000.),
-        ParameterUnit::Hz if v < 10. => format!("{v:.2} Hz"),
-        ParameterUnit::Hz => format!("{v:.0} Hz"),
-        ParameterUnit::Seconds if v < 1. => format!("{:.1} ms", v * 1000.),
-        ParameterUnit::Seconds => format!("{v:.2} s"),
-        ParameterUnit::Semitones => format!("{} st", crate::ui::parameter_format::number(v)),
-        ParameterUnit::Normalized if parameter.spec.min == 0. && parameter.spec.max == 1. => {
-            format!("{:.0}%", v * 100.)
-        }
-        ParameterUnit::Normalized | ParameterUnit::Enum => crate::ui::parameter_format::number(v),
-        _ => format!(
-            "{} {}",
-            crate::ui::parameter_format::number(v),
-            crate::ui::parameter_format::unit(parameter.spec.unit)
-        ),
-    }
 }
 
 fn fader(label: &str, parameter: &ParameterDetail, t: Theme) -> Div {
@@ -178,7 +123,7 @@ fn fader(label: &str, parameter: &ParameterDetail, t: Theme) -> Div {
     div()
         .w_full()
         .h(px(42.))
-        .px_2()
+        .px(px(FADER_INSET))
         .flex()
         .flex_col()
         .justify_center()
@@ -187,16 +132,25 @@ fn fader(label: &str, parameter: &ParameterDetail, t: Theme) -> Div {
             div()
                 .flex()
                 .justify_between()
-                .text_size(px(font::CAPTION))
-                .child(div().text_color(rgb(t.muted)).child(label.to_owned()))
+                .text_size(px(font::SMALL))
+                .gap_2()
                 .child(
                     div()
+                        .min_w_0()
+                        .truncate()
+                        .text_color(rgb(t.muted))
+                        .child(label.to_owned()),
+                )
+                .child(
+                    div()
+                        .flex_shrink_0()
                         .text_color(rgb(if parameter.automation.is_empty() {
                             t.text
                         } else {
                             t.gold
                         }))
-                        .child(value(parameter)),
+                        .font(crate::ui::theme::numeric_font(FontWeight::MEDIUM))
+                        .child(parameter.display_value()),
                 ),
         )
         .child(
@@ -219,10 +173,10 @@ fn fader(label: &str, parameter: &ParameterDetail, t: Theme) -> Div {
                     div()
                         .absolute()
                         .left(relative(parameter.fraction()))
-                        .ml(px(-3.))
-                        .top(px(-3.))
-                        .w(px(6.))
-                        .h(px(10.))
+                        .ml(px(-3.5))
+                        .top(px(-4.))
+                        .w(px(7.))
+                        .h(px(12.))
                         .rounded(px(radius::XS))
                         .bg(rgb(t.text)),
                 ),

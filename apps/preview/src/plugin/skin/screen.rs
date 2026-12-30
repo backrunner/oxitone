@@ -28,15 +28,15 @@ pub(crate) fn screen(identity: Identity, glass: u32, dark: bool) -> Div {
                     let width = f32::from(at.size.width);
                     w.with_content_mask(Some(ContentMask { bounds: at }), |w| {
                         let floor = at.origin + point(at.size.width * 0.5, at.size.height);
-                        glow::pool(floor, width * 0.46, identity.accent, 0.13, w);
+                        glow::pool(floor, width * 0.42, identity.accent, 0.055, w);
                     });
                     w.paint_inset_shadows(
                         at,
                         Corners::all(corner),
                         &[BoxShadow {
-                            color: alpha(0x000000, 0.75).into(),
+                            color: alpha(0x000000, 0.4).into(),
                             offset: point(px(0.), px(2.)),
-                            blur_radius: px(9.),
+                            blur_radius: px(5.),
                             spread_radius: px(0.),
                             inset: true,
                         }],

@@ -17,13 +17,7 @@ pub(super) struct Layout {
 impl Layout {
     pub fn new(width: f32, plots: usize, tape: bool, selected: usize) -> Self {
         let count = plots + usize::from(tape);
-        let columns = if tape && width >= crate::plugin::panel::fit::WIDE {
-            3
-        } else if plots > 1 && width >= 720. {
-            2
-        } else {
-            1
-        };
+        let columns = if count > 1 && width >= 720. { 2 } else { 1 };
         Self {
             columns,
             narrow: width < 720.,
@@ -55,7 +49,7 @@ impl Layout {
 
     pub fn heading(
         self,
-        title: String,
+        title: Option<String>,
         detail: Div,
         this: &PluginWindow,
         cx: &mut Context<PluginWindow>,
@@ -69,14 +63,16 @@ impl Layout {
             .flex()
             .items_center()
             .gap_3()
-            .child(
-                div()
-                    .flex_shrink_0()
-                    .whitespace_nowrap()
-                    .text_size(px(font::BODY))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(title),
-            )
+            .when_some(title, |row, title| {
+                row.child(
+                    div()
+                        .flex_shrink_0()
+                        .whitespace_nowrap()
+                        .text_size(px(font::BODY))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(title),
+                )
+            })
             .child(div().flex_1().min_w_0().child(detail));
         if !paged {
             return heading;

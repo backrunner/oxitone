@@ -164,7 +164,7 @@ pub fn panel_view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
     let owner_entity = this.owner.upgrade();
     let body = {
         let preview_ref = owner_entity.as_ref().map(|o| o.read(cx));
-        let state = preview_ref.and_then(|p| p.visualizers.states.get(&this.identity));
+        let state = preview_ref.and_then(|p| p.visualizers.state(&this.identity));
         match details.info.descriptor.plugin_id.as_str() {
             "oxitone.spectrum" => {
                 let s = match state {

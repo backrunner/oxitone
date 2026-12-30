@@ -15,6 +15,7 @@ pub fn schedule(window: &Window, cx: &mut Context<Preview>) {
         super::desktop::schedule(mode, path, window, cx);
         return;
     }
+    super::desktop::create_empty(window, cx);
     let appearance = std::env::var("OXITONE_PREVIEW_APPEARANCE").unwrap_or_default();
     let navigation = std::env::var("OXITONE_PREVIEW_CAPTURE_NAVIGATION").is_ok_and(|v| v == "1");
     let plugin = std::env::var("OXITONE_PREVIEW_CAPTURE_PLUGIN").unwrap_or_default();
@@ -28,10 +29,7 @@ pub fn schedule(window: &Window, cx: &mut Context<Preview>) {
         !transport || (!navigation && plugin.is_empty() && mixer.is_empty()),
         "transport capture must run separately from other capture modes"
     );
-    let revision = std::env::var("OXITONE_PREVIEW_CAPTURE_REVISION")
-        .ok()
-        .map(|v| v.parse::<u64>().expect("capture revision must be u64"))
-        .unwrap_or(1);
+    let revision = super::timing::revision();
     let wait_for_save = std::env::var_os("OXITONE_PREVIEW_CAPTURE_SAVED").is_some();
     let window_handle = window.window_handle();
     let Some(surface) = Surface::new(window) else {
@@ -48,13 +46,16 @@ pub fn schedule(window: &Window, cx: &mut Context<Preview>) {
         let mut sample_smoke = crate::capture::editing::samples::Smoke::default();
         let mut clipboard_smoke = crate::capture::editing::note_clipboard::Smoke::default();
         let mut code_smoke = crate::capture::daw::code::Smoke::default();
+        let mut starter = crate::capture::daw::starter::Smoke::default();
         let mut builtin_smoke = crate::capture::plugins::builtin::Smoke::default();
         let mut watch_state = String::new();
-        let mut explore = super::explore::Smoke::new();
+        let mut scenario = super::navigation::Scenario::new(navigation);
         let mut settled_frames = 0;
         let timing = super::timing::Timing::read(daw || !builtin.is_empty(), watch);
         for _ in 0..timing.ticks {
+            let due = std::time::Instant::now() + timing.interval;
             cx.background_executor().timer(timing.interval).await;
+            let wake = std::time::Instant::now();
             let Ok((current, reached)) = this.update(cx, |this, _| {
                 (
                     super::presentation::ready_revision(this, wait_for_save),
@@ -63,18 +64,22 @@ pub fn schedule(window: &Window, cx: &mut Context<Preview>) {
             }) else {
                 return;
             };
-            // Metal may grow its instance buffer and request another frame. Without a
-            // display link, explicitly invalidate the scene so that retry is presented.
-            let _ = cx.update_window(window_handle, |_, window, _| window.refresh());
-            surface.redraw();
+            super::tape_frames::present(due, wake, || {
+                let _ = cx.update_window(window_handle, |_, window, _| window.refresh());
+                (std::time::Instant::now(), surface.redraw())
+            });
             if current.is_some() {
                 ready_frames += 1;
             }
             if ready_frames == 1 {
-                this.update(cx, |view, cx| {
-                    super::presentation::prepare(view, cx, timing.start())
-                })
-                .unwrap();
+                if super::plugins::timing::enabled() {
+                    super::plugins::timing::run(&surface, window_handle, &this, cx).await;
+                    surface.close();
+                    return;
+                }
+                let start = timing.start();
+                this.update(cx, |view, cx| super::presentation::prepare(view, cx, start))
+                    .unwrap();
             }
             if ready_frames >= 4 && crate::capture::scroll::enabled() {
                 crate::capture::scroll::run(&surface, window_handle, &this, cx).await;
@@ -82,19 +87,8 @@ pub fn schedule(window: &Window, cx: &mut Context<Preview>) {
                 return;
             }
             if ready_frames == 1 && (daw || navigation || transport) {
-                this.update(cx, |this, cx| {
-                    assert!(this.workspace.dock_open && !this.document.patterns_open);
-                    assert_eq!(
-                        this.workspace.dock,
-                        crate::workspace::layout::DockMode::Split
-                    );
-                    assert!(!this.document.browser_open && !this.document.windows.piano_open);
-                    eprintln!("Default workspace verified: arrangement, piano and mixer");
-                    // Legacy gesture scenarios exercise a full-width docked piano.
-                    this.workspace.dock = crate::workspace::layout::DockMode::Piano;
-                    cx.notify();
-                })
-                .unwrap();
+                this.update(cx, super::presentation::prepare_gestures)
+                    .unwrap();
             }
             if !mixer.is_empty() {
                 this.update(cx, |this, cx| {
@@ -126,10 +120,7 @@ pub fn schedule(window: &Window, cx: &mut Context<Preview>) {
                             cx,
                         )
                     })
-                    .unwrap()
-                } else {
-                };
-                if ready_frames == 8 {
+                    .unwrap();
                     eprintln!("Preview plugin windows opened");
                 }
             }
@@ -151,6 +142,7 @@ pub fn schedule(window: &Window, cx: &mut Context<Preview>) {
                             entity.read(cx).plugin_windows.values().cloned().collect();
                         crate::capture::plugins::lifecycle::navigate(
                             &plugins,
+                            &plugin,
                             ready_frames,
                             window,
                             cx,
@@ -159,14 +151,10 @@ pub fn schedule(window: &Window, cx: &mut Context<Preview>) {
                 })
                 .unwrap();
             }
-            if navigation || explore.is_some() {
+            if let Some(scenario) = &mut scenario {
                 let _ = cx.update_window(window_handle, |_, window, cx| {
                     if let Some(view) = this.upgrade() {
-                        if let Some(smoke) = &mut explore {
-                            smoke.step(ready_frames, &view, window, cx);
-                        } else {
-                            crate::capture::navigation::step(ready_frames, &view, window, cx);
-                        }
+                        scenario.step(ready_frames, &view, window, cx);
                     }
                 });
             }
@@ -239,10 +227,15 @@ pub fn schedule(window: &Window, cx: &mut Context<Preview>) {
                 })
                 .unwrap();
             }
-            if daw && daw_smoke.complete() && clipboard_smoke.complete() && !code_smoke.complete() {
+            let run_code = daw && daw_smoke.complete() && clipboard_smoke.complete();
+            if !starter.complete() || (run_code && !code_smoke.complete()) {
                 cx.update_window(window_handle, |_, window, cx| {
                     if let Some(view) = this.upgrade() {
-                        code_smoke.step(&view, window, cx);
+                        if starter.complete() {
+                            code_smoke.step(&view, window, cx);
+                        } else {
+                            starter.step(ready_frames, &view, window, cx);
+                        }
                     }
                 })
                 .unwrap();
@@ -256,7 +249,8 @@ pub fn schedule(window: &Window, cx: &mut Context<Preview>) {
                 && sample_smoke.complete()
                 && clipboard_smoke.complete()
                 && code_smoke.complete()
-                && explore.as_ref().is_none_or(|smoke| smoke.complete)
+                && starter.complete()
+                && scenario.as_ref().is_none_or(|smoke| smoke.complete())
                 && (builtin.is_empty() || builtin_smoke.complete())
             {
                 // Let the final workspace transition reach the native surface before capture.
@@ -265,8 +259,9 @@ pub fn schedule(window: &Window, cx: &mut Context<Preview>) {
                     continue;
                 }
                 if !plugin.is_empty() {
-                    this.update(cx, |this, cx| {
-                        crate::capture::plugins::lifecycle::verify(this, cx)
+                    cx.update_window(window_handle, |_, window, cx| {
+                        let view = this.upgrade().unwrap();
+                        super::plugins::lifecycle::verify(view.read(cx), &plugin, window, cx)
                     })
                     .unwrap();
                 }
@@ -279,7 +274,13 @@ pub fn schedule(window: &Window, cx: &mut Context<Preview>) {
                     Err(error) => eprintln!("Preview capture failed: {error}"),
                 }
                 // Exercise the main window's native close callback with details still open.
-                if std::env::var_os("OXITONE_PREVIEW_CAPTURE_UI_REVIEW").is_some() {
+                if starter.enabled() {
+                    cx.update_window(window_handle, |_, window, cx| {
+                        starter.finish(&this.upgrade().unwrap(), window, cx)
+                    })
+                    .unwrap();
+                    super::daw::starter_input::check_close(&this, cx).await;
+                } else if std::env::var_os("OXITONE_PREVIEW_CAPTURE_UI_REVIEW").is_some() {
                     this.update(cx, |this, cx| this.save_and_close(cx)).unwrap();
                 } else {
                     surface.close();

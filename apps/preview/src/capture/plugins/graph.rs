@@ -120,6 +120,12 @@ impl Smoke {
             }
             2 => {
                 let state = panel.read(cx);
+                if matches!(
+                    id,
+                    "oxitone.eq" | "oxitone.dynamic-eq" | "oxitone.filter" | "oxitone.compressor"
+                ) {
+                    assert!(super::readouts::graph_values(state), "missing graph values");
+                }
                 if state.sections().is_some()
                     && matches!(id, "oxitone.eq" | "oxitone.dynamic-eq" | "oxitone.noise")
                 {
@@ -197,13 +203,20 @@ impl Smoke {
                 pointer(window, self.pointer, 0, cx);
             }
             6 => {
+                assert!(
+                    view.read(cx).document.plugin.gesture.is_some(),
+                    "missed node after Redo"
+                );
                 self.pointer += point(px(-28.), px(18.));
                 pointer(window, self.pointer, 1, cx);
             }
             7 => {
+                assert!(panel.read(cx).projecting(), "no graph movement to cancel");
                 window.dispatch_keystroke(Keystroke::parse("escape").unwrap(), cx);
             }
             8 => {
+                assert!(view.read(cx).document.plugin.gesture.is_none());
+                assert!(!panel.read(cx).projecting());
                 pointer(window, self.pointer, 2, cx);
             }
             9 => {
@@ -217,6 +230,10 @@ impl Smoke {
                 pointer(window, self.pointer, 0, cx);
             }
             10 => {
+                assert!(
+                    view.read(cx).document.plugin.gesture.is_some(),
+                    "missed node after Escape"
+                );
                 pointer(window, self.pointer, 2, cx);
             }
             11 => {
@@ -236,6 +253,11 @@ impl Smoke {
                 );
             }
             12 => {
+                assert_eq!(
+                    revision(cx),
+                    self.revision + 1,
+                    "reset must commit exactly once"
+                );
                 let details = panel.read(cx).details.as_ref().unwrap();
                 for &id in ids {
                     let parameter = details.parameters.iter().find(|p| p.spec.id == id).unwrap();

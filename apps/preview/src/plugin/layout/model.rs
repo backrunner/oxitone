@@ -192,16 +192,26 @@ impl Control {
             | Self::Modulation { label, .. } => label.as_deref(),
         }
     }
-    pub fn visual(&self) -> bool {
-        matches!(
-            self,
+    /// The scalar binding is borrowed on every layout pass. Multi-parameter
+    /// displays are handled by their own controls, including empty modulation.
+    pub fn parameter(&self) -> Option<&str> {
+        match self {
+            Self::Knob { parameter, .. }
+            | Self::Fader { parameter, .. }
+            | Self::Toggle { parameter, .. }
+            | Self::Readout { parameter, .. }
+            | Self::Choice { parameter, .. } => Some(parameter),
             Self::Envelope { .. }
-                | Self::Oscillator { .. }
-                | Self::SubOscillator { .. }
-                | Self::FilterResponse { .. }
-                | Self::LfoCurve { .. }
-                | Self::Modulation { .. }
-        )
+            | Self::Oscillator { .. }
+            | Self::SubOscillator { .. }
+            | Self::FilterResponse { .. }
+            | Self::LfoCurve { .. }
+            | Self::Modulation { .. } => None,
+        }
+    }
+
+    pub fn visual(&self) -> bool {
+        self.parameter().is_none()
     }
 }
 

@@ -11,7 +11,7 @@ fn narrow_panels_cycle_through_tape_and_plots_without_rearranging_wide_panels() 
     let last = Layout::new(719., 2, true, 2);
     assert!(last.visible(2));
     assert_eq!(last.adjacent(true), 0);
-    for (width, columns) in [(720., 2), (1040., 3)] {
+    for (width, columns) in [(720., 2), (1040., 2)] {
         let wide = Layout::new(width, 2, true, 1);
         assert_eq!(wide.columns, columns);
         assert!((0..3).all(|i| wide.visible(i)));

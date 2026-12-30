@@ -13,8 +13,8 @@ pub(super) fn control(
     let id = group.to_owned();
     let label = if id.starts_with("osc") {
         "Tuning & phase"
-    } else if id.starts_with("route") {
-        "Response curve"
+    } else if matches!(id.as_str(), "lfo3" | "lfo4") {
+        "Point values"
     } else {
         "Curve & timing"
     };

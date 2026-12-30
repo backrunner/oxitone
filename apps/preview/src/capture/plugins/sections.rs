@@ -46,7 +46,7 @@ impl Smoke {
             .any(|area| area.size.width > px(0.) && area.size.height > px(0.));
         assert!(visible, "missing controls for {}", groups[index].title);
         let group = &page.groups[index];
-        if state.device == crate::plugin::appearance::Device::Wave && state.height >= 503. {
+        if state.oscillator_page() && state.height >= 503. {
             let windows = &view.read(cx).document.windows;
             let id =
                 crate::workspace::windows::manager::WindowId::Plugin(panel.entity_id().as_u64());

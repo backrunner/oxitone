@@ -7,14 +7,12 @@ use crate::{
             synth::visibility,
         },
         panel::window::PluginWindow,
-        plot::{visuals::trace, wave_source::WaveSource},
+        plot::{visuals::trace, wave_cache::STEPS, wave_source::WaveSource},
     },
     ui::controls::tip,
 };
 use gpui::{prelude::*, *};
 use std::rc::Rc;
-
-const STEPS: usize = 8;
 
 fn step(index: usize, position: f64) -> (f64, f32) {
     let last = (STEPS - 1) as f64;
@@ -47,15 +45,11 @@ pub fn view(
             .find(|p| !p.host && p.spec.id == *id)?
             .clone(),
     );
-    let enabled = this.owner.upgrade().is_some_and(|owner| {
-        let owner = owner.read(cx);
-        owner.document_ready() && owner.plugin_configuration_target(&this.target).is_some()
-    });
+    let enabled = this.editable;
     let theme = this.oscillator_theme(id);
     let mut row = div().w_full().flex().py_1();
-    for i in 0..STEPS {
+    for (i, samples) in this.waves.strip(id, &source).into_iter().enumerate() {
         let (position, weight) = step(i, parameter.value);
-        let samples = source.cycle(position as f32);
         let color = if weight > 0. {
             theme.accent
         } else {

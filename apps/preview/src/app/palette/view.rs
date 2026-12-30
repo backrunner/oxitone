@@ -117,9 +117,11 @@ fn row(
     cx: &mut Context<Preview>,
 ) -> Stateful<Div> {
     let mark = match &entry.mark {
-        Mark::Device(device, Some(identity)) => {
-            crate::plugin::skin::nameplate::badge(*device, *identity, 24.)
-        }
+        Mark::Device(_, Some(identity)) => crate::plugin::skin::mark::mark(
+            identity.mark,
+            crate::plugin::skin::palette::legible(identity.accent, t.panel, 3.5),
+            24.,
+        ),
         other => {
             let tile = div()
                 .size(px(24.))

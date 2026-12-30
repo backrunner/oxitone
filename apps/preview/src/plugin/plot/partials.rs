@@ -5,10 +5,10 @@ use crate::{
     ui::{theme::Theme, tokens::font},
 };
 use gpui::{prelude::*, *};
-const COUNT: usize = 32;
+pub(super) const COUNT: usize = 32;
 const N: usize = 256;
 
-fn amplitudes(cycle: &[f32]) -> [f32; COUNT] {
+pub(super) fn amplitudes(cycle: &[f32]) -> [f32; COUNT] {
     debug_assert_eq!(cycle.len(), N + 1);
     std::array::from_fn(|i| {
         let phase = std::f64::consts::TAU * (i + 1) as f64 / N as f64;
@@ -24,8 +24,7 @@ fn amplitudes(cycle: &[f32]) -> [f32; COUNT] {
     })
 }
 
-pub(super) fn view(cycle: &[f32], theme: Theme) -> Div {
-    let bins = amplitudes(cycle);
+pub(super) fn view(bins: [f32; COUNT], theme: Theme) -> Div {
     div()
         .h(px(24.))
         .px_2()

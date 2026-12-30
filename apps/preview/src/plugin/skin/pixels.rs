@@ -1,4 +1,4 @@
-//! Pixel buffers, periodic noise and the sprite cache behind every material.
+//! Pixel buffers and cache for dial cap sprites.
 use gpui::RenderImage;
 use image::{Frame, Rgba, RgbaImage};
 use std::{cell::RefCell, collections::HashMap, hash::Hash, sync::Arc};
@@ -94,22 +94,6 @@ pub(super) fn hash(x: i32, y: i32, seed: u32) -> f32 {
     h = (h ^ (h >> 15)).wrapping_mul(0x2c1b_3c6d);
     h = (h ^ (h >> 12)).wrapping_mul(0x297a_2d39);
     ((h ^ (h >> 15)) & 0xffff) as f32 / 65535.
-}
-
-/// Smooth value noise in 0..=1 that repeats after `period` lattice cells, so tiles have no seam.
-pub(super) fn noise(x: f32, y: f32, period: (i32, i32), seed: u32) -> f32 {
-    let (x0, y0) = (x.floor(), y.floor());
-    let ease = |t: f32| t * t * (3. - 2. * t);
-    let (tx, ty) = (ease(x - x0), ease(y - y0));
-    let at = |dx: i32, dy: i32| {
-        hash(
-            (x0 as i32 + dx).rem_euclid(period.0),
-            (y0 as i32 + dy).rem_euclid(period.1),
-            seed,
-        )
-    };
-    let row = |dy: i32| at(0, dy) + (at(1, dy) - at(0, dy)) * tx;
-    row(0) + (row(1) - row(0)) * ty
 }
 
 pub(super) fn smooth(from: f32, to: f32, value: f32) -> f32 {

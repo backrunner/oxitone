@@ -33,7 +33,20 @@ resources, structured state, descriptor and the verified library or `.oxp` packa
 effective automation or smoothing readback. ADSR drawings are source schematics
 with an illustrative sustain hold, not a measured live envelope.
 
-In `oxitone daw`, drag dials vertically or faders horizontally. Drag an EQ node to
+Focus a plugin and press **⌘F** to find parameters by label or ID. Try
+`cutoff filter2` to narrow the result to a specific oscillator filter.
+**In source** and **Automated** limit the results further. Press **Enter** to
+return to the list or **Esc** to clear the search. Use **Home** and **End** to
+jump to either end. **Specs** uses columns in wider windows and stacks the details on smaller screens.
+
+For an external plugin with more than 32 parameters and no custom layout,
+**Panel** shows a searchable list of controls. Continuous parameters have
+horizontal faders, and each row includes the ID to distinguish duplicate labels.
+The list creates just the visible controls as you scroll.
+
+In `oxitone daw`, drag dials vertically or faders horizontally. The horizontal
+travel of each fader follows its visible track, including the host **Mix**
+control. Holding Shift gives ten times finer adjustment. Drag an EQ node to
 change frequency and gain together; filter nodes control cutoff and resonance.
 You can also drag anywhere on the graph to select its nearest node. Hold Option/Alt
 while dragging a middle EQ band vertically to change Q alone. The selected node's
@@ -55,6 +68,12 @@ the exact plugin class/hash and instance generation; invalid candidates preserve
 previous source. VST3 values in source are normalized, while C ABI controls use the
 descriptor's units. Native editor capture retains the values returned by the plugin.
 
+To record VST3 automation, expand **Record automation** and choose **Touch** or
+**Write**. In the searchable panel, find a parameter by name or ID, click **Arm**
+beside it and use **Armed** to review the selection. You can choose up to 32
+parameters. Click **Start recording** when ready. Selecting a mode or arming a
+parameter leaves the project unchanged.
+
 Use the arrows beside a graph title to switch views in a narrow window.
 Group buttons stay above the editor on devices with multiple banks of controls.
 For instance, choose **Osc C** to see the third oscillator, or click a band in either
@@ -63,12 +82,28 @@ EQ to reveal its knobs. Opening a list or switching views leaves your project un
 Standalone `oxitone preview` remains read-only. Plugin panels share the main
 window's internal window manager; only the host title bar has native traffic lights.
 
+## Standalone plugin panels
+
+A declarative panel uses the author's title and control order. On narrow windows,
+adjacent selectors share a row when even the longest options fit. For instance,
+open **Motion** in Bitwave and switch between **Amplifier** and **Pitch motion**
+to keep the envelope and timing controls within reach. Widen the window to see
+both groups together.
+
+In Circuit Drums, each drum has a local decay multiplier. **Master** adjusts
+decay across the whole kit. Reference Gain uses one calibrated fader. The mark
+shows the default, which you can restore with a double-click in the DAW.
+
 ## Built-in visual controls
 
 Instrument icons and colors carry through the track list, mixer, plugin library and editor.
 Turn a dial with a vertical drag. Hold Shift for fine changes, double-click for the default
 or press Escape to cancel the gesture. In the DAW, an edit updates the same TypeScript
-draft as the other project controls.
+draft as the other project controls. Each of the 52 built-in devices has a distinct
+mark in the library, command palette and editor. Dial readouts match the mixer and
+the graph's drag labels. Pan shows **Center** or the distance left or right.
+A stereo width of 100% preserves the original width. Phase is in degrees and
+tuning uses semitones (st) and cents (ct).
 
 ![The three oscillators of Glass Harbor in Wavetable](../assets/screenshots/wavetable.png)
 
@@ -78,6 +113,19 @@ draft as the other project controls.
   the table. Open Bank to browse sounds in place. When a bank or custom frames are
   selected, click one of the eight thumbnails to jump to that position.
   **Harmonics** shows the first 32 partials of the displayed cycle.
+  In **Tone**, click **Serial**, **Parallel** or **Split** to connect filter two,
+  then drag its response point to adjust cutoff and resonance. **Modulation**
+  groups the three envelopes above LFOs 1 and 2, macros and fixed destinations.
+  In **Curves**, drag a numbered point up or down or open **Point values** for fine control.
+  A loop returns to the first point. A one-shot ends at the last point.
+  In **Routing**, choose a source, choose a target and set a nonzero **Amount**.
+  Choose **Off** in the source menu to disable a route. The next free slot can
+  be reused without shifting any existing routes.
+- **Pitch Shifter** keeps the mode buttons and output in place. In **Pitch**,
+  adjust the coarse and fine intervals. In **Tune Hz**, set the source and target
+  frequencies. The graph shows the effective target and marks **limit** if the
+  requested ratio falls outside 0.25× to 4×. **Shift Hz** adds the same frequency offset to each partial.
+  Switching modes keeps the other settings. Inspect lists them all.
 - **EQ** and **Dynamic EQ** match each band to its controls by color. Drag a node for
   frequency and gain, or hold Option to change Q. During playback, the **Channel out**,
   **Bus out** or **Master out** overlay shows the spectrum after the entire chain.
@@ -86,7 +134,12 @@ draft as the other project controls.
 - **Compressor** shades the soft knee and deviation from unity. Drag T for threshold
   and makeup, or hold Option to adjust the knee. With LFO depth at zero, **Gain reduction**
   previews how the gain smoother responds to a 0 dB detector step. Drag A or R along
-  its own time ruler. Use a live analyzer to measure your music.
+  its own time ruler. **Output level** shows the slow average and held peak in
+  dBFS after all inserts on the channel or bus. To measure an individual slot,
+  place a live analyzer there.
+- On wide panels **Saturator** places its curve and oversampling switches between
+  Drive and Output. Click the setting you want. **Clipper** offers the same
+  interaction for its two modes. Compact panels use a menu.
 - **Noise** puts the filter point F on the response curve. Drag horizontally for cutoff
   and vertically for resonance. Switching off the main filter leaves low cut active.
 - **Delay** shows up to eight stereo echoes before feedback filtering. Drag for stereo
@@ -236,5 +289,11 @@ node scripts/smoke/smoke-builtin-panels.mjs --light --narrow --only=eq,dynamic-e
 node scripts/smoke/smoke-builtin-panels.mjs --edit-synth --light --narrow
 ```
 
-The first check exercises EQ, filter, compressor, ADSR, delay, tape and reverb.
-The other two check switching between tape views and selecting wavetable slices.
+For the packaged app, run `pnpm smoke:daw-pages` to check eight instrument pages
+at desktop, laptop and compact sizes.
+Run `node scripts/smoke/smoke-builtin-panels.mjs --release --edit-panel` to exercise
+routing, the second filter, LFO points, Clipper, Saturator and Pitch Shifter. Repeat with
+`--light --narrow` to cover the compact menus. The separate
+`node scripts/smoke/smoke-builtin-panels.mjs --release --resize` check steps through
+all pages and groups at fourteen sizes, from 340 × 180 to 1160 × 772. It checks the
+widest selector options and readouts at parameter limits and unit transitions.

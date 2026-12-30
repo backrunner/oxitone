@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <g id="sector">
+      <path d="M49 38 Q43 32 51 27 A88 88 0 0 1 149 27 Q157 32 151 38 L126 65 Q123 68 117 66 A38 38 0 0 0 83 66 Q77 68 74 65Z"/>
+      <path d="M49 38 Q43 32 51 27 A88 88 0 0 1 149 27 Q157 32 151 38 L126 65 Q123 68 117 66 A38 38 0 0 0 83 66 Q77 68 74 65Z" stroke="black" stroke-width="3" fill="none" opacity=".24"/>
+      <g transform="rotate(60 100 100)">
+        <circle cx="100" cy="39" r="7" stroke="black" stroke-width="1.4" fill="none" opacity=".48"/>
+        <circle cx="100" cy="39" r="4.8"/>
+        <rect x="98" y="52" width="4" height="7" rx="2" opacity=".74"/>
+        <rect x="95" y="10" width="10" height="2" rx="1" opacity=".55"/>
+      </g>
+    </g>
+  </defs>
+  <use xlink:href="#sector"/>
+  <use xlink:href="#sector" transform="rotate(120 100 100)"/>
+  <use xlink:href="#sector" transform="rotate(240 100 100)"/>
+</svg>

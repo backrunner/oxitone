@@ -37,15 +37,24 @@ impl PluginWindow {
 
     /// Colors of the faceplate: navigation, captions, dials and selectors.
     pub(crate) fn panel_theme(&self) -> Theme {
-        self.identity().map_or(self.theme, |identity| {
-            self.keyed(palette::faceplate(self.theme, identity))
+        *self.faceplate.get_or_init(|| {
+            self.identity().map_or(self.theme, |identity| {
+                self.keyed(palette::faceplate(self.theme, identity))
+            })
         })
     }
 
     /// Colors behind display glass: traces, axes and handles.
     pub(crate) fn screen_theme(&self) -> Theme {
-        self.identity()
-            .map_or(self.theme, |identity| self.keyed(palette::screen(identity)))
+        *self.glass.get_or_init(|| {
+            self.identity()
+                .map_or(self.theme, |identity| self.keyed(palette::screen(identity)))
+        })
+    }
+
+    pub(super) fn invalidate_colors(&mut self) {
+        self.faceplate.take();
+        self.glass.take();
     }
 
     /// Trace zero always belongs to the device; its family color moves out of the way.
@@ -55,22 +64,7 @@ impl PluginWindow {
         theme
     }
 
-    /// Side cheeks of the enclosure reduce the width available to its content.
-    pub(crate) fn cheeks(&self) -> f32 {
-        if self.width < super::fit::ROOMY {
-            return 0.;
-        }
-        let cheek = self.identity().map_or(0., |i| i.finish.cheeks());
-        // On a laptop the enclosure gives way before three displays lose their shared row.
-        let spare = (self.width - super::fit::WIDE) / 2.;
-        if spare >= 0. {
-            cheek.min(spare.floor())
-        } else {
-            cheek
-        }
-    }
-
-    /// The nameplate needs a full-width window that is not short of height.
+    /// Narrow devices move the mark and name into their window title.
     pub(crate) fn nameplate(&self) -> bool {
         self.identity().is_some() && self.width >= super::fit::ROOMY
     }
@@ -82,6 +76,10 @@ impl PluginWindow {
                 .panel
                 .as_ref()
                 .is_some_and(|layout| layout.pages.len() == 1)
+    }
+
+    pub(crate) fn inline_host(&self) -> bool {
+        self.single_page() || (self.width >= 600. && self.authored_title().is_some())
     }
 
     /// The title bar already names the insert. Keep its actions and host controls together.

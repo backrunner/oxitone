@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <clipPath id="window">
+      <path d="M51 38 Q46 33 52 29 A86 86 0 0 1 148 29 Q154 33 149 38 L125 63 Q122 66 118 64 A40 40 0 0 0 82 64 Q78 66 75 63Z"/>
+    </clipPath>
+    <g id="pack" clip-path="url(#window)">
+      <circle cx="100" cy="100" r="83" opacity=".4"/>
+      <g fill="none" stroke="black" stroke-width=".9">
+        <circle cx="100" cy="100" r="82" opacity=".8"/>
+        <circle cx="100" cy="100" r="79" opacity=".33"/>
+        <circle cx="100" cy="100" r="77" opacity=".23"/>
+        <circle cx="100" cy="100" r="74" opacity=".19"/>
+        <circle cx="100" cy="100" r="71" opacity=".3"/>
+        <circle cx="100" cy="100" r="67" opacity=".34"/>
+        <circle cx="100" cy="100" r="65" opacity=".26"/>
+        <circle cx="100" cy="100" r="61" opacity=".32"/>
+        <circle cx="100" cy="100" r="58" opacity=".4"/>
+        <circle cx="100" cy="100" r="56" opacity=".2"/>
+        <circle cx="100" cy="100" r="54" opacity=".28"/>
+        <circle cx="100" cy="100" r="51" opacity=".37"/>
+        <circle cx="100" cy="100" r="48" opacity=".23"/>
+        <circle cx="100" cy="100" r="44" opacity=".29"/>
+      </g>
+    </g>
+  </defs>
+  <use xlink:href="#pack"/>
+  <use xlink:href="#pack" transform="rotate(120 100 100)"/>
+  <use xlink:href="#pack" transform="rotate(240 100 100)"/>
+</svg>

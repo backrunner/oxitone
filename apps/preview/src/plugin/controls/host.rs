@@ -1,4 +1,5 @@
 //! Persistent host mix/bypass controls, separate from the plugin parameter namespace.
+use super::parameter_drag::Drag;
 use crate::plugin::panel::window::PluginWindow;
 use crate::ui::tokens::font;
 use gpui::{prelude::*, *};
@@ -54,14 +55,19 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
     let bypass_automated = !bypass.automation.is_empty();
     let mix_automated = !mix.automation.is_empty();
     let compact = this.compact_insert();
+    let track_width = if compact {
+        (this.width - 330.).clamp(76., 135.)
+    } else {
+        135.
+    };
     let row = div()
         .h(px(34.))
         .flex_shrink_0()
-        .px(px(if this.single_page() { 0. } else { 8. }))
+        .px(px(if this.inline_host() { 0. } else { 8. }))
         .flex()
         .items_center()
         .gap(px(if compact { 5. } else { 8. }))
-        .when(!this.single_page(), |row| {
+        .when(!this.inline_host(), |row| {
             row.border_b_1().border_color(rgb(t.border))
         })
         .child(crate::plugin::controls::input::record(
@@ -211,7 +217,7 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
                                         &mix_identity,
                                         &mix,
                                         event,
-                                        true,
+                                        Drag::Fader(track_width),
                                     );
                                 }
                                 cx.notify();
@@ -222,11 +228,7 @@ pub fn view(this: &PluginWindow, cx: &mut Context<PluginWindow>) -> Div {
                 &mix_readout,
                 this,
             )
-            .w(px(if compact {
-                (this.width - 330.).clamp(76., 135.)
-            } else {
-                135.
-            }))
+            .w(px(track_width))
             .flex_shrink_0(),
         )
 }

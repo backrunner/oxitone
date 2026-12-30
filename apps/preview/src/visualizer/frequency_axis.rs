@@ -3,7 +3,7 @@ use super::fft::hz_max;
 use crate::{app::preview::alpha, plugin::plot::graph::labels::text, ui::theme::Theme};
 use gpui::*;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Frequency {
     max: f64,
     tilt: f64,

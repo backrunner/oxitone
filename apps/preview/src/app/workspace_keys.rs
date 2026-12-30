@@ -55,6 +55,10 @@ impl Preview {
         if self.code_focused(window, cx)
             || self.workspace.chain.focused(window, cx)
             || self.file_search_focused(window, cx)
+            || self
+                .plugin_windows
+                .values()
+                .any(|p| p.read(cx).find_focused(window, cx))
         {
             if command && key.key == "s" {
                 if !event.is_held {

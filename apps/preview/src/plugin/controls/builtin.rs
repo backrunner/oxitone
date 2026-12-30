@@ -44,12 +44,21 @@ pub fn control(descriptor: &PluginDescriptor, id: &str) -> Control {
         .find(|p| p.id == id)
         .expect("bundled panel binding must exist in its descriptor");
     let label = match id {
+        "detector" if descriptor.plugin_id == "oxitone.compressor" => "Mode",
+        "profile" if descriptor.plugin_id == "oxitone.spectral-balancer" => "Profile",
         "timeBeats" => "Tempo time",
         "timeSeconds" => "Free time",
         "rateBeats" => "Tempo rate",
         "rateSeconds" => "Free rate",
         "rootKey" => "Root note",
         "velocitySensitivity" => "Velocity",
+        "detectorHz" => "Detector HP",
+        "punch" => "Soft / Punch",
+        "targetLufs" => "Target",
+        "shiftHz" => "Shift",
+        "semitones" => "Coarse",
+        "sourceHz" => "Source",
+        "targetHz" => "Target",
         "sidechainHighpassHz" => "High pass",
         "sidechainGainDb" => "Sidechain gain",
         "lfoDepth" => "Depth",

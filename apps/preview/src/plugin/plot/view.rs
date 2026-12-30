@@ -7,13 +7,34 @@ use crate::plugin::{
 use crate::ui::tokens::font;
 use gpui::{prelude::*, *};
 
+fn display_layout(
+    this: &PluginWindow,
+    width: f32,
+    tape: bool,
+) -> (super::navigation::Layout, Option<Companion>) {
+    let companion = this
+        .identity()
+        .zip(this.details.as_ref())
+        .and_then(|(_, d)| Companion::for_plugin(&d.info.descriptor.plugin_id));
+    let layout = super::navigation::Layout::new(width, this.plots.len(), tape, this.compact_plot)
+        .with_companion(width, companion.is_some());
+    (layout, companion.filter(|_| layout.companion))
+}
+
+pub(crate) fn has_companion(this: &PluginWindow) -> bool {
+    display_layout(
+        this,
+        this.width,
+        this.device == crate::plugin::appearance::Device::Tape,
+    )
+    .0
+    .companion
+}
+
 pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> Div {
     let theme = this.screen_theme();
     let plots = &this.plots;
-    let editable = this.owner.upgrade().is_some_and(|owner| {
-        let owner = owner.read(cx);
-        owner.document_ready() && owner.plugin_configuration_target(&this.target).is_some()
-    });
+    let editable = this.editable;
     let tape = this.device == crate::plugin::appearance::Device::Tape;
     // At desktop width all four dynamic bands share a row above Timing & output.
     let dynamic_bands = width >= crate::plugin::panel::fit::WIDE
@@ -22,12 +43,7 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
             .details
             .as_ref()
             .is_some_and(|d| d.info.descriptor.plugin_id == "oxitone.dynamic-eq");
-    let companion = this
-        .identity()
-        .zip(this.details.as_ref())
-        .and_then(|(_, d)| Companion::for_plugin(&d.info.descriptor.plugin_id));
-    let layout = super::navigation::Layout::new(width, plots.len(), tape, this.compact_plot)
-        .with_companion(width, companion.is_some());
+    let (layout, companion) = display_layout(this, width, tape);
     let columns = layout.columns;
     let key_row = !layout.narrow && plots.iter().any(has_legend);
     let keyboard_row = !layout.narrow
@@ -47,15 +63,21 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
         .flex_shrink_0()
         .px(px(display_gap(layout.narrow)))
         .when(this.identity().is_none(), |d| d.px_0().bg(rgb(theme.scope)));
+    let rack = tape && !layout.narrow;
+    let mut response = div()
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_w_0()
+        .flex_basis(relative(0.43));
     if tape && layout.visible(0) {
         let deck = super::tape::view(this, layout, editable, cx);
-        row = row.child(display(this, deck, layout));
+        row = row.child(display(this, deck, layout).when(rack, |d| d.flex_basis(relative(0.57))));
     }
     for (index, plot) in plots.iter().enumerate() {
         if !layout.visible(index + usize::from(tape)) {
             continue;
         }
-        let data = plots.clone();
         let tall = matches!(
             plot.diagram,
             super::dispatch::Diagram::Stereo | super::dispatch::Diagram::Pads
@@ -71,49 +93,31 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
             {
                 (158., 106.)
             }
+            (true, _)
+                if this.device == crate::plugin::appearance::Device::Noise
+                    && this.page == "motion" =>
+            {
+                (158., 112.)
+            }
             (true, true) => (202., 158.),
             (true, false) if compact_eq => (158., 158.),
             (true, false) => (158., 128.),
             _ if plot.diagram == Diagram::KitTone => (118., 100.),
+            _ if this.page == "modulation" => (158., 108.),
+            _ if rack => (126., 106.),
             _ if dynamic_bands => (150., 128.),
             _ if columns == 1 || plots.len() == 1 => (252., 138.),
             _ => (208., 128.),
         };
         let meter = this.output_available() && index == 0;
-        let output = if meter {
-            this.monitor.curve.clone()
-        } else {
-            None
-        };
         let right = if meter { 40. } else { 18. };
-        let sweep = this.sweep;
         let chart = div()
             .relative()
             .w_full()
             .flex_grow(1.)
             .flex_shrink_0()
             .h(px(this.plot_height(preferred, minimum)))
-            .child(
-                canvas(
-                    |_, _, _| {},
-                    move |bounds, _, window, cx| {
-                        crate::plugin::plot::graph::paint::plot(
-                            &data[index],
-                            bounds,
-                            theme,
-                            right,
-                            output.as_ref(),
-                            window,
-                            cx,
-                        );
-                        if let Some(phase) = sweep {
-                            let area = crate::plugin::plot::graph::paint::area_in(bounds, right);
-                            super::sweep::paint(&data[index], phase, area, theme, window);
-                        }
-                    },
-                )
-                .size_full(),
-            )
+            .child(super::surfaces::chart(this, index, meter, theme, cx))
             .child(
                 div()
                     .absolute()
@@ -133,14 +137,13 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
                         },
                     ),
             );
-        let title = plot.title.clone();
-        let caption = super::graph::readout::view(&plot.handles, this).unwrap_or_else(|| {
-            div()
-                .text_size(px(font::CAPTION))
-                .text_color(rgb(theme.muted))
-                .truncate()
-                .child(plot.detail.clone())
-        });
+        let values = super::graph::readout::view(&plot.handles, this);
+        // At compact sizes the selected node and its units need the space
+        // normally occupied by the chart title. Leave the plot itself still.
+        let tight = width < 420. || (meter && width / (layout.columns as f32) < 520.);
+        let title = (values.is_none() || !tight).then(|| plot.title.clone());
+        let caption = values
+            .unwrap_or_else(|| super::graph::readout::caption(plot.detail.clone(), theme.muted));
         let caption = div()
             .flex()
             .items_center()
@@ -148,7 +151,8 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
             .when(meter, |d| d.child(super::graph::monitor::toggle(this, cx)));
         let help = if editable && !plot.handles.is_empty() {
             format!(
-                "Source · {}\n{}",
+                "Source · {}\n{}\n{}",
+                plot.title,
                 plot.detail,
                 super::graph::readout::hint(&plot.handles)
             )
@@ -179,9 +183,17 @@ pub fn view(this: &PluginWindow, width: f32, cx: &mut Context<PluginWindow>) -> 
                 d.child(super::graph::kit::view(this, editable, cx))
             })
             .children(legend(plot, theme, key_row));
-        row = row.child(display(this, part, layout));
+        let display = display(this, part, layout);
+        if rack {
+            response = response.child(display);
+        } else {
+            row = row.child(display);
+        }
     }
-    if let Some(kind) = companion.filter(|_| layout.companion) {
+    if rack {
+        row = row.child(response);
+    }
+    if let Some(kind) = companion {
         row = row.child(display(
             this,
             companion::view(kind, this, layout, cx),

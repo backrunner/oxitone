@@ -21,17 +21,45 @@ pub enum ParameterFilter {
     All,
     Source,
     Automated,
+    Armed,
+}
+
+/// GPUI replay ranges refer to the preceding frame. Retaining a parent
+/// skips its children, so a nested cache can point into a much older scene
+/// after the mixer or another window moves underneath this panel.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RetainedLayer {
+    Panel,
+    Plot,
+}
+
+impl RetainedLayer {
+    pub(crate) fn view<T: Render>(self, layer: Self, entity: Entity<T>) -> AnyElement {
+        if self == layer {
+            entity
+                .cached(StyleRefinement::default().size_full())
+                .into_any_element()
+        } else {
+            entity.into_any_element()
+        }
+    }
 }
 
 pub struct PluginWindow {
+    pub(crate) retained: RetainedLayer,
     pub identity: String,
     pub target: DetailTarget,
     pub project: Arc<ViewProject>,
     pub details: Option<PluginDetails>,
     pub theme: Theme,
+    pub(super) faceplate: std::cell::OnceCell<Theme>,
+    pub(super) glass: std::cell::OnceCell<Theme>,
+    pub(crate) editable: bool,
     pub device: crate::plugin::appearance::Device,
     pub tab: DetailTab,
     pub filter: ParameterFilter,
+    pub(crate) find: Option<crate::plugin::parameters::search::Search>,
+    pub(crate) list_scroll: UniformListScrollHandle,
     pub scroll: ScrollHandle,
     pub scroll_drag: Option<(f32, f32, f32)>,
     pub copied: bool,
@@ -50,11 +78,13 @@ pub struct PluginWindow {
     pub sample_anchor: usize,
     pub graph_selected: Option<String>,
     pub expanded_groups: std::collections::HashSet<String>,
+    pub(crate) charts: crate::plugin::plot::surfaces::Charts,
+    pub(crate) waves: crate::plugin::plot::wave_cache::Oscillators,
     pub plots: Arc<Vec<crate::plugin::plot::dispatch::Plot>>,
     pub parameter_bounds:
         std::rc::Rc<std::cell::RefCell<std::collections::HashMap<String, Bounds<Pixels>>>>,
     edit_stamp: u64,
-    projected: bool,
+    pub(super) projection: super::projection::Projection,
     source_ready: bool,
     pub sync_status: String,
     pub(crate) owner: WeakEntity<Preview>,
@@ -66,12 +96,12 @@ pub struct PluginWindow {
         std::rc::Rc<std::cell::RefCell<std::collections::HashMap<String, Bounds<Pixels>>>>,
     pub(crate) levels: super::levels::Levels,
     /// Nominal phase of a modulation effect while the transport runs.
-    pub(crate) sweep: Option<f32>,
+    pub(crate) sweep: Option<crate::plugin::plot::sweep::Sweep>,
     /// Pitches the owning channel is playing, one bit each.
     pub(crate) sounding: [u64; 2],
     pub(crate) reels: crate::plugin::plot::reel_motion::Reels,
     pub monitor: crate::plugin::plot::graph::monitor::Monitor,
-    pub visualizer_tick: u64,
+    visualizer_frame: Option<(u64, bool)>,
     pub visualizer_hover: Option<(f32, f32)>,
     pub visualizer_bounds: std::rc::Rc<std::cell::Cell<Bounds<Pixels>>>,
     pub(crate) focus: FocusHandle,
@@ -83,7 +113,7 @@ impl PluginWindow {
         self.focus.focus(window, cx);
     }
     pub(crate) fn new(
-        target: DetailTarget,
+        details: PluginDetails,
         project: Arc<ViewProject>,
         owner: Entity<Preview>,
         status: String,
@@ -94,7 +124,7 @@ impl PluginWindow {
             let owner = owner.read(cx);
             let status = sync_status(owner);
             let mut changed = status != this.sync_status
-                || this.theme.bg != owner.theme.bg
+                || this.theme != owner.theme
                 || this.source_ready != owner.document_ready();
             this.source_ready = owner.document_ready();
             let recording = owner
@@ -105,19 +135,22 @@ impl PluginWindow {
             changed |= this.recording != recording;
             this.recording = recording;
             let mut parameters_changed = false;
-            this.theme = owner.theme;
+            if this.theme != owner.theme {
+                this.theme = owner.theme;
+                this.invalidate_colors();
+            }
             this.sync_status = status;
             if let Some(project) = &owner.project {
                 if !Arc::ptr_eq(project, &this.project) {
                     this.refresh(project.clone());
-                    this.theme = owner.theme;
+                    this.invalidate_colors();
                     changed = true;
                     parameters_changed = true;
                 }
             }
             if this.edit_stamp != owner.document.plugin.stamp {
                 this.edit_stamp = owner.document.plugin.stamp;
-                parameters_changed |= this.projected
+                parameters_changed |= this.projection.active()
                     || owner
                         .document
                         .plugin
@@ -128,15 +161,12 @@ impl PluginWindow {
             if parameters_changed {
                 this.project_edit(owner);
             }
-            if this
-                .details
-                .as_ref()
-                .is_some_and(|d| crate::visualizer::is_visualizer(&d.info.descriptor.plugin_id))
-                && this.visualizer_tick != owner.visualizers.tick
-            {
-                this.visualizer_tick = owner.visualizers.tick;
-                changed = true;
-            }
+            let frame = owner
+                .visualizers
+                .tick(&this.identity)
+                .map(|tick| (tick, owner.playback.playing));
+            changed |= this.visualizer_frame != frame;
+            this.visualizer_frame = frame;
             changed |= this.observe_output(owner);
             changed |= this.observe_reels(owner, cx);
             changed |= this.observe_levels(owner);
@@ -147,18 +177,21 @@ impl PluginWindow {
             }
         });
         let focus = cx.focus_handle();
-        let details = details::resolve(&project, &target);
-        let panel = resolve_panel(&project, details.as_ref());
-        let plots = Arc::new(details.as_ref().map_or_else(Vec::new, |d| {
-            crate::plugin::plot::dispatch::build(d, &project)
-        }));
+        let list_scroll = UniformListScrollHandle::new();
+        let scroll = list_scroll.0.borrow().base_handle.clone();
+        let target = details.target.clone();
+        let panel = resolve_panel(&project, Some(&details));
+        let plots = Arc::new(crate::plugin::plot::dispatch::build(&details, &project));
         Self {
             identity: crate::plugin::identity::key(&project, &target),
-            device: Self::resolve_device(&project, details.as_ref()),
+            retained: RetainedLayer::Plot,
+            device: Self::resolve_device(&project, Some(&details)),
             plots,
+            charts: Default::default(),
+            waves: Default::default(),
             parameter_bounds: Default::default(),
             edit_stamp: 0,
-            projected: false,
+            projection: Default::default(),
             source_ready: false,
             stacked_waveforms: true,
             choice_open: None,
@@ -176,10 +209,13 @@ impl PluginWindow {
                 .map_or_else(String::new, |p| p.id.clone()),
             panel,
             sync_status: status,
-            details,
+            details: Some(details),
             target,
             project,
             theme,
+            faceplate: Default::default(),
+            glass: Default::default(),
+            editable: false,
             width: 820.,
             height: 640.,
             request_focus: true,
@@ -190,12 +226,14 @@ impl PluginWindow {
             sounding: [0; 2],
             reels: Default::default(),
             monitor: Default::default(),
-            visualizer_tick: 0,
+            visualizer_frame: None,
             visualizer_hover: None,
             visualizer_bounds: Default::default(),
             tab: DetailTab::Panel,
             filter: ParameterFilter::All,
-            scroll: ScrollHandle::new(),
+            find: None,
+            list_scroll,
+            scroll,
             scroll_drag: None,
             copied: false,
             parameter_specs: false,
@@ -207,11 +245,16 @@ impl PluginWindow {
         }
     }
     fn refresh(&mut self, project: Arc<ViewProject>) {
+        self.editable = false; // Hit targets still belong to the previous paint.
+        self.projection = Default::default();
+        self.waves = Default::default();
+        self.charts = Default::default();
         self.details = crate::plugin::identity::follow(&project, &self.target, &self.identity)
             .and_then(|target| {
                 self.target = target;
                 details::resolve(&project, &self.target)
             });
+        self.refresh_parameter_search();
         let panel = resolve_panel(&project, self.details.as_ref());
         let same_identity = self
             .panel
@@ -252,42 +295,5 @@ impl PluginWindow {
         });
         self.project = project;
         self.copied = false;
-    }
-    fn project_edit(&mut self, owner: &Preview) {
-        self.projected = false;
-        self.details = crate::plugin::identity::follow(&self.project, &self.target, &self.identity)
-            .and_then(|target| details::resolve(&self.project, &target));
-        if let Some(details) = &mut self.details {
-            let axis = if owner.document.plugin.gesture.is_some() {
-                crate::plugin::plot::instruments::sample::axis(details)
-            } else {
-                None
-            };
-            for change in owner
-                .document
-                .plugin
-                .changes()
-                .iter()
-                .filter(|c| c.identity == self.identity)
-                .filter(|_| owner.document.plugin.gesture.is_some() || owner.presentation_active())
-            {
-                if let Some(parameter) = details
-                    .parameters
-                    .iter_mut()
-                    .find(|p| p.host == change.host && p.spec.id == change.parameter)
-                {
-                    parameter.value = change.value;
-                    parameter.explicit = true;
-                    self.projected = true;
-                }
-            }
-            self.plots = Arc::new(crate::plugin::plot::dispatch::projected(
-                details,
-                &self.project,
-                axis,
-            ));
-        } else {
-            self.plots = Arc::new(vec![]);
-        }
     }
 }

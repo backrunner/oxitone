@@ -114,21 +114,20 @@ fn shift(p: &Input<'_>) -> Plot {
     let pitch = p.id() == "oxitone.pitch-shifter";
     let mode = if pitch { p.v("mode").round() as u8 } else { 2 };
     if pitch && mode != 2 {
-        let semis = if mode == 1 {
-            let ratio = (p.v("targetHz") / p.v("sourceHz").max(20.)).clamp(0.25, 4.0);
-            12. * ratio.log2()
+        let (semis, detail) = if mode == 1 {
+            let source = p.v("sourceHz").max(20.);
+            let requested = p.v("targetHz") / source;
+            let ratio = requested.clamp(0.25, 4.);
+            let semis = 12. * ratio.log2();
+            let limit = if requested == ratio { "" } else { " · limit" };
+            let detail = format!(
+                "{source:.1} → {:.1} Hz ({semis:+.2} st){limit}",
+                source * ratio
+            );
+            (semis, detail)
         } else {
-            p.v("semitones") + p.v("cents") / 100.
-        };
-        let detail = if mode == 1 {
-            format!(
-                "{:.1} Hz → {:.1} Hz ({:+.2} st)",
-                p.v("sourceHz"),
-                p.v("targetHz"),
-                semis
-            )
-        } else {
-            format!("{semis:+.2} semitones · duration preserved")
+            let semis = p.v("semitones") + p.v("cents") / 100.;
+            (semis, format!("{semis:+.2} semitones · duration preserved"))
         };
         let mut plot = Plot::new("Pitch mapping", detail);
         plot.x = [0, 36, 60, 84, 127]
@@ -137,7 +136,7 @@ fn shift(p: &Input<'_>) -> Plot {
         plot.y = [0, 36, 60, 84, 127]
             .map(|n| (1. - n as f32 / 127., crate::piano::layout::note_name(n)))
             .to_vec();
-        plot.curve("", 2, |x| 1. - x);
+        plot.curve("Input", 2, |x| 1. - x);
         plot.curve("Output", 0, |x| 1. - (x * 127. + semis) / 127.);
         return plot;
     }
@@ -147,7 +146,7 @@ fn shift(p: &Input<'_>) -> Plot {
         "Frequency translation",
         format!("{shift_hz:+.1} Hz · linear frequency shift"),
     );
-    plot.x = vec![(0., "0".into()), (0.5, "1k Hz".into()), (1., "2k".into())];
+    plot.x = vec![(0., "0".into()), (0.5, "1k".into()), (1., "2 kHz".into())];
     let low = (shift_hz - stereo_hz.abs() * 0.5).min(0.);
     let high = (2000. + shift_hz + stereo_hz.abs() * 0.5).max(2000.);
     plot.y = (0..=4)
@@ -159,7 +158,13 @@ fn shift(p: &Input<'_>) -> Plot {
             )
         })
         .collect();
-    plot.curve("", 2, |x| (high - x * 2000.) / (high - low));
+    plot.curve("Input", 2, |x| (high - x * 2000.) / (high - low));
+    if stereo_hz == 0. {
+        plot.curve("Output", 0, |x| {
+            (high - (x * 2000. + shift_hz)) / (high - low)
+        });
+        return plot;
+    }
     for ch in 0..2 {
         plot.curve(["L", "R"][ch], ch, |x| {
             (high - (x * 2000. + shift_hz + (ch as f64 * 2. - 1.) * stereo_hz * 0.5)) / (high - low)

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { cpus, release, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { buildTransportFixture } from "./transport-fixture.mjs";
+import { configurationFixture } from "./transport-fixture.mjs";
 import { configureVst3Plugin, inspectVst3Plugin } from "../../packages/vst3/dist/index.js";
 import { verifyDenseInstance } from "./vst3-instance-configuration.mjs";
 import { verifyLiveDaw } from "./vst3-daw-instance.mjs";
@@ -31,13 +31,7 @@ const root = await mkdtemp(join(tmpdir(), "oxitone-vst3-configuration-"));
 const host = { hostPath: resolve("target/release/oxitone-vst3-host") };
 const before = performance.now();
 try {
-  const bundlePath = join(root, "Configuration.vst3");
-  await mkdir(join(bundlePath, "Contents", "MacOS"), { recursive: true });
-  await copyFile(buildTransportFixture(), join(bundlePath, "Contents", "MacOS", "Configuration"));
-  await writeFile(
-    join(bundlePath, "Contents", "Info.plist"),
-    `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>Configuration</string><key>CFBundleIdentifier</key><string>dev.oxitone.configuration-fixture</string><key>CFBundlePackageType</key><string>BNDL</string></dict></plist>`,
-  );
+  const bundlePath = await configurationFixture(root);
   const source = { bundlePath, classId: "6E33225254224A00AA69301AF3187981", allowPlugins: "any" };
   const initial = await inspectVst3Plugin(source, host);
   assert.equal(initial.audioBuses.outputs.length, 1);

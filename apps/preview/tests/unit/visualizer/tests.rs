@@ -19,7 +19,7 @@ use oxitone_mixer::VISUALIZER_PLUGIN_IDS;
 use oxitone_render::builtin_registry;
 use std::collections::{BTreeMap, VecDeque};
 
-fn minimal_snapshot_with_spectrum(
+pub(super) fn minimal_snapshot_with_spectrum(
     params: BTreeMap<String, f64>,
     mix: Option<f64>,
     bypass: Option<bool>,
@@ -97,7 +97,7 @@ fn all_five_visualizer_layouts_validate_cleanly() {
             owner_name: "Channel 1".into(),
             name: id.into(),
             info: PluginInfo {
-                descriptor: descriptor.clone(),
+                descriptor: descriptor.clone().into(),
                 library: None,
                 instances: BTreeMap::new(),
             },

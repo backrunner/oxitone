@@ -55,13 +55,7 @@ fn select(this: &mut Preview, mode: &str, cx: &mut Context<Preview>) {
         .clone();
     let id = WindowId::Plugin(entity.entity_id().as_u64());
     this.document.windows.focus(id);
-    if let Ok(dimensions) = std::env::var("OXITONE_PREVIEW_CAPTURE_PLUGIN_SIZE") {
-        let (w, h) = dimensions.split_once('x').unwrap();
-        let mut bounds = this.document.windows.state(id).bounds;
-        bounds.width = w.parse().unwrap();
-        bounds.height = h.parse().unwrap();
-        this.document.windows.set_bounds(id, bounds);
-    }
+    super::panel::set_size(&mut this.document.windows, id);
     entity.update(cx, |view, cx| {
         if let Ok(page) = std::env::var("OXITONE_PREVIEW_CAPTURE_PAGE") {
             view.page = page;
@@ -75,10 +69,24 @@ fn select(this: &mut Preview, mode: &str, cx: &mut Context<Preview>) {
 }
 pub fn navigate(
     entities: &[Entity<crate::plugin::panel::window::PluginWindow>],
+    mode: &str,
     frame: usize,
     window: &mut Window,
     cx: &mut App,
 ) {
+    if matches!(frame, 14 | 15) {
+        if let Ok(section) = std::env::var("OXITONE_PREVIEW_CAPTURE_SECTION") {
+            let instrument = matches!(mode, "instrument" | "synth");
+            let target = entities
+                .iter()
+                .map(|p| p.read(cx))
+                .find(|p| p.target.slot().is_none() == instrument)
+                .unwrap();
+            let key = format!("section-{section}");
+            let at = target.parameter_bounds.borrow()[&key].center();
+            super::builtin::pointer(window, at, if frame == 14 { 0 } else { 2 }, cx);
+        }
+    }
     if !(10..=13).contains(&frame) {
         return;
     }
@@ -103,7 +111,7 @@ pub fn navigate(
         assert!(f32::from(view.scroll.offset().y - expected).abs() < 1.);
     }
 }
-pub fn verify(this: &Preview, cx: &App) {
+pub fn verify(this: &Preview, mode: &str, window: &Window, cx: &App) {
     for handle in this.plugin_windows.values() {
         let detail = handle.read(cx);
         assert_eq!(
@@ -119,6 +127,24 @@ pub fn verify(this: &Preview, cx: &App) {
             "open detail follows the accepted source"
         );
         assert!(!info.parameters.is_empty());
+        if detail.tab == DetailTab::Panel
+            && detail.target.slot().is_none() == matches!(mode, "instrument" | "synth")
+        {
+            super::readouts::measure(detail, window);
+            let id = WindowId::Plugin(handle.entity_id().as_u64());
+            let bounds = this.document.windows.state(id).bounds;
+            eprintln!(
+                "Preview panel geometry {}",
+                serde_json::json!({
+                    "pluginId": info.info.descriptor.plugin_id,
+                    "x": bounds.x, "y": bounds.y,
+                    "width": bounds.width, "height": bounds.height,
+                    "scroll": f32::from(detail.scroll.max_offset().y),
+                    "sections": detail.sections().map_or(0, |page| page.groups.len()),
+                    "section": detail.section,
+                })
+            );
+        }
         eprintln!(
             "Preview plugin-window state {}",
             serde_json::json!({

@@ -1,7 +1,21 @@
 //! Arrange individual controls and interactive visualizations into rows of a panel card.
 use super::window::PluginWindow;
-use crate::plugin::layout::model::Control;
+use crate::plugin::{
+    details::{ParameterDetail, PluginDetails},
+    layout::model::Control,
+};
 use gpui::{prelude::*, *};
+
+pub(super) fn binding<'a>(
+    details: &'a PluginDetails,
+    control: &Control,
+) -> Option<&'a ParameterDetail> {
+    let id = control.parameter()?;
+    details
+        .parameters
+        .iter()
+        .find(|p| !p.host && p.spec.id == id)
+}
 
 pub(super) fn append(
     control: &Control,
@@ -34,35 +48,58 @@ pub(super) fn append(
             ));
             return;
         }
+        if let Control::Oscillator { position, .. } = control {
+            let source =
+                crate::plugin::plot::wave_source::WaveSource::new(control, details).unwrap();
+            let visual = crate::plugin::plot::wave_view::oscillator(
+                this,
+                position,
+                source,
+                visual_theme,
+                cx,
+            );
+            rows.push(crate::plugin::controls::input::horizontal_surface(
+                visual, position, this, cx,
+            ));
+            return;
+        }
         let visual = crate::plugin::plot::visuals::view(
             control,
             details,
             visual_theme,
             this.project.snapshot.sample_rate as f64,
-            this.stacked_waveforms,
-            this.oscillators().canvas,
         );
-        rows.push(if let Control::Oscillator { position, .. } = control {
-            crate::plugin::controls::input::horizontal_surface(visual, position, this, cx)
-        } else if let Control::FilterResponse {
-            mode,
-            cutoff,
-            resonance,
-            ..
-        } = control
+        rows.push(
+            if let Control::FilterResponse {
+                mode,
+                cutoff,
+                resonance,
+                ..
+            } = control
+            {
+                crate::plugin::plot::response_view::interactive_filter(
+                    visual, mode, cutoff, resonance, this, cx,
+                )
+            } else {
+                visual
+            },
+        );
+    } else if let Some(parameter) = binding(details, control) {
+        let cell = if matches!(control, Control::Readout { parameter, .. } if parameter == "tempoFactor")
+            && this.device == crate::plugin::appearance::Device::Sample
         {
-            crate::plugin::plot::response_view::interactive_filter(
-                visual, mode, cutoff, resonance, this, cx,
+            crate::plugin::controls::input::record(
+                div()
+                    .h(px(102.))
+                    .flex()
+                    .items_center()
+                    .child(super::paired::sync(this, this.panel_theme())),
+                parameter,
+                this,
             )
         } else {
-            visual
-        });
-    } else if let Some(parameter) = details
-        .parameters
-        .iter()
-        .find(|p| !p.host && p.spec.id == control.bindings()[0])
-    {
-        let cell = crate::plugin::controls::input::view(control, parameter, this, cx);
+            crate::plugin::controls::input::view(control, parameter, this, cx)
+        };
         if matches!(control, Control::Choice { .. } | Control::Fader { .. }) {
             flush_row(rows, cells);
             rows.push(cell);

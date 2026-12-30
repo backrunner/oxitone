@@ -1,4 +1,4 @@
-//! Direct access to long first pages when an editor has limited width or height.
+//! Direct access to multi-group pages when an editor has limited width or height.
 use super::window::{DetailTab, PluginWindow};
 use crate::{
     plugin::{
@@ -16,6 +16,16 @@ pub(crate) fn caption(title: &str) -> &str {
         "Oscillator B" => "Osc B",
         "Oscillator C" => "Osc C",
         "Kit Master" => "Kit",
+        "Amplitude envelope" | "Amplitude Envelope" => "Amp",
+        "Filter envelope" | "Filter Envelope" => "Filter",
+        "Modulation envelope" => "Mod",
+        "Spectral Envelope" => "Spectrum",
+        "LFO Modulation" => "LFO",
+        "LFO 1 destinations" => "Depths",
+        "Oscillator mix" => "Mix",
+        "Voice & output" | "Voice & Output" => "Output",
+        "Sub & noise" => "Sub",
+        "Cymbals & Perc" => "Cymbals",
         "Noise Source" => "Source",
         "Harmonic Bank" => "Bank",
         "Formant & Timbre" => "Timbre",
@@ -45,6 +55,34 @@ fn first_with_groups<'a>(layout: &'a Layout, page_id: &str) -> Option<&'a Page> 
         .filter(|p| p.id == page_id && p.groups.len() >= 2)
 }
 
+fn pinned_page<'a>(layout: &'a Layout, id: &str, width: f32, height: f32) -> Option<&'a Page> {
+    let plugin = layout.plugin_id.as_str();
+    if let Some(first) = first_with_groups(layout, id) {
+        // At two columns a third module wraps below the graph. On a short
+        // display use the same group switcher as the single-column layout.
+        // Wavetable's oscillator trio already fits from 940 pt.
+        let wrapped_row = first.groups.len() == 3
+            && plugin != "oxitone.wavetable"
+            && width < super::fit::WIDE
+            && height < layout.size.height as f32 + 96.;
+        return (wrapped_row || super::fit::pinned(plugin, width, height)).then_some(first);
+    }
+    let pin = match (plugin, id) {
+        ("oxitone.wavetable", "shaping" | "modulation") => {
+            width < super::fit::WIDE || height < 640.
+        }
+        ("oxitone.wavetable", "curves") => width < super::fit::ROOMY || height < 585.,
+        ("oxitone.additive" | "oxitone.noise" | "oxitone.drumkit", _) => {
+            super::fit::pinned(plugin, width, height)
+        }
+        _ => false,
+    };
+    layout
+        .pages
+        .iter()
+        .find(|p| pin && p.id == id && p.groups.len() > 1)
+}
+
 fn section_index(page: &Page, parameter: &str) -> Option<usize> {
     page.groups.iter().position(|group| {
         group
@@ -56,14 +94,20 @@ fn section_index(page: &Page, parameter: &str) -> Option<usize> {
 
 impl PluginWindow {
     pub(crate) fn sections(&self) -> Option<&Page> {
-        if self.tab != DetailTab::Panel || self.device == Device::External {
+        if self.tab != DetailTab::Panel {
             return None;
         }
         let layout = self.panel.as_ref()?;
-        if !super::fit::pinned(&layout.plugin_id, self.width, self.height - self.keybed()) {
-            return None;
+        if self.device == Device::External {
+            return layout.pages.iter().find(|page| {
+                page.id == self.page && super::authored::pin(page, self.width, self.height)
+            });
         }
-        first_with_groups(layout, &self.page)
+        pinned_page(layout, &self.page, self.width, self.height - self.keybed())
+    }
+
+    pub(crate) fn oscillator_page(&self) -> bool {
+        self.device == Device::Wave && self.page == "sound"
     }
 
     pub(super) fn visible_section(&self) -> Option<usize> {
@@ -83,13 +127,14 @@ impl PluginWindow {
     pub(super) fn section_bar(&self, cx: &mut Context<Self>) -> Option<Div> {
         let page = self.sections()?;
         let selected = self.visible_section()?;
-        let wave = self.device == Device::Wave;
-        let bands = self.panel.as_ref().is_some_and(|layout| {
-            matches!(
-                layout.plugin_id.as_str(),
-                "oxitone.eq" | "oxitone.dynamic-eq"
-            )
-        });
+        let wave = self.oscillator_page();
+        let bands = self.device != Device::External
+            && self.panel.as_ref().is_some_and(|layout| {
+                matches!(
+                    layout.plugin_id.as_str(),
+                    "oxitone.eq" | "oxitone.dynamic-eq"
+                )
+            });
         let t = self.panel_theme();
         let mut row = div().flex().items_center().when(!wave, |d| d.w_full());
         for (index, group) in page.groups.iter().enumerate() {
@@ -100,11 +145,16 @@ impl PluginWindow {
             } else if wave {
                 colors = self.oscillator_theme(&page.groups[index].id);
             }
+            let label = if self.device == Device::External {
+                &group.title
+            } else {
+                caption(&group.title)
+            };
             let key = format!("section-{index}");
             let bounds = self.parameter_bounds.clone();
             row = row.child(
                 colors
-                    .tab(key.clone(), caption(&group.title).to_owned(), active)
+                    .tab(key.clone(), label.to_owned(), active)
                     .whitespace_nowrap()
                     .h(px(28.))
                     .px_1()

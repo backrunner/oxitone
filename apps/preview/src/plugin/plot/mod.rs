@@ -1,6 +1,7 @@
 mod companion;
 mod deck;
 pub(crate) mod dispatch;
+pub(crate) mod drawn_lfo;
 pub(crate) mod effects;
 pub(crate) mod envelope;
 pub(crate) mod graph;
@@ -15,6 +16,7 @@ pub(crate) mod response_view;
 #[cfg(test)]
 #[path = "../../../tests/unit/plugin/plot/space.rs"]
 mod space_tests;
+pub(crate) mod surfaces;
 pub(crate) mod sweep;
 mod tape;
 #[cfg(test)]
@@ -22,6 +24,7 @@ mod tape;
 pub(crate) mod tests;
 pub(crate) mod view;
 pub(crate) mod visuals;
+pub(crate) mod wave_cache;
 mod wave_paint;
 pub(crate) mod wave_source;
 pub(crate) mod wave_view;
