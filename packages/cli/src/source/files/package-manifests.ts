@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { desktopCliRoot } from "../../runtime.js";
 import type { SourceRead } from "./read-set.js";
 
 export const packageManifests = [
@@ -36,6 +37,9 @@ export function trackPackageManifests(reads: Map<string, SourceRead>, temporaryD
           reads.set(candidate, { path: candidate, realPath: join(realParent, name), sha256: null });
         }
       }
+      // Launch Services may place the app under an unrelated, protected workspace.
+      // Its ancestors cannot affect the dependencies shipped inside the bundle.
+      if (parent === desktopCliRoot) break;
     }
   };
 }

@@ -12,10 +12,16 @@ export function sourceProgram(fileName: string, text: string): { file: ts.Source
   host.getSourceFile = (name) => (name === fileName ? file : undefined);
   const program = ts.createProgram([fileName], options, host);
   const diagnostic = program.getSyntacticDiagnostics(file)[0];
-  if (diagnostic)
+  if (diagnostic) {
+    const position = diagnostic.start === undefined ? undefined : file.getLineAndCharacterOfPosition(diagnostic.start);
     throw new OxitoneError(ErrorCode.DraftInvalid, ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"), {
-      details: { path: fileName, start: diagnostic.start },
+      details: {
+        path: fileName,
+        start: diagnostic.start,
+        ...(position && { line: position.line + 1, column: position.character + 1 }),
+      },
     });
+  }
   return { file, checker: program.getTypeChecker() };
 }
 

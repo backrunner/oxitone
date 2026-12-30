@@ -9,10 +9,11 @@ import { projectSourceFiles } from "../files/project-files.js";
 import { resolveSourceProject } from "../files/project-config.js";
 import { assertSourceProjectCompatibility } from "../files/project-compatibility.js";
 import { SourceOwnership } from "../files/ownership.js";
+import { scanSourceTree, type SourceDirectories } from "../files/source-tree.js";
 import { checkSourceReads } from "../files/read-set.js";
 import { SourceSaveStore } from "../save/source-save.js";
 import { imageHash, prepareImages } from "../save/save-journal.js";
-import { projectSaveFiles } from "../files/project-disk.js";
+import { projectSaveFiles, readProjectDisk } from "../files/project-disk.js";
 import type { ProjectEvaluation } from "../eval/project-evaluation.js";
 import type { ProjectDocumentOptions } from "./project-document.js";
 
@@ -33,6 +34,8 @@ export class DocumentStorage {
     readonly initial: Map<string, string>,
     readonly manifest: SourceProjectConfig | undefined,
     readonly archive: ArchiveSession | undefined,
+    readonly exclude: readonly string[],
+    public directories: SourceDirectories,
   ) {}
 
   static async open(options: ProjectDocumentOptions): Promise<DocumentStorage> {
@@ -56,7 +59,7 @@ export class DocumentStorage {
       const ownershipOptions = { saveRoot: root, exclude, ...(manifestPath ? { manifestPath } : {}) };
       // Recover before discovery: a prepared journal can remove or restore whole source files.
       await SourceSaveStore.open(root, await SourceOwnership.open(roots, [], ownershipOptions));
-      const { ownership, files } = await projectSourceFiles(roots, ownershipOptions);
+      const { ownership, files, directories } = await projectSourceFiles(roots, ownershipOptions);
       await ownership.assertWritable(entry);
       const store = await SourceSaveStore.open(root, ownership);
       const readPaths = [
@@ -70,11 +73,37 @@ export class DocumentStorage {
         files,
         manifest,
         archive,
+        exclude,
+        directories,
       );
     } catch (error) {
       archive?.close();
       throw error;
     }
+  }
+
+  async readDisk(
+    files: ReadonlyMap<string, string>,
+    disk: ReadonlyMap<string, string>,
+    removed: ReadonlySet<string>,
+    check: () => void,
+  ) {
+    const tree = await scanSourceTree(this.options.sourceRoots!, this.exclude);
+    check();
+    const added = await this.ownership.stageDiscovery(
+      [...tree.candidates].filter((path) => !disk.has(path) && !files.has(path) && !removed.has(path)),
+    );
+    check();
+    const external = await readProjectDisk(files, disk, check, [...removed, ...added.paths]);
+    check();
+    return {
+      ...external,
+      commitDiscovery: () => {
+        check();
+        added.commit(external.disk);
+        this.directories = tree.directories;
+      },
+    };
   }
 
   async save({ accepted, files, disk, removed, check }: Publication): Promise<void> {

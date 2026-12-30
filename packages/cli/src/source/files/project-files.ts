@@ -1,19 +1,9 @@
-import { open, readdir, realpath, stat } from "node:fs/promises";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { open, stat } from "node:fs/promises";
+import { resolve } from "node:path";
 import { ErrorCode, OxitoneError } from "@oxitone/protocol";
 import { SourceOwnership, type SourceOwnershipOptions } from "./ownership.js";
+import { scanSourceTree } from "./source-tree.js";
 
-const excluded = new Set([
-  "node_modules",
-  ".pnpm",
-  ".yarn",
-  ".git",
-  "dist",
-  "target",
-  "build",
-  "native-generated",
-  ".oxitone-source-save",
-]);
 export const SOURCE_FILE_LIMIT = 8 * 1024 * 1024;
 export const SOURCE_PROJECT_LIMIT = 32 * 1024 * 1024;
 
@@ -44,60 +34,20 @@ export async function readSourceText(path: string, limit = SOURCE_FILE_LIMIT): P
   }
 }
 
-function insideOrEqual(root: string, path: string): boolean {
-  const rel = relative(root, path);
-  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
-}
-
-export async function projectSourceFiles(
-  roots: readonly string[],
-  options: SourceOwnershipOptions = {},
-): Promise<{ ownership: SourceOwnership; files: Map<string, string> }> {
-  const excludedPaths = (options.exclude ?? []).map((item) => resolve(item));
-  const candidates: string[] = [];
-  const visit = async (directory: string, root: string): Promise<void> => {
-    if (excludedPaths.some((item) => insideOrEqual(item, directory))) return;
-    const entries = await readdir(directory, { withFileTypes: true });
-    if (directory !== root && entries.some((entry) => entry.name === "package.json")) return;
-    for (const entry of entries) {
-      if (excluded.has(entry.name)) continue;
-      const path = join(directory, entry.name);
-      if (excludedPaths.some((item) => insideOrEqual(item, path))) continue;
-      if (entry.isDirectory()) await visit(path, root);
-      else if ((entry.isFile() || entry.isSymbolicLink()) && /(?<!\.d)\.(?:ts|mts)$/.test(entry.name))
-        candidates.push(path);
-      if (candidates.length > 4096)
-        throw new OxitoneError(ErrorCode.BudgetExceeded, "project exceeds 4096 source files");
-    }
-  };
-  for (const input of roots) {
-    const root = resolve(input);
-    await visit(root, root);
-  }
-  if (options.manifestPath) candidates.push(resolve(options.manifestPath));
-  const paths: string[] = [],
-    realPaths = new Set<string>();
-  for (const path of new Set(candidates)) {
-    try {
-      await SourceOwnership.open(roots, [path], options);
-      const actual = await realpath(path);
-      if (!realPaths.has(actual)) {
-        paths.push(path);
-        realPaths.add(actual);
-      }
-    } catch (error) {
-      if (!OxitoneError.isOxitoneError(error) || error.code !== ErrorCode.EditNotRepresentable) throw error;
-    }
-  }
-  const ownership = await SourceOwnership.open(roots, paths, options);
+export async function projectSourceFiles(roots: readonly string[], options: SourceOwnershipOptions = {}) {
+  const ownership = await SourceOwnership.open(roots, [], options);
+  const { candidates, directories } = await scanSourceTree(roots, options.exclude);
+  if (options.manifestPath) candidates.add(resolve(options.manifestPath));
+  const staged = await ownership.stageDiscovery(candidates);
   const files = new Map<string, string>();
   let total = 0;
-  for (const path of paths) {
+  for (const path of staged.paths) {
     const text = await readSourceText(path);
     total += Buffer.byteLength(text);
     if (total > SOURCE_PROJECT_LIMIT)
       throw new OxitoneError(ErrorCode.BudgetExceeded, "project source text exceeds 32 MiB");
     files.set(path, text);
   }
-  return { ownership, files };
+  staged.commit(files);
+  return { ownership, files, directories };
 }

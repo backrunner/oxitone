@@ -84,7 +84,8 @@ it("resolves oxitone and @oxitone/* from the installed CLI checkout for standalo
     const out = join(dir, "song.mjs");
     await writeFile(
       entry,
-      `import { Pattern, Project, wavetable } from "oxitone";
+      `import { Project, wavetable } from "oxitone";
+import { Pattern } from "@oxitone/core";
 export default function createProject() {
   const project = new Project({ name: "Standalone Global", seed: 7 });
   const keys = project.addChannel({ name: "Keys", instrument: wavetable() });
@@ -102,5 +103,27 @@ export default function createProject() {
   } finally {
     document?.close();
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+it("prefers a project's ESM exports and reports inaccessible SDK subpaths at build time", async () => {
+  const root = await mkdtemp(join(tmpdir(), "oxitone-local-sdk-"));
+  try {
+    const sdk = join(root, "node_modules/oxitone");
+    await mkdir(sdk, { recursive: true });
+    await writeFile(
+      join(sdk, "package.json"),
+      JSON.stringify({ name: "oxitone", type: "module", exports: { ".": { import: "./local.js" } } }),
+    );
+    await writeFile(join(sdk, "local.js"), 'export const origin = "local";');
+    const entry = join(root, "song.ts");
+    const out = join(root, "song.mjs");
+    await writeFile(entry, 'export { origin } from "oxitone";');
+    await bundleProject(entry, out);
+    expect((await import(pathToFileURL(out).href)).origin).toBe("local");
+    await writeFile(entry, 'import "oxitone/unknown-subpath";');
+    await expect(bundleProject(entry, out)).rejects.toThrow(/oxitone\/unknown-subpath/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
   }
 });

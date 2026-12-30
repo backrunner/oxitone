@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { build } from "esbuild";
+import { build, type BuildOptions, type BuildResult } from "esbuild";
 import { Pattern, AutomationSource } from "@oxitone/core";
 import {
   ErrorCode,
@@ -72,6 +72,18 @@ export interface ProjectEvaluation {
   projectSites: SourceSite[];
 }
 
+/** esbuild's asynchronous build can be pending in the filesystem when a window closes. */
+async function buildSource(options: BuildOptions, signal: AbortSignal) {
+  signal.throwIfAborted();
+  return new Promise<BuildResult>((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    signal.addEventListener("abort", abort, { once: true });
+    void build(options)
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener("abort", abort));
+  });
+}
+
 export async function evaluateSourceProject(
   entry: string,
   files: ReadonlyMap<string, string>,
@@ -90,14 +102,14 @@ export async function evaluateSourceProject(
     reads.set(read.path, read);
   const sites: SourceSite[] = [];
   const buildDone = sourceSpan("bundle");
-  let result: Awaited<ReturnType<typeof build>>;
+  let result: BuildResult;
   try {
     const buildOptions = projectBuildOptions(
       entry,
       await projectSourceLoader(files, ownership, key, sites, reads, signal, removed),
     );
     buildOptions.plugins!.unshift(projectCaptureModule(key));
-    result = await build(buildOptions);
+    result = await buildSource(buildOptions, signal);
   } finally {
     buildDone();
   }

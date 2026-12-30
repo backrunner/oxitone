@@ -31,7 +31,7 @@ import { materializePatternReference, writeLiteralPatternEdit } from "../editing
 import { checkSourceReads } from "../files/read-set.js";
 import { sourceHash } from "../syntax/program.js";
 import { SourceOwnership } from "../files/ownership.js";
-import { checkConflict, checkProjectText, projectModified, readProjectDisk } from "../files/project-disk.js";
+import { checkConflict, checkProjectText, projectModified } from "../files/project-disk.js";
 import { ProjectPluginCatalog } from "../plugins/project-plugins.js";
 import { writeAutomationRange } from "../editing/automation-writer.js";
 import { automationTarget } from "../editing/automation-target.js";
@@ -55,6 +55,7 @@ import { sourceSpan } from "../eval/source-timing.js";
 import { DocumentGenerators } from "../generators/document-generators.js";
 import { DocumentVst3Recording } from "./vst3-recording.js";
 import { DocumentRevisionChanged } from "./revision-changed.js";
+import { diagnostic } from "./diagnostic.js";
 
 export interface ProjectDocumentOptions {
   entry: string;
@@ -69,10 +70,6 @@ function changed(): never {
 }
 const textBytes = (files: ReadonlyMap<string, string>) =>
   [...files.values()].reduce((sum, text) => sum + Buffer.byteLength(text), 0);
-const diagnostic = (error: unknown) => ({
-  code: OxitoneError.isOxitoneError(error) ? error.code : ErrorCode.DraftInvalid,
-  message: error instanceof Error ? error.message : String(error),
-});
 
 /** One document owns all local code buffers, accepted project data and the shared Undo/Save history. */
 export class ProjectDocument {
@@ -135,22 +132,25 @@ export class ProjectDocument {
     });
   }
 
-  static async open(options: ProjectDocumentOptions): Promise<ProjectDocument> {
+  static async open(options: ProjectDocumentOptions, opening?: AbortSignal): Promise<ProjectDocument> {
+    opening?.throwIfAborted();
     const storage = await DocumentStorage.open(options);
+    let document: ProjectDocument | undefined;
+    const cancel = () => document?.close();
     try {
-      const document = new ProjectDocument(
-        storage.options,
-        storage.ownership,
-        storage,
-        storage.initial,
-        storage.manifest,
-      );
+      opening?.throwIfAborted();
+      document = new ProjectDocument(storage.options, storage.ownership, storage, storage.initial, storage.manifest);
+      opening?.addEventListener("abort", cancel, { once: true });
       await document.rebuild();
       if (document.status !== "ready") await document.refreshPlugins(document.revision);
+      opening?.throwIfAborted();
       return document;
     } catch (error) {
       storage.archive?.close();
+      opening?.throwIfAborted();
       throw error;
+    } finally {
+      opening?.removeEventListener("abort", cancel);
     }
   }
   get view(): DocumentView {
@@ -185,6 +185,9 @@ export class ProjectDocument {
     frame.snapshot.revision = String(this.acceptedRevision + 1);
     frame.hash = sourceHash(canonicalEncode(JSON.parse(JSON.stringify(frame))));
     return frame;
+  }
+  get sourceDirectories() {
+    return this.storage.directories;
   }
   get dependencyPaths(): readonly string[] {
     return [
@@ -291,7 +294,7 @@ export class ProjectDocument {
     } catch (error) {
       this.check(generation);
       this.status = "invalid";
-      this.error = diagnostic(error);
+      this.error = diagnostic(error, this.files);
     }
     this.emit();
     return this.view;
@@ -856,8 +859,9 @@ export class ProjectDocument {
       this.check(generation);
       this.current(revision);
     };
-    const external = await readProjectDisk(this.files, this.disk, check, this.externallyRemoved);
-    check();
+    const external = await this.storage.readDisk(this.files, this.disk, this.externallyRemoved, check);
+    // Adopt the inspected paths and their text in the same revision, without another await.
+    external.commitDiscovery();
     if (external.changed) {
       for (const path of this.disk.keys()) {
         if (!external.disk.has(path)) {

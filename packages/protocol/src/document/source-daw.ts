@@ -124,7 +124,20 @@ export const documentViewSchema = z.object({
   generatorTakes: z.array(generatorArtifactSchema).max(1024).optional(),
   vst3Bundles: z.array(z.string().min(1).max(4096)).max(4096).optional(),
   vst3Recording: vst3DocumentRecordingSchema.optional(),
-  diagnostic: z.object({ code: z.string(), message: z.string() }).optional(),
+  diagnostic: z
+    .object({
+      code: z.string(),
+      message: z.string(),
+      /** An enrolled file in this revision. Lines and UTF-16 columns are one-based. */
+      location: z
+        .object({
+          file: z.string().min(1),
+          line: z.number().int().positive(),
+          column: z.number().int().positive(),
+        })
+        .optional(),
+    })
+    .optional(),
 });
 export type DocumentView = z.infer<typeof documentViewSchema>;
 const metadata = {

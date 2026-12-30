@@ -1,5 +1,6 @@
 import { statSync, watch, type FSWatcher } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { hasNewSourceEntries, type SourceDirectories } from "../files/source-tree.js";
 import { DocumentRevisionChanged } from "./revision-changed.js";
 
 function fileIdentity(path: string): string | undefined {
@@ -14,6 +15,7 @@ function fileIdentity(path: string): string | undefined {
 interface WatchedDocument {
   readonly view: { readonly status: string; readonly saving?: boolean };
   readonly dependencyPaths: readonly string[];
+  readonly sourceDirectories?: SourceDirectories;
   subscribe(listener: () => void): () => void;
   synchronizeDisk(): Promise<unknown>;
 }
@@ -31,6 +33,7 @@ export function watchProjectDocument(
   let pending = false;
   let active = false;
   let closed = false;
+  let watchedSources: SourceDirectories | undefined;
   const canScan = () => {
     if (closed || active) return false;
     const { status, saving } = document.view;
@@ -49,6 +52,8 @@ export function watchProjectDocument(
       // Bun can report only the temporary filename of an atomic save on macOS.
       // Check files in those directories before asking the document to rehash its inputs.
       for (const directory of renamedDirectories) {
+        const entries = watchedSources?.get(directory);
+        if (entries && hasNewSourceEntries(directory, entries)) pending = true;
         for (const path of watchers.get(directory)?.files ?? []) {
           const next = fileIdentity(path);
           if (identities.get(path) !== next) pending = true;
@@ -70,14 +75,18 @@ export function watchProjectDocument(
         })
         .finally(() => {
           active = false;
+          // Empty subdirectories can be created before their first file, without a revision.
+          if (!closed && watchedSources !== document.sourceDirectories) refresh();
           schedule();
         });
     }, 120);
   };
-  const unsubscribe = document.subscribe(() => {
+  function refresh() {
     const view = document.view;
     if (closed || view.status === "closed") return;
+    watchedSources = document.sourceDirectories;
     const directories = new Map<string, Set<string>>();
+    for (const directory of watchedSources?.keys() ?? []) directories.set(directory, new Set());
     for (const input of [fileName, ...document.dependencyPaths]) {
       const path = resolve(input),
         directory = dirname(path);
@@ -87,10 +96,12 @@ export function watchProjectDocument(
     for (const path of identities.keys()) if (!directories.get(dirname(path))?.has(path)) identities.delete(path);
     for (const files of directories.values())
       for (const path of files) if (!identities.has(path)) identities.set(path, fileIdentity(path));
+    let subscriptionsChanged = false;
     for (const [directory, current] of watchers)
       if (!directories.has(directory)) {
         current.watcher.close();
         watchers.delete(directory);
+        subscriptionsChanged = true;
       }
     for (const [directory, files] of directories) {
       const current = watchers.get(directory);
@@ -110,13 +121,17 @@ export function watchProjectDocument(
         });
         watcher.on("error", onError);
         watchers.set(directory, { watcher, files });
-        renamedDirectories.add(directory);
+        subscriptionsChanged = true;
       } catch (error) {
         onError(error);
       }
     }
+    // On macOS installing another watch can drop queued events for existing
+    // directories. Check their pre-scan identities once after the handover.
+    if (subscriptionsChanged) for (const directory of watchers.keys()) renamedDirectories.add(directory);
     schedule();
-  });
+  }
+  const unsubscribe = document.subscribe(refresh);
   return () => {
     closed = true;
     unsubscribe();

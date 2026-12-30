@@ -1,19 +1,8 @@
 import { lstat, mkdir, realpath, stat } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { ErrorCode, OxitoneError } from "@oxitone/protocol";
+import { generatedPath, insideOrEqual } from "./source-tree.js";
 
-const excluded = new Set([
-  "node_modules",
-  ".pnpm",
-  ".yarn",
-  ".git",
-  "dist",
-  "target",
-  "build",
-  "native-generated",
-  ".oxitone-source-save",
-]);
-const segments = (path: string) => path.split(/[\\/]/).map((part) => part.toLowerCase());
 const inside = (root: string, path: string) => {
   const rel = relative(root, path);
   return rel !== "" && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
@@ -28,11 +17,6 @@ export interface SourceOwnershipOptions {
   readonly saveRoot?: string;
   readonly exclude?: readonly string[];
   readonly manifestPath?: string;
-}
-
-function insideOrEqual(root: string, path: string): boolean {
-  const rel = relative(root, path);
-  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
 
 function reject(path: string, reason: string): never {
@@ -53,7 +37,7 @@ export class SourceOwnership {
   private static async validateDirectory(input: string, label: string): Promise<OwnedSource> {
     const path = resolve(input);
     const realPath = await realpath(path);
-    if (segments(path).some((part) => excluded.has(part)) || segments(realPath).some((part) => excluded.has(part)))
+    if (generatedPath(path) || generatedPath(realPath))
       reject(path, `dependency or generated directory cannot be a ${label}`);
     if (!(await stat(realPath)).isDirectory()) reject(path, `${label} must be a directory`);
     return { path, realPath };
@@ -93,6 +77,35 @@ export class SourceOwnership {
     return ownership;
   }
 
+  /** Stage only inspected paths. A cancelled disk read cannot grant ownership or replace a prior alias. */
+  async stageDiscovery(inputs: Iterable<string>) {
+    const owners = new Map([...this.files.values()].map((file) => [file.realPath, file.path]));
+    const staged: OwnedSource[] = [];
+    for (const path of inputs) {
+      try {
+        const file = await this.inspect(path);
+        const previous = this.files.get(file.path);
+        if (previous && file.realPath !== previous.realPath) continue;
+        if (owners.has(file.realPath) && owners.get(file.realPath) !== file.path) continue;
+        owners.set(file.realPath, file.path);
+        staged.push(file);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
+        if (!OxitoneError.isOxitoneError(error) || error.code !== ErrorCode.EditNotRepresentable) throw error;
+      }
+    }
+    return {
+      paths: staged.map((file) => file.path),
+      commit: (present: ReadonlyMap<string, string>) => {
+        for (const file of staged) {
+          if (!present.has(file.path)) continue;
+          this.files.set(file.path, Object.freeze(file));
+          this.created.delete(file.path);
+        }
+      },
+    };
+  }
+
   private isExcluded(path: string, realPath?: string): boolean {
     return this.excludedPaths.some(
       (entry) =>
@@ -106,10 +119,10 @@ export class SourceOwnership {
     const isManifest = this.manifestPath !== undefined && path === this.manifestPath;
     if (!isManifest && (!/\.(?:ts|mts)$/.test(path) || /\.d\.(?:ts|mts)$/.test(path)))
       reject(path, "only TypeScript ESM authoring files are editable");
-    if (segments(path).some((part) => excluded.has(part)) || this.isExcluded(path))
+    if (generatedPath(path) || this.isExcluded(path))
       reject(path, "dependency, excluded, and generated paths are read-only");
     const realPath = await realpath(path);
-    if (segments(realPath).some((part) => excluded.has(part)) || this.isExcluded(path, realPath))
+    if (generatedPath(realPath) || this.isExcluded(path, realPath))
       reject(path, "source resolves into an excluded, dependency, or generated directory");
     const allowedRoots = isManifest && this.saveRoot ? [...this.roots, this.saveRoot] : this.roots;
     const root = allowedRoots
@@ -163,7 +176,7 @@ export class SourceOwnership {
   /** Validate and create an owned directory inside an enrolled source root. */
   async createDirectory(input: string): Promise<OwnedSource> {
     const path = resolve(input);
-    if (segments(path).some((part) => excluded.has(part)) || this.isExcluded(path)) {
+    if (generatedPath(path) || this.isExcluded(path)) {
       reject(path, "dependency, excluded, and generated paths are read-only");
     }
     const root = this.roots
@@ -252,7 +265,7 @@ export class SourceOwnership {
     const isManifest = this.manifestPath !== undefined && path === this.manifestPath;
     if (!isManifest && (!/\.(?:ts|mts)$/.test(path) || /\.d\.(?:ts|mts)$/.test(path)))
       reject(path, "only TypeScript ESM authoring files are editable");
-    if (segments(path).some((part) => excluded.has(part)) || this.isExcluded(path))
+    if (generatedPath(path) || this.isExcluded(path))
       reject(path, "dependency, excluded, and generated paths are read-only");
     const allowedRoots = isManifest && this.saveRoot ? [...this.roots, this.saveRoot] : this.roots;
     const root = allowedRoots
@@ -263,7 +276,7 @@ export class SourceOwnership {
     const parent = resolve(dirname(path));
     const parentReal = await realpath(parent);
     if (
-      segments(parentReal).some((part) => excluded.has(part)) ||
+      generatedPath(parentReal) ||
       this.isExcluded(path, join(parentReal, basename(path))) ||
       (parentReal !== root.realPath && !inside(root.realPath, parentReal))
     )

@@ -1,28 +1,10 @@
-import { existsSync } from "node:fs";
-import { createRequire, isBuiltin } from "node:module";
+import { isBuiltin } from "node:module";
 import { readFile, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, extname, isAbsolute, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import { build, context, transform, type BuildOptions, type BuildResult, type Loader, type Plugin } from "esbuild";
 import { runtime } from "./runtime.js";
-
-function collectFallbackDirs(): string[] {
-  const dirs = new Set<string>([fileURLToPath(new URL("..", import.meta.url))]);
-  try {
-    const sdkPackage = createRequire(import.meta.url).resolve("oxitone/package.json");
-    dirs.add(dirname(sdkPackage));
-  } catch {
-    /* Checkout fallback below handles monorepo layouts without hoisted oxitone. */
-  }
-  dirs.add(fileURLToPath(new URL("../../sdk", import.meta.url)));
-  return [...dirs];
-}
-
-const workspaceFallbackDirs = collectFallbackDirs();
-
-function isOxitoneSpecifier(specifier: string): boolean {
-  return specifier === "oxitone" || specifier.startsWith("oxitone/") || specifier.startsWith("@oxitone/");
-}
+import { sdkFallback } from "./sdk-resolution.js";
 
 /** Inline local modules, preserving each module's source-relative asset URLs. */
 export interface ProjectSourceLoader {
@@ -63,43 +45,25 @@ export function projectBuildOptions(entry: string, sourceLoader?: ProjectSourceL
         )
           return { path: args.path, external: true };
         // Resolve in the author's package scope, using esbuild's ESM export conditions.
-        let found = await api.resolve(args.path, {
+        const found = await api.resolve(args.path, {
           importer: args.importer,
           resolveDir: args.resolveDir,
           kind: args.kind,
           pluginData: { resolved: true },
         });
-        // Standalone projects outside a checkout can use the globally installed CLI's SDK.
-        if (found.errors.length && isOxitoneSpecifier(args.path)) {
-          for (const resolveDir of workspaceFallbackDirs) {
-            if (!existsSync(resolveDir)) continue;
-            const fallback = await api.resolve(args.path, {
-              resolveDir,
-              kind: args.kind,
-              pluginData: { resolved: true },
-            });
-            if (!fallback.errors.length && fallback.path) {
-              found = fallback;
-              break;
-            }
-          }
-        }
+        const resolved = found.errors.length ? await sdkFallback(api, args) : found.path;
         if (sourceLoader?.resolveAlias) {
-          const aliasPath = await sourceLoader.resolveAlias(
-            args.path,
-            args.resolveDir,
-            found.errors.length ? undefined : found.path,
-          );
+          const aliasPath = await sourceLoader.resolveAlias(args.path, args.resolveDir, resolved);
           if (aliasPath) return { path: aliasPath };
         }
-        if (found.errors.length) return { errors: found.errors };
-        if (!found.path) return { errors: [{ text: `Cannot resolve ${args.path}` }] };
+        if (!resolved && found.errors.length) return { errors: found.errors };
+        if (!resolved) return { errors: [{ text: `Cannot resolve ${args.path}` }] };
         // Inline local TypeScript modules (e.g. tsconfig.json paths) and subpath imports so Node
         // executes transpiled ESM and preserves source URLs and read evidence.
-        const isLocalTs = /\.[cm]?tsx?$/.test(found.path) && !found.path.split(/[\\/]/).includes("node_modules");
-        return args.path.startsWith("#") || isLocalTs || (runtime === "deno" && /\.[cm]?tsx?$/.test(found.path))
-          ? { path: found.path }
-          : { path: pathToFileURL(found.path).href, external: true };
+        const isLocalTs = /\.[cm]?tsx?$/.test(resolved) && !resolved.split(/[\\/]/).includes("node_modules");
+        return args.path.startsWith("#") || isLocalTs || (runtime === "deno" && /\.[cm]?tsx?$/.test(resolved))
+          ? { path: resolved }
+          : { path: pathToFileURL(resolved).href, external: true };
       });
       api.onLoad({ filter: /\.(?:[cm]?[jt]sx?|json)$/ }, async (args) => {
         if (extname(args.path) === ".json")

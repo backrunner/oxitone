@@ -6,6 +6,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const runtime = process.versions.bun ? "bun" : process.versions.deno ? "deno" : "node";
 
+// The staged CLI and all of its runtime dependencies live inside this single package tree.
+const cliRoot = dirname(dirname(fileURLToPath(import.meta.url)));
+export const desktopCliRoot = cliRoot.endsWith(".app/Contents/Resources/cli") ? cliRoot : undefined;
+
 const require = createRequire(import.meta.url);
 const permissions = ["read", "write", "env", "ffi", "run", "sys", "net", "import"] as const;
 interface DenoPermissionQuery {
