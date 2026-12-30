@@ -46,6 +46,22 @@ sha2 = "0.11"
 acemusic-mlx = { path = "vendor/acemusic-mlx/crates/acemusic-mlx" }
 acemusic-daemon = { path = "vendor/acemusic-mlx/crates/acemusic-daemon" }
 
+# Keep the UI and engine debuggable while sinc resampling and oversampling
+# run within the same playback deadlines as the packaged DAW.
+[profile.dev.package.oxitone-dsp]
+opt-level = 3
+
+# Optimize layout, scene construction and macOS presentation in development
+# while leaving the application code and debug checks intact.
+[profile.dev.package.gpui-pre]
+opt-level = 2
+
+[profile.dev.package.gpui-pre-macos]
+opt-level = 2
+
+[profile.dev.package.taffy]
+opt-level = 2
+
 [profile.release]
 opt-level = 3
 lto = "thin"

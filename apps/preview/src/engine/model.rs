@@ -225,8 +225,21 @@ impl TrackClock<'_> {
     }
 }
 
+/// Cumulative native block measurements, sampled with the transport.
+#[derive(Clone, Copy, Default, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkerTiming {
+    pub blocks: u64,
+    pub deadline_misses: u64,
+    pub p95_upper_ns: u64,
+    pub p99_upper_ns: u64,
+    pub max_upper_ns: u64,
+    pub buffered_frames: usize,
+}
+
 #[derive(Clone, Default)]
 pub struct PlaybackStatus {
+    pub worker: WorkerTiming,
     pub cursor: u64,
     pub audible: u64,
     pub playing: bool,

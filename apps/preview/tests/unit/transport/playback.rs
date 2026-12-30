@@ -83,6 +83,15 @@ fn native_transport_preserves_precise_cue_through_watch_and_pause() {
     command(&mut engine, json!({"command":"pause"}));
     wait(&engine, |p| !p.playing);
     let paused = engine.playback();
+    assert!(paused.worker.blocks > 0);
+    assert!(paused.worker.p95_upper_ns > 0);
+    assert!(paused.worker.p95_upper_ns <= paused.worker.p99_upper_ns);
+    assert!(paused.worker.p99_upper_ns <= paused.worker.max_upper_ns);
+    assert!(paused.worker.max_upper_ns.is_power_of_two());
+    assert!(
+        engine.state().get("worker").is_none(),
+        "UI sampling must not change the wire response"
+    );
     assert_eq!(
         paused.audible, paused.cursor,
         "paused cursor is not shifted by output latency"
