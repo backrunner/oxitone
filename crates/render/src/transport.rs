@@ -131,7 +131,12 @@ pub fn resolve_range(
     if end_frame <= start_frame {
         return Err(OxitoneError::with_path(
             codes::INVALID_PROJECT,
-            format!("render end ({end_frame}) must be after start ({start_frame})"),
+            if end.is_none() && end_frame == 0 {
+                "The arrangement is empty. Place a pattern or audio clip before rendering."
+                    .to_string()
+            } else {
+                format!("render end ({end_frame}) must be after start ({start_frame})")
+            },
             "$.end",
         ));
     }

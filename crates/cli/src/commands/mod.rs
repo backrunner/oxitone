@@ -7,3 +7,4 @@ pub mod import_cmd;
 pub mod oxp_args;
 pub mod oxp_cmd;
 pub mod render;
+mod render_path;

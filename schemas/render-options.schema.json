@@ -6,6 +6,13 @@
       "type": "string",
       "minLength": 1
     },
+    "ifExists": {
+      "type": "string",
+      "enum": [
+        "replace",
+        "number"
+      ]
+    },
     "start": {
       "anyOf": [
         {

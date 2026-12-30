@@ -835,6 +835,7 @@ export interface RenderFormatTarget {
 }
 export interface RenderOptions {
   path: string;
+  ifExists?: "replace" | "number"; // SDK 显式目标默认 replace，自动命名使用 number
   start?: { bar: number } | { beat: BeatWire } | Timecode | { marker: EntityId }; // 四选一
   end?: { bar: number } | { beat: BeatWire } | Timecode | { marker: EntityId };
   sampleRate?: number;

@@ -41,6 +41,17 @@ pub fn render_audio(
     samples: &SampleStore,
     options: &RenderOptions,
 ) -> Result<RenderReport, OxitoneError> {
+    if options.if_exists == crate::render_wav::OutputPolicy::Number {
+        #[cfg(not(target_family = "wasm"))]
+        return crate::export::numbered::render(options, |staged| {
+            render_pass(snapshot, registry, samples, staged, None)
+        });
+        #[cfg(target_family = "wasm")]
+        return Err(io_err(
+            &options.path,
+            "Numbered files require a native filesystem",
+        ));
+    }
     render_pass(snapshot, registry, samples, options, None)
 }
 

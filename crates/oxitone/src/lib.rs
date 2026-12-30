@@ -57,6 +57,6 @@ pub use oxitone_render::vst3::{
     Registration as Vst3Registration, RegistrationOptions as Vst3RegistrationOptions,
 };
 pub use oxitone_render::{
-    BitDepth, DitherMode, ParameterEventInput, RenderFileReport, RenderOptions, RenderPoint,
-    RenderReport, StemMode, TransportState,
+    BitDepth, DitherMode, OutputPolicy, ParameterEventInput, RenderFileReport, RenderOptions,
+    RenderPoint, RenderReport, StemMode, TransportState,
 };

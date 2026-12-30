@@ -140,10 +140,21 @@ pub struct RenderFormatTarget {
     pub compression_level: Option<u8>,
 }
 
+/// Collision handling for a single audio file or a complete stem directory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OutputPolicy {
+    #[default]
+    Replace,
+    Number,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RenderOptions {
     pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub if_exists: Option<OutputPolicy>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start: Option<RenderPosition>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

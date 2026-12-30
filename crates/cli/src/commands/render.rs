@@ -1,4 +1,4 @@
-//! Native Rust `oxitone render <snapshot|project-dir> <output> [options]` command.
+//! Native Rust `oxitone render [snapshot|project-dir] [output] [options]` command.
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -16,23 +16,36 @@ pub struct RenderCommandArgs {
 }
 
 pub(crate) fn render_usage() -> &'static str {
-    "Usage: oxitone render <entry.ts|song.oxi|snapshot.json|portable-dir> <audio>
+    "Usage: oxitone render [entry.ts|song.oxi|snapshot.json|portable-dir] [audio]
+  Default: offline WAV. Omit input in a trusted project to use its entry.
+  Existing default outputs are kept. Name an output explicitly to replace it.
   --format wav|flac|mp3|ogg|m4a|aac   --sample-rate Hz   --bit-depth 16|24|float32
   --dither tpdf|none   --bitrate-kbps N   --quality N   --compression-level N
-  --resample-quality 64-sinc|256-sinc|512-sinc   --tail-seconds N
+  --resample-quality 64-sinc|256-sinc|512-sinc (default 256-sinc)   --tail-seconds N
   --stems none|mixer-channels|tracks   --metronome"
 }
 
 pub fn parse_args(args: &[String]) -> Result<RenderCommandArgs, String> {
-    if args.len() < 2 || args[0].starts_with('-') || args[1].starts_with('-') {
-        return Err(render_usage().to_string());
+    let (input, mut i) = match args.first() {
+        Some(source) if !source.starts_with('-') => (PathBuf::from(source), 1),
+        _ if Path::new("oxitone.project.json").is_file() => (PathBuf::from("."), 0),
+        _ => return Err(format!("No project in this folder. Run oxitone render inside a trusted project or name an entry, .oxi or snapshot.\n{}", render_usage())),
+    };
+    if input.is_dir()
+        && !input.join("oxitone.project.json").exists()
+        && input.join("oxitone.json").exists()
+    {
+        return Err("This is a source project. From a trusted folder run oxitone render with no arguments, or name the entry file.".into());
     }
-    let input = PathBuf::from(&args[0]);
-    let output = args[1].clone();
-    let inferred = infer_format_from_output(&output);
+    let output = args.get(i).filter(|s| !s.starts_with('-'));
+    if output.is_some() {
+        i += 1;
+    }
+    let inferred = output.and_then(|p| infer_format_from_output(p));
 
     let mut options = RenderOptions {
-        path: output,
+        path: output.cloned().unwrap_or_default(),
+        if_exists: output.is_none().then_some(oxitone::OutputPolicy::Number),
         asset_base_dir: None,
         start: None,
         end: None,
@@ -53,7 +66,6 @@ pub fn parse_args(args: &[String]) -> Result<RenderCommandArgs, String> {
         resample_quality: None,
     };
 
-    let mut i = 2usize;
     while i < args.len() {
         let flag = args[i].as_str();
         match flag {
@@ -146,6 +158,22 @@ pub fn parse_args(args: &[String]) -> Result<RenderCommandArgs, String> {
         i += 1;
     }
 
+    let stems = !matches!(options.stems, None | Some(StemMode::None));
+    if let Some(path) = output {
+        if path.is_empty()
+            || (!stems && Path::new(path).extension().is_some() && inferred.is_none())
+        {
+            return Err(format!("Choose a supported audio extension for {path:?}"));
+        }
+    } else {
+        options.path = super::render_path::destination(
+            &input,
+            options.format.unwrap_or(AudioExportFormat::Wav),
+            stems,
+        )
+        .display()
+        .to_string();
+    }
     Ok(RenderCommandArgs { input, options })
 }
 

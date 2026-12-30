@@ -5211,6 +5211,7 @@ dependencies = [
  "plotters",
  "png",
  "rustfft",
+ "rustix",
  "rusty_flac",
  "semver",
  "serde",

@@ -175,6 +175,7 @@ impl Engine {
         options: &wire::RenderOptions,
     ) -> Result<wire::RenderReport, OxitoneError> {
         let mut render_options = RenderOptions::new(PathBuf::from(&options.path));
+        render_options.if_exists = options.if_exists.unwrap_or_default();
         render_options.start = options.start.as_ref().map(RenderPoint::from);
         render_options.end = options.end.as_ref().map(RenderPoint::from);
         render_options.sample_rate = options.sample_rate;

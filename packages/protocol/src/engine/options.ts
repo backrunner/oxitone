@@ -52,6 +52,8 @@ export type RenderFormatTarget = z.infer<typeof renderFormatTargetSchema>;
 
 export const renderOptionsSchema = z.object({
   path: z.string().min(1),
+  /** Keep an existing master or stem directory by publishing the next numbered take. */
+  ifExists: z.enum(["replace", "number"]).optional(),
   start: renderPositionSchema.optional(),
   end: renderPositionSchema.optional(),
   sampleRate: z.number().int().positive().optional(),

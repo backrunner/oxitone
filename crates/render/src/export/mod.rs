@@ -16,6 +16,8 @@ mod mp3_info;
 #[cfg(not(target_family = "wasm"))]
 mod mp3_sink;
 #[cfg(not(target_family = "wasm"))]
+pub(crate) mod numbered;
+#[cfg(not(target_family = "wasm"))]
 mod ogg_sink;
 pub mod rate_adapter;
 pub mod targets;

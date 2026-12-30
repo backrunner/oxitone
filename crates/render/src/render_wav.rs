@@ -9,7 +9,7 @@ use oxitone_graph::PluginRegistry;
 use crate::assets::SampleStore;
 use crate::render_audio::render_audio;
 use crate::transport::RangePoint;
-pub use oxitone_core::wire::{BitDepth, Dither as DitherMode};
+pub use oxitone_core::wire::{BitDepth, Dither as DitherMode, OutputPolicy};
 
 /// Render range endpoint (`bar`/`beat`/timecode/`marker`, 四选一).
 pub type RenderPoint = RangePoint;
@@ -27,6 +27,8 @@ pub enum StemMode {
 pub struct RenderOptions {
     /// Output file (`stems: none`) or output directory (stems).
     pub path: PathBuf,
+    /// Explicit SDK paths replace by default. Automatic names request numbered takes.
+    pub if_exists: OutputPolicy,
     pub start: Option<RenderPoint>,
     pub end: Option<RenderPoint>,
     pub sample_rate: Option<u32>,
@@ -62,6 +64,7 @@ impl RenderOptions {
     pub fn new(path: impl Into<PathBuf>) -> Self {
         Self {
             path: path.into(),
+            if_exists: OutputPolicy::default(),
             start: None,
             end: None,
             sample_rate: None,
