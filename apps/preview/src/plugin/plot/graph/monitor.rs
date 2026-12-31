@@ -127,18 +127,12 @@ pub fn paint(curve: &Curve, at: Bounds<Pixels>, theme: Theme, window: &mut Windo
         return;
     }
     window.with_content_mask(Some(ContentMask { bounds: at }), |window| {
-        super::paint::area(
+        crate::plugin::plot::signal::series(
             at,
             curve,
-            1.,
-            alpha(color, if theme.dark { 0.16 } else { 0.12 }),
-            window,
-        );
-        crate::plugin::plot::visuals::trace(
-            at,
-            curve.iter().copied(),
-            alpha(color, 0.65).into(),
+            alpha(color, 0.65),
             1.15,
+            Some(alpha(color, if theme.dark { 0.16 } else { 0.12 }).into()),
             window,
         );
     });

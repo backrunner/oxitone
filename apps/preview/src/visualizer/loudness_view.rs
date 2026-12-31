@@ -9,10 +9,7 @@ use crate::{
     plugin::{
         controls::parameter_drag::Range,
         panel::window::PluginWindow,
-        plot::{
-            graph::{labels::text, paint::area},
-            visuals::trace,
-        },
+        plot::{graph::labels::text, signal::series},
     },
     ui::{
         theme::{numeric_font, Theme},
@@ -225,15 +222,13 @@ fn draw(
     w.with_content_mask(Some(ContentMask { bounds: at }), |w| {
         for short in [false, true] {
             for part in segments(history, max_pts, span, short) {
-                if !short {
-                    area(at, &part, 1., alpha(t.accent, 0.13), w);
-                }
                 let color = if short { t.secondary } else { t.accent };
-                trace(
+                series(
                     at,
-                    part.into_iter(),
-                    rgb(color).into(),
+                    &part,
+                    rgb(color),
                     if short { 2. } else { 1.45 },
+                    (!short).then(|| alpha(t.accent, 0.13).into()),
                     w,
                 );
             }

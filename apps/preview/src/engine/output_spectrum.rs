@@ -1,6 +1,9 @@
 //! Display-thread channel/bus spectrum shared by interested insert editors.
 //! Requests expire after each poll. We never read the realtime ring a second time.
-use crate::visualizer::fft::{map_log_spectrum, FftScratch};
+use crate::visualizer::{
+    fft::{map_log_spectrum, FftScratch},
+    spectrum::envelope,
+};
 use std::{cell::Cell, sync::Arc};
 
 const WINDOW: usize = 4096;
@@ -69,19 +72,23 @@ impl Analyzer {
     }
 
     fn append(&mut self, data: &[f32]) {
-        let frames = data.len() / 2;
-        let tail = &data[frames.saturating_sub(WINDOW) * 2..];
-        for (c, samples) in self.channels.iter_mut().enumerate() {
-            let remove = (samples.len() + tail.len() / 2).saturating_sub(WINDOW);
-            samples.drain(..remove);
-            samples.extend(tail.as_chunks::<2>().0.iter().map(|v| v[c]));
+        // Do not let a long UI poll skip a transient in the middle of the block.
+        const HOP: usize = WINDOW / 2;
+        for &[l, r] in data.as_chunks::<2>().0 {
+            self.channels[0].push(l);
+            self.channels[1].push(r);
+            if self.channels[0].len() == WINDOW {
+                self.analyze(48. * HOP as f32 / self.rate as f32);
+                for channel in &mut self.channels {
+                    channel.drain(..HOP);
+                }
+            }
         }
-        if self.channels[0].len() != WINDOW {
-            return;
-        }
+    }
+
+    fn analyze(&mut self, release: f32) {
         // A stereo peak trace preserves side-only signals (an L+R sum can cancel).
         // Hold the strongest bin with a 48 dB/s release measured in audio time.
-        let release = (48. * frames as f64 / self.rate) as f32;
         for db in &mut self.peak {
             *db = (*db - release).max(FLOOR);
         }
@@ -92,9 +99,9 @@ impl Analyzer {
             }
         }
         map_log_spectrum(&self.peak, self.rate, WINDOW, 0., BANDS, &mut self.bands);
+        // Use a fixed -6 dB width of 1/32 octave on the background only.
         self.curve = Some(
-            self.bands
-                .iter()
+            envelope(&self.bands, self.rate, 0.75)
                 .enumerate()
                 .map(|(i, db)| (i as f32 / (BANDS - 1) as f32, (db / FLOOR).clamp(0., 1.)))
                 .collect(),

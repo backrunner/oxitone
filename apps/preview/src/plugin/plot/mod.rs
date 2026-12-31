@@ -16,6 +16,7 @@ mod navigation;
 mod partials;
 pub(crate) mod reel_motion;
 pub(crate) mod response_view;
+pub(crate) mod signal;
 #[cfg(test)]
 #[path = "../../../tests/unit/plugin/plot/space.rs"]
 mod space_tests;

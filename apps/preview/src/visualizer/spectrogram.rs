@@ -50,10 +50,16 @@ pub struct SpectrogramState {
     pending: usize,
     primary: Vec<f32>,
     right: Vec<f32>,
-    left_db: Vec<f32>,
+    column_peaks: Vec<f32>,
 }
 
 impl SpectrogramState {
+    pub(super) fn restart_window(&mut self) {
+        self.ring.clear();
+        self.pending = 0;
+        self.column_peaks.fill(-180.);
+    }
+
     /// Returns whether any visible column changed, including a settings reset.
     pub fn push(
         &mut self,
@@ -70,15 +76,22 @@ impl SpectrogramState {
                 ..Self::default()
             };
         }
+        // Sample every part of slow columns, even when a column spans many FFTs.
+        // Equal subdivisions keep consecutive Hann centers at most half a window apart.
+        let windows = settings.hop.div_ceil(settings.size / 2);
         for &pair in interleaved.as_chunks::<2>().0 {
             if self.ring.len() == settings.size {
                 self.ring.pop_front();
             }
             self.ring.push_back(pair);
             self.pending += 1;
+            if self.pending * windows / settings.hop != (self.pending - 1) * windows / settings.hop
+            {
+                self.analyze(fft);
+            }
             if self.pending == settings.hop {
                 self.pending = 0;
-                self.analyze(fft);
+                self.finish_column();
                 changed = true;
             }
         }
@@ -86,39 +99,48 @@ impl SpectrogramState {
     }
 
     fn analyze(&mut self, fft: &mut FftScratch) {
-        let Analysis {
-            sample_rate,
-            size,
-            mode,
-            ..
-        } = self.settings;
+        let Analysis { size, mode, .. } = self.settings;
         self.primary.clear();
         self.right.clear();
         for &[l, r] in &self.ring {
             match mode {
-                1 => self.primary.push((l + r) * 0.5),
-                2 => self.primary.push((l - r) * 0.5),
+                1 => self.primary.push(l * 0.5 + r * 0.5),
+                2 => self.primary.push(l * 0.5 - r * 0.5),
                 _ => {
                     self.primary.push(l);
                     self.right.push(r);
                 }
             }
         }
-        fft.compute_db(&self.primary, size);
         if mode == 0 {
-            // Mean per-bin power, prior to pooling. Inverting a channel must not erase stereo energy.
-            std::mem::swap(&mut self.left_db, &mut fft.raw_db);
-            fft.compute_db(&self.right, size);
-            for (r, l) in fft.raw_db.iter_mut().zip(&self.left_db) {
-                *r = 10. * ((10_f32.powf(*l * 0.1) + 10_f32.powf(*r * 0.1)) * 0.5).log10();
-            }
+            fft.stereo_db(&self.primary, &self.right, size);
+        } else {
+            fft.compute_db(&self.primary, size);
         }
+        self.column_peaks.resize(size / 2, -180.);
+        for (peak, &bin) in self.column_peaks.iter_mut().zip(&fft.raw_db) {
+            *peak = peak.max(bin);
+        }
+    }
+
+    fn finish_column(&mut self) {
+        let Analysis {
+            sample_rate, size, ..
+        } = self.settings;
         let mut column = if self.columns.len() == COLUMNS {
             self.columns.pop_front().unwrap()
         } else {
             Vec::with_capacity(BANDS)
         };
-        map_log_spectrum(&fft.raw_db, sample_rate, size, 0., BANDS, &mut column);
+        map_log_spectrum(
+            &self.column_peaks,
+            sample_rate,
+            size,
+            0.,
+            BANDS,
+            &mut column,
+        );
+        self.column_peaks.fill(-180.);
         self.columns.push_back(column);
         self.texture.invalidate();
     }

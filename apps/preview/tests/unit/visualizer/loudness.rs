@@ -41,3 +41,19 @@ fn finite_intersample_overload_reaches_the_display_in_db() {
     preview.reset();
     assert_eq!(preview.metrics().3, f32::NEG_INFINITY);
 }
+
+#[test]
+fn crest_measures_complete_hops_and_clears_on_silence() {
+    let mut a = LoudnessState::default();
+    let mut b = LoudnessState::default();
+    let mut frames = [0.; 2 * 4800];
+    frames[17] = 0.5;
+    a.push(&frames, 48000);
+    for slice in frames.chunks(2 * 127) {
+        b.push(slice, 48000);
+    }
+    assert_eq!(a.metrics().4, b.metrics().4);
+    assert!((b.metrics().4 - 10. * 9600_f32.log10()).abs() < 1e-4);
+    a.push(&[0.; 2 * 4800], 48000);
+    assert!(!a.metrics().4.is_finite());
+}

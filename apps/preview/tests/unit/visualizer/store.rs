@@ -114,6 +114,78 @@ fn history_follows_the_instance_but_never_a_new_type_or_sample_rate() {
 }
 
 #[test]
+fn scope_holds_while_idle_and_never_joins_disconnected_waveforms() {
+    let mut store = VisualizerStore::default();
+    let mut snapshot = minimal_snapshot_with_spectrum(Default::default(), None, None);
+    let nodes = [tap(0, "oxitone.oscilloscope", Some("vis_1"))];
+    store.attach(&nodes, 48_000);
+    let wave = |store: &VisualizerStore| {
+        let Some(AnalyzerState::Oscilloscope(s)) = store.state("vis_1") else {
+            panic!()
+        };
+        s.window_slice(1, 200, 0., 0)
+    };
+    let input = &nodes[0].tap;
+    for (playing, frozen, bypass) in [(false, 0., false), (true, 1., false), (true, 0., true)] {
+        input.capture(&[1.; 128], &[1.; 128]);
+        store.update(&snapshot, &nodes, 0, true);
+        let saved = wave(&store);
+        snapshot.channels[0].effect_chain[0]
+            .parameters
+            .insert("freeze".into(), frozen);
+        input.set_bypass_override(Some(bypass));
+        store.update(&snapshot, &nodes, 0, playing);
+        assert_eq!(wave(&store), saved);
+        snapshot.channels[0].effect_chain[0].parameters.clear();
+        input.set_bypass_override(None);
+        input.capture(&[-1.; 32], &[-1.; 32]);
+        store.update(&snapshot, &nodes, 0, true);
+        assert_eq!(wave(&store), [[-1.; 2]; 32]);
+    }
+    input.capture(&[0.; 16], &[0.; 16]);
+    store.update(&snapshot, &nodes, 1, true);
+    assert_eq!(wave(&store), [[0.; 2]; 16]);
+    feed(&nodes[0]);
+    feed(&nodes[0]);
+    assert!(input.dropped() > 0);
+    store.update(&snapshot, &nodes, 1, true);
+    input.capture(&[0.; 32], &[0.; 32]);
+    store.update(&snapshot, &nodes, 1, true);
+    assert_eq!(wave(&store), [[0.; 2]; 32]);
+}
+
+#[test]
+fn spectrum_and_waterfall_never_analyze_a_window_across_a_gap() {
+    let mut store = VisualizerStore::default();
+    let snapshot = minimal_snapshot_with_spectrum(Default::default(), None, None);
+    let nodes = [
+        tap(0, "oxitone.spectrum", Some("vis_1")),
+        tap(1, "oxitone.spectrogram", Some("vis_2")),
+    ];
+    store.attach(&nodes, 48_000);
+    for node in &nodes {
+        node.tap.capture(&[1.; 1536], &[1.; 1536]);
+    }
+    store.update(&snapshot, &nodes, 0, true);
+    store.update(&snapshot, &nodes, 0, false);
+    for node in &nodes {
+        node.tap.capture(&[0.; 1024], &[0.; 1024]);
+    }
+    store.update(&snapshot, &nodes, 0, true);
+    assert!(!store.state("vis_1").unwrap().ready_for_capture());
+    let Some(AnalyzerState::Spectrogram(s)) = store.state("vis_2") else {
+        panic!()
+    };
+    assert!(s.columns.is_empty());
+    nodes[1].tap.capture(&[0.; 1024], &[0.; 1024]);
+    store.update(&snapshot, &nodes, 0, true);
+    let Some(AnalyzerState::Spectrogram(s)) = store.state("vis_2") else {
+        panic!()
+    };
+    assert!(s.columns[0].iter().all(|&v| v == -180.));
+}
+
+#[test]
 fn frozen_tap_drains_without_being_invalidated_by_a_live_neighbor() {
     let mut store = VisualizerStore::default();
     let mut snapshot = minimal_snapshot_with_spectrum(Default::default(), None, None);

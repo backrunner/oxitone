@@ -6,7 +6,11 @@ fn levels_rise_at_once_and_release_to_silence() {
     let loud = vec![[0.5, -0.25]; 512];
     assert!(levels.step(Some(&loud), 1.));
     assert_eq!(levels.peak, [0.5, 0.25]);
-    assert_eq!(levels.wave.unwrap(), [0.125; super::POINTS]);
+    assert!(levels
+        .wave
+        .unwrap()
+        .iter()
+        .all(|b| (b.low, b.mean, b.high) == (0.125, 0.125, 0.125)));
     levels.step(None, 1.);
     assert!(levels.peak[0] < 0.5 && levels.hold[0] > levels.peak[0]);
     assert!(levels.wave.is_none());
@@ -17,6 +21,19 @@ fn levels_rise_at_once_and_release_to_silence() {
     assert_eq!(levels.needle, FLOOR_DB);
     // A settled meter must not keep the window repainting.
     assert!(!levels.step(None, 1.));
+}
+
+#[test]
+fn miniature_preserves_off_stride_extrema_without_aliasing_them_into_a_tone() {
+    let mut wave = [[0.; 2]; 1024];
+    wave[5] = [0.9; 2];
+    wave[6] = [-0.9; 2];
+    let bins = super::miniature(&wave);
+    assert_eq!((bins[0].low, bins[0].high), (-0.9, 0.9));
+    assert!(bins.iter().all(|b| b.mean == 0.));
+    assert!(super::miniature(&[[0.25; 2]; 3])
+        .iter()
+        .all(|b| b.mean == 0.25));
 }
 
 #[test]

@@ -3,7 +3,7 @@ use super::{
     fft::{format_hz, hz_to_note},
     frequency_axis::{crosshair, Frequency},
     plot_area::{key, readings, PlotArea},
-    spectrum::SpectrumState,
+    spectrum::{envelope, SpectrumState},
     Params,
 };
 use crate::{
@@ -11,11 +11,8 @@ use crate::{
     plugin::{
         panel::window::PluginWindow,
         plot::{
-            graph::{
-                labels::text,
-                paint::{area, light},
-            },
-            visuals::{beam, trace},
+            graph::{labels::text, paint::light},
+            signal::series,
         },
     },
     ui::theme::Theme,
@@ -48,7 +45,7 @@ pub fn view(
     let main = match mode {
         1 => "L",
         2 => "Mid",
-        _ => "Sum",
+        _ => "Stereo",
     };
     let hold = p.b("peakHold", true);
     let peak = state.and_then(SpectrumState::peak);
@@ -78,9 +75,9 @@ pub fn view(
     };
     let points = |bins: &[f32]| -> Vec<_> {
         let denom = (bins.len().max(2) - 1) as f32;
-        bins.iter()
+        envelope(bins, sample_rate, p.v("smoothing", 0.65))
             .enumerate()
-            .map(|(i, &raw)| {
+            .map(|(i, raw)| {
                 let x = i as f32 / denom;
                 let db = raw + freq.offset(freq.hz(x));
                 (x, (-db / span).clamp(0., 1.))
@@ -108,23 +105,16 @@ pub fn view(
                 freq.axis(at, false, t, w, cx);
                 scale(at, span, t, w, cx);
                 w.with_content_mask(Some(ContentMask { bounds: at }), |w| {
-                    if !primary.is_empty() {
-                        area(at, &primary, 1., light(t.accent, 0.34, 1.), w);
-                    }
-                    for (line, color, weight) in [
-                        (&secondary, t.secondary, 1.45),
-                        (&held, t.gold, 1.),
-                        (&primary, t.accent, 1.55),
-                    ] {
-                        if line.is_empty() {
-                            continue;
-                        }
-                        if color == t.accent {
-                            beam(at, line.iter().copied(), color, weight, w);
-                        } else {
-                            trace(at, line.iter().copied(), rgb(color).into(), weight, w);
-                        }
-                    }
+                    series(at, &held, alpha(t.gold, 0.8), 1., None, w);
+                    series(at, &secondary, alpha(t.secondary, 0.9), 1.25, None, w);
+                    series(
+                        at,
+                        &primary,
+                        rgb(t.accent),
+                        1.55,
+                        Some(light(t.accent, 0.32, 1.)),
+                        w,
+                    );
                     if let Some(hover) = hover {
                         crosshair(at, hover, t.text, w);
                     } else if let Some(x) = peak.and_then(|(hz, _)| freq.position(hz)) {

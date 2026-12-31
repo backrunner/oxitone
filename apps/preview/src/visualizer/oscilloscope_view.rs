@@ -1,6 +1,6 @@
 //! Scope readout and waveform. The ruler follows the samples available in the ring.
 use super::{
-    oscilloscope::{channels, OscilloscopeState},
+    oscilloscope::{channels, levels, OscilloscopeState},
     oscilloscope_plot::Scope,
     plot_area::{key, readings, PlotArea},
     Params,
@@ -28,7 +28,8 @@ pub fn view(
     } else {
         window_ms * 0.001
     };
-    let win_frames = (span_seconds * sample_rate).round().max(32.0) as usize;
+    // Both endpoints are samples, so a window of N intervals needs N + 1 points.
+    let win_frames = (span_seconds * sample_rate).round().max(1.0) as usize + 1;
     let frames = state
         .map(|s| s.window_slice(sync_mode, win_frames, trigger, channel_mode))
         .unwrap_or_default();
@@ -39,23 +40,15 @@ pub fn view(
         span_ms: if frames.is_empty() {
             span_seconds * 1000.
         } else {
-            frames.len() as f64 * 1000. / sample_rate
+            (frames.len() - 1) as f64 * 1000. / sample_rate
         },
         beat_ms: (sync_mode == 2).then_some(60_000. / bpm.max(20.)),
         hover: this.visualizer_hover,
     };
-    let (peak_db, rms_db, dc) = state.map_or((f32::NEG_INFINITY, f32::NEG_INFINITY, 0.0), |s| {
-        let db = |v: f32| {
-            if v > 1e-6 {
-                20.0 * v.log10()
-            } else {
-                f32::NEG_INFINITY
-            }
-        };
-        (db(s.peak()), db(s.rms()), s.dc())
-    });
-    let fmt_db = |db: f32| {
-        if db.is_finite() {
+    let (peak, rms, dc) = levels(&frames);
+    let fmt_db = |v: f32| {
+        if v > 1e-6 {
+            let db = 20. * v.log10();
             format!("{db:.1} dBFS")
         } else {
             "−∞ dBFS".into()
@@ -81,13 +74,8 @@ pub fn view(
             idx as f64 * 1000. / sample_rate
         ))
     });
-    let readout = probe.unwrap_or_else(|| {
-        format!(
-            "Peak {}   RMS {}   DC {dc:+.4}",
-            fmt_db(peak_db),
-            fmt_db(rms_db)
-        )
-    });
+    let readout = probe
+        .unwrap_or_else(|| format!("Peak {}   RMS {}   DC {dc:+.4}", fmt_db(peak), fmt_db(rms)));
     let legend = div()
         .flex()
         .items_center()

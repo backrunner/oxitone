@@ -130,6 +130,8 @@ tuning uses semitones (st) and cents (ct).
   frequency and gain, or hold Option to change Q. During playback, the **Channel out**,
   **Bus out** or **Master out** overlay shows the spectrum after the entire chain.
   Read it against the right dBFS scale. The left scale belongs to the response curve.
+  The background uses overlapping frequency bands to keep narrow peaks legible.
+  The response curve and draggable nodes follow your settings directly.
   **Filter** and **Nonlinear Filter** have the same output overlay.
 - **Compressor** shades the soft knee and deviation from unity. Drag T for threshold
   and makeup, or hold Option to adjust the knee. With LFO depth at zero, **Gain reduction**
@@ -159,11 +161,16 @@ tuning uses semitones (st) and cents (ct).
 Put an analyzer in the slot you want to inspect. Each receives stereo audio there.
 Freeze holds the current display. Bypass stops new measurements.
 
-- **Spectrum** labels the dominant peak on the primary trace. Hover for pitch,
-  frequency and level. The crosshair reading compensates for display tilt.
+- **Spectrum** averages the power of the two channels in Stereo mode, so
+  opposite phases remain visible. Left/Right and Mid/Side show separate traces.
+  Smoothing steadies the trace over time and reduces narrow dips between adjacent
+  bands. Set it to zero to see each band directly. Peak readings always use
+  the original FFT. Hold tracks peaks on the primary trace and falls
+  by 7.5 dB per second. Hover for pitch, frequency and level before display tilt.
 - **Oscilloscope** shows sample amplitudes against time or beats. In Trigger mode,
   drag the trigger level. Split L/R triggers on the left channel. Overlay L/R and
-  Mid/Side trigger on the mid signal. Hover to read both sample values.
+  Mid/Side trigger on the mid signal. Peak, RMS and DC describe the visible
+  stereo samples before zoom. Hover to read both sample values.
 - **Vectorscope** plots each stereo sample pair as a dot. Repeated hits brighten
   the same spot. The default Lissajous M/S view centers the cloud in a diamond.
   Left and right follow the two diagonal axes. Identical channels form a vertical
@@ -172,11 +179,13 @@ Freeze holds the current display. Bypass stops new measurements.
   Persistence sets the fade time from 33 to 267 ms. Correlation, width and balance
   use the last 100 ms regardless of zoom or persistence. Correlation is blank
   when either channel is silent.
-- **Spectrogram** shows 3.2, 6.4 or 12.8 seconds of captured audio. Stereo averages
-  channel power so opposite phases remain visible. Hover for a cell’s time,
+- **Spectrogram** shows 3.2, 6.4 or 12.8 seconds of captured audio. Each column
+  retains peaks from overlapping analysis windows. Stereo averages channel power.
+  Hover for a cell’s time,
   pitch and level before the display tilt.
 - **Loudness** shows integrated, momentary and short-term loudness alongside
-  true peak and crest factor. Drag the reference line to set your LUFS target.
+  true peak and crest factor. Crest compares sample peak to stereo RMS in the
+  last complete 100 ms interval. Drag the reference line to set your LUFS target.
   Reset clears measurements for this instance and leaves the project untouched.
 
 ## Register a custom native layout

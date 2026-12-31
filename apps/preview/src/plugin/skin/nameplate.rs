@@ -1,9 +1,9 @@
 //! Product badge, wordmark and output ladder at the head of a bundled device.
-use super::{glow, identity::Identity, mark::mark};
+use super::{identity::Identity, mark::mark};
 use crate::{
     app::preview::alpha,
     plugin::panel::{
-        levels::{decibels, FLOOR_DB},
+        levels::{decibels, Column, FLOOR_DB},
         window::PluginWindow,
     },
     ui::{
@@ -127,7 +127,7 @@ pub(crate) fn output(this: &PluginWindow, identity: Identity) -> Option<Stateful
     )
 }
 
-fn scope(wave: &[f32], at: Bounds<Pixels>, identity: Identity, w: &mut Window) {
+fn scope(wave: &[Column], at: Bounds<Pixels>, identity: Identity, w: &mut Window) {
     let mid = at.center().y;
     w.paint_quad(fill(
         Bounds::new(point(at.left(), mid), size(at.size.width, px(1.))),
@@ -137,19 +137,25 @@ fn scope(wave: &[f32], at: Bounds<Pixels>, identity: Identity, w: &mut Window) {
         return;
     }
     let reach = at.size.height * 0.40;
-    let count = wave.len();
+    let step = at.size.width / wave.len() as f32;
     let points: Vec<_> = wave
         .iter()
-        .copied()
         .enumerate()
-        .map(|(i, value)| {
-            point(
-                at.left() + at.size.width * (i as f32 / (count - 1) as f32),
-                mid - reach * value,
-            )
+        .map(|(i, bin)| {
+            let x = step * i as f32;
+            if bin.high > bin.low {
+                w.paint_quad(fill(
+                    Bounds::new(
+                        point(at.left() + x, mid - reach * bin.high),
+                        size(step, reach * (bin.high - bin.low)),
+                    ),
+                    alpha(identity.accent, 0.48),
+                ));
+            }
+            ((i as f32 + 0.5) / wave.len() as f32, 0.5 - 0.4 * bin.mean)
         })
         .collect();
-    glow::beam(&points, identity.accent, 1.1, w);
+    crate::plugin::plot::signal::series(at, &points, rgb(identity.accent), 1.1, None, w);
 }
 
 fn ladder(peak: [f32; 2], hold: [f32; 2], at: Bounds<Pixels>, t: Theme, w: &mut Window) {

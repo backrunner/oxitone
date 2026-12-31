@@ -184,8 +184,8 @@ fn oscilloscope_finds_a_rising_trigger() {
         let s = (std::f64::consts::TAU * 100.0 * i as f64 / 48_000.0).sin() as f32;
         ring.push_back([s, s]);
     }
-    let idx = find_rising_trigger(&ring, 512, 0.0, 0).expect("missing trigger");
-    assert!(ring[idx - 1][0] <= -0.02 || ring[idx][0] >= 0.0);
+    let idx = find_rising_trigger(&ring, 512, 0.0, 0, 2400).expect("missing trigger");
+    assert!(ring[idx - 1][0] < 0. && ring[idx][0] >= 0.0);
 }
 
 #[test]

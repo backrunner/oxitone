@@ -6,14 +6,41 @@ use std::time::Instant;
 
 const POINTS: usize = 48;
 
+#[derive(Clone, Copy)]
+pub(crate) struct Column {
+    pub low: f32,
+    pub high: f32,
+    pub mean: f32,
+}
+
+fn miniature(frames: &[[f32; 2]]) -> [Column; POINTS] {
+    std::array::from_fn(|i| {
+        let start = i * frames.len() / POINTS;
+        let end = ((i + 1) * frames.len() / POINTS).max(start + 1);
+        let mut low = 1_f32;
+        let mut high = -1_f32;
+        let mut sum = 0.;
+        for &[l, r] in &frames[start..end] {
+            let mid = l * 0.5 + r * 0.5;
+            low = low.min(mid);
+            high = high.max(mid);
+            sum += f64::from(mid);
+        }
+        Column {
+            low: low.max(-1.),
+            high: high.min(1.),
+            mean: (sum / (end - start) as f64).clamp(-1., 1.) as f32,
+        }
+    })
+}
+
 /// Bottom of the nameplate ladder.
 pub(crate) const FLOOR_DB: f32 = -48.;
 
 pub(crate) struct Levels {
     pub peak: [f32; 2],
     pub hold: [f32; 2],
-    /// Mid samples displayed in the miniature trace. Peak and average still use every frame.
-    pub wave: Option<[f32; POINTS]>,
+    pub wave: Option<[Column; POINTS]>,
     observed: Option<Instant>,
     /// Slow average used by needle meters, in dBFS.
     pub needle: f32,
@@ -79,12 +106,7 @@ impl Levels {
         if (self.needle - target).abs() < 0.02 {
             self.needle = target;
         }
-        self.wave = wave.filter(|frames| frames.len() > 1).map(|frames| {
-            std::array::from_fn(|i| {
-                let [l, r] = frames[i * (frames.len() - 1) / (POINTS - 1)];
-                ((l + r) * 0.5).clamp(-1., 1.)
-            })
-        });
+        self.wave = wave.filter(|frames| frames.len() > 1).map(miniature);
         had_trace || self.wave.is_some() || before != (self.peak, self.hold, self.needle)
     }
 }

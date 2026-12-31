@@ -54,3 +54,33 @@ fn no_poll_demand_no_fft_and_no_old_trace_after_discontinuity_stop_or_rate_chang
     monitor.update(&tone, true, false);
     assert!(monitor.active.is_none());
 }
+
+#[test]
+fn overlay_softens_narrow_dips_without_moving_or_raising_the_peak() {
+    let mut a = Analyzer::new(RATE);
+    a.append(&side_tone());
+    let curve = a.curve.as_ref().unwrap();
+    let strongest = a.bands.iter().copied().fold(FLOOR, f32::max);
+    let actual = curve.iter().map(|p| p.1 * FLOOR).fold(FLOOR, f32::max);
+    assert!((actual - strongest).abs() < 1e-4);
+    let center = a.bands.iter().position(|&x| x == strongest).unwrap();
+    assert!((curve[center].1 * FLOOR - strongest).abs() < 1e-4);
+    assert!(curve
+        .iter()
+        .zip(&a.bands)
+        .any(|(p, db)| p.1 * FLOOR > db + 1.));
+}
+
+#[test]
+fn an_irregular_poll_cannot_skip_a_transient_or_change_the_release() {
+    let mut signal = vec![0.; WINDOW * 6];
+    signal[WINDOW * 2 + 50] = 1.;
+    let mut a = Analyzer::new(RATE);
+    let mut b = Analyzer::new(RATE);
+    a.append(&signal);
+    for block in signal.chunks(2 * 703) {
+        b.append(block);
+    }
+    assert!(a.bands.iter().any(|&v| v > FLOOR));
+    assert_eq!(a.bands, b.bands);
+}

@@ -127,49 +127,72 @@ fn paint_channel(
     if frames.len() < 2 {
         return;
     }
-    let columns = (f32::from(at.size.width).ceil() as usize).clamp(64, 2048);
-    if frames.len() <= columns * 2 {
-        let denom = (frames.len() - 1) as f32;
-        crate::plugin::plot::visuals::trace(
-            at,
-            frames
-                .iter()
-                .enumerate()
-                .map(|(i, &s)| (i as f32 / denom, center_y - sample(s) * amp_scale)),
-            rgb(color).into(),
-            1.6,
-            window,
-        );
-        return;
-    }
-    let mut mins = Vec::with_capacity(columns);
-    let mut maxs = Vec::with_capacity(columns);
-    for col in 0..columns {
-        let start = col * frames.len() / columns;
-        let end = ((col + 1) * frames.len() / columns).max(start + 1);
-        let mut lo = f32::INFINITY;
-        let mut hi = f32::NEG_INFINITY;
-        for &s in &frames[start..end.min(frames.len())] {
-            let v = sample(s);
-            lo = lo.min(v);
-            hi = hi.max(v);
+    let pixels = (f32::from(at.size.width) * window.scale_factor()).ceil();
+    let columns = (pixels as usize).clamp(64, 2048);
+    let values = waveform(frames, columns, sample);
+    let mut path =
+        crate::plugin::plot::signal::stroke(if frames.len() > columns { 1.1 } else { 1.45 });
+    for (i, (x, value)) in values.into_iter().enumerate() {
+        let pos = at.origin
+            + point(
+                at.size.width * x,
+                at.size.height * (center_y - value * amp_scale),
+            );
+        if i == 0 {
+            path.move_to(pos);
+        } else {
+            path.line_to(pos);
         }
-        let x = col as f32 / (columns - 1) as f32;
-        mins.push((x, center_y - lo * amp_scale));
-        maxs.push((x, center_y - hi * amp_scale));
     }
-    let mut poly = PathBuilder::fill();
-    poly.move_to(at.origin + point(at.size.width * maxs[0].0, at.size.height * maxs[0].1));
-    for &(x, y) in &maxs[1..] {
-        poly.line_to(at.origin + point(at.size.width * x, at.size.height * y));
+    if let Ok(path) = path.build() {
+        window.paint_path(path, alpha(color, if amp_scale == 0.5 { 0.85 } else { 1. }));
     }
-    for &(x, y) in mins.iter().rev() {
-        poly.line_to(at.origin + point(at.size.width * x, at.size.height * y));
-    }
-    poly.close();
-    if let Ok(path) = poly.build() {
-        window.paint_path(path, alpha(color, 0.35));
-    }
-    crate::plugin::plot::visuals::trace(at, maxs.into_iter(), rgb(color).into(), 1.2, window);
-    crate::plugin::plot::visuals::trace(at, mins.into_iter(), rgb(color).into(), 1.2, window);
 }
+
+/// Keep the temporal order and exact positions of both extrema in a display column.
+/// Joining all maxima and then all minima creates two fictitious waveforms on slow ramps.
+fn waveform(
+    frames: &[[f32; 2]],
+    columns: usize,
+    sample: impl Fn([f32; 2]) -> f32,
+) -> Vec<(f32, f32)> {
+    let n = frames.len();
+    let pos = |i: usize| i as f32 / (n - 1) as f32;
+    if n <= columns * 2 {
+        return frames
+            .iter()
+            .enumerate()
+            .map(|(i, &s)| (pos(i), sample(s)))
+            .collect();
+    }
+    let mut points = Vec::with_capacity(columns * 2 + 2);
+    points.push((0., sample(frames[0])));
+    for col in 0..columns {
+        let start = 1 + col * (n - 2) / columns;
+        let end = 1 + (col + 1) * (n - 2) / columns;
+        let mut lo = (start, sample(frames[start]));
+        let mut hi = lo;
+        for (offset, &frame) in frames[start + 1..end].iter().enumerate() {
+            let v = sample(frame);
+            if v < lo.1 {
+                lo = (start + 1 + offset, v);
+            }
+            if v >= hi.1 {
+                hi = (start + 1 + offset, v);
+            }
+        }
+        if hi.0 < lo.0 {
+            std::mem::swap(&mut lo, &mut hi);
+        }
+        points.push((pos(lo.0), lo.1));
+        if lo.0 != hi.0 {
+            points.push((pos(hi.0), hi.1));
+        }
+    }
+    points.push((1., sample(frames[n - 1])));
+    points
+}
+
+#[cfg(test)]
+#[path = "../../tests/unit/visualizer/oscilloscope_plot.rs"]
+mod tests;

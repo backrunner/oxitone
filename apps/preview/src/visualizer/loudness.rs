@@ -13,6 +13,9 @@ pub struct LoudnessState {
     history: VecDeque<(f32, f32)>,
     true_peak_meter: TruePeakMeter,
     crest_db: f32,
+    hop_peak: f32,
+    hop_energy: f64,
+    hop_frames: usize,
     momentary: f32,
     short_term: f32,
     integrated: f32,
@@ -34,7 +37,10 @@ impl LoudnessState {
             hops: Vec::with_capacity(600),
             history: VecDeque::with_capacity(MAX_HISTORY),
             true_peak_meter: TruePeakMeter::new(8192),
-            crest_db: 0.0,
+            crest_db: f32::NEG_INFINITY,
+            hop_peak: 0.,
+            hop_energy: 0.,
+            hop_frames: 0,
             momentary: f32::NEG_INFINITY,
             short_term: f32::NEG_INFINITY,
             integrated: f32::NEG_INFINITY,
@@ -57,13 +63,12 @@ impl LoudnessState {
         }
         self.left_scratch.clear();
         self.right_scratch.clear();
-        let mut peak = 0.0_f32;
-        let mut sq = 0.0_f64;
         for &[xl, xr] in interleaved.as_chunks::<2>().0 {
             self.left_scratch.push(xl);
             self.right_scratch.push(xr);
-            peak = peak.max(xl.abs()).max(xr.abs());
-            sq += f64::from(xl) * f64::from(xl) + f64::from(xr) * f64::from(xr);
+            self.hop_peak = self.hop_peak.max(xl.abs()).max(xr.abs());
+            self.hop_energy += f64::from(xl).powi(2) + f64::from(xr).powi(2);
+            self.hop_frames += 1;
 
             if let Some(hop) = self.weighting.add_frame(xl, xr) {
                 if self.hops.len() >= MAX_INTEGRATED_HOPS {
@@ -80,18 +85,18 @@ impl LoudnessState {
         {
             self.true_peak_meter.add_block(cl, cr);
         }
-        let rms = (sq / self.left_scratch.len().max(1) as f64 / 2.0).sqrt() as f32;
-        if peak > 1e-6 && rms > 1e-6 {
-            let crest = (20.0 * (peak / rms).log10()).clamp(0.0, 40.0);
-            self.crest_db = if self.crest_db == 0.0 {
-                crest
-            } else {
-                self.crest_db * 0.7 + crest * 0.3
-            };
-        }
     }
 
     fn update_loudness_metrics(&mut self) {
+        let rms = (self.hop_energy / (2 * self.hop_frames) as f64).sqrt();
+        self.crest_db = if rms > 0. {
+            (20. * (f64::from(self.hop_peak) / rms).log10()) as f32
+        } else {
+            f32::NEG_INFINITY
+        };
+        self.hop_peak = 0.;
+        self.hop_energy = 0.;
+        self.hop_frames = 0;
         let n = self.hops.len();
         if n >= 4 {
             self.momentary = window_lufs(&self.hops[n - 4..]) as f32;

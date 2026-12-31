@@ -43,7 +43,7 @@ impl AnalyzerState {
     pub(crate) fn ready_for_capture(&self) -> bool {
         match self {
             Self::Spectrum(s) => s.peak().is_some_and(|(_, db)| db > -90.),
-            Self::Oscilloscope(s) => s.rms() > 1e-4,
+            Self::Oscilloscope(s) => s.has_signal(),
             Self::Vectorscope(s) => s.meters().is_some_and(|m| m.width_pct > 0.5),
             Self::Spectrogram(s) => s.has_full_signal(),
             Self::Loudness(s) => {
@@ -61,6 +61,8 @@ impl AnalyzerState {
 struct Instance {
     tick: u64,
     state: AnalyzerState,
+    gap: bool,
+    dropped: u64,
 }
 
 impl Instance {
@@ -132,7 +134,15 @@ impl VisualizerStore {
             });
             let old = previous.remove(&key).map(|entry| entry.state);
             if let Some(state) = AnalyzerState::attach(&node.plugin_id, old, sample_rate) {
-                self.states.insert(key.clone(), Instance { tick: 0, state });
+                self.states.insert(
+                    key.clone(),
+                    Instance {
+                        tick: 0,
+                        state,
+                        gap: true,
+                        dropped: node.tap.dropped(),
+                    },
+                );
             }
             self.keys.push(key);
         }
@@ -148,6 +158,7 @@ impl VisualizerStore {
         if epoch != self.epoch {
             self.epoch = epoch;
             for entry in self.states.values_mut() {
+                entry.gap = true;
                 entry.reset_loudness();
             }
         }
@@ -160,22 +171,42 @@ impl VisualizerStore {
             };
             // Drain frozen and paused taps too. Resuming must display new audio.
             let count = node.tap.read_frames(&mut self.scratch);
-            if count == 0 || !playing {
-                continue;
-            }
             let effect = find_effect(snapshot, &node.slot);
             let frozen =
                 effect.is_some_and(|e| e.parameters.get("freeze").is_some_and(|&v| v >= 0.5));
             let bypassed = node
                 .tap
                 .effective_bypass(effect.and_then(|e| e.bypass).unwrap_or(false));
-            if frozen || bypassed {
+            if !playing || frozen || bypassed {
+                entry.gap = true;
+                entry.dropped = node.tap.dropped();
                 continue;
             }
+            if count == 0 {
+                continue;
+            }
+            // Never splice raw samples across a gap. Keep completed measurements
+            // and the frozen display until we actually receive fresh frames.
+            if entry.gap {
+                match &mut entry.state {
+                    AnalyzerState::Spectrum(s) => s.restart_window(),
+                    AnalyzerState::Oscilloscope(s) => s.restart_window(),
+                    AnalyzerState::Spectrogram(s) => s.restart_window(),
+                    _ => {}
+                }
+            }
+            // A full tap keeps its oldest frames and drops the incoming tail.
+            let dropped = node.tap.dropped();
+            entry.gap = dropped != entry.dropped;
+            entry.dropped = dropped;
             let frames = &self.scratch[..count * 2];
             let p = Params::from_effect(effect);
             match &mut entry.state {
-                AnalyzerState::Spectrum(s) => s.push(frames, sr_f64, &mut self.fft, &p),
+                AnalyzerState::Spectrum(s) => {
+                    if !s.push(frames, sr_f64, &mut self.fft, &p) {
+                        continue;
+                    }
+                }
                 AnalyzerState::Oscilloscope(s) => s.push(frames, sr_f64),
                 AnalyzerState::Vectorscope(s) => s.push(frames),
                 AnalyzerState::Spectrogram(s) => {

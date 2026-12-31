@@ -1,4 +1,5 @@
 //! Allocation-reusing Hann FFT, log-frequency mapping, and pitch readout helpers.
+use crate::plugin::plot::signal::tangent;
 
 /// Reusable scratch buffers for radix-2 Cooley-Tukey FFT on the UI thread.
 pub struct FftScratch {
@@ -6,6 +7,8 @@ pub struct FftScratch {
     imag: Vec<f64>,
     hann: Vec<f64>,
     hann_size: usize,
+    roots: Vec<(f64, f64)>,
+    left_power: Vec<f64>,
     pub raw_db: Vec<f32>,
 }
 
@@ -16,6 +19,8 @@ impl Default for FftScratch {
             imag: Vec::with_capacity(4096),
             hann: Vec::with_capacity(4096),
             hann_size: 0,
+            roots: Vec::new(),
+            left_power: Vec::new(),
             raw_db: Vec::with_capacity(2048),
         }
     }
@@ -25,7 +30,28 @@ impl FftScratch {
     /// Compute Hann-windowed magnitude spectrum in dBFS into `self.raw_db` (`n / 2` bins).
     /// `n` must be a power of two >= 16. `1.0` peak sine measures `0.0 dBFS`.
     pub fn compute_db(&mut self, samples: &[f32], n: usize) {
+        self.transform(samples, n);
+        self.finish(n, false);
+    }
+
+    /// Mean channel power before logarithms or band pooling. Opposite phases retain
+    /// their energy and large finite samples never pass through a float32 square.
+    pub fn stereo_db(&mut self, left: &[f32], right: &[f32], n: usize) {
+        self.transform(left, n);
+        self.left_power.clear();
+        self.left_power
+            .extend((0..n / 2).map(|i| self.real[i].powi(2) + self.imag[i].powi(2)));
+        self.transform(right, n);
+        self.finish(n, true);
+    }
+
+    fn transform(&mut self, samples: &[f32], n: usize) {
         debug_assert!(n.is_power_of_two() && n >= 16);
+        if self.roots.len() < n / 2 {
+            self.roots = (0..n / 2)
+                .map(|i| (-std::f64::consts::TAU * i as f64 / n as f64).sin_cos())
+                .collect();
+        }
         if self.hann_size != n {
             self.hann.resize(n, 0.0);
             let denom = (n - 1) as f64;
@@ -62,10 +88,10 @@ impl FftScratch {
         let mut size = 2;
         while size <= n {
             let half = size / 2;
-            let step = -std::f64::consts::TAU / size as f64;
+            let stride = self.roots.len() / half;
             for start in (0..n).step_by(size) {
                 for offset in 0..half {
-                    let (sin, cos) = (step * offset as f64).sin_cos();
+                    let (sin, cos) = self.roots[stride * offset];
                     let left = start + offset;
                     let right = left + half;
                     let r = self.real[right] * cos - self.imag[right] * sin;
@@ -78,13 +104,21 @@ impl FftScratch {
             }
             size *= 2;
         }
+    }
 
-        let scale = 4.0 / n as f64;
+    fn finish(&mut self, n: usize, stereo: bool) {
+        // The symmetric Hann window sums to (n - 1) / 2.
+        let scale = (4.0 / (n - 1) as f64).powi(2);
         self.raw_db.resize(n / 2, -180.0);
-        self.raw_db[0] = ((self.real[0].abs() * 2.0 / n as f64).max(1e-9).log10() * 20.0) as f32;
-        for i in 1..n / 2 {
-            let mag = self.real[i].hypot(self.imag[i]) * scale;
-            self.raw_db[i] = (mag.max(1e-9).log10() * 20.0) as f32;
+        for i in 0..n / 2 {
+            let mut power = self.real[i].powi(2) + self.imag[i].powi(2);
+            if stereo {
+                power = (power + self.left_power[i]) * 0.5;
+            }
+            if i == 0 {
+                power *= 0.25;
+            }
+            self.raw_db[i] = ((power * scale).max(1e-18).log10() * 10.) as f32;
         }
     }
 }
@@ -131,7 +165,14 @@ pub fn map_log_spectrum(
             let lo = (bin.floor() as usize).min(max_bin);
             let hi = (lo + 1).min(max_bin);
             let t = (bin - lo as f64) as f32;
-            raw_db[lo] + (raw_db[hi] - raw_db[lo]) * t
+            // The lowest FFT bins can span dozens of screen pixels. Use bounded
+            // tangents through their centers, without inventing peaks in empty bands.
+            let a = raw_db[lo];
+            let b = raw_db[hi];
+            let slope = b - a;
+            let m0 = tangent(a - raw_db[lo - 1], slope);
+            let m1 = tangent(slope, raw_db[(hi + 1).min(max_bin)] - b);
+            a + t * (m0 + t * (3. * slope - 2. * m0 - m1 + t * (m0 + m1 - 2. * slope)))
         };
         let tilt = (tilt_db_per_oct * (hz / 1000.0).log2()) as f32;
         out.push(db + tilt);
@@ -143,10 +184,14 @@ pub fn dominant_peak(raw_db: &[f32], sample_rate: f64, fft_size: usize) -> Optio
     if raw_db.len() < 3 {
         return None;
     }
+    let bin_hz = sample_rate / fft_size as f64;
+    let hi = (hz_max(sample_rate) / bin_hz).floor() as usize;
+    let lo = (20. / bin_hz).ceil() as usize;
     let (idx, &peak_db) = raw_db
         .iter()
         .enumerate()
-        .skip(1)
+        .take(hi + 1)
+        .skip(lo.max(1))
         .max_by(|a, b| a.1.total_cmp(b.1))?;
     if peak_db <= -120.0 {
         return None;
@@ -162,7 +207,7 @@ pub fn dominant_peak(raw_db: &[f32], sample_rate: f64, fft_size: usize) -> Optio
             bin += delta;
         }
     }
-    let hz = bin * sample_rate / fft_size as f64;
+    let hz = (bin * bin_hz).clamp(20., hz_max(sample_rate));
     Some((hz, peak_db))
 }
 

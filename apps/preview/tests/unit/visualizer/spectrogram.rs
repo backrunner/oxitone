@@ -34,6 +34,28 @@ fn power_does_not_cancel_when_channels_are_inverted() {
 }
 
 #[test]
+fn slow_columns_include_transients_before_the_last_fft_window() {
+    let map = BTreeMap::from([("speed".into(), 0.), ("resolution".into(), 0.)]);
+    let mut s = SpectrogramState::default();
+    let mut frames = vec![0.; 2 * 3840];
+    frames[20] = 1.;
+    s.push(
+        &frames,
+        48000.,
+        &mut FftScratch::default(),
+        &Params::Map(Some(&map)),
+    );
+    assert_eq!(s.columns.len(), 1);
+    // The first hop ends at frame 256. The impulse at index 10 lands on
+    // Hann coefficient 266. A one-sided impulse carries half stereo power.
+    let weight = 0.5 - 0.5 * (std::f64::consts::TAU * 266. / 511.).cos();
+    let expected = 20. * (4. * weight / 511. / 2_f64.sqrt()).log10();
+    assert!(s.columns[0]
+        .iter()
+        .all(|&db| (f64::from(db) - expected).abs() < 0.001));
+}
+
+#[test]
 fn coordinates_and_clock_follow_audio_frames_independent_of_ui_chunk_size() {
     let mut fft = FftScratch::default();
     let p = Params::Map(None);
