@@ -3,8 +3,9 @@
 //! uses P(x + 1/2) - P(1/2). Factor out x before evaluating that difference
 //! so a low-level sample is never rounded away by the DC offset.
 
+/// Static exciter transfer before DC removal, with an odd fraction in 0..=1.
 #[inline]
-pub(super) fn shape(x: f64, odd: f64) -> f32 {
+pub fn shape(x: f64, odd: f64) -> f32 {
     let u = x.clamp(-3., 3.);
     let symmetric = u * (27. + u * u) / (27. + 9. * u * u);
     let v = x.clamp(-3.5, 2.5);

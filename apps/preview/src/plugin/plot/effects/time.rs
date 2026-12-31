@@ -77,15 +77,26 @@ fn motion(p: &Input<'_>) -> Plot {
     let phaser = p.id() == "oxitone.phaser";
     let rate = p.v("rateHz");
     let duration = 1. / rate;
+    let ensemble = p.id() == "oxitone.chorus" && p.v("voices") >= 0.5;
     let (base, depth, stereo, max) = match p.id() {
-        "oxitone.chorus" => (p.v("delayMs"), p.v("depth") * 8., 0.25, 46.),
+        "oxitone.chorus" => (
+            p.v("delayMs"),
+            p.v("depth") * 8.,
+            0.25,
+            if ensemble { 56. } else { 46. },
+        ),
         "oxitone.flanger" => (
             p.v("delayMs"),
             p.v("depthMs") * 0.5,
             p.v("stereo") * 0.5,
             20.,
         ),
-        _ => (p.v("centerHz"), p.v("depth") * 2., 0.25, p.hz_max()),
+        _ => (
+            p.v("centerHz"),
+            p.v("depth") * 2.,
+            0.25,
+            32000_f64.min(p.sample_rate * 0.9),
+        ),
     };
     let mut plot = Plot::new(
         if phaser {
@@ -100,8 +111,8 @@ fn motion(p: &Input<'_>) -> Plot {
         .collect();
     plot.y = if phaser {
         vec![
-            (0., "20k Hz".into()),
-            (0.5, "632".into()),
+            (0., format!("{:.1}k Hz", max / 1000.)),
+            (0.5, format!("{:.0}", (20. * max).sqrt())),
             (1., "20".into()),
         ]
     } else {
@@ -112,7 +123,12 @@ fn motion(p: &Input<'_>) -> Plot {
         ]
     };
     for ch in 0..2 {
-        plot.curve(["L", "R"][ch], ch, |x| {
+        let label = if ensemble {
+            ["L1", "R1"][ch]
+        } else {
+            ["L", "R"][ch]
+        };
+        plot.curve(label, ch, |x| {
             let wave = (TAU * (x + ch as f64 * stereo)).sin();
             if phaser {
                 1. - ((base * 2f64.powf(depth * wave) / 20.).ln() / (max / 20.).ln())
@@ -120,6 +136,12 @@ fn motion(p: &Input<'_>) -> Plot {
                 1. - (base + depth * (1. + wave)) / max
             }
         });
+        if ensemble {
+            plot.curve(["L2", "R2"][ch], ch + 2, |x| {
+                let wave = (TAU * (x + ch as f64 * stereo)).sin();
+                1. - (base * 1.37 + depth * 0.82 * (1. - wave)) / max
+            });
+        }
     }
     plot
 }

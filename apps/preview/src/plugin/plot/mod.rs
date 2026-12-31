@@ -2,6 +2,9 @@ mod companion;
 mod deck;
 pub(crate) mod dispatch;
 pub(crate) mod drawn_lfo;
+#[cfg(test)]
+#[path = "../../../tests/unit/plugin/plot/effects.rs"]
+mod effect_tests;
 pub(crate) mod effects;
 pub(crate) mod envelope;
 pub(crate) mod graph;

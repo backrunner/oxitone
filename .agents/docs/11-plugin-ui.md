@@ -396,6 +396,15 @@ filter.cutoff 作为 Start。宽度低于 720 时优先显示
 旋钮，图表下移。曲线展示静态参数定义的基础扫频，不含 LFO、随机漂移或实时音频。
 主滤波器关闭时仅展示增益轨迹，低切仍可用。
 
+#### 效果器图形和引擎的对应关系
+
+Bitcrush 的 1 kHz 参考信号使用项目采样率和处理器相同的时钟、抖动种子、Drive、Fold、
+量化与 Output，显示重建滤波前的阶梯。Exciter 三条强度线各限于对应频段，高频使用实际
+一阶低通响应，整形图复用处理器的奇偶谐波曲线。Tape 的静态高频上限按内部二倍采样率限幅。
+Chorus 的 Ensemble 绘制全部四个延迟头，Phaser 频率轴覆盖双倍采样下实际可达的扫频范围。
+Dynamic EQ 的静态与动态总响应都包含 Output，节点保留单段增益。Nonlinear Filter 的带通
+小信号分子含引擎的 `max(k, 0.25)` 补偿。Convolver 反映 20…21 Hz 和 19.8…20 kHz 的旁路渐变。
+
 ### 内置实时可视化插件面板（DAW）
 
 5 个内置 passthrough 可视化插件（`oxitone.spectrum`、`oxitone.oscilloscope`、`oxitone.vectorscope`、`oxitone.spectrogram`、`oxitone.loudness`，`1.0.0`）拥有 `920×660` 专用 GPUI 实时分析面板（当未声明自定义面板布局时），直接渲染对应 Channel/Bus insert 位置的 `AudioTap` 立体声采样而不改变音频信号：

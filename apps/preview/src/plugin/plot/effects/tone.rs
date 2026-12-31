@@ -1,7 +1,8 @@
 //! Source-derived plots for warmth, 3-band exciter & mastering tape machine.
 use crate::{
     plugin::controls::parameter_drag::Range,
-    plugin::plot::dispatch::{Input, Plot, Region},
+    plugin::plot::dispatch::{Input, Plot, Region, Trace},
+    plugin::plot::effects::filter::math::one_pole_db,
     plugin::plot::graph::handle::{Axis, Handle},
     plugin::plot::response_view::response_db,
 };
@@ -123,13 +124,23 @@ fn exciter_bands(p: &Input<'_>) -> Plot {
             color: i,
             rect: [edges[i], 0., edges[i + 1] - edges[i], 1.],
         });
-        plot.curve(name, i, |x| {
-            let lp = if i == 2 {
-                1. / ((p.hz(x) / p.v("lowpassHz")).powi(2) + 1.).sqrt()
-            } else {
-                1.
-            };
-            1. - amts[i] * lp
+        let steps = if i == 2 { 96 } else { 1 };
+        plot.traces.push(Trace {
+            label: name.into(),
+            color: i,
+            points: (0..=steps)
+                .map(|k| {
+                    let x = edges[i] + (edges[i + 1] - edges[i]) * (k as f32 / steps as f32);
+                    let lp = if i == 2 {
+                        let db =
+                            one_pole_db(p.hz(x.into()), p.v("lowpassHz"), p.sample_rate, 0., 1.);
+                        10f64.powf(db / 20.)
+                    } else {
+                        1.
+                    };
+                    (x, (1. - amts[i] * lp) as f32)
+                })
+                .collect(),
         });
     }
     plot
@@ -141,11 +152,10 @@ fn exciter_shape(p: &Input<'_>) -> Plot {
     let t = 0.5 * (p.v("color") + 1.);
     let amt = p.v("highAmount");
     let out = 10f64.powf(p.v("outputDb") / 20.);
-    let bias = 0.5f64.tanh();
     plot.curve("Output", 0, |x| {
         let s = x * 2. - 1.;
         let xd = s * drive;
-        let wet = ((xd + 0.5).tanh() - bias) * (1. - t) + xd.tanh() * t;
+        let wet = f64::from(oxitone_mixer::effects::color::exciter::shape(xd, t));
         0.5 - ((s + wet * amt) * out) / 4.
     });
     plot
@@ -194,14 +204,10 @@ fn tape_response(p: &Input<'_>) -> Plot {
         (1., "−24".into()),
     ];
     let bump = design(BiquadKind::Peak, p.sample_rate, bump_hz, 1.1, bump_db);
-    let r = (-std::f64::consts::TAU * tone / (p.sample_rate * 2.)).exp();
+    let cutoff = tone.clamp(600., p.sample_rate * 0.45);
     plot.curve("Response", 0, |x| {
         let hz = p.hz(x);
-        let cos = (std::f64::consts::TAU * hz / (p.sample_rate * 2.)).cos();
-        let lp = 10.
-            * (((1. - r).powi(2)) / (1. + r * r - 2. * r * cos).max(1e-20))
-                .max(1e-12)
-                .log10();
+        let lp = one_pole_db(hz, cutoff, p.sample_rate * 2., 0., 1.);
         (12. - (response_db(bump, hz, p.sample_rate) + lp)) / 36.
     });
     plot

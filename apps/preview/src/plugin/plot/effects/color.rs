@@ -49,6 +49,7 @@ fn transfer(p: &Input<'_>) -> Plot {
         "Waveshaping",
         "Static input / output · before bandwidth filtering",
     );
+    plot.baseline = 0.5;
     plot.x = vec![(0., "−1".into()), (0.5, "0".into()), (1., "+1".into())];
     plot.y = vec![
         (0., "+2".into()),
@@ -80,28 +81,40 @@ fn shaped(p: &Input<'_>) -> Plot {
 fn crush(p: &Input<'_>) -> Plot {
     let mut plot = Plot::new(
         "Digital texture",
-        "1 kHz reference sine · sample hold / quantization",
+        "1 kHz reference · before reconstruction filter",
     );
     plot.x = vec![(0., "0".into()), (0.5, "2 ms".into()), (1., "4 ms".into())];
     plot.y = vec![(0., "+1".into()), (0.5, "0".into()), (1., "−1".into())];
     plot.curve("Input", 2, |x| 0.5 - 0.4 * (TAU * x * 4.).sin());
-    let rate = p.v("rateHz").min(p.sample_rate);
-    let steps = 2f64.powf(p.v("bits") - 1.);
+    plot.baseline = 0.5;
+    use oxitone_mixer::effects::color::bitcrush::{Crush, SampleHold};
+    let controls = Crush {
+        rate_hz: p.v("rateHz"),
+        bits: p.v("bits"),
+        jitter: p.v("jitter"),
+        drive_db: p.v("driveDb"),
+        fold: p.v("mode") >= 0.5,
+    };
+    let mut hold = SampleHold::default();
+    let gain = 10f64.powf(p.v("outputDb") / 20.) as f32;
+    let duration = p.sample_rate * 0.004;
     let mut points = vec![];
-    let mut t = 0.;
-    let mut random = 0x12345678u32;
-    while t <= 0.004 {
-        let value = ((TAU * t * 1000.).sin() * 0.8 * steps).round() / steps
-            * 10f64.powf(p.v("outputDb") / 20.);
-        let y = (0.5 - value * 0.5).clamp(0., 1.) as f32;
-        random ^= random << 13;
-        random ^= random >> 17;
-        random ^= random << 5;
-        let jitter = random as f64 / u32::MAX as f64 - 0.5;
-        let next = t + ((1. + jitter * p.v("jitter")) / rate).max(1. / p.sample_rate);
-        points.push(((t / 0.004) as f32, y));
-        points.push(((next.min(0.004) / 0.004) as f32, y));
-        t = next;
+    let mut previous = None;
+    for i in 0..duration.ceil() as usize {
+        let x = i as f64 / duration;
+        let input = (0.8 * (TAU * x * 4.).sin()) as f32;
+        let value = hold.step([input; 2], p.sample_rate, &controls)[0] * gain;
+        let y = (0.5 - value * 0.5).clamp(0., 1.);
+        if previous != Some(y) {
+            if let Some(last) = previous {
+                points.push((x as f32, last));
+            }
+            points.push((x as f32, y));
+            previous = Some(y);
+        }
+    }
+    if let Some(last) = previous {
+        points.push((1., last));
     }
     plot.traces.push(Trace {
         label: "Output".into(),

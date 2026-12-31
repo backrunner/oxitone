@@ -156,19 +156,22 @@ fn dynamic_eq(p: &Input<'_>) -> Plot {
             )),
         });
     }
+    let output = p.v("outputDb");
     plot.curve("Max Dynamic", 1, |x| {
         let hz = p.hz(x);
         y(dynamics
             .iter()
             .map(|c| response_db(*c, hz, p.sample_rate))
-            .sum())
+            .sum::<f64>()
+            + output)
     });
     plot.curve("Static", 0, |x| {
         let hz = p.hz(x);
         y(statics
             .iter()
             .map(|c| response_db(*c, hz, p.sample_rate))
-            .sum())
+            .sum::<f64>()
+            + output)
     });
     plot
 }

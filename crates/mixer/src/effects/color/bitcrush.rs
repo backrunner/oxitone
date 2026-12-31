@@ -66,12 +66,70 @@ fn wavefold(x: f64) -> f64 {
     }
 }
 
+/// Sample-and-hold stage shared by the processor and its pre-filter reference display.
+/// One call per stereo frame, with physical control values and the project sample rate.
+pub struct SampleHold {
+    held: [f32; 2],
+    remaining: f64,
+    random: u32,
+}
+
+impl Default for SampleHold {
+    fn default() -> Self {
+        Self {
+            held: [0.; 2],
+            remaining: 0.,
+            random: 0x192867ab,
+        }
+    }
+}
+
+impl SampleHold {
+    #[inline]
+    pub fn step(&mut self, input: [f32; 2], rate: f64, controls: &Crush) -> [f32; 2] {
+        if self.remaining <= 0. {
+            self.random ^= self.random << 13;
+            self.random ^= self.random >> 17;
+            self.random ^= self.random << 5;
+            let jitter = self.random as f64 / u32::MAX as f64 - 0.5;
+            self.remaining +=
+                (rate / controls.rate_hz.min(rate) * (1. + jitter * controls.jitter)).max(1.);
+            let steps = 2f64.powf(controls.bits - 1.);
+            self.held = input.map(|raw| {
+                let mut x = if raw.is_finite() { raw as f64 } else { 0.0 };
+                if controls.drive_db > 0. {
+                    let driven = x * 10f64.powf(controls.drive_db / 20.);
+                    x = if controls.fold {
+                        driven
+                    } else {
+                        let blend = (controls.drive_db / 3.).min(1.);
+                        driven * (1. - blend) + driven.tanh() * blend
+                    };
+                }
+                if controls.fold {
+                    x = wavefold(x);
+                }
+                ((x * steps).round() / steps) as f32
+            });
+        }
+        self.remaining -= 1.;
+        self.held
+    }
+}
+
+/// Physical values for the bit-depth and sample-rate reduction stage.
+pub struct Crush {
+    pub rate_hz: f64,
+    pub bits: f64,
+    pub jitter: f64,
+    pub drive_db: f64,
+    pub fold: bool,
+}
+
 struct Instance {
     rate: f64,
     controls: Controls<7>,
-    hold: [f32; 2],
-    remaining: f64,
-    random: u32,
+    hold: SampleHold,
     lp: [BiquadF64; 2],
     last_lp: f64,
     tick: u8,
@@ -89,9 +147,7 @@ impl Instance {
         Self {
             rate,
             controls: Controls::new(&TABLE, rate),
-            hold: [0.; 2],
-            remaining: 0.,
-            random: 0x192867ab,
+            hold: SampleHold::default(),
             lp: [BiquadF64::new(lp_c), BiquadF64::new(lp_c)],
             last_lp: 20000.,
             tick: 0,
@@ -137,45 +193,27 @@ impl PluginInstance for Instance {
             }
             self.tick = self.tick.wrapping_add(1);
 
-            if self.remaining <= 0. {
-                self.random ^= self.random << 13;
-                self.random ^= self.random >> 17;
-                self.random ^= self.random << 5;
-                let jitter = self.random as f64 / u32::MAX as f64 - 0.5;
-                self.remaining += (self.rate / v[1].min(self.rate) * (1. + jitter * v[2])).max(1.);
-                let steps = 2f64.powf(v[0] - 1.);
-                let drive_db = v[4];
-                let fold = v[5] >= 0.5;
-                for ch in 0..2 {
-                    let raw = ctx.inputs[ch][n];
-                    let mut x = if raw.is_finite() { raw as f64 } else { 0.0 };
-                    if drive_db > 0. {
-                        let g = 10f64.powf(drive_db / 20.);
-                        let driven = x * g;
-                        if fold {
-                            x = driven;
-                        } else {
-                            let blend = (drive_db / 3.).min(1.);
-                            x = driven * (1. - blend) + driven.tanh() * blend;
-                        }
-                    }
-                    if fold {
-                        x = wavefold(x);
-                    }
-                    self.hold[ch] = ((x * steps).round() / steps) as f32;
-                }
-            }
-            self.remaining -= 1.;
+            let hold = self.hold.step(
+                [ctx.inputs[0][n], ctx.inputs[1][n]],
+                self.rate,
+                &Crush {
+                    rate_hz: v[1],
+                    bits: v[0],
+                    jitter: v[2],
+                    drive_db: v[4],
+                    fold: v[5] >= 0.5,
+                },
+            );
             let lp_mix = ((20_000.0 - v[6]) / 500.0).clamp(0.0, 1.0) as f32;
             let gain = crate::effects::db_to_linear(v[3]);
             for ch in 0..2 {
-                let lp_y = self.lp[ch].next(self.hold[ch]);
+                let lp_y = self.lp[ch].next(hold[ch]);
                 let s = if lp_mix <= 0.0 {
-                    self.hold[ch]
+                    hold[ch]
                 } else if lp_mix >= 1.0 {
                     lp_y
                 } else {
-                    self.hold[ch] + (lp_y - self.hold[ch]) * lp_mix
+                    hold[ch] + (lp_y - hold[ch]) * lp_mix
                 };
                 ctx.outputs[ch][n] = s * gain;
             }
@@ -184,9 +222,7 @@ impl PluginInstance for Instance {
 
     fn reset(&mut self) {
         self.controls.reset();
-        self.hold = [0.; 2];
-        self.remaining = 0.;
-        self.random = 0x192867ab;
+        self.hold = SampleHold::default();
         for f in &mut self.lp {
             f.reset();
         }

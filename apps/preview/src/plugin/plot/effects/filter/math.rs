@@ -28,20 +28,18 @@ pub fn allpass_phase(p: &Input<'_>, hz: f64) -> f64 {
 pub fn filter_db(p: &Input<'_>, hz: f64) -> f64 {
     match p.id() {
         "oxitone.convolver" => {
-            (if p.v("lowpassHz") >= 19999.99 {
-                0.
-            } else {
-                one_pole_db(
-                    hz,
-                    p.v("lowpassHz").min(p.sample_rate * 0.45),
-                    p.sample_rate,
-                    false,
-                )
-            }) + if p.v("highpassHz") <= 20.0001 {
-                0.
-            } else {
-                one_pole_db(hz, p.v("highpassHz"), p.sample_rate, true)
-            } + p.v("outputDb")
+            let lp = p.v("lowpassHz");
+            let hp = p.v("highpassHz");
+            let lp_mix = ((20000. - lp) / 200.).clamp(0., 1.);
+            let hp_mix = (hp - 20.).clamp(0., 1.);
+            one_pole_db(
+                hz,
+                lp.min(p.sample_rate * 0.45),
+                p.sample_rate,
+                1. - lp_mix,
+                lp_mix,
+            ) + one_pole_db(hz, hp, p.sample_rate, 1., -hp_mix)
+                + p.v("outputDb")
         }
         "oxitone.nonlinear-filter" => {
             let rate = p.sample_rate * 2.;
@@ -50,7 +48,7 @@ pub fn filter_db(p: &Input<'_>, hz: f64) -> f64 {
             let k = 2. - 1.94 * p.v("resonance");
             let numerator = match p.v("mode") as u8 {
                 1 => t * t,
-                2 => t,
+                2 => k.max(0.25) * t,
                 3 => (1. - t * t).abs(),
                 _ => 1.,
             };
@@ -100,15 +98,13 @@ pub fn filter_db(p: &Input<'_>, hz: f64) -> f64 {
     }
 }
 
-pub fn one_pole_db(hz: f64, cutoff: f64, rate: f64, highpass: bool) -> f64 {
+/// Magnitude of dry + wet * (1-r)/(1-r z^-1), including the bypass crossfade.
+pub(crate) fn one_pole_db(hz: f64, cutoff: f64, rate: f64, dry: f64, wet: f64) -> f64 {
     let r = (-std::f64::consts::TAU * cutoff / rate).exp();
-    let cos = (std::f64::consts::TAU * hz / rate).cos();
-    let numerator = if highpass {
-        r * r * (2. - 2. * cos)
-    } else {
-        (1. - r).powi(2)
-    };
-    10. * (numerator / (1. + r * r - 2. * r * cos).max(1e-20))
-        .max(1e-12)
-        .log10()
+    let delta = 2. * (1. - (std::f64::consts::TAU * hz / rate).cos());
+    let a = dry + wet * (1. - r);
+    let b = dry * r;
+    let numerator = (a - b).powi(2) + a * b * delta;
+    let denominator = (1. - r).powi(2) + r * delta;
+    10. * (numerator / denominator).max(1e-12).log10()
 }

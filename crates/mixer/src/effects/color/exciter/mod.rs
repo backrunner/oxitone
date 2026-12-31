@@ -8,7 +8,7 @@ use oxitone_graph::{HostContext, Plugin, PluginDescriptor, PluginInstance, Proce
 
 use crate::effects::{controls::Controls, crossover::Crossover, oversample::Oversampler4x};
 use descriptor::{exciter_descriptor, TABLE};
-use shape::shape;
+pub use shape::shape;
 
 const LATENCY: usize = crate::effects::oversample::LATENCY_4X;
 

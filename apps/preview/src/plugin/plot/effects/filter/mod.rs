@@ -1,5 +1,5 @@
 //! Frequency diagrams use the same EQ coefficients and filter parameter semantics as DSP.
-mod math;
+pub(super) mod math;
 
 use crate::{
     plugin::controls::parameter_drag::Range,
