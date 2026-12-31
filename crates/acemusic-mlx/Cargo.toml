@@ -32,7 +32,7 @@ half = "2.7"
 memmap2 = "0.9"
 metal = "0.33"
 objc = "0.2"
-tiny_http = "0.12"
+tiny_http = "0.12.2"
 
 [dev-dependencies]
 crc32fast = "1"

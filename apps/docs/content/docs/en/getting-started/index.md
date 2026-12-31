@@ -57,7 +57,7 @@ This keeps the install script disabled and uses the macOS binary package.
 On macOS 13+, install:
 
 - Node.js 24+ (Bun 1.3.14+ and Deno 2.9.8+ are also supported)
-- pnpm 12.3.4 (matching `packageManager` in root `package.json`)
+- pnpm 12.31.0 (matching `packageManager` in root `package.json`)
 - Rust stable with `rustfmt` (plus `wasm32-unknown-unknown` if building WebAssembly)
 - Xcode Command Line Tools
 

@@ -34,9 +34,9 @@
     "svedocs-cli": "0.5.0",
     "svelte-check": "^4.8.0",
     "typescript": "^6.0.3",
-    "wrangler": "4.173.1"
+    "wrangler": "4.177.0"
   },
-  "packageManager": "pnpm@12.3.4",
+  "packageManager": "pnpm@12.31.0",
   "imports": {
     "#lib": "./src/lib/index.js",
     "#lib/*": "./src/lib/*"

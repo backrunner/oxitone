@@ -5,6 +5,6 @@ allowBuilds:
   "@vscode/vsce-sign": false
   esbuild: true
 overrides:
-  "@vscode/vsce>minimatch@10": 11.0.12
+  "@vscode/vsce>minimatch@10": ^11.0.31
   "@azure/identity@>=4.13.2 <4.14.1": 4.14.1
   "qs@>=6.0.0 <6.16.1": 6.17.2

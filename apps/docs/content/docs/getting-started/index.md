@@ -57,7 +57,7 @@ oxitone daw .
 在 macOS 13+ 上安装：
 
 - Node.js 24+（可选同时安装 Bun 1.3.14+ 或 Deno 2.9.8+）
-- pnpm 12.3.4（与根 `package.json` 中的 `packageManager` 字段保持一致）
+- pnpm 12.31.0（与根 `package.json` 中的 `packageManager` 字段保持一致）
 - Rust stable 工具链及 `rustfmt`（如需编译浏览器版本，还需 `wasm32-unknown-unknown` target）
 - Xcode Command Line Tools
 
