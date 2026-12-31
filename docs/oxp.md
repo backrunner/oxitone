@@ -139,13 +139,56 @@ and respect the project's version limits and locks. A path, archive hash or targ
 dependency. An install or DAW assignment that wrote a lock stays pinned. Review and change
 that lock explicitly to select another version. Existing source references keep their
 authored versions. A verified download is published alongside the old copy. Pin the old
-version to return to it. Registry-only entries, development bundles, prereleases, npm
-packages, external VST3s and embedded plugins are never installed by this updater.
+version to return to it. The updater only manages installed solid OXP files. It skips
+registry-only entries, development bundles, prereleases, node_modules, VST3s and embedded plugins.
 
 For SDK integration use `scanOxpPlugins` for the complete local inventory, `writeOxpRegistry`
 to publish, and `manageOxpUpdates({ mode, source, projectRoot })` for `scan`, `check` or
 `apply`. Scans expose `registryOnly` for compatible missing IDs and `registryError` when the
 index is unavailable. Updates require a fresh valid index.
+
+## Publishing and installing an npm plugin
+
+One npm package carries one solid OXP. The ID `acme.gain` maps to
+`@acme/oxp-gain`. The npm version equals the plugin version in the manifest and
+native descriptor. Use lowercase letters, digits and hyphens in the scope and slug.
+Use a precise SemVer without build metadata. Keep the host version interval separate.
+
+```sh
+oxitone oxp publish dist/acme.gain.oxp --repository acme/gain --dry-run --out ./packed
+oxitone oxp login
+oxitone oxp publish dist/acme.gain.oxp --repository acme/gain --stage
+```
+
+The first command runs offline and keeps a verified tarball. A real stage creates
+npm state and needs maintainer approval. Omitting both `--stage` and `--dry-run`
+publishes directly. Use `--provenance` in the approved GitHub Actions workflow and
+`--license-file LICENSE` to include a license. The profile allows a 25 MiB solid
+package, generated declarations, a README and an optional license. Scripts and
+dependencies are prohibited. The SDK exposes `packOxpNpm`, `publishOxpNpm`,
+`verifyOxpTarball` and `downloadOxpNpm`. The latter two take a fresh staging directory.
+
+```sh
+oxitone oxp install @acme/oxp-gain@1.0.0 --global
+oxitone oxp configure --allow-verified @acme/oxp-gain
+oxitone oxp configure --remove-verified @acme/oxp-gain
+```
+
+Installers need no npm account. An explicit community install reads the exact public
+npm tarball without executing package scripts. Installing native code still requires
+trust in its publisher. A configured reviewed catalog requires an approved version
+for each listed publisher. The reserved `@oxitone` scope always needs such a catalog.
+Updates use the signed catalog and its OXP mirrors, never the npm latest tag.
+
+With global `apply`, official releases can update automatically. Verified publishers
+also need catalog permission and per-package user consent. Changing registries or
+public key paths clears consent. A withdrawn version is marked `revoked` and its
+local files remain available for recovery. Check the warning before loading it.
+Projects using standalone builds of embedded plugins should set `plugins.loadBuiltins`
+to `false` and supply the required standalone dependencies.
+
+The first-party release plan and review procedure live in `registry/README.md`.
+They support single-plugin patches and batches independent of the engine release.
 
 ## Packaging SDKs (TypeScript and Rust)
 

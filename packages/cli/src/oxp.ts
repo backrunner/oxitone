@@ -21,6 +21,7 @@ import {
 import { cmdInit } from "./oxp-init.js";
 import { managementHelp, runManagement } from "./oxp/management.js";
 import { cmdList, cmdTypegen } from "./oxp/catalog.js";
+import { npmHelp, runNpm } from "./oxp/npm.js";
 import { cmdInstall } from "./oxp-install.js";
 
 const help = [
@@ -33,6 +34,7 @@ const help = [
   "  oxitone oxp verify <plugin.oxp> [--sha256 <hex>]",
   "  oxitone oxp list [--project <dir>] [--global-only]",
   ...managementHelp,
+  ...npmHelp,
   "  oxitone oxp install <plugin.oxp> [--global | --project <dir>] [--no-manifest]",
   "  oxitone oxp typegen [--project <dir>] [--out <file.d.ts>]",
 ].join("\n");
@@ -234,6 +236,7 @@ export async function runOxpCommand(args: string[]): Promise<void> {
   if (sub === "inspect" || sub === "verify") return cmdInspectOrVerify(sub, rest);
   if (sub === "list") return cmdList(rest, usage);
   if (["registry", "configure", "scan", "update"].includes(sub)) return runManagement(sub, rest, usage);
+  if (sub === "login" || sub === "publish") return runNpm(sub, rest, usage);
   if (sub === "install") return cmdInstall(rest, usage);
   if (sub === "typegen") return cmdTypegen(rest, usage);
   usage();

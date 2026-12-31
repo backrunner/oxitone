@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { cp, lstat, mkdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
+import { cp, link, lstat, mkdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
+import { installNpm } from "./oxp/npm.js";
 import process from "node:process";
 import { checkOxpHost, inspectOxp, loadProjectOxpManifest, resolveGlobalPluginDirs } from "@oxitone/oxp";
 import { ErrorCode, OxitoneError, type ProjectPluginDependency, type SourceProjectConfig } from "@oxitone/protocol";
@@ -58,7 +59,18 @@ export async function cmdInstall(args: string[], usage: () => never): Promise<vo
     else if (args[i] === "--no-manifest") updateManifest = false;
     else usage();
   }
-  const sourcePath = resolve(source);
+  const install = (path: string) =>
+    installFile(path, globalInstall, projectRoot, updateManifest, source.startsWith("@"));
+  return source.startsWith("@") ? installNpm(source, install) : install(resolve(source));
+}
+
+async function installFile(
+  sourcePath: string,
+  globalInstall: boolean,
+  projectRoot: string,
+  updateManifest: boolean,
+  immutable: boolean,
+) {
   const inspected = await inspectOxp(sourcePath);
   checkOxpHost(inspected.manifest);
   const globalDir = resolveGlobalPluginDirs()[0];
@@ -105,17 +117,26 @@ export async function cmdInstall(args: string[], usage: () => never): Promise<vo
         if (error.code !== "ENOENT") throw error;
         return undefined;
       });
-      if (destination) {
-        if (
-          destination.isSymbolicLink() ||
-          (await inspectOxp(destPath)).manifest.plugin.pluginId !== inspected.manifest.plugin.pluginId
-        )
-          throw new OxitoneError(ErrorCode.PluginTaskConflict, "OXP destination belongs to another package");
-        await rename(destPath, previous);
-        moved = true;
+      if (immutable) {
+        if (!destination) {
+          await link(staging, destPath);
+          published = true;
+        } else if (!destination.isFile() || (await inspectOxp(destPath)).oxpSha256 !== inspected.oxpSha256) {
+          throw new OxitoneError(ErrorCode.PluginTaskConflict, "A different build already occupies this version");
+        }
+      } else {
+        if (destination) {
+          if (
+            destination.isSymbolicLink() ||
+            (await inspectOxp(destPath)).manifest.plugin.pluginId !== inspected.manifest.plugin.pluginId
+          )
+            throw new OxitoneError(ErrorCode.PluginTaskConflict, "OXP destination belongs to another package");
+          await rename(destPath, previous);
+          moved = true;
+        }
+        await rename(staging, destPath);
+        published = true;
       }
-      await rename(staging, destPath);
-      published = true;
     }
     if (existing) {
       if (JSON.stringify(await loadProjectOxpManifest(projectRoot)) !== JSON.stringify(existing)) {
@@ -124,7 +145,8 @@ export async function cmdInstall(args: string[], usage: () => never): Promise<vo
       await rename(manifestTemp, manifestPath);
     }
   } catch (error) {
-    if (published) await rename(destPath, staging);
+    if (published && immutable) await rm(destPath);
+    else if (published) await rename(destPath, staging);
     if (moved) await rename(previous, destPath);
     throw error;
   } finally {

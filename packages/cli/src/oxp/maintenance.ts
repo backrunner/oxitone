@@ -38,7 +38,11 @@ export async function maintainOxpLibrary(now = Date.now()) {
     const next: RegistryCache = { formatVersion: 1, checkedAt: now };
     try {
       if (settings.mode === "apply") {
-        const result = await manageOxpUpdates({ mode: "apply", source: settings });
+        const result = await manageOxpUpdates({
+          mode: "apply",
+          source: settings,
+          automatic: { allowedVerified: settings.allowedVerified ?? [] },
+        });
         if (result.registry) next.registry = result.registry;
         if (result.issues.length) {
           next.failed = true;

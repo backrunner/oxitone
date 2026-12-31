@@ -7,6 +7,7 @@ import {
   currentTargetId,
   normalizeRegistrySource,
   parseOxpRegistry,
+  parseOxpPackageSpec,
   resolveGlobalPluginDirs,
   type OxpRegistrySource,
 } from "@oxitone/oxp";
@@ -15,6 +16,7 @@ import { ErrorCode, OxitoneError, type OxpRegistry } from "@oxitone/protocol";
 export interface UpdateSettings extends OxpRegistrySource {
   formatVersion: 1;
   mode: "off" | "check" | "apply";
+  allowedVerified?: string[];
 }
 
 export function settingsPath() {
@@ -27,6 +29,7 @@ export function cachePath(settings: UpdateSettings) {
     settings.registry,
     settings.publicKey,
     settings.mode,
+    settings.allowedVerified,
     OXP_HOST_VERSION,
     currentTargetId(),
     resolveGlobalPluginDirs(),
@@ -63,7 +66,14 @@ export async function writeJson(path: string, value: unknown) {
 export async function readSettings(): Promise<UpdateSettings | undefined> {
   const data = await readVersionedFile(settingsPath(), 16_384);
   if (!data) return;
-  const { mode, registry, publicKey } = data;
+  const { mode, registry, publicKey, allowedVerified } = data;
+  if (
+    allowedVerified !== undefined &&
+    (!Array.isArray(allowedVerified) ||
+      allowedVerified.length > 64 ||
+      allowedVerified.some((name) => typeof name !== "string" || parseOxpPackageSpec(name + "@1.0.0").name !== name))
+  )
+    throw new OxitoneError(ErrorCode.InvalidProject, "Invalid trusted npm packages");
   if (
     (mode !== "check" && mode !== "apply" && mode !== "off") ||
     typeof registry !== "string" ||
@@ -72,7 +82,12 @@ export async function readSettings(): Promise<UpdateSettings | undefined> {
   ) {
     throw new OxitoneError(ErrorCode.InvalidProject, "Invalid OXP update settings");
   }
-  return { formatVersion: 1, mode, ...normalizeRegistrySource({ registry, ...(publicKey ? { publicKey } : {}) }) };
+  return {
+    formatVersion: 1,
+    mode,
+    ...(allowedVerified ? { allowedVerified } : {}),
+    ...normalizeRegistrySource({ registry, ...(publicKey ? { publicKey } : {}) }),
+  };
 }
 
 export interface RegistryCache {
@@ -99,7 +114,10 @@ export async function readCache(settings: UpdateSettings): Promise<RegistryCache
 export async function catalogRegistry() {
   try {
     const settings = await readSettings();
-    if (settings && settings.mode !== "off") return await readCache(settings);
+    if (settings && settings.mode !== "off") {
+      const cache = await readCache(settings);
+      if (cache) return { ...cache, allowedVerified: settings.allowedVerified ?? [] };
+    }
   } catch {
     return undefined;
   }

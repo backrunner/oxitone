@@ -117,6 +117,31 @@ oxitone oxp update acme.gain --global
 项目更新需显式运行 `oxitone oxp update --project .`。项目安装或 DAW 分配通常会写入摘要锁，
 如要切换版本，请显式调整锁定项和源码中的插件版本。后台任务不会修改这些内容。
 
+## npm 发布与安装
+
+每个 npm 包只携带一个单文件插件。比如 `acme.gain` 对应 `@acme/oxp-gain`，npm 版本与插件版本一致，宿主兼容范围单独声明。scope 和插件短名可用小写字母、数字和中划线。插件最大 25 MiB，发布工具同时生成类型声明和说明文件。
+
+```bash
+oxitone oxp publish dist/acme.gain.oxp --repository acme/gain --dry-run --out ./packed
+oxitone oxp login
+oxitone oxp publish dist/acme.gain.oxp --repository acme/gain --stage
+```
+
+第一条命令离线打包并预演。登录使用 npm 账号。`--stage` 会向 npm 提交待审批版本，新包可能出现公开占位版本。省略 `--stage` 和 `--dry-run` 会直接发布。在已绑定的 GitHub Actions 工作流中可用 `--provenance` 生成来源证明。
+
+安装无需 npm 登录。请先核对原生代码的发布者，再指定完整包名和版本。
+
+```bash
+oxitone oxp install @acme/oxp-gain@1.0.0 --global
+oxitone oxp configure --allow-verified @acme/oxp-gain
+oxitone oxp configure --remove-verified @acme/oxp-gain
+```
+
+未收录的社区包只能手动安装。官方 `@oxitone` 插件要求配置审核目录，已收录的插件只能从该目录安装获批版本。
+开启全局 `apply` 后，官方插件可自动更新。已验证的第三方插件还需要目录许可和用户逐包授权。后两条命令分别授权和取消授权。切换源或公钥路径会清除授权。
+
+撤回的版本显示为 `revoked`，本地文件保留。签名与摘要校验不能隔离原生代码。安装独立版本也不会替换引擎内置代码，完全使用独立包的项目应关闭 `plugins.loadBuiltins` 并提供所需插件。
+
 ## 项目内与全局依赖解析（`oxitone.json`）
 
 类似于 Node.js 的包管理方式，插件既可以随项目一起存放，也可以安装在系统的全局目录。宿主按 **项目 `dependencies` 显式声明 > 项目本地目录 > 全局目录** 的顺序解析：

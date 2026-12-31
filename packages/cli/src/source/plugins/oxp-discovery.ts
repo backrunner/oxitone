@@ -1,6 +1,7 @@
 import { basename } from "node:path";
 import {
   checkOxpHost,
+  automaticOxpAllowed,
   compareInstalledOxp,
   currentTargetId,
   matchesVersionRange,
@@ -89,7 +90,10 @@ export async function discoverOxpCatalogPlugins(
     if (cache?.registry) {
       const update = compareInstalledOxp(item, inventory.plugins, cache.registry, rawLocked);
       registryStatus = {
-        status: update.status,
+        status:
+          update.status === "available" && !automaticOxpAllowed(cache.registry, pm.pluginId, cache.allowedVerified)
+            ? "manual"
+            : update.status,
         version: update.installedVersion ?? update.release?.pluginVersion ?? update.latest,
         cached: cache.failed === true,
       };
