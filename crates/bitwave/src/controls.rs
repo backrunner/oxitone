@@ -6,13 +6,16 @@ use oxitone_plugin::{
 };
 
 pub(crate) const VOICES: usize = 8;
-pub(crate) const META: PluginMeta =
-    PluginMeta::instrument(c"oxitone.bitwave", c"1.0.0", ChannelLayout::Stereo)
-        .min_host_version(c"0.1.2")
-        .max_polyphony(VOICES as u32)
-        .initial_params_in_create(true)
-        .reports_tail(true)
-        .params(SPECS);
+pub(crate) const META: PluginMeta = PluginMeta::instrument(
+    c"oxitone.bitwave",
+    include!(concat!(env!("OUT_DIR"), "/version.rs")),
+    ChannelLayout::Stereo,
+)
+.min_host_version(c"0.1.2")
+.max_polyphony(VOICES as u32)
+.initial_params_in_create(true)
+.reports_tail(true)
+.params(SPECS);
 
 const fn level(id: &'static CStr, label: &'static CStr, default: f64) -> ParamSpec {
     ParamSpec::new(id, label, 0.0, 1.0, default)

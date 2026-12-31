@@ -5,6 +5,10 @@ edition.workspace = true
 license.workspace = true
 description = "Standalone single-plugin ABI 1.0 cdylib wrapper for any first-party Oxitone plugin"
 
+[build-dependencies]
+serde_json.workspace = true
+semver = "1"
+
 [lib]
 crate-type = ["cdylib", "rlib"]
 

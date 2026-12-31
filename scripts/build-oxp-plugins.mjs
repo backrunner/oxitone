@@ -97,6 +97,8 @@ export async function buildOxpPlugins(opts = {}) {
     "crates/instruments/src",
     "crates/mixer/src",
     "crates/oxp-builtin/src",
+    "crates/oxp-builtin/build.rs",
+    "registry/official.json",
     "crates/bitwave/src",
     "crates/bitwave/Cargo.toml",
     "scripts/oxp",

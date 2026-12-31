@@ -11,7 +11,7 @@ pub(crate) const PARAM_COUNT: usize = 27;
 
 pub(crate) const META: PluginMeta = PluginMeta::effect(
     c"oxitone.patina",
-    c"1.0.0",
+    include!(concat!(env!("OUT_DIR"), "/version.rs")),
     ChannelLayout::Stereo,
     ChannelLayout::Stereo,
 )

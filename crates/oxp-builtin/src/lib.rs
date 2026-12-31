@@ -12,6 +12,8 @@ use oxitone_graph::abi_c::OxiPluginEntryV1;
 use oxitone_graph::abi_export::export_singleton_entry;
 use oxitone_graph::Plugin;
 
+include!(concat!(env!("OUT_DIR"), "/versions.rs"));
+
 /// First-party plugin ID baked into this cdylib artifact at compile time.
 pub const SELECTED_PLUGIN_ID: &str = env!("OXITONE_SELECTED_PLUGIN_ID");
 
@@ -47,7 +49,9 @@ pub fn all_builtin_plugin_ids() -> Vec<String> {
 /// Build the canonical ABI 1.0 [`PluginManifest`] for any first-party plugin ID.
 pub fn builtin_manifest(plugin_id: &str) -> Option<PluginManifest> {
     let plugin = lookup_builtin(plugin_id)?;
-    Some(plugin.descriptor().to_manifest(env!("CARGO_PKG_VERSION")))
+    let mut manifest = plugin.descriptor().to_manifest(env!("CARGO_PKG_VERSION"));
+    manifest.plugin_version = standalone_version(plugin_id)?.to_owned();
+    Some(manifest)
 }
 
 fn build_selected() -> Arc<dyn Plugin> {
@@ -59,5 +63,9 @@ fn build_selected() -> Arc<dyn Plugin> {
 /// C ABI 1.0 entrypoint exported by the standalone `.oxp` dynamic library.
 #[no_mangle]
 pub extern "C" fn oxitone_plugin_entry_v1() -> *const OxiPluginEntryV1 {
-    export_singleton_entry(build_selected, env!("CARGO_PKG_VERSION"))
+    export_singleton_entry(
+        build_selected,
+        env!("CARGO_PKG_VERSION"),
+        env!("OXITONE_STANDALONE_VERSION"),
+    )
 }

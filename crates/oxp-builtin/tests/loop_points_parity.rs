@@ -194,10 +194,18 @@ fn sampler_loop_points_match_bitwise_across_c_abi_v1() {
     }))
     .unwrap();
     let sampler = oxitone_instruments::plugin_by_id("oxitone.sampler").unwrap();
-    let manifest = sampler.descriptor().to_manifest(env!("CARGO_PKG_VERSION"));
+    let mut manifest = sampler.descriptor().to_manifest(env!("CARGO_PKG_VERSION"));
+    // Simulate a plugin-only patch without changing the engine's embedded descriptor.
+    manifest.plugin_version = "1.0.7".into();
+    let mut standalone = snap;
+    standalone.channels[0]
+        .instrument
+        .plugin_version
+        .clone_from(&manifest.plugin_version);
     let entry = export_singleton_entry(
         || oxitone_instruments::plugin_by_id("oxitone.sampler").unwrap(),
         env!("CARGO_PKG_VERSION"),
+        &manifest.plugin_version,
     );
     unsafe {
         decoupled
@@ -206,7 +214,7 @@ fn sampler_loop_points_match_bitwise_across_c_abi_v1() {
     }
     assert_eq!(
         decoupled
-            .plugin_info("oxitone.sampler", "1.0.0")
+            .plugin_info("oxitone.sampler", &manifest.plugin_version)
             .unwrap()
             .format,
         PluginFormat::Oxi
@@ -215,7 +223,9 @@ fn sampler_loop_points_match_bitwise_across_c_abi_v1() {
     let mut dec_opts = RenderOptions::new(&dec_wav);
     dec_opts.master_limiter = false;
     dec_opts.tail_seconds = Some(0.0);
-    decoupled.render_wav(&snap, &dec_opts, Some(&dir)).unwrap();
+    decoupled
+        .render_wav(&standalone, &dec_opts, Some(&dir))
+        .unwrap();
 
     let emb_bytes = std::fs::read(&emb_wav).unwrap();
     let dec_bytes = std::fs::read(&dec_wav).unwrap();

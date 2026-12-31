@@ -98,7 +98,7 @@ import { createEngine, registerPlugin, compile, renderWav, dispose } from "oxito
 const engine = createEngine({ allowPlugins: "any" }); // 本地 unsigned fixture
 try {
   const registered = registerPlugin(engine, {
-    libraryPath: plugin.pluginPath(),
+    libraryPath: plugin.libraryPath,
     manifest: plugin.manifest,
     expectedHash: plugin.sha256, // 可选，64 位十六进制 SHA-256
   });
@@ -223,19 +223,13 @@ unsigned 开发库。macOS signed-only 使用 `codesign --verify --strict` 及 A
 
 ## npm 分发格式
 
-```text
-@acme/oxitone-osc/
-  package.json
-  index.js / index.d.ts             # manifest、sha256、pluginPath()
-@acme/oxitone-osc-darwin-arm64/
-  lib/libacme_osc.dylib
-  manifest.json
-```
+官方和已审核的第三方插件以独立 `@scope/oxp-slug` 包发布，包含固实的 `plugin.oxp`、
+生成的 `index.d.ts`、说明和可选许可证。插件 ID 为 `scope.slug`。禁止安装脚本和依赖。
+宿主从本地 OXP1 选择目标并校验，播放、编译和注册不访问 npm。详见 [27 §5.3](27-oxp-plugin-standard.md)。
 
-插件 npm 包提供 manifest、参数类型和平台路径；不得要求在 TS 内编写音频回调。
-平台包选择遵循 `06-format-and-export.md`，禁止运行时下载二进制。
-macOS 发布库必须签名并完成公证流程；浏览器下载文件可能带 quarantine。
-本仓库目前提供 ABI 和 fixture，没有发布第三方平台包或自动公证流水线。
+第一方独立插件版本来自 `registry/official.json`，必须同时进入 ABI、清单和 npm 元数据。
+`export_singleton_entry` 接受独立版本，不改变嵌入式工厂的版本，也不改变 ABI 结构。
+macOS 正式发布要求 Developer ID 签名和公证。目录审核校验团队签名和来源，不能代替公证。
 
 ## Conformance 与验证
 

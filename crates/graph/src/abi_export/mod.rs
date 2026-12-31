@@ -35,9 +35,15 @@ pub(super) static EXPORTED_SINGLETON: OnceLock<&'static ExportedState> = OnceLoc
 pub fn export_singleton_entry(
     build: fn() -> Arc<dyn Plugin>,
     min_host_version: &str,
+    standalone_version: &str,
 ) -> *const OxiPluginEntryV1 {
-    let state = EXPORTED_SINGLETON
-        .get_or_init(|| Box::leak(Box::new(build_exported_state(build(), min_host_version))));
+    let state = EXPORTED_SINGLETON.get_or_init(|| {
+        Box::leak(Box::new(build_exported_state(
+            build(),
+            min_host_version,
+            standalone_version,
+        )))
+    });
     state.entry as *const OxiPluginEntryV1
 }
 
@@ -48,10 +54,14 @@ fn intern_static(s: &str) -> *const c_char {
         .cast_const()
 }
 
-fn build_exported_state(factory: Arc<dyn Plugin>, min_host_version: &str) -> ExportedState {
+fn build_exported_state(
+    factory: Arc<dyn Plugin>,
+    min_host_version: &str,
+    standalone_version: &str,
+) -> ExportedState {
     let desc = factory.descriptor().clone();
     let plugin_id = intern_static(&desc.plugin_id);
-    let plugin_version = intern_static(&desc.plugin_version);
+    let plugin_version = intern_static(standalone_version);
     let min_host = intern_static(min_host_version);
     let state_schema = desc
         .state_schema
