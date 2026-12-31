@@ -17,6 +17,7 @@ oxitone-importers = { version = "0.1.2", path = "../importers" }
 oxitone-oxp = { version = "0.1.2", path = "../oxp" }
 serde.workspace = true
 serde_json.workspace = true
+semver = "1"
 
 [dev-dependencies]
 crc32fast = "1"

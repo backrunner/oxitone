@@ -2,14 +2,11 @@
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::Path;
 use std::process::ExitCode;
 
+use super::oxp_discovery::{compatible, discover_plugins, for_typegen};
 use oxitone_core::{codes, OxitoneError};
-use oxitone_oxp::{
-    convert_oxp, discover_in_dir, generate_plugin_dts, global_plugin_dirs, inspect_oxp,
-    PluginOrigin,
-};
+use oxitone_oxp::{convert_oxp, generate_plugin_dts, inspect_oxp, PluginOrigin};
 use serde_json::json;
 
 pub use super::oxp_args::{parse_args, OxpSubcommand};
@@ -67,13 +64,21 @@ pub fn run(sub: OxpSubcommand) -> Result<ExitCode, OxitoneError> {
             project_root,
             global_only,
         } => {
-            let items = discover_plugins(&project_root, global_only);
+            let (items, _) = discover_plugins(&project_root, global_only)?;
             let summary: Vec<_> = items
                 .into_iter()
                 .map(|item| {
                     let mut targets: Vec<String> = item.manifest.targets.keys().cloned().collect();
                     targets.sort();
+                    let pm = &item.manifest.plugin.manifest;
+                    let upper = pm
+                        .max_host_version_exclusive
+                        .as_ref()
+                        .map(|v| format!(" <{v}"))
+                        .unwrap_or_default();
                     json!({
+                        "hostRange": format!(">={}{upper}", pm.min_host_version),
+                        "compatible": compatible(&item),
                         "pluginId": item.manifest.plugin.manifest.plugin_id,
                         "pluginVersion": item.manifest.plugin.manifest.plugin_version,
                         "displayName": item.manifest.plugin.display_name,
@@ -96,7 +101,7 @@ pub fn run(sub: OxpSubcommand) -> Result<ExitCode, OxitoneError> {
             project_root,
             out_path,
         } => {
-            let discovered = discover_plugins(&project_root, false);
+            let discovered = for_typegen(&project_root)?;
             let mut unique_ids = BTreeSet::new();
             let mut combined = String::new();
             for item in &discovered {
@@ -131,20 +136,6 @@ pub fn run(sub: OxpSubcommand) -> Result<ExitCode, OxitoneError> {
         }
         OxpSubcommand::Delegate(forwarded) => delegate::run_ts_cli(&forwarded),
     }
-}
-
-fn discover_plugins(project_root: &Path, global_only: bool) -> Vec<oxitone_oxp::DiscoveredOxp> {
-    let mut items = Vec::new();
-    if !global_only {
-        items.extend(discover_in_dir(
-            &project_root.join("plugins"),
-            PluginOrigin::Project,
-        ));
-    }
-    for dir in global_plugin_dirs() {
-        items.extend(discover_in_dir(&dir, PluginOrigin::Global));
-    }
-    items
 }
 
 fn print_json<T: serde::Serialize>(value: &T) -> Result<(), OxitoneError> {

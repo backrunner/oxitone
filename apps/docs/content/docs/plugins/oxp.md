@@ -86,6 +86,37 @@ oxitone oxp list --project .
 oxitone oxp typegen --project .
 ```
 
+## 自动发现、宿主兼容与更新
+
+在插件清单中填写 `minHostVersion`，也可以设置 `maxHostVersionExclusive`。例如下界为
+`0.1.0`、上界为 `0.2.0` 时，宿主 0.1.2 可以加载，0.2.0 已超出范围。插件自身的
+`pluginVersion`、ABI 和目标架构独立校验。插件管理器会显示不兼容的原因。
+
+打开 DAW 后，新增或移除项目目录、全局目录里的 OXP 包，列表会在几秒内刷新，当前运行的音频图保持不变。
+用下面的命令查看全部副本和损坏项，再从受信任的本地发布目录生成索引并检查更新。
+
+```sh
+oxitone oxp scan --project .
+oxitone oxp registry ./releases
+oxitone oxp configure --registry ./releases/registry.json --mode check
+oxitone oxp scan --global
+oxitone oxp update --global --check
+oxitone oxp update acme.gain --global
+```
+
+发布目录中的单文件包与 `registry.json` 放在同一级。用 `pnpm build:oxp` 构建单文件包时会自动生成索引。
+远程源必须使用 HTTPS，发布方用 Ed25519 对索引原始字节签名，将 64 字节签名存为 `registry.json.sig`。
+用户配置索引 URL 时，用 `--public-key /path/to/publisher.pem` 指定经独立渠道取得的公钥。
+索引不可用时，`scan` 仍会返回本地结果，更新操作会停止。
+
+未配置源时不会联网。配置后默认每天检查一次，失败一小时后重试。
+运行 `oxitone oxp configure --mode apply` 才会在用户全局目录自动安装，`--mode off` 可关闭后台任务。
+更新只选择符合当前版本 caret 范围、宿主与平台匹配的稳定版本，并校验发布者、插件身份和包内各目标摘要。
+旧版保留，可指定原版本或摘要切回。目录包、预发布版、工程锁定项和仅在索引中出现的插件均跳过。
+
+项目更新需显式运行 `oxitone oxp update --project .`。项目安装或 DAW 分配通常会写入摘要锁，
+如要切换版本，请显式调整锁定项和源码中的插件版本。后台任务不会修改这些内容。
+
 ## 项目内与全局依赖解析（`oxitone.json`）
 
 类似于 Node.js 的包管理方式，插件既可以随项目一起存放，也可以安装在系统的全局目录。宿主按 **项目 `dependencies` 显式声明 > 项目本地目录 > 全局目录** 的顺序解析：
@@ -121,7 +152,7 @@ const lead = project.addChannel({
 
 ## 打包与解析 SDK
 
-- **TypeScript (`oxitone/oxp` / `@oxitone/oxp`)**：提供 `packOxp`、`convertOxp`、`inspectOxp`、`verifyOxp`、`resolveProjectPlugins`、`generatePluginTypes` 与 `currentTargetId`。
+- **TypeScript (`oxitone/oxp` / `@oxitone/oxp`)** 提供 `packOxp`、`convertOxp`、`inspectOxp`、`verifyOxp`、`scanOxpPlugins`、`writeOxpRegistry`、`manageOxpUpdates`、`resolveProjectOxpDependencies`、`generateProjectPluginsDts` 与 `currentTargetId`。
 - **Rust (`oxitone-oxp`)**：提供 `OXP1` 容器与目录包的原生读写、路径安全检查、缓存解压与完整性验证。
 
 > 完整的字段定义、二进制结构说明和安全校验规则见英文同步文档 [OXP & Plugin ABI](/docs/en/plugins/oxp) 及仓库规格 `.agents/docs/27-oxp-plugin-standard.md`。

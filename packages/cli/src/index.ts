@@ -122,7 +122,7 @@ async function main(argv: string[]): Promise<void> {
     if (options.ifExists !== "number") await checkExportDestination(input, options.path);
     if (isSourceEntry(input)) return exportSource(input, options);
     const project = await loadInput(input);
-    const manifestOxp = await resolveManifestOxpPlugins(project.assetBaseDir);
+    const manifestOxp = await resolveManifestOxpPlugins(project.assetBaseDir, undefined, project.snapshot);
     const engine = createEngine(
       engineOptionsSchema.parse({
         ...(manifestOxp.policy ? { allowPlugins: manifestOxp.policy } : {}),

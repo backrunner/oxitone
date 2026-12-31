@@ -51,7 +51,7 @@ Import and export
 
 Manage
   project check|upgrade        Check compatibility or upgrade a project
-  oxp                          Create, pack, install or verify plugins
+  oxp                          Scan, install, update, pack or verify plugins
   soundpacks                   List, install or verify sample packs
   doctor [--project path]      Check the installation
   upgrade [--check]            Check for or install an update

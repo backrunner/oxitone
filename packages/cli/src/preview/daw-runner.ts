@@ -3,6 +3,7 @@ import { ProjectDocument } from "../source/document/project-document.js";
 import { DocumentDispatcher } from "../source/document/document-dispatch.js";
 import { watchProjectDocument } from "../source/document/document-watch.js";
 import { openDocumentBridge } from "../source/document/document-bridge.js";
+import { OxpLibraryWatch } from "../oxp/watch.js";
 import type { Vst3Runtime } from "./vst3-client.js";
 
 /** GPUI projects observe this owner; all note and code commands share one document transaction queue. */
@@ -11,6 +12,7 @@ export class DawRunner {
   private dispatcher?: DocumentDispatcher;
   private unsubscribe?: () => void;
   private stopWatching?: () => void;
+  private library?: OxpLibraryWatch;
   private poll?: NodeJS.Timeout;
   private revision = -1;
   private closeBridge?: () => Promise<void>;
@@ -40,7 +42,9 @@ export class DawRunner {
       this.closeBridge = await openDocumentBridge(this.options.documentSocket, this.document, this.dispatcher);
       console.error(`Oxitone document bridge · ${this.options.documentSocket}`);
     }
+    if (this.options.watch !== false) this.library = new OxpLibraryWatch(this.dispatcher);
     this.unsubscribe = this.document.subscribe((view) => {
+      this.library?.observe(view);
       if (view.acceptedRevision !== this.revision && this.document?.frame) {
         this.revision = view.acceptedRevision;
         this.send(this.document.frame);
@@ -79,6 +83,7 @@ export class DawRunner {
     this.closed = true;
     if (this.poll) clearInterval(this.poll);
     this.stopWatching?.();
+    this.library?.close();
     this.unsubscribe?.();
     this.dispatcher?.close();
     this.document?.close();

@@ -25,7 +25,7 @@ try {
   const assetBaseDir = resolve(
     value?.assetBaseDir ?? project.assetBaseDir ?? module.__oxitoneSourceDirectory ?? dirname(source),
   );
-  const manifestOxp = await resolveManifestOxpPlugins(assetBaseDir);
+  const manifestOxp = await resolveManifestOxpPlugins(assetBaseDir, undefined, snapshot);
   const codeOxp = project.registeredOxpPlugins ?? [];
   const oxpPlugins = mergeOxpPlugins(manifestOxp.oxpPlugins, codeOxp);
   const codeOxpUis = await extractOxpDeclarativeUis(codeOxp);

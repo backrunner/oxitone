@@ -25,7 +25,7 @@ export async function inspectBundle(
   const assetBaseDir = resolve(
     value?.assetBaseDir ?? project.assetBaseDir ?? module.__oxitoneSourceDirectory ?? dirname(resolve(input)),
   );
-  const manifestOxp = await resolveManifestOxpPlugins(assetBaseDir);
+  const manifestOxp = await resolveManifestOxpPlugins(assetBaseDir, undefined, project.snapshot?.());
   if (
     manifestOxp.loadBuiltins !== undefined &&
     project.loadBuiltins === undefined &&

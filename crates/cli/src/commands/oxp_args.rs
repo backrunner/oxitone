@@ -36,6 +36,10 @@ pub fn oxp_usage() -> String {
         "  oxitone oxp verify <plugin.oxp> [--sha256 <hex>]",
         "  oxitone oxp convert <input.oxp> <output.oxp> --format solid|bundle [--compression deflate|store] [--align-4k|--no-align-4k]",
         "  oxitone oxp list [--project <dir>] [--global-only]",
+        "  oxitone oxp registry <directory>",
+        "  oxitone oxp configure [--registry <file|https-url> [--public-key <pem>]] [--mode off|check|apply]",
+        "  oxitone oxp scan [--project <dir> | --global] [--registry <file|https-url> [--public-key <pem>]]",
+        "  oxitone oxp update [pluginId] [--project <dir> | --global] [--check] [--registry <file|https-url> [--public-key <pem>]]",
         "  oxitone oxp typegen [--project <dir>] [--out <file.d.ts>]",
         "  oxitone oxp <init|pack|install> [...]",
     ]
@@ -82,7 +86,7 @@ pub fn parse_args(args: &[String]) -> Result<OxpSubcommand, String> {
         "convert" => parse_convert(rest),
         "list" => parse_list(rest),
         "typegen" => parse_typegen(rest),
-        "init" | "pack" | "install" => {
+        "init" | "pack" | "install" | "registry" | "configure" | "scan" | "update" => {
             let mut forwarded = Vec::with_capacity(args.len() + 1);
             forwarded.push("oxp".to_string());
             forwarded.extend(args.iter().cloned());

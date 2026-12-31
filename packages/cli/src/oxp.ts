@@ -1,16 +1,12 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import process from "node:process";
 import {
   convertOxp,
-  discoverAllOxpPlugins,
-  discoverOxpPluginsInDir,
-  generateProjectPluginsDts,
   inspectOxp,
   isValidTargetId,
   packOxp,
   packOxpFromConfig,
-  resolveGlobalPluginDirs,
   type PackPresetInput,
   type PackResourceInput,
   type PackTargetInput,
@@ -23,7 +19,9 @@ import {
   type OxpPackageFormat,
 } from "@oxitone/protocol";
 import { cmdInit } from "./oxp-init.js";
-import { cmdInstall, readProjectConfig } from "./oxp-install.js";
+import { managementHelp, runManagement } from "./oxp/management.js";
+import { cmdList, cmdTypegen } from "./oxp/catalog.js";
+import { cmdInstall } from "./oxp-install.js";
 
 const help = [
   "Usage:",
@@ -34,6 +32,7 @@ const help = [
   "  oxitone oxp inspect <plugin.oxp>",
   "  oxitone oxp verify <plugin.oxp> [--sha256 <hex>]",
   "  oxitone oxp list [--project <dir>] [--global-only]",
+  ...managementHelp,
   "  oxitone oxp install <plugin.oxp> [--global | --project <dir>] [--no-manifest]",
   "  oxitone oxp typegen [--project <dir>] [--out <file.d.ts>]",
 ].join("\n");
@@ -188,31 +187,6 @@ async function cmdConvert(args: string[]): Promise<void> {
   console.log(JSON.stringify(result, null, 2));
 }
 
-async function cmdList(args: string[]): Promise<void> {
-  let projectRoot = process.cwd();
-  let globalOnly = false;
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === "--project") projectRoot = resolve(args[++i] ?? usage());
-    else if (args[i] === "--global-only") globalOnly = true;
-    else usage();
-  }
-  const items = globalOnly
-    ? (await Promise.all(resolveGlobalPluginDirs().map((d) => discoverOxpPluginsInDir(d, "global")))).flat()
-    : await discoverAllOxpPlugins(projectRoot, await readProjectConfig(projectRoot));
-  const summary = items.map((item) => ({
-    pluginId: item.manifest.plugin.pluginId,
-    pluginVersion: item.manifest.plugin.pluginVersion,
-    displayName: item.manifest.plugin.displayName,
-    vendor: item.manifest.plugin.vendor,
-    kind: item.manifest.plugin.kind,
-    origin: item.origin,
-    format: item.format,
-    targets: Object.keys(item.manifest.targets).sort(),
-    path: item.path,
-  }));
-  console.log(JSON.stringify({ plugins: summary }, null, 2));
-}
-
 async function cmdInspectOrVerify(sub: "inspect" | "verify", args: string[]): Promise<void> {
   const target = args[0];
   if (!target || target.startsWith("-")) usage();
@@ -250,24 +224,6 @@ async function cmdInspectOrVerify(sub: "inspect" | "verify", args: string[]): Pr
   );
 }
 
-async function cmdTypegen(args: string[]): Promise<void> {
-  let projectRoot = process.cwd();
-  let outOverride: string | undefined;
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === "--project") projectRoot = resolve(args[++i] ?? usage());
-    else if (args[i] === "--out" || args[i] === "-o") outOverride = resolve(args[++i] ?? usage());
-    else usage();
-  }
-  const config = await readProjectConfig(projectRoot);
-  const discovered = await discoverAllOxpPlugins(projectRoot, config);
-  const uniqueIds = new Set(discovered.map((d) => d.manifest.plugin.pluginId));
-  const dts = generateProjectPluginsDts(discovered.map((d) => d.manifest));
-  const outFile = outOverride ?? join(projectRoot, ".oxitone", "plugins.d.ts");
-  await mkdir(dirname(outFile), { recursive: true });
-  await writeFile(outFile, dts, "utf8");
-  console.log(JSON.stringify({ output: outFile, pluginCount: uniqueIds.size }, null, 2));
-}
-
 export async function runOxpCommand(args: string[]): Promise<void> {
   const [sub, ...rest] = args;
   if (sub === "--help" || sub === "-h") return console.log(help);
@@ -276,8 +232,9 @@ export async function runOxpCommand(args: string[]): Promise<void> {
   if (sub === "pack") return cmdPack(rest);
   if (sub === "convert") return cmdConvert(rest);
   if (sub === "inspect" || sub === "verify") return cmdInspectOrVerify(sub, rest);
-  if (sub === "list") return cmdList(rest);
+  if (sub === "list") return cmdList(rest, usage);
+  if (["registry", "configure", "scan", "update"].includes(sub)) return runManagement(sub, rest, usage);
   if (sub === "install") return cmdInstall(rest, usage);
-  if (sub === "typegen") return cmdTypegen(rest);
+  if (sub === "typegen") return cmdTypegen(rest, usage);
   usage();
 }

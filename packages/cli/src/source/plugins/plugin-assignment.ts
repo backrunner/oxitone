@@ -210,12 +210,12 @@ export async function preparePluginAssignment(
   let oxpPlugins = before.frame.oxpPlugins ?? [];
   let pluginUis = before.frame.pluginUis;
   if (manifestUpdated && projectRoot) {
-    const prevManifestOxp = await resolveManifestOxpPlugins(projectRoot, files);
+    const prevManifestOxp = await resolveManifestOxpPlugins(projectRoot, files, before.frame.snapshot);
     const prevManifestPaths = new Set(prevManifestOxp.oxpPlugins.map((p) => canonicalPathSync(p.path)));
     const codeOxp = oxpPlugins.filter((p) => !prevManifestPaths.has(canonicalPathSync(p.path)));
     const codeOxpUis = await extractOxpDeclarativeUis(codeOxp);
     const pureCodeUis = stripTrailingOxpUis(pluginUis, [...prevManifestOxp.pluginUis, ...codeOxpUis]);
-    const nextManifestOxp = await resolveManifestOxpPlugins(projectRoot, written.files);
+    const nextManifestOxp = await resolveManifestOxpPlugins(projectRoot, written.files, project.snapshot());
     oxpPlugins = mergeOxpPlugins(nextManifestOxp.oxpPlugins, codeOxp);
     pluginUis = mergePluginUis(pureCodeUis, [...nextManifestOxp.pluginUis, ...codeOxpUis]);
   } else if (written.oxpRegistration) {

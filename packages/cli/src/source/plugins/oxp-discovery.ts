@@ -1,5 +1,20 @@
-import { discoverAllOxpPlugins, matchesVersionRange, openOxp, selectOxpTarget } from "@oxitone/oxp";
-import type { EngineOptions, PluginCatalogEntry, RegisterOxpOptions } from "@oxitone/protocol";
+import { basename } from "node:path";
+import {
+  checkOxpHost,
+  compareInstalledOxp,
+  currentTargetId,
+  matchesVersionRange,
+  openOxp,
+  scanOxpPlugins,
+  selectDiscoveredOxp,
+} from "@oxitone/oxp";
+import {
+  pluginHostRange,
+  type EngineOptions,
+  type PluginCatalogEntry,
+  type RegisterOxpOptions,
+} from "@oxitone/protocol";
+import { catalogRegistry } from "../../oxp/settings.js";
 import type { SourceRead } from "../files/read-set.js";
 import { sourceHash } from "../syntax/program.js";
 import { canonicalPath, readManifestConfig } from "./oxp-manifest.js";
@@ -27,16 +42,18 @@ export async function discoverOxpCatalogPlugins(
   loadBuiltins?: boolean;
 }> {
   const { config, reads } = await readManifestConfig(projectRoot, files);
-  const discovered = await discoverAllOxpPlugins(projectRoot, config);
+  const inventory = await scanOxpPlugins(projectRoot, config);
+  const discovered = selectDiscoveredOxp(inventory.plugins);
+  const cache = await catalogRegistry();
   const plugins: DiscoveredPlugin[] = [];
   for (const item of discovered) {
     const pm = item.manifest.plugin;
     const oxpPath = await canonicalPath(item.path);
     let supported = true;
     let diagnostic: string | undefined;
-    let selectedTarget: ReturnType<typeof selectOxpTarget> | undefined;
+    let selectedTarget: ReturnType<typeof checkOxpHost> | undefined;
     try {
-      selectedTarget = selectOxpTarget(item.manifest);
+      selectedTarget = checkOxpHost(item.manifest);
     } catch (error) {
       supported = false;
       diagnostic = error instanceof Error ? error.message : String(error);
@@ -48,13 +65,41 @@ export async function discoverOxpCatalogPlugins(
       depScope === "auto" ||
       (depScope === "project" && item.origin === "project") ||
       (depScope === "global" && item.origin === "global");
-    const lockedDep =
+    let lockedDep =
       rawLocked && scopeMatches && matchesVersionRange(pm.pluginVersion, rawLocked.version) ? rawLocked : undefined;
-    const expectedBinaryHash = selectedTarget ? lockedDep?.targets?.[selectedTarget.target]?.sha256 : undefined;
+    const expectedBinaryHash = selectedTarget
+      ? (lockedDep?.targets?.[selectedTarget.target]?.sha256 ?? lockedDep?.targets?.[currentTargetId()]?.sha256)
+      : undefined;
+    if (supported && lockedDep) {
+      try {
+        const mismatch =
+          (lockedDep.sha256 && (await openOxp(oxpPath)).oxpSha256 !== lockedDep.sha256.toLowerCase()) ||
+          (expectedBinaryHash && expectedBinaryHash.toLowerCase() !== selectedTarget?.artifact.sha256);
+        if (mismatch) {
+          supported = false;
+          diagnostic = "The project pins a different OXP build";
+          lockedDep = undefined;
+        }
+      } catch (error) {
+        supported = false;
+        diagnostic = error instanceof Error ? error.message : String(error);
+      }
+    }
+    let registryStatus: PluginCatalogEntry["registryStatus"];
+    if (cache?.registry) {
+      const update = compareInstalledOxp(item, inventory.plugins, cache.registry, rawLocked);
+      registryStatus = {
+        status: update.status,
+        version: update.installedVersion ?? update.release?.pluginVersion ?? update.latest,
+        cached: cache.failed === true,
+      };
+    } else if (cache?.failed) registryStatus = { status: "failed", cached: false };
     const entry: PluginCatalogEntry = {
       handle: sourceHash(`oxp:${item.origin}:${oxpPath}:${pm.pluginId}:${pm.pluginVersion}`),
       pluginId: pm.pluginId,
       pluginVersion: pm.pluginVersion,
+      hostRange: pluginHostRange(pm),
+      ...(registryStatus ? { registryStatus } : {}),
       displayName: pm.displayName,
       vendor: pm.vendor,
       kind,
@@ -82,6 +127,27 @@ export async function discoverOxpCatalogPlugins(
       reads: [],
     });
   }
+  for (const issue of inventory.issues) {
+    const name = basename(issue.path);
+    plugins.push({
+      reads: [],
+      entry: {
+        handle: sourceHash(`invalid-oxp:${issue.origin}:${issue.path}`),
+        pluginId: name,
+        pluginVersion: "unknown",
+        displayName: name,
+        vendor: "",
+        kind: "unknown",
+        source: issue.origin === "project" ? "oxp-project" : "oxp-global",
+        oxpPath: issue.path,
+        availability: "invalid",
+        validation: "unverified",
+        parameters: [],
+        usages: [],
+        diagnostic: issue.message,
+      },
+    });
+  }
   return {
     plugins,
     reads,
@@ -99,7 +165,7 @@ export async function frameOxpCatalogEntry(registration: RegisterOxpOptions): Pr
     let supported = true;
     let diagnostic: string | undefined;
     try {
-      selectOxpTarget(pkg.manifest, registration.target);
+      checkOxpHost(pkg.manifest, undefined, registration.target);
     } catch (error) {
       supported = false;
       diagnostic = error instanceof Error ? error.message : String(error);
@@ -112,6 +178,7 @@ export async function frameOxpCatalogEntry(registration: RegisterOxpOptions): Pr
         handle: sourceHash(`oxp:frame:${JSON.stringify({ ...registration, path: oxpPath })}`),
         pluginId: pm.pluginId,
         pluginVersion: pm.pluginVersion,
+        hostRange: pluginHostRange(pm),
         displayName: pm.displayName,
         vendor: pm.vendor,
         source: "oxp-project",

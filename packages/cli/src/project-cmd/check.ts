@@ -4,11 +4,9 @@ import { basename, dirname, join, resolve } from "node:path";
 import { loadProject } from "@oxitone/core";
 import { resolveProjectOxpDependencies } from "@oxitone/oxp";
 import {
-  compareSemver,
   decodeProjectSnapshot,
   ErrorCode,
   OxitoneError,
-  parseSemver,
   PROJECT_FORMAT_VERSION,
   PROTOCOL_VERSION,
   SOURCE_PROJECT_FORMAT_VERSION,
@@ -207,19 +205,7 @@ export async function checkProjectAtPath(
 
   if (resolvedSource?.config?.plugins?.dependencies) {
     try {
-      const deps = await resolveProjectOxpDependencies(projectRoot, resolvedSource.config);
-      const parsedHost = parseSemver(hostVersion);
-      for (const dep of deps) {
-        const minHost = parseSemver(dep.manifest.plugin.minHostVersion);
-        if (parsedHost && minHost && compareSemver(minHost, parsedHost) > 0) {
-          issues.push({
-            severity: "error",
-            code: ErrorCode.PluginAbiMismatch,
-            message: `OXP plugin ${dep.pluginId}@${dep.pluginVersion} requires host >= ${dep.manifest.plugin.minHostVersion} (current ${hostVersion})`,
-            remediation: "oxitone upgrade",
-          });
-        }
-      }
+      await resolveProjectOxpDependencies(projectRoot, resolvedSource.config, hostVersion);
     } catch (error) {
       issues.push({
         severity: "error",

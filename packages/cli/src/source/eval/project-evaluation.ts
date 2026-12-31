@@ -121,6 +121,7 @@ export async function evaluateSourceProject(
     const bundle = join(directory, "project.mjs");
     await writeFile(bundle, bundleCode(result, entry, assetBaseDir));
     const value = (await runEvaluationProcess(bundle, key, dirname(entry), signal, 10_000, "project-worker")) as {
+      snapshot: PreviewSnapshotFrame["snapshot"];
       sites: { handle: string; patternId: string; invocations: number; source: unknown }[];
       patternSources?: Record<string, unknown>;
       reads: SourceRead[];
@@ -139,7 +140,7 @@ export async function evaluateSourceProject(
       allowPlugins?: EngineOptions["allowPlugins"];
       loadBuiltins?: boolean;
     };
-    const manifestOxp = await resolveManifestOxpPlugins(projectRoot, files);
+    const manifestOxp = await resolveManifestOxpPlugins(projectRoot, files, value.snapshot);
     const codeOxp = value.oxpPlugins ?? [];
     const oxpPlugins = mergeOxpPlugins(manifestOxp.oxpPlugins, codeOxp);
     const codeOxpUis = await extractOxpDeclarativeUis(codeOxp);

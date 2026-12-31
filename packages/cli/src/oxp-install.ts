@@ -1,43 +1,9 @@
 import { randomBytes } from "node:crypto";
-import { cp, mkdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import process from "node:process";
-import { inspectOxp, resolveGlobalPluginDirs } from "@oxitone/oxp";
-import {
-  ErrorCode,
-  OxitoneError,
-  sourceProjectConfigSchema,
-  type ProjectPluginDependency,
-  type SourceProjectConfig,
-} from "@oxitone/protocol";
-
-export async function readProjectConfig(projectRoot: string): Promise<SourceProjectConfig | undefined> {
-  const manifestPath = join(projectRoot, "oxitone.json");
-  let raw: string;
-  try {
-    raw = await readFile(manifestPath, "utf8");
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException)?.code === "ENOENT") return undefined;
-    throw err;
-  }
-  let parsedJson: unknown;
-  try {
-    parsedJson = JSON.parse(raw);
-  } catch (err) {
-    throw new OxitoneError(
-      ErrorCode.InvalidProject,
-      `invalid oxitone.json: ${err instanceof Error ? err.message : String(err)}`,
-    );
-  }
-  const parsed = sourceProjectConfigSchema.safeParse(parsedJson);
-  if (!parsed.success) {
-    throw new OxitoneError(
-      ErrorCode.InvalidProject,
-      `invalid oxitone.json: ${parsed.error.issues[0]?.message ?? parsed.error.message}`,
-    );
-  }
-  return parsed.data;
-}
+import { checkOxpHost, inspectOxp, loadProjectOxpManifest, resolveGlobalPluginDirs } from "@oxitone/oxp";
+import { ErrorCode, OxitoneError, type ProjectPluginDependency, type SourceProjectConfig } from "@oxitone/protocol";
 
 async function isSameRealPath(a: string, b: string): Promise<boolean> {
   try {
@@ -94,54 +60,78 @@ export async function cmdInstall(args: string[], usage: () => never): Promise<vo
   }
   const sourcePath = resolve(source);
   const inspected = await inspectOxp(sourcePath);
+  checkOxpHost(inspected.manifest);
   const globalDir = resolveGlobalPluginDirs()[0];
   if (globalInstall && !globalDir) {
     throw new OxitoneError(ErrorCode.AssetUnavailable, "no global OXP plugin directory is configured");
   }
   const destDir = globalInstall ? globalDir! : join(projectRoot, "plugins");
+  const existing = !globalInstall && updateManifest ? await loadProjectOxpManifest(projectRoot) : undefined;
   await mkdir(destDir, { recursive: true });
+  if (!(await lstat(destDir)).isDirectory())
+    throw new OxitoneError(ErrorCode.PluginInstallFailed, "Refusing a linked installation directory");
   const fileName = safeInstallFileName(sourcePath, inspected.manifest.plugin.pluginId);
   const destPath = join(destDir, fileName);
 
-  if (!(await isSameRealPath(sourcePath, destPath))) {
-    const st = await stat(sourcePath);
-    const staging = `${destPath}.install.${process.pid}.${randomBytes(8).toString("hex")}`;
-    try {
-      await cp(sourcePath, staging, { recursive: st.isDirectory(), force: true, errorOnExist: true });
-      await rm(destPath, { recursive: true, force: true });
-      await rename(staging, destPath);
-    } catch (err) {
-      await rm(staging, { recursive: true, force: true }).catch(() => {});
-      throw err;
-    }
-  }
-
-  if (!globalInstall && updateManifest) {
-    const manifestPath = join(projectRoot, "oxitone.json");
-    const existing = await readProjectConfig(projectRoot);
+  const manifestPath = join(projectRoot, "oxitone.json");
+  const suffix = process.pid + "." + randomBytes(8).toString("hex");
+  const manifestTemp = manifestPath + ".install." + suffix;
+  const staging = destPath + ".install." + suffix;
+  const previous = destPath + ".previous." + suffix;
+  let moved = false;
+  let published = false;
+  try {
     if (existing) {
       const pluginId = inspected.manifest.plugin.pluginId;
-      const existingDep = existing.plugins?.dependencies?.[pluginId];
-      const mergedTargets = mergeTargetLocks(existingDep, inspected);
+      const targets = mergeTargetLocks(existing.plugins?.dependencies?.[pluginId], inspected);
       const nextDep: ProjectPluginDependency = {
         version: `^${inspected.manifest.plugin.pluginVersion}`,
         scope: "project",
         sha256: inspected.oxpSha256,
-        ...(mergedTargets ? { targets: mergedTargets } : {}),
+        ...(targets ? { targets } : {}),
       };
       const next: SourceProjectConfig = {
         ...existing,
-        plugins: {
-          ...existing.plugins,
-          dependencies: {
-            ...existing.plugins?.dependencies,
-            [pluginId]: nextDep,
-          },
-        },
+        plugins: { ...existing.plugins, dependencies: { ...existing.plugins?.dependencies, [pluginId]: nextDep } },
       };
-      await writeFile(manifestPath, `${JSON.stringify(next, null, 2)}\n`, "utf8");
+      await writeFile(manifestTemp, JSON.stringify(next, null, 2) + "\n", { flag: "wx" });
     }
+    if (!(await isSameRealPath(sourcePath, destPath))) {
+      const st = await stat(sourcePath);
+      await cp(sourcePath, staging, { recursive: st.isDirectory(), force: false, errorOnExist: true });
+      if ((await inspectOxp(staging)).oxpSha256 !== inspected.oxpSha256)
+        throw new OxitoneError(ErrorCode.SourceChanged, "OXP changed during installation");
+      const destination = await lstat(destPath).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== "ENOENT") throw error;
+        return undefined;
+      });
+      if (destination) {
+        if (
+          destination.isSymbolicLink() ||
+          (await inspectOxp(destPath)).manifest.plugin.pluginId !== inspected.manifest.plugin.pluginId
+        )
+          throw new OxitoneError(ErrorCode.PluginTaskConflict, "OXP destination belongs to another package");
+        await rename(destPath, previous);
+        moved = true;
+      }
+      await rename(staging, destPath);
+      published = true;
+    }
+    if (existing) {
+      if (JSON.stringify(await loadProjectOxpManifest(projectRoot)) !== JSON.stringify(existing)) {
+        throw new OxitoneError(ErrorCode.SourceChanged, "Project manifest changed during installation");
+      }
+      await rename(manifestTemp, manifestPath);
+    }
+  } catch (error) {
+    if (published) await rename(destPath, staging);
+    if (moved) await rename(previous, destPath);
+    throw error;
+  } finally {
+    await rm(staging, { recursive: true, force: true });
+    if (existing) await rm(manifestTemp, { force: true });
   }
+  if (moved) await rm(previous, { recursive: true, force: true });
   console.log(
     JSON.stringify(
       {

@@ -5018,6 +5018,7 @@ dependencies = [
  "oxitone-core",
  "oxitone-importers",
  "oxitone-oxp",
+ "semver",
  "serde",
  "serde_json",
  "tempfile",

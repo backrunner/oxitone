@@ -94,7 +94,7 @@ export function parseInspectionArgs(args: string[]) {
 
 async function inspectSnapshot(input: string, options: InspectAudioOptions) {
   const project = await loadInput(input);
-  const manifestOxp = await resolveManifestOxpPlugins(project.assetBaseDir);
+  const manifestOxp = await resolveManifestOxpPlugins(project.assetBaseDir, undefined, project.snapshot);
   const engine = createEngine(
     engineOptionsSchema.parse({
       ...(manifestOxp.policy ? { allowPlugins: manifestOxp.policy } : {}),

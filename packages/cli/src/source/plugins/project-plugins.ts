@@ -14,7 +14,7 @@ import {
 } from "@oxitone/protocol";
 import { builtinCatalogPlugins } from "./builtin-catalog.js";
 import { canonicalPathSync, frameOxpCatalogEntry, oxpReadEvidencePaths } from "./oxp-discovery.js";
-import { discoverProjectPlugins, type DiscoveredPlugin } from "./plugin-discovery.js";
+import { discoverProjectPlugins, hostAvailability, type DiscoveredPlugin } from "./plugin-discovery.js";
 import { captureSourceReads, checkSourceReads, type SourceRead } from "../files/read-set.js";
 import { runEvaluationProcess } from "../eval/evaluation-process.js";
 import { sourceHash } from "../syntax/program.js";
@@ -148,6 +148,7 @@ export class ProjectPluginCatalog {
           source: "project",
           kind: manifest.kind,
           availability: "available",
+          ...hostAvailability(manifest),
           validation: "unverified",
           libraryPath: registration.libraryPath,
           ...(registration.expectedHash ? { sha256: registration.expectedHash } : {}),
@@ -158,9 +159,7 @@ export class ProjectPluginCatalog {
     }
     for (const oxpReg of frame?.oxpPlugins ?? []) {
       const targetKey = canonicalPathSync(oxpReg.path);
-      if (
-        plugins.some((plugin) => plugin.oxpRegistration && canonicalPathSync(plugin.oxpRegistration.path) === targetKey)
-      )
+      if (plugins.some((plugin) => plugin.entry.oxpPath && canonicalPathSync(plugin.entry.oxpPath) === targetKey))
         continue;
       const entry = await frameOxpCatalogEntry(oxpReg);
       check();
@@ -235,6 +234,8 @@ export class ProjectPluginCatalog {
     const plugin = this.plugins.find((plugin) => plugin.entry.handle === handle);
     if (!plugin) throw new OxitoneError(ErrorCode.EditTargetMissing, "plugin catalog selection expired");
     if (plugin.entry.source === "builtin") return;
+    if (plugin.entry.availability === "unsupported" && plugin.entry.hostRange)
+      throw new OxitoneError(ErrorCode.PluginAbiMismatch, plugin.entry.diagnostic ?? "No compatible plugin build");
     if (plugin.entry.vst3) return this.vst3.inspect(plugin, frame?.allowPlugins ?? "signed-only", signal, check);
     if (!plugin.registration && !plugin.oxpRegistration)
       throw new OxitoneError(ErrorCode.AssetUnavailable, "plugin has no available platform library");

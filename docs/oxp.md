@@ -99,6 +99,54 @@ oxitone oxp typegen --project .
 oxitone oxp typegen --project . --out types/oxitone-plugins.d.ts
 ```
 
+## Discovery, host compatibility and updates
+
+Add `minHostVersion` and, if needed, `maxHostVersionExclusive` to the plugin manifest.
+With `"minHostVersion": "0.1.0"` and `"maxHostVersionExclusive": "0.2.0"`, Oxitone 0.1.2 can
+load the plugin and 0.2.0 cannot. These SemVer bounds are independent of `pluginVersion`,
+the ABI and the target architecture. Rust authors can set both bounds with
+`PluginMeta::min_host_version` and `PluginMeta::max_host_version_exclusive`.
+
+The DAW watches project and global plugin folders. Adding or removing a package refreshes
+the catalog within a few seconds without changing the running graph. Run a scan for details,
+including unreadable packages and the reason a version is incompatible.
+
+```sh
+oxitone oxp scan --project .
+oxitone oxp registry ./releases
+oxitone oxp configure --registry ./releases/registry.json --mode check
+oxitone oxp scan --global
+oxitone oxp update --global --check
+oxitone oxp update acme.gain --global
+```
+
+Publishers can generate `registry.json` from a directory of solid packages. The solid
+`pnpm build:oxp` workflow generates it automatically. Keep the index and the files it lists
+together. Use a trusted local directory or serve them over HTTPS. For HTTPS, sign the exact
+index bytes with Ed25519, serve the raw 64-byte signature at `registry.json.sig`, and
+distribute the PEM public key separately. Downloads cannot redirect. Pass the index URL
+and `--public-key /path/to/publisher.pem` to `configure`. Keep the private key offline.
+
+No registry is configured by default. After configuration, the DAW checks daily and retries
+after an hour on failure. `oxitone oxp configure --mode apply` enables automatic side-by-side
+installation in the first user plugin directory. `--mode off` stops background checks.
+CI and `OXITONE_NO_UPDATE_CHECK=1` also disable them. The user configuration lives at
+`~/.config/oxitone/oxp-updates.json`, overridable via `OXITONE_OXP_CONFIG`.
+
+Updates select a stable version within the installed version's caret range, preserving
+publisher, ID, kind and ABI major. Project updates require an explicit `oxitone oxp update --project .`
+and respect the project's version limits and locks. A path, archive hash or target hash pins a
+dependency. An install or DAW assignment that wrote a lock stays pinned. Review and change
+that lock explicitly to select another version. Existing source references keep their
+authored versions. A verified download is published alongside the old copy. Pin the old
+version to return to it. Registry-only entries, development bundles, prereleases, npm
+packages, external VST3s and embedded plugins are never installed by this updater.
+
+For SDK integration use `scanOxpPlugins` for the complete local inventory, `writeOxpRegistry`
+to publish, and `manageOxpUpdates({ mode, source, projectRoot })` for `scan`, `check` or
+`apply`. Scans expose `registryOnly` for compatible missing IDs and `registryError` when the
+index is unavailable. Updates require a fresh valid index.
+
 ## Packaging SDKs (TypeScript and Rust)
 
 ### TypeScript (`oxitone/oxp` / `@oxitone/oxp`)

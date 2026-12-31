@@ -1,10 +1,14 @@
 import { readFile, realpath, stat } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { OXP_HOST_VERSION } from "@oxitone/oxp";
 import {
   pluginInstallManifestSchema,
+  supportsPluginHost,
+  pluginHostRange,
   ErrorCode,
   OxitoneError,
   type PluginCatalogEntry,
+  type PluginManifest,
   type RegisterOxpOptions,
   type RegisterPluginOptions,
   type Vst3Source,
@@ -27,6 +31,17 @@ const contained = (root: string, path: string) => {
   const suffix = relative(root, path);
   return !isAbsolute(suffix) && suffix !== ".." && !suffix.startsWith("../");
 };
+
+export function hostAvailability(manifest: PluginManifest) {
+  const hostRange = pluginHostRange(manifest);
+  return supportsPluginHost(manifest, OXP_HOST_VERSION)
+    ? { hostRange }
+    : {
+        hostRange,
+        availability: "unsupported" as const,
+        diagnostic: `Requires Oxitone ${hostRange} (current ${OXP_HOST_VERSION})`,
+      };
+}
 export const npmPackageName = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
 async function json(path: string): Promise<{ value: unknown; reads: SourceRead[] }> {
   const info = await stat(path);
@@ -134,12 +149,13 @@ export async function discoverProjectPlugins(
           vendor: plugin.vendor,
           kind: plugin.manifest.kind,
           availability: platform ? "available" : "unsupported",
+          ...hostAvailability(plugin.manifest),
           validation: "unverified",
           parameters: plugin.manifest.parameters,
           usages: [],
           ...(plugin.license ? { license: plugin.license } : {}),
         };
-        if (!platform) {
+        if (!platform || entry.availability !== "available") {
           plugins.push({ entry, reads: evidence });
           continue;
         }
