@@ -214,6 +214,7 @@ impl OxpPackage {
         requested_target: Option<&str>,
         cache_dir: Option<&Path>,
     ) -> Result<MaterializedTarget, OxitoneError> {
+        self.manifest().plugin.manifest.check_host_version()?;
         let (target_id, artifact) = select_target(self.manifest(), requested_target)?;
         let oxp_sha256 = self.oxp_sha256();
         match self {

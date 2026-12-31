@@ -142,7 +142,7 @@
 ```
 
 - **搜索目录顺序**：
-  1. 项目内：`<projectRoot>/plugins` 及 `oxitone.json` `plugins.directories` 中声明的相对目录（拒绝逃逸项目根）。
+  1. 项目内按顺序搜索 `oxitone.json` 的 `plugins.directories` 与 `<projectRoot>/plugins`，拒绝逃逸项目根。
   2. 全局（当 `plugins.resolveGlobal !== false`）：环境变量 `OXITONE_PLUGINS_DIR`（多路径按平台分隔符拆分），随后 OS 默认路径：
      - macOS：`~/Library/Audio/Plug-Ins/Oxitone`、`/Library/Audio/Plug-Ins/Oxitone`
      - Linux：`$XDG_DATA_HOME/oxitone/plugins`（默认 `~/.local/share/oxitone/plugins`）、`/usr/local/share/oxitone/plugins`
@@ -152,6 +152,20 @@
   - `project`：仅解析项目内目录（支持可选 `path` 显式指向项目内相对 `.oxp`）。
   - `global`：仅解析全局目录（当 `plugins.resolveGlobal === false` 时拒绝回退全局，且不允许声明项目相对 `path`）。
 - **完整性与策略**：若声明了 `sha256` 或 `targets[target].sha256`，宿主在解析和加载前双重校验；`plugins.policy` 为 `"signed-only"`（默认）或 `"any"`；`plugins.loadBuiltins` 默认 `true`，设为 `false` 时宿主、CLI 与 GPUI Preview 均以零内嵌插件模式启动并允许 `oxitone.*.oxp` 接管全部第一方插件。
+
+### 5.1 宿主兼容与自动发现
+
+- `pluginVersion` 标识插件版本。`minHostVersion` 必填且包含下界，`maxHostVersionExclusive` 可选且排除上界。两者按 SemVer 比较，忽略构建元数据，拒绝空区间。宿主使用与引擎同步发布的 Oxitone 版本。ABI major、目标架构、二进制格式和入口符号单独校验。
+- `scanOxpPlugins` 遍历配置目录、默认项目目录、允许的全局目录的直接子项。只读清单，保留重复副本和损坏文件的逐项诊断，跳过符号链接与特殊文件。选择依赖时先过滤宿主、目标、版本范围、作用域和锁定摘要，再按项目优先、版本降序、目录顺序选择。裸完整版本精确匹配。显式路径不回退。加载前复核包与目标摘要。
+- 已写入源文件的 Channel 乐器、效果器、Bus insert 引用具体版本。工程求值在原有依赖范围内优先保留该版本。自动发现或更新不能重写引用、改变工程锁或直接替换运行中的实例。
+
+### 5.2 Registry v1 与更新
+
+- Solid 批量构建同时产出 `registry.json` 和私有构建缓存 `index.json`。前者遵循 `schemas/oxp-registry.schema.json`，包含 `formatVersion: 1` 和至多 4096 条 `releases`。每条声明插件 ID、版本、vendor、kind、ABI、宿主范围、同级文件名、OXP1 页脚的 `oxpSha256` 与逐目标二进制 SHA-256。同一 ID、版本优先级、目标不得重复。发布时逐包完整校验，再原子替换索引。无法识别的现有索引、设置、缓存与项目格式保留原文。
+- 信任源只来自用户配置或显式 CLI 参数。可指定受信任的本地索引，或 HTTPS 索引及独立获取的 Ed25519 PEM 公钥。签名为索引地址追加 `.sig`，内容为覆盖索引原始字节的 64 字节签名。拒绝重定向、凭据、查询、片段和任意下载 URL。索引上限 4 MiB、15 秒，包上限 512 MiB、90 秒，解包总预算 1 GiB。索引验签不会放宽原生加载策略。
+- `scan` 输出逐个本地副本、损坏项、宿主范围、候选与仅 registry 收录的兼容稳定版。索引离线时保留本地结果和 `registryError`。`update --check` 与 `update` 必须取得当前有效索引。只在相同 ID、vendor、kind 和 ABI major 内，选取宿主和目标匹配、符合已装版本的 caret 约束及工程约束的最高稳定版本。无本地副本、开发目录包、预发布版、路径或摘要锁、系统目录均跳过。版本已满足时不补装中间版本。
+- 下载进入安装目录的独立临时目录。核对当前包、下载包、各目标摘要与清单身份，使用同文件系统硬链接以 `<id>@<version>.oxp` 原子发布。相同包重复操作幂等，冲突拒绝覆盖。保留旧包，可用精确版本或摘要选回。下载和验证失败不替换本地包。更新器不执行插件、npm 脚本或工程代码，不管理外部 VST3。
+- 用户设置位于 `~/.config/oxitone/oxp-updates.json`，可由 `OXITONE_OXP_CONFIG` 覆盖。未配置无网络动作，配置后默认 `check`，`off` 关闭后台任务，`apply` 只向首个用户全局目录并排安装。开启监视的 DAW 会话启动及每小时检查是否到期，独立进程加互斥锁，成功缓存 24 小时，失败保留上次可用索引并在 1 小时后重试。CI 或 `OXITONE_NO_UPDATE_CHECK=1` 禁止后台检查。工程内更新只由显式命令触发。
 
 ## 6. 专用打包 SDK 与 CLI
 
@@ -165,6 +179,10 @@
   - `oxitone oxp inspect <plugin.oxp>`
   - `oxitone oxp verify <plugin.oxp> [--sha256 <hex>]`
   - `oxitone oxp list [--project <dir>] [--global-only]`
+  - `oxitone oxp registry <directory>`
+  - `oxitone oxp configure [--registry <file|https-url> [--public-key <pem>]] [--mode off|check|apply]`
+  - `oxitone oxp scan [--project <dir> | --global] [--registry <file|https-url> [--public-key <pem>]]`
+  - `oxitone oxp update [pluginId] [--project <dir> | --global] [--check] [--registry <file|https-url> [--public-key <pem>]]`
   - `oxitone oxp install <plugin.oxp> [--global | --project <dir>] [--no-manifest]`
   - `oxitone oxp typegen [--project <dir>] [--out <file.d.ts>]`
 - **宿主加载与解耦开关**：

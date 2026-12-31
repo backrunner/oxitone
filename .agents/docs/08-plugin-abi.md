@@ -112,7 +112,7 @@ try {
 - 注册是同步的控制线程操作；只加载显式路径，不扫描目录、不联网。
 - `manifest` 必填，格式由 `PluginManifest` 与
   `schemas/plugin-manifest.schema.json` 定义：pluginId、pluginVersion、
-  abiMajor/abiMinor、minHostVersion、kind、输入/输出布局、完整有序参数表、
+  abiMajor/abiMinor、minHostVersion、可选 maxHostVersionExclusive、kind、输入/输出布局、完整有序参数表、
   sidechainInput、reportsTail 和可选 maxPolyphony。
 - 宿主先检查 manifest 版本、读取文件 hash、执行签名策略，再加载库和解析
   `oxitone_plugin_entry_v1`。库的初始化器可能在 descriptor 校验之前运行。
@@ -155,9 +155,12 @@ const OxiPluginEntryV1 *oxitone_plugin_entry_v1(void);
 ```
 
 入口返回静态元数据和函数表；前缀是 `abi_major, abi_minor, struct_size`。
-major 必须为 3，struct_size 至少覆盖宿主 v3 记录，minor 扩展只能追加兼容字段，
-使用 `minHostVersion` 声明所需宿主版本（严格 SemVer）。descriptor/entry/manifest
-的 ABI 版本必须互相匹配。所有 C 字符串是有效、NUL 结尾的 UTF-8。
+major 必须为 1，struct_size 至少覆盖宿主 v1 记录，minor 扩展只能追加兼容字段。
+descriptor/entry/manifest 的 ABI 版本必须互相匹配。所有 C 字符串是有效、NUL 结尾的 UTF-8。
+
+清单用严格 SemVer 声明宿主范围，包含 `minHostVersion`，排除可选的
+`maxHostVersionExclusive`。上界必须高于下界。Rust SDK 的 `PluginMeta::max_host_version_exclusive`
+写入清单，C descriptor 布局保持不变。发现时标记不兼容，显式注册时在加载动态库前拒绝。
 
 生命周期：
 
@@ -204,7 +207,7 @@ segment 内按参数索引合并，最后的值生效。暂存空间在 compile 
   成本由 plugin_process benchmark 覆盖。
 - create 返回 NULL 或 prepare 返回非零：compile 报 RealtimeFault，保留旧可播放图。
 - hash、签名、descriptor/manifest 不匹配：PluginManifestMismatch。
-- ABI major、最小宿主版本、入口 record 太短、入口 symbol 缺失：PluginAbiMismatch。
+- ABI major 或宿主版本不匹配、入口 record 太短、入口 symbol 缺失均返回 PluginAbiMismatch。
 - 路径或动态库加载失败：AssetUnavailable。
 
 原生插件与宿主同进程，是显式信任的本机代码。ABI 校验不能防止任意无效指针、

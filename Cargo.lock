@@ -5027,6 +5027,7 @@ dependencies = [
 name = "oxitone-core"
 version = "0.1.2"
 dependencies = [
+ "semver",
  "serde",
  "serde_json",
  "sha2 0.11.3",
@@ -5214,7 +5215,6 @@ dependencies = [
  "rustfft",
  "rustix",
  "rusty_flac",
- "semver",
  "serde",
  "serde_json",
  "sha2 0.11.3",

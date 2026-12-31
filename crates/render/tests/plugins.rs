@@ -110,6 +110,11 @@ fn loader_rejects_incompatible_metadata_and_failed_lifecycle() {
     check(&opts, codes::PLUGIN_ABI_MISMATCH);
     opts.manifest.min_host_version = "invalid".into();
     check(&opts, codes::PLUGIN_MANIFEST_MISMATCH);
+    opts = fixture::options(path);
+    opts.manifest.max_host_version_exclusive = Some(env!("CARGO_PKG_VERSION").into());
+    check(&opts, codes::PLUGIN_ABI_MISMATCH);
+    opts.manifest.max_host_version_exclusive = Some(opts.manifest.min_host_version.clone());
+    check(&opts, codes::PLUGIN_MANIFEST_MISMATCH);
     let wrong_abi = fixture::build_c("abi", &["FIXTURE_ABI=4"], false);
     check(&fixture::options(&wrong_abi), codes::PLUGIN_ABI_MISMATCH);
     let plugin = fixture::load(&fixture::options(path));

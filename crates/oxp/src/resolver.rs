@@ -93,7 +93,11 @@ pub fn discover_in_dir(dir: &Path, origin: PluginOrigin) -> Vec<DiscoveredOxp> {
         return Vec::new();
     };
     let mut paths: Vec<PathBuf> = read_dir
-        .filter_map(|e| e.ok().map(|entry| entry.path()))
+        .filter_map(|e| {
+            let entry = e.ok()?;
+            let ty = entry.file_type().ok()?;
+            (ty.is_file() || ty.is_dir()).then(|| entry.path())
+        })
         .filter(|p| p.extension().is_some_and(|ext| ext == "oxp"))
         .collect();
     paths.sort();
@@ -111,6 +115,33 @@ pub fn discover_in_dir(dir: &Path, origin: PluginOrigin) -> Vec<DiscoveredOxp> {
     found
 }
 
+/// Bare complete versions pin exactly. Commas and spaces both join constraints.
+pub fn version_requirement(range: &str) -> Result<VersionReq, OxitoneError> {
+    let range = range.trim();
+    if matches!(range, "latest" | "*") {
+        return Ok(VersionReq::STAR);
+    }
+    let invalid = || {
+        OxitoneError::new(
+            codes::INVALID_PROJECT,
+            format!("invalid plugin version requirement {range:?}"),
+        )
+    };
+    let normalized = range.replace(',', " ");
+    let mut tokens = normalized.split_whitespace();
+    let mut parts = Vec::new();
+    while let Some(token) = tokens.next() {
+        if matches!(token, ">" | ">=" | "<" | "<=" | "=" | "~" | "^") {
+            parts.push(format!("{token}{}", tokens.next().ok_or_else(invalid)?));
+        } else if Version::parse(token).is_ok() {
+            parts.push(format!("={token}"));
+        } else {
+            parts.push(token.to_owned());
+        }
+    }
+    VersionReq::parse(&parts.join(", ")).map_err(|_| invalid())
+}
+
 /// Resolve a plugin ID (and optional semver range) across project-local and global directories.
 /// Project-local packages shadow global packages when `scope == PluginScope::Auto`.
 pub fn resolve_plugin(
@@ -120,15 +151,7 @@ pub fn resolve_plugin(
     project_dirs: &[PathBuf],
     global_dirs: &[PathBuf],
 ) -> Result<DiscoveredOxp, OxitoneError> {
-    let req = version_req
-        .map(VersionReq::parse)
-        .transpose()
-        .map_err(|e| {
-            OxitoneError::new(
-                codes::INVALID_PROJECT,
-                format!("invalid plugin version requirement {version_req:?}: {e}"),
-            )
-        })?;
+    let req = version_requirement(version_req.unwrap_or("*"))?;
     let mut search_sets: Vec<(PluginOrigin, &[PathBuf])> = Vec::new();
     match scope {
         PluginScope::Auto => {
@@ -138,6 +161,7 @@ pub fn resolve_plugin(
         PluginScope::Project => search_sets.push((PluginOrigin::Project, project_dirs)),
         PluginScope::Global => search_sets.push((PluginOrigin::Global, global_dirs)),
     }
+    let mut incompatible = None;
     for (origin, dirs) in search_sets {
         let mut best: Option<(Version, DiscoveredOxp)> = None;
         for dir in dirs {
@@ -149,12 +173,20 @@ pub fn resolve_plugin(
                 let Ok(ver) = Version::parse(&pm.plugin_version) else {
                     continue;
                 };
-                if let Some(req) = &req {
-                    if !req.matches(&ver) {
-                        continue;
-                    }
+                if !req.matches(&ver) {
+                    continue;
                 }
-                if best.as_ref().is_none_or(|(b, _)| ver > *b) {
+                if let Err(err) = pm
+                    .check_host_version()
+                    .and_then(|_| crate::select_target(&item.manifest, None).map(|_| ()))
+                {
+                    incompatible.get_or_insert(err);
+                    continue;
+                }
+                if best
+                    .as_ref()
+                    .is_none_or(|(b, _)| ver.cmp_precedence(b).is_gt())
+                {
                     best = Some((ver, item));
                 }
             }
@@ -162,6 +194,9 @@ pub fn resolve_plugin(
         if let Some((_, found)) = best {
             return Ok(found);
         }
+    }
+    if let Some(error) = incompatible {
+        return Err(error);
     }
     Err(OxitoneError::new(
         codes::ASSET_UNAVAILABLE,

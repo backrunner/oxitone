@@ -43,8 +43,8 @@ export {
   type OxpPackageHandle,
 } from "./package.js";
 export { convertOxp, type ConvertOxpOptions } from "./convert.js";
+export { loadProjectOxpManifest } from "./project-manifest.js";
 export {
-  loadProjectOxpManifest,
   oxpPackConfigSchema,
   packOxpFromConfig,
   resolveProjectOxp,
@@ -62,14 +62,38 @@ export {
 } from "./pack.js";
 export { generatePluginDts, generateProjectPluginsDts } from "./typegen.js";
 export {
+  compareInstalledOxp,
+  compareOxpRegistry,
+  createOxpRegistry,
+  parseOxpRegistry,
+  type OxpUpdate,
+  type OxpUpdateStatus,
+} from "./registry.js";
+export { writeOxpRegistry } from "./registry-publish.js";
+export { normalizeRegistrySource, readOxpRegistry, type OxpRegistrySource } from "./registry-source.js";
+export {
+  manageOxpUpdates,
+  type OxpManagementOptions,
+  type OxpManagementReport,
+  type OxpPluginReport,
+} from "./updates.js";
+export {
+  checkOxpHost,
+  OXP_HOST_VERSION,
+  scanOxpPlugins,
+  selectDiscoveredOxp,
   discoverAllOxpPlugins,
   discoverOxpPluginsInDir,
-  matchesVersionRange,
   resolveGlobalPluginDirs,
-  resolveOxpDependency,
-  resolveProjectOxpDependencies,
   resolveProjectPluginDirs,
+  type OxpInventory,
+  type OxpDiscoveryIssue,
   type DiscoveredOxp,
   type OxpOrigin,
+} from "./discovery.js";
+export {
+  matchesVersionRange,
+  resolveOxpDependency,
+  resolveProjectOxpDependencies,
   type ResolvedOxpDependency,
 } from "./resolver.js";

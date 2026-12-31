@@ -30,10 +30,7 @@ pub fn validate_manifest(manifest: &OxpManifest) -> Result<(), OxitoneError> {
     if pm.parameters.len() > oxitone_plugin::abi::OXI_MAX_PARAMS {
         return Err(oxp_err("plugin parameter count exceeds ABI 1.0 budget"));
     }
-    semver::Version::parse(&pm.plugin_version)
-        .map_err(|_| oxp_err("invalid pluginVersion semver"))?;
-    semver::Version::parse(&pm.min_host_version)
-        .map_err(|_| oxp_err("invalid minHostVersion semver"))?;
+    pm.host_interval()?;
     if manifest.targets.is_empty() || manifest.targets.len() > 32 {
         return Err(oxp_err(
             "OXP manifest must declare between 1 and 32 targets",
@@ -48,14 +45,14 @@ pub fn validate_manifest(manifest: &OxpManifest) -> Result<(), OxitoneError> {
         if !is_valid_target_id(target) {
             return Err(oxp_err(format!("unsupported OXP target id: {target:?}")));
         }
-        if !matches!(art.format.as_str(), "cdylib" | "wasm") {
+        if art.format != crate::targets::default_binary_format(target) {
             return Err(oxp_err(format!(
                 "unsupported OXP target format: {:?}",
                 art.format
             )));
         }
         if let Some(sym) = &art.symbol {
-            if sym.is_empty() || sym.len() > 128 {
+            if sym != "oxitone_plugin_entry_v1" {
                 return Err(oxp_err(format!("invalid symbol for target {target:?}")));
             }
         }

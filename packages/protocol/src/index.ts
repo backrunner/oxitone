@@ -195,6 +195,8 @@ export type {
 } from "./plugins/plugin.js";
 export { pluginInfoSchema } from "./plugins/plugin.js";
 export * from "./plugins/oxp.js";
+export * from "./plugins/oxp-registry.js";
+export { supportsPluginHost, pluginHostRange, type PluginHostRequirement } from "./plugins/host-version.js";
 export { presetSchema } from "./authoring/preset.js";
 export { previewFrameSchema, previewResponseSchema, PREVIEW_MAX_FRAME_BYTES } from "./engine/preview.js";
 export type { PreviewFrame, PreviewSnapshotFrame, PreviewResponse } from "./engine/preview.js";

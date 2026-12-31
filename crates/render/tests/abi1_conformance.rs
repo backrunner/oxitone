@@ -53,6 +53,7 @@ fn manifest() -> PluginManifest {
         abi_major: 1,
         abi_minor: 0,
         min_host_version: "0.1.0".into(),
+        max_host_version_exclusive: None,
         kind: "instrument".into(),
         input_layout: "none".into(),
         output_layout: "stereo".into(),

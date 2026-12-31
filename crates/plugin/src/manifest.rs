@@ -79,6 +79,14 @@ pub fn manifest_json_from_meta(meta: &PluginMeta) -> Result<String, &'static str
         crate::abi::ABI_MINOR
     );
     push_json_str(&mut out, min_host);
+    if let Some(max) = meta.max_host_version_exclusive {
+        out.push_str(",\"maxHostVersionExclusive\":");
+        push_json_str(
+            &mut out,
+            max.to_str()
+                .map_err(|_| "maxHostVersionExclusive must be UTF-8")?,
+        );
+    }
     out.push_str(",\"kind\":");
     push_json_str(
         &mut out,

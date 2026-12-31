@@ -24,15 +24,6 @@ export type OxpTargetId = z.infer<typeof oxpTargetIdSchema>;
 
 const utf8Encoder = new TextEncoder();
 
-const semverStringSchema = z
-  .string()
-  .min(5)
-  .max(128)
-  .regex(
-    /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?$/,
-    "must be a valid SemVer 2.0.0 version string",
-  );
-
 function hasControlChar(value: string): boolean {
   for (let i = 0; i < value.length; i++) {
     const code = value.charCodeAt(i);
@@ -62,7 +53,10 @@ export const oxpTargetArtifactSchema = z
     entry: safePackageRelativePath,
     sha256: sha256HexSchema,
     format: z.enum(["cdylib", "wasm"]),
-    symbol: z.string().min(1).max(128).optional(),
+    symbol: z
+      .string()
+      .regex(/^oxitone_plugin_entry_v1$/)
+      .optional(),
   })
   .strict();
 export type OxpTargetArtifact = z.infer<typeof oxpTargetArtifactSchema>;
@@ -94,9 +88,7 @@ export const oxpPresetEntrySchema = z
 export type OxpPresetEntry = z.infer<typeof oxpPresetEntrySchema>;
 
 export const oxpPluginSpecSchema = pluginManifestSchema
-  .extend({
-    pluginVersion: semverStringSchema,
-    minHostVersion: semverStringSchema,
+  .safeExtend({
     displayName: z.string().trim().min(1).max(256),
     vendor: z.string().trim().min(1).max(256),
     license: z.string().max(256).optional(),
@@ -115,7 +107,14 @@ export const oxpManifestSchema = z
       .partialRecord(oxpTargetIdSchema, oxpTargetArtifactSchema)
       .refine((value) => Object.keys(value).length > 0 && Object.keys(value).length <= 32, {
         message: "oxp manifest must declare between 1 and 32 targets",
-      }),
+      })
+      .refine(
+        (value) =>
+          Object.entries(value).every(([id, art]) => art?.format === (id === "wasm32-oxp" ? "wasm" : "cdylib")),
+        {
+          message: "OXP binary format does not match target",
+        },
+      ),
     ui: oxpUiSpecSchema.optional(),
     types: oxpAssetRefSchema.optional(),
     presets: z.array(oxpPresetEntrySchema).max(256).optional(),

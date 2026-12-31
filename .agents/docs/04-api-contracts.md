@@ -5,6 +5,12 @@ OXP 1.0 与统一 Plugin ABI 1.0 契约见 [27-oxp-plugin-standard.md](27-oxp-pl
 
 `Project.inspectAudio(options)` 与 `Session.inspectAudio(options)` 返回含 `analysis` 文件名的离线观察索引。原生 SDK 的 `readAudioAnalysis(report | path): Promise<AudioAnalysis>` 可单独读取文件。文件缺失或无法读取时返回 `AssetUnavailable`，文件格式无效时返回 `InvalidProject`，未知分析版本返回 `ProtocolVersionUnsupported`。完整契约见[离线音频观察](26-audio-inspection.md)。
 
+插件清单通过 `minHostVersion` 和可选的 `maxHostVersionExclusive` 限制宿主版本。
+`@oxitone/protocol` 导出 `supportsPluginHost`、`pluginHostRange`、`OxpRegistry` 与 `OxpRelease`。
+`@oxitone/oxp` 提供 `scanOxpPlugins`、`checkOxpHost`、`createOxpRegistry`、`writeOxpRegistry`、
+`readOxpRegistry`、`compareOxpRegistry`、`compareInstalledOxp` 与 `manageOxpUpdates`。
+后者的 `mode` 可为 `scan`、`check` 或 `apply`，省略 `projectRoot` 时仅处理全局插件。更新范围及校验见 [27 §5](27-oxp-plugin-standard.md)。
+
 Engine 1.7 新增 ChannelSpec.midiRoutes?: Record<instanceId, EntityId[]>。
 `channel.routeMidi(instance, [targetChannel, ...])` 连接该 owner 的乐器或 insert；空数组移除连接。
 `channel.midiRoutes` 返回防御性副本；目标必须属于同工程，循环/重复/失效引用在修改前拒绝。

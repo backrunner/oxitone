@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { parameterSpecSchema } from "../authoring/parameter.js";
+import { pluginHostFields, pluginVersionSchema, validHostInterval } from "./host-version.js";
 
 /** Named prepared resource slot declared by an ABI 1.0 plugin. */
 export const pluginResourceSlotSchema = z.object({
@@ -18,34 +19,36 @@ export const pluginIdSchema = z
   .refine((value) => !value.includes(".."), "pluginId cannot contain '..'");
 
 /** Expected metadata supplied by a plugin manifest (ABI 1.0 / OXP 1.0). */
-export const pluginManifestSchema = z.object({
-  pluginId: pluginIdSchema,
-  pluginVersion: z.string().min(1),
-  abiMajor: z.literal(1),
-  abiMinor: z.number().int().nonnegative(),
-  minHostVersion: z.string().min(1),
-  kind: z.enum(["instrument", "effect"]),
-  inputLayout: z.enum(["none", "mono", "stereo"]),
-  outputLayout: z.enum(["mono", "stereo"]),
-  parameters: z.array(parameterSpecSchema).max(4096),
-  sidechainInput: z.boolean(),
-  reportsTail: z.boolean(),
-  supportsState: z.boolean().optional(),
-  supportsResources: z.boolean().optional(),
-  configMigrate: z.boolean().optional(),
-  dynamicResources: z.boolean().optional(),
-  audioPassthrough: z.boolean().optional(),
-  audioTap: z.boolean().optional(),
-  uiOnlyParams: z.boolean().optional(),
-  transportAware: z.boolean().optional(),
-  midiInput: z.boolean().optional(),
-  midiOutput: z.boolean().optional(),
-  preferIsolation: z.boolean().optional(),
-  initialParamsInCreate: z.boolean().optional(),
-  stateSchema: z.string().min(1).optional(),
-  resources: z.array(pluginResourceSlotSchema).max(32).optional(),
-  maxPolyphony: z.number().int().positive().max(65536).optional(),
-});
+export const pluginManifestSchema = z
+  .object({
+    pluginId: pluginIdSchema,
+    pluginVersion: pluginVersionSchema,
+    abiMajor: z.literal(1),
+    abiMinor: z.number().int().nonnegative(),
+    ...pluginHostFields,
+    kind: z.enum(["instrument", "effect"]),
+    inputLayout: z.enum(["none", "mono", "stereo"]),
+    outputLayout: z.enum(["mono", "stereo"]),
+    parameters: z.array(parameterSpecSchema).max(4096),
+    sidechainInput: z.boolean(),
+    reportsTail: z.boolean(),
+    supportsState: z.boolean().optional(),
+    supportsResources: z.boolean().optional(),
+    configMigrate: z.boolean().optional(),
+    dynamicResources: z.boolean().optional(),
+    audioPassthrough: z.boolean().optional(),
+    audioTap: z.boolean().optional(),
+    uiOnlyParams: z.boolean().optional(),
+    transportAware: z.boolean().optional(),
+    midiInput: z.boolean().optional(),
+    midiOutput: z.boolean().optional(),
+    preferIsolation: z.boolean().optional(),
+    initialParamsInCreate: z.boolean().optional(),
+    stateSchema: z.string().min(1).optional(),
+    resources: z.array(pluginResourceSlotSchema).max(32).optional(),
+    maxPolyphony: z.number().int().positive().max(65536).optional(),
+  })
+  .refine(validHostInterval, "maxHostVersionExclusive must exceed minHostVersion");
 export type PluginManifest = z.infer<typeof pluginManifestSchema>;
 
 export const registerPluginOptionsSchema = z.object({

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { pluginManifestSchema } from "./plugin.js";
+import { oxpCatalogUpdateSchema } from "./oxp-registry.js";
 import { oxpPackageFormatSchema } from "./oxp.js";
 import { parameterSpecSchema } from "../authoring/parameter.js";
 import { vst3ClassIdSchema, vst3InfoSchema, vst3RenderReportSchema } from "./vst3.js";
@@ -72,6 +73,8 @@ export const pluginCatalogEntrySchema = z.object({
   source: z.enum(["builtin", "oxp-project", "oxp-global", "package", "project", "vst3"]),
   oxpPath: z.string().optional(),
   oxpFormat: oxpPackageFormatSchema.optional(),
+  hostRange: z.string().optional(),
+  registryStatus: oxpCatalogUpdateSchema.optional(),
   packageName: z.string().optional(),
   packageVersion: z.string().optional(),
   license: z.string().optional(),

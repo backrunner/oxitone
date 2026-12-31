@@ -18,6 +18,8 @@ pub struct PluginManifest {
     pub abi_major: u32,
     pub abi_minor: u32,
     pub min_host_version: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_host_version_exclusive: Option<String>,
     pub kind: String,
     pub input_layout: String,
     pub output_layout: String,
@@ -54,6 +56,63 @@ pub struct PluginManifest {
     pub resources: Option<Vec<PluginResourceSlotSpec>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_polyphony: Option<u32>,
+}
+
+impl PluginManifest {
+    /// Validate release metadata independently of the machine doing the packing.
+    pub fn host_interval(
+        &self,
+    ) -> Result<(semver::Version, Option<semver::Version>), crate::OxitoneError> {
+        let invalid = |field: &str| {
+            crate::OxitoneError::new(
+                crate::codes::PLUGIN_MANIFEST_MISMATCH,
+                format!("invalid {field} for {}", self.plugin_id),
+            )
+        };
+        let parse = |text: &str, field: &str| {
+            let v = semver::Version::parse(text).map_err(|_| invalid(field))?;
+            if text.len() > 128 || v.major.max(v.minor).max(v.patch) > 9_007_199_254_740_991 {
+                return Err(invalid(field));
+            }
+            Ok(v)
+        };
+        parse(&self.plugin_version, "pluginVersion")?;
+        let min = parse(&self.min_host_version, "minHostVersion")?;
+        let max = self
+            .max_host_version_exclusive
+            .as_deref()
+            .map(|s| parse(s, "maxHostVersionExclusive"))
+            .transpose()?;
+        if max
+            .as_ref()
+            .is_some_and(|upper| !min.cmp_precedence(upper).is_lt())
+        {
+            return Err(invalid("host version interval"));
+        }
+        Ok((min, max))
+    }
+
+    /// Check the running host release before resolving a dependency or loading code.
+    pub fn check_host_version(&self) -> Result<(), crate::OxitoneError> {
+        let (min, max) = self.host_interval()?;
+        let host = semver::Version::parse(env!("CARGO_PKG_VERSION")).expect("crate semver");
+        if host.cmp_precedence(&min).is_lt()
+            || max
+                .as_ref()
+                .is_some_and(|upper| !host.cmp_precedence(upper).is_lt())
+        {
+            return Err(crate::OxitoneError::new(
+                crate::codes::PLUGIN_ABI_MISMATCH,
+                format!(
+                    "{}@{} requires Oxitone >={min}{} (current {host})",
+                    self.plugin_id,
+                    self.plugin_version,
+                    max.map(|v| format!(" <{v}")).unwrap_or_default()
+                ),
+            ));
+        }
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

@@ -28,6 +28,7 @@ impl Plugin for TestSynth {
     const META: PluginMeta =
         PluginMeta::instrument(c"acme.test_synth", c"1.2.3", ChannelLayout::Stereo)
             .min_host_version(c"0.1.0")
+            .max_host_version_exclusive(c"0.2.0")
             .max_polyphony(8)
             .reports_tail(true)
             .params(&SYNTH_PARAMS);
@@ -140,6 +141,7 @@ fn safe_plugin_macros_and_manifest_generation() {
     assert!(synth_json.contains("\"smoothing\":\"one-pole\""));
     assert!(synth_json.contains("\"automation\":false"));
     assert!(synth_json.contains("\"maxPolyphony\":8"));
+    assert!(synth_json.contains("\"maxHostVersionExclusive\":\"0.2.0\""));
 
     let fx_json = manifest_json_from_meta(&TestSidechainFx::META).expect("fx manifest JSON");
     assert!(fx_json.contains("\"kind\":\"effect\""));

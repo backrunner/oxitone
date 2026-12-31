@@ -225,6 +225,7 @@ impl PluginDescriptor {
             abi_major: oxitone_plugin::abi::ABI_MAJOR,
             abi_minor: oxitone_plugin::abi::ABI_MINOR,
             min_host_version: min_host_version.to_owned(),
+            max_host_version_exclusive: None,
             kind: match self.kind {
                 PluginKind::Instrument => "instrument".into(),
                 PluginKind::Effect => "effect".into(),

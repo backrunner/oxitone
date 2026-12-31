@@ -8,12 +8,8 @@ fn mismatch(message: &str) -> OxitoneError {
 }
 
 pub(super) fn manifest_version(manifest: &PluginManifest) -> Result<(), OxitoneError> {
-    let host = semver::Version::parse(env!("CARGO_PKG_VERSION")).expect("crate semver");
-    let minimum = semver::Version::parse(&manifest.min_host_version)
-        .map_err(|_| mismatch("invalid minHostVersion"))?;
-    semver::Version::parse(&manifest.plugin_version)
-        .map_err(|_| mismatch("invalid pluginVersion"))?;
-    if minimum > host || manifest.abi_major != ABI_MAJOR {
+    manifest.check_host_version()?;
+    if manifest.abi_major != ABI_MAJOR {
         return Err(OxitoneError::new(
             codes::PLUGIN_ABI_MISMATCH,
             "plugin requires an unsupported ABI or host version",

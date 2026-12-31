@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Build & pack standalone `.oxp` plugins (built-ins, Bitwave and fixtures)
- * into a single directory with an `index.json`.
+ * into a single directory with an `index.json` build cache and a `registry.json` for solid releases.
  */
 import { execFile as execFileCb } from "node:child_process";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
@@ -9,7 +9,13 @@ import { dirname, join, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import { currentTargetId, defaultBinaryFilename, inspectOxp, packOxp } from "../packages/oxp/dist/index.js";
+import {
+  writeOxpRegistry,
+  currentTargetId,
+  defaultBinaryFilename,
+  inspectOxp,
+  packOxp,
+} from "../packages/oxp/dist/index.js";
 import { cargoDylibPath, packExampleDrums, packFixtureGain } from "./oxp-builtin-fixtures.mjs";
 import { BITWAVE_ID, packBitwave } from "./oxp/bitwave.mjs";
 import { PATINA_ID, packPatina } from "./oxp/patina.mjs";
@@ -207,9 +213,14 @@ export async function buildOxpPlugins(opts = {}) {
     plugins: Object.fromEntries(Object.entries(mergedPlugins).sort(([a], [b]) => a.localeCompare(b))),
   };
   await writeFile(indexPath, `${JSON.stringify(indexData, null, 2)}\n`, "utf8");
+  const registryPath = join(outDir, "registry.json");
+  if (format === "solid") {
+    await writeOxpRegistry(outDir, new Set(Object.keys(mergedPlugins).map((id) => `${id}.oxp`)));
+  }
   return {
     outDir,
     indexPath,
+    ...(format === "solid" ? { registryPath } : {}),
     format,
     target,
     profile,
