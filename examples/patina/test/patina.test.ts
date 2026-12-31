@@ -120,7 +120,7 @@ it("renders all 14 factory presets with distinct character, clean headroom and s
   const engine = createEngine({ allowPlugins: "any", loadBuiltins: false, audioBackend: "simulated" });
   try {
     const registered = registerOxp(engine, patinaReg);
-    registerOxp(engine, additiveReg);
+    const keys = registerOxp(engine, additiveReg);
     expect(getPluginInfo(engine, id, registered.pluginVersion).format).toEqual("oxp");
 
     const hashes = new Set<string>();
@@ -134,12 +134,15 @@ it("renders all 14 factory presets with distinct character, clean headroom and s
 
       const project = new Project({ seed: 77, sampleRate: 48000, blockSize: 128 });
       const channel = project.addChannel({
-        instrument: additive({
-          partials: 8,
-          rolloff: 1.4,
-          amp: { attack: 0.005, decay: 0.2, sustain: 0.6, release: 0.04 },
-        }),
-        effectChain: [effectPlugin(id, params)],
+        instrument: {
+          ...additive({
+            partials: 8,
+            rolloff: 1.4,
+            amp: { attack: 0.005, decay: 0.2, sustain: 0.6, release: 0.04 },
+          }),
+          pluginVersion: keys.pluginVersion,
+        },
+        effectChain: [effectPlugin(id, params, { version: registered.pluginVersion })],
       });
       const phrase = new Pattern({
         lengthBeats: 1.5,
@@ -166,7 +169,11 @@ it("renders all 14 factory presets with distinct character, clean headroom and s
     }
 
     expect(hashes.size).toBe(14);
-    expect(getPluginDiagnostics(engine)).toContainEqual({ pluginId: id, pluginVersion: "1.0.0", faults: 0 });
+    expect(getPluginDiagnostics(engine)).toContainEqual({
+      pluginId: id,
+      pluginVersion: registered.pluginVersion,
+      faults: 0,
+    });
   } finally {
     dispose(engine);
   }
@@ -176,17 +183,22 @@ it("adds asymmetric tube harmonics, bitcrush aliasing and mono radio band-limiti
   const resolved = await resolveProjectOxp(projectRoot);
   const engine = createEngine({ allowPlugins: "any", loadBuiltins: false, audioBackend: "simulated" });
   try {
-    for (const reg of resolved.registerOptions) registerOxp(engine, reg);
+    const registered = resolved.registerOptions.map((reg) => registerOxp(engine, reg));
+    const version = registered.find((r) => r.pluginId === id)!.pluginVersion;
+    const additiveVersion = registered.find((r) => r.pluginId === "oxitone.additive")!.pluginVersion;
 
     const renderTone = async (name: string, patinaParams?: Record<string, number>) => {
       const project = new Project({ sampleRate: 48000, blockSize: 128, seed: 12 });
       project.setTempo(120);
       const channel = project.addChannel({
         pan: -0.45,
-        instrument: additive({ partials: 1, amp: { attack: 0.002, decay: 0.1, sustain: 1, release: 0.02 } }),
+        instrument: {
+          ...additive({ partials: 1, amp: { attack: 0.002, decay: 0.1, sustain: 1, release: 0.02 } }),
+          pluginVersion: additiveVersion,
+        },
       });
       if (patinaParams) {
-        project.master.inserts = [effectPlugin(id, patinaParams)];
+        project.master.inserts = [effectPlugin(id, patinaParams, { version })];
       }
       project
         .addTrack(name)

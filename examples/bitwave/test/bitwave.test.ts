@@ -77,7 +77,9 @@ it("renders all sixteen distinct factory patches through the native OXP host wit
       const params = data!.parameters as Record<string, number>;
       expect(Object.keys(params).length).toBe(pkg.manifest.plugin.parameters.length);
       const project = new Project({ seed: 42, sampleRate: 48000, blockSize: 128 });
-      const channel = project.addChannel({ instrument: instrumentPlugin(id, params) });
+      const channel = project.addChannel({
+        instrument: instrumentPlugin({ id, version: registered.pluginVersion }, params),
+      });
       const phrase = new Pattern({ lengthBeats: 1, notes: [{ start: 0, pitch: 60, velocity: 0.85, duration: 0.6 }] });
       project.addTrack(preset.name).use(channel).add(phrase).at({ bar: 1 });
       const path = join(projectRoot, preset.id + ".wav");
@@ -95,7 +97,9 @@ it("renders all sixteen distinct factory patches through the native OXP host wit
       hashes.add(createHash("sha256").update(file).digest("hex"));
     }
     expect(hashes.size).toBe(16);
-    expect(getPluginDiagnostics(engine)).toEqual([{ pluginId: id, pluginVersion: "1.0.0", faults: 0 }]);
+    expect(getPluginDiagnostics(engine)).toEqual([
+      { pluginId: id, pluginVersion: registered.pluginVersion, faults: 0 },
+    ]);
   } finally {
     dispose(engine);
   }
@@ -132,20 +136,23 @@ it.each([44100, 48000])(
       audioBackend: "simulated",
     });
     try {
-      registerOxp(engine, registration!);
+      const registered = registerOxp(engine, registration!);
       const render = async (settings: Record<string, number>) => {
         const project = new Project({ sampleRate, blockSize: 128 });
         project.setTempo(120);
-        const instrument = instrumentPlugin(id, {
-          pulseA: 1,
-          dutyA: 0,
-          pulseB: 0,
-          triangle: 0,
-          width: 0,
-          sustain: 1,
-          vibrato: 0,
-          ...settings,
-        });
+        const instrument = instrumentPlugin(
+          { id, version: registered.pluginVersion },
+          {
+            pulseA: 1,
+            dutyA: 0,
+            pulseB: 0,
+            triangle: 0,
+            width: 0,
+            sustain: 1,
+            vibrato: 0,
+            ...settings,
+          },
+        );
         const phrase = new Pattern({ lengthBeats: 1, notes: [{ start: 0, pitch: 117, duration: 0.8, velocity: 0.8 }] });
         project.addTrack("A8").use(project.addChannel({ instrument })).add(phrase).at({ bar: 1 });
         const path = join(projectRoot, "color.wav");
@@ -185,20 +192,23 @@ it.each([44100, 48000, 96000])(
       audioBackend: "simulated",
     });
     try {
-      registerOxp(engine, registration!);
+      const registered = registerOxp(engine, registration!);
       const project = new Project({ sampleRate, blockSize: 128 });
       project.setTempo(120);
-      const instrument = instrumentPlugin(id, {
-        pulseA: 1,
-        pulseB: 1,
-        triangle: 1,
-        noise: 1,
-        width: 1,
-        volume: 1,
-        attack: 0,
-        sustain: 1,
-        vibrato: 0,
-      });
+      const instrument = instrumentPlugin(
+        { id, version: registered.pluginVersion },
+        {
+          pulseA: 1,
+          pulseB: 1,
+          triangle: 1,
+          noise: 1,
+          width: 1,
+          volume: 1,
+          attack: 0,
+          sustain: 1,
+          vibrato: 0,
+        },
+      );
       const notes = [33, 69, 93, 117, 127].flatMap((pitch, i) =>
         Array.from({ length: 8 }, () => ({ pitch, start: i * 0.25, duration: 0.23, velocity: 1 })),
       );
@@ -227,22 +237,25 @@ it.each([44100, 48000])("tracks A4 and its octave at %i Hz through the 60 Hz pit
     audioBackend: "simulated",
   });
   try {
-    registerOxp(engine, registration!);
+    const registered = registerOxp(engine, registration!);
     const project = new Project({ sampleRate, blockSize: 128 });
     project.setTempo(120);
-    const instrument = instrumentPlugin(id, {
-      pulseA: 1,
-      dutyA: 2,
-      pulseB: 0,
-      triangle: 0,
-      width: 0,
-      attack: 0,
-      sustain: 1,
-      vibrato: 0,
-      arp: 1,
-      arpRate: 5,
-      clock: 1,
-    });
+    const instrument = instrumentPlugin(
+      { id, version: registered.pluginVersion },
+      {
+        pulseA: 1,
+        dutyA: 2,
+        pulseB: 0,
+        triangle: 0,
+        width: 0,
+        attack: 0,
+        sustain: 1,
+        vibrato: 0,
+        arp: 1,
+        arpRate: 5,
+        clock: 1,
+      },
+    );
     const phrase = new Pattern({ lengthBeats: 2, notes: [{ start: 0, pitch: 69, duration: 1.8, velocity: 0.8 }] });
     project.addTrack("A4").use(project.addChannel({ instrument })).add(phrase).at({ bar: 1 });
     const path = join(projectRoot, `pitch-${sampleRate}.wav`);

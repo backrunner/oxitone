@@ -32,10 +32,10 @@ const variants = [
 async function soloPatches() {
   const project = new Project({ name: "Bitwave Color", sampleRate: 48000, blockSize: 128 });
   project.setTempo(120);
-  const patch = await bitwaveBank();
+  const { patch, bitwave } = await bitwaveBank();
   type Phrase = [start: number, pitch: number | number[], duration: number][];
   async function solo(id: string, bar: number, level: number, phrase: Phrase) {
-    const instrument = instrumentPlugin("oxitone.bitwave", await patch(id));
+    const instrument = instrumentPlugin(bitwave, await patch(id));
     const channel = project.addChannel({ name: id, instrument, level });
     const notes = phrase.flatMap(([start, pitches, duration]) =>
       [pitches].flat().map((pitch) => ({ start, pitch, duration, velocity: 0.85 })),

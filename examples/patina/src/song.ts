@@ -10,6 +10,9 @@ export default async function createProject() {
   const { dependencies } = await resolveProjectOxp(resolve(import.meta.dirname, ".."));
   const patinaDep = dependencies.find((plugin) => plugin.pluginId === "oxitone.patina");
   if (!patinaDep) throw new Error("Build the Patina OXP bundle with pnpm example:patina first.");
+  const additiveDep = dependencies.find((plugin) => plugin.pluginId === "oxitone.additive");
+  if (!additiveDep) throw new Error("Missing the standalone Additive instrument.");
+  const patina = { id: patinaDep.pluginId, version: patinaDep.pluginVersion };
   const patinaPkg = await openOxp(patinaDep.path);
 
   async function flavor(id: string) {
@@ -24,45 +27,45 @@ export default async function createProject() {
     name: "Felt Keys",
     level: 0.38,
     pan: -0.14,
-    instrument: additivePreset("tineElectricPiano"),
-    effectChain: [effectPlugin("oxitone.patina", await flavor("velvet-felt"))],
+    instrument: { ...additivePreset("tineElectricPiano"), pluginVersion: additiveDep.pluginVersion },
+    effectChain: [effectPlugin(patina, await flavor("velvet-felt"))],
   });
 
   const bass = project.addChannel({
     name: "Triode Bass",
     level: 0.42,
-    instrument: additivePreset("harmonicSubBass"),
-    effectChain: [effectPlugin("oxitone.patina", await flavor("warm-tube"))],
+    instrument: { ...additivePreset("harmonicSubBass"), pluginVersion: additiveDep.pluginVersion },
+    effectChain: [effectPlugin(patina, await flavor("warm-tube"))],
   });
 
   const drums = project.addChannel({
     name: "12-Bit Kit",
     level: 0.5,
     instrument: instrumentPlugin("example.drums", { volume: 0.86, decay: 0.92, snareSnap: 0.68 }),
-    effectChain: [effectPlugin("oxitone.patina", await flavor("sp-crunch"))],
+    effectChain: [effectPlugin(patina, await flavor("sp-crunch"))],
   });
 
   const radio = project.addChannel({
     name: "Tube Radio",
     level: 0.26,
     pan: 0.24,
-    instrument: additivePreset("crystalGlassHarmonica"),
-    effectChain: [effectPlugin("oxitone.patina", await flavor("tube-radio"))],
+    instrument: { ...additivePreset("crystalGlassHarmonica"), pluginVersion: additiveDep.pluginVersion },
+    effectChain: [effectPlugin(patina, await flavor("tube-radio"))],
   });
 
   const crush = project.addChannel({
     name: "Arcade Fill",
     level: 0.25,
     pan: -0.22,
-    instrument: additivePreset("woodenHollowMarimba"),
-    effectChain: [effectPlugin("oxitone.patina", await flavor("arcade-crush"))],
+    instrument: { ...additivePreset("woodenHollowMarimba"), pluginVersion: additiveDep.pluginVersion },
+    effectChain: [effectPlugin(patina, await flavor("arcade-crush"))],
   });
 
   // Run Patina 100% wet on the master bus (scaling its internal stage blends
   // rather than host dry/wet mix) so turntable wow/flutter never comb-filters
   // against a fixed-latency dry path.
   project.master.inserts = [
-    effectPlugin("oxitone.patina", {
+    effectPlugin(patina, {
       ...(await flavor("dusty-vinyl")),
       driveMix: 0.42,
       timbreAmount: 0.48,

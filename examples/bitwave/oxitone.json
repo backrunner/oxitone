@@ -8,7 +8,7 @@
     "resolveGlobal": false,
     "directories": ["target"],
     "dependencies": {
-      "oxitone.bitwave": { "scope": "project", "version": "1.0.0" }
+      "oxitone.bitwave": { "scope": "project", "version": "^1.0.0" }
     }
   }
 }
