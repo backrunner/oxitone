@@ -22,6 +22,8 @@ import { currentTargetId, oxpError } from "./format.js";
 import { inspectOxp, openOxp, type OxpInspection } from "./package.js";
 import { loadProjectOxpManifest } from "./project-manifest.js";
 import {
+  automaticOxpAllowed,
+  revokedOxp,
   compareInstalledOxp,
   registryOnlyOxp,
   matchesPublishedDigest,
@@ -35,6 +37,8 @@ export interface OxpManagementOptions {
   projectRoot?: string;
   source?: OxpRegistrySource;
   pluginId?: string;
+  /** Present only in background maintenance. A manual update is an explicit decision. */
+  automatic?: { allowedVerified: readonly string[] };
 }
 
 export interface OxpPluginReport {
@@ -69,6 +73,19 @@ function problem(item: DiscoveredOxp, error: unknown): OxpDiscoveryIssue {
   };
 }
 
+export async function fetchOxpRelease(source: OxpRegistrySource, release: OxpRelease, file: string) {
+  await downloadRelease(source, release.file, file);
+  const pkg = await openOxp(file);
+  if (pkg.format !== "solid" || pkg.oxpSha256 !== release.oxpSha256) throw oxpError("OXP registry SHA-256 mismatch");
+  if (pkg.entries.reduce((n, e) => n + e.uncompressedSize, 0) > 1024 ** 3)
+    throw oxpError("Expanded OXP exceeds the update budget", ErrorCode.BudgetExceeded);
+  const verified = await inspectOxp(file);
+  checkOxpHost(verified.manifest);
+  if (!isDeepStrictEqual(releaseFromPackage(verified, release.file), release))
+    throw oxpError("Downloaded OXP metadata or target digests differ from the registry");
+  return verified;
+}
+
 async function installRelease(
   source: OxpRegistrySource,
   item: DiscoveredOxp,
@@ -84,15 +101,7 @@ async function installRelease(
   const stage = await mkdtemp(join(directory, ".oxp-update-"));
   try {
     const file = join(stage, "download");
-    await downloadRelease(source, release.file, file);
-    const pkg = await openOxp(file);
-    if (pkg.format !== "solid" || pkg.oxpSha256 !== release.oxpSha256) throw oxpError("OXP registry SHA-256 mismatch");
-    if (pkg.entries.reduce((n, e) => n + e.uncompressedSize, 0) > 1024 ** 3)
-      throw oxpError("Expanded OXP exceeds the update budget", ErrorCode.BudgetExceeded);
-    const verified = await inspectOxp(file);
-    checkOxpHost(verified.manifest);
-    if (!isDeepStrictEqual(releaseFromPackage(verified, release.file), release))
-      throw oxpError("Downloaded OXP metadata or target digests differ from the registry");
+    await fetchOxpRelease(source, release, file);
     if (projectRoot) await assertCanonicalContainment(projectRoot, directory, "OXP update directory");
     if ((await openOxp(item.path)).oxpSha256 !== before.oxpSha256)
       throw oxpError("Installed OXP changed during update", ErrorCode.SourceChanged);
@@ -170,12 +179,22 @@ export async function manageOxpUpdates(options: OxpManagementOptions): Promise<O
         config?.plugins?.dependencies?.[pm.pluginId],
       ));
       const local = await inspectOxp(item.path);
+      if (revokedOxp(registry, pm.pluginId, pm.pluginVersion, local.oxpSha256)) {
+        update.status = "revoked";
+        row.diagnostic = "Withdrawn by the registry. Review before loading. Local files were preserved.";
+        continue;
+      }
+      if (update.status === "unverified" || update.status === "unlisted") continue;
       if (!matchesPublishedDigest(local, registry)) {
         update.status = "digest-mismatch";
         throw oxpError("Installed OXP differs from the registry for this version");
       }
       const release = update.release;
       if (!release || update.status !== "available") continue;
+      if (options.automatic && !automaticOxpAllowed(registry, pm.pluginId, options.automatic.allowedVerified)) {
+        update.status = "manual";
+        continue;
+      }
       if (options.mode !== "apply" || attempted.has(release.oxpSha256)) continue;
       attempted.add(release.oxpSha256);
       row.installedPath = await installRelease(options.source, item, local, release, root);

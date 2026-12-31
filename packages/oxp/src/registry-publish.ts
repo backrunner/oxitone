@@ -10,7 +10,9 @@ import { MAX_REGISTRY_BYTES, readOxpRegistry } from "./registry-source.js";
 export async function writeOxpRegistry(directory: string, include?: ReadonlySet<string>) {
   const path = join(directory, "registry.json");
   const files = await readdir(directory, { withFileTypes: true });
-  if (files.some((f) => f.name === "registry.json")) await readOxpRegistry({ registry: path });
+  if (files.some((f) => f.name === "registry.json.sig")) throw oxpError("Refusing to overwrite a signed registry");
+  if (files.some((f) => f.name === "registry.json") && (await readOxpRegistry({ registry: path })).catalog)
+    throw oxpError("Use the review workflow to update the curated registry");
   const paths = files
     .filter((f) => f.isFile() && f.name.endsWith(".oxp") && (!include || include.has(f.name)))
     .map((f) => join(directory, f.name));

@@ -67,7 +67,7 @@ async function* contents(location: string, limit: number, signal: AbortSignal) {
   }
 }
 
-async function collect(location: string, limit: number, signal: AbortSignal): Promise<Buffer> {
+export async function collect(location: string, limit: number, signal: AbortSignal): Promise<Buffer> {
   const chunks: Uint8Array[] = [];
   for await (const chunk of contents(location, limit, signal)) chunks.push(chunk);
   return Buffer.concat(chunks);

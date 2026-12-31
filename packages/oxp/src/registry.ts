@@ -14,6 +14,7 @@ import {
 } from "@oxitone/protocol";
 import { OXP_HOST_VERSION, checkOxpHost, userPluginDirectory, type DiscoveredOxp } from "./discovery.js";
 import { compareUtf8, currentHostTargets, oxpError } from "./format.js";
+import { oxpPackageName } from "./npm/profile.js";
 import { inspectOxp, type OxpInspection } from "./package.js";
 
 export function releaseFromPackage(pkg: OxpInspection, file: string): OxpRelease {
@@ -67,6 +68,23 @@ function targetRank(release: OxpRelease): number {
   return currentHostTargets().findIndex((target) => release.targets[target] !== undefined);
 }
 
+export function revokedOxp(registry: OxpRegistry, id: string, version: string, sha256?: string) {
+  const policy = registry.catalog;
+  return (
+    !!policy &&
+    (policy.blockedScopes?.includes("@" + id.split(".")[0]) ||
+      policy.publishers.some((p) => p.pluginId === id && p.blocked) ||
+      policy.revoked.some((r) => (r.pluginId === id && r.pluginVersion === version) || r.oxpSha256 === sha256))
+  );
+}
+
+/** Local/private feeds use the user's explicit registry trust. Reviewed catalogs also require publisher consent. */
+export function automaticOxpAllowed(registry: OxpRegistry, id: string, allowed: readonly string[]) {
+  if (!registry.catalog) return true;
+  const p = registry.catalog.publishers.find((pub) => pub.pluginId === id);
+  return !!p && !p.blocked && p.autoUpdate && (p.tier === "official" || allowed.includes(oxpPackageName(id)));
+}
+
 /** Compare one local release without loading code. A project can narrow but never expand automatic upgrades. */
 export function compareOxpRegistry(
   item: DiscoveredOxp,
@@ -76,10 +94,21 @@ export function compareOxpRegistry(
 ): OxpUpdate {
   const pm = item.manifest.plugin;
   const current = parseSemver(pm.pluginVersion)!;
+  if (revokedOxp(registry, pm.pluginId, pm.pluginVersion)) return { status: "revoked" };
   const byId = registry.releases.filter((r) => r.pluginId === pm.pluginId);
   if (!byId.length) return { status: "unlisted" };
   const releases = byId.filter((r) => r.vendor === pm.vendor && r.kind === pm.kind && r.abiMajor === pm.abiMajor);
   if (!releases.length) return { status: "identity-mismatch" };
+  if (registry.catalog && item.format === "solid") {
+    const known = releases.find((r) => r.pluginVersion === pm.pluginVersion);
+    if (!known) return { status: "unverified" };
+    if (
+      !Object.entries(item.manifest.targets).every(
+        ([target, artifact]) => known.targets[target as OxpTargetId] === artifact.sha256,
+      )
+    )
+      return { status: "digest-mismatch" };
+  }
   const newer = releases
     .filter((r) => {
       const version = parseSemver(r.pluginVersion)!;
@@ -112,7 +141,7 @@ export function matchesPublishedDigest(item: OxpInspection, registry: OxpRegistr
   const record = registry.releases.find(
     (r) => r.pluginId === pm.pluginId && r.pluginVersion === pm.pluginVersion && r.targets[target],
   );
-  return !record || record.oxpSha256 === item.oxpSha256;
+  return record ? record.oxpSha256 === item.oxpSha256 : !registry.catalog;
 }
 
 /** Compare in context, so an older retained copy never prompts a downgrade or redundant install. */
@@ -139,6 +168,7 @@ export function compareInstalledOxp(
       other.format !== "solid"
     )
       continue;
+    if (revokedOxp(registry, pm.pluginId, pm.pluginVersion)) continue;
     const version = parseSemver(pm.pluginVersion)!;
     if (
       version.prerelease.length ||

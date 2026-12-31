@@ -885,6 +885,9 @@
                             "type": "string",
                             "enum": [
                               "unlisted",
+                              "revoked",
+                              "unverified",
+                              "manual",
                               "identity-mismatch",
                               "digest-mismatch",
                               "current",

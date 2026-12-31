@@ -23,14 +23,71 @@ export const oxpReleaseSchema = z
   .refine(validHostInterval, "invalid registry host interval");
 export type OxpRelease = z.infer<typeof oxpReleaseSchema>;
 
+/** The reviewed npm catalog has one owner per scoped name. Local registries need no npm policy. */
+const publisherSchema = z.strictObject({
+  pluginId: pluginIdSchema.regex(/^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$/),
+  tier: z.enum(["official", "verified"]),
+  autoUpdate: z.boolean(),
+  blocked: z.boolean(),
+});
+const catalogSchema = z.strictObject({
+  publishers: z.array(publisherSchema).max(4096),
+  blockedScopes: z
+    .array(
+      z
+        .string()
+        .max(129)
+        .regex(/^@[a-z0-9][a-z0-9-]*$/),
+    )
+    .max(4096)
+    .optional(),
+  revoked: z
+    .array(z.strictObject({ pluginId: pluginIdSchema, pluginVersion: pluginVersionSchema, oxpSha256: sha256HexSchema }))
+    .max(4096),
+});
+export type OxpCatalogPolicy = z.infer<typeof catalogSchema>;
+
 export const oxpRegistrySchema = z
   .strictObject({
     formatVersion: z.literal(1),
     releases: z.array(oxpReleaseSchema).max(4096),
+    catalog: catalogSchema.optional(),
   })
-  .superRefine(({ releases }, ctx) => {
+  .superRefine(({ releases, catalog }, ctx) => {
+    const approved = new Set<string>();
+    const revoked = new Set<string>();
+    const hashes = new Set<string>();
+    if (catalog) {
+      for (const p of catalog.publishers) {
+        if (approved.has(p.pluginId) || (p.tier === "official") !== p.pluginId.startsWith("oxitone.")) {
+          ctx.addIssue({ code: "custom", message: "Duplicate or invalid OXP publisher" });
+        }
+        approved.add(p.pluginId);
+      }
+      const blockedScopes = new Set(catalog.blockedScopes);
+      for (const p of catalog.publishers)
+        if (p.blocked || blockedScopes.has("@" + p.pluginId.split(".")[0])) approved.delete(p.pluginId);
+      for (const r of catalog.revoked) {
+        revoked.add(r.pluginId + "@" + r.pluginVersion);
+        hashes.add(r.oxpSha256);
+      }
+    }
     const seen = new Set<string>();
     for (const release of releases) {
+      if (
+        catalog &&
+        (!approved.has(release.pluginId) ||
+          revoked.has(release.pluginId + "@" + release.pluginVersion) ||
+          hashes.has(release.oxpSha256))
+      ) {
+        ctx.addIssue({ code: "custom", message: "Unapproved or revoked OXP release" });
+      }
+      if (catalog) {
+        const key = release.pluginId + "@" + release.pluginVersion;
+        if (seen.has(key) || release.pluginVersion.includes("+"))
+          ctx.addIssue({ code: "custom", message: "Expected an immutable npm release" });
+        seen.add(key);
+      }
       for (const target of Object.keys(release.targets)) {
         const key = `${release.pluginId}@${release.pluginVersion.split("+")[0]}/${target}`;
         if (seen.has(key)) ctx.addIssue({ code: "custom", message: `ambiguous OXP release ${key}` });
@@ -42,6 +99,9 @@ export type OxpRegistry = z.infer<typeof oxpRegistrySchema>;
 
 export const oxpUpdateStatusSchema = z.enum([
   "unlisted",
+  "revoked",
+  "unverified",
+  "manual",
   "identity-mismatch",
   "digest-mismatch",
   "current",

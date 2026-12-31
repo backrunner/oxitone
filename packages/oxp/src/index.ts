@@ -65,6 +65,9 @@ export {
   compareInstalledOxp,
   compareOxpRegistry,
   createOxpRegistry,
+  releaseFromPackage,
+  automaticOxpAllowed,
+  revokedOxp,
   parseOxpRegistry,
   type OxpUpdate,
   type OxpUpdateStatus,
@@ -73,6 +76,7 @@ export { writeOxpRegistry } from "./registry-publish.js";
 export { normalizeRegistrySource, readOxpRegistry, type OxpRegistrySource } from "./registry-source.js";
 export {
   manageOxpUpdates,
+  fetchOxpRelease,
   type OxpManagementOptions,
   type OxpManagementReport,
   type OxpPluginReport,
@@ -97,3 +101,7 @@ export {
   resolveProjectOxpDependencies,
   type ResolvedOxpDependency,
 } from "./resolver.js";
+export { oxpPackageName, parseOxpPackageSpec } from "./npm/profile.js";
+export { packOxpNpm, publishOxpNpm, type OxpPublishOptions, type OxpPublishMode } from "./npm/publish.js";
+export { downloadOxpNpm } from "./npm/download.js";
+export { verifyOxpTarball } from "./npm/archive.js";
