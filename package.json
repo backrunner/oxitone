@@ -57,6 +57,9 @@
     "docs:check": "pnpm --dir apps/docs run check",
     "docs:build": "pnpm --dir apps/docs run build",
     "docs:deploy": "pnpm --dir apps/docs run deploy",
+    "release:oxp": "node scripts/oxp-release/command.mjs",
+    "catalog:oxp": "node scripts/oxp-catalog/command.mjs",
+    "test:oxp-release": "node --test scripts/oxp-release/*.test.mjs scripts/oxp-catalog/*.test.mjs",
     "release:packages": "node scripts/release/npm-packages.mjs",
     "release:brew-bundle": "node scripts/release/build-brew-bundle.mjs"
   },
@@ -68,6 +71,7 @@
     "eslint-config-prettier": "^10.2.0",
     "globals": "^17.15.0",
     "prettier": "^3.10.2",
+    "sigstore": "5.0.3",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.75.0",
     "vite": "8.4.2",

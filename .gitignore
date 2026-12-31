@@ -65,3 +65,6 @@ benchmarks/results/*
 *.mp4
 *.mov
 !benches/golden/**/*.wav
+
+# Local Cloudflare Worker emulator
+/registry/.wrangler/

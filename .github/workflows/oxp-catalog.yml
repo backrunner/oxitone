@@ -1,0 +1,82 @@
+name: OXP catalog
+on:
+  pull_request:
+    paths:
+      - "registry/**"
+      - "scripts/oxp-catalog/**"
+      - "scripts/oxp-release/**"
+      - "packages/oxp/**"
+      - "packages/protocol/src/plugins/**"
+      - ".github/workflows/oxp*.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      OXP_TEAM_ID: ${{ vars.OXP_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @oxitone/protocol build
+          pnpm --filter @oxitone/oxp build
+          pnpm test:oxp-release
+      - name: Check release history, npm provenance and Developer ID
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          args=()
+          if [[ -n "$BASE" ]] && git cat-file -e "$BASE:registry/releases.json"; then
+            args+=(--base "$BASE")
+          fi
+          node scripts/oxp-catalog/command.mjs build "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: oxp-assets
+          path: target/oxp-catalog
+          if-no-files-found: error
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: review
+    environment: oxp-catalog
+    runs-on: ubuntu-24.04
+    concurrency: oxp-catalog
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @oxitone/protocol build
+          pnpm --filter @oxitone/oxp build
+          pnpm --dir apps/docs install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: oxp-assets
+          path: target/oxp-catalog
+      - name: Sign exact registry bytes
+        env:
+          OXP_REGISTRY_SIGNING_KEY: ${{ secrets.OXP_REGISTRY_SIGNING_KEY }}
+          OXP_REGISTRY_PUBLIC_KEY: ${{ vars.OXP_REGISTRY_PUBLIC_KEY }}
+        run: node scripts/oxp-catalog/command.mjs sign
+      - name: Deploy read-only Worker assets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm --dir apps/docs exec wrangler deploy --config ../../registry/wrangler.jsonc --no-autoconfig

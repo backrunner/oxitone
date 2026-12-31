@@ -1,0 +1,12 @@
+{
+  "formatVersion": 1,
+  "official": {
+    "repository": "backrunner/oxitone",
+    "workflow": "oxp-publish.yml",
+    "ref": "refs/heads/main",
+    "redistribute": true,
+    "autoUpdate": true
+  },
+  "verified": {},
+  "blocked": []
+}

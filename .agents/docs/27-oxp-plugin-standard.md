@@ -167,6 +167,14 @@
 - 下载进入安装目录的独立临时目录。核对当前包、下载包、各目标摘要与清单身份，使用同文件系统硬链接以 `<id>@<version>.oxp` 原子发布。相同包重复操作幂等，冲突拒绝覆盖。保留旧包，可用精确版本或摘要选回。下载和验证失败不替换本地包。更新器不执行插件、npm 脚本或工程代码，不管理外部 VST3。
 - 用户设置位于 `~/.config/oxitone/oxp-updates.json`，可由 `OXITONE_OXP_CONFIG` 覆盖。未配置无网络动作，配置后默认 `check`，`off` 关闭后台任务，`apply` 只向首个用户全局目录并排安装。开启监视的 DAW 会话启动及每小时检查是否到期，独立进程加互斥锁，成功缓存 24 小时，失败保留上次可用索引并在 1 小时后重试。CI 或 `OXITONE_NO_UPDATE_CHECK=1` 禁止后台检查。工程内更新只由显式命令触发。
 
+### 5.3 npm 发布与审核目录
+
+- 一个 `@scope/oxp-slug@version` 对应一个 `scope.slug`，只接受小写字母、数字和中划线。版本与 ABI、清单中声明的插件版本一致，不含 SemVer build metadata。宿主版本、ABI 版本和 npm 插件版本互相独立。第一方 54 个版本由 `registry/official.json` 逐项指定，示例和测试夹具排除在外。
+- npm 负责发布账号、组织和审批。只打包固实 `plugin.oxp`、限定的 `package.json`、按清单生成的类型和说明，可附带 LICENSE。OXP 最大 25 MiB、展开最多 128 MiB。读取 public npm 时固定域名、精确版本及 tarball 地址，校验 SHA-512，不跟随重定向，不执行脚本，不释放归档路径。未审核社区包只能按完整包名和版本手动安装。保留 `@oxitone` 给官方。
+- `registry/publishers.json` 绑定发布仓库、工作流、Git ref、再分发授权、自动更新许可及 Apple 团队。版本回执与撤回记录在 `registry/releases.json` 追加。只有 PR 审核、npm provenance、OXP 摘要、签名和通用架构验证通过的包才进入只读 Worker。索引按 §5.2 签名，静态镜像以 OXP 摘要命名。操作说明见 [发布手册](../../registry/README.md)。
+- Registry v1 可带 `catalog`。此时每个活跃版本必须唯一，且归属于未封禁的 `publishers` 项。按插件、`blockedScopes` 或 `revoked` 中的版本和摘要拒绝分发，扫描报告 `revoked`，不删除本地数据、不干预已运行实例。首次安装与更新均须取得新索引。已装版本未被确认时报告 `unverified` 或摘要差异，禁止自动接管同名开发包。
+- 后台 `apply` 同时检查发布者的 `autoUpdate`。官方可直接参与，已验证第三方还要求当前源和公钥配置下的 `allowedVerified` 逐包授权。无授权时管理器显示 `manual`。切换源或公钥路径清除授权。自建普通 registry 沿用显式配置的信任策略。目录缓存仅供展示。
+
 ## 6. 专用打包 SDK 与 CLI
 
 - **Rust SDK（`crates/oxp` / `oxitone::oxp`）**：`OxpBuilder`、`OxpPackFormat::Solid(SolidWriteOptions)` / `OxpPackFormat::Bundle`、`convert_oxp` / `solid_to_bundle` / `bundle_to_solid`、`OxpPackage::open`、`list_entries`、`list_presets`、`read_preset`、`read_resource`、`inspect_oxp`、`resolve_plugin`、`generate_plugin_dts`。
@@ -180,10 +188,12 @@
   - `oxitone oxp verify <plugin.oxp> [--sha256 <hex>]`
   - `oxitone oxp list [--project <dir>] [--global-only]`
   - `oxitone oxp registry <directory>`
-  - `oxitone oxp configure [--registry <file|https-url> [--public-key <pem>]] [--mode off|check|apply]`
+  - `oxitone oxp login`
+  - `oxitone oxp publish <plugin.oxp> --repository <owner/repo> [--license-file <LICENSE>] [--dry-run | --stage] [--provenance] [--out <directory>]`
+  - `oxitone oxp configure [--registry <file|https-url> [--public-key <pem>]] [--mode off|check|apply] [--allow-verified <@scope/oxp-name> | --remove-verified <name>]`
   - `oxitone oxp scan [--project <dir> | --global] [--registry <file|https-url> [--public-key <pem>]]`
   - `oxitone oxp update [pluginId] [--project <dir> | --global] [--check] [--registry <file|https-url> [--public-key <pem>]]`
-  - `oxitone oxp install <plugin.oxp> [--global | --project <dir>] [--no-manifest]`
+  - `oxitone oxp install <plugin.oxp | @scope/oxp-name@version> [--global | --project <dir>] [--no-manifest]`
   - `oxitone oxp typegen [--project <dir>] [--out <file.d.ts>]`
 - **宿主加载与解耦开关**：
   - Rust：`Engine::new(Some(EngineOptions { load_builtins: Some(false), .. }))` + `engine.register_oxp(&RegisterOxpOptions { .. })`。

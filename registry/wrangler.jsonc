@@ -1,0 +1,9 @@
+{
+  "name": "oxitone-plugins",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "../target/oxp-catalog",
+    "html_handling": "none",
+    "not_found_handling": "none",
+  },
+}

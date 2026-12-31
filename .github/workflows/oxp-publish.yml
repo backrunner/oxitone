@@ -1,0 +1,92 @@
+name: OXP packages
+on:
+  workflow_dispatch:
+    inputs:
+      plugins:
+        type: string
+        description: Comma-separated official IDs, empty for all pending releases
+        required: false
+      mode:
+        type: choice
+        options: [dry-run, stage, bootstrap]
+        default: dry-run
+        description: Bootstrap uses a temporary npm credential for first publication
+permissions:
+  contents: read
+concurrency: oxp-publish
+jobs:
+  build:
+    if: inputs.mode == 'dry-run' || github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    environment: ${{ inputs.mode == 'dry-run' && 'oxp-test' || 'oxp-publish' }}
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      OXP_TEAM_ID: ${{ vars.OXP_TEAM_ID }}
+      PLUGINS: ${{ inputs.plugins }}
+      MODE: ${{ inputs.mode }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: |
+          npm install --global npm@11.20.0
+          export PATH="$HOME/.cargo/bin:$PATH"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          rustup toolchain install stable --profile minimal
+          rustup target add x86_64-apple-darwin aarch64-apple-darwin --toolchain stable
+          rustup override set stable
+          pnpm install --frozen-lockfile
+          pnpm --filter @oxitone/protocol build
+          pnpm --filter @oxitone/oxp build
+          pnpm test:oxp-release
+      - name: Set up Developer ID and notary
+        if: inputs.mode != 'dry-run'
+        env:
+          P12_BASE64: ${{ secrets.APPLE_CERTIFICATE || secrets.MACOS_DEVELOPER_ID_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD || secrets.MACOS_DEVELOPER_ID_P12_PASSWORD }}
+          SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 || secrets.APP_STORE_CONNECT_API_KEY_P8_BASE64 }}
+          API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID || secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          API_ISSUER: ${{ secrets.APPLE_API_ISSUER || secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+        run: bash scripts/oxp-release/apple.sh
+      - name: Build, verify and dry-run every selected archive
+        run: |
+          args=(--check-npm)
+          if [[ -n "$PLUGINS" ]]; then args+=(--plugins "$PLUGINS"); fi
+          if [[ "$MODE" != dry-run ]]; then args+=(--signed); fi
+          pnpm release:oxp build "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oxp-receipts
+          path: |
+            target/oxp-release/receipts.json
+            target/oxp-release/npm/*.tgz
+          if-no-files-found: error
+      - name: Stage with provenance for npm maintainer approval
+        if: inputs.mode != 'dry-run'
+        env:
+          OXP_BOOTSTRAP_TOKEN: ${{ inputs.mode == 'bootstrap' && secrets.OXP_BOOTSTRAP_TOKEN || '' }}
+        run: |
+          set -euo pipefail
+          if [[ "$MODE" == bootstrap ]]; then
+            : "${OXP_BOOTSTRAP_TOKEN:?}"
+            export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/oxp.npmrc"
+            # npm expands the variable at runtime. Keep the credential out of the file.
+            # shellcheck disable=SC2016
+            echo '//registry.npmjs.org/:_authToken=${OXP_BOOTSTRAP_TOKEN}' > "$NPM_CONFIG_USERCONFIG"
+          fi
+          args=()
+          if [[ -n "$PLUGINS" ]]; then args+=(--plugins "$PLUGINS"); fi
+          node scripts/oxp-release/command.mjs stage "${args[@]}"
+      - if: always() && inputs.mode != 'dry-run'
+        run: |
+          security delete-keychain "$RUNNER_TEMP/oxp-signing.keychain-db" || true
+          rm -f "$RUNNER_TEMP/oxp.p12" "$RUNNER_TEMP/oxp-notary.p8" "$RUNNER_TEMP/oxp.npmrc"
