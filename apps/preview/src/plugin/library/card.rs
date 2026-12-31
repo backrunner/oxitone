@@ -98,6 +98,12 @@ fn card(
     };
     let (note, color) = if unavailable {
         ("Unavailable".to_owned(), t.danger)
+    } else if let Some(label) = entry
+        .registry_status
+        .as_ref()
+        .filter(|s| s.status == "available")
+    {
+        (label.label(), t.accent)
     } else {
         let purpose = identity.map_or(entry.vendor.as_str(), |i| i.tagline);
         (purpose.to_owned(), t.muted)

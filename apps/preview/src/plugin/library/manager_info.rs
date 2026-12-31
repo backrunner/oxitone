@@ -20,6 +20,11 @@ pub fn information(theme: Theme, entry: &CatalogEntry) -> Div {
     };
     for (label, value) in [
         ("Version", Some(entry.plugin_version.clone())),
+        ("Oxitone", entry.host_range.clone()),
+        (
+            "Registry",
+            entry.registry_status.as_ref().map(|status| status.label()),
+        ),
         ("Vendor", Some(entry.vendor.clone())),
         ("Identifier", Some(entry.plugin_id.clone())),
         ("Source", source_label),

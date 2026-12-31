@@ -31,6 +31,41 @@ impl Usage {
     }
 }
 #[derive(Clone, Debug, Deserialize)]
+pub(crate) struct RegistryStatus {
+    pub(crate) status: String,
+    version: Option<String>,
+    cached: bool,
+}
+
+impl RegistryStatus {
+    pub(crate) fn label(&self) -> String {
+        let text = match self.status.as_str() {
+            "available" => "Update available",
+            "installed" => "Installed",
+            "current" => "Up to date",
+            "locked" => "Project locked",
+            "unlisted" => "Not listed",
+            "incompatible" => "No compatible build",
+            "outside-range" => "Outside version range",
+            "identity-mismatch" => "Publisher or plugin type differs",
+            "digest-mismatch" => "Package digest differs",
+            "development" => "Development build",
+            "system" => "Externally managed",
+            _ => "Update check failed",
+        };
+        let mut label = text.to_string();
+        if let Some(version) = &self.version {
+            label.push_str(" · ");
+            label.push_str(version);
+        }
+        if self.cached {
+            label.push_str(" (cached)");
+        }
+        label
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CatalogEntry {
     pub(crate) handle: String,
@@ -49,6 +84,8 @@ pub struct CatalogEntry {
     pub(crate) library_path: Option<String>,
     pub(crate) oxp_path: Option<String>,
     pub(crate) oxp_format: Option<String>,
+    pub(crate) host_range: Option<String>,
+    pub(crate) registry_status: Option<RegistryStatus>,
     pub(crate) sha256: Option<String>,
     pub(crate) parameters: Vec<oxitone_core::wire::ParameterSpec>,
     pub(crate) vst3: Option<crate::vst3::model::Catalog>,

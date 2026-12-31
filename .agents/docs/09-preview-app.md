@@ -4,6 +4,10 @@
 退出清理和 `.oxi` 保存语义见 [29](29-oxi-desktop.md)。下文只读行为对应 `oxitone preview`，
 编辑模式通过 `oxitone daw` 或独立 DAW 打开。
 
+插件管理器显示插件版本、宿主范围和本地 registry 缓存提供的更新状态。不支持的版本与损坏包保留诊断。
+开启监视时，Node 每 2.5 秒检查 OXP 文件、目录包清单与更新缓存的元数据变化，并通过 Document
+队列提交 `refreshPlugins`。列表刷新不改变工程 revision、dirty 状态或正在播放的图。目录策略见 [27 §5](27-oxp-plugin-standard.md)。
+
 Engine 1.7 MIDI 路由显示为 Channel 间连接，标注源 Instrument 或当前 Insert 位置和目标
 Instrument；可双向导航，不显示音频比例/dB。连接来自已接受快照，仍由源码 routeMidi 编辑。
 

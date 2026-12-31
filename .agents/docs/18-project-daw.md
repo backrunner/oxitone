@@ -157,6 +157,10 @@ Used in project 按需显示已接受工程的使用位置与编辑/面板入口
 插件版本、许可、平台诊断、验证结果及包管理操作。重复名称附 vendor/version 以区分。
 未使用插件也可见；浏览不创建 DSP，不执行 npm JS 入口，不加载外部库。
 
+目录条目的 `hostRange` 表示当前清单的宿主范围。`registryStatus` 只传递状态、可选版本和缓存标记。
+Node 使用用户设置决定检查与更新策略，GPUI 只显示结果。运行中新增、移除 OXP，或更改更新设置时，
+Document Service 自动刷新目录，保持原工程 revision 与正在运行的图。详见 [27 §5](27-oxp-plugin-standard.md)。
+
 项目 package.json 的直接 dependencies/devDependencies/optionalDependencies 按正常
 node_modules 祖先路径查找。已安装包的 `oxitone.plugins` 指向包内静态 JSON，遵循
 plugin-install-manifest.schema.json：formatVersion 1、plugins 数组；每项包含 displayName、

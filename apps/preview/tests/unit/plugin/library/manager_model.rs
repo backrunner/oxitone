@@ -1,6 +1,22 @@
 use super::parse_package_spec;
 
 #[test]
+fn presents_the_compatible_update_and_marks_a_cached_registry() {
+    let entry: super::CatalogEntry = serde_json::from_value(serde_json::json!({
+        "handle":"a","pluginId":"demo.gain","pluginVersion":"1.0.0",
+        "displayName":"Gain","vendor":"Demo","kind":"effect","source":"oxp-global",
+        "availability":"available","validation":"unverified","parameters":[],"usages":[],
+        "hostRange":">=0.1.0 <0.2.0",
+        "registryStatus":{"status":"available","version":"1.2.0","cached":true}
+    }))
+    .unwrap();
+    assert_eq!(entry.host_range.as_deref(), Some(">=0.1.0 <0.2.0"));
+    let status = entry.registry_status.unwrap();
+    assert_eq!(status.status, "available");
+    assert_eq!(status.label(), "Update available · 1.2.0 (cached)");
+}
+
+#[test]
 fn filters_match_printed_and_source_names_without_renaming_external_plugins() {
     let mut e: super::CatalogEntry = serde_json::from_value(serde_json::json!({
         "handle":"a","pluginId":"oxitone.dynamic-eq","pluginVersion":"1.0.0",
