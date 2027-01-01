@@ -70,11 +70,12 @@ function targetRank(release: OxpRelease): number {
 
 export function revokedOxp(registry: OxpRegistry, id: string, version: string, sha256?: string) {
   const policy = registry.catalog;
-  return (
-    !!policy &&
-    (policy.blockedScopes?.includes("@" + id.split(".")[0]) ||
-      policy.publishers.some((p) => p.pluginId === id && p.blocked) ||
-      policy.revoked.some((r) => (r.pluginId === id && r.pluginVersion === version) || r.oxpSha256 === sha256))
+  return Boolean(
+    policy?.blockedScopes?.includes("@" + id.split(".")[0]) ||
+    policy?.publishers.some((p) => p.pluginId === id && p.blocked) ||
+    (policy?.revoked ?? registry.access?.revoked)?.some(
+      (r) => (r.pluginId === id && r.pluginVersion === version) || r.oxpSha256 === sha256,
+    ),
   );
 }
 
@@ -99,8 +100,11 @@ export function compareOxpRegistry(
   if (!byId.length) return { status: "unlisted" };
   const releases = byId.filter((r) => r.vendor === pm.vendor && r.kind === pm.kind && r.abiMajor === pm.abiMajor);
   if (!releases.length) return { status: "identity-mismatch" };
-  if (registry.catalog && item.format === "solid") {
-    const known = releases.find((r) => r.pluginVersion === pm.pluginVersion);
+  if ((registry.catalog || registry.access) && item.format === "solid") {
+    const sameVersion = releases.filter((r) => r.pluginVersion === pm.pluginVersion);
+    const known =
+      sameVersion.find((r) => Object.keys(item.manifest.targets).every((t) => r.targets[t as OxpTargetId])) ??
+      sameVersion[0];
     if (!known) return { status: "unverified" };
     if (
       !Object.entries(item.manifest.targets).every(
@@ -141,7 +145,7 @@ export function matchesPublishedDigest(item: OxpInspection, registry: OxpRegistr
   const record = registry.releases.find(
     (r) => r.pluginId === pm.pluginId && r.pluginVersion === pm.pluginVersion && r.targets[target],
   );
-  return record ? record.oxpSha256 === item.oxpSha256 : !registry.catalog;
+  return record ? record.oxpSha256 === item.oxpSha256 : !registry.catalog && !registry.access;
 }
 
 /** Compare in context, so an older retained copy never prompts a downgrade or redundant install. */

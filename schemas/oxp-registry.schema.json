@@ -195,6 +195,59 @@
         "revoked"
       ],
       "additionalProperties": false
+    },
+    "access": {
+      "type": "object",
+      "properties": {
+        "productId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-z0-9][a-z0-9_-]*$"
+        },
+        "tokenRequired": {
+          "type": "boolean"
+        },
+        "licenseIdRequired": {
+          "type": "boolean"
+        },
+        "revoked": {
+          "maxItems": 4096,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "pluginId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+              },
+              "pluginVersion": {
+                "type": "string",
+                "minLength": 5,
+                "maxLength": 128,
+                "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\\+[0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*)?$"
+              },
+              "oxpSha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            },
+            "required": [
+              "pluginId",
+              "pluginVersion",
+              "oxpSha256"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "productId",
+        "tokenRequired",
+        "licenseIdRequired"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [

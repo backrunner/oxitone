@@ -11,6 +11,12 @@ OXP 1.0 与统一 Plugin ABI 1.0 契约见 [27-oxp-plugin-standard.md](27-oxp-pl
 `readOxpRegistry`、`compareOxpRegistry`、`compareInstalledOxp` 与 `manageOxpUpdates`。
 后者的 `mode` 可为 `scan`、`check` 或 `apply`，省略 `projectRoot` 时仅处理全局插件。更新范围及校验见 [27 §5](27-oxp-plugin-standard.md)。
 
+`@oxitone/protocol` 还导出 `OxpRegistryAccess`、`oxpRegistryAccessSchema`、`oxpProductIdSchema` 和 `pluginVersionSchema`。
+`OxpRegistrySource` 可固定 `productId`，`auth` 接受 `OxpRegistryAuth` 环境变量引用或同步、异步的 `OxpCredentialProvider`。
+`writePrivateOxpRegistry` 生成签名产品目录。`createOxpUpdateSession({mode, projectRoot})` 对同一批互斥来源复用一次本地扫描，
+每次传入 `source` 和 `includesPlugin` 过滤插件。`fetchOxpRelease` 使用已验证的发布记录校验下载。
+鉴权只属于分发层，凭据不进入插件清单、项目或原生注册参数。见 [私有源协议](../../registry/private/openapi.yaml)。
+
 Engine 1.7 新增 ChannelSpec.midiRoutes?: Record<instanceId, EntityId[]>。
 `channel.routeMidi(instance, [targetChannel, ...])` 连接该 owner 的乐器或 insert；空数组移除连接。
 `channel.midiRoutes` 返回防御性副本；目标必须属于同工程，循环/重复/失效引用在修改前拒绝。

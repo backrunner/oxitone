@@ -6,6 +6,7 @@ import {
   OxitoneError,
   pluginHostRange,
   pluginIdSchema,
+  type SourceProjectConfig,
   type OxpRegistry,
   type OxpRelease,
 } from "@oxitone/protocol";
@@ -17,6 +18,7 @@ import {
   type DiscoveredOxp,
   type OxpDiscoveryIssue,
   type OxpOrigin,
+  type OxpInventory,
 } from "./discovery.js";
 import { currentTargetId, oxpError } from "./format.js";
 import { inspectOxp, openOxp, type OxpInspection } from "./package.js";
@@ -37,6 +39,8 @@ export interface OxpManagementOptions {
   projectRoot?: string;
   source?: OxpRegistrySource;
   pluginId?: string;
+  /** Limit comparisons and installs to user-selected IDs for this source. */
+  includesPlugin?: (id: string) => boolean;
   /** Present only in background maintenance. A manual update is an explicit decision. */
   automatic?: { allowedVerified: readonly string[] };
 }
@@ -125,14 +129,35 @@ async function installRelease(
 
 /** Scanning never executes a plugin. Applying is explicit and confined to one installation scope. */
 export async function manageOxpUpdates(options: OxpManagementOptions): Promise<OxpManagementReport> {
-  const root = options.projectRoot ? resolve(options.projectRoot) : undefined;
+  const run = await createOxpUpdateSession(options);
+  return run(options);
+}
+
+/** Take a single inventory for a batch of disjoint registry routes. Start a new session after the batch. */
+export async function createOxpUpdateSession({
+  mode,
+  projectRoot,
+}: Pick<OxpManagementOptions, "mode" | "projectRoot">) {
+  const root = projectRoot ? resolve(projectRoot) : undefined;
   const config = root ? await loadProjectOxpManifest(root) : undefined;
+  const scope = mode === "scan" ? "auto" : root ? "project" : "global";
+  const inventory = await scanOxpPlugins(root, config, scope);
+  return (route: Omit<OxpManagementOptions, "mode" | "projectRoot">) =>
+    manageInventory({ ...route, mode }, root, config, inventory);
+}
+
+async function manageInventory(
+  options: OxpManagementOptions,
+  root: string | undefined,
+  config: SourceProjectConfig | undefined,
+  inventory: OxpInventory,
+): Promise<OxpManagementReport> {
   if (options.mode !== "scan" && !options.source)
     throw oxpError("Configure an OXP registry first", ErrorCode.InvalidProject);
   if (options.pluginId !== undefined && !pluginIdSchema.safeParse(options.pluginId).success)
     throw oxpError("Invalid OXP plugin ID", ErrorCode.InvalidProject);
-  const scope = options.mode === "scan" ? "auto" : root ? "project" : "global";
-  const { plugins, issues } = await scanOxpPlugins(root, config, scope);
+  const { plugins } = inventory;
+  const issues = [...inventory.issues];
   const report: OxpManagementReport = {
     hostVersion: OXP_HOST_VERSION,
     target: currentTargetId(),
@@ -144,7 +169,10 @@ export async function manageOxpUpdates(options: OxpManagementOptions): Promise<O
     try {
       registry = await readOxpRegistry(options.source);
       report.registry = registry;
-      if (options.mode === "scan") report.registryOnly = registryOnlyOxp(plugins, registry);
+      if (options.mode === "scan")
+        report.registryOnly = registryOnlyOxp(plugins, registry).filter(
+          ({ pluginId }) => options.includesPlugin?.(pluginId) ?? true,
+        );
     } catch (error) {
       if (options.mode !== "scan") throw error;
       report.registryError = error instanceof Error ? error.message : String(error);
@@ -153,7 +181,8 @@ export async function manageOxpUpdates(options: OxpManagementOptions): Promise<O
   const attempted = new Set<string>();
   for (const item of plugins) {
     const pm = item.manifest.plugin;
-    if (options.pluginId && options.pluginId !== pm.pluginId) continue;
+    if ((options.pluginId && options.pluginId !== pm.pluginId) || options.includesPlugin?.(pm.pluginId) === false)
+      continue;
     const row: OxpPluginReport = {
       pluginId: pm.pluginId,
       pluginVersion: pm.pluginVersion,

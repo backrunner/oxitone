@@ -221,7 +221,7 @@ unsigned 开发库。macOS signed-only 使用 `codesign --verify --strict` 及 A
 信任锚要求，拒绝 unsigned/ad-hoc 签名。此校验不证明 notarization 或依赖链策略；
 发布签名和公证仍是独立门禁。非 macOS 平台目前拒绝 signed-only。
 
-## npm 分发格式
+## 插件分发与授权边界
 
 官方和已审核的第三方插件以独立 `@scope/oxp-slug` 包发布，包含固实的 `plugin.oxp`、
 生成的 `index.d.ts`、说明和可选许可证。插件 ID 为 `scope.slug`。禁止安装脚本和依赖。
@@ -230,6 +230,10 @@ unsigned 开发库。macOS signed-only 使用 `codesign --verify --strict` 及 A
 第一方独立插件版本来自 `registry/official.json`，必须同时进入 ABI、清单和 npm 元数据。
 `export_singleton_entry` 接受独立版本，不改变嵌入式工厂的版本，也不改变 ABI 结构。
 macOS 正式发布要求 Developer ID 签名和公证。目录审核校验团队签名和来源，不能代替公证。
+
+第三方可按 [27 §5.4](27-oxp-plugin-standard.md) 使用自有 HTTPS 服务分发 OXP1。
+产品 ID 和访问要求只进入签名索引。`plugin.license` 仍表示软件许可证，个人 License ID、账号和访问令牌不得写入清单、ABI 或插件状态。
+安装和更新时由 Node 下载器处理鉴权。注册、编译、离线渲染和实时回调只使用本地包，保留既有加载与签名策略。
 
 ## Conformance 与验证
 

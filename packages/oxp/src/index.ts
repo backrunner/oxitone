@@ -72,9 +72,12 @@ export {
   type OxpUpdate,
   type OxpUpdateStatus,
 } from "./registry.js";
+export { writePrivateOxpRegistry, type PrivateOxpRegistryOptions } from "./private-registry.js";
 export { writeOxpRegistry } from "./registry-publish.js";
+export type { OxpCredentialProvider, OxpRegistryAuth, OxpRegistryCredentials } from "./registry-auth.js";
 export { normalizeRegistrySource, readOxpRegistry, type OxpRegistrySource } from "./registry-source.js";
 export {
+  createOxpUpdateSession,
   manageOxpUpdates,
   fetchOxpRelease,
   type OxpManagementOptions,

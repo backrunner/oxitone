@@ -11,8 +11,10 @@ export async function writeOxpRegistry(directory: string, include?: ReadonlySet<
   const path = join(directory, "registry.json");
   const files = await readdir(directory, { withFileTypes: true });
   if (files.some((f) => f.name === "registry.json.sig")) throw oxpError("Refusing to overwrite a signed registry");
-  if (files.some((f) => f.name === "registry.json") && (await readOxpRegistry({ registry: path })).catalog)
-    throw oxpError("Use the review workflow to update the curated registry");
+  if (files.some((f) => f.name === "registry.json")) {
+    const previous = await readOxpRegistry({ registry: path });
+    if (previous.catalog) throw oxpError("Use the review workflow to update a protected registry");
+  }
   const paths = files
     .filter((f) => f.isFile() && f.name.endsWith(".oxp") && (!include || include.has(f.name)))
     .map((f) => join(directory, f.name));

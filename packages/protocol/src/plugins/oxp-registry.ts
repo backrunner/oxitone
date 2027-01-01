@@ -30,6 +30,25 @@ const publisherSchema = z.strictObject({
   autoUpdate: z.boolean(),
   blocked: z.boolean(),
 });
+const withdrawalsSchema = z
+  .array(z.strictObject({ pluginId: pluginIdSchema, pluginVersion: pluginVersionSchema, oxpSha256: sha256HexSchema }))
+  .max(4096);
+export const oxpProductIdSchema = z
+  .string()
+  .max(64)
+  .regex(/^[a-z0-9][a-z0-9_-]*$/);
+
+/** Public product policy only. License IDs, credentials and account data never belong in signed metadata. */
+export const oxpRegistryAccessSchema = z
+  .strictObject({
+    productId: oxpProductIdSchema,
+    tokenRequired: z.boolean(),
+    licenseIdRequired: z.boolean(),
+    revoked: withdrawalsSchema.optional(),
+  })
+  .refine((policy) => policy.tokenRequired || policy.licenseIdRequired, "Private access requires authentication");
+export type OxpRegistryAccess = z.infer<typeof oxpRegistryAccessSchema>;
+
 const catalogSchema = z.strictObject({
   publishers: z.array(publisherSchema).max(4096),
   blockedScopes: z
@@ -41,9 +60,7 @@ const catalogSchema = z.strictObject({
     )
     .max(4096)
     .optional(),
-  revoked: z
-    .array(z.strictObject({ pluginId: pluginIdSchema, pluginVersion: pluginVersionSchema, oxpSha256: sha256HexSchema }))
-    .max(4096),
+  revoked: withdrawalsSchema,
 });
 export type OxpCatalogPolicy = z.infer<typeof catalogSchema>;
 
@@ -52,11 +69,14 @@ export const oxpRegistrySchema = z
     formatVersion: z.literal(1),
     releases: z.array(oxpReleaseSchema).max(4096),
     catalog: catalogSchema.optional(),
+    access: oxpRegistryAccessSchema.optional(),
   })
-  .superRefine(({ releases, catalog }, ctx) => {
+  .superRefine(({ releases, catalog, access }, ctx) => {
     const approved = new Set<string>();
     const revoked = new Set<string>();
     const hashes = new Set<string>();
+    if (access && catalog)
+      ctx.addIssue({ code: "custom", message: "An OXP index cannot mix private and npm policies" });
     if (catalog) {
       for (const p of catalog.publishers) {
         if (approved.has(p.pluginId) || (p.tier === "official") !== p.pluginId.startsWith("oxitone.")) {
@@ -67,18 +87,18 @@ export const oxpRegistrySchema = z
       const blockedScopes = new Set(catalog.blockedScopes);
       for (const p of catalog.publishers)
         if (p.blocked || blockedScopes.has("@" + p.pluginId.split(".")[0])) approved.delete(p.pluginId);
-      for (const r of catalog.revoked) {
-        revoked.add(r.pluginId + "@" + r.pluginVersion);
-        hashes.add(r.oxpSha256);
-      }
+    }
+    for (const r of catalog?.revoked ?? access?.revoked ?? []) {
+      revoked.add(r.pluginId + "@" + r.pluginVersion);
+      hashes.add(r.oxpSha256);
     }
     const seen = new Set<string>();
     for (const release of releases) {
       if (
-        catalog &&
-        (!approved.has(release.pluginId) ||
-          revoked.has(release.pluginId + "@" + release.pluginVersion) ||
-          hashes.has(release.oxpSha256))
+        (catalog && !approved.has(release.pluginId)) ||
+        (access && release.pluginId.startsWith("oxitone.")) ||
+        revoked.has(release.pluginId + "@" + release.pluginVersion) ||
+        hashes.has(release.oxpSha256)
       ) {
         ctx.addIssue({ code: "custom", message: "Unapproved or revoked OXP release" });
       }
