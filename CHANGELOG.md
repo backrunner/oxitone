@@ -64,6 +64,7 @@ conventional commits (`type(scope): description`).
 - Run `nonlinearFilter` and `warmth` at 4x instead of 2x. Hard-driven bright sounds alias
   24 to 46 dB less. Both effects cost more CPU and report 72 frames of latency instead of 48,
   which delay compensation absorbs. Projects that use them render differently.
+- Raise the `tinRoof` wavetable preset by about 0.9 dB to match the rest of the preset bank.
 - Prevent stack exhaustion during background DAW exports of projects with
   synthesizers. Voice slots are allocated together during preparation.
 - Keep the original frame count in low-bitrate CBR MP3 exports and supply

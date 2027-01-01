@@ -112,7 +112,7 @@ export const FESTIVAL_CHORDS = {
     "tinRoof",
     "Tin Roof",
     "One-key minor stab with a fast upper sweep.",
-    0.758,
+    0.84,
     "futureHouse",
     "pwm",
     "hardSync",
