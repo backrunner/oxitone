@@ -196,7 +196,7 @@ compiler 依据各 plugin 上报的 `latencyFrames` 执行全图 PDC（plugin de
 - Headroom 依赖 `f32` 动态范围；`flush_denormal` / `flush_denormal_f64` 同时将次正规数与非有限值（`NaN`/`±Inf`）冲刷为 `0.0`。Master 出口前有默认启用的最终 `oxitone.limiter`（4x lookahead，`ceilingDb: 0` dB 配 `0.985` 线性重建余量，约 `-0.13 dB`）保护节点（仅诊断场景可显式关闭），实时设备输出与 WAV export 共用该保护。
 - 立体声平衡法则：Channel、Mixer Bus、SampleClip 与 Sampler/Drumkit/Slicer 居中平衡（`pan/balance = 0`）保持 `(1.0, 1.0)`（`0.00 dB` 单位增益），向左右偏移时保持等功率声道比（`stereo_balance_gains`），避免多级总线串联产生 `-3.01 dB/级` 级联衰减。
 - Mixer 的 `oxitone.filter` 和 `oxitone.eq` 使用双精度 TPT 状态变量滤波器，静态响应与 RBJ 一致，移动时逐样本更新。按相同帧位置传入参数事件时，输出不依赖宿主切块。延迟反馈和混响返回使用预畸变的一阶滤波，混响预延迟用固定双读点交叉淡化。Channel 与 Mixer Bus 的 insert `bypass` 首块直达初始状态，运行期切换采用 2 ms 线性交叉淡化避免爆音；Channel `mute` 保持逐样本精确门控。时间常数和验证见 [效果器规范](14-effects-production.md#motion-and-wet-returns)。
-- 非线性处理器（4x Clipper、waveshaper 类、含反馈的 Phaser、4x Limiter/Maximizer）必须 2x/4x oversample 抑制 aliasing；oversampling 引入的 latency 经 `latencyFrames` 上报并参与 PDC。每级 2x 使用奇偶多相分支严格平衡归一化的 97-tap Kaiser（β 7.03）half-band FIR：消除 2× Nyquist 纹波，44.1 kHz 与 48 kHz 下 20 kHz 以内偏差 < 0.01 dB，阻带抑制 ≥ 70 dB，每级延迟 48 帧（4x 级联延迟 72 帧）。
+- 非线性处理器（4x Clipper、4x Nonlinear Filter、4x Warmth、waveshaper 类、含反馈的 Phaser、4x Limiter/Maximizer）必须 2x/4x oversample 抑制 aliasing；oversampling 引入的 latency 经 `latencyFrames` 上报并参与 PDC。每级 2x 使用奇偶多相分支严格平衡归一化的 97-tap Kaiser（β 7.03）half-band FIR：消除 2× Nyquist 纹波，44.1 kHz 与 48 kHz 下 20 kHz 以内偏差 < 0.01 dB，阻带抑制 ≥ 70 dB，每级延迟 48 帧（4x 级联延迟 72 帧）。
   设计原型的中心系数固定为 0.5，只把奇数分支归一化至 0.5。4x 真峰值表、颗粒采样的
   多级降采样和过采样器共享该原型。过采样器在控制线程准备 float32 系数，奇偶输入分开
   存放，四路 float32 累加顺序固定。实际归一化后的系数须通过通带和镜像频带检查。

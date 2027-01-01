@@ -32,7 +32,7 @@ ducking. Keep the sub on a separate centered path when widening chords or midbas
 
 | Helper kind          | Controls / use                                                                           |
 | -------------------- | ---------------------------------------------------------------------------------------- |
-| `nonlinearFilter`    | Driven LP/HP/BP/notch, cutoff, resonance; 2x processing                                  |
+| `nonlinearFilter`    | Driven LP/HP/BP/notch, cutoff, resonance; 4x processing                                  |
 | `compactor`          | Bounded upward compression, transient emphasis/suppression                               |
 | `multibandDynamics`  | Three LR4 bands, upward/downward dynamics, timing and trims                              |
 | `resonator`          | Four tuned modes, decay, brightness, inharmonicity, stereo                               |
@@ -68,7 +68,7 @@ ducking. Keep the sub on a separate centered path when widening chords or midbas
 | `multibandTransient` | 3-band LR4 attack and sustain microdynamics shaper                                       |
 | `spectralBalancer`   | 8-band adaptive spectral tilt balancing and resonance taming                             |
 | `busCompressor`      | Mastering/bus compressor with auto-release, SC HPF, parallel glue                        |
-| `warmth`             | 2x triode/transformer/velvet warmth with body contour & high silk                        |
+| `warmth`             | 4x triode/transformer/velvet warmth with body contour & high silk                        |
 | `bassEnhancer`       | 2x psychoacoustic bass harmonics, sub-octave weight & rumble cut                         |
 | `bassContour`        | Low-end Smooth/Punch focus, push-pull contour & sub mono tighten                         |
 | `isolator`           | 3-band LR4 high/mid/low isolator with band kills & 24 dB/oct HP/LP cuts                  |

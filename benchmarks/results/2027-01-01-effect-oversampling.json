@@ -1,0 +1,104 @@
+{
+  "date": "2027-01-01",
+  "machine": {
+    "cpu": "Apple M5 Max",
+    "os": "macOS 27.3",
+    "arch": "aarch64",
+    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)"
+  },
+  "scope": "Nonlinear Filter and Warmth at 4x instead of 2x oversampling. Offline DSP only; no device playback or human listening.",
+  "sampleRate": 48000,
+  "blockSize": 128,
+  "aliasing": {
+    "method": "7010 Hz sine at 0.5 through the effect alone, last 4800 frames. residueDb: energy outside the harmonics, relative to the harmonics. Nonlinear Filter: cutoff 18 kHz, drive 20 dB. Warmth: drive 18 dB, amount 1.",
+    "cases": [
+      {
+        "effect": "nonlinear-filter",
+        "mode": "lowpass",
+        "residueDb": {
+          "before": -34.0,
+          "after": -70.21
+        }
+      },
+      {
+        "effect": "nonlinear-filter",
+        "mode": "highpass",
+        "residueDb": {
+          "before": -24.28,
+          "after": -62.47
+        }
+      },
+      {
+        "effect": "nonlinear-filter",
+        "mode": "bandpass",
+        "residueDb": {
+          "before": -28.42,
+          "after": -66.47
+        }
+      },
+      {
+        "effect": "nonlinear-filter",
+        "mode": "notch",
+        "residueDb": {
+          "before": -37.07,
+          "after": -74.16
+        }
+      },
+      {
+        "effect": "warmth",
+        "mode": "triode",
+        "residueDb": {
+          "before": -40.61,
+          "after": -83.65
+        }
+      },
+      {
+        "effect": "warmth",
+        "mode": "transformer",
+        "residueDb": {
+          "before": -39.07,
+          "after": -84.6
+        }
+      },
+      {
+        "effect": "warmth",
+        "mode": "velvet",
+        "residueDb": {
+          "before": -36.84,
+          "after": -60.49
+        }
+      }
+    ]
+  },
+  "cost": {
+    "method": "effects-profile, 3000 stereo blocks per effect, versions alternated, 8 runs each, under unrelated load. Lowest run mean. Block budget 2667 us.",
+    "cases": [
+      {
+        "effect": "nonlinear-filter",
+        "meanBlockUs": {
+          "before": 21.9,
+          "after": 44.6
+        }
+      },
+      {
+        "effect": "warmth",
+        "meanBlockUs": {
+          "before": 7.4,
+          "after": 12.8
+        }
+      },
+      {
+        "effect": "saturator",
+        "note": "unchanged control",
+        "meanBlockUs": {
+          "before": 6.5,
+          "after": 6.4
+        }
+      }
+    ]
+  },
+  "latencyFrames": {
+    "before": 48,
+    "after": 72
+  }
+}

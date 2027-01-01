@@ -8,8 +8,8 @@ fn warmth_retains_the_last_fraction_of_aligned_dry_signal() {
     let wet = run("oxitone.warmth", &[("amount", 1.)], &input);
     let got = run("oxitone.warmth", &[("amount", mix)], &input);
     for ch in 0..2 {
-        let want = f64::from(input[0][ch]) * (1. - mix) + f64::from(wet[48][ch]) * mix;
-        assert_eq!(got[48][ch], want as f32);
+        let want = f64::from(input[0][ch]) * (1. - mix) + f64::from(wet[72][ch]) * mix;
+        assert_eq!(got[72][ch], want as f32);
     }
 }
 

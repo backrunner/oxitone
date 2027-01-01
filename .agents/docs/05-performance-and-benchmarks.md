@@ -402,6 +402,7 @@ target/examples/after-the-horizon/drums.json 24 80`。每个零基 bar seek 后�
   `hybrid` 在 1× 叠加单声粒子、频谱重合成与波表三路，使用双总线和键位相关 LFO。
   波表读取的固定工作量对照见 [八点读取与修圆 warp](../../benchmarks/results/2027-01-01-oscillator-reads.json)：
   高负载机器上墙钟 Criterion 不可用，改为同一和弦 2500 块，取每块退休指令数与最快单块耗时，前后版本交替运行。
+  非线性滤波与 Warmth 从 2x 升至 4x 的混叠与耗时见 [效果器过采样](../../benchmarks/results/2027-01-01-effect-oversampling.json)。
   `node examples/offline/src/instruments/performance-bank.ts` 与 `node scripts/smoke/instruments/genre-parity.mjs --performance`
   逐帧比较五个演奏预设。另记录 [两轮耗时和模拟播放](../../benchmarks/results/2026-12-15-performance-bank.json)。
   另以 `node examples/offline/src/instruments/genre-bank.ts` 与 `node scripts/smoke/instruments/genre-parity.mjs`

@@ -1,13 +1,16 @@
-//! Driven ZDF-OTA state-variable filter with charge-conserving integrators, at 2x.
+//! Driven ZDF-OTA state-variable filter with charge-conserving integrators, at 4x.
 use crate::effects::{
     controls::{Control as C, Controls},
-    oversample::Oversampler2x,
+    oversample::{Oversampler4x, LATENCY_4X},
 };
 use oxitone_dsp::ftz::flush_denormal_f64;
 use oxitone_graph::{
     HostContext, Plugin, PluginCapabilities, PluginDescriptor, PluginInstance, ProcessContext,
 };
 use std::{collections::BTreeMap, sync::OnceLock};
+
+/// The drive stage and the resonance loop both create harmonics, so they share one 4x band.
+const OVERSAMPLE: f64 = 4.;
 
 const TABLE: [C; 5] = [
     C::choice("mode", "Mode (LP/HP/BP/Notch)", 3., 0.),
@@ -47,7 +50,7 @@ impl Plugin for NonlinearFilterPlugin {
 struct Instance {
     rate: f64,
     controls: [Controls<5>; 2],
-    os: [Oversampler2x; 2],
+    os: [Oversampler4x; 2],
     max_block: usize,
     state: [[f64; 2]; 2],
 }
@@ -56,8 +59,8 @@ impl Instance {
         let max_block = (block as usize).max(1);
         Self {
             rate,
-            controls: std::array::from_fn(|_| Controls::new(&TABLE, rate * 2.)),
-            os: std::array::from_fn(|_| Oversampler2x::new(max_block)),
+            controls: std::array::from_fn(|_| Controls::new(&TABLE, rate * OVERSAMPLE)),
+            os: std::array::from_fn(|_| Oversampler4x::new(max_block)),
             max_block,
             state: [[0.; 2]; 2],
         }
@@ -71,14 +74,14 @@ impl PluginInstance for Instance {
         let max_block = (block as usize).max(1);
         self.rate = rate;
         for c in &mut self.controls {
-            c.set_rate(rate * 2.);
+            c.set_rate(rate * OVERSAMPLE);
         }
-        self.os = std::array::from_fn(|_| Oversampler2x::new(max_block));
+        self.os = std::array::from_fn(|_| Oversampler4x::new(max_block));
         self.max_block = max_block;
         self.reset();
     }
     fn process(&mut self, ctx: &mut ProcessContext<'_>) {
-        let rate = self.rate * 2.;
+        let rate = self.rate * OVERSAMPLE;
         for ch in 0..2 {
             let controls = &mut self.controls[ch];
             controls.events(ctx.parameter_events);
@@ -86,8 +89,9 @@ impl PluginInstance for Instance {
             let mut offset = 0;
             while offset < ctx.frames {
                 let chunk = (ctx.frames - offset).min(self.max_block);
-                let output = self.os[ch].process_roundtrip(
+                let output = self.os[ch].process(
                     &ctx.inputs[ch][offset..offset + chunk],
+                    true,
                     &mut |band| {
                         let settled = controls.is_settled();
                         let mut mode = 0u8;
@@ -160,6 +164,6 @@ impl PluginInstance for Instance {
         0
     }
     fn latency_frames(&self) -> u64 {
-        crate::effects::oversample::LATENCY_2X as u64
+        LATENCY_4X as u64
     }
 }

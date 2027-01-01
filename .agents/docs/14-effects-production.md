@@ -66,9 +66,11 @@ Shared three-band LR4 crossovers (`Crossover3`) use a single `BiquadKind::Allpas
 phase alignment, and harmonic/tape saturation stages (`Distortion`, `Warmth`, `Exciter`, `Bass Enhancer`,
 `Tape`) use `f64` DC blockers for sub-Hz precision across 44.1–192 kHz.
 
-- Nonlinear filter: driven 2x zero-delay-feedback OTA state-variable filter solved via
+- Nonlinear filter: driven 4x zero-delay-feedback OTA state-variable filter solved via
   two-step Newton-Raphson iteration, with normalized bandpass gain across Q
-  and low/high/band/notch modes; feedback saturation and resonance are bounded. Constant 48-frame latency.
+  and low/high/band/notch modes; feedback saturation and resonance are bounded. Constant 72-frame latency.
+  With 20 dB of drive on a 7 kHz tone, folded harmonics stay at least 58 dB below the true ones in
+  every mode. Warmth meets the same limit at 18 dB of drive in every circuit.
 - Compactor: bounded upward compression with separate upward density and fast 1 ms transient
   ballistics, a silence floor and transient emphasis/suppression; it is a density processor,
   not a named commercial clone.
@@ -208,7 +210,7 @@ only when preview telemetry attaches per-insert `AudioTap`s.
 - Bus Compressor: zero-latency mastering/bus compressor (`thresholdDb`, `ratio`, `attackMs`,
   `releaseMs`, dual-stage `autoRelease`, `kneeDb`, `sidechainHpHz`, `stereoLink`,
   `parallelMix`, `makeupDb`) with optional external sidechain detector (`sidechain_input: true`).
-- Warmth: 2x-oversampled (48-frame latency) harmonic warmth processor (`character`
+- Warmth: 4x-oversampled (72-frame latency) harmonic warmth processor (`character`
   Triode/Transformer/Velvet, `driveDb`, `bodyHz`/`bodyDb`, `silk` high shelf, delayed-dry
   `amount`, `outputDb`).
 - Bass Enhancer: 2x-oversampled (48-frame latency) psychoacoustic bass harmonic generator

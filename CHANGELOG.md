@@ -61,6 +61,9 @@ conventional commits (`type(scope): description`).
 - Read bright wavetable cycles with eight points on low notes. Total error of a C2 saw drops
   from -53 dB to -93 dB, and C1 no longer loses 0.6 dB at 10 kHz. Renders of bright
   wavetable patches below about C5 change slightly.
+- Run `nonlinearFilter` and `warmth` at 4x instead of 2x. Hard-driven bright sounds alias
+  24 to 46 dB less. Both effects cost more CPU and report 72 frames of latency instead of 48,
+  which delay compensation absorbs. Projects that use them render differently.
 - Prevent stack exhaustion during background DAW exports of projects with
   synthesizers. Voice slots are allocated together during preparation.
 - Keep the original frame count in low-bitrate CBR MP3 exports and supply

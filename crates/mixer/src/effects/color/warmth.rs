@@ -1,7 +1,7 @@
-//! 2x-oversampled analog warmth processor: triode/transformer/velvet circuits, body & silk.
+//! 4x-oversampled analog warmth processor: triode/transformer/velvet circuits, body & silk.
 use crate::effects::{
     controls::{Control as C, Controls},
-    oversample::Oversampler2x,
+    oversample::{Oversampler4x, LATENCY_4X},
 };
 use oxitone_dsp::biquad::{design, BiquadF64, BiquadKind};
 use oxitone_dsp::ftz::flush_denormal_f64;
@@ -10,7 +10,8 @@ use oxitone_graph::{
 };
 use std::sync::OnceLock;
 
-const LATENCY: usize = crate::effects::oversample::LATENCY_2X;
+const LATENCY: usize = LATENCY_4X;
+const OVERSAMPLE: usize = 4;
 
 const TABLE: [C; 7] = [
     C::db("driveDb", "Drive", 0., 24., 6.),
@@ -54,7 +55,7 @@ struct Instance {
     controls: Controls<7>,
     body: [BiquadF64; 2],
     silk: [BiquadF64; 2],
-    os: [Oversampler2x; 2],
+    os: [Oversampler4x; 2],
     dry_delay: [[f32; LATENCY]; 2],
     delay_pos: usize,
     body_buf: [Vec<f32>; 2],
@@ -92,7 +93,7 @@ impl Instance {
             controls: Controls::new(&TABLE, rate),
             body: [BiquadF64::new(bc), BiquadF64::new(bc)],
             silk: [BiquadF64::new(sc), BiquadF64::new(sc)],
-            os: std::array::from_fn(|_| Oversampler2x::new(len)),
+            os: std::array::from_fn(|_| Oversampler4x::new(len)),
             dry_delay: [[0.; LATENCY]; 2],
             delay_pos: 0,
             body_buf: [vec![0.; len], vec![0.; len]],
@@ -131,7 +132,7 @@ impl PluginInstance for Instance {
         let len = (block as usize).max(1);
         self.rate = rate;
         self.controls.set_rate(rate);
-        self.os = std::array::from_fn(|_| Oversampler2x::new(len));
+        self.os = std::array::from_fn(|_| Oversampler4x::new(len));
         self.body_buf = [vec![0.; len], vec![0.; len]];
         self.delayed_dry = [vec![0.; len], vec![0.; len]];
         self.drive_buf = vec![1.; len];
@@ -148,8 +149,7 @@ impl PluginInstance for Instance {
             return;
         }
         let max_chunk = self.drive_buf.len().max(1);
-        let rate2x = self.rate * 2.;
-        let flux_c = 1. - (-std::f64::consts::TAU * 180. / rate2x).exp();
+        let flux_c = 1. - (-std::f64::consts::TAU * 180. / (self.rate * OVERSAMPLE as f64)).exp();
         let dc_c = 1. - (-std::f64::consts::TAU * 15. / self.rate).exp();
         let mut offset = 0usize;
         while offset < ctx.frames {
@@ -187,18 +187,17 @@ impl PluginInstance for Instance {
             let chars = &self.char_buf[..frames];
             for ch in 0..2 {
                 let flux = &mut self.flux_low[ch];
-                let wet =
-                    self.os[ch].process_roundtrip(&self.body_buf[ch][..frames], &mut |band| {
-                        for (i, sample) in band.iter_mut().enumerate() {
-                            let idx = i / 2;
-                            let xd = *sample as f64 * drive[idx];
-                            *flux += flux_c * (xd - *flux);
-                            if flux.abs() < 1e-20 {
-                                *flux = 0.;
-                            }
-                            *sample = shape(xd, chars[idx], *flux) as f32;
+                let wet = self.os[ch].process(&self.body_buf[ch][..frames], true, &mut |band| {
+                    for (i, sample) in band.iter_mut().enumerate() {
+                        let idx = i / OVERSAMPLE;
+                        let xd = *sample as f64 * drive[idx];
+                        *flux += flux_c * (xd - *flux);
+                        if flux.abs() < 1e-20 {
+                            *flux = 0.;
                         }
-                    });
+                        *sample = shape(xd, chars[idx], *flux) as f32;
+                    }
+                });
                 for (n, &value) in wet.iter().enumerate() {
                     if self.silk_tick[ch] == 0 {
                         let sc = design(

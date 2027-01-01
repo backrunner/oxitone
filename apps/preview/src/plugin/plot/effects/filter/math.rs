@@ -42,7 +42,7 @@ pub fn filter_db(p: &Input<'_>, hz: f64) -> f64 {
                 + p.v("outputDb")
         }
         "oxitone.nonlinear-filter" => {
-            let rate = p.sample_rate * 2.;
+            let rate = p.sample_rate * 4.;
             let t = (std::f64::consts::PI * hz / rate).tan()
                 / (std::f64::consts::PI * p.v("cutoffHz").min(rate * 0.225) / rate).tan();
             let k = 2. - 1.94 * p.v("resonance");

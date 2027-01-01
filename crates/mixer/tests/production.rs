@@ -1,3 +1,5 @@
+#[path = "production/aliasing.rs"]
+mod aliasing;
 #[path = "../../render/tests/common/allocations.rs"]
 mod allocations;
 #[path = "production/bugfix_regressions.rs"]
