@@ -1,80 +1,90 @@
 import { resolve } from "node:path";
 import {
-  writeOxpRegistry,
-  manageOxpUpdates,
+  createOxpUpdateSession,
   normalizeRegistrySource,
-  readOxpRegistry,
-  parseOxpPackageSpec,
-  type OxpRegistrySource,
+  writeOxpRegistry,
+  writePrivateOxpRegistry,
+  type OxpManagementReport,
 } from "@oxitone/oxp";
 import { ErrorCode, OxitoneError } from "@oxitone/protocol";
-import { readSettings, settingsPath, writeJson, type UpdateSettings } from "./settings.js";
+import { configure } from "./configure.js";
+import { readSettings } from "./settings.js";
+import { profiles, findSource, includesPlugin, invalid, type RegistryProfile } from "./sources.js";
 
 export const managementHelp = [
-  "  oxitone oxp registry <directory>",
+  "  oxitone oxp registry <directory> [--product-id <sku> --out <assets-dir> --signing-key-env <name>]",
   "  oxitone oxp configure [--registry <file|https-url> [--public-key <pem>]] [--mode off|check|apply] [--allow-verified <@scope/oxp-name> | --remove-verified <name>]",
-  "  oxitone oxp scan [--project <dir> | --global] [--registry <file|https-url> [--public-key <pem>]]",
-  "  oxitone oxp update [pluginId] [--project <dir> | --global] [--check] [--registry <file|https-url> [--public-key <pem>]]",
+  "  oxitone oxp configure --source <name> [--registry <https-url> --public-key <pem> --plugins <id,...> [--product-id <sku>] [--token-env <name>] [--license-id-env <name>]] [--mode off|check|apply]",
+  "  oxitone oxp configure --remove-source <name>",
+  "  oxitone oxp install <pluginId>@<version> --source <name> [--global | --project <dir>] [--no-manifest]",
+  "  oxitone oxp scan [--project <dir> | --global] [--source <name> | --registry <file|https-url> [--public-key <pem>]]",
+  "  oxitone oxp update [pluginId] [--project <dir> | --global] [--check] [--source <name> | --registry <file|https-url> [--public-key <pem>]]",
 ];
 
-async function configure(
-  source?: OxpRegistrySource,
-  mode?: UpdateSettings["mode"],
-  consent?: { name: string; allow: boolean },
-) {
-  const previous = await readSettings();
-  if (!source && !mode && !consent) {
-    console.log(JSON.stringify(previous ?? { mode: "off" }));
-    return;
+async function buildIndex(args: string[], usage: () => never) {
+  const dir = args[0];
+  if (!dir || dir.startsWith("-")) usage();
+  if (args.length === 1) return console.log(JSON.stringify(await writeOxpRegistry(resolve(dir))));
+  const flags = new Map<string, string>();
+  for (let i = 1; i < args.length; i += 2) {
+    const key = args[i]!,
+      value = args[i + 1];
+    if (
+      !["--product-id", "--out", "--signing-key-env"].includes(key) ||
+      !value ||
+      value.startsWith("-") ||
+      flags.has(key)
+    )
+      usage();
+    flags.set(key, value);
   }
-  const input = source ?? previous;
-  if (!input) throw new OxitoneError(ErrorCode.InvalidProject, "Provide --registry before setting an update mode");
-  const settings: UpdateSettings = {
-    formatVersion: 1,
-    mode: mode ?? (source ? "check" : (previous?.mode ?? "check")),
-    ...normalizeRegistrySource(input),
-  };
-  const allowed = new Set(
-    previous?.registry === settings.registry && previous.publicKey === settings.publicKey
-      ? previous.allowedVerified
-      : [],
-  );
-  const index = settings.mode !== "off" || consent?.allow ? await readOxpRegistry(settings) : undefined;
-  if (consent) {
-    const { pluginId } = parseOxpPackageSpec(consent.name + "@1.0.0");
-    if (consent.allow) {
-      if (
-        !index?.catalog?.publishers.some(
-          (p) => p.pluginId === pluginId && !p.blocked && p.tier === "verified" && p.autoUpdate,
-        )
-      )
-        throw new OxitoneError(
-          ErrorCode.InvalidProject,
-          "The registry has not approved automatic updates for this publisher",
-        );
-      allowed.add(consent.name);
-    } else allowed.delete(consent.name);
-  }
-  if (allowed.size > 64) throw new OxitoneError(ErrorCode.InvalidProject, "Too many trusted npm packages");
-  if (allowed.size) settings.allowedVerified = [...allowed].sort();
-  await writeJson(settingsPath(), settings);
-  console.log(JSON.stringify(settings));
+  if (flags.size !== 3) usage();
+  const envName = flags.get("--signing-key-env")!;
+  if (!/^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(envName)) invalid("Expected a signing key environment variable name");
+  const signingKey = process.env[envName];
+  if (!signingKey) invalid("Missing registry signing key");
+  const result = await writePrivateOxpRegistry(dir, {
+    outputDirectory: flags.get("--out")!,
+    signingKey,
+    access: { productId: flags.get("--product-id")!, tokenRequired: true, licenseIdRequired: true },
+  });
+  console.log(JSON.stringify(result));
+}
+
+async function routes(name?: string, registry?: string, publicKey?: string, pluginId?: string) {
+  const sources = profiles(await readSettings());
+  const reserved = sources.flatMap((s) => s.plugins ?? []);
+  const list: (RegistryProfile | undefined)[] = name
+    ? [findSource(sources, name)]
+    : registry
+      ? [
+          {
+            name: "default",
+            mode: "check",
+            excluded: reserved,
+            ...normalizeRegistrySource({ registry, ...(publicKey ? { publicKey } : {}) }),
+          },
+        ]
+      : sources;
+  if (!name && !registry && !sources.some((s) => s.name === "default")) list.push(undefined);
+  return list
+    .map((source) => ({
+      source,
+      select: (id: string) => (source ? includesPlugin(source, id) : !reserved.includes(id)),
+    }))
+    .filter((route) => !pluginId || route.select(pluginId));
 }
 
 export async function runManagement(command: string, args: string[], usage: () => never) {
-  if (command === "registry") {
-    if (args.length !== 1 || !args[0] || args[0].startsWith("-")) usage();
-    console.log(JSON.stringify(await writeOxpRegistry(resolve(args[0]))));
-    return;
-  }
+  if (command === "registry") return buildIndex(args, usage);
+  if (command === "configure") return configure(args, usage);
   let projectRoot: string | undefined;
   let registry: string | undefined;
   let publicKey: string | undefined;
+  let name: string | undefined;
   let pluginId: string | undefined;
-  let mode: UpdateSettings["mode"] | undefined;
   let global = false;
   let check = false;
-  let consent: { name: string; allow: boolean } | undefined;
   for (let i = 0; i < args.length; i++) {
     const flag = args[i]!;
     const value = () => {
@@ -82,37 +92,60 @@ export async function runManagement(command: string, args: string[], usage: () =
       if (!next || next.startsWith("-")) return usage();
       return next;
     };
-    if (flag === "--registry") registry = value();
-    else if (flag === "--public-key") publicKey = value();
-    else if (command === "configure") {
-      if (flag === "--allow-verified" || flag === "--remove-verified") {
-        if (consent) usage();
-        consent = { name: value(), allow: flag === "--allow-verified" };
-        continue;
-      }
-      if (flag !== "--mode") usage();
-      const m = value();
-      if (m !== "check" && m !== "apply" && m !== "off") usage();
-      mode = m;
-    } else if (flag === "--global") global = true;
+    if (flag === "--registry" && !registry) registry = value();
+    else if (flag === "--public-key" && !publicKey) publicKey = value();
+    else if (flag === "--source" && !name) name = value();
+    else if (flag === "--global") global = true;
     else if (flag === "--project") projectRoot = resolve(value());
     else if (command === "update" && flag === "--check") check = true;
     else if (command === "update" && !flag.startsWith("-") && !pluginId) pluginId = flag;
     else usage();
   }
-  if ((global && projectRoot) || (publicKey && !registry)) usage();
-  const override = registry ? { registry, ...(publicKey ? { publicKey } : {}) } : undefined;
-  if (command === "configure") return configure(override, mode, consent);
-  const source = override ?? (await readSettings());
-  const { registry: _registry, ...report } = await manageOxpUpdates({
-    mode: command === "scan" ? "scan" : check ? "check" : "apply",
+  if ((global && projectRoot) || (publicKey && !registry) || (name && registry)) usage();
+  const scan = command === "scan";
+  // Local copies without any registry are only worth reporting in a scan.
+  const selected = (await routes(name, registry, publicKey, pluginId)).filter((r) => scan || r.source);
+  if (!selected.length) invalid("No configured OXP registry matches this plugin and source");
+  const run = await createOxpUpdateSession({
+    mode: scan ? "scan" : check ? "check" : "apply",
     ...(global ? {} : { projectRoot: projectRoot ?? process.cwd() }),
-    ...(source ? { source } : {}),
-    ...(pluginId ? { pluginId } : {}),
   });
-  console.log(JSON.stringify(report, null, 2));
-  if (command === "update" && report.issues.length)
+  const results: Omit<OxpManagementReport, "registry">[] = [];
+  const errors: string[] = [];
+  for (const { source, select } of selected) {
+    try {
+      const { registry: _registry, ...report } = await run({
+        includesPlugin: select,
+        ...(source ? { source } : {}),
+        ...(pluginId ? { pluginId } : {}),
+      });
+      if (report.registryError) errors.push((source?.name ?? "default") + ": " + report.registryError);
+      if (source) {
+        for (const item of [...report.plugins, ...(report.registryOnly ?? [])])
+          Object.assign(item, { source: source.name });
+      }
+      results.push(report);
+    } catch (error) {
+      if (selected.length === 1) throw error;
+      errors.push((source?.name ?? "default") + ": " + String(error));
+    }
+  }
+  const issues = [...new Map(results.flatMap((r) => r.issues).map((i) => [JSON.stringify(i), i])).values()];
+  console.log(
+    JSON.stringify(
+      {
+        ...results[0],
+        plugins: results.flatMap((r) => r.plugins),
+        issues,
+        ...(scan ? { registryOnly: results.flatMap((r) => r.registryOnly ?? []) } : {}),
+        ...(errors.length ? { registryError: errors.join("\n") } : {}),
+      },
+      null,
+      2,
+    ),
+  );
+  if (!scan && (issues.length || errors.length))
     throw new OxitoneError(ErrorCode.PluginInstallFailed, "Some OXP packages need attention", {
-      details: { issues: report.issues },
+      details: { issues, errors },
     });
 }

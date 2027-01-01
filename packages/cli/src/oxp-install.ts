@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { cp, link, lstat, mkdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
+import { installFromRegistry } from "./oxp/registry-install.js";
 import { installNpm } from "./oxp/npm.js";
 import process from "node:process";
 import { checkOxpHost, inspectOxp, loadProjectOxpManifest, resolveGlobalPluginDirs } from "@oxitone/oxp";
@@ -53,14 +54,19 @@ export async function cmdInstall(args: string[], usage: () => never): Promise<vo
   let globalInstall = false;
   let projectRoot = process.cwd();
   let updateManifest = true;
+  let registryName: string | undefined;
   for (let i = 1; i < args.length; i++) {
     if (args[i] === "--global" || args[i] === "-g") globalInstall = true;
     else if (args[i] === "--project") projectRoot = resolve(args[++i] ?? usage());
-    else if (args[i] === "--no-manifest") updateManifest = false;
+    else if (args[i] === "--source" && !registryName) {
+      registryName = args[++i];
+      if (!registryName || registryName.startsWith("-")) usage();
+    } else if (args[i] === "--no-manifest") updateManifest = false;
     else usage();
   }
   const install = (path: string) =>
-    installFile(path, globalInstall, projectRoot, updateManifest, source.startsWith("@"));
+    installFile(path, globalInstall, projectRoot, updateManifest, !!registryName || source.startsWith("@"));
+  if (registryName) return installFromRegistry(registryName, source, install);
   return source.startsWith("@") ? installNpm(source, install) : install(resolve(source));
 }
 

@@ -147,6 +147,71 @@ to publish, and `manageOxpUpdates({ mode, source, projectRoot })` for `scan`, `c
 `apply`. Scans expose `registryOnly` for compatible missing IDs and `registryError` when the
 index is unavailable. Updates require a fresh valid index.
 
+## Private registries and paid plugins
+
+You can use a vendor's HTTPS registry alongside the public catalog. Get its URL, Ed25519
+public key, product ID and plugin IDs from the vendor. Verify the key independently.
+Have your credential manager set `ACME_TOKEN` and `ACME_LICENSE_ID` for the CLI or DAW process.
+Pass only variable names to the CLI. Keep credentials out of your shell history, project
+files, plugin manifest and distribution URL.
+
+```sh
+oxitone oxp configure --source acme --plugins acme.pro.delay,acme.gain \
+  --registry https://plugins.example.invalid/v1/pro/registry.json \
+  --public-key ./vendor.pem --product-id pro \
+  --token-env ACME_TOKEN --license-id-env ACME_LICENSE_ID --mode check
+oxitone oxp scan --global --source acme
+oxitone oxp install acme.pro.delay@1.0.0 --source acme --global
+oxitone oxp update acme.pro.delay --global --source acme --check
+oxitone oxp configure --source acme --mode apply
+```
+
+Each named source owns an explicit, disjoint set of IDs. The default catalog, ad hoc
+`--registry` and npm installs skip those IDs. The CLI also prevents public npm publication
+or staging for a bound ID. `--mode off` pauses background checks and keeps the binding.
+`oxitone oxp configure --remove-source acme` releases those IDs. Supply the key and credential
+references again when changing the URL. Automatic checks and retries are independent per
+source. Use global installation to avoid copying paid binaries into a shared project.
+
+The SDK accepts environment variable references or a callback that obtains short-lived
+credentials from your application. The callback runs once for the index and signature,
+then again before an archive download. Time spent waiting for it, such as a sign-in
+prompt, does not count towards the transfer timeout. The example expects an application-provided
+`getVendorGrant` returning `{token, licenseId}`.
+
+```ts
+import { readOxpRegistry, type OxpRegistrySource } from "@oxitone/oxp";
+
+const source: OxpRegistrySource = {
+  registry: "https://plugins.example.invalid/v1/pro/registry.json",
+  publicKey: "./vendor.pem",
+  productId: "pro",
+  auth: () => getVendorGrant("pro"),
+};
+const index = await readOxpRegistry(source);
+```
+
+Private feeds sign an `access` policy with a public `productId`, `tokenRequired`,
+`licenseIdRequired` and optional withdrawals in `revoked`. The reference Worker checks
+both `Authorization: Bearer <token>` and `X-Oxitone-License-Id` on every GET. A 401
+indicates missing or invalid credentials. A 403 indicates an expired, disabled or
+ineligible license. A failed source cannot fall back to npm or replace local copies.
+An installed release must still be listed with matching digests to update automatically.
+Local playback and rendering remain independent of registry availability.
+
+Vendors can use `writePrivateOxpRegistry` or build a signed product snapshot offline
+with a PEM signing key provided to the build process through its environment.
+
+```sh
+oxitone oxp registry ./releases/pro --product-id pro --out ./assets \
+  --signing-key-env OXP_REGISTRY_SIGNING_KEY
+```
+
+See the [Worker template and setup guide](../registry/private/README.md) and
+[OpenAPI 3.1 contract](../registry/private/openapi.yaml) to implement the same endpoints
+on your own server. Your service owns billing, account authentication and entitlements.
+Distribution authorization does not enforce a runtime license.
+
 ## Publishing and installing an npm plugin
 
 One npm package carries one solid OXP. The ID `acme.gain` maps to

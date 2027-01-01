@@ -107,7 +107,7 @@ oxitone oxp update acme.gain --global
 发布目录中的单文件包与 `registry.json` 放在同一级。用 `pnpm build:oxp` 构建单文件包时会自动生成索引。
 远程源必须使用 HTTPS，发布方用 Ed25519 对索引原始字节签名，将 64 字节签名存为 `registry.json.sig`。
 用户配置索引 URL 时，用 `--public-key /path/to/publisher.pem` 指定经独立渠道取得的公钥。
-索引不可用时，`scan` 仍会返回本地结果，更新操作会停止。
+索引不可用时，`scan` 仍会返回本地结果，该源的更新操作会停止。
 
 未配置源时不会联网。配置后默认每天检查一次，失败一小时后重试。
 运行 `oxitone oxp configure --mode apply` 才会在用户全局目录自动安装，`--mode off` 可关闭后台任务。
@@ -116,6 +116,43 @@ oxitone oxp update acme.gain --global
 
 项目更新需显式运行 `oxitone oxp update --project .`。项目安装或 DAW 分配通常会写入摘要锁，
 如要切换版本，请显式调整锁定项和源码中的插件版本。后台任务不会修改这些内容。
+
+## 私有源与付费插件
+
+你可以同时使用公共目录和多家开发者的私有源。向开发者获取服务地址、产品 ID、插件 ID 和公钥，通过独立渠道核对公钥。请用凭据管理器向 CLI 或 DAW 进程注入 `ACME_TOKEN` 和 `ACME_LICENSE_ID`。命令参数只填环境变量名。
+
+```sh
+oxitone oxp configure --source acme --plugins acme.pro.delay,acme.gain \
+  --registry https://plugins.example.invalid/v1/pro/registry.json \
+  --public-key ./vendor.pem --product-id pro \
+  --token-env ACME_TOKEN --license-id-env ACME_LICENSE_ID --mode check
+oxitone oxp scan --source acme --global
+oxitone oxp install acme.pro.delay@1.0.0 --source acme --global
+oxitone oxp update acme.pro.delay --source acme --global --check
+oxitone oxp configure --source acme --mode apply
+```
+
+每个插件 ID 只能绑定到一个命名源。各源独立检查和更新。默认目录和临时 `--registry` 会跳过已绑定的 ID，CLI 也会拦截这些插件的公开 npm 安装、发布和暂存。建议把付费插件安装到全局目录，避免分享工程时带上插件文件。
+
+- `check` 只检查。`apply` 自动并排安装该源的兼容稳定版。开发者应保留仍支持的历史版本及其摘要，更新器会先核对已安装的构建。
+- `oxitone oxp configure --source acme --mode off` 暂停后台任务并保留绑定。手动扫描和更新仍然可用。
+- `oxitone oxp configure --remove-source acme` 移除绑定。此后默认源可以重新匹配这些插件。
+- 401 时检查令牌和 License ID。403 时核对购买的产品、有效期或停用状态。授权失败不会回退到 npm，也不会删除已有安装。工程加载和离线渲染无需访问许可证服务。
+
+### 开发者接入
+
+开发者可以在自有 HTTPS 服务上实现[只读 API](https://github.com/backrunner/oxitone/blob/main/registry/private/openapi.yaml)，也可以从 [Cloudflare Worker 范本](https://github.com/backrunner/oxitone/tree/main/registry/private) 开始。账号、支付、订阅和授权由开发者自己的服务管理。此机制用于分发鉴权，不提供运行时 DRM。
+
+将产品对应的单文件包放在 `releases/pro` 中，向离线构建进程注入 Ed25519 PEM 私钥并生成新目录。
+
+```sh
+oxitone oxp registry ./releases/pro --product-id pro --out ./assets \
+  --signing-key-env OXP_REGISTRY_SIGNING_KEY
+```
+
+`assets/v1/pro/` 含索引、签名及按摘要命名的 OXP 文件。三类请求均需鉴权。签名索引的 `access` 只声明产品 ID、凭据要求和可选撤回记录。范本同时校验 `Authorization: Bearer <token>` 和 `X-Oxitone-License-Id`。不要在 URL、清单、工程、日志或索引中存储个人授权信息。
+
+SDK 提供 `writePrivateOxpRegistry` 定制签名策略。`readOxpRegistry` 和 `manageOxpUpdates` 接受相同的 `OxpRegistrySource`。可用 `auth: { tokenEnv: "ACME_TOKEN", licenseIdEnv: "ACME_LICENSE_ID" }`，也可将 `auth` 设为从钥匙串或登录服务按需返回 `{ token, licenseId }` 的异步函数。
 
 ## npm 发布与安装
 

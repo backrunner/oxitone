@@ -12,6 +12,7 @@ import {
   revokedOxp,
 } from "@oxitone/oxp";
 import { ErrorCode, OxitoneError } from "@oxitone/protocol";
+import { profiles, invalid } from "./sources.js";
 import { readSettings } from "./settings.js";
 
 export const npmHelp = [
@@ -78,6 +79,11 @@ export async function runNpm(command: string, args: string[], usage: () => never
   const mode = dry ? "dry-run" : stage ? "stage" : "publish";
   await temp(async (directory) => {
     const { path, receipt } = await packOxpNpm(resolve(input), { ...options, outputDirectory: out ?? directory });
+    if (mode !== "dry-run") {
+      const { pluginId } = parseOxpPackageSpec(receipt.spec);
+      if (profiles(await readSettings()).some((s) => s.plugins?.includes(pluginId)))
+        invalid("Refusing public npm publication of a plugin bound to a named OXP registry");
+    }
     await publishOxpNpm({ path, receipt }, mode, provenance);
     console.log(JSON.stringify({ mode, ...(out ? { path } : {}), receipt }));
   });
@@ -85,7 +91,10 @@ export async function runNpm(command: string, args: string[], usage: () => never
 
 export async function installNpm(spec: string, install: (file: string) => Promise<void>) {
   const { pluginId, version } = parseOxpPackageSpec(spec);
-  const source = await readSettings();
+  const sources = profiles(await readSettings());
+  if (sources.some((s) => s.plugins?.includes(pluginId)))
+    invalid("This plugin is bound to a private source. Use pluginId@version with --source");
+  const source = sources.find((s) => s.name === "default");
   const registry = source ? await readOxpRegistry(source) : undefined;
   const reserved = pluginId.startsWith("oxitone.");
   const publisher = registry?.catalog?.publishers.find((p) => p.pluginId === pluginId);

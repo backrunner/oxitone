@@ -7,6 +7,7 @@ import type { DocumentView } from "@oxitone/protocol";
 import { workerArguments } from "../runtime.js";
 import type { DocumentDispatcher } from "../source/document/document-dispatch.js";
 import { parseProjectManifestText } from "../source/files/project-config.js";
+import { profiles } from "./sources.js";
 import { dueSettings } from "./maintenance.js";
 import { cachePath, readSettings, settingsPath } from "./settings.js";
 
@@ -48,7 +49,7 @@ async function inventory(root: string, settingsStamp: string | undefined, manife
       ...resolveProjectPluginDirs(root, config).map((dir) => stamp(dir, root)),
       ...globals.map((dir) => stamp(dir)),
       settingsStamp,
-      settings && identity(cachePath(settings)),
+      ...profiles(settings).map((s) => identity(cachePath(s))),
     ]),
   );
 }

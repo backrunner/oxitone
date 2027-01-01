@@ -17,7 +17,8 @@ export interface UpdateCheckCache {
 
 const TTL_MS = 24 * 60 * 60 * 1000;
 const CLI_ENTRY = fileURLToPath(new URL("../../dist/index.js", import.meta.url));
-const QUIET_COMMANDS = new Set(["doctor", "render", "export-midi", "inspect", "import", "upgrade", "project"]);
+// OXP distribution may run with private registry credentials or an offline signing key.
+const QUIET_COMMANDS = new Set(["oxp", "doctor", "render", "export-midi", "inspect", "import", "upgrade", "project"]);
 
 export function resolveUpdateCachePath(env: NodeJS.ProcessEnv = process.env): string {
   const custom = env.OXITONE_CACHE_DIR?.trim();

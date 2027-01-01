@@ -15,7 +15,8 @@ import {
   type PluginCatalogEntry,
   type RegisterOxpOptions,
 } from "@oxitone/protocol";
-import { catalogRegistry } from "../../oxp/settings.js";
+import { includesPlugin, profiles } from "../../oxp/sources.js";
+import { catalogRegistry, readSettings } from "../../oxp/settings.js";
 import type { SourceRead } from "../files/read-set.js";
 import { sourceHash } from "../syntax/program.js";
 import { canonicalPath, readManifestConfig } from "./oxp-manifest.js";
@@ -45,7 +46,8 @@ export async function discoverOxpCatalogPlugins(
   const { config, reads } = await readManifestConfig(projectRoot, files);
   const inventory = await scanOxpPlugins(projectRoot, config);
   const discovered = selectDiscoveredOxp(inventory.plugins);
-  const cache = await catalogRegistry();
+  const sources = profiles(await readSettings().catch(() => undefined));
+  const caches = await Promise.all(sources.map((s) => catalogRegistry(s)));
   const plugins: DiscoveredPlugin[] = [];
   for (const item of discovered) {
     const pm = item.manifest.plugin;
@@ -87,6 +89,7 @@ export async function discoverOxpCatalogPlugins(
       }
     }
     let registryStatus: PluginCatalogEntry["registryStatus"];
+    const cache = caches[sources.findIndex((s) => includesPlugin(s, pm.pluginId))];
     if (cache?.registry) {
       const update = compareInstalledOxp(item, inventory.plugins, cache.registry, rawLocked);
       registryStatus = {

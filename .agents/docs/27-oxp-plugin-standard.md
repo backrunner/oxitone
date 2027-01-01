@@ -162,10 +162,10 @@
 ### 5.2 Registry v1 与更新
 
 - Solid 批量构建同时产出 `registry.json` 和私有构建缓存 `index.json`。前者遵循 `schemas/oxp-registry.schema.json`，包含 `formatVersion: 1` 和至多 4096 条 `releases`。每条声明插件 ID、版本、vendor、kind、ABI、宿主范围、同级文件名、OXP1 页脚的 `oxpSha256` 与逐目标二进制 SHA-256。同一 ID、版本优先级、目标不得重复。发布时逐包完整校验，再原子替换索引。无法识别的现有索引、设置、缓存与项目格式保留原文。
-- 信任源只来自用户配置或显式 CLI 参数。可指定受信任的本地索引，或 HTTPS 索引及独立获取的 Ed25519 PEM 公钥。签名为索引地址追加 `.sig`，内容为覆盖索引原始字节的 64 字节签名。拒绝重定向、凭据、查询、片段和任意下载 URL。索引上限 4 MiB、15 秒，包上限 512 MiB、90 秒，解包总预算 1 GiB。索引验签不会放宽原生加载策略。
+- 信任源只来自用户配置或显式 CLI 参数。可指定受信任的本地索引，或 HTTPS 索引及独立获取的 Ed25519 PEM 公钥。签名为索引地址追加 `.sig`，内容为覆盖索引原始字节的 64 字节签名。拒绝重定向、URL 内凭据、查询、片段和任意下载 URL。索引上限 4 MiB、15 秒，包上限 512 MiB、90 秒，解包总预算 1 GiB。索引验签不会放宽原生加载策略。
 - `scan` 输出逐个本地副本、损坏项、宿主范围、候选与仅 registry 收录的兼容稳定版。索引离线时保留本地结果和 `registryError`。`update --check` 与 `update` 必须取得当前有效索引。只在相同 ID、vendor、kind 和 ABI major 内，选取宿主和目标匹配、符合已装版本的 caret 约束及工程约束的最高稳定版本。无本地副本、开发目录包、预发布版、路径或摘要锁、系统目录均跳过。版本已满足时不补装中间版本。
 - 下载进入安装目录的独立临时目录。核对当前包、下载包、各目标摘要与清单身份，使用同文件系统硬链接以 `<id>@<version>.oxp` 原子发布。相同包重复操作幂等，冲突拒绝覆盖。保留旧包，可用精确版本或摘要选回。下载和验证失败不替换本地包。更新器不执行插件、npm 脚本或工程代码，不管理外部 VST3。
-- 用户设置位于 `~/.config/oxitone/oxp-updates.json`，可由 `OXITONE_OXP_CONFIG` 覆盖。未配置无网络动作，配置后默认 `check`，`off` 关闭后台任务，`apply` 只向首个用户全局目录并排安装。开启监视的 DAW 会话启动及每小时检查是否到期，独立进程加互斥锁，成功缓存 24 小时，失败保留上次可用索引并在 1 小时后重试。CI 或 `OXITONE_NO_UPDATE_CHECK=1` 禁止后台检查。工程内更新只由显式命令触发。
+- 用户设置位于 `~/.config/oxitone/oxp-updates.json`，可由 `OXITONE_OXP_CONFIG` 覆盖。未配置无网络动作，配置后默认 `check`，`off` 关闭后台任务，`apply` 只向首个用户全局目录并排安装。开启监视的 DAW 会话启动及每小时检查是否到期，独立进程按源加互斥锁，成功缓存 24 小时，失败时公开源可保留上次可用索引，各源独立在 1 小时后重试。CI 或 `OXITONE_NO_UPDATE_CHECK=1` 禁止后台检查。工程内更新只由显式命令触发。
 
 ### 5.3 npm 发布与审核目录
 
@@ -174,6 +174,14 @@
 - `registry/publishers.json` 绑定发布仓库、工作流、Git ref、再分发授权、自动更新许可及 Apple 团队。版本回执与撤回记录在 `registry/releases.json` 追加。只有 PR 审核、npm provenance、OXP 摘要、签名和通用架构验证通过的包才进入只读 Worker。索引按 §5.2 签名，静态镜像以 OXP 摘要命名。操作说明见 [发布手册](../../registry/README.md)。
 - Registry v1 可带 `catalog`。此时每个活跃版本必须唯一，且归属于未封禁的 `publishers` 项。按插件、`blockedScopes` 或 `revoked` 中的版本和摘要拒绝分发，扫描报告 `revoked`，不删除本地数据、不干预已运行实例。首次安装与更新均须取得新索引。已装版本未被确认时报告 `unverified` 或摘要差异，禁止自动接管同名开发包。
 - 后台 `apply` 同时检查发布者的 `autoUpdate`。官方可直接参与，已验证第三方还要求当前源和公钥配置下的 `allowedVerified` 逐包授权。无授权时管理器显示 `manual`。切换源或公钥路径清除授权。自建普通 registry 沿用显式配置的信任策略。目录缓存仅供展示。
+
+### 5.4 私有源与付费插件
+
+- 用户设置 v1 支持可选默认源和 `sources` 列表。至多 16 个命名源，每个含 `name`、`registry`、`publicKey`、`mode`、1…256 个精确 `plugins` ID，可选 `productId` 和 `auth`。源名和所有 ID 各自唯一，保留源名 `default` 和插件前缀 `oxitone.`。项目、OXP 清单和远端索引均无权设置来源、凭据或自动更新策略。
+- 命名源强制 HTTPS 和独立 Ed25519 公钥。CLI 只保存 `auth.tokenEnv`、`auth.licenseIdEnv` 环境变量名。SDK 可提供获取短期凭据的回调。索引和签名共用一次凭据，下载前重新解析。回调等待用户确认的时间不计入传输时限。只发送 `Authorization: Bearer <token>`、`X-Oxitone-License-Id: <id>` 到用户指定的源和同目录文件，禁用重定向和 Cookie。禁止保存凭据值、回显错误正文、跨源复用凭据或将它们传给插件。配置端点变更须重新指定凭据引用。`oxp` 命令不启动宿主 CLI 的后台自更新检查，避免其继承签名密钥或鉴权环境。
+- 私有索引在 v1 中声明 `access`，与 `catalog` 互斥，只能经 HTTPS 源读取，不能作为本地索引使用。`productId` 为公开产品名，`tokenRequired` 和 `licenseIdRequired` 至少一项为真。可用 `revoked` 按 ID 与版本或摘要撤回，规则同审核目录。已固定的产品标识必须匹配。索引不得列出已撤回或官方保留的插件。仅更新已在签名目录确认的版本和构建。
+- 默认源和单次 `--registry` 都跳过已绑定 ID。含账号的源鉴权失败时不回退、不用旧缓存安装、不删除本地包。`off` 保留绑定，手动操作仍可用。显式移除绑定后默认源可重新匹配。CLI 拒绝从 npm 安装、公开发布或暂存已绑定的插件。各源模式和缓存隔离，批量操作共用一次本地扫描。后台结果只计入该源自己的插件，其他损坏包不影响其状态。下载被拒时丢弃该源的索引缓存，本地摘要不符时保留索引并单独提示。首次安装必须选择确切版本并校验签名、宿主、目标与全部摘要。
+- [私有源范本](../../registry/private/README.md)及 [OpenAPI 3.1](../../registry/private/openapi.yaml) 定义按产品授权的三种 GET 请求。CLI 离线生成双凭据要求的签名目录，服务端对每次访问鉴权。账号、付款与订阅状态由供应商维护。鉴权仅影响分发，离线工程和实时回调无许可请求。
 
 ## 6. 专用打包 SDK 与 CLI
 
@@ -187,12 +195,15 @@
   - `oxitone oxp inspect <plugin.oxp>`
   - `oxitone oxp verify <plugin.oxp> [--sha256 <hex>]`
   - `oxitone oxp list [--project <dir>] [--global-only]`
-  - `oxitone oxp registry <directory>`
+  - `oxitone oxp registry <directory> [--product-id <sku> --out <assets-dir> --signing-key-env <name>]`
   - `oxitone oxp login`
   - `oxitone oxp publish <plugin.oxp> --repository <owner/repo> [--license-file <LICENSE>] [--dry-run | --stage] [--provenance] [--out <directory>]`
   - `oxitone oxp configure [--registry <file|https-url> [--public-key <pem>]] [--mode off|check|apply] [--allow-verified <@scope/oxp-name> | --remove-verified <name>]`
-  - `oxitone oxp scan [--project <dir> | --global] [--registry <file|https-url> [--public-key <pem>]]`
-  - `oxitone oxp update [pluginId] [--project <dir> | --global] [--check] [--registry <file|https-url> [--public-key <pem>]]`
+  - `oxitone oxp configure --source <name> [--registry <https-url> --public-key <pem> --plugins <id,...> [--product-id <sku>] [--token-env <name>] [--license-id-env <name>]] [--mode off|check|apply]`
+  - `oxitone oxp configure --remove-source <name>`
+  - `oxitone oxp install <pluginId>@<version> --source <name> [--global | --project <dir>] [--no-manifest]`
+  - `oxitone oxp scan [--project <dir> | --global] [--source <name> | --registry <file|https-url> [--public-key <pem>]]`
+  - `oxitone oxp update [pluginId] [--project <dir> | --global] [--check] [--source <name> | --registry <file|https-url> [--public-key <pem>]]`
   - `oxitone oxp install <plugin.oxp | @scope/oxp-name@version> [--global | --project <dir>] [--no-manifest]`
   - `oxitone oxp typegen [--project <dir>] [--out <file.d.ts>]`
 - **宿主加载与解耦开关**：
