@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use super::state::Role;
-use oxitone_dsp::biquad::{design, Biquad, BiquadKind};
+use oxitone_dsp::biquad::{design, BiquadF64, BiquadKind};
 use oxitone_dsp::gain_pan::OnePoleSmoother;
 use oxitone_samples::PreparedSample;
 
@@ -37,7 +37,7 @@ impl DrumBank {
 }
 
 pub(crate) struct StereoTiltEq {
-    channels: [[Biquad; 2]; 2],
+    channels: [[BiquadF64; 2]; 2],
     smoother: OnePoleSmoother,
     tone: f32,
 }
@@ -45,7 +45,7 @@ pub(crate) struct StereoTiltEq {
 impl StereoTiltEq {
     pub fn new(sample_rate: f64, tone: f32) -> Self {
         let gain = f64::from(tone) * TILT_MAX_DB;
-        let make = |kind, g| Biquad::new(design(kind, sample_rate, TILT_HZ, TILT_Q, g));
+        let make = |kind, g| BiquadF64::new(design(kind, sample_rate, TILT_HZ, TILT_Q, g));
         let mut smoother = OnePoleSmoother::new(sample_rate, 5.0);
         smoother.snap(tone);
         Self {

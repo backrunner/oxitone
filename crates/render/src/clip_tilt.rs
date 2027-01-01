@@ -1,15 +1,15 @@
 //! Per-clip smoothed stereo tilt shelf filter (`tone` in `-1..=1`, ±6 dB at 1 kHz).
 
-use oxitone_dsp::biquad::{design, Biquad, BiquadKind};
+use oxitone_dsp::biquad::{design, BiquadF64, BiquadKind};
 use oxitone_dsp::gain_pan::OnePoleSmoother;
 
 const TILT_HZ: f64 = 1000.0;
 const TILT_Q: f64 = std::f64::consts::FRAC_1_SQRT_2;
 const TILT_MAX_DB: f64 = 6.0;
 
-fn tilt_coeffs(sample_rate: f64, tone: f32) -> [[Biquad; 2]; 2] {
+fn tilt_coeffs(sample_rate: f64, tone: f32) -> [[BiquadF64; 2]; 2] {
     let gain = f64::from(tone) * TILT_MAX_DB;
-    let make = |kind, g| Biquad::new(design(kind, sample_rate, TILT_HZ, TILT_Q, g));
+    let make = |kind, g| BiquadF64::new(design(kind, sample_rate, TILT_HZ, TILT_Q, g));
     [
         [
             make(BiquadKind::LowShelf, -gain),
@@ -23,7 +23,7 @@ fn tilt_coeffs(sample_rate: f64, tone: f32) -> [[Biquad; 2]; 2] {
 }
 
 pub(crate) struct ClipTilt {
-    stages: [[Biquad; 2]; 2],
+    stages: [[BiquadF64; 2]; 2],
     current_tone: f32,
     dirty: bool,
 }

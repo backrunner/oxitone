@@ -198,7 +198,7 @@ compiler 依据各 plugin 上报的 `latencyFrames` 执行全图 PDC（plugin de
   用 `dry × (1 − mix) + wet × mix` 双精度求和，结果只在写回 PCM 时舍入一次。
   同相同值的干湿信号在部分混合和旁路渐变期间保持原值。反相混合接近 50% 时，
   不得提前把仍可表示的系数差额舍入成零。干声仍走原有插件延迟补偿。
-- 滤波器系数用 `f64` 计算；低 cutoff biquad 的 state 用 `f64`（防止低频系数发散），其余 DSP state 可用 `f32`。相位累加（oscillator、LFO、automation wave phase）一律用 `f64` 或从绝对整数 sample frame 推导，禁止累加 `f32` phase。
+- 滤波器系数用 `f64` 计算；biquad 的 state 用 `f64`（防止低频系数发散），包括 clip tone 与 Drumkit tilt 的 1 kHz 倾斜均衡，其余 DSP state 可用 `f32`。相位累加（oscillator、LFO、automation wave phase）一律用 `f64` 或从绝对整数 sample frame 推导，禁止累加 `f32` phase。
   `BiquadF64` 的两个递归状态只清除双精度次正规数和非有限值。对于仍可表示的
   弱信号，低截止频率的脉冲响应应随输入幅度等比变化。不得用固定电平门限截断中间状态。
 - Headroom 依赖 `f32` 动态范围；`flush_denormal` / `flush_denormal_f64` 同时将次正规数与非有限值（`NaN`/`±Inf`）冲刷为 `0.0`。Master 出口前有默认启用的最终 `oxitone.limiter`（4x lookahead，`ceilingDb: 0` dB 配 `0.985` 线性重建余量，约 `-0.13 dB`）保护节点（仅诊断场景可显式关闭），实时设备输出与 WAV export 共用该保护。

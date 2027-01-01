@@ -72,6 +72,7 @@ conventional commits (`type(scope): description`).
 - Play imported recordings accurately. Granular oscillators no longer add noise between the
   harmonics (-38 dB before, -98 dB now). Spectral oscillators keep the level and pitch of each
   partial, which were off by up to 4.6 dB and 3 cents. Extracted cycles keep their treble.
+- Calculate clip tone and the drumkit tilt in double precision.
 - Run `nonlinearFilter` and `warmth` at 4x instead of 2x. Hard-driven bright sounds alias
   24 to 46 dB less. Both effects cost more CPU and report 72 frames of latency instead of 48,
   which delay compensation absorbs. Projects that use them render differently.
