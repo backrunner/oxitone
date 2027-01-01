@@ -59,7 +59,7 @@
     "docs:deploy": "pnpm --dir apps/docs run deploy",
     "release:oxp": "node scripts/oxp-release/command.mjs",
     "catalog:oxp": "node scripts/oxp-catalog/command.mjs",
-    "test:oxp-release": "node --test scripts/oxp-release/*.test.mjs scripts/oxp-catalog/*.test.mjs",
+    "test:oxp-release": "node --test scripts/oxp-release/*.test.mjs scripts/oxp-catalog/*.test.mjs registry/private/*.test.mjs",
     "release:packages": "node scripts/release/npm-packages.mjs",
     "release:brew-bundle": "node scripts/release/build-brew-bundle.mjs"
   },

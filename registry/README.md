@@ -1,6 +1,8 @@
 # OXP 发布与目录维护
 
-每个可分发插件都有自己的 npm 包和 SemVer。npm 负责账号、组织、发布权限和包存储。GitHub 维护允许进入目录的版本和发布者。Cloudflare Workers Static Assets 只提供签名目录和审核过的 OXP1 文件，不接收上传，也不保存用户凭据。安装用户无需注册。
+公共目录中的每个插件都有自己的 npm 包和 SemVer。npm 负责账号、组织、发布权限和包存储。GitHub 维护允许进入目录的版本和发布者。Cloudflare Workers Static Assets 只提供签名目录和审核过的 OXP1 文件，不接收上传，也不保存用户凭据。安装用户无需注册。
+
+付费或企业内部插件可直接使用[私有 Registry 范本](private/README.md)和[授权 API](private/openapi.yaml)。供应商管理账号、产品和授权，客户端按插件 ID 选择来源。私有包无需提交至此公共目录。
 
 ## 首批发布
 

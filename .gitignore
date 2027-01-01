@@ -68,3 +68,8 @@ benchmarks/results/*
 
 # Local Cloudflare Worker emulator
 /registry/.wrangler/
+/registry/private/.wrangler/
+/registry/private/assets*/
+/registry/private/.dev.vars*
+/registry/private/*.pem
+/registry/private/*.key

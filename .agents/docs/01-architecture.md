@@ -57,7 +57,8 @@ oxitone/
     preview-darwin-*/     # @oxitone/preview-darwin-arm64/x64: optional GPUI preview/DAW app packages
     cli/                  # @oxitone/cli: render/export-midi/doctor and preview/watch runner
     editor-vscode/        # oxitone-vscode (private VSIX): VS Code buffers and Document Service adapter
-  registry/               # Per-plugin versions, approved publishers, pinned releases and static Worker configuration
+  registry/               # Public npm catalog, approved publishers, pinned releases and static Worker configuration
+    private/              # Separate authenticated HTTPS registry template and OpenAPI contract
   crates/
     core/                 # oxitone-core: IDs, units, errors, immutable data
     plugin/               # oxitone-plugin: zero-dependency safe Rust Plugin ABI 1.0 SDK

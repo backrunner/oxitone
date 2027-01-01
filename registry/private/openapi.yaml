@@ -1,0 +1,171 @@
+openapi: 3.1.0
+info:
+  title: Oxitone private OXP registry
+  description: |
+    Read-only distribution API of the reference Worker. Each GET requires both credentials
+    and a current grant for this product. Send credentials in headers over HTTPS only.
+    No redirects, cookies, query strings, range downloads or client uploads.
+    All responses use Cache-Control private, no-store. Error responses have empty bodies.
+    The vendor handles licensing, token issuance, payment and revocation outside this API.
+  version: 1.0.0
+  license:
+    name: Mozilla Public License 2.0
+    identifier: MPL-2.0
+servers:
+  - url: https://{host}
+    variables:
+      host:
+        default: plugins.example.invalid
+        description: Your HTTPS registry host
+security:
+  - bearerAuth: []
+    licenseId: []
+paths:
+  /v1/{productId}/registry.json:
+    parameters:
+      - $ref: "#/components/parameters/ProductId"
+    get:
+      summary: List the releases in one product
+      operationId: readRegistry
+      responses:
+        "200":
+          description: Signed UTF-8 OXP registry v1, at most 4 MiB. access.productId must match the path.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "../../schemas/oxp-registry.schema.json"
+                  - type: object
+                    required: [access]
+                    properties:
+                      catalog: false
+                      access:
+                        type: object
+                        properties:
+                          tokenRequired:
+                            const: true
+                          licenseIdRequired:
+                            const: true
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: No such product or artifact
+        "405":
+          description: Only GET is supported
+          headers:
+            Allow:
+              schema:
+                const: GET
+        "503":
+          description: Authorization or private storage is unavailable
+  /v1/{productId}/registry.json.sig:
+    parameters:
+      - $ref: "#/components/parameters/ProductId"
+    get:
+      summary: Get the detached Ed25519 signature
+      operationId: readSignature
+      responses:
+        "200":
+          description: Exactly 64 raw bytes over the unmodified index bytes. Pin the public key independently.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: No such product or artifact
+        "405":
+          description: Only GET is supported
+          headers:
+            Allow:
+              schema:
+                const: GET
+        "503":
+          description: Authorization or private storage is unavailable
+  /v1/{productId}/{file}:
+    parameters:
+      - $ref: "#/components/parameters/ProductId"
+      - name: file
+        in: path
+        required: true
+        description: Sibling filename from a verified release
+        schema:
+          type: string
+          pattern: '^[a-f0-9]{64}\.oxp$'
+    get:
+      summary: Download one solid plugin archive
+      operationId: downloadRelease
+      responses:
+        "200":
+          description: Solid OXP1 bytes up to 25 MiB. Verify SHA-256 against the signed release before installation.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: No such product or artifact
+        "405":
+          description: Only GET is supported
+          headers:
+            Allow:
+              schema:
+                const: GET
+        "503":
+          description: Authorization or private storage is unavailable
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Vendor-issued opaque access token. Maximum 4096 ASCII characters.
+    licenseId:
+      type: apiKey
+      in: header
+      name: X-Oxitone-License-Id
+      description: Vendor-issued license identifier matching ^[a-zA-Z0-9._~:-]{1,256}$.
+  parameters:
+    ProductId:
+      name: productId
+      in: path
+      required: true
+      description: Public product identifier shared by all subscribers to this feed.
+      schema:
+        type: string
+        pattern: "^[a-z0-9][a-z0-9_-]{0,63}$"
+  headers:
+    NoStore:
+      required: true
+      schema:
+        type: string
+        const: "private, no-store"
+  responses:
+    Unauthenticated:
+      description: Missing or invalid credentials
+      headers:
+        WWW-Authenticate:
+          required: true
+          schema:
+            type: string
+            const: 'Bearer realm="oxp"'
+    Forbidden:
+      description: Expired, disabled or unentitled grant
