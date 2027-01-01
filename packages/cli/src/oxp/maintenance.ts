@@ -19,9 +19,14 @@ async function configured() {
   return profiles(await readSettings());
 }
 
+/** Report a source that cannot be checked. Its damaged cache is kept and must not hide the other sources. */
 export async function dueSettings(now = Date.now()) {
   for (const settings of await configured()) {
-    if (await due(settings, now).catch(() => false)) return settings;
+    try {
+      if (await due(settings, now)) return settings;
+    } catch (error) {
+      console.error("[OXP] " + settings.name + " " + String(error) + " (cache: " + cachePath(settings) + ")");
+    }
   }
 }
 

@@ -7,7 +7,8 @@ import { currentTargetId, packOxp } from "@oxitone/oxp";
 import { ErrorCode, type DocumentView } from "@oxitone/protocol";
 import { runOxpCommand } from "../../src/oxp.js";
 import { dueSettings, maintainOxpLibrary } from "../../src/oxp/maintenance.js";
-import { catalogRegistry, settingsPath } from "../../src/oxp/settings.js";
+import { cachePath, catalogRegistry, readSettings, settingsPath } from "../../src/oxp/settings.js";
+import { profiles } from "../../src/oxp/sources.js";
 import { DawRunner } from "../../src/preview/daw-runner.js";
 import { discoverOxpCatalogPlugins, resolveManifestOxpPlugins } from "../../src/source/plugins/oxp-discovery.js";
 
@@ -142,6 +143,29 @@ it("supports a manual dry run, protects exact authored references, and keeps uns
   expect(newer?.oxpRegistration).toBeUndefined();
   expect(newer?.entry.sha256).toBeUndefined();
   expect((await resolveManifestOxpPlugins(project)).oxpPlugins[0]?.path).toBe(pinned.outputPath);
+});
+
+it("reports a damaged cache instead of silently ending background checks, and preserves the file", async () => {
+  await runOxpCommand(["configure", "--registry", join(feed, "registry.json")]);
+  await maintainOxpLibrary();
+  const path = cachePath(profiles(await readSettings())[0]!);
+  const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  try {
+    for (const damaged of [
+      '{"formatVersion":1,"chec',
+      '{"formatVersion":1,"checkedAt":1,"registry":{"formatVersion":1}}',
+    ]) {
+      await writeFile(path, damaged);
+      errors.mockClear();
+      expect(await dueSettings(Date.now() + 48 * hour)).toBeUndefined();
+      expect(errors.mock.calls).toEqual([[expect.stringContaining(path)]]);
+      expect(await readFile(path, "utf8")).toBe(damaged);
+    }
+    await rm(path);
+    expect(await dueSettings()).toBeDefined();
+  } finally {
+    errors.mockRestore();
+  }
 });
 
 it("rejects unknown settings and project formats before changing their files", async () => {
