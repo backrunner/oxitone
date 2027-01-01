@@ -247,3 +247,21 @@ fn non_32_block_size_keeps_finite_glide_and_tone() {
     }
     assert!(rms(&l) > 0.01);
 }
+
+#[test]
+fn level_and_pan_modulation_have_no_steps() {
+    let lfo = [("lfo.rateHz", 30.), ("lfo.level", 0.8), ("lfo.pan", 0.7)];
+    let (still, moving) = (render(48000., &[]), render(48000., &lfo));
+    let gains: Vec<_> = still
+        .iter()
+        .zip(&moving)
+        .map(|(a, b)| (a.abs() > 0.1).then(|| b / a))
+        .collect();
+    let largest = gains
+        .windows(2)
+        .filter_map(|pair| Some((pair[0]? - pair[1]?).abs()))
+        .fold(0f32, f32::max);
+    // The steepest slope of both sines together is 0.006 per sample; a held value jumps by 0.1.
+    println!("largest step {largest}");
+    assert!(largest < 0.008, "{largest}");
+}

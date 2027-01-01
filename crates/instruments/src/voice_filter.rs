@@ -2,6 +2,38 @@
 //! across cutoff jumps, including a ramp LFO wrapping on a resonant voice.
 use oxitone_dsp::biquad::BiquadKind;
 
+/// Filter controls that can move in a straight line: the warped cutoff and the damping.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct Tuning {
+    g: f64,
+    damping: f64,
+    mode: BiquadKind,
+}
+
+impl Tuning {
+    pub(crate) fn new(mode: BiquadKind, rate: f64, hz: f64, q: f64) -> Self {
+        Self {
+            g: (std::f64::consts::PI * (hz / rate).min(0.49)).tan(),
+            damping: 1. / q,
+            mode,
+        }
+    }
+
+    #[inline(always)]
+    pub(crate) fn coefficients(self) -> Coefficients {
+        let Self { g, damping, mode } = self;
+        let a1 = 1. / (1. + g * (g + damping));
+        let a2 = g * a1;
+        Coefficients {
+            a1,
+            a2,
+            a3: g * a2,
+            damping,
+            mode,
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct Coefficients {
     a1: f64,
@@ -11,18 +43,58 @@ pub(crate) struct Coefficients {
     mode: BiquadKind,
 }
 
-impl Coefficients {
-    pub(crate) fn new(mode: BiquadKind, rate: f64, hz: f64, q: f64) -> Self {
-        let g = (std::f64::consts::PI * (hz / rate).min(0.49)).tan();
-        let damping = 1. / q;
-        let a1 = 1. / (1. + g * (g + damping));
-        let a2 = g * a1;
+/// A stereo pair's tuning on its way from one control tick to the next.
+#[derive(Clone, Copy)]
+pub(crate) struct FilterRamp {
+    from: Option<Tuning>,
+    to: Option<Tuning>,
+}
+
+impl FilterRamp {
+    pub(crate) const fn new() -> Self {
         Self {
-            a1,
-            a2,
-            a3: g * a2,
-            damping,
-            mode,
+            from: None,
+            to: None,
+        }
+    }
+
+    pub(crate) fn snap(&mut self, tuning: Option<Tuning>) {
+        *self = Self {
+            from: tuning,
+            to: tuning,
+        };
+    }
+
+    /// Head for `to` from the current tuning. Changing the filter type takes effect at once.
+    pub(crate) fn aim(&mut self, left: f64, to: Option<Tuning>) {
+        let from = match (self.at(left), to) {
+            (Some(from), Some(to)) if from.mode == to.mode => Some(from),
+            _ => to,
+        };
+        *self = Self { from, to };
+    }
+
+    #[inline(always)]
+    fn at(&self, left: f64) -> Option<Tuning> {
+        let (from, to) = (self.from?, self.to?);
+        Some(Tuning {
+            g: to.g + (from.g - to.g) * left,
+            damping: to.damping + (from.damping - to.damping) * left,
+            mode: to.mode,
+        })
+    }
+
+    #[inline(always)]
+    pub(crate) fn is_moving(&self) -> bool {
+        self.from != self.to
+    }
+
+    /// Tune both channels for the sample with the share `left` of the tick to go.
+    #[inline(always)]
+    pub(crate) fn tune(&self, left: f64, filters: [&mut VoiceFilter; 2]) {
+        let coefficients = self.at(left).map(Tuning::coefficients);
+        for filter in filters {
+            filter.set_optional(coefficients);
         }
     }
 }

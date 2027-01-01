@@ -1,11 +1,12 @@
 //! Per-voice stereo noise synthesis, state-variable filters and modulation.
 
-use crate::voice_filter::{Coefficients, VoiceFilter};
-use oxitone_dsp::biquad::resonance_q;
-use oxitone_dsp::biquad::BiquadKind;
-use oxitone_dsp::envelope::{Adsr, AdsrStage};
+mod tick;
 
-use crate::wavetable::lfo_value;
+use crate::control_ramp::{Ramp, Tick};
+use crate::glide::Glide;
+use crate::voice_filter::{FilterRamp, VoiceFilter};
+use oxitone_dsp::biquad::BiquadKind;
+use oxitone_dsp::envelope::Adsr;
 
 use super::color::{NoiseChunkParams, StereoNoiseCore};
 use super::motion::{Motion, MotionParams};
@@ -40,25 +41,25 @@ pub struct NoiseVoice {
     low_cut_r: VoiceFilter,
     filter_l: VoiceFilter,
     filter_r: VoiceFilter,
+    low_cut: FilterRamp,
+    filter: FilterRamp,
+    /// Level and the left and right pan gains.
+    gains: [Ramp; 3],
     pub amp: Adsr,
     pub filter_env: Adsr,
     pub lfo_phase: f64,
     pub note: u8,
     pub raw_velocity: f32,
     pub velocity_gain: f32,
-    pub pitch_semis: f64,
-    pub pitch_target: f64,
-    pub glide_step: f64,
-    control_remaining: usize,
+    pub glide: Glide,
+    tick: Tick,
+    fresh: bool,
     declick_total: u32,
     declick_left: u32,
     carry_l: f32,
     carry_r: f32,
     last_l: f32,
     last_r: f32,
-    lfo_amp: f32,
-    pan_l: f32,
-    pan_r: f32,
     chunk_params: NoiseChunkParams,
 }
 
@@ -71,25 +72,24 @@ impl NoiseVoice {
             low_cut_r: VoiceFilter::new(),
             filter_l: VoiceFilter::new(),
             filter_r: VoiceFilter::new(),
+            low_cut: FilterRamp::new(),
+            filter: FilterRamp::new(),
+            gains: [Ramp::fixed(1.); 3],
             amp: Adsr::new(sample_rate),
             filter_env: Adsr::new(sample_rate),
             lfo_phase: 0.0,
             note: 60,
             raw_velocity: 1.0,
             velocity_gain: 1.0,
-            pitch_semis: 60.0,
-            pitch_target: 60.0,
-            glide_step: 0.0,
-            control_remaining: 0,
+            glide: Glide::new(60.0),
+            tick: Tick::new(),
+            fresh: true,
             declick_total: (sample_rate * 0.0015).round().max(8.0) as u32,
             declick_left: 0,
             carry_l: 0.0,
             carry_r: 0.0,
             last_l: 0.0,
             last_r: 0.0,
-            lfo_amp: 1.0,
-            pan_l: 1.0,
-            pan_r: 1.0,
             chunk_params: NoiseChunkParams::new(0, 1.0, 1.0, sample_rate),
         }
     }
@@ -127,7 +127,7 @@ impl NoiseVoice {
     }
 
     pub fn invalidate_control(&mut self) {
-        self.control_remaining = 0;
+        self.tick.interrupt();
     }
 
     pub fn reset_playback_state(&mut self, seed: u32, voice_salt: u32, lfo_phase: f64) {
@@ -137,91 +137,31 @@ impl NoiseVoice {
         self.filter_l.reset();
         self.filter_r.reset();
         self.lfo_phase = lfo_phase.rem_euclid(1.0);
-        self.control_remaining = 0;
-    }
-
-    fn advance_glide(&mut self, frames: usize) {
-        if self.glide_step == 0.0 || self.pitch_semis == self.pitch_target {
-            return;
-        }
-        let next = self.pitch_semis + self.glide_step * frames as f64;
-        if (self.glide_step > 0.0 && next >= self.pitch_target)
-            || (self.glide_step < 0.0 && next <= self.pitch_target)
-        {
-            self.pitch_semis = self.pitch_target;
-            self.glide_step = 0.0;
-        } else {
-            self.pitch_semis = next;
-        }
+        self.tick = Tick::new();
+        self.fresh = true;
     }
 
     pub fn render(&mut self, out_l: &mut [f32], out_r: &mut [f32], ctx: &VoiceContext<'_>) {
         let frames = out_l.len();
-        let nyquist_guard = (ctx.sample_rate * 0.45).max(100.0);
         let mut offset = 0usize;
 
         while offset < frames {
-            if self.control_remaining == 0 {
-                let frame = offset;
-                self.chunk_params = NoiseChunkParams::new(
-                    ctx.color,
-                    f64::from(ctx.density_curve[frame]),
-                    f64::from(ctx.width_curve[frame]),
-                    ctx.sample_rate,
-                );
-                let base_cutoff = self
-                    .motion
-                    .cutoff(ctx.motion, f64::from(ctx.cutoff_curve[frame]));
-                let [wander, level, balance] = self.motion.drift(ctx.motion);
-                let q = resonance_q(f64::from(ctx.resonance_curve[frame]));
-
-                let lfo = lfo_value(ctx.lfo_shape, self.lfo_phase);
-
-                let env_mod = f64::from(self.filter_env.level()) * ctx.filter_env_amount;
-                let key_mod = (self.pitch_semis - 60.0) * ctx.key_track;
-                let lfo_cut_mod = lfo * ctx.lfo_cutoff;
-                let cutoff = (base_cutoff
-                    * 2.0f64.powf((env_mod + key_mod + lfo_cut_mod + wander) / 12.0))
-                .clamp(20.0, nyquist_guard);
-
-                let low_cut = f64::from(ctx.low_cut_curve[frame]);
-                let highpass = (low_cut > 0.).then(|| {
-                    Coefficients::new(
-                        BiquadKind::Highpass,
-                        ctx.sample_rate,
-                        low_cut.max(10.0).min(nyquist_guard),
-                        std::f64::consts::FRAC_1_SQRT_2,
-                    )
-                });
-                self.low_cut_l.set_optional(highpass);
-                self.low_cut_r.set_optional(highpass);
-                let coeffs = ctx
-                    .filter_kind
-                    .map(|kind| Coefficients::new(kind, ctx.sample_rate, cutoff, q));
-                self.filter_l.set_optional(coeffs);
-                self.filter_r.set_optional(coeffs);
-
-                self.lfo_amp = (1.0 + lfo * ctx.lfo_level + level).clamp(0.0, 2.0) as f32;
-                let pan = (lfo * ctx.lfo_pan + balance).clamp(-1.0, 1.0) as f32;
-                self.pan_l = 1.0 - pan.max(0.0);
-                self.pan_r = 1.0 + pan.min(0.0);
-                let chunk = self.motion.control_frames(ctx.motion);
-                self.control_remaining = if ctx.filter_env_amount != 0.0
-                    && self.filter_env.stage() == AdsrStage::Attack
-                {
-                    chunk.min(8)
-                } else {
-                    chunk
-                };
+            if self.tick.due() {
+                self.begin_tick(ctx, offset);
             }
-
-            let n = self.control_remaining.min(frames - offset);
-            let lfo_amp = self.lfo_amp;
-            let pan_l = self.pan_l;
-            let pan_r = self.pan_r;
+            let n = self.tick.remaining().min(frames - offset);
+            let moving = self.low_cut.is_moving() || self.filter.is_moving();
+            let tick = self.tick;
+            let remaining = tick.remaining() as f64;
+            let gains = self.gains;
             let chunk_params = self.chunk_params;
             let inv_declick = 1.0 / (self.declick_total + 1) as f32;
             for i in offset..offset + n {
+                let left = tick.left_at(remaining - (i - offset) as f64);
+                if moving {
+                    self.tune_filters(left);
+                }
+                let [level, pan_l, pan_r] = gains.map(|gain| gain.at(left) as f32);
                 let (nl, nr) = self.core.next_pair(ctx.color, &chunk_params);
                 let (raw_l, raw_r) = (nl as f32, nr as f32);
                 let hpl = self.low_cut_l.next(raw_l);
@@ -231,7 +171,7 @@ impl NoiseVoice {
                 let fr = self.filter_r.next(raw_r + (hpr - raw_r) * low_cut_mix);
                 let env = self.amp.next_sample()
                     * self.velocity_gain
-                    * lfo_amp
+                    * level
                     * self.motion.next_gain(ctx.motion);
                 let _ = self.filter_env.next_sample();
                 let (mut vl, mut vr) = (fl * env * pan_l, fr * env * pan_r);
@@ -249,8 +189,8 @@ impl NoiseVoice {
 
             self.lfo_phase = (self.lfo_phase + ctx.lfo_inc * n as f64).rem_euclid(1.0);
             self.motion.advance_drift(ctx.motion, n);
-            self.advance_glide(n);
-            self.control_remaining -= n;
+            self.tick.advance(n);
+            self.glide.advance(n);
             offset += n;
         }
     }

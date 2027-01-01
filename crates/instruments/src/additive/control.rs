@@ -75,28 +75,24 @@ impl AdditiveSynthInstance {
     }
 
     fn start_voice(&mut self, slot: usize, pitch: u8, velocity: f32, from_glide: bool) {
-        let target = f64::from(pitch);
         let vel = if velocity.is_finite() {
             velocity.clamp(0.0, 1.0)
         } else {
             0.0
         };
         let vel_gain = self.velocity_gain(vel);
+        let glide = if from_glide {
+            self.values[p::GLIDE] * self.sample_rate
+        } else {
+            0.
+        };
         let v = &mut self.pool.slot_mut(slot).voice;
         if !from_glide {
             v.begin_steal_declick();
             v.reset_playback_state();
             v.start_phases(self.values[p::PHASE_SPREAD]);
         }
-        if !from_glide || self.values[p::GLIDE] <= 0.0 {
-            v.pitch_semis = target;
-            v.glide_step = 0.0;
-        } else {
-            v.glide_step =
-                (target - v.pitch_semis) / (self.values[p::GLIDE] * self.sample_rate).max(1.0);
-        }
-        v.pitch_target = target;
-        v.note = pitch;
+        v.move_to(pitch, glide);
         v.raw_velocity = vel;
         v.velocity_gain = vel_gain;
         v.lfo_phase = self.values[p::LFO_PHASE].rem_euclid(1.0);
@@ -150,19 +146,10 @@ impl AdditiveSynthInstance {
     }
 
     fn glide_mono_pitch(&mut self, slot: usize, pitch: u8, velocity: Option<f32>) {
-        let glide = self.values[p::GLIDE];
-        let sr = self.sample_rate;
+        let glide = self.values[p::GLIDE] * self.sample_rate;
         let vel_gain = velocity.map(|vel| (vel, self.velocity_gain(vel)));
         let v = &mut self.pool.slot_mut(slot).voice;
-        let target = f64::from(pitch);
-        v.glide_step = if glide > 0.0 {
-            (target - v.pitch_semis) / (glide * sr).max(1.0)
-        } else {
-            v.pitch_semis = target;
-            0.0
-        };
-        v.pitch_target = target;
-        v.note = pitch;
+        v.move_to(pitch, glide);
         if let Some((raw, gain)) = vel_gain {
             v.raw_velocity = raw;
             v.velocity_gain = gain;

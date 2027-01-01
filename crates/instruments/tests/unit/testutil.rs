@@ -171,3 +171,25 @@ pub fn rms(buf: &[f32]) -> f64 {
 pub fn peak(buf: &[f32]) -> f32 {
     buf.iter().fold(0.0f32, |a, &b| a.max(b.abs()))
 }
+
+/// Share of the energy above `hz`, in dB. The window keeps leakage below -120 dB.
+pub(crate) fn energy_above_db(pcm: &[f32], hz: f64, rate: f64) -> f64 {
+    let n = pcm.len();
+    let mut data: Vec<(f64, f64)> = pcm
+        .iter()
+        .enumerate()
+        .map(|(i, &x)| {
+            let phase = std::f64::consts::TAU * i as f64 / n as f64;
+            let window = 0.35875 - 0.48829 * phase.cos() + 0.14128 * (2. * phase).cos()
+                - 0.01168 * (3. * phase).cos();
+            (f64::from(x) * window, 0.)
+        })
+        .collect();
+    oxitone_dsp::fft::Fft::new(n).forward(&mut data);
+    let power: Vec<f64> = data[1..n / 2]
+        .iter()
+        .map(|(re, im)| re * re + im * im)
+        .collect();
+    let first = (hz * n as f64 / rate) as usize;
+    10. * (power[first..].iter().sum::<f64>() / power.iter().sum::<f64>()).log10()
+}

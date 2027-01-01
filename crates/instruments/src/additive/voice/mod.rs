@@ -5,6 +5,9 @@ mod partials;
 
 pub(super) use partials::warm_pan_table;
 
+use crate::control_ramp::{Ramp, Relative, Tick};
+use crate::glide::Glide;
+
 use super::spectrum::{compute_spectrum, fast_sin_unit, PartialBin, SpectrumConfig, MAX_PARTIALS};
 use oxitone_dsp::envelope::Adsr;
 
@@ -38,7 +41,8 @@ pub struct VoiceContext<'a> {
 pub struct AdditiveVoice {
     phases: [f64; MAX_PARTIALS],
     inc: [f64; MAX_PARTIALS],
-    spectrum: Option<(f64, SpectrumConfig)>,
+    /// Highest and final pitch of the tick, and the shape the amplitudes were computed for.
+    spectrum: Option<([f64; 2], SpectrumConfig)>,
     amplitudes: [f32; MAX_PARTIALS],
     amp_l: [f32; MAX_PARTIALS],
     amp_r: [f32; MAX_PARTIALS],
@@ -64,10 +68,12 @@ pub struct AdditiveVoice {
     pub note: u8,
     pub raw_velocity: f32,
     pub velocity_gain: f32,
-    pub pitch_semis: f64,
-    pub pitch_target: f64,
-    pub glide_step: f64,
-    control_remaining: usize,
+    note_glide: Glide,
+    tick: Tick,
+    pitch: Ramp,
+    glide: Relative,
+    /// The next tick starts on its own pitch instead of gliding from the last one.
+    pitch_jump: bool,
 }
 
 impl AdditiveVoice {
@@ -101,10 +107,11 @@ impl AdditiveVoice {
             note: 0,
             raw_velocity: 1.0,
             velocity_gain: 1.0,
-            pitch_semis: 60.0,
-            pitch_target: 60.0,
-            glide_step: 0.0,
-            control_remaining: 0,
+            note_glide: Glide::new(60.0),
+            tick: Tick::new(),
+            pitch: Ramp::fixed(261.63),
+            glide: Relative::STILL,
+            pitch_jump: true,
         }
     }
 
@@ -141,7 +148,7 @@ impl AdditiveVoice {
     }
 
     pub fn invalidate_control(&mut self) {
-        self.control_remaining = 0;
+        self.tick.interrupt();
     }
 
     pub fn start_phases(&mut self, spread: f64) {
@@ -152,7 +159,8 @@ impl AdditiveVoice {
         self.partial_decay.fill(1.0);
         self.amp_initialized = false;
         self.elapsed = 0;
-        self.control_remaining = 0;
+        self.tick = Tick::new();
+        self.pitch_jump = true;
     }
 
     pub fn reset_playback_state(&mut self) {
@@ -170,32 +178,31 @@ impl AdditiveVoice {
         self.partial_decay.fill(1.0);
         self.elapsed = 0;
         self.lfo_phase = 0.0;
-        self.control_remaining = 0;
+        self.tick = Tick::new();
+        self.pitch_jump = true;
     }
 
-    fn advance_glide(&mut self, frames: f64) {
-        if self.glide_step == 0.0 || self.pitch_semis == self.pitch_target {
-            return;
-        }
-        let next = self.pitch_semis + self.glide_step * frames;
-        let overshot = (self.glide_step > 0.0) == (next > self.pitch_target);
-        self.pitch_semis = if overshot { self.pitch_target } else { next };
+    /// Glide to `note` over `samples`, or jump there when that is zero.
+    pub fn move_to(&mut self, note: u8, samples: f64) {
+        self.pitch_jump |= self.note_glide.move_to(note, samples);
+        self.note = note;
     }
 
     pub fn render(&mut self, out_l: &mut [f32], out_r: &mut [f32], ctx: &VoiceContext<'_>) {
         let mut offset = 0usize;
         let total = out_l.len();
         while offset < total {
-            if self.control_remaining == 0 {
-                self.update_control(ctx, offset);
-                self.control_remaining = CONTROL_CHUNK;
+            if self.tick.due() {
+                self.begin_tick(ctx, offset);
             }
-            let n = self.control_remaining.min(total - offset);
+            let n = self.tick.remaining().min(total - offset);
+            let remaining = self.tick.remaining() as f64;
             let active = self.render_partials;
             let quads = active / 4;
             let mono = self.last_spread == 0.0;
             let inv_declick = 1.0 / (self.declick_total + 1) as f32;
             for i in 0..n {
+                let glide = self.glide.at(remaining - i as f64);
                 let env = self.amp.next_sample() * self.velocity_gain;
                 let _ = self.mod_env.next_sample();
                 let (mut vl, mut vr) = if mono {
@@ -208,7 +215,7 @@ impl AdditiveVoice {
                         s3 += fast_sin_unit(self.phases[b + 3]) * self.amp_l[b + 3];
                         for k in 0..4 {
                             self.amp_l[b + k] += self.step_l[b + k];
-                            let np = self.phases[b + k] + self.inc[b + k];
+                            let np = self.phases[b + k] + self.inc[b + k] * glide;
                             self.phases[b + k] = if np >= 1.0 { np - 1.0 } else { np };
                         }
                     }
@@ -217,7 +224,7 @@ impl AdditiveVoice {
                         let p = self.phases[h];
                         sum += fast_sin_unit(p) * self.amp_l[h];
                         self.amp_l[h] += self.step_l[h];
-                        let next_p = p + self.inc[h];
+                        let next_p = p + self.inc[h] * glide;
                         self.phases[h] = if next_p >= 1.0 { next_p - 1.0 } else { next_p };
                     }
                     let v = sum * env;
@@ -242,7 +249,7 @@ impl AdditiveVoice {
                         for k in 0..4 {
                             self.amp_l[b + k] += self.step_l[b + k];
                             self.amp_r[b + k] += self.step_r[b + k];
-                            let np = self.phases[b + k] + self.inc[b + k];
+                            let np = self.phases[b + k] + self.inc[b + k] * glide;
                             self.phases[b + k] = if np >= 1.0 { np - 1.0 } else { np };
                         }
                     }
@@ -255,7 +262,7 @@ impl AdditiveVoice {
                         sum_r += s * self.amp_r[h];
                         self.amp_l[h] += self.step_l[h];
                         self.amp_r[h] += self.step_r[h];
-                        let next_p = p + self.inc[h];
+                        let next_p = p + self.inc[h] * glide;
                         self.phases[h] = if next_p >= 1.0 { next_p - 1.0 } else { next_p };
                     }
                     (sum_l * env, sum_r * env)
@@ -281,8 +288,8 @@ impl AdditiveVoice {
                 self.amp_r[..active].copy_from_slice(&self.amp_l[..active]);
             }
             self.elapsed += n;
-            self.advance_glide(n as f64);
-            self.control_remaining -= n;
+            self.tick.advance(n);
+            self.note_glide.advance(n);
             offset += n;
         }
     }

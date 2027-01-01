@@ -79,6 +79,9 @@ impl MotionParams {
     }
 }
 
+/// Unrelated speeds keep the cutoff, level and pan lanes from lining up.
+const DRIFT_RATES: [f64; 3] = [1., 1.61, 0.73];
+
 struct Drift {
     rng: Prng32,
     phase: f64,
@@ -97,8 +100,9 @@ impl Drift {
         }
     }
 
-    fn value(&self) -> f64 {
-        let t = self.phase;
+    /// Value once the phase has moved on by `step`, at most to the next random point.
+    fn value_after(&self, step: f64) -> f64 {
+        let t = (self.phase + step).min(1.);
         self.start + (self.end - self.start) * (t * t * (3. - 2. * t))
     }
 
@@ -126,10 +130,12 @@ impl Motion {
         }
     }
 
-    pub fn cutoff(&self, params: MotionParams, base_hz: f64) -> f64 {
+    /// Sweep cutoff `ahead` frames from now.
+    pub fn cutoff(&self, params: MotionParams, base_hz: f64, ahead: usize) -> f64 {
+        let progress = self.progress + params.step * ahead as f64;
         params
             .sweep
-            .map_or(base_hz, |s| s.cutoff(base_hz, self.progress))
+            .map_or(base_hz, |s| s.cutoff(base_hz, progress))
     }
 
     pub fn control_frames(&self, params: MotionParams) -> usize {
@@ -149,14 +155,16 @@ impl Motion {
         gain as f32
     }
 
-    pub fn drift(&self, params: MotionParams) -> [f64; 3] {
-        std::array::from_fn(|i| self.lanes[i].value() * params.depths[i])
+    /// Random cutoff, level and pan offsets `ahead` frames from now.
+    pub fn drift(&self, params: MotionParams, ahead: usize) -> [f64; 3] {
+        let step = params.drift_step * ahead as f64;
+        std::array::from_fn(|i| self.lanes[i].value_after(step * DRIFT_RATES[i]) * params.depths[i])
     }
 
     pub fn advance_drift(&mut self, params: MotionParams, frames: usize) {
         let step = params.drift_step * frames as f64;
-        self.lanes[0].advance(step);
-        self.lanes[1].advance(step * 1.61);
-        self.lanes[2].advance(step * 0.73);
+        for (lane, rate) in self.lanes.iter_mut().zip(DRIFT_RATES) {
+            lane.advance(step * rate);
+        }
     }
 }

@@ -7,7 +7,9 @@
 #[cfg(feature = "instruments-full")]
 pub mod additive;
 mod block;
+mod control_ramp;
 pub mod drumkit;
+mod glide;
 pub mod multisampler;
 #[cfg(feature = "instruments-full")]
 pub mod noise;

@@ -290,3 +290,21 @@ fn harmonic_decay_parity_across_non_32_block_sizes() {
         "non-32 block delta too large: {max_delta}"
     );
 }
+
+#[test]
+fn pitch_modulation_moves_every_sample() {
+    let mut synth = configured(&[
+        ("partials", 1.),
+        ("amp.attack", 0.),
+        ("amp.sustain", 1.),
+        ("lfo.rateHz", 8.),
+        ("lfo.pitch", 12.),
+    ]);
+    let mut blocks = silence(330);
+    blocks[0].notes.push(note_on(0, 69, 0.8));
+    let pcm = run(&mut synth, &blocks).0;
+    // Held for 32 samples at a time, the pitch left sidebands at about -69 dB.
+    let level = energy_above_db(&pcm[8192..40960], 3000., 48_000.);
+    println!("{level:.1} dB");
+    assert!(level < -100., "{level:.1} dB");
+}

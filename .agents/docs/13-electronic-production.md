@@ -90,7 +90,8 @@ and ±1 for normalized targets.
 Targets sum before clamping. Feedback between modulation slots is not allowed.
 Curve is a bounded monotonic remap. All storage and indices are fixed before DSP.
 An LFO assigned only through the matrix still drives its destinations. Pitch,
-cutoff and resonance sample the routes every 32 internal voice frames. Other destinations update at audio
+cutoff and resonance sample the routes every 32 internal voice frames (8 during the attack of a
+routed envelope) and move to the result in a straight line. Other destinations update at audio
 rate, including FM. Reserve bandwidth for enabled FM routes even at a zero crossing.
 Restore the normal mip when the last FM or warp control is disabled on a held note.
 See [runtime control timing](03-audio-runtime-spec.md) for filter and retrigger behavior.
@@ -185,7 +186,7 @@ Optional `performance` settings are stored with the patch.
   device discovery, SysEx interpretation or VST3 Note Expression.
 - `keyRatio` (1/128…16) replaces LFO 2 Hz with a multiple of the voice
   frequency capped at 0.49× the internal rate. Audio-rate targets use the
-  instantaneous phase. Pitch and filter targets retain their control tick.
+  instantaneous phase. Pitch and filter targets move between control ticks.
   Optional `stereo.left/right` hold 2–32 linear gain knots per side in 0…1,
   indexed by the bipolar LFO 2 value after voice filtering.
 - `buses` replaces default grouping with two parallel stereo buses. Each

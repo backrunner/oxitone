@@ -14,18 +14,13 @@ impl WavetableSynthInstance {
             }
             voice.reset_playback_state();
         }
-        let target = f64::from(pitch);
-        if !from_glide || self.values[p::GLIDE] <= 0.0 {
-            voice.pitch_semis = target;
-            voice.glide_step = 0.0;
+        let glide = if from_glide {
+            self.values[p::GLIDE] * self.sample_rate
         } else {
-            let glide_samples = (self.values[p::GLIDE] * self.sample_rate).max(1.0);
-            voice.glide_step = (target - voice.pitch_semis) / glide_samples;
-        }
-        voice.pitch_target = target;
-        voice.note = pitch;
+            0.
+        };
+        voice.move_to(pitch, glide);
         voice.set_velocity(velocity);
-        voice.base_freq = 440.0 * 2f64.powf((target - 69.0) / 12.0);
         voice.amp.set_params(
             self.values[p::AMP_ATTACK],
             self.values[p::AMP_DECAY],

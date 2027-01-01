@@ -79,7 +79,6 @@ impl NoiseSynthInstance {
     }
 
     fn start_voice(&mut self, slot: usize, pitch: u8, velocity: f32, from_glide: bool) {
-        let target = f64::from(pitch);
         let vel = if velocity.is_finite() {
             velocity.clamp(0.0, 1.0)
         } else {
@@ -90,6 +89,11 @@ impl NoiseSynthInstance {
         self.trigger_counter = self.trigger_counter.wrapping_add(1);
         let salt = (slot as u32) ^ self.trigger_counter.wrapping_mul(0x9E37_79B9);
         let lfo_phase = self.values[p::LFO_PHASE];
+        let glide = if from_glide {
+            self.values[p::GLIDE] * self.sample_rate
+        } else {
+            0.
+        };
 
         let v = &mut self.pool.slot_mut(slot).voice;
         v.motion = super::motion::Motion::new(seed ^ salt);
@@ -99,14 +103,7 @@ impl NoiseSynthInstance {
         } else {
             v.lfo_phase = lfo_phase.rem_euclid(1.0);
         }
-        if !from_glide || self.values[p::GLIDE] <= 0.0 {
-            v.pitch_semis = target;
-            v.glide_step = 0.0;
-        } else {
-            v.glide_step =
-                (target - v.pitch_semis) / (self.values[p::GLIDE] * self.sample_rate).max(1.0);
-        }
-        v.pitch_target = target;
+        v.glide.move_to(pitch, glide);
         v.note = pitch;
         v.raw_velocity = vel;
         v.velocity_gain = vel_gain;
@@ -160,18 +157,10 @@ impl NoiseSynthInstance {
     }
 
     fn glide_mono_pitch(&mut self, slot: usize, pitch: u8, velocity: Option<f32>) {
-        let glide = self.values[p::GLIDE];
-        let sr = self.sample_rate;
+        let glide = self.values[p::GLIDE] * self.sample_rate;
         let vel_gain = velocity.map(|vel| (vel, self.velocity_gain(vel)));
         let v = &mut self.pool.slot_mut(slot).voice;
-        let target = f64::from(pitch);
-        v.glide_step = if glide > 0.0 {
-            (target - v.pitch_semis) / (glide * sr).max(1.0)
-        } else {
-            v.pitch_semis = target;
-            0.0
-        };
-        v.pitch_target = target;
+        v.glide.move_to(pitch, glide);
         v.note = pitch;
         v.invalidate_control();
         if let Some((raw, gain)) = vel_gain {

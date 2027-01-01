@@ -94,6 +94,14 @@ pub(super) struct OscModulation {
     pub phase_mod: f64,
 }
 
+/// Modulation sources that change within a note: LFO values, the amp, filter and modulation
+/// envelope levels, and the phases of the drawn curves.
+pub(super) struct MovingSources {
+    pub lfos: [f32; 2],
+    pub envelopes: [f32; 3],
+    pub curves: [f64; 2],
+}
+
 impl Voice {
     pub fn reset_curves(&mut self) {
         self.curve_phases.fill(0.);
@@ -126,32 +134,17 @@ impl Voice {
         );
     }
 
+    /// Evaluate the matrix; note-wide sources come from the voice itself.
     #[inline]
-    pub fn matrix(&self, ctx: &VoiceContext<'_>) -> a::Modulation {
-        if ctx.advanced.route_count == 0 {
-            return [0.; a::TARGETS];
-        }
-        let lfo1 = lfo_value(ctx.motion.shape, self.motion.phase) as f32;
-        self.matrix_with_lfo1(ctx, lfo1)
-    }
-
-    #[inline]
-    pub fn matrix_with_lfo1(&self, ctx: &VoiceContext<'_>, lfo1: f32) -> a::Modulation {
-        if ctx.advanced.route_count == 0 {
-            return [0.; a::TARGETS];
-        }
+    pub(super) fn matrix(&self, ctx: &VoiceContext<'_>, moving: &MovingSources) -> a::Modulation {
         let m = ctx.advanced.macros;
         ctx.advanced.evaluate(&[
             0.,
-            lfo1,
-            if ctx.advanced.uses_lfo2 {
-                lfo_value(ctx.advanced.lfo2_shape, self.lfo2_phase) as f32
-            } else {
-                0.
-            },
-            self.amp.level(),
-            self.fenv.level(),
-            self.mod_env.level(),
+            moving.lfos[0],
+            moving.lfos[1],
+            moving.envelopes[0],
+            moving.envelopes[1],
+            moving.envelopes[2],
             self.velocity,
             ((self.note as f32 - 60.) / 60.).clamp(-1., 1.),
             self.note_random,
@@ -159,12 +152,27 @@ impl Voice {
             m[1],
             m[2],
             m[3],
-            ctx.advanced.curves[0].value(self.curve_phases[0]),
-            ctx.advanced.curves[1].value(self.curve_phases[1]),
+            ctx.advanced.curves[0].value(moving.curves[0]),
+            ctx.advanced.curves[1].value(moving.curves[1]),
             self.poly_pressure.unwrap_or(self.expression.pressure),
             self.expression.slide,
             self.expression.bend,
         ])
+    }
+
+    /// Sources as they stand at the current sample.
+    #[inline(always)]
+    pub(super) fn moving_sources(&self, ctx: &VoiceContext<'_>, lfo1: f32) -> MovingSources {
+        let lfo2 = if ctx.advanced.uses_lfo2 {
+            lfo_value(ctx.advanced.lfo2_shape, self.lfo2_phase) as f32
+        } else {
+            0.
+        };
+        MovingSources {
+            lfos: [lfo1, lfo2],
+            envelopes: [self.amp.level(), self.fenv.level(), self.mod_env.level()],
+            curves: self.curve_phases,
+        }
     }
 }
 
@@ -174,11 +182,12 @@ impl OscState {
         &mut self,
         table: &oxitone_dsp::oscillator::Wavetable,
         incs: &[f64],
+        glide: f64,
         active_mask: u16,
     ) -> (f32, f32) {
         let (mut left, mut right) = (0.0f32, 0.0f32);
         for u in 0..self.count {
-            let sample = self.readers[u].next_with_inc(table, incs[u]);
+            let sample = self.readers[u].next_with_inc(table, incs[u] * glide);
             if (active_mask & (1 << u)) != 0 {
                 left += sample * self.gain_l[u];
                 right += sample * self.gain_r[u];
@@ -201,6 +210,7 @@ impl OscState {
         ctx: &VoiceContext<'_>,
         index: usize,
         incs: &[f64],
+        glide: f64,
         active_mask: u16,
         modulation: OscModulation,
     ) -> (f32, f32) {
@@ -214,8 +224,8 @@ impl OscState {
         if let Some(audio) = &layer.audio {
             let (mut left, mut right) = (0., 0.);
             for u in 0..self.count {
-                let x =
-                    self.cursors[u].sample(audio, position, incs[u], ctx.sample_rate, phase_mod);
+                let inc = incs[u] * glide;
+                let x = self.cursors[u].sample(audio, position, inc, ctx.sample_rate, phase_mod);
                 if active_mask & (1 << u) != 0 {
                     left += x * self.gain_l[u];
                     right += x * self.gain_r[u];
@@ -251,19 +261,19 @@ impl OscState {
         let warp_mode = ctx.advanced.warp_modes[index];
         let (second, amount) = layer.warp;
         if second == 0 && blend == 0. && (warp_mode == 0 || warp == 0.) && phase_mod == 0. {
-            return self.render_basic_sample(a, incs, active_mask);
+            return self.render_basic_sample(a, incs, glide, active_mask);
         }
         let (mut left, mut right) = (0., 0.);
         for u in 0..self.count {
+            let inc = incs[u] * glide;
             let sample = if second == 0 {
-                self.readers[u]
-                    .next_warped_with_inc(a, b, blend, incs[u], warp_mode, warp, phase_mod)
+                self.readers[u].next_warped_with_inc(a, b, blend, inc, warp_mode, warp, phase_mod)
             } else {
                 self.readers[u].next_chain(
                     a,
                     b,
                     blend,
-                    incs[u],
+                    inc,
                     [(warp_mode, warp), (second, (amount + warp2).clamp(0., 1.))],
                     phase_mod,
                 )

@@ -11,6 +11,7 @@ pub enum AdsrStage {
     Release,
 }
 
+#[derive(Clone, Copy)]
 pub struct Adsr {
     sample_rate: f64,
     attack_s: f64,
@@ -202,6 +203,23 @@ impl Adsr {
 
     pub fn level(&self) -> f32 {
         self.level as f32
+    }
+
+    /// Level this envelope reaches after `samples` more samples if nothing interrupts it.
+    /// RT-safe; cost depends on the segments crossed, not on the distance.
+    pub fn level_after(&self, mut samples: u32) -> f32 {
+        let mut ahead = *self;
+        while ahead.remaining > 0 && ahead.remaining <= samples {
+            samples -= ahead.remaining;
+            ahead.remaining = 1;
+            ahead.next_sample();
+        }
+        if ahead.remaining > 0 && samples > 0 {
+            ahead.level += ahead.step * f64::from(samples - 1);
+            ahead.remaining -= samples - 1;
+            ahead.advance_segment();
+        }
+        ahead.level()
     }
 
     /// Flush playback state for seek/loop while retaining envelope settings.

@@ -142,6 +142,8 @@ pub struct Advanced {
     pub route_count: usize,
     pub enabled: bool,
     pub audio_routes: bool,
+    /// Sources, as bits, that reach a pitch or filter target.
+    pub control_sources: u32,
     pub fm_bandwidth: bool,
     pub uses_lfo1: bool,
     pub uses_lfo2: bool,
@@ -234,6 +236,10 @@ impl Advanced {
             audio_routes: routes[..route_count]
                 .iter()
                 .any(|r| (2..=17).contains(&r.target) || r.target >= 24),
+            control_sources: routes[..route_count]
+                .iter()
+                .filter(|r| r.target < 2 || (18..=23).contains(&r.target))
+                .fold(0, |sources, r| sources | 1 << r.source),
             // A route can open within a control tick, even if it starts on zero.
             fm_bandwidth: v[FM] != 0. || routes[..route_count].iter().any(|r| r.target == 6),
             uses_lfo1: routes[..route_count].iter().any(|r| r.source == 1),

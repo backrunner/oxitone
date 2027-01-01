@@ -1,5 +1,5 @@
 //! Second per-voice SVF. Split keeps A and noise separate from B and C.
-use crate::voice_filter::{Coefficients, VoiceFilter};
+use crate::voice_filter::{Tuning, VoiceFilter};
 use oxitone_dsp::biquad::{resonance_q, BiquadKind};
 
 #[derive(Clone, Copy)]
@@ -26,17 +26,14 @@ impl SecondFilter {
         }
     }
 
-    pub fn prepare(&self, filters: &mut [VoiceFilter; 2], rate: f64, cutoff: f32, resonance: f32) {
+    /// Tuning under the given matrix offsets, or nothing while the filter is not routed.
+    pub fn tuning(&self, rate: f64, cutoff: f32, resonance: f32) -> Option<Tuning> {
         if self.routing == 0 {
-            filters.iter_mut().for_each(VoiceFilter::reset);
-            return;
+            return None;
         }
         let hz = (self.cutoff * 2f64.powf(cutoff as f64 * 4.)).clamp(10., rate * 0.49);
         let q = resonance_q((self.resonance + resonance as f64).clamp(0., 1.));
-        let coeffs = Coefficients::new(self.mode, rate, hz, q);
-        for filter in filters {
-            filter.set_coeffs(coeffs);
-        }
+        Some(Tuning::new(self.mode, rate, hz, q))
     }
 
     #[inline]

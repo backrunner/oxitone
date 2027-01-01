@@ -9,13 +9,15 @@ mod tick;
 
 use super::instance::expression;
 use super::modulation::{matrix, Motion, MotionState};
-use crate::voice_filter::VoiceFilter;
+use crate::control_ramp::{Ramp, Relative, Tick};
+use crate::glide::Glide;
+use crate::voice_filter::{FilterRamp, VoiceFilter};
 pub use oscillator::OscState;
 use oxitone_dsp::biquad::BiquadKind;
 use oxitone_dsp::envelope::Adsr;
 use oxitone_dsp::oscillator::{Wavetable, WavetableReader};
 
-/// Coefficients sample the smoothed controls and envelope once per voice tick.
+/// Pitch and filter controls are evaluated once per voice tick and glide to the result.
 pub const FILTER_CHUNK: usize = 32;
 
 /// Per-render shared inputs (tables, chunk envelopes) so `Voice::render`
@@ -42,6 +44,16 @@ pub struct VoiceContext<'a> {
     pub sample_rate: f64,
 }
 
+/// What the next control tick carries over from the one before.
+#[derive(Clone, Copy, PartialEq)]
+enum Start {
+    Continue,
+    /// A note without glide: only the pitch starts over.
+    Jump,
+    /// A new voice has nothing to continue from.
+    Fresh,
+}
+
 pub struct Voice {
     pub channel: u8,
     pub expression: expression::Expression,
@@ -55,24 +67,25 @@ pub struct Voice {
     pub lfo2_phase: f64,
     pub note_random: f32,
     pub sub_reader: WavetableReader,
-    pub modulation: matrix::Modulation,
     curve_phases: [f64; 2],
-    pitches: [f64; 3],
     second: [VoiceFilter; 2],
     filter_l: VoiceFilter,
     filter_r: VoiceFilter,
     pub note: u8,
     pub velocity: f32,
     pub(super) gain: oxitone_dsp::gain_pan::OnePoleSmoother,
-    /// Current pitch in MIDI semitones (glide integrates toward the target).
-    pub pitch_semis: f64,
-    pub pitch_target: f64,
-    /// Semitones per sample; 0 when not gliding.
-    pub glide_step: f64,
+    note_glide: Glide,
     pub base_freq: f64,
     pub motion: MotionState,
-    control_remaining: usize,
-    render_freq: f64,
+    tick: Tick,
+    start: Start,
+    /// Frequency of the note itself, then of oscillators A, B and C.
+    pitches: [Ramp; 4],
+    glides: [Relative; 4],
+    /// Highest pitches the current mip levels were chosen for.
+    prepared: [f64; 4],
+    filter: FilterRamp,
+    filter2: FilterRamp,
     pub(super) declick_total: u32,
     pub(super) declick_left: u32,
     pub(super) carry_l: f32,
@@ -103,22 +116,23 @@ impl Voice {
             lfo2_phase: 0.,
             note_random: 0.,
             sub_reader: WavetableReader::new(),
-            modulation: [0.; matrix::TARGETS],
             curve_phases: [0.; 2],
-            pitches: [1.; 3],
             second: [VoiceFilter::new(), VoiceFilter::new()],
             filter_l: VoiceFilter::new(),
             filter_r: VoiceFilter::new(),
             note: 0,
             velocity: 0.0,
             gain: oxitone_dsp::gain_pan::OnePoleSmoother::new(sample_rate, 0.75),
-            pitch_semis: 60.0,
-            pitch_target: 60.0,
-            glide_step: 0.0,
+            note_glide: Glide::new(60.0),
             base_freq: 261.63,
             motion: MotionState::new(),
-            control_remaining: 0,
-            render_freq: 261.63,
+            tick: Tick::new(),
+            start: Start::Fresh,
+            pitches: [Ramp::fixed(261.63); 4],
+            glides: [Relative::STILL; 4],
+            prepared: [0.; 4],
+            filter: FilterRamp::new(),
+            filter2: FilterRamp::new(),
             declick_total: (sample_rate * 0.0015).round().max(8.0) as u32,
             declick_left: 0,
             carry_l: 0.0,
@@ -172,7 +186,8 @@ impl Voice {
     /// parity). Envelope levels are intentionally kept (click-free
     /// retrigger starts the attack from the current level).
     pub fn reset_playback_state(&mut self) {
-        self.control_remaining = 0;
+        self.start = Start::Fresh;
+        self.tick = Tick::new();
         for reader in &mut self.osc_a.readers {
             reader.set_phase(0.0);
         }
@@ -185,7 +200,6 @@ impl Voice {
         self.osc_c.start_phases(0., 0.);
         self.sub_reader.set_phase(0.);
         self.lfo2_phase = 0.;
-        self.modulation.fill(0.);
     }
 
     pub fn set_velocity(&mut self, value: f32) {
@@ -198,18 +212,18 @@ impl Voice {
     }
 
     pub fn invalidate_control(&mut self) {
-        self.control_remaining = 0;
+        self.tick.interrupt();
         // Even at constant pitch, removing FM or warp changes the allowed bandwidth.
-        self.render_freq = 0.;
+        self.prepared = [0.; 4];
     }
 
-    fn advance_glide(&mut self, frames: f64) {
-        if self.glide_step == 0.0 || self.pitch_semis == self.pitch_target {
-            return;
+    /// Glide to `note` over `samples`, or jump there when that is zero.
+    pub fn move_to(&mut self, note: u8, samples: f64) {
+        if self.note_glide.move_to(note, samples) && self.start == Start::Continue {
+            self.start = Start::Jump;
         }
-        let next = self.pitch_semis + self.glide_step * frames;
-        let overshot = (self.glide_step > 0.0) == (next > self.pitch_target);
-        self.pitch_semis = if overshot { self.pitch_target } else { next };
+        self.note = note;
+        self.base_freq = 440.0 * 2f64.powf((f64::from(note) - 69.0) / 12.0);
     }
 }
 

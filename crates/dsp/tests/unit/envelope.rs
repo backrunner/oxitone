@@ -126,3 +126,31 @@ fn sustain_param_update_during_sustain_updates_level_and_releases_smoothly() {
         "expected smooth release from updated sustain 0.2, got {first_release}"
     );
 }
+
+#[test]
+fn level_after_predicts_every_stage() {
+    for curve in [0., 0.7] {
+        let mut env = Adsr::new(1000.);
+        env.set_params(0.02, 0.03, 0.4, 0.05);
+        env.set_curves(curve, -curve, curve);
+        env.note_on();
+        let mut levels = vec![env.level()];
+        let mut ahead = vec![];
+        for i in 0..160 {
+            if i == 70 {
+                env.note_off();
+            }
+            ahead.push([1, 7, 32].map(|n| (i + n as usize, env.level_after(n))));
+            env.next_sample();
+            levels.push(env.level());
+        }
+        for (i, predicted) in ahead.iter().enumerate() {
+            for &(at, level) in predicted {
+                // A release that starts in between cannot be foreseen.
+                if at < levels.len() && (i >= 70 || at <= 70) {
+                    assert!((levels[at] - level).abs() < 1e-6, "{i} -> {at}");
+                }
+            }
+        }
+    }
+}

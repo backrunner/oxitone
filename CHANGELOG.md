@@ -61,6 +61,10 @@ conventional commits (`type(scope): description`).
 - Read bright wavetable cycles with eight points on low notes. Total error of a C2 saw drops
   from -53 dB to -93 dB, and C1 no longer loses 0.6 dB at 10 kHz. Renders of bright
   wavetable patches below about C5 change slightly.
+- Move the pitch, filter, level and pan of the wavetable, additive and noise synths smoothly
+  between control updates, without the previous steps every 32 samples. Vibrato, filter wobbles,
+  glides and envelopes no longer add a faint buzz and follow their shape without a delay.
+  Patches that modulate these controls render slightly differently.
 - Extend the named wavetable banks and the pulse and rounded subs to the full range of the
   table. Notes below about C4 used to lose everything above their 128th harmonic, which is
   4.2 kHz at C1. Bright banks gain treble on bass notes; the level of the other harmonics

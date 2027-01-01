@@ -164,8 +164,13 @@ LFO 3/4 按当前 transport BPM 积分相位，缺失时为 120 BPM。第二 SVF
 
 合成器内部 LFO 1/2 为逐声部 note-triggered Hz source（独立于工程 AutomationSource）。
 四种双极形状，固定路由到 pitch/cutoff/两路 position/amp。position 与 tremolo 逐样本求值；
-pitch/cutoff 以 32-frame 声部控制周期更新，pitch/glide 改变时重选 mip。
+pitch/cutoff/resonance 以 32-frame 声部控制周期求值，并在周期内逐样本线性过渡，不保持阶梯值。
 Wavetable、Additive 与 Noise 的 32 帧控制周期按声部计时，跨 process 和事件切片延续。
+每个周期在开始时求出周期末的包络、LFO、曲线与滑音值（`Adsr::level_after` 为解析预测），从当前值直线到达，
+因此调制不滞后。平滑参数只能读取周期起点的值。滤波器在归一化截止频率 `g` 与阻尼上插值后逐样本重算系数；
+音高以相位步进的公共比例插值，mip 与静音判断取周期内的最高音高。参数事件提前结束周期，从当时的中间值转向新目标。
+新声部和无滑音的换音直接取起点值，滤波器类型切换立即生效。数值不变时比例恒为 1，输出与保持值逐位相同。
+Noise 的 LFO/漂移电平与声像增益使用同一过渡。
 Noise 将可选低切置于主滤波器前。扫频通过 ABI 1.0 transport 取得工程拍位，
 恒速时使用 BPM，变速时按当前宿主分段起止拍位线性插值，缺失时使用 120 BPM。
 音符从自身的 sample offset 起推进，扫频增益逐帧求值。短扫频及 Wavetable/Noise 滤波器包络 Attack 阶段将控制周期缩短到

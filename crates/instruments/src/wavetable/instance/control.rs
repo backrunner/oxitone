@@ -119,19 +119,8 @@ impl WavetableSynthInstance {
                     voice.expression = self.midi.get(self.input_channel);
                     voice.poly_pressure = None;
                     voice.invalidate_control();
-                    let target = f64::from(pitch);
-                    let glide = self.values[p::GLIDE];
-                    if glide > 0.0 {
-                        voice.glide_step =
-                            (target - voice.pitch_semis) / (glide * self.sample_rate).max(1.0);
-                    } else {
-                        voice.pitch_semis = target;
-                        voice.glide_step = 0.0;
-                    }
-                    voice.pitch_target = target;
-                    voice.note = pitch;
+                    voice.move_to(pitch, self.values[p::GLIDE] * self.sample_rate);
                     voice.set_velocity(velocity);
-                    voice.base_freq = 440.0 * 2f64.powf((target - 69.0) / 12.0);
                 } else {
                     self.start_voice(slot, pitch, velocity, reused);
                 }
@@ -181,18 +170,7 @@ impl WavetableSynthInstance {
                         voice.expression = self.midi.get(prev_channel);
                         voice.poly_pressure = None;
                         voice.invalidate_control();
-                        let target = f64::from(prev);
-                        let glide = self.values[p::GLIDE];
-                        if glide > 0.0 {
-                            voice.glide_step =
-                                (target - voice.pitch_semis) / (glide * self.sample_rate).max(1.0);
-                        } else {
-                            voice.pitch_semis = target;
-                            voice.glide_step = 0.0;
-                        }
-                        voice.pitch_target = target;
-                        voice.note = prev;
-                        voice.base_freq = 440.0 * 2f64.powf((target - 69.0) / 12.0);
+                        voice.move_to(prev, self.values[p::GLIDE] * self.sample_rate);
                     }
                 } else {
                     let voice = &mut self.pool.slot_mut(slot).voice;
