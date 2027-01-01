@@ -1,22 +1,5 @@
+use super::warp::{advance_phase, output_skew, uses_skew, warp};
 use super::Wavetable;
-use core::f64::consts::TAU;
-
-#[inline(always)]
-fn advance_phase(phase: f64, inc: f64) -> f64 {
-    let next = phase + inc;
-    if next >= 0.0 && next < 1.0 {
-        next
-    } else if next >= 1.0 && next < 2.0 {
-        next - 1.0
-    } else {
-        let wrapped = next.rem_euclid(1.0);
-        if wrapped == 1. {
-            0.
-        } else {
-            wrapped
-        }
-    }
-}
 
 /// Wavetable playback state. `prepare` picks the mip level; `next` only
 /// reads the preselected table. RT-safe.
@@ -38,17 +21,15 @@ impl WavetableReader {
         position: f32,
         phase: f64,
     ) -> f32 {
-        let ta = table.level_table(self.level);
         let pos = phase * table.table_len as f64;
         let i = pos as usize;
         let frac = (pos - i as f64) as f32;
-        let base = ta[i] + (ta[i + 1] - ta[i]) * frac;
+        let base = table.cycle(self.level).read(i, frac);
         if position == 0.0 {
             return base;
         }
         let position = position.clamp(0., 1.);
-        let tb = target.level_table(self.level);
-        let other = tb[i] + (tb[i + 1] - tb[i]) * frac;
+        let other = target.cycle(self.level).read(i, frac);
         base + (other - base) * position
     }
 
@@ -114,42 +95,23 @@ impl WavetableReader {
         phase_mod: f64,
     ) -> f32 {
         let u = advance_phase(self.phase, phase_mod);
-        let read = |p| self.read_blend_at(table, target, position, p);
-        let second = |p| Self::warp(p, stages[1], read);
-        let out = Self::warp(u, stages[0], second);
+        let skew = if stages.iter().any(|&stage| uses_skew(stage)) {
+            let [base, other] = [table, target].map(|t| t.cycle(self.level).skew());
+            base + (other - base) * position.clamp(0., 1.)
+        } else {
+            0.
+        };
+        let read = |p, _| self.read_blend_at(table, target, position, p);
+        let second = |p, rate| warp(p, rate, stages[1], skew, read);
+        let out = warp(
+            u,
+            phase_inc,
+            stages[0],
+            output_skew(stages[1], skew),
+            second,
+        );
         self.phase = advance_phase(self.phase, phase_inc);
         out
-    }
-
-    #[inline(always)]
-    fn warp(u: f64, (mode, amount): (usize, f32), read: impl Fn(f64) -> f32) -> f32 {
-        if mode == 0 || amount == 0. {
-            return read(u);
-        }
-        let a = amount.clamp(0., 1.) as f64;
-        let warped = match mode {
-            1 => advance_phase(u, a * (TAU * u).sin() * 0.15),
-            2 => {
-                let pivot = 0.5 - 0.45 * a;
-                let w = if u < pivot {
-                    u * 0.5 / pivot
-                } else {
-                    0.5 + (u - pivot) * 0.5 / (1. - pivot)
-                };
-                advance_phase(w, 0.0)
-            }
-            // Integer harmonic sync with continuous crossfade: no moving wrap discontinuity.
-            3 => (u * (1. + (a * 7.).floor())).rem_euclid(1.),
-            _ => u,
-        };
-        let first = read(warped);
-        if mode == 3 {
-            let p2 = (u * (2. + (a * 7.).floor())).rem_euclid(1.);
-            let next = read(p2);
-            first + (next - first) * (a * 7.).fract() as f32
-        } else {
-            first
-        }
     }
 
     pub fn new() -> Self {
@@ -183,19 +145,17 @@ impl WavetableReader {
         self.phase = advance_phase(self.phase, delta_phase);
     }
 
-    /// Linear-interpolated read at the prepared level using a precomputed phase increment. RT-safe.
+    /// Interpolated read at the prepared level using a precomputed phase increment. RT-safe.
     #[inline(always)]
     pub fn next_with_inc(&mut self, table: &Wavetable, phase_inc: f64) -> f32 {
-        let t = table.level_table(self.level);
         let pos = self.phase * table.table_len as f64;
         let i = pos as usize;
-        let frac = (pos - i as f64) as f32;
-        let out = t[i] + (t[i + 1] - t[i]) * frac;
+        let out = table.cycle(self.level).read(i, (pos - i as f64) as f32);
         self.phase = advance_phase(self.phase, phase_inc);
         out
     }
 
-    /// Linear-interpolated read at the prepared level. RT-safe.
+    /// Interpolated read at the prepared level. RT-safe.
     #[inline]
     pub fn next(&mut self, table: &Wavetable, freq_hz: f64) -> f32 {
         self.next_with_inc(table, freq_hz / table.sample_rate)

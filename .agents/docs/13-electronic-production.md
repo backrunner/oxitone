@@ -74,6 +74,9 @@ the sample rate are suppressed. The mip table uses three levels per octave. The 
 depends on pitch and the available integer harmonics. Filter `resonance` 0 is a Butterworth
 response (Q 0.707), flat below the cutoff. Bank/warp/FM mip headroom reduces high-frequency
 content but is not a guarantee of alias-free audio-rate FM at extreme settings.
+Bright cycles played low are read with eight points instead of two, which keeps bass notes free
+of table images. The `asymmetric` warp rounds its phase corners at the playing pitch and removes
+the offset its skew would add, so it can be driven into saturation or released without a thump.
 
 Four note-triggered LFOs, amp/filter/modulation envelopes, velocity, key tracking,
 deterministic note random and four macros feed sixteen fixed modulation slots.

@@ -98,11 +98,10 @@ fn level_harmonics(n: usize, level: usize) -> usize {
 }
 
 /// Band-limited wavetable with precomputed mip levels. Level k keeps
-/// harmonics `1..=(N / 2) / 2^(k / 3)`; each table stores `N + 1` samples with the
-/// wrap point duplicated so reads never branch on the table edge. Levels that keep the
-/// same harmonics share one table.
+/// harmonics `1..=(N / 2) / 2^(k / 3)`; each table carries guard samples so reads never
+/// branch on the table edge. Levels that keep the same harmonics share one table.
 pub struct Wavetable {
-    tables: Vec<Vec<f32>>,
+    tables: Vec<Cycle>,
     /// Table index and harmonic count of each level.
     levels: Vec<(usize, usize)>,
     table_len: usize,
@@ -119,11 +118,11 @@ impl Wavetable {
         sample_rate: f64,
     ) -> Self {
         assert!(n >= 4 && level_count > 0);
-        let mut tables: Vec<Vec<f32>> = Vec::new();
+        let mut sums: Vec<(Vec<f32>, usize)> = Vec::new();
         let mut levels: Vec<(usize, usize)> = Vec::with_capacity(level_count);
         // Accumulate each harmonic just once. A snapshot after each cutoff
         // preserves the exact summation order of independently built tables.
-        let mut partial_sum = vec![0f32; n + 1];
+        let mut partial_sum = vec![0f32; n];
         let mut first = 0;
         for k in (0..level_count).rev() {
             let harmonics = level_harmonics(n, k);
@@ -132,14 +131,14 @@ impl Wavetable {
                 .last()
                 .is_some_and(|&(_, h)| h.min(partials.len()) == kept)
             {
-                levels.push((tables.len() - 1, harmonics));
+                levels.push((sums.len() - 1, harmonics));
                 continue;
             }
             for (index, &(s, c)) in partials.iter().enumerate().take(kept).skip(first) {
                 let angle = TAU * (index + 1) as f64 / n as f64;
                 let (step_sin, step_cos) = angle.sin_cos();
                 let (mut sin, mut cos) = (0., 1.);
-                for value in &mut partial_sum[..n] {
+                for value in &mut partial_sum {
                     *value += (s * sin + c * cos) as f32;
                     (sin, cos) = (
                         sin * step_cos + cos * step_sin,
@@ -148,17 +147,20 @@ impl Wavetable {
                 }
             }
             first = kept;
-            partial_sum[n] = partial_sum[0];
-            levels.push((tables.len(), harmonics));
-            tables.push(partial_sum.clone());
+            levels.push((sums.len(), harmonics));
+            sums.push((partial_sum.clone(), kept));
         }
         levels.reverse();
         let peak = partial_sum.iter().fold(0f32, |p, x| p.max(x.abs())).max(1.);
-        for table in &mut tables {
-            for value in table {
-                *value /= peak;
-            }
-        }
+        let tables = sums
+            .into_iter()
+            .map(|(mut cycle, kept)| {
+                for value in &mut cycle {
+                    *value /= peak;
+                }
+                Cycle::new(&cycle, partials[..kept].iter().map(|(s, c)| s * s + c * c))
+            })
+            .collect();
         Self {
             tables,
             levels,
@@ -184,7 +186,7 @@ impl Wavetable {
                 *im_h -= x as f64 * sin;
             }
         }
-        let mut tables: Vec<Vec<f32>> = Vec::new();
+        let mut tables: Vec<Cycle> = Vec::new();
         let mut levels: Vec<(usize, usize)> = Vec::with_capacity(levels_count);
         for k in 0..levels_count {
             let hmax = level_harmonics(n, k);
@@ -192,7 +194,7 @@ impl Wavetable {
                 levels.push((tables.len() - 1, hmax));
                 continue;
             }
-            let mut table = Vec::with_capacity(n + 1);
+            let mut cycle = Vec::with_capacity(n);
             for i in 0..n {
                 let mut v = re[0] / n as f64;
                 for h in 1..=hmax {
@@ -201,11 +203,11 @@ impl Wavetable {
                     let scale = if h * 2 == n { 1. } else { 2. };
                     v += scale / n as f64 * (re[h] * cos - im[h] * sin);
                 }
-                table.push(v as f32);
+                cycle.push(v as f32);
             }
-            table.push(table[0]);
             levels.push((tables.len(), hmax));
-            tables.push(table);
+            let energies = (1..=hmax).map(|h| re[h] * re[h] + im[h] * im[h]);
+            tables.push(Cycle::new(&cycle, energies));
         }
         Self {
             tables,
@@ -224,7 +226,13 @@ impl Wavetable {
             .min(self.levels.len() - 1)
     }
 
+    /// One cycle at `level`, followed by its first sample.
     pub fn level_table(&self, level: usize) -> &[f32] {
+        self.cycle(level).samples()
+    }
+
+    #[inline(always)]
+    fn cycle(&self, level: usize) -> &Cycle {
         &self.tables[self.levels[level.min(self.levels.len() - 1)].0]
     }
 
@@ -238,10 +246,19 @@ impl Wavetable {
     }
 }
 
+#[path = "oscillator_cycle.rs"]
+mod cycle;
 #[path = "oscillator_reader.rs"]
 mod reader;
+#[path = "oscillator_warp.rs"]
+mod warp;
+use cycle::Cycle;
 pub use reader::WavetableReader;
 
 #[cfg(test)]
 #[path = "../tests/unit/oscillator.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/unit/oscillator_fidelity.rs"]
+mod fidelity_tests;

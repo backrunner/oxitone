@@ -124,6 +124,9 @@ Graph 节点包括 instrument、sample player、effect、mixer bus、meter 和 o
 Wavetable 的 A/B/C 各支持六种 source cycle（sine/saw/square/triangle/organ/glass，均由解析谐波级数零直流合成；默认 `spectral_warp` 八帧库同样逐谐波带限），
 prepare 在控制线程构造并共享同采样率 mip tables。mip 每八度三级（共 31 级），每级保留的谐波数为
 上一级的 2^(−1/3)，谐波数相同的相邻级共用一张表，奇偶周期降采样保持精确周期长度并在相邻 mip 边界做分数交叉淡化；读取时综合调制后的有效音高比与 `warp`/`warp2`/FM 深度选取最高谐波仍低于 Nyquist 的第一级。生成偶数长度波表时，Nyquist 频点只计一次。
+每个周期带 3+4 个保护样本，读取不回绕。谐波靠近表分辨率的周期（两点插值镜像能量高于 −90 dB，主要是低音区的明亮波形）
+改用 8 点 7 阶 Lagrange 读取：512 个分数位置的权重表在控制线程生成并全局共享（16 KB），固定四路求和顺序；
+其余周期保留两点读取。按周期在 prepare 时选定，C2 锯齿的总误差由 −53 dB 降至 −93 dB。
 Wavetable、Additive、Noise、`SampleVoice` 与 `example.drums` 在复音声部抢占或重触发活动声部时应用 1.5 ms 线性交叉淡化防爆音（空闲槽位起音零淡入损耗）。
 Wavetable 与 Noise 使用双精度梯形积分状态变量滤波器，更新截止频率和 Q 时保留积分状态。
 `resonance` 0…1 经 `oxitone_dsp::biquad::resonance_q` 映射为 Q 0.707…10，0 对应 Butterworth。position 在相同 phase/mip 读取
@@ -145,7 +148,9 @@ Wavetable 的声部池按分配记录区分使用过和仍在初始状态的槽�
 电子合成扩展详见 `13-electronic-production.md`：A/B octave 与 pitch 合并到 unison ratio，
 Sub octave 独立；两路 level 只控制进入 A/B mix 的幅度，B 为 A 的 FM/ring 提供者时仍运行。
 额外 bank/非正弦 Sub 的 mip 在控制线程共享创建。Warp/phase modulation 使用保守带宽 mip，
-不等于完整抗混叠 FM 算法；基频超过 0.49×sampleRate 的 oscillator/Sub 静音。
+不等于完整抗混叠 FM 算法。`asymmetric` 的相位折线在 pivot 和回绕点各用四点 BLAMP 按当前相位步进修圆，
+并按周期前半段均值扣除偏斜引入的直流：无状态，随 warp 调制即时生效，起音没有隔直滤波器的瞬态。
+与 `sync` 串联时扣除量精确，与 `bend` 或另一级 `asymmetric` 串联时为近似值；基频超过 0.49×sampleRate 的 oscillator/Sub 静音。
 
 可选结构化 state 在控制线程校验并将单周期 PCM 去直流、投影至 2048 点谐波表。
 全音源 2×/4× 模式按宿主帧分发事件，音源内部使用倍频采样率、32 内部帧控制周期和

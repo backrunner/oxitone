@@ -1,0 +1,627 @@
+{
+  "date": "2027-01-01",
+  "machine": {
+    "cpu": "Apple M5 Max",
+    "os": "macOS 27.3",
+    "arch": "aarch64",
+    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)"
+  },
+  "scope": "Wavetable oscillator reads and the asymmetric warp. Offline renders and an isolated synth process loop; no device playback or human listening.",
+  "sampleRate": 48000,
+  "blockSize": 128,
+  "fidelity": {
+    "method": "Held note, filter off, no unison, float32 WAV through the public API. 65536-point Kaiser (beta 24) spectrum from 1 s. residueDb: energy between harmonics, 20 Hz to 20 kHz, relative to the harmonics. offsetDb: DC relative to RMS. Case names are waveform-warp/MIDI note.",
+    "cases": [
+      {
+        "case": "bass/saw/24",
+        "residueDb": {
+          "before": -51.3,
+          "after": -69.6
+        },
+        "offsetDb": {
+          "before": -101.7,
+          "after": -126.9
+        }
+      },
+      {
+        "case": "bass/saw/28",
+        "residueDb": {
+          "before": -68.2,
+          "after": -99.1
+        },
+        "offsetDb": {
+          "before": -138.3,
+          "after": -128.2
+        }
+      },
+      {
+        "case": "bass/saw/33",
+        "residueDb": {
+          "before": -58.2,
+          "after": -91.2
+        },
+        "offsetDb": {
+          "before": -188.2,
+          "after": -179.4
+        }
+      },
+      {
+        "case": "bass/saw/40",
+        "residueDb": {
+          "before": -63.7,
+          "after": -98.9
+        },
+        "offsetDb": {
+          "before": -131.3,
+          "after": -137.9
+        }
+      },
+      {
+        "case": "bass/saw/48",
+        "residueDb": {
+          "before": -70.4,
+          "after": -96.2
+        },
+        "offsetDb": {
+          "before": -169.2,
+          "after": -157.4
+        }
+      },
+      {
+        "case": "bass/square/24",
+        "residueDb": {
+          "before": -53.2,
+          "after": -71.2
+        },
+        "offsetDb": {
+          "before": -101.2,
+          "after": -124.6
+        }
+      },
+      {
+        "case": "bass/square/28",
+        "residueDb": {
+          "before": -70.8,
+          "after": -101.6
+        },
+        "offsetDb": {
+          "before": -192.7,
+          "after": -164.1
+        }
+      },
+      {
+        "case": "bass/square/33",
+        "residueDb": {
+          "before": -60.0,
+          "after": -93.0
+        },
+        "offsetDb": {
+          "before": -218.9,
+          "after": -222.2
+        }
+      },
+      {
+        "case": "bass/square/40",
+        "residueDb": {
+          "before": -65.5,
+          "after": -100.5
+        },
+        "offsetDb": {
+          "before": -164.1,
+          "after": -151.1
+        }
+      },
+      {
+        "case": "bass/square/48",
+        "residueDb": {
+          "before": -71.7,
+          "after": -98.0
+        },
+        "offsetDb": {
+          "before": -171.5,
+          "after": -152.3
+        }
+      },
+      {
+        "case": "bass/digital/24",
+        "residueDb": {
+          "before": -68.7,
+          "after": -97.0
+        },
+        "offsetDb": {
+          "before": -179.3,
+          "after": -155.6
+        }
+      },
+      {
+        "case": "bass/digital/28",
+        "residueDb": {
+          "before": -80.3,
+          "after": -104.5
+        },
+        "offsetDb": {
+          "before": -130.3,
+          "after": -127.1
+        }
+      },
+      {
+        "case": "bass/digital/33",
+        "residueDb": {
+          "before": -68.6,
+          "after": -93.4
+        },
+        "offsetDb": {
+          "before": -180.2,
+          "after": -195.2
+        }
+      },
+      {
+        "case": "bass/digital/40",
+        "residueDb": {
+          "before": -66.7,
+          "after": -98.5
+        },
+        "offsetDb": {
+          "before": -134.8,
+          "after": -137.2
+        }
+      },
+      {
+        "case": "bass/digital/48",
+        "residueDb": {
+          "before": -66.7,
+          "after": -92.9
+        },
+        "offsetDb": {
+          "before": -158.0,
+          "after": -156.3
+        }
+      },
+      {
+        "case": "bass/glassBell/24",
+        "residueDb": {
+          "before": -66.2,
+          "after": -93.9
+        },
+        "offsetDb": {
+          "before": -158.2,
+          "after": -163.8
+        }
+      },
+      {
+        "case": "bass/glassBell/28",
+        "residueDb": {
+          "before": -77.9,
+          "after": -101.6
+        },
+        "offsetDb": {
+          "before": -157.3,
+          "after": -143.5
+        }
+      },
+      {
+        "case": "bass/glassBell/33",
+        "residueDb": {
+          "before": -66.0,
+          "after": -90.7
+        },
+        "offsetDb": {
+          "before": -204.2,
+          "after": -216.7
+        }
+      },
+      {
+        "case": "bass/glassBell/40",
+        "residueDb": {
+          "before": -64.2,
+          "after": -95.5
+        },
+        "offsetDb": {
+          "before": -119.0,
+          "after": -145.0
+        }
+      },
+      {
+        "case": "bass/glassBell/48",
+        "residueDb": {
+          "before": -64.2,
+          "after": -90.0
+        },
+        "offsetDb": {
+          "before": -161.2,
+          "after": -146.5
+        }
+      },
+      {
+        "case": "asym/saw-0.24/36",
+        "residueDb": {
+          "before": -64.5,
+          "after": -90.8
+        },
+        "offsetDb": {
+          "before": -14.6,
+          "after": -82.7
+        }
+      },
+      {
+        "case": "asym/saw-0.24/60",
+        "residueDb": {
+          "before": -56.2,
+          "after": -81.3
+        },
+        "offsetDb": {
+          "before": -14.6,
+          "after": -67.8
+        }
+      },
+      {
+        "case": "asym/saw-0.24/84",
+        "residueDb": {
+          "before": -50.0,
+          "after": -74.0
+        },
+        "offsetDb": {
+          "before": -14.7,
+          "after": -56.1
+        }
+      },
+      {
+        "case": "asym/saw-0.35/36",
+        "residueDb": {
+          "before": -62.6,
+          "after": -89.4
+        },
+        "offsetDb": {
+          "before": -11.3,
+          "after": -80.6
+        }
+      },
+      {
+        "case": "asym/saw-0.35/60",
+        "residueDb": {
+          "before": -56.3,
+          "after": -83.7
+        },
+        "offsetDb": {
+          "before": -11.3,
+          "after": -67.9
+        }
+      },
+      {
+        "case": "asym/saw-0.35/84",
+        "residueDb": {
+          "before": -49.6,
+          "after": -75.7
+        },
+        "offsetDb": {
+          "before": -11.6,
+          "after": -55.4
+        }
+      },
+      {
+        "case": "asym/saw-0.6/36",
+        "residueDb": {
+          "before": -59.3,
+          "after": -83.9
+        },
+        "offsetDb": {
+          "before": -6.6,
+          "after": -76.6
+        }
+      },
+      {
+        "case": "asym/saw-0.6/60",
+        "residueDb": {
+          "before": -51.2,
+          "after": -78.6
+        },
+        "offsetDb": {
+          "before": -6.7,
+          "after": -62.9
+        }
+      },
+      {
+        "case": "asym/saw-0.6/84",
+        "residueDb": {
+          "before": -44.0,
+          "after": -69.7
+        },
+        "offsetDb": {
+          "before": -6.7,
+          "after": -47.8
+        }
+      },
+      {
+        "case": "asym/saw-1/36",
+        "residueDb": {
+          "before": -43.8,
+          "after": -63.7
+        },
+        "offsetDb": {
+          "before": -2.2,
+          "after": -62.1
+        }
+      },
+      {
+        "case": "asym/saw-1/60",
+        "residueDb": {
+          "before": -37.7,
+          "after": -56.6
+        },
+        "offsetDb": {
+          "before": -2.3,
+          "after": -50.5
+        }
+      },
+      {
+        "case": "asym/saw-1/84",
+        "residueDb": {
+          "before": -31.3,
+          "after": -50.2
+        },
+        "offsetDb": {
+          "before": -1.8,
+          "after": -33.9
+        }
+      },
+      {
+        "case": "asym/sine-0.24/36",
+        "residueDb": {
+          "before": -97.6,
+          "after": -125.7
+        },
+        "offsetDb": {
+          "before": -14.2,
+          "after": -111.9
+        }
+      },
+      {
+        "case": "asym/sine-0.24/60",
+        "residueDb": {
+          "before": -79.5,
+          "after": -109.6
+        },
+        "offsetDb": {
+          "before": -14.2,
+          "after": -87.8
+        }
+      },
+      {
+        "case": "asym/sine-0.24/84",
+        "residueDb": {
+          "before": -61.4,
+          "after": -91.1
+        },
+        "offsetDb": {
+          "before": -14.2,
+          "after": -63.8
+        }
+      },
+      {
+        "case": "asym/sine-0.35/36",
+        "residueDb": {
+          "before": -93.7,
+          "after": -122.1
+        },
+        "offsetDb": {
+          "before": -10.9,
+          "after": -107.9
+        }
+      },
+      {
+        "case": "asym/sine-0.35/60",
+        "residueDb": {
+          "before": -75.4,
+          "after": -105.1
+        },
+        "offsetDb": {
+          "before": -10.9,
+          "after": -83.9
+        }
+      },
+      {
+        "case": "asym/sine-0.35/84",
+        "residueDb": {
+          "before": -57.3,
+          "after": -86.4
+        },
+        "offsetDb": {
+          "before": -10.9,
+          "after": -59.8
+        }
+      },
+      {
+        "case": "asym/sine-0.6/36",
+        "residueDb": {
+          "before": -86.1,
+          "after": -115.5
+        },
+        "offsetDb": {
+          "before": -6.3,
+          "after": -100.4
+        }
+      },
+      {
+        "case": "asym/sine-0.6/60",
+        "residueDb": {
+          "before": -67.8,
+          "after": -97.3
+        },
+        "offsetDb": {
+          "before": -6.3,
+          "after": -76.3
+        }
+      },
+      {
+        "case": "asym/sine-0.6/84",
+        "residueDb": {
+          "before": -49.8,
+          "after": -78.5
+        },
+        "offsetDb": {
+          "before": -6.3,
+          "after": -52.2
+        }
+      },
+      {
+        "case": "asym/sine-1/36",
+        "residueDb": {
+          "before": -66.7,
+          "after": -96.7
+        },
+        "offsetDb": {
+          "before": -1.8,
+          "after": -81.0
+        }
+      },
+      {
+        "case": "asym/sine-1/60",
+        "residueDb": {
+          "before": -48.9,
+          "after": -80.4
+        },
+        "offsetDb": {
+          "before": -1.8,
+          "after": -57.0
+        }
+      },
+      {
+        "case": "asym/sine-1/84",
+        "residueDb": {
+          "before": -31.3,
+          "after": -50.2
+        },
+        "offsetDb": {
+          "before": -1.8,
+          "after": -33.9
+        }
+      }
+    ]
+  },
+  "cost": {
+    "method": "2500 blocks of a held chord per run, versions alternated, 4 runs each, under heavy unrelated load. Minimum retired instructions per block, including creation, and fastest single block. Block budget 2667 us.",
+    "cases": [
+      {
+        "patch": "default",
+        "lowestNote": 36,
+        "voices": 32,
+        "instructionsPerBlock": {
+          "before": 1469067,
+          "after": 1546380
+        },
+        "fastestBlockUs": {
+          "before": 31.2,
+          "after": 33.5
+        }
+      },
+      {
+        "patch": "default",
+        "lowestNote": 60,
+        "voices": 32,
+        "instructionsPerBlock": {
+          "before": 1469272,
+          "after": 1510150
+        },
+        "fastestBlockUs": {
+          "before": 32.0,
+          "after": 32.8
+        }
+      },
+      {
+        "patch": "default",
+        "lowestNote": 84,
+        "voices": 16,
+        "instructionsPerBlock": {
+          "before": 960089,
+          "after": 986304
+        },
+        "fastestBlockUs": {
+          "before": 16.1,
+          "after": 16.1
+        }
+      },
+      {
+        "patch": "sine",
+        "lowestNote": 36,
+        "voices": 32,
+        "instructionsPerBlock": {
+          "before": 1468313,
+          "after": 1488417
+        },
+        "fastestBlockUs": {
+          "before": 31.2,
+          "after": 31.2
+        }
+      },
+      {
+        "patch": "unison 7+7",
+        "lowestNote": 36,
+        "voices": 16,
+        "instructionsPerBlock": {
+          "before": 2481827,
+          "after": 2963541
+        },
+        "fastestBlockUs": {
+          "before": 51.4,
+          "after": 65.1
+        }
+      },
+      {
+        "patch": "unison 7+7",
+        "lowestNote": 60,
+        "voices": 16,
+        "instructionsPerBlock": {
+          "before": 2483397,
+          "after": 2838570
+        },
+        "fastestBlockUs": {
+          "before": 52.3,
+          "after": 62.2
+        }
+      },
+      {
+        "patch": "unison 7, morph, square sub",
+        "lowestNote": 36,
+        "voices": 16,
+        "instructionsPerBlock": {
+          "before": 3155401,
+          "after": 3806288
+        },
+        "fastestBlockUs": {
+          "before": 68.4,
+          "after": 87.1
+        }
+      },
+      {
+        "patch": "unison 4, bend 0.5",
+        "lowestNote": 48,
+        "voices": 16,
+        "instructionsPerBlock": {
+          "before": 3482032,
+          "after": 3688518
+        },
+        "fastestBlockUs": {
+          "before": 98.4,
+          "after": 119.4
+        }
+      },
+      {
+        "patch": "unison 4, asymmetric 0.5",
+        "lowestNote": 48,
+        "voices": 16,
+        "instructionsPerBlock": {
+          "before": 3047342,
+          "after": 3921842
+        },
+        "fastestBlockUs": {
+          "before": 84.9,
+          "after": 98.4
+        }
+      }
+    ],
+    "p95Us": null,
+    "p99Us": null,
+    "xruns": null,
+    "note": "Callback percentiles and xruns were not measured."
+  }
+}
