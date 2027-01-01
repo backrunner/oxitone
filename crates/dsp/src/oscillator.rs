@@ -3,6 +3,7 @@
 //! selection happens in `prepare` so `process`/`next` only read preallocated
 //! tables (02-domain-spec.md §WavetableSynth). RT-safe after construction.
 
+use crate::fft::Fft;
 use core::f64::consts::TAU;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -111,56 +112,51 @@ pub struct Wavetable {
 impl Wavetable {
     /// Prepare an analytic Fourier series without an O(N²) DFT. Coefficients are
     /// (sine, cosine), ordered by harmonic starting at one; DC is always zero.
+    /// The loudest sample of the complete series is scaled down to one when it exceeds that.
     pub fn from_partials(
         partials: &[(f64, f64)],
         n: usize,
         level_count: usize,
         sample_rate: f64,
     ) -> Self {
+        Self::from_scaled_partials(partials, partials.len(), n, level_count, sample_rate)
+    }
+
+    /// Like [`Self::from_partials`], but only the first `reference` partials set the scale, so
+    /// adding harmonics above them leaves the level of the lower ones unchanged.
+    pub fn from_scaled_partials(
+        partials: &[(f64, f64)],
+        reference: usize,
+        n: usize,
+        level_count: usize,
+        sample_rate: f64,
+    ) -> Self {
         assert!(n >= 4 && level_count > 0);
-        let mut sums: Vec<(Vec<f32>, usize)> = Vec::new();
+        let fft = Fft::new(n);
+        let peak = fft
+            .series(&partials[..reference.min(partials.len())])
+            .iter()
+            .fold(1f64, |peak, x| peak.max(x.abs()));
+        let mut tables: Vec<Cycle> = Vec::new();
         let mut levels: Vec<(usize, usize)> = Vec::with_capacity(level_count);
-        // Accumulate each harmonic just once. A snapshot after each cutoff
-        // preserves the exact summation order of independently built tables.
-        let mut partial_sum = vec![0f32; n];
-        let mut first = 0;
-        for k in (0..level_count).rev() {
+        let mut previous = None;
+        for k in 0..level_count {
             let harmonics = level_harmonics(n, k);
             let kept = harmonics.min(partials.len());
-            if levels
-                .last()
-                .is_some_and(|&(_, h)| h.min(partials.len()) == kept)
-            {
-                levels.push((sums.len() - 1, harmonics));
-                continue;
+            if previous != Some(kept) {
+                // Every level is summed in double precision and rounded once.
+                let partials = &partials[..kept];
+                let cycle: Vec<f32> = fft
+                    .series(partials)
+                    .iter()
+                    .map(|x| (x / peak) as f32)
+                    .collect();
+                let energies = partials.iter().map(|(s, c)| s * s + c * c);
+                tables.push(Cycle::new(&cycle, energies));
+                previous = Some(kept);
             }
-            for (index, &(s, c)) in partials.iter().enumerate().take(kept).skip(first) {
-                let angle = TAU * (index + 1) as f64 / n as f64;
-                let (step_sin, step_cos) = angle.sin_cos();
-                let (mut sin, mut cos) = (0., 1.);
-                for value in &mut partial_sum {
-                    *value += (s * sin + c * cos) as f32;
-                    (sin, cos) = (
-                        sin * step_cos + cos * step_sin,
-                        cos * step_cos - sin * step_sin,
-                    );
-                }
-            }
-            first = kept;
-            levels.push((sums.len(), harmonics));
-            sums.push((partial_sum.clone(), kept));
+            levels.push((tables.len() - 1, harmonics));
         }
-        levels.reverse();
-        let peak = partial_sum.iter().fold(0f32, |p, x| p.max(x.abs())).max(1.);
-        let tables = sums
-            .into_iter()
-            .map(|(mut cycle, kept)| {
-                for value in &mut cycle {
-                    *value /= peak;
-                }
-                Cycle::new(&cycle, partials[..kept].iter().map(|(s, c)| s * s + c * c))
-            })
-            .collect();
         Self {
             tables,
             levels,
@@ -168,6 +164,7 @@ impl Wavetable {
             sample_rate,
         }
     }
+
     /// Build mip levels from one cycle of `base`. Prepare-time only: the
     /// DFT and all truncated inverse series share one cycle of twiddles.
     pub fn new(base: &[f32], level_count: usize, sample_rate: f64) -> Self {

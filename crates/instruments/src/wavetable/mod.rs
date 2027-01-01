@@ -65,6 +65,9 @@ pub fn preview_sub_cycle(wave: usize) -> Vec<f32> {
 #[path = "../../tests/unit/wavetable/advanced.rs"]
 mod advanced_tests;
 #[cfg(test)]
+#[path = "../../tests/unit/wavetable/banks.rs"]
+mod bank_tests;
+#[cfg(test)]
 #[path = "../../tests/unit/wavetable/layers.rs"]
 mod layer_tests;
 #[cfg(test)]

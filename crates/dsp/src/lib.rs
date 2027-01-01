@@ -11,6 +11,7 @@ pub mod biquad;
 pub mod convolution;
 pub mod dither;
 pub mod envelope;
+pub mod fft;
 pub mod ftz;
 pub mod gain_pan;
 pub mod meter;

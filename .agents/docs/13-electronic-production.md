@@ -77,6 +77,8 @@ content but is not a guarantee of alias-free audio-rate FM at extreme settings.
 Bright cycles played low are read with eight points instead of two, which keeps bass notes free
 of table images. The `asymmetric` warp rounds its phase corners at the playing pitch and removes
 the offset its skew would add, so it can be driven into saturation or released without a thump.
+Named banks and the pulse and rounded subs define all 1024 harmonics a table can hold, so bright
+frames keep their own slope up to Nyquist on bass notes. Their level is set by the first 128.
 
 Four note-triggered LFOs, amp/filter/modulation envelopes, velocity, key tracking,
 deterministic note random and four macros feed sixteen fixed modulation slots.

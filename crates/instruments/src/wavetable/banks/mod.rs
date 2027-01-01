@@ -2,6 +2,7 @@
 mod cycles;
 mod timbres;
 
+use super::instance::{TABLE_LEN, TABLE_LEVELS};
 pub use cycles::{cycle_partials, cycle_value};
 use oxitone_dsp::oscillator::Wavetable;
 use std::f64::consts::PI;
@@ -189,39 +190,51 @@ fn bank_partial(bank: usize, h: usize, t: f64) -> (f64, f64) {
     }
 }
 
+/// Harmonics that set the gain of a bank frame. Those above only extend low notes, whose
+/// spectrum would otherwise stop well inside the audible range.
+const SCALE_HARMONICS: usize = 128;
+/// Trailing harmonics whose combined energy stays below this share of the frame are dropped,
+/// so naturally dark frames keep sharing their mip tables.
+const NEGLIGIBLE_ENERGY: f64 = 1e-12;
+
+fn bank_table(partial: impl Fn(usize) -> (f64, f64), sample_rate: f64) -> Wavetable {
+    let mut partials: Vec<_> = (1..=TABLE_LEN / 2).map(partial).collect();
+    let energy = |&(s, c): &(f64, f64)| s * s + c * c;
+    let limit = partials.iter().map(energy).sum::<f64>() * NEGLIGIBLE_ENERGY;
+    let mut tail = 0.;
+    while let Some(last) = partials.last() {
+        tail += energy(last);
+        if tail > limit {
+            break;
+        }
+        partials.pop();
+    }
+    Wavetable::from_scaled_partials(
+        &partials,
+        SCALE_HARMONICS,
+        TABLE_LEN,
+        TABLE_LEVELS,
+        sample_rate,
+    )
+}
+
 pub fn build(sample_rate: f64) -> Vec<Wavetable> {
     let mut tables = Vec::with_capacity(BANKS * FRAMES + 2);
     for bank in 1..=BANKS {
         for frame in 0..FRAMES {
             let t = frame as f64 / (FRAMES - 1) as f64;
-            let partials: Vec<_> = (1..=128).map(|h| bank_partial(bank, h, t)).collect();
-            tables.push(Wavetable::from_partials(
-                &partials,
-                2048,
-                super::instance::TABLE_LEVELS,
-                sample_rate,
-            ));
+            tables.push(bank_table(|h| bank_partial(bank, h, t), sample_rate));
         }
     }
     // Sub pulse (25% duty) and rounded square, with no DC component.
-    for rounded in [false, true] {
-        let partials: Vec<_> = (1..=128)
-            .map(|h| {
-                let n = h as f64;
-                if rounded {
-                    (if h % 2 == 1 { 1. / n.powi(3) } else { 0. }, 0.)
-                } else {
-                    (0., 4. / PI * (PI * n * 0.25).sin() / n)
-                }
-            })
-            .collect();
-        tables.push(Wavetable::from_partials(
-            &partials,
-            2048,
-            super::instance::TABLE_LEVELS,
-            sample_rate,
-        ));
-    }
+    tables.push(bank_table(
+        |h| (0., 4. / PI * (PI * h as f64 * 0.25).sin() / h as f64),
+        sample_rate,
+    ));
+    tables.push(bank_table(
+        |h| (if h % 2 == 1 { (h as f64).powi(-3) } else { 0. }, 0.),
+        sample_rate,
+    ));
     tables
 }
 
