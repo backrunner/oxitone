@@ -1,65 +1,77 @@
-//! Band-limited mip-pyramid construction and cubic/fractional-mip grain reader.
-use oxitone_dsp::oversample::{lowpass_taps, TAPS};
+//! Two overlapping grains that replay a looped recording at the played pitch while their
+//! starting points scan through it.
+use super::wrap_unit_f64;
+use oxitone_dsp::periodic::PeriodicSource;
 
-pub(super) fn mips(pcm: &[f64]) -> Vec<Vec<f32>> {
-    let mut levels = vec![pcm.iter().map(|x| *x as f32).collect::<Vec<_>>()];
-    let taps = lowpass_taps();
-    while levels.last().unwrap().len() >= 64 {
-        let x = levels.last().unwrap();
-        let n = x.len();
-        let m = n / 2;
-        let y = if n.is_multiple_of(2) {
-            (0..m)
-                .map(|i| {
-                    taps.iter()
-                        .enumerate()
-                        .map(|(j, t)| t * x[(2 * i + j + n - TAPS / 2) % n] as f64)
-                        .sum::<f64>() as f32
-                })
-                .collect()
-        } else {
-            let filtered: Vec<f32> = (0..n)
-                .map(|i| {
-                    taps.iter()
-                        .enumerate()
-                        .map(|(j, t)| t * x[(i + j + n - TAPS / 2) % n] as f64)
-                        .sum::<f64>() as f32
-                })
-                .collect();
-            (0..m)
-                .map(|i| read(&filtered, i as f64 / m as f64))
-                .collect()
+pub struct Granular {
+    source: PeriodicSource,
+    /// Recorded samples per cycle of the root pitch.
+    period: f64,
+    /// Grain length in seconds.
+    duration: f64,
+    /// Scan speed in loops per second.
+    speed: f64,
+}
+
+#[derive(Default, Clone)]
+pub struct Heads {
+    anchors: [f64; 2],
+    window: f64,
+    level: usize,
+    started: bool,
+}
+
+impl Granular {
+    pub fn new(pcm: &[f64], period: f64, duration: f64, speed: f64) -> Self {
+        Self {
+            source: PeriodicSource::new(pcm),
+            period,
+            duration,
+            speed,
+        }
+    }
+
+    /// One sample at scan position `position`, which the caller moves at the scan speed.
+    /// `phase` is the start phase within one cycle of the root pitch.
+    #[inline]
+    pub fn sample(
+        &self,
+        heads: &mut Heads,
+        phase: f64,
+        position: f64,
+        inc: f64,
+        rate: f64,
+        pm: f64,
+    ) -> f32 {
+        let step = inc * self.period;
+        let Some(level) = self.source.select(step, heads.level) else {
+            return 0.;
         };
-        levels.push(y);
-    }
-    levels
-}
-
-pub(super) fn read(samples: &[f32], p: f64) -> f32 {
-    let n = samples.len();
-    let pos = p.rem_euclid(1.) * n as f64;
-    let k = (pos as usize) % n;
-    let t = pos.fract() as f32;
-    let [a, b, c, d] = [n - 1, 0, 1, 2].map(|j| samples[(k + j) % n]);
-    b + 0.5 * t * ((c - a) + t * ((2. * a - 5. * b + 4. * c - d) + t * (3. * (b - c) + d - a)))
-}
-
-#[inline]
-pub(super) fn read_mip(levels: &[Vec<f32>], mip_lo: usize, blend_hi: f32, p: f64) -> f32 {
-    let Some(lo) = levels.get(mip_lo) else {
-        return 0.;
-    };
-    if blend_hi <= 0.0 {
-        return read(lo, p);
-    }
-    let Some(hi) = levels.get(mip_lo + 1) else {
-        return read(lo, p) * (1.0 - blend_hi);
-    };
-    if blend_hi >= 1.0 {
-        read(hi, p)
-    } else {
-        let a = read(lo, p);
-        let b = read(hi, p);
-        a + (b - a) * blend_hi
+        heads.level = level;
+        let increment = step / self.source.length();
+        let period = self.period / self.source.length();
+        let dt = 1. / (self.duration * rate);
+        let previous = heads.anchors;
+        let mut sum = 0.;
+        for (j, anchor) in heads.anchors.iter_mut().enumerate() {
+            let age = (heads.window + 0.5 * j as f64).fract();
+            if age < dt || !heads.started {
+                // Choose the equivalent pitch phase nearest the new grain's
+                // scan position. Opposite phases would cancel at mid-fade.
+                let target = position + (0.5 - age) * (self.speed * self.duration - increment / dt);
+                let reference = if heads.started {
+                    previous[1 - j]
+                } else {
+                    position + phase * period
+                };
+                *anchor = reference + ((target - reference) / period).round() * period;
+            }
+            let window = crate::fast_sin_unit(0.5 * age);
+            sum += window * window * self.source.read(level, *anchor + pm * period);
+            *anchor = wrap_unit_f64(*anchor + increment);
+        }
+        heads.started = true;
+        heads.window = (heads.window + dt).fract();
+        sum
     }
 }

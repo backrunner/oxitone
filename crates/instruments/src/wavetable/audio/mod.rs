@@ -5,7 +5,7 @@ mod spectrum;
 
 use self::{
     analysis::{extract, SpectrumWarp},
-    granular::{mips, read_mip},
+    granular::{Granular, Heads},
     spectrum::{Spectrum, PARTIALS},
 };
 use serde::Deserialize;
@@ -70,11 +70,7 @@ pub struct Audio {
     speed: f64,
 }
 enum Method {
-    Granular {
-        levels: Vec<Vec<f32>>,
-        ratio: f64,
-        duration: f64,
-    },
+    Granular(Granular),
     Spectral(Spectrum),
 }
 
@@ -149,11 +145,7 @@ impl Layer {
             if !(5.0..=250.).contains(&ms) {
                 return None;
             }
-            Method::Granular {
-                levels: mips(&pcm),
-                ratio: rate / root,
-                duration: ms * 0.001,
-            }
+            Method::Granular(Granular::new(&pcm, rate / root, ms * 0.001, speed))
         } else {
             Method::Spectral(Spectrum::new(&pcm, rate, root))
         };
@@ -190,10 +182,8 @@ pub(super) fn wrap_unit_f64(x: f64) -> f64 {
 #[derive(Default, Clone)]
 pub struct Cursor {
     phases: [f64; PARTIALS],
-    anchors: [f64; 2],
+    heads: Heads,
     time: f64,
-    window: f64,
-    started: bool,
 }
 impl Cursor {
     pub fn reset(&mut self, phase: f64) {
@@ -207,55 +197,9 @@ impl Cursor {
         self.time = wrap_unit_f64(self.time + source.speed / rate);
         match &source.method {
             Method::Spectral(s) => s.sample(&mut self.phases, pos, inc, pm),
-            Method::Granular {
-                levels,
-                ratio,
-                duration,
-            } => {
-                let step = inc * ratio;
-                let mip_f = step.max(1.).log2();
-                let mip_lo = mip_f.floor() as usize;
-                let frac = (mip_f - mip_lo as f64) as f32;
-                let blend_hi = if frac <= 0.0 {
-                    0.0
-                } else {
-                    (frac / 0.15).clamp(0.0, 1.0)
-                };
-                if mip_lo >= levels.len() {
-                    return 0.;
-                }
-                let increment = step / levels[0].len() as f64;
-                let dt = 1. / (duration * rate);
-                let period = ratio / levels[0].len() as f64;
-                let previous = self.anchors;
-                let mut sum = 0.;
-                for (j, anchor) in self.anchors.iter_mut().enumerate() {
-                    let age = (self.window + 0.5 * j as f64).fract();
-                    if age < dt || !self.started {
-                        // Choose the equivalent pitch phase nearest the new grain's
-                        // scan position. Opposite phases would cancel at mid-fade.
-                        let target = pos + (0.5 - age) * (source.speed * duration - increment / dt);
-                        let reference = if self.started {
-                            previous[1 - j]
-                        } else {
-                            pos + self.phases[0] * period
-                        };
-                        *anchor = reference + ((target - reference) / period).round() * period;
-                    }
-                    let window = crate::fast_sin_unit(0.5 * age);
-                    sum += window
-                        * window
-                        * read_mip(
-                            levels,
-                            mip_lo,
-                            blend_hi,
-                            *anchor + pm * ratio / levels[0].len() as f64,
-                        );
-                    *anchor = wrap_unit_f64(*anchor + increment);
-                }
-                self.started = true;
-                self.window = (self.window + dt).fract();
-                sum
+            Method::Granular(g) => {
+                let phase = self.phases[0];
+                g.sample(&mut self.heads, phase, pos, inc, rate, pm)
             }
         }
     }

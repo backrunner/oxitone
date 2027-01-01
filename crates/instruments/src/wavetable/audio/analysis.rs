@@ -1,4 +1,5 @@
 //! Monophonic pitch detection and phase-aligned cycle extraction, control thread only.
+use oxitone_dsp::periodic::interpolate;
 use serde::Deserialize;
 #[derive(Deserialize, Clone, Copy)]
 #[serde(deny_unknown_fields)]
@@ -102,11 +103,7 @@ pub fn extract(pcm: &[f64], rate: f64, root: Option<f64>, count: usize) -> Optio
             .map(|i| {
                 let start = (cycles * i as f64 / (count - 1).max(1) as f64).round() * period;
                 (0..n)
-                    .map(|j| {
-                        let x = start + j as f64 * period / n as f64;
-                        let k = x as usize;
-                        pcm[k] + (pcm[k + 1] - pcm[k]) * x.fract()
-                    })
+                    .map(|j| interpolate(pcm, start + j as f64 * period / n as f64))
                     .collect()
             })
             .collect(),

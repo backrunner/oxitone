@@ -149,12 +149,17 @@ Do not combine a PCM source with frames or a named bank.
   estimate a single stable pitch by normalized autocorrelation. The cycle
   must span at least four points and fit inside the buffer. An ambiguous
   estimate may require an explicit root. Failure returns InvalidProject.
+  Cycles are read from the recording with a 48-point windowed sinc.
 - `granular` uses two overlapping Hann-windowed grains. Pitch controls read
   speed inside each grain. Each launch aligns to the pitch phase of the
-  other head. Playback selects a lowpass pyramid and cubic interpolation.
+  other head. The recording is stored as exact Fourier truncations of its loop, three
+  per octave and at least twice oversampled, and read with a 12-point Kaiser-windowed
+  sinc. Playback selects the richest one below Nyquist.
   grainMs defaults to 65 in 5–250 ms.
 - `spectral` tracks up to 20 non-harmonic peaks in up to 64 Hann-windowed
-  2048-point spectra. Interpolate frequency and amplitude between adjacent
+  2048-point spectra. Frequency and level come from the exact main lobe of the
+  window, also for recordings shorter than it, and its side lobes are not taken
+  for partials. Interpolate frequency and amplitude between adjacent
   windows, integrate independent partial phases and fade below Nyquist.
   This is a sinusoidal model. Diffuse noise and residuals are omitted.
 

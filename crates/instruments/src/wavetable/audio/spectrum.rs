@@ -1,5 +1,6 @@
 //! Short-time Fourier peak tracking and continuous-phase additive resynthesis.
-use std::f64::consts::TAU;
+use oxitone_dsp::fft::Fft;
+use std::f64::consts::{PI, TAU};
 const SIZE: usize = 2048;
 pub const PARTIALS: usize = 20;
 #[derive(Default, Copy, Clone)]
@@ -12,39 +13,74 @@ pub struct Spectrum {
     frames: Vec<Frame>,
 }
 
-fn peaks(pcm: &[f64], rate: f64, root: f64) -> Vec<Peak> {
-    let mut z = vec![(0., 0.); SIZE];
-    let bits = SIZE.trailing_zeros();
-    for (i, &x) in pcm.iter().enumerate() {
-        let window = 0.5 - 0.5 * (TAU * i as f64 / pcm.len() as f64).cos();
-        z[i.reverse_bits() >> (usize::BITS - bits)].0 = x * window;
+/// Response of the Hann window `x` cycles per window away from a partial, one at the partial.
+fn hann_lobe(x: f64) -> f64 {
+    if x.abs() < 1e-9 {
+        1.
+    } else if (x.abs() - 1.).abs() < 1e-9 {
+        0.5
+    } else {
+        (PI * x).sin() / (PI * x * (1. - x * x))
     }
-    for stage in 1..=bits {
-        let width = 1 << stage;
-        for k in 0..width / 2 {
-            let (s, c) = (-TAU * k as f64 / width as f64).sin_cos();
-            for t in z.chunks_exact_mut(width) {
-                let (x, y) = t[k + width / 2];
-                let (a, b) = t[k];
-                let (u, v) = (x * c - y * s, y * c + x * s);
-                t[k] = (a + u, b + v);
-                t[k + width / 2] = (a - u, b - v);
-            }
+}
+
+/// Distance in bins from the strongest bin to the partial that caused it, given the ratio of
+/// the stronger neighbour to that bin. A bin spans `width` cycles per window.
+fn peak_offset(ratio: f64, width: f64) -> f64 {
+    // The ratio grows steadily from the bin itself to the midpoint between both bins.
+    let (mut low, mut high) = (0., 0.5);
+    for _ in 0..32 {
+        let middle = 0.5 * (low + high);
+        if hann_lobe((1. - middle) * width) < ratio * hann_lobe(middle * width) {
+            low = middle;
+        } else {
+            high = middle;
         }
     }
+    0.5 * (low + high)
+}
+
+/// The strongest sinusoids in one Hann-windowed frame.
+fn peaks(fft: &Fft, pcm: &[f64], rate: f64, root: f64) -> Vec<Peak> {
+    let mut z = vec![(0., 0.); SIZE];
+    for (i, (bin, &x)) in z.iter_mut().zip(pcm).enumerate() {
+        let window = 0.5 - 0.5 * (TAU * i as f64 / pcm.len() as f64).cos();
+        bin.0 = x * window;
+    }
+    fft.forward(&mut z);
     let bins: Vec<_> = z[..=SIZE / 2].iter().map(|(s, c)| s.hypot(*c)).collect();
-    let mut out = Vec::new();
-    for i in 1..SIZE / 2 {
-        let (a, b, c) = (bins[i - 1], bins[i], bins[i + 1]);
-        if b <= a || b < c || b < 1e-6 {
+    let mut strongest: Vec<usize> = (1..SIZE / 2)
+        .filter(|&i| bins[i] > bins[i - 1] && bins[i] >= bins[i + 1] && bins[i] >= 1e-6)
+        .collect();
+    strongest.sort_by(|&a, &b| bins[b].total_cmp(&bins[a]));
+    let width = pcm.len() as f64 / SIZE as f64;
+    // (bin, level) of each partial. A bin reads up to 1.4 dB low, so collect spare partials
+    // until their exact levels are known.
+    let mut partials: Vec<(f64, f64)> = Vec::new();
+    for i in strongest {
+        // The window gives every partial a row of side lobes, which are peaks but not partials.
+        let lobes: f64 = partials
+            .iter()
+            .map(|(bin, level)| level * hann_lobe((i as f64 - bin) * width).abs())
+            .sum();
+        if bins[i] < 2. * lobes {
             continue;
         }
-        let delta = 0.5 * (a - c) / (a - 2. * b + c);
-        out.push(Peak {
-            ratio: (i as f64 + delta) * rate / (SIZE as f64 * root),
-            amplitude: ((b - 0.25 * (a - c) * delta) * 4. / pcm.len() as f64) as f32,
-        });
+        let (below, above) = (bins[i - 1], bins[i + 1]);
+        let offset = peak_offset(below.max(above) / bins[i], width);
+        let bin = i as f64 + if above > below { offset } else { -offset };
+        partials.push((bin, bins[i] / hann_lobe(offset * width)));
+        if partials.len() == 2 * PARTIALS {
+            break;
+        }
     }
+    let mut out: Vec<_> = partials
+        .into_iter()
+        .map(|(bin, level)| Peak {
+            ratio: bin * rate / (SIZE as f64 * root),
+            amplitude: (level * 4. / pcm.len() as f64) as f32,
+        })
+        .collect();
     out.sort_by(|a, b| b.amplitude.total_cmp(&a.amplitude));
     out.truncate(PARTIALS);
     out
@@ -55,13 +91,14 @@ impl Spectrum {
         let size = SIZE.min(pcm.len());
         let span = pcm.len() - size;
         let count = span.div_ceil(512).min(63) + 1;
+        let fft = Fft::new(SIZE);
         let mut previous = [Peak::default(); PARTIALS];
         let mut frames = Vec::with_capacity(count);
         for i in 0..count {
             let start = span * i / (count - 1).max(1);
             let mut frame = [Peak::default(); PARTIALS];
             let mut free = Vec::new();
-            for peak in peaks(&pcm[start..start + size], rate, root) {
+            for peak in peaks(&fft, &pcm[start..start + size], rate, root) {
                 let nearest = (0..PARTIALS)
                     .filter(|&j| frame[j].amplitude == 0. && previous[j].amplitude > 0.)
                     .min_by(|&a, &b| {
@@ -130,3 +167,7 @@ impl Spectrum {
         sum
     }
 }
+
+#[cfg(test)]
+#[path = "../../../tests/unit/wavetable/spectrum.rs"]
+mod tests;

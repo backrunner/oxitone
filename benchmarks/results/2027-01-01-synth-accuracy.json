@@ -1,0 +1,311 @@
+{
+  "date": "2027-01-01",
+  "machine": {
+    "cpu": "Apple M5 Max",
+    "os": "macOS 27.3",
+    "arch": "aarch64",
+    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)"
+  },
+  "scope": "Synthesizer accuracy: control ramps, full-range factory banks, imported-audio readers, double-precision table building. Offline renders only; no device playback or human listening.",
+  "sampleRate": 48000,
+  "blockSize": 128,
+  "controlSidebands": {
+    "method": "Sine voice with a sine LFO, 65536 samples, Kaiser window. Energy above the given frequency relative to the voice. The ideal modulation stays below these levels except where noted.",
+    "cases": [
+      {
+        "case": "pitch ±1 semitone at 5 Hz, C5",
+        "aboveHz": 3000,
+        "residueDb": {
+          "before": -96.1,
+          "after": -129.4
+        }
+      },
+      {
+        "case": "pitch ±12 semitones at 8 Hz, C5",
+        "aboveHz": 3000,
+        "residueDb": {
+          "before": -69.4,
+          "after": -120.4
+        }
+      },
+      {
+        "case": "pitch ±12 semitones at 30 Hz, C5",
+        "aboveHz": 3000,
+        "residueDb": {
+          "before": -58.0,
+          "after": -98.0
+        }
+      },
+      {
+        "case": "lowpass 300 Hz ±24 semitones at 2 Hz, A3",
+        "aboveHz": 1100,
+        "residueDb": {
+          "before": -68.7,
+          "after": -122.5
+        }
+      },
+      {
+        "case": "lowpass 300 Hz ±36 semitones at 6 Hz, A3",
+        "aboveHz": 1100,
+        "residueDb": {
+          "before": -54.6,
+          "after": -74.7
+        }
+      },
+      {
+        "case": "lowpass 300 Hz ±36 semitones at 20 Hz, resonance 0.8, A3",
+        "aboveHz": 1100,
+        "residueDb": {
+          "before": -22.7,
+          "after": -22.9
+        },
+        "note": "sidebands of the modulation itself"
+      }
+    ]
+  },
+  "importedAudio": {
+    "method": "220 Hz band-limited saw loop of 65536 samples, root 220 Hz, played at 0, 5 and 12 semitones. residueDb: energy between the harmonics up to 20 kHz.",
+    "cases": [
+      {
+        "mode": "granular",
+        "residueDb": {
+          "before": [
+            -41.6,
+            -36.4,
+            -38.4
+          ],
+          "after": [
+            -100.5,
+            -102.8,
+            -98.4
+          ]
+        }
+      },
+      {
+        "mode": "spectral",
+        "residueDb": {
+          "before": [
+            -70.4,
+            -68.5,
+            -65.4
+          ],
+          "after": [
+            -66.3,
+            -63.9,
+            -60.4
+          ]
+        },
+        "worstLevelErrorDb": {
+          "before": 4.63,
+          "after": 0.01
+        },
+        "worstPitchErrorCents": {
+          "before": 2.92,
+          "after": 0.01
+        }
+      }
+    ]
+  },
+  "banks": {
+    "harmonics": {
+      "before": 128,
+      "after": 1024
+    },
+    "highestHarmonicAtC1Hz": {
+      "before": 4186,
+      "after": 19982
+    },
+    "cyclesMB": {
+      "before": 35.3,
+      "after": 41.8
+    },
+    "note": "Cycle memory of the 226 bank tables. Before is computed from the level layout; after is counted."
+  },
+  "existingContent": {
+    "presets": 154,
+    "rmsChangeDb": {
+      "max": 0.12,
+      "min": -0.09
+    },
+    "peakChangeDb": {
+      "max": 0.63,
+      "min": -0.59
+    },
+    "wasmParityMax": 8.95e-08,
+    "demoBandChangeDbMax": 0.14
+  },
+  "cost": {
+    "method": "Fixed chord, instructions per block between 200 and 1400 blocks, and the fastest block of four alternating runs. Block budget 2667 us.",
+    "cases": [
+      {
+        "patch": "default",
+        "lowestNote": 36,
+        "voices": 32,
+        "instructionsPerBlock": {
+          "before": 1064869,
+          "after": 1126922
+        },
+        "fastestBlockUs": {
+          "before": 33.6,
+          "after": 36.5
+        }
+      },
+      {
+        "patch": "default",
+        "lowestNote": 60,
+        "voices": 32,
+        "instructionsPerBlock": {
+          "before": 1027328,
+          "after": 1087438
+        },
+        "fastestBlockUs": {
+          "before": 33.0,
+          "after": 36.0
+        }
+      },
+      {
+        "patch": "unison",
+        "lowestNote": 36,
+        "voices": 16,
+        "instructionsPerBlock": {
+          "before": 2482936,
+          "after": 2579400
+        },
+        "fastestBlockUs": {
+          "before": 65.3,
+          "after": 67.7
+        }
+      },
+      {
+        "patch": "unison",
+        "lowestNote": 60,
+        "voices": 16,
+        "instructionsPerBlock": {
+          "before": 2358156,
+          "after": 2446248
+        },
+        "fastestBlockUs": {
+          "before": 62.5,
+          "after": 65.2
+        }
+      },
+      {
+        "patch": "morph",
+        "lowestNote": 36,
+        "voices": 16,
+        "instructionsPerBlock": {
+          "before": 3325544,
+          "after": 3376004
+        },
+        "fastestBlockUs": {
+          "before": 86.7,
+          "after": 90.0
+        }
+      },
+      {
+        "patch": "vibrato",
+        "lowestNote": 60,
+        "voices": 16,
+        "instructionsPerBlock": {
+          "before": 1896928,
+          "after": 1966182
+        },
+        "fastestBlockUs": {
+          "before": 49.9,
+          "after": 52.2
+        }
+      },
+      {
+        "patch": "wah",
+        "lowestNote": 48,
+        "voices": 32,
+        "instructionsPerBlock": {
+          "before": 2884158,
+          "after": 3102190
+        },
+        "fastestBlockUs": {
+          "before": 75.5,
+          "after": 80.5
+        }
+      },
+      {
+        "patch": "fenv",
+        "lowestNote": 48,
+        "voices": 32,
+        "instructionsPerBlock": {
+          "before": 1094925,
+          "after": 1163575
+        },
+        "fastestBlockUs": {
+          "before": 36.3,
+          "after": 37.1
+        }
+      },
+      {
+        "patch": "granular",
+        "lowestNote": 60,
+        "voices": 8,
+        "instructionsPerBlock": {
+          "before": 2358658,
+          "after": 2138700
+        },
+        "fastestBlockUs": {
+          "before": 74.1,
+          "after": 69.5
+        }
+      },
+      {
+        "patch": "spectral",
+        "lowestNote": 60,
+        "voices": 8,
+        "instructionsPerBlock": {
+          "before": 6909695,
+          "after": 6919166
+        },
+        "fastestBlockUs": {
+          "before": 239.3,
+          "after": 240.8
+        }
+      },
+      {
+        "patch": "additive",
+        "lowestNote": 48,
+        "voices": 16,
+        "instructionsPerBlock": {
+          "before": 2016105,
+          "after": 2075971
+        },
+        "fastestBlockUs": {
+          "before": 72.0,
+          "after": 73.8
+        }
+      },
+      {
+        "patch": "addvib",
+        "lowestNote": 48,
+        "voices": 16,
+        "instructionsPerBlock": {
+          "before": 2272921,
+          "after": 2333312
+        },
+        "fastestBlockUs": {
+          "before": 80.6,
+          "after": 82.6
+        }
+      },
+      {
+        "patch": "noise",
+        "lowestNote": 60,
+        "voices": 32,
+        "instructionsPerBlock": {
+          "before": 1025885,
+          "after": 1111528
+        },
+        "fastestBlockUs": {
+          "before": 40.0,
+          "after": 42.0
+        }
+      }
+    ]
+  }
+}
