@@ -21,9 +21,6 @@ import {
   transportStateSchema,
   entityIdSchema,
   checkProtocolVersion,
-  beatDurationQuerySchema,
-  beatDurationResultSchema,
-  beatToWire,
   type RegisterPluginOptions,
   type RegisteredPlugin,
   type PluginDiagnostics,
@@ -57,6 +54,7 @@ export {
   type ImportReport,
   type ImportSummary,
 } from "./import.js";
+export { resolveBeatDuration, resolveTempoSpan } from "./timing.js";
 export { inspectAudio, readAudioAnalysis } from "./inspection.js";
 export type { AudioAnalysis, AudioInspection, AudioTap, InspectAudioOptions } from "@oxitone/protocol";
 
@@ -90,20 +88,6 @@ export type {
 export interface EngineHandle {
   readonly id: string;
   readonly protocolVersion: string;
-}
-
-/** Synchronous duration conversion through Rust's effective tempo map; no engine needed. */
-export function resolveBeatDuration(snapshot: ProjectSnapshot, startBeat: number, durationSeconds: number): number {
-  const query = beatDurationQuerySchema.safeParse({ startBeat: beatToWire(startBeat), durationSeconds });
-  if (!query.success)
-    throw new OxitoneError(ErrorCode.InvalidProject, "invalid timing query", { details: { path: "durationSeconds" } });
-  const result = beatDurationResultSchema.parse(
-    JSON.parse(
-      call((binding) => binding.resolveBeatDuration(encodeRequestSnapshot(snapshot), JSON.stringify(query.data))),
-    ),
-  );
-  checkProtocolVersion(result.protocolVersion);
-  return result.durationBeats.numerator / result.durationBeats.denominator;
 }
 
 export function createEngine(options?: EngineOptions): EngineHandle {

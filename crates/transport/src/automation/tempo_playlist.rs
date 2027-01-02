@@ -1,4 +1,4 @@
-//! Playlist tempo automation evaluation and seconds->beat horizon integration.
+//! Playlist tempo automation evaluation.
 //!
 //! Aligns with FL Studio Playlist tempo clips:
 //! - Before the first active clip: project `tempoMap`.
@@ -12,14 +12,9 @@ use oxitone_core::wire::{
 
 use crate::tempo::{CompiledTempoMap, TempoMap};
 
-use super::bake::{
-    ensure_transport_invariant, normalized_to_bpm, TEMPO_BAKE_GRID_BEAT, TEMPO_BAKE_MAX_SEGMENTS,
-};
+use super::bake::{ensure_transport_invariant, normalized_to_bpm, TEMPO_BAKE_MAX_SEGMENTS};
 use super::lane_time::LaneTime;
 use super::{CompiledAutomation, EvalContext};
-
-const MIN_BPM: f64 = 20.0;
-const MAX_BPM: f64 = 999.0;
 
 #[derive(Debug, Clone)]
 struct TempoClipSpan {
@@ -230,54 +225,4 @@ impl TempoCurveSource {
             Self::Playlist(playlist) => playlist.boundaries(end_beat),
         }
     }
-}
-
-/// Integrate `seconds` forward starting at `start_beat` under `bpm_at` on the
-/// 1/64-beat bake grid without assuming worst-case 999 BPM.
-pub fn beat_horizon_for_seconds<F>(
-    start_beat: f64,
-    seconds: f64,
-    bpm_at: F,
-) -> Result<f64, OxitoneError>
-where
-    F: Fn(f64) -> f64,
-{
-    if !seconds.is_finite() || seconds < 0.0 || !start_beat.is_finite() || start_beat < 0.0 {
-        return Err(OxitoneError::new(
-            codes::INVALID_PROJECT,
-            "horizon query inputs must be finite and >= 0",
-        ));
-    }
-    if seconds == 0.0 {
-        return Ok(start_beat);
-    }
-    let db = TEMPO_BAKE_GRID_BEAT;
-    let mut b = start_beat;
-    let mut remaining = seconds;
-    let mut steps = 0usize;
-    let mut bpm0 = bpm_at(b).clamp(MIN_BPM, MAX_BPM);
-    while remaining > 0.0 {
-        let b_next = b + db;
-        let bpm1 = bpm_at(b_next).clamp(MIN_BPM, MAX_BPM);
-        let dt = if (bpm1 - bpm0).abs() < 1e-6 {
-            60.0 * db / bpm0
-        } else {
-            60.0 * db * (bpm1 / bpm0).ln() / (bpm1 - bpm0)
-        };
-        if dt >= remaining {
-            return Ok(b + db * (remaining / dt));
-        }
-        remaining -= dt;
-        b = b_next;
-        bpm0 = bpm1;
-        steps += 1;
-        if steps > TEMPO_BAKE_MAX_SEGMENTS {
-            return Err(OxitoneError::with_path(
-                codes::TEMPO_MAP_COMPLEXITY,
-                "tempo bake horizon exceeds the segment budget",
-                "$.automation",
-            ));
-        }
-    }
-    Ok(b)
 }

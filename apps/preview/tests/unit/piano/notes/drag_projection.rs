@@ -125,7 +125,7 @@ fn track_operations_omit_unmodified_boolean_fields() {
 
 #[test]
 fn sample_off_drag_projects_beat_width_under_tempo_changes() {
-    use crate::playlist::projection::{project_with_tempo, sample_beat_length_at};
+    use crate::playlist::projection::{length_at, project_with_tempo};
     use oxitone_core::{
         wire::{SampleClipSpec, TempoCurve, TempoSegment, TempoSync},
         Beat,
@@ -154,7 +154,7 @@ fn sample_off_drag_projects_beat_width_under_tempo_changes() {
         sample_id: "smp_one".into(),
         track_id: "trk_a".into(),
         start_beat: Beat::ZERO,
-        duration_beats: Some(Beat::new(1, 1).unwrap()),
+        duration_beats: None,
         source_offset_beats: None,
         gain: None,
         pan: None,
@@ -177,11 +177,6 @@ fn sample_off_drag_projects_beat_width_under_tempo_changes() {
         },
     );
 
-    let at_zero = sample_beat_length_at(pv, "scl_off", "trk_a", 0.0, 99.0);
-    let at_four = sample_beat_length_at(pv, "scl_off", "trk_a", 4.0, 99.0);
-    assert!((at_zero - 1.0).abs() < 1e-3, "got {at_zero}");
-    assert!((at_four - 2.0).abs() < 1e-3, "got {at_four}");
-
     let item = Clip {
         kind: ResourceKind::Sample,
         id: "scl_off".into(),
@@ -192,12 +187,32 @@ fn sample_off_drag_projects_beat_width_under_tempo_changes() {
         length: 1.0,
         enabled: true,
     };
+    assert!((length_at(pv, &item, "trk_a", 0.0) - 1.0).abs() < 1e-3);
+    assert!((length_at(pv, &item, "trk_a", 4.0) - 2.0).abs() < 1e-3);
     let mut d = drag(DragMode::Move);
     d.kind = ResourceKind::Sample;
     d.resource = "smp_one".into();
     d.clip = Some(("scl_off".into(), 0));
     d.length = 1.0;
     d.target = Some(("trk_a".into(), 4.0));
-    let projected = project_with_tempo(pv, vec![item], Some(&d));
+    let projected = project_with_tempo(pv, vec![item.clone()], Some(&d));
     assert!((projected[0].length - 2.0).abs() < 1e-3);
+
+    // A trimmed edge keeps the dragged length instead of growing back to the full content.
+    d.mode = DragMode::TrimStart;
+    d.target = Some(("trk_a".into(), 0.25));
+    d.length = 0.75;
+    let trimmed = project_with_tempo(pv, vec![item.clone()], Some(&d));
+    assert_eq!((trimmed[0].start, trimmed[0].length), (0.25, 0.75));
+
+    // An explicit beat length survives the move, as it does in the engine.
+    pv.snapshot.sample_clips[0].duration_beats = Some(Beat::new(1, 1).unwrap());
+    assert_eq!(length_at(pv, &item, "trk_a", 4.0), 1.0);
+
+    // On a 60 BPM Track one local beat lasts a second: two beats at 120 BPM, four at 240.
+    let mut keys = item;
+    keys.kind = ResourceKind::Pattern;
+    keys.track = "trk_keys".into();
+    keys.length = 2.0;
+    assert!((length_at(pv, &keys, "trk_keys", 4.0) - 4.0).abs() < 1e-3);
 }

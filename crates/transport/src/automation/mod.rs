@@ -14,6 +14,7 @@ mod edges;
 mod eval;
 pub(crate) mod lane_time;
 mod range;
+mod tempo_horizon;
 pub mod tempo_playlist;
 
 use oxitone_core::error::OxitoneError;
@@ -23,11 +24,12 @@ use crate::tempo::CompiledTempoMap;
 
 pub use bake::{
     bake_playlist_tempo_lane, bake_tempo_lane, bake_tempo_lane_spec, bpm_to_normalized,
-    ensure_transport_invariant, find_tempo_lane, normalized_to_bpm, TEMPO_BAKE_GRID_BEAT,
-    TEMPO_BAKE_MAX_SEGMENTS,
+    ensure_transport_invariant, find_tempo_lane, normalized_to_bpm, MAX_BPM, MIN_BPM,
+    TEMPO_BAKE_GRID_BEAT, TEMPO_BAKE_MAX_SEGMENTS,
 };
 pub use chance::EvalContext;
-pub use tempo_playlist::{beat_horizon_for_seconds, PlaylistTempoEval, TempoCurveSource};
+pub use tempo_horizon::{beat_horizon_for_seconds, seconds_between_beats};
+pub use tempo_playlist::{PlaylistTempoEval, TempoCurveSource};
 
 /// Maximum automation AST depth (07-automation-spec.md §4).
 pub const MAX_DEPTH: usize = 64;

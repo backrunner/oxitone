@@ -17,9 +17,9 @@ use oxitone_core::beat::Beat;
 pub use automation::{
     bake_playlist_tempo_lane, bake_tempo_lane, bake_tempo_lane_spec, beat_horizon_for_seconds,
     bpm_to_normalized, ensure_transport_invariant, find_tempo_lane, normalized_to_bpm,
-    CompiledAutomation, EvalContext, PlaylistTempoEval, TempoCurveSource,
-    MAX_DEPTH as AUTOMATION_MAX_DEPTH, MAX_NODES as AUTOMATION_MAX_NODES, TEMPO_BAKE_GRID_BEAT,
-    TEMPO_BAKE_MAX_SEGMENTS,
+    seconds_between_beats, CompiledAutomation, EvalContext, PlaylistTempoEval, TempoCurveSource,
+    MAX_BPM as TEMPO_MAX_BPM, MAX_DEPTH as AUTOMATION_MAX_DEPTH, MAX_NODES as AUTOMATION_MAX_NODES,
+    MIN_BPM as TEMPO_MIN_BPM, TEMPO_BAKE_GRID_BEAT, TEMPO_BAKE_MAX_SEGMENTS,
 };
 pub use event::{EventPayload, EventPriority, ScheduledEvent};
 pub use scheduler::{ClipSource, Scheduler};

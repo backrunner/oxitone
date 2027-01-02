@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "protocolVersion": {
+      "type": "string"
+    },
+    "startSeconds": {
+      "type": "number",
+      "minimum": 0
+    },
+    "endSeconds": {
+      "type": "number",
+      "minimum": 0
+    },
+    "startBpm": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "minBpm": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "maxBpm": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    }
+  },
+  "required": [
+    "protocolVersion",
+    "startSeconds",
+    "endSeconds",
+    "startBpm",
+    "minBpm",
+    "maxBpm"
+  ],
+  "additionalProperties": false
+}

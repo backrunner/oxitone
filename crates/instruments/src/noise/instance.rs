@@ -6,7 +6,7 @@ use oxitone_dsp::gain_pan::OnePoleSmoother;
 use oxitone_dsp::voice::VoicePool;
 use oxitone_graph::abi::{PluginInstance, ProcessContext};
 
-use super::motion::{beats_per_frame, MotionParams};
+use super::motion::MotionParams;
 use super::params as p;
 use super::voice::{NoiseVoice, VoiceContext};
 
@@ -182,7 +182,8 @@ impl PluginInstance for NoiseSynthInstance {
         let out_l = &mut out_l[0][..frames];
         let out_r = &mut out_r[0][..frames];
         let specs = super::parameter_specs();
-        let beat_step = beats_per_frame(ctx.transport, frames, self.sample_rate);
+        let beat_step = crate::block::mean_bpm(ctx.transport, frames, self.sample_rate)
+            / (60. * self.sample_rate);
         crate::block::walk_block(frames, ctx.note_events, ctx.parameter_events, |step| {
             use crate::block::Walk;
             match step {

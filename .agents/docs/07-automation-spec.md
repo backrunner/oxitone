@@ -32,6 +32,8 @@ Project beat/frame，不能由 UI 墙钟推算。日志本身不改变同帧 aut
 自动成为 source.replaceRange。显式 Touch/Write 录制由隔离 helper 抑制所选参数的
 入站自动化并应用记录值，详见 24；非录制路径优先级和既有 golden 不变。录制的 sample
 区间转为 step replaceRange，可用原 source evaluator 离线回放，源码事务继续由 Document 管理。
+每条记录只带块起点的 tempo，其终点是估计值；下一条 frame 连续的记录以真实 beat 校正前一区间
+终点，tempo ramp 中相邻块因此无缝合并。beat 差超过一个块长视为时钟被替换，另起区间。
 
 Engine 1.5 增加 lane.priority（可选 u32，缺省 0）。同 target 按 priority 升序，再按
 既有 lane ID 顺序组合；同一 priority 内有多条 lane 时仍要求每条显式声明 combine。
@@ -181,6 +183,7 @@ beats automation/host event 后才启用同步。源 evaluator 与既有 golden 
 Tempo lane 烘焙必须应用 lane 自身的 loop/lastBeat。loop 内按其 region 周期映射
 source beat，结束后保持最终 phase；恰好结束在整周期边界时保持 region 末端值。
 每次循环的 source 跳变和 wrap 都加入烘焙边界，hold 端点同样加入；combine 只能 replace。
+仅因 f64 舍入而分开、有理拍相同的边界合并为一个，取最后一个边界之后的 tempo，首尾相接的片段因此保持跳变。
 时间网格及循环边界数量在分配前检查预算，不以越界分配来检测 `TempoMapComplexity`。
 
 ## 6. 校验错误码

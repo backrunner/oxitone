@@ -12,6 +12,12 @@ use oxitone_samples::PreparedSample;
 use oxitone_transport::tempo::CompiledTempoMap;
 use oxitone_transport::TrackClock;
 
+use super::clip_length::{content_beats_fallback, native_rate, resolve_clip_duration_from_parts};
+use super::content_clock::NativeLoop;
+
+/// Slack when a loop boundary in seconds is converted to content frames.
+const FRAME_TOLERANCE: f64 = 1e-3;
+
 /// The only Phase 1 stretch algorithm (02-domain-spec.md §tempoSync).
 pub const WSOLA_V1: &str = "wsola-v1";
 
@@ -60,99 +66,6 @@ pub struct SampleClipPlan {
     pub enabled: bool,
 }
 
-fn resolve_clip_duration_from_parts(
-    clip: &SampleClipSpec,
-    content_frames: u64,
-    sample_rate: u32,
-    musical: Option<Beat>,
-    clock: TrackClock<'_>,
-) -> f64 {
-    if let Some(duration) = clip.duration_beats {
-        return duration.to_f64();
-    }
-    let content_beats =
-        content_beats_fallback(musical, content_frames, sample_rate, clip.start_beat, clock);
-    let tempo_sync = clip.tempo_sync.unwrap_or(TempoSync::Off);
-    let rate = if tempo_sync == TempoSync::Off {
-        clip.rate.unwrap_or(1.0).max(1e-9)
-    } else {
-        1.0
-    };
-    let base_beats = if tempo_sync == TempoSync::Off && musical.is_none() {
-        let seconds = content_frames as f64 / (f64::from(sample_rate.max(1)) * rate);
-        clock.duration_beats(clip.start_beat, seconds)
-    } else {
-        content_beats / rate
-    };
-    let Some(loop_spec) = &clip.loop_spec else {
-        return base_beats;
-    };
-    let loop_start = loop_spec.start_beat.unwrap_or(Beat::ZERO).to_f64();
-    let loop_len = loop_spec.length_beats.to_f64();
-    let tail = (content_beats - (loop_start + loop_len)).max(0.0);
-    if let Some(count) = loop_spec.count {
-        let played = loop_start + loop_len * f64::from(count) + tail;
-        if tempo_sync == TempoSync::Off {
-            base_beats * (played / content_beats.max(1e-9))
-        } else {
-            played
-        }
-    } else if let Some(last) = loop_spec.last_beat {
-        let until_rel = (last.to_f64() - clip.start_beat.to_f64()).max(0.0);
-        if until_rel > 0.0 {
-            until_rel + tail / rate
-        } else {
-            base_beats
-        }
-    } else {
-        base_beats
-    }
-}
-
-/// Clip beat length: explicit `durationBeats`, otherwise derived from content,
-/// `Off` rate, and optional `loop` count / `lastBeat`.
-pub(crate) fn resolve_duration(
-    clip: &SampleClipSpec,
-    sample: &SampleRef,
-    clock: TrackClock<'_>,
-) -> f64 {
-    let trimmed_frames = sample
-        .edits
-        .as_ref()
-        .and_then(|e| e.end_frame)
-        .unwrap_or(sample.frames)
-        .saturating_sub(
-            sample
-                .edits
-                .as_ref()
-                .and_then(|e| e.start_frame)
-                .unwrap_or(0),
-        );
-    resolve_clip_duration_from_parts(
-        clip,
-        trimmed_frames,
-        sample.sample_rate,
-        sample.musical_length_beats,
-        clock,
-    )
-}
-
-/// Content beats when `musicalLengthBeats` is missing: integrate the effective
-/// clock over the content's full seconds span (02-domain-spec.md §Sample).
-fn content_beats_fallback(
-    musical: Option<Beat>,
-    frames: u64,
-    sample_rate: u32,
-    start_beat: Beat,
-    clock: TrackClock<'_>,
-) -> f64 {
-    if let Some(musical) = musical {
-        return musical.to_f64();
-    }
-    let seconds = frames as f64 / f64::from(sample_rate.max(1));
-    clock.duration_beats(start_beat, seconds)
-}
-
 /// WSOLA output/input duration ratio at `bpm` for this clip.
 pub(crate) fn stretch_ratio(
     unit_beats: f64,
@@ -193,18 +106,17 @@ pub(crate) fn plan_sample_clip(
     let content_frames = sample.frames();
     let content_beats = content_beats_fallback(
         sample.musical_length_beats,
-        content_frames,
-        sample.sample_rate,
+        content_frames as f64 / f64::from(sample.sample_rate.max(1)),
         clip.start_beat,
-        clock,
-    );
+        &clock,
+    )?;
     let resolved = resolve_clip_duration_from_parts(
         clip,
         content_frames,
         sample.sample_rate,
         sample.musical_length_beats,
-        clock,
-    );
+        &clock,
+    )?;
     let duration = clip.duration_beats.unwrap_or(Beat::from_f64(resolved)?);
     let unit_beats = if clip.loop_spec.is_some() || clip.source_offset_beats.is_some() {
         content_beats
@@ -253,22 +165,35 @@ pub(crate) fn plan_sample_clip(
             let loop_start = loop_spec.start_beat.unwrap_or(Beat::ZERO).to_f64();
             let loop_len = loop_spec.length_beats.to_f64();
             let content_scale = content_beats.max(1e-9);
-            let to_content = |beat_offset: f64| -> u64 {
-                ((beat_offset / content_scale) * content_frames as f64)
-                    .floor()
-                    .clamp(0.0, content_frames as f64) as u64
-            };
-            let start = to_content(loop_start);
-            let end = to_content(loop_start + loop_len).max(start);
-            let off_scale = if tempo_sync == TempoSync::Off {
-                1.0 / clip.rate.unwrap_or(1.0).max(1e-9)
+            let rate = native_rate(clip);
+            let native = if tempo_sync == TempoSync::Off && sample.musical_length_beats.is_none() {
+                let seconds = content_frames as f64 / f64::from(sample.sample_rate.max(1));
+                Some(NativeLoop::resolve(clip, loop_spec, seconds, rate, &clock)?)
             } else {
-                1.0
+                None
             };
+            let clamp = |frames: f64| frames.floor().clamp(0.0, content_frames as f64) as u64;
+            let (start, end) = match &native {
+                // Beat positions are rational approximations of a second; a boundary that
+                // lands on a frame must not floor to the one before it.
+                Some(native) => {
+                    let frame = |seconds: f64| {
+                        clamp(seconds * f64::from(sample.sample_rate) + FRAME_TOLERANCE)
+                    };
+                    (frame(native.region.0), frame(native.region.1))
+                }
+                None => {
+                    let frame = |beats: f64| clamp(beats / content_scale * content_frames as f64);
+                    (frame(loop_start), frame(loop_start + loop_len))
+                }
+            };
+            let end = end.max(start);
             let until_beat = match (loop_spec.count, loop_spec.last_beat) {
                 (Some(count), None) => {
-                    let scale = (unit_beats.max(1e-9) / content_scale) * off_scale;
-                    clip.start_beat.to_f64() + (loop_start + loop_len * f64::from(count)) * scale
+                    let scale = (unit_beats.max(1e-9) / content_scale) / rate;
+                    let until = native.as_ref().and_then(|n| n.until_beats);
+                    clip.start_beat.to_f64()
+                        + until.unwrap_or((loop_start + loop_len * f64::from(count)) * scale)
                 }
                 (None, Some(last)) => last.to_f64(),
                 _ => f64::INFINITY,

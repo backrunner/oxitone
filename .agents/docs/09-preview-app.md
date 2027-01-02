@@ -201,6 +201,8 @@ Engine 1.4 的乐器辅助输出也进入 Mixer 的 Routing/Signal Flow 和目�
 - 鼠标点击时间线、钢琴标尺或 Marker 设置播放起点（cue）；双击／Option 点击从该处播放。Space 播放/暂停，Enter 从 cue 重播，Shift+Space/Stop 停止并回到 cue。Option/Alt+←/→ 逐拍定位，加 Shift 按当前拍号移动一小节；⌘/Ctrl+Home/End 到工程首尾，[/] 到前/后 Marker，L 切换循环，? 打开快捷键说明。
 - 音源/效果器详情窗口共享播放、停止、逐拍/小节和 Marker/循环快捷键，不抢占原有无修饰滚动键。播放类切换忽略键盘自动重复，连续定位键可重复；所有交互只发送 transport 命令。播放按钮/定位标记先显示请求状态，native 状态到达后校正，播放头仍来自引擎。
 - 启用循环时若当前位置在区外，先定位到循环起点。暂停/停止后的定位不减输出延迟；只有播放中采用 audible frame。首次 play 前的有效 watch 换图同样保留 frame cursor/state/loop。
+- 循环区以 beat 定义。播放中修改 tempo 使其 frame 边界移动时，换图后按新边界重新下发循环；若当前位置落在区外则从循环起点继续，cue 不变。
+- Playlist 以 beat 绘制。未同步的采样和自带 tempo 的 Track 上的采样按时间推进，波形列经有效 tempo 映射；同步采样按 beat 推进。拖动预览使用落点处的有效长度，左边缘裁切保持右边缘不动。
 - Playlist 支持双轴滚动与拖动滚动条，Shift 滚轮横向、⌘/Ctrl 滚轮缩放，Fit 恢复全工程范围；长时间轴按可见范围创建标尺刻度。
 - Piano 支持双轴滚动与拖动滚动条，Shift 滚轮横向、⌘/Ctrl 滚轮缩放时间、加 Shift 缩放音高行高；两轴缩放均以指针为锚点。中键或 ⌘/Ctrl+Alt 拖动平移，Fit 恢复适配。点击后方向键、Page Up/Down、Home/End 移动视口，± 缩放、F 适配；点击局部拍标尺 seek，Loop clip 使用全局 clip 边界。
 - Mixer 滚轮/触控板与 ‹/› 按钮横向浏览；面板过矮时 Alt 滚轮或纵向滚动条浏览下部；Master 同步纵向位置。点击后左右/Home/End 选择并显示通道，上下/Page Up/Down 纵向浏览；inspector 独立纵向滚动。选择只改变分析 scope。

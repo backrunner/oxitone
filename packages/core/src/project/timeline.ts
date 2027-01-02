@@ -6,9 +6,10 @@ import {
   type EntityId,
   type MarkerSpec,
   type ProjectSnapshot,
+  type TempoSpan,
   type TimeSignatureSegment,
 } from "@oxitone/protocol";
-import { resolveBeatDuration } from "@oxitone/native";
+import { resolveBeatDuration, resolveTempoSpan } from "@oxitone/native";
 import { ProjectPlayback } from "../engine/playback.js";
 import { TempoMap, type TempoCurve, type TempoSegmentInput } from "../timing/tempo-map.js";
 import { TimeSignatureMap, type BarBeatPosition } from "../timing/time-signature.js";
@@ -27,6 +28,8 @@ export abstract class ProjectTimeline extends ProjectPlayback {
   abstract touch(): void;
   abstract assertMutable(): void;
   protected abstract claimId(prefix: string): EntityId;
+  /** Whether an automation lane replaces the static tempo map. */
+  protected abstract hasTempoAutomation(): boolean;
 
   setTempo(bpm: number, curve?: TempoCurve): this {
     this.assertMutable();
@@ -46,11 +49,13 @@ export abstract class ProjectTimeline extends ProjectPlayback {
     this.touch();
     return this;
   }
+  /** Elapsed seconds at a beat on the effective tempo, including tempo automation. */
   beatToSeconds(beat: number): number {
-    return this.tempos.beatToSeconds(beat);
+    return this.hasTempoAutomation() ? this.tempoSpan(0, beat).endSeconds : this.tempos.beatToSeconds(beat);
   }
+  /** Inverse of `beatToSeconds`. */
   secondsToBeat(seconds: number): number {
-    return this.tempos.secondsToBeat(seconds);
+    return this.hasTempoAutomation() ? this.beatsForSeconds(0, seconds) : this.tempos.secondsToBeat(seconds);
   }
   get tempoMap(): TempoSegmentInput[] {
     return this.tempos.list();
@@ -89,14 +94,13 @@ export abstract class ProjectTimeline extends ProjectPlayback {
   beatsPerBarAt(bar: number): number {
     return this.signatures.beatsPerBarAt(bar);
   }
+  /** Effective BPM at a beat, including ramps and tempo automation. */
   tempoAt(beat: number): number {
-    const segments = this.tempos.list();
-    let bpm = segments[0]?.bpm ?? 120;
-    for (const segment of segments) {
-      if (segment.startBeat > beat) break;
-      bpm = segment.bpm;
-    }
-    return bpm;
+    return this.hasTempoAutomation() ? this.tempoSpan(beat, beat).startBpm : this.tempos.bpmAt(beat);
+  }
+  /** Elapsed seconds and tempo range between two beats on the effective tempo. */
+  tempoSpan(startBeat: number, endBeat: number): TempoSpan {
+    return resolveTempoSpan(this.snapshot(), startBeat, endBeat);
   }
   beatsForSeconds(startBeat: number, seconds: number): number {
     return resolveBeatDuration(this.snapshot(), startBeat, seconds);

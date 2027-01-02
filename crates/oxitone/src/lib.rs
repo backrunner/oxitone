@@ -15,7 +15,7 @@ mod project_file;
 mod transport;
 
 pub use engine::{CompileOptions, Engine};
-pub use export::{resolve_beat_duration, samples};
+pub use export::{resolve_beat_duration, resolve_tempo_span, samples, TempoSpan};
 pub use plugins::{PluginDiagnostic, PluginFormat, PluginInfo};
 pub use project_file::{LoadedProject, PROJECT_FORMAT_VERSION};
 #[cfg(not(target_family = "wasm"))]

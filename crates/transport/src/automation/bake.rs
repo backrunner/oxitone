@@ -20,8 +20,9 @@ pub const TEMPO_BAKE_MAX_SEGMENTS: usize = 65_536;
 /// Left-limit probe offset for discontinuity boundaries (~1/65536 beat).
 const DISCONTINUITY_EPSILON_BEAT: f64 = TEMPO_BAKE_GRID_BEAT / 1024.0;
 
-const MIN_BPM: f64 = 20.0;
-const MAX_BPM: f64 = 999.0;
+/// Tempo lane range: lane values 0 and 1.
+pub const MIN_BPM: f64 = 20.0;
+pub const MAX_BPM: f64 = 999.0;
 
 /// Log-map a clamped lane output in `[0, 1]` to `20..=999` BPM.
 pub fn normalized_to_bpm(value: f64) -> f64 {
@@ -151,7 +152,11 @@ pub(super) fn bake_curve_source(
     }
 
     const JUMP_THRESHOLD: f64 = 1e-3;
-    let discontinuities = source.boundaries(end_beat)?;
+    // The table ends on the grid line at or after `end_beat`. Edge queries are half-open, so
+    // look one cell further: a jump on that line must not become a ramp into it.
+    let last_beat = grid_slots as f64 * TEMPO_BAKE_GRID_BEAT;
+    let mut discontinuities = source.boundaries(last_beat + TEMPO_BAKE_GRID_BEAT)?;
+    discontinuities.retain(|&beat| beat <= last_beat);
     let mut probes: Vec<f64> = Vec::new();
     for &d in &discontinuities {
         boundaries.push(d);
@@ -185,7 +190,8 @@ pub(super) fn bake_curve_source(
     for (index, boundary) in boundaries.iter().enumerate() {
         let start_beat = Beat::from_f64(*boundary)?;
         if previous == Some(start_beat) {
-            continue;
+            // Two edges that differ only by f64 rounding: the tempo after both of them applies.
+            segments.pop();
         }
         previous = Some(start_beat);
         segments.push(TempoSegment {

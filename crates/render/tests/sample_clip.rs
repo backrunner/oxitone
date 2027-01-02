@@ -16,6 +16,8 @@ mod allocations;
 mod common;
 #[path = "sample_clip/fitting.rs"]
 mod fitting;
+#[path = "sample_clip/tempo_lane.rs"]
+mod tempo_lane;
 #[path = "sample_clip/track_tempo.rs"]
 mod track_tempo;
 

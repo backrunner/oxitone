@@ -39,6 +39,8 @@ import {
   slicerStateSchema,
   beatDurationQuerySchema,
   beatDurationResultSchema,
+  tempoSpanQuerySchema,
+  tempoSpanResultSchema,
   vst3SourceSchema,
   vst3BundleSourceSchema,
   vst3ClassListSchema,
@@ -103,6 +105,8 @@ export function generateSchemas(): void {
   writeSchema("schemas/slicer-state.schema.json", slicerStateSchema);
   writeSchema("schemas/beat-duration-query.schema.json", beatDurationQuerySchema);
   writeSchema("schemas/beat-duration-result.schema.json", beatDurationResultSchema);
+  writeSchema("schemas/tempo-span-query.schema.json", tempoSpanQuerySchema);
+  writeSchema("schemas/tempo-span-result.schema.json", tempoSpanResultSchema);
   writeSchema("schemas/plugin-manifest.schema.json", pluginManifestSchema);
   writeSchema("schemas/oxp-manifest.schema.json", oxpManifestSchema);
   writeSchema("schemas/oxp-registry.schema.json", oxpRegistrySchema);

@@ -46,11 +46,11 @@ Document Service 异步执行模型，以及 GPUI DAW Arrangement / Piano Roll �
 
 ### 1. `generateAudio`（选区/灵感音频生成 → `audioTake`）
 
-- **输入上下文**：目标轨道（可选）、选区 `[startBeat, startBeat + durationBeats]`、该位置有效工程 BPM 与拍号；当动作声明 `acceptsReferenceAudio` 且用户勾选参考混音时，Document Service 调用原生离线 `renderWav` 将当前工程该区间的编排渲染为临时参考 WAV 传入插件（绝不打开系统音频设备）。
+- **输入上下文**：目标轨道（可选）、选区 `[startBeat, startBeat + durationBeats]`、选区的有效工程 BPM 与拍号（tempo 变化时 `bpm` 为选区按实际时长的平均值，使 `durationBeats * 60 / bpm == durationSeconds`）；当动作声明 `acceptsReferenceAudio` 且用户勾选参考混音时，Document Service 调用原生离线 `renderWav` 将当前工程该区间的编排渲染为临时参考 WAV 传入插件（绝不打开系统音频设备）。
 - **暂存与试听（Take Bin）**：生成的 1..N 个候选音频先写入会话私有 Staging 目录并通过 `DocumentView.generatorTakes` 投影到 GPUI Take Bin。
   - 用户可直接按住候选条目拖出（复用 `SampleSource::File`），拖入任意 Arrangement 轨道、空白区建轨，或拖入 `Sampler` / `Slicer` / `Convolver` 插件采样槽；
   - 也可选择对齐策略一键提交（`commit`）：
-    - `stretch`：若 `[0.25, 4.0]` WSOLA 拉伸比容许，记录 `musicalLengthBeats` 并设置 `SampleClip` `tempoSync: "stretch"` + `durationBeats`，严丝合缝铺满选区并跟随后续全局 BPM 变化；当完整长曲与短选区冲突而超出 `SampleStretchRange`（`0.25..=4.0`）时，宿主自动按当前 BPM 对齐整小节自然长度或安全退回 `tempoSync: "off"`，避免上轨报错；
+    - `stretch`：若 `[0.25, 4.0]` WSOLA 拉伸比容许，记录 `musicalLengthBeats` 并设置 `SampleClip` `tempoSync: "stretch"` + `durationBeats`，严丝合缝铺满选区并跟随后续全局 BPM 变化；当完整长曲与短选区冲突而超出 `SampleStretchRange`（`0.25..=4.0`）时，宿主自动按有效 tempo（含 tempo lane）积分出的自然长度对齐整小节或安全退回 `tempoSync: "off"`，避免上轨报错；
     - `repitch`：设置 `tempoSync: "repitch"` + `durationBeats`；
     - `off`：设置 `tempoSync: "off"`，保留原始时长。
 - **源码写回**：经 Rust `cacheSample` 校验解码并冻结为 `assets/samples/<sha256>.wav`（单文件 ≤ 256 MiB，禁止符号链接），写出 `project.importGenerated({ kind: "audioTake", ... })`。

@@ -10,6 +10,7 @@ export function getProtocolVersion(): string {
   return "1.0";
 }
 export const resolveBeatDuration: typeof import("./index.js").resolveBeatDuration = unavailable;
+export const resolveTempoSpan: typeof import("./index.js").resolveTempoSpan = unavailable;
 export const inspectSample: typeof import("./index.js").inspectSample = unavailable;
 export const cacheSample: typeof import("./index.js").cacheSample = unavailable;
 export const encodeOggVorbis: typeof import("./index.js").encodeOggVorbis = unavailable;

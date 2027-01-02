@@ -8,7 +8,8 @@ use oxitone_core::wire::{
     CurveKind, TempoCurve, WaveKind,
 };
 use oxitone_transport::{
-    bake_tempo_lane, find_tempo_lane, normalized_to_bpm, TempoMap, TEMPO_BAKE_MAX_SEGMENTS,
+    bake_tempo_lane, bpm_to_normalized, find_tempo_lane, normalized_to_bpm, TempoMap,
+    TEMPO_BAKE_MAX_SEGMENTS,
 };
 
 const SEED: u64 = 0;
@@ -118,6 +119,24 @@ fn gate_boundaries_become_exact_segment_edges() {
     assert!(starts.contains(&beat(31, 64)));
     assert!(starts.contains(&beat(33, 64)));
     TempoMap::compile(&segments, 48_000).unwrap();
+}
+
+#[test]
+fn a_jump_on_the_bake_horizon_stays_a_jump() {
+    let source = AutomationSourceSpec::Curve {
+        interpolation: CurveKind::Step,
+        points: vec![
+            point(0, 1, bpm_to_normalized(120.0)),
+            point(4, 1, bpm_to_normalized(240.0)),
+        ],
+    };
+    // Exactly on the horizon, and on the grid line the table rounds up to.
+    for length in [4.0, 3.995] {
+        let table = bake_tempo_lane(&source, SEED, length, 0.0).unwrap();
+        let map = TempoMap::compile(&table, 48_000).unwrap();
+        let seconds = map.beat_to_seconds(beat(4, 1));
+        assert!((seconds - 2.0).abs() < 1e-5, "{length}: {seconds}");
+    }
 }
 
 #[test]

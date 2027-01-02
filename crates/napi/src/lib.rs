@@ -39,7 +39,7 @@ pub use plugins::{
     get_plugin_diagnostics, get_plugin_info, inspect_oxp, register_oxp, register_plugin,
 };
 pub use samples::{cache_sample, encode_ogg_vorbis, inspect_sample};
-pub use timing::resolve_beat_duration;
+pub use timing::{resolve_beat_duration, resolve_tempo_span};
 pub use transport::{
     enqueue_transport, get_diagnostics, get_output_latency, list_output_devices, set_parameter,
 };

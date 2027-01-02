@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use oxitone_core::beat::Beat;
 use oxitone_core::wire::{self, check_snapshot_version, ProjectSnapshot};
 use oxitone_core::{codes, OxitoneError};
+pub use oxitone_graph::compile::TempoSpan;
 use oxitone_render::midi::{export_midi, MidiExportError, MidiExportOptions, MidiExportResult};
 use oxitone_render::{
     render_audio, RenderOptions, RenderPoint, RenderReport, SampleStore, StemMode,
@@ -33,6 +34,16 @@ pub fn resolve_beat_duration(
 ) -> Result<Beat, OxitoneError> {
     check_snapshot_version(snapshot)?;
     oxitone_graph::compile::resolve_beat_duration(snapshot, start_beat, duration_seconds)
+}
+
+/// Elapsed seconds and tempo range between two Project beats.
+pub fn resolve_tempo_span(
+    snapshot: &ProjectSnapshot,
+    start_beat: Beat,
+    end_beat: Beat,
+) -> Result<TempoSpan, OxitoneError> {
+    check_snapshot_version(snapshot)?;
+    oxitone_graph::compile::resolve_tempo_span(snapshot, start_beat, end_beat)
 }
 
 fn finite_db(value: f64) -> f64 {

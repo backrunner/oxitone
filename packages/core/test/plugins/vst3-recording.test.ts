@@ -53,6 +53,34 @@ it("drains by the returned page length and merges held values without losing aud
   expect(Object.isFrozen(take.spans[0])).toBe(true);
   expect(() => take.source(99, new AutomationSource({ kind: "constant", value: 0.2 }))).toThrow();
 });
+it("keeps contiguous blocks joined at their real beats while the tempo ramps", () => {
+  const builder = new RecordingTakeBuilder(target, "1", recording);
+  // 120 BPM rising by 30 BPM per second; each block reports only the tempo it starts with.
+  const beatAt = (seconds: number) => 2 * seconds + 0.25 * seconds * seconds;
+  const ramped = page(0, 256);
+  for (const [index, event] of ramped.events.entries()) {
+    const seconds = (index * 128) / 48000;
+    event.position.transport!.projectBeat = beatAt(seconds);
+    event.position.transport!.tempo = 120 + 30 * seconds;
+    if (event.kind === "sample") event.value = index < 128 ? 0.25 : 0.75;
+  }
+  builder.accept({ ...ramped, status: "stopped", endPosition: page(256, 1).events[0]!.position });
+  const { spans } = builder.finish();
+  expect(spans.map((span) => span.value)).toEqual([0.25, 0.75]);
+  expect(spans[0]!.end).toBe(spans[1]!.start);
+  expect(spans[1]!.start).toBeCloseTo(beatAt((128 * 128) / 48000), 12);
+  expect(spans[1]!.end).toBeCloseTo(beatAt((256 * 128) / 48000), 5);
+});
+it("starts a new interval when the clock jumps between contiguous blocks", () => {
+  const builder = new RecordingTakeBuilder(target, "1", recording);
+  const jumped = page(0, 2);
+  jumped.events[1]!.position.transport!.projectBeat = 9;
+  builder.accept({ ...jumped, status: "stopped", endPosition: page(2, 1).events[0]!.position });
+  const { spans } = builder.finish();
+  expect(spans).toHaveLength(2);
+  expect(spans[0]!.end).toBeCloseTo(128 / 24000, 12);
+  expect(spans[1]!.start).toBe(9);
+});
 it("rejects a lost page, changed capture, failed capture and stale clock", () => {
   for (const bad of [{ ...page(0, 1), captureId: "2" }, { ...page(0, 1), recording: undefined }, page(1, 1)]) {
     expect(() => new RecordingTakeBuilder(target, "1", recording).accept(bad)).toThrow();

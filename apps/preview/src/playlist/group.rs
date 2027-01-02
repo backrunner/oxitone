@@ -34,8 +34,11 @@ fn targets(this: &Preview, drag: &Drag) -> Option<Vec<Clip>> {
     let row = |id: &str| tracks.iter().position(|t| t.id == id);
     let row_delta = row(target)? as isize - row(&original.track)? as isize;
     let first = group.iter().map(|c| c.start).fold(f64::INFINITY, f64::min);
-    let delta = (start - original.start).max(-first);
     let shortest = group.iter().map(|c| c.length).fold(f64::INFINITY, f64::min);
+    let mut delta = (start - original.start).max(-first);
+    if drag.mode == DragMode::TrimStart {
+        delta = delta.min(shortest - 1. / 960.);
+    }
     let resize_delta = (drag.length - original.length).max(1. / 960. - shortest);
     group
         .iter()
@@ -49,16 +52,11 @@ fn targets(this: &Preview, drag: &Drag) -> Option<Vec<Clip>> {
                     .get(row(&c.track)?.checked_add_signed(row_delta)?)?
                     .id
                     .clone();
-                if next.kind == ResourceKind::Sample {
-                    if let Some(view) = &this.project {
-                        next.length = crate::playlist::projection::sample_beat_length_at(
-                            view,
-                            &next.id,
-                            &next.track,
-                            next.start,
-                            next.length,
-                        );
-                    }
+                if drag.mode == DragMode::TrimStart {
+                    next.length = c.length - delta;
+                } else if let Some(view) = &this.project {
+                    next.length =
+                        crate::playlist::projection::length_at(view, c, &next.track, next.start);
                 }
             }
             Some(next)

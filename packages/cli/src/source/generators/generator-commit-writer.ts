@@ -82,27 +82,20 @@ function resolveAudioFit(
   const parsed = samples.map((s) => ({ frames: Number(s.frames), sampleRate: s.sampleRate }));
   const validStretch = (beats: number): boolean => {
     if (beats <= 0) return false;
-    const end = startBeat + beats;
-    const bpms = [
-      project.tempoAt(startBeat),
-      project.tempoAt(end),
-      ...project.tempoMap.filter((s) => s.startBeat >= startBeat && s.startBeat <= end).map((s) => s.bpm),
-    ];
-    const lo = Math.max(Math.min(...bpms), 1e-9);
-    const hi = Math.max(Math.max(...bpms), 1e-9);
+    const { minBpm, maxBpm } = project.tempoSpan(startBeat, startBeat + beats);
     return parsed.every((s) => {
       if (!Number.isFinite(s.frames) || s.frames <= 0) return false;
-      const minRatio = (beats * 60 * s.sampleRate) / (s.frames * hi);
-      const maxRatio = (beats * 60 * s.sampleRate) / (s.frames * lo);
+      const minRatio = (beats * 60 * s.sampleRate) / (s.frames * maxBpm);
+      const maxRatio = (beats * 60 * s.sampleRate) / (s.frames * minBpm);
       return minRatio >= 0.25 && maxRatio <= 4.0;
     });
   };
   if (validStretch(requestedBeats)) return { tempoSync: "stretch", durationBeats: requestedBeats };
   const lead = parsed[0];
   if (!lead || !Number.isFinite(lead.frames) || lead.frames <= 0) return { tempoSync: "off" };
-  const bpm = project.tempoAt(startBeat);
+  const nativeBeats = project.beatsForSeconds(startBeat, lead.frames / lead.sampleRate);
   const bpb = Math.max(project.beatsPerBarAt(project.beatsToBarBeat(startBeat).bar), 1);
-  const snapped = Math.max(bpb, Math.round(((lead.frames / lead.sampleRate) * bpm) / 60 / bpb) * bpb);
+  const snapped = Math.max(bpb, Math.round(nativeBeats / bpb) * bpb);
   return validStretch(snapped) ? { tempoSync: "stretch", durationBeats: snapped } : { tempoSync: "off" };
 }
 

@@ -25,7 +25,11 @@ export function buildMusicalContext(
   durationBeats: number,
 ): MusicalContext {
   const project = restoreProject(before);
-  const bpm = project.tempoAt(startBeat);
+  // One tempo has to describe the whole section, so a changing one is averaged over its real
+  // length: material made at this BPM then fills the section exactly.
+  const span = project.tempoSpan(startBeat, startBeat + durationBeats);
+  const elapsed = span.endSeconds - span.startSeconds;
+  const bpm = span.minBpm === span.maxBpm || elapsed <= 0 ? span.startBpm : (durationBeats * 60) / elapsed;
   const { bar } = project.beatsToBarBeat(startBeat);
   const beatsPerBar = project.beatsPerBarAt(bar);
   const activeSig = [...project.timeSignatureMap].filter((seg) => seg.startBar <= bar).at(-1) ?? {
@@ -38,7 +42,7 @@ export function buildMusicalContext(
     startBeat,
     durationBeats,
     bars: durationBeats / Math.max(beatsPerBar, 0.25),
-    durationSeconds: (durationBeats * 60) / Math.max(bpm, 20),
+    durationSeconds: (durationBeats * 60) / bpm,
   };
 }
 

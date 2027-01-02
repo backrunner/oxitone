@@ -135,6 +135,17 @@ impl ViewProject {
     pub fn beat(&self, frame: u64) -> f64 {
         self.plan.tempo.frame_to_beat(frame).to_f64()
     }
+    /// Mean tempo over `length` beats from `start`, or the tempo at `start` for an empty span.
+    pub fn mean_bpm(&self, start: f64, length: f64) -> f64 {
+        let wire = |beat: f64| Beat::from_f64(beat.max(0.0)).unwrap_or(Beat::ZERO);
+        let seconds = |beat: f64| self.plan.tempo.beat_to_seconds(wire(beat));
+        let elapsed = seconds(start + length) - seconds(start);
+        if length > 0.0 && elapsed > 0.0 {
+            length * 60.0 / elapsed
+        } else {
+            self.plan.tempo.bpm_at_beat(start.max(0.0))
+        }
+    }
     pub fn end(&self) -> f64 {
         *self.playlist.end.get_or_init(|| self.content_end())
     }

@@ -57,11 +57,10 @@ impl PluginInstance for WavetableSynthInstance {
         let factor = self.config.factor;
         let host_cap = (self.max_block / factor).max(1);
         let specs = crate::wavetable::parameter_specs();
-        let bpm = ctx
-            .transport
-            .map(|t| t.bpm)
-            .filter(|b| b.is_finite() && *b > 0.)
-            .unwrap_or(120.);
+        // Mean tempo of the block, so synced curves and the arpeggiator land on the same beat
+        // at every block size while tempo moves.
+        let host_rate = self.sample_rate / factor as f64;
+        let bpm = crate::block::mean_bpm(ctx.transport, ctx.frames, host_rate);
         let mut decimator = self.decimator.take();
         let mut chunk_start = 0usize;
         let mut chunk_len = ctx.frames.min(host_cap);

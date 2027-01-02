@@ -179,8 +179,13 @@ export type {
 export { canonicalize, canonicalEncode } from "./base/canonical.js";
 export { PROJECT_FORMAT_VERSION, projectFileSchema, type ProjectFile } from "./document/project-file.js";
 export { compileOptionsSchema, type CompileOptions } from "./engine/options.js";
-export { beatDurationQuerySchema, beatDurationResultSchema } from "./authoring/timing.js";
-export type { BeatDurationQuery } from "./authoring/timing.js";
+export {
+  beatDurationQuerySchema,
+  beatDurationResultSchema,
+  tempoSpanQuerySchema,
+  tempoSpanResultSchema,
+} from "./authoring/timing.js";
+export type { BeatDurationQuery, TempoSpan, TempoSpanQuery } from "./authoring/timing.js";
 export { Pcg32, PCG32_MULTIPLIER, PCG32_INCREMENT, hash64, hash64Input } from "./base/pcg32.js";
 export type { Hash64Part } from "./base/pcg32.js";
 export {

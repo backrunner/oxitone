@@ -20,9 +20,13 @@ pub use channels::ChannelPlan;
 mod initial_value;
 mod placement;
 pub use placement::{lane_has_edge, lane_has_edge_in_range, LanePlacement};
+mod clip_length;
 mod clips;
 mod clock;
-pub use clock::{content_end, effective_tempo_table, resolve_beat_duration};
+mod clock_query;
+mod content_clock;
+pub use clock::{content_end, effective_tempo_table};
+pub use clock_query::{resolve_beat_duration, resolve_tempo_span, TempoSpan};
 mod value;
 
 use std::collections::BTreeMap;

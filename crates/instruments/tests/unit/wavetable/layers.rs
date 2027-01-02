@@ -151,6 +151,16 @@ fn serial_parallel_and_split_route_distinct_signals_and_leave_sub_alone() {
 }
 
 fn tempo_probe(block: usize, bpm: f64, mode: f64) -> Vec<f32> {
+    clocked_probe(block, mode, true, |seconds| seconds * bpm / 60.)
+}
+
+/// Renders one second of an LFO 3 level route on a clock given as beats over seconds.
+fn clocked_probe(
+    block: usize,
+    mode: f64,
+    constant: bool,
+    beat_at: impl Fn(f64) -> f64,
+) -> Vec<f32> {
     let mut inst = synth(
         &[
             ("oscA.level", 0.),
@@ -170,8 +180,10 @@ fn tempo_probe(block: usize, bpm: f64, mode: f64) -> Vec<f32> {
     );
     let mut pcm = vec![0.; 48000];
     for (i, left) in pcm.chunks_mut(block).enumerate() {
-        let mut right = [0.; 128];
+        let mut right = vec![0.; block];
         let notes = [note_on(17, 69, 1.)];
+        let seconds = (i * block) as f64 / 48000.;
+        let left_frames = left.len();
         inst.process(&mut ProcessContext {
             frames: left.len(),
             sample_rate: 48000.,
@@ -181,12 +193,12 @@ fn tempo_probe(block: usize, bpm: f64, mode: f64) -> Vec<f32> {
             parameter_events: &[],
             sidechain: None,
             transport: Some(TransportInfo {
-                bpm,
+                bpm: (beat_at(seconds + 1e-6) - beat_at(seconds)) * 60. / 1e-6,
                 block_start_frame: (i * block) as u64,
-                block_start_beat: i as f64 * block as f64 * bpm / 2_880_000.,
-                block_end_beat: (i + 1) as f64 * block as f64 * bpm / 2_880_000.,
+                block_start_beat: beat_at(seconds),
+                block_end_beat: beat_at(seconds + left_frames as f64 / 48000.),
                 is_playing: true,
-                tempo_is_constant: true,
+                tempo_is_constant: constant,
                 seeked: false,
                 loop_active: false,
                 beat_lock: false,
@@ -205,4 +217,14 @@ fn final_route_tracks_tempo_and_one_shot_holds_across_uneven_blocks() {
     assert!(rms(&looped[23500..24500]) < 0.005);
     assert!(rms(&tempo_probe(128, 60., 0.)[23500..24500]) > 0.43);
     assert!(rms(&tempo_probe(128, 120., 1.)[35000..36000]) > 0.43);
+}
+
+#[test]
+fn synced_curves_follow_a_tempo_ramp_at_any_block_size() {
+    // 60 BPM rising by 240 BPM per second: LFO 3 passes three cycles.
+    let ramp = |seconds: f64| seconds + 2. * seconds * seconds;
+    let fine = clocked_probe(32, 0., false, ramp);
+    let coarse = clocked_probe(1024, 0., false, ramp);
+    let error: Vec<f32> = fine.iter().zip(&coarse).map(|(a, b)| a - b).collect();
+    assert!(rms(&error) < 0.01 * rms(&fine), "{}", rms(&error));
 }

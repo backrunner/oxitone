@@ -42,6 +42,7 @@ Rust 将 tempo map 编译成可查询的 beat <-> sample-frame segments。使用
 
 - 采样网格为固定有理数 1/64 beat，并叠加 lane 的全部不连续点（curve 控制点、gate/square 边界、loop 边界）作为额外汇段边界，保证跳变落在精确 frame。对值发生实质跳变（|Δ| > 1e-3）的不连续点，烘焙器在其前 ε = 1/65536 beat 处额外插入一个左极限探针边界：探针段以 `step` 保持跳前值，跳变本身成为边界上的精确阶跃；连续控制点（斜率连续）不插入探针，避免虚增段数。
 - 每段用前述 `linear` 闭式积分；分段线性逼近的计时误差随网格密度二次收敛，golden 测试声明容差并覆盖 1/64 网格的最坏情况。
+- 恰好位于烘焙终点的阶跃仍是阶跃，不会把终点前的最后一格变成 ramp。
 - 烘焙范围覆盖 Project timeline 全长加 `tailSeconds`；分段总数上限 65_536，超出报 `TempoMapComplexity`。
 - source transport-invariant 意味着该表与 seek/loop/pause 无关，播放期间不重建。
 
@@ -263,6 +264,13 @@ Sample player 的运行时可自动化参数按 DSP 实现：`tone` 是每 clip 
   只做标量运算，不创建第二份 tempo map，不分配/释放。
 
 `Slicer` 的每个 slice 是一个预分配的 varispeed player voice：compile 期把显式 marker/grid/onset 统一解析成 frame 区间的不可变 slice 表（onset 检测在 compile/prepare 执行，不得在 callback 中运行），note-on 按 `triggerNote` 偏移索引 slice；oneshot 忽略 note-off，gate 用 note-off 触发 release。slice 播放的全部参数路径与 Sampler 相同，PDC、平滑和确定性规则不变。
+
+裁切过起点的 stretch/repitch clip 以 clip 相对 frame 映射到 project clock：裁掉的内容按其
+所在 beat 的 tempo 快进；若裁掉部分早于 beat 0，则借用项目起点的同等 beat 数。播放窗口内
+始终使用窗口自身位置的 tempo，seek 与连续播放落在同一内容位置。
+
+Wavetable 的 LFO 3/4 与 arpeggiator、Noise sweep 在变速块内使用该块 beat 跨度的平均 BPM
+（`TransportInfo::mean_bpm`），结果不随 block size 漂移；恒定 tempo 仍逐位使用 `bpm`。
 
 Slicer repitch 在 compile 解析原生 BPM 与参数索引并校验完整有效 tempo map 的
 0.25..4 因子范围。处理段起点在 note dispatch 前暂存 tempoFactor，更新活跃 voice

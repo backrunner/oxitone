@@ -16,6 +16,8 @@ conventional commits (`type(scope): description`).
   to save CPU.
 - Bounce a track in place from its header in the DAW. One click renders the track, adds the audio on
   the same bus and switches the original off. Undo reverses it in one step.
+- `project.tempoSpan(startBeat, endBeat)` returns the elapsed seconds and BPM range between two
+  beats, including tempo automation.
 - Read the effective sample rate and, where applicable, PCM depth and dither
   or target bitrate in each export file report. The DAW shows the last
   master's settings alongside its pre-encode levels.
@@ -72,9 +74,26 @@ conventional commits (`type(scope): description`).
 
 ### Fixed
 
+- Follow tempo automation everywhere a project converts between beats and time:
+  - `beatToSeconds`, `secondsToBeat` and `tempoAt` read the tempo lane, and `tempoAt` returns the
+    value inside a tempo ramp. Moving, resizing, splitting or pasting clips on a track with its
+    own tempo now lands on the intended beat.
+  - Looped samples at native speed keep every repeat and their tail when the tempo changes
+    inside the clip. Stretched and repitched clips with a trimmed start stay in time with the
+    tempo under them, including after a seek.
+  - Tempo jumps at the end of a project, or where one tempo clip ends and the next begins, no
+    longer turn into a short ramp.
+  - Wavetable LFO 3/4 and the arpeggiator keep their beat position at every block size.
+  - VST3 automation recorded during a tempo ramp joins up without gaps, overlaps or running
+    out of intervals early.
+  - Generators receive the average tempo and real duration of the section, and their audio is
+    fitted against the full tempo range.
+  - In the DAW, sample waveforms line up with the grid, a playing loop stays on its beats after
+    a tempo edit, and drag previews show the length a clip will have where it lands.
 - Track stems keep automation clips that sit on other tracks. They used to render without them, so
   some stems change.
 - Audio dropped on a track without a channel gets one. It used to be silent.
+- Dragging the left edge of a clip in the DAW keeps its right edge in place.
 - Remove the DC offset and most of the aliasing of the wavetable `asymmetric` warp. The
   offset sat as little as 2 dB below the note and thumped on attack and release. Patches
   that use this warp sound cleaner and sit centred; their renders change.

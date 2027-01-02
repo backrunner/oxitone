@@ -3,6 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, it } from "vitest";
+import { createAutomationNamespace, Project } from "@oxitone/core";
+import { buildMusicalContext } from "../../src/source/generators/generator-runner.js";
+import type { ProjectEvaluation } from "../../src/source/eval/project-evaluation.js";
 import { ProjectDocument } from "../../src/source/index.js";
 
 const cleanup: (() => Promise<unknown>)[] = [];
@@ -42,7 +45,10 @@ async function waitFor<T>(fn: () => T | undefined, timeoutMs = 10_000): Promise<
   throw new Error("Timed out waiting for condition");
 }
 
-async function createModuleProject() {
+const SONG =
+  "const p = new Project(); p.setTempo(120); const ch = p.addChannel(); p.addTrack('Lead').use(ch).pattern(chord(60, 'major')).at({ bar: 1 });";
+
+async function createModuleProject(song = SONG) {
   const root = await mkdtemp(join(tmpdir(), "oxitone-gen-edge-"));
   cleanup.push(() => rm(root, { recursive: true, force: true }));
   await mkdir(join(root, "node_modules/@oxitone"), { recursive: true });
@@ -133,7 +139,7 @@ export default {
   const entry = join(root, "song.ts");
   await writeFile(
     entry,
-    "import { Project, chord } from '@oxitone/core'; const p = new Project(); p.setTempo(120); const ch = p.addChannel(); p.addTrack('Lead').use(ch).pattern(chord(60, 'major')).at({ bar: 1 }); export default p;\n",
+    `import { Project, chord, createAutomationNamespace } from '@oxitone/core'; ${song} export default p;\n`,
   );
   return { root, entry, userConfig };
 }
@@ -205,6 +211,53 @@ it("commits editable patterns, rejects malformed module notes cleanly, and bar-s
     expect(doc.frame!.snapshot.sampleClips[0]).toMatchObject({
       tempoSync: "stretch",
       durationBeats: { numerator: 40, denominator: 1 },
+    });
+  } finally {
+    doc.close();
+  }
+});
+
+it("describes and fits a section by the tempo automation running through it", async () => {
+  const value = (bpm: number) => Math.log(bpm / 20) / Math.log(999 / 20);
+  // 60 BPM for four beats, then 240 BPM: beats 0..8 last five seconds.
+  const points = [
+    { beat: 0, value: value(60) },
+    { beat: 4, value: value(240) },
+  ];
+  const project = new Project();
+  const source = createAutomationNamespace().curve(points, "step");
+  project.addAutomationLane({ entityId: project.id, parameterId: "tempo" }, source);
+  const evaluation = { frame: { snapshot: project.snapshot() } } as ProjectEvaluation;
+  const section = buildMusicalContext(evaluation, 0, 8);
+  expect(section.durationSeconds).toBeCloseTo(5, 3);
+  expect(section.bpm).toBeCloseTo(96, 2);
+  expect(buildMusicalContext(evaluation, 8, 4).bpm).toBeCloseTo(240, 6);
+
+  const { root, entry } = await createModuleProject(
+    `${SONG} p.addAutomationLane({ entityId: p.id, parameterId: 'tempo' }, createAutomationNamespace().curve(${JSON.stringify(points)}, 'step'));`,
+  );
+  const doc = await ProjectDocument.open({ entry, projectRoot: root });
+  try {
+    await doc.generatorCommand(0, {
+      kind: "run",
+      generator: "pkg:@acme/gen-pack:acme.pack",
+      actionId: "long_song",
+      values: {},
+      startBeat: 0,
+      durationBeats: 4,
+    });
+    const take = await waitFor(() => doc.view.generatorTakes?.find((a) => a.kind === "audioTake"));
+    await doc.generatorCommand(doc.view.revision, {
+      kind: "commit",
+      artifactId: take.id,
+      startBeat: 0,
+      durationBeats: 4,
+      fitMode: "stretch",
+    });
+    // Twenty seconds of audio: four beats in the first four seconds, then 64 more.
+    expect(doc.frame!.snapshot.sampleClips[0]).toMatchObject({
+      tempoSync: "stretch",
+      durationBeats: { numerator: 68, denominator: 1 },
     });
   } finally {
     doc.close();

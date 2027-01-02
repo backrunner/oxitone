@@ -13,6 +13,7 @@ mod manifest;
 mod param;
 mod process_block;
 mod static_entry;
+mod transport;
 
 pub use abi::{
     NoteEvent, NoteEventKind, OxiInitialParamV1, OxiParameterEventV1, ResampleTier, ResetReason,
@@ -22,8 +23,9 @@ pub use context::{HostContext, PluginFault, ResourceView, ValidateContext};
 pub use descriptor::{ChannelLayout, PluginKind, PluginMeta, ResourceSlotSpec};
 pub use manifest::manifest_json_from_meta;
 pub use param::{ParamMapping, ParamRate, ParamSpec, ParamUnit, Smoothing};
-pub use process_block::{ProcessBlock, TransportInfo};
+pub use process_block::ProcessBlock;
 pub use static_entry::{StaticDescriptor, StaticEntry, StaticParams, StaticResources};
+pub use transport::TransportInfo;
 
 /// Safe Plugin ABI 1.0 contract for Rust instruments and effects.
 pub trait Plugin: Send + Sized + 'static {

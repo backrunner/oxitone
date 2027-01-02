@@ -377,13 +377,19 @@ Document 请求 `{ kind: "bounceTrack", track }` 只携带 track index，由 Doc
 通过 Rust 有效 tempo map/lane 的积分和逆变换计算完整内容区间。
 `project.beatsForSeconds(startBeat, durationSeconds)` 提供同一只读查询，返回 beat 长度；
 不增加 revision，不访问资产或设备。参数必须有限且非负，错误为 `InvalidProject`。
-tempo lane 查询的烘焙上界为 `startBeat + durationSeconds * 999 / 60`，超出 65,536 个
+tempo lane 查询沿 lane 的实际 BPM 增量积分确定烘焙终点，超出 65,536 个
 segment 时提前报 `TempoMapComplexity`。查询完成后再调用 fit helper 更新 duration/revision。
 
 Native facade `resolveBeatDuration(snapshot, startBeat, durationSeconds): number` 使用
 版本化 ProjectSnapshot 与 `{startBeat: BeatWire, durationSeconds}` query JSON，返回
 `{protocolVersion, durationBeats: BeatWire}`。复用 Rust 时钟及 tempo source validator；
 版本校验先于查询解析，不要求图完整或资源可读。
+
+`project.tempoSpan(startBeat, endBeat)` 返回 `{startSeconds, endSeconds, startBpm, minBpm, maxBpm}`，
+即两拍之间的有效时间与 BPM 范围；`endBeat < startBeat` 报 `InvalidProject`。Native facade 为
+`resolveTempoSpan(snapshot, startBeat, endBeat)`，query 为 `{startBeat, endBeat}`（BeatWire），
+结果附带 `protocolVersion`。`beatToSeconds`、`secondsToBeat`、`tempoAt` 在存在 tempo lane 时走
+同一组查询；浏览器中没有 native host，此时报 `DeviceUnavailable` 而不是返回静态 tempoMap 的值。
 
 Track 的 `enabled` 和 `midiChannel` 支持读写、revision 和快照序列化。`enabled` 默认 true，
 false 会关闭该 Track 的音频调度与 MIDI note track；`midiChannel` 为 1..16，可赋 undefined

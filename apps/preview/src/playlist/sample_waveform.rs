@@ -1,6 +1,7 @@
 //! Downsampled sample waveform peak cache and Playlist `SampleClip` renderer.
 use crate::{app::preview::alpha, engine::model::ViewProject, playlist::actions::Clip};
 use gpui::*;
+use oxitone_core::Beat;
 use oxitone_render::PreparedSample;
 use std::sync::{Arc, Weak};
 
@@ -66,7 +67,7 @@ impl SampleWaveform {
     }
 
     pub fn overview(&self, columns: usize) -> Vec<(f32, f32)> {
-        self.peaks_for_window(0., 0., 1., None, columns.min(512))
+        self.peaks_for_window(0., 0., 1., None, |u| u, columns.min(512))
     }
 
     fn from_prepared(sample: &Arc<PreparedSample>) -> Self {
@@ -110,12 +111,14 @@ impl SampleWaveform {
     }
 
     /// Extract `(min, max)` normalized column peaks for a clip window in source seconds.
+    /// `elapsed` maps a fraction of the clip's width to the fraction of the window played by then.
     fn peaks_for_window(
         &self,
         offset_seconds: f64,
         span_seconds: f64,
         gain_linear: f32,
         region: Option<WaveformLoop>,
+        elapsed: impl Fn(f64) -> f64,
         cols: usize,
     ) -> Vec<(f32, f32)> {
         if self.peaks.is_empty() || self.frames == 0 || cols == 0 {
@@ -130,8 +133,9 @@ impl SampleWaveform {
         };
         let n_bins = self.peaks.len();
         let frame_at = |col: usize| {
-            start_frame
-                .saturating_add((col as u128 * window_frames as u128 / cols as u128) as usize)
+            let played = elapsed(col as f64 / cols as f64) * window_frames as f64;
+            // Keep columns that fall on a source frame from rounding down to the one before.
+            start_frame.saturating_add((played + 1e-6) as usize)
         };
         (0..cols)
             .map(|c| {
@@ -160,6 +164,33 @@ impl SampleWaveform {
                 )
             })
             .collect()
+    }
+}
+
+/// The Playlist is drawn in beats. Synced content advances with them, while native-speed audio
+/// and Tracks with their own tempo advance with time, so their waveform bends with the tempo.
+fn elapsed_fraction<'a>(
+    project: &'a ViewProject,
+    clip: &'a Clip,
+    synced: bool,
+) -> impl Fn(f64) -> f64 + 'a {
+    let tempo = &project.plan.tempo;
+    let seconds =
+        |beat: f64| tempo.beat_to_seconds(Beat::from_f64(beat.max(0.)).unwrap_or(Beat::ZERO));
+    let own_tempo = project
+        .snapshot
+        .tracks
+        .iter()
+        .any(|t| t.id == clip.track && t.tempo.is_some());
+    let from = seconds(clip.start);
+    let span = seconds(clip.start + clip.length) - from;
+    let timed = !tempo.is_constant() && (!synced || own_tempo) && span > 0.;
+    move |u| {
+        if timed {
+            (seconds(clip.start + u * clip.length) - from) / span
+        } else {
+            u
+        }
     }
 }
 
@@ -228,7 +259,9 @@ pub fn view(project: Arc<ViewProject>, clip: Clip, color: u32) -> impl IntoEleme
                 })
             });
             let cols = (width as usize).clamp(4, 512);
-            let peaks = waveform.peaks_for_window(offset_sec, span_sec, gain_lin, region, cols);
+            let elapsed = elapsed_fraction(&project, &clip, synced);
+            let peaks =
+                waveform.peaks_for_window(offset_sec, span_sec, gain_lin, region, elapsed, cols);
             if peaks.is_empty() {
                 return;
             }

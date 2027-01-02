@@ -1,6 +1,4 @@
 //! Per-note beat sweep and independent, smoothly interpolated random modulation.
-use oxitone_graph::TransportInfo;
-
 use super::{color::Prng32, params as p};
 
 /// Shared by the Rust voice and the source preview. Frequency is logarithmic.
@@ -35,19 +33,6 @@ impl Sweep {
     pub fn gain(self, t: f64) -> f64 {
         1. - self.fade.max(0.) + self.fade * self.shape(t)
     }
-}
-
-pub(super) fn beats_per_frame(info: Option<TransportInfo>, frames: usize, rate: f64) -> f64 {
-    if let Some(t) = info {
-        let span = t.block_end_beat - t.block_start_beat;
-        if !t.tempo_is_constant && frames > 0 && span.is_finite() && span > 0. {
-            return span / frames as f64;
-        }
-        if t.bpm.is_finite() && t.bpm > 0. {
-            return t.bpm / (60. * rate);
-        }
-    }
-    2. / rate
 }
 
 #[derive(Clone, Copy)]

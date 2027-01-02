@@ -173,8 +173,13 @@ pub fn view(this: &Preview, cx: &mut Context<Preview>) -> AnyElement {
 fn context_bar(this: &Preview, has_ref: bool, action_kind: &str, cx: &mut Context<Preview>) -> Div {
     let t = this.theme;
     let ui = &this.document.generators;
+    // The same section mean the generator receives.
+    let beats = |text: &str| text.trim().parse().ok().filter(|v: &f64| v.is_finite());
     let bpm = this.project.as_ref().map_or(120., |p| {
-        p.snapshot.tempo_map.first().map_or(120., |s| s.bpm)
+        p.mean_bpm(
+            beats(&ui.start_beat).unwrap_or(0.),
+            beats(&ui.duration_beats).unwrap_or(0.),
+        )
     });
     let mut row = div()
         .flex()

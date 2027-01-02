@@ -16,7 +16,8 @@ decoders, sample edits, automation, effects, sends, sidechains, mixer and WAV/MI
 | Local files, N-API, CoreAudio, GPUI, Mach-O dylibs              | Native host capabilities; not executable in a Wasm sandbox               |
 
 `Project.play/compile/renderWav/save/load`, native preset validation and
-`Project.beatsForSeconds` retain their native-host contracts. In browsers use the explicit
+`Project.beatsForSeconds`/`tempoSpan` retain their native-host contracts, as do `beatToSeconds`,
+`secondsToBeat` and `tempoAt` once the project has tempo automation. In browsers use the explicit
 Wasm/Web Audio session methods, `WasmEngine.resolveBeatDuration`, snapshot JSON and
 in-memory asset/preset descriptors. There is no implicit Node polyfill or native addon
 download. Import `@oxitone/web` in browser code; `oxitone` remains the native umbrella.

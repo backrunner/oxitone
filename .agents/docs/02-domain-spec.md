@@ -226,6 +226,13 @@ revision，SampleClip draft 可重试；ID 生成器可消耗序号。`fitBars` 
 覆盖 step/linear/exponential tempo map，以及替代它的 tempo lane（含 loop/lastBeat），
 不读取音频资产、不创建 engine。音乐长度已声明时仍优先使用该长度。
 
+未同步（`tempoSync: "off"`）且未声明音乐长度的 clip 以固定速度播放，tempo 变化只移动 beat
+位置，不改变音频。其 loop 起止点从 clip 起点按有效时钟积分为内容秒数，`count` 轮次与尾部按秒
+累加后再换回 beat；因此 clip 内的 tempo ramp/step 不会丢失或截断重复。
+
+TS 的 `beatToSeconds`、`secondsToBeat`、`tempoAt` 与自带 tempo 的 Track 编辑换算都使用有效时钟：
+存在 tempo lane 时查询 Rust，否则按静态 `tempoMap` 闭式求值（`tempoAt` 含 ramp 内插值）。
+
 文件导入入口为 `@oxitone/samples` 的同步 `importSample(path, { assetBaseDir?, cacheDir? })`。
 它通过版本化 native 命令让 Rust 读取、识别和完整解码源文件，返回可传给 `addSample`
 的 descriptor（frames 为 bigint），附带随 SampleRef 持久化的 source/decoder provenance。

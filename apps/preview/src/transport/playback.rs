@@ -10,6 +10,13 @@ pub fn frame(project: &ViewProject, beat: f64) -> u64 {
         .beat_to_frame(Beat::from_f64(beat.max(0.)).unwrap_or(Beat::ZERO))
 }
 
+/// First frame of the loop in `next`, when its beats no longer sit on the frames they had.
+fn moved_loop_start(previous: &ViewProject, next: &ViewProject, beats: (f64, f64)) -> Option<u64> {
+    let bounds = |project| (frame(project, beats.0), frame(project, beats.1));
+    let moved = bounds(next);
+    (bounds(previous) != moved).then_some(moved.0)
+}
+
 impl Preview {
     pub fn is_playing(&self) -> bool {
         self.requested_playing.unwrap_or(self.playback.playing)
@@ -122,6 +129,26 @@ impl Preview {
             self.play();
         }
     }
+    /// The engine holds a running loop in frames. Once a tempo edit moves the loop's beats to
+    /// other frames, replay it there without touching the cue.
+    pub fn retime_loop(&mut self, previous: &ViewProject) {
+        if !self.loop_enabled || !self.is_playing() {
+            return;
+        }
+        let beats = (self.loop_start, self.loop_end);
+        let Some(start) = self
+            .project
+            .as_ref()
+            .and_then(|next| moved_loop_start(previous, next, beats))
+        else {
+            return;
+        };
+        let from = self.outside_loop(self.position_frame()).then_some(start);
+        if let Some(at) = from {
+            self.remember_position(at);
+        }
+        self.send_play(from);
+    }
     pub fn observe_transport(&mut self, status: crate::engine::model::PlaybackStatus) {
         if self.requested_playing == Some(status.playing) {
             self.requested_playing = None;
@@ -137,3 +164,7 @@ impl Preview {
         self.playback = status;
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/transport/loop_retime.rs"]
+mod tests;

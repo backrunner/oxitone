@@ -154,6 +154,17 @@ export class TempoMap {
     return 0;
   }
 
+  /** Tempo at a beat, including positions inside a ramp. */
+  bpmAt(beat: number): number {
+    const after = this.segments.findIndex((segment) => segment.startBeat > beat);
+    const index = after === -1 ? this.segments.length - 1 : Math.max(after - 1, 0);
+    const seg = this.segments[index]!;
+    const next = this.segments[index + 1];
+    if (next === undefined || seg.curve === undefined || seg.curve === "step") return seg.bpm;
+    const u = Math.max((beat - seg.startBeat) / (next.startBeat - seg.startBeat), 0);
+    return seg.curve === "linear" ? seg.bpm + (next.bpm - seg.bpm) * u : seg.bpm * (next.bpm / seg.bpm) ** u;
+  }
+
   /** Defensive copy of the current segments. */
   list(): TempoSegmentInput[] {
     return this.segments.map((segment) => ({ ...segment }));

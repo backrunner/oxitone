@@ -302,6 +302,9 @@ export class Project extends ProjectTimeline {
   get automationLanes(): readonly AutomationLane[] {
     return this.automationStore.automationLanes;
   }
+  protected hasTempoAutomation(): boolean {
+    return this.automationStore.tempoLane !== undefined;
+  }
   get automationClips(): readonly AutomationClip[] {
     return this.automationStore.automationClips;
   }

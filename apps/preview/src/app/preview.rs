@@ -193,7 +193,9 @@ impl Preview {
                             .attach(&telemetry.inserts, project.snapshot.sample_rate);
                     }
                     self.reconcile_chain(&project);
-                    self.project = Some(project);
+                    if let Some(previous) = self.project.replace(project) {
+                        self.retime_loop(&previous);
+                    }
                     self.reconcile_pattern_selection();
                     self.reveal_new_automation();
                     self.reveal_tempo_automation();

@@ -5,8 +5,8 @@ use oxitone_core::wire::{
     AutomationSourceSpec, AutomationTarget, CurveKind, TempoCurve, TempoSegment,
 };
 use oxitone_core::Beat;
-use oxitone_transport::automation::tempo_playlist::{beat_horizon_for_seconds, PlaylistTempoEval};
-use oxitone_transport::TempoMap;
+use oxitone_transport::automation::tempo_playlist::PlaylistTempoEval;
+use oxitone_transport::{bake_playlist_tempo_lane, beat_horizon_for_seconds, TempoMap};
 
 fn b(num: i64, den: u32) -> Beat {
     Beat::new(num, den).unwrap()
@@ -138,4 +138,61 @@ fn incremental_horizon_integrates_past_61_seconds_and_tempo_map_finds_step_frame
     assert_eq!(step_frame, 96_000);
     assert_eq!(map.next_step_frame_after(0), Some(96_000));
     assert_eq!(map.next_step_frame_after(96_000), None);
+}
+
+#[test]
+fn touching_clips_jump_even_when_their_shared_edge_rounds_apart() {
+    let lane = AutomationLaneSpec {
+        id: "auto_tempo".into(),
+        target: AutomationTarget {
+            scope: None,
+            entity_id: "prj_test".into(),
+            parameter_id: "tempo".into(),
+        },
+        source: AutomationSourceSpec::Curve {
+            interpolation: CurveKind::Step,
+            points: vec![
+                AutomationPoint {
+                    beat: b(0, 1),
+                    value: norm_bpm(60.0),
+                    curve: None,
+                },
+                AutomationPoint {
+                    beat: b(8, 1),
+                    value: norm_bpm(240.0),
+                    curve: None,
+                },
+            ],
+        },
+        combine: None,
+        loop_spec: None,
+        last_beat: None,
+        priority: None,
+        playback: Some(AutomationPlayback::Playlist),
+    };
+    let clip = |id: &str, start, duration, offset| AutomationClipSpec {
+        id: id.into(),
+        lane_id: "auto_tempo".into(),
+        track_id: "trk_tempo".into(),
+        start_beat: start,
+        duration_beats: Some(duration),
+        source_offset_beats: offset,
+        enabled: None,
+    };
+    // As f64, start + duration of the first clip falls just short of the second clip's start.
+    let first = clip("acl_1", b(1, 96), b(4, 96), None);
+    let second = clip("acl_2", b(5, 96), b(2, 1), Some(b(8, 1)));
+    let base_map = [TempoSegment {
+        start_beat: Beat::ZERO,
+        bpm: 60.0,
+        curve: None,
+    }];
+    let baked = bake_playlist_tempo_lane(&base_map, &lane, &[&first, &second], 48_000, 0, 2.0, 0.0)
+        .unwrap();
+    let map = TempoMap::compile(&baked, 48_000).unwrap();
+    let edge = 5.0 / 96.0;
+    assert!((map.bpm_at_beat(edge) - 240.0).abs() < 1e-6);
+    let expected = edge + (2.0 - edge) * 0.25;
+    let actual = map.beat_to_seconds(b(2, 1));
+    assert!((actual - expected).abs() < 2e-5, "{actual} vs {expected}");
 }

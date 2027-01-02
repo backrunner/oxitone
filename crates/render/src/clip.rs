@@ -6,6 +6,8 @@
 
 #[path = "clip_tilt.rs"]
 mod tilt;
+#[path = "clip_timeline.rs"]
+mod timeline;
 
 use oxitone_core::wire::TempoSync;
 use oxitone_dsp::gain_pan::OnePoleSmoother;
@@ -14,6 +16,7 @@ use oxitone_transport::tempo::CompiledTempoMap;
 
 use crate::player::SampleClipPlayer;
 use tilt::ClipTilt;
+use timeline::{ClipTimeline, GrainClock};
 
 pub struct ClipNode {
     pub player: SampleClipPlayer,
@@ -43,29 +46,6 @@ pub struct ClipNode {
     track_tempo: Option<f64>,
     fade_out_samples: usize,
     activated: bool,
-}
-
-#[allow(clippy::too_many_arguments)]
-fn grain_stretch_ratio(
-    grain_abs_start: u64,
-    hop_frames: usize,
-    tempo: &CompiledTempoMap,
-    track_tempo: Option<f64>,
-    sample_rate: u32,
-    unit_beats: f64,
-    content_frames: u64,
-) -> f64 {
-    let sr = f64::from(sample_rate.max(1));
-    let hop = hop_frames.max(1) as f64;
-    let grain_beats = track_tempo.map_or_else(
-        || {
-            (tempo.frame_to_beat_f64(grain_abs_start + hop_frames as u64)
-                - tempo.frame_to_beat_f64(grain_abs_start))
-            .max(1e-9)
-        },
-        |bpm| hop * bpm / (60.0 * sr),
-    );
-    (hop * unit_beats) / (content_frames.max(1) as f64 * grain_beats)
 }
 
 impl ClipNode {
@@ -122,19 +102,39 @@ impl ClipNode {
             .reset(f64::from(self.sample_rate.max(1)), self.initial_tone);
     }
 
-    fn control_rate(&self, win_start: u64, win_end: u64, tempo: &CompiledTempoMap) -> f64 {
+    fn timeline(&self) -> ClipTimeline {
+        ClipTimeline {
+            origin_frame: self.origin_frame,
+            source_offset: self.source_offset_frames,
+            start_frame: self.start_frame,
+        }
+    }
+
+    fn grain_clock<'a>(&self, tempo: &'a CompiledTempoMap) -> GrainClock<'a> {
+        GrainClock {
+            timeline: self.timeline(),
+            tempo,
+            track_tempo: self.track_tempo,
+            sample_rate: self.sample_rate,
+            unit_beats: self.unit_beats,
+            content_frames: self.content_frames,
+        }
+    }
+
+    /// Playback rate over `frames` clip frames from `rel`.
+    fn control_rate(&self, rel: u64, frames: u64, tempo: &CompiledTempoMap) -> f64 {
         match self.tempo_sync {
             TempoSync::Repitch => {
-                let frames = (win_end - win_start).max(1) as f64;
+                let count = frames.max(1) as f64;
                 let beats = self.track_tempo.map_or_else(
-                    || tempo.frame_to_beat_f64(win_end) - tempo.frame_to_beat_f64(win_start),
-                    |bpm| frames * bpm / (60.0 * f64::from(self.sample_rate)),
+                    || self.timeline().beats(rel, frames, tempo),
+                    |bpm| count * bpm / (60.0 * f64::from(self.sample_rate)),
                 );
                 self.static_rate
                     * self.automation_rate
                     * (self.content_frames.max(1) as f64 / self.unit_beats.max(1e-9))
                     * beats
-                    / frames
+                    / count
             }
             _ => self.static_rate * self.automation_rate,
         }
@@ -146,43 +146,36 @@ impl ClipNode {
             / (self.content_frames.max(1) as f64 * bpm.max(1e-9))
     }
 
+    /// Prepare the player for `frames` clip frames from `rel`.
+    fn set_tempo(&mut self, rel: u64, frames: u64, tempo: &CompiledTempoMap) {
+        let bpm = tempo.bpm_at_frame(self.timeline().project_frame(rel));
+        self.player.set_rate(self.control_rate(rel, frames, tempo));
+        self.player.set_ratio(self.stretch_ratio(bpm));
+    }
+
     /// Fast-forward `offset` clip-timeline frames without emitting audio
     /// (seek landing mid-clip), honoring `until_frame` at its exact frame.
     fn fast_forward(&mut self, offset: u64, tempo: &CompiledTempoMap) {
         let max_block = self.player.max_block().max(1);
+        let until = self
+            .until_frame
+            .saturating_sub(self.start_frame)
+            .saturating_add(self.source_offset_frames);
+        let clock = self.grain_clock(tempo);
         let mut done = 0_u64;
         while done < offset {
-            let abs_pos = self.origin_frame + done;
-            if abs_pos >= self.until_frame {
+            if done >= until {
                 self.player.disable_loop();
             }
-            let avail = if abs_pos < self.until_frame {
-                (self.until_frame - abs_pos).min(offset - done)
+            let avail = if done < until {
+                (until - done).min(offset - done)
             } else {
                 offset - done
             };
             let n = (avail as usize).min(max_block) as u64;
-            let bpm = tempo.bpm_at_frame(abs_pos);
+            self.set_tempo(done, n, tempo);
             self.player
-                .set_rate(self.control_rate(abs_pos, abs_pos + n, tempo));
-            self.player.set_ratio(self.stretch_ratio(bpm));
-            let content_frames = self.content_frames;
-            let unit_beats = self.unit_beats;
-            let track_tempo = self.track_tempo;
-            let sr = self.sample_rate;
-            let origin_frame = self.origin_frame;
-            self.player
-                .skip_chunk_with_hop_ratio(n as usize, |rel, hop| {
-                    grain_stretch_ratio(
-                        origin_frame + rel,
-                        hop,
-                        tempo,
-                        track_tempo,
-                        sr,
-                        unit_beats,
-                        content_frames,
-                    )
-                });
+                .skip_chunk_with_hop_ratio(n as usize, |rel, hop| clock.ratio(rel, hop));
             done += n;
         }
     }
@@ -196,32 +189,16 @@ impl ClipNode {
         out_l: &mut [f32],
         out_r: &mut [f32],
     ) {
-        let bpm = tempo.bpm_at_frame(win_start);
-        self.player
-            .set_rate(self.control_rate(win_start, win_end, tempo));
-        self.player.set_ratio(self.stretch_ratio(bpm));
+        let rel = self.source_offset_frames + (win_start - self.start_frame);
+        self.set_tempo(rel, win_end - win_start, tempo);
         let n = (win_end - win_start) as usize;
         let offset = (win_start - cur) as usize;
-        let content_frames = self.content_frames;
-        let unit_beats = self.unit_beats;
-        let track_tempo = self.track_tempo;
-        let sr = self.sample_rate;
-        let origin_frame = self.origin_frame;
+        let clock = self.grain_clock(tempo);
         self.player.render_with_hop_ratio(
             n,
             &mut out_l[offset..offset + n],
             &mut out_r[offset..offset + n],
-            |rel, hop| {
-                grain_stretch_ratio(
-                    origin_frame + rel,
-                    hop,
-                    tempo,
-                    track_tempo,
-                    sr,
-                    unit_beats,
-                    content_frames,
-                )
-            },
+            |rel, hop| clock.ratio(rel, hop),
         );
     }
 

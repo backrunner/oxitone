@@ -66,12 +66,16 @@ export class ProjectAutomation {
   get automationClips(): readonly AutomationClip[] {
     return [...this.clips];
   }
+  /** The lane driving Project tempo, if any. */
+  get tempoLane(): AutomationLane | undefined {
+    return this.lanes.find((l) => l.target.entityId === this.project.id && l.target.parameterId === "tempo");
+  }
   /** Reject overlapping enabled Playlist tempo clips on audible tracks (`TempoAutomationConflict`). */
   assertNoTempoClipOverlap(
     candidate?: TempoClipCandidate,
     trackAudibleOverride?: { trackId: string; audible: boolean },
   ): void {
-    const lane = this.lanes.find((l) => l.target.entityId === this.project.id && l.target.parameterId === "tempo");
+    const lane = this.tempoLane;
     if (!lane || (lane.playback !== "playlist" && candidate?.laneId !== lane.id)) return;
     if (candidate && candidate.laneId !== lane.id) return;
     const isTrackAudible = (trackId: string): boolean => {

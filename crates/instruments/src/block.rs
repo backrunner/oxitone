@@ -4,7 +4,10 @@
 //! parameter events apply before note events (documented built-in ordering;
 //! the ABI guarantees stability, not cross-list priority).
 
-use oxitone_graph::abi::{NoteEvent, ParameterEvent};
+use oxitone_graph::{
+    abi::{NoteEvent, ParameterEvent},
+    TransportInfo,
+};
 
 /// One step of a block walk.
 pub enum Walk<'a, 'e> {
@@ -57,3 +60,9 @@ pub fn walk_block<'a>(
 #[cfg(test)]
 #[path = "../tests/unit/block.rs"]
 mod tests;
+
+/// Mean block tempo, or 120 BPM when the host supplies no usable transport.
+pub(crate) fn mean_bpm(info: Option<TransportInfo>, frames: usize, sample_rate: f64) -> f64 {
+    info.filter(|t| t.bpm.is_finite() && t.bpm > 0.)
+        .map_or(120., |t| t.mean_bpm(frames, sample_rate))
+}

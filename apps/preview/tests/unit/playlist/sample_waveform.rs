@@ -53,7 +53,7 @@ fn waveform_extracts_midpoint_peaks_and_handles_window_clamping_and_looping() {
     assert!((wf.peaks[1].1 - 0.6).abs() < 1e-6);
 
     // Gain scaling clamps to [-1, 1], and past-EOF returns silence when non-looping.
-    let one_shot = wf.peaks_for_window(0.0, 2.0, 2.0, None, 4);
+    let one_shot = wf.peaks_for_window(0.0, 2.0, 2.0, None, |u| u, 4);
     assert_eq!(one_shot.len(), 4);
     assert!((one_shot[0].1 - 1.0).abs() < 1e-6);
     assert_eq!(one_shot[2], (0.0, 0.0));
@@ -65,12 +65,12 @@ fn waveform_extracts_midpoint_peaks_and_handles_window_clamping_and_looping() {
         end: 4,
         until: 8,
     });
-    let looped = wf.peaks_for_window(0.0, 2.0, 1.0, region, 4);
+    let looped = wf.peaks_for_window(0.0, 2.0, 1.0, region, |u| u, 4);
     assert_eq!(looped[2], looped[0]);
     assert_eq!(looped[3], looped[1]);
 
     // This offset puts the tail and the first two frames in the same display column.
-    let wrapped = wf.peaks_for_window(0.75, 0.75, 1.0, region, 1);
+    let wrapped = wf.peaks_for_window(0.75, 0.75, 1.0, region, |u| u, 1);
     assert!((wrapped[0].0 + 0.7).abs() < 1e-6);
     assert!((wrapped[0].1 - 0.6).abs() < 1e-6);
 
@@ -79,8 +79,39 @@ fn waveform_extracts_midpoint_peaks_and_handles_window_clamping_and_looping() {
         end: 3,
         until: 4,
     });
-    let released = wf.peaks_for_window(0.5, 1.0, 1.0, partial, 4);
+    let released = wf.peaks_for_window(0.5, 1.0, 1.0, partial, |u| u, 4);
     assert_eq!(released[0], released[2]);
     assert!((released[1].1 - 0.6).abs() < 1e-6);
     assert!((released[3].0 + 0.7).abs() < 1e-6);
+}
+
+#[test]
+fn native_speed_waveforms_follow_time_while_synced_ones_follow_beats() {
+    use crate::playlist::{actions::Clip, edit::ResourceKind};
+    // The fixture steps from 120 to 240 BPM at beat 8: this clip is two seconds, then one.
+    let project = crate::engine::tests::engine().current.unwrap();
+    let mut clip = Clip {
+        kind: ResourceKind::Sample,
+        id: "scl_any".into(),
+        resource: "smp_any".into(),
+        track: "trk_other".into(),
+        start: 4.,
+        source_offset: 0.,
+        length: 8.,
+        enabled: true,
+    };
+    let at = |clip: &Clip, synced, u| super::elapsed_fraction(&project, clip, synced)(u);
+    assert!((at(&clip, false, 0.5) - 2. / 3.).abs() < 1e-9);
+    assert_eq!(at(&clip, true, 0.5), 0.5);
+    clip.track = "trk_keys".into();
+    assert!((at(&clip, true, 0.5) - 2. / 3.).abs() < 1e-9);
+    assert_eq!((at(&clip, true, 0.), at(&clip, true, 1.)), (0., 1.));
+}
+
+#[test]
+fn section_tempo_is_the_mean_over_its_elapsed_time() {
+    let project = crate::engine::tests::engine().current.unwrap();
+    assert!((project.mean_bpm(0., 8.) - 120.).abs() < 1e-9);
+    assert!((project.mean_bpm(4., 8.) - 160.).abs() < 1e-9);
+    assert_eq!(project.mean_bpm(8., 0.), 240.);
 }

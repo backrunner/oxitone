@@ -45,7 +45,10 @@ export class RecordingTakeBuilder {
   private audioSequence = 0;
   private highWater = 0;
   private readonly spans: Vst3RecordedSpan[] = [];
-  private readonly last = new Map<number, { index: number; endFrame: number; continuousEnd: number }>();
+  private readonly last = new Map<
+    number,
+    { index: number; start: number; end: number; endFrame: number; continuousEnd: number }
+  >();
   private completed = false;
   constructor(
     readonly target: Vst3InstanceTarget,
@@ -69,21 +72,23 @@ export class RecordingTakeBuilder {
       if (event.kind !== "sample") continue;
       const position = event.position.transport;
       const previous = this.last.get(event.parameterId);
-      let start = position.projectBeat;
+      const start = position.projectBeat;
       const end = start + (event.frames * position.tempo) / (60 * this.recording.sampleRate);
-      const old = previous ? this.spans[previous.index] : undefined;
+      // An event carries only its starting tempo, so its end is an estimate while tempo changes.
+      // The next contiguous event knows the real beat; a larger jump means the clock was replaced.
       const adjacent =
-        old &&
         previous?.endFrame === position.projectFrame &&
         previous.continuousEnd === position.continuousFrame &&
         !event.position.reset &&
-        Math.abs(old.end - start) < 1e-9;
-      if (adjacent) start = old.end;
+        start > previous.start &&
+        Math.abs(previous.end - start) < previous.end - previous.start;
+      if (adjacent) this.spans[previous.index] = { ...this.spans[previous.index]!, end: start };
+      const old = adjacent ? this.spans[previous.index] : undefined;
       if (!Number.isFinite(end) || end <= start)
         throw new OxitoneError(ErrorCode.AutomationRange, "VST3 recording interval cannot be represented in beats");
       let index = this.spans.length;
-      if (adjacent && old.value === event.value) {
-        index = previous!.index;
+      if (adjacent && old?.value === event.value) {
+        index = previous.index;
         this.spans[index] = { ...old, end };
       } else {
         if (index >= 32768)
@@ -92,6 +97,8 @@ export class RecordingTakeBuilder {
       }
       this.last.set(event.parameterId, {
         index,
+        start,
+        end,
         endFrame: position.projectFrame + event.frames,
         continuousEnd: position.continuousFrame + event.frames,
       });

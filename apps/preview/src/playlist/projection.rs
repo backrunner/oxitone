@@ -122,56 +122,49 @@ pub fn project(clips: Vec<Clip>, drag: Option<&Drag>) -> Vec<Clip> {
     project_inner(None, clips, drag)
 }
 
-/// Tempo-aware projection adjusting `TempoSync::Off` sample clip beat widths across tempo maps.
+/// Tempo-aware projection: moved clips take the beat width they will have where they land.
 pub fn project_with_tempo(view: &ViewProject, clips: Vec<Clip>, drag: Option<&Drag>) -> Vec<Clip> {
     project_inner(Some(view), clips, drag)
 }
 
-pub fn sample_beat_length_at(
-    view: &ViewProject,
-    clip_id: &str,
-    track_id: &str,
-    start_beat: f64,
-    fallback: f64,
-) -> f64 {
-    let source_id = clip_id.strip_prefix("playlist-copy-").unwrap_or(clip_id);
-    let Some(spec) = view
-        .snapshot
-        .sample_clips
-        .iter()
-        .find(|c| c.id == source_id)
-    else {
-        return fallback;
-    };
-    if !matches!(
-        spec.tempo_sync,
-        None | Some(oxitone_core::wire::TempoSync::Off)
-    ) {
-        return fallback;
+/// Project beats `clip` covers once it starts at `start` on `track`. Native-speed audio
+/// without a beat length keeps its seconds; other content keeps its beats on the Track clock.
+pub fn length_at(view: &ViewProject, clip: &Clip, track: &str, start: f64) -> f64 {
+    if clip.kind == ResourceKind::Automation {
+        return clip.length;
     }
-    if view
-        .snapshot
-        .tracks
-        .iter()
-        .find(|t| t.id == track_id)
-        .is_some_and(|t| t.tempo.is_some())
-    {
-        return fallback;
-    }
-    let Some(sample) = view.plan.samples.get(source_id) else {
-        return fallback;
+    let end = clip.start + clip.length;
+    let moved_end = if keeps_seconds(view, clip) {
+        let seconds = |beat: f64| view.plan.tempo.beat_to_seconds(wire_beat(beat));
+        let moved = seconds(start) + seconds(end) - seconds(clip.start);
+        view.plan.tempo.seconds_to_beat(moved).to_f64()
+    } else {
+        let (from, to) = (view.track_clock(&clip.track), view.track_clock(track));
+        to.to_global(to.to_local(start) + from.to_local(end) - from.to_local(clip.start))
     };
-    let sr = f64::from(view.snapshot.sample_rate.max(1));
-    let dur_sec = sample.end.saturating_sub(sample.start) as f64 / sr;
-    let start_b =
-        oxitone_core::Beat::from_f64(start_beat.max(0.0)).unwrap_or(oxitone_core::Beat::ZERO);
-    let start_sec = view.plan.tempo.beat_to_seconds(start_b);
-    let end_beat = view
-        .plan
-        .tempo
-        .seconds_to_beat(start_sec + dur_sec)
-        .to_f64();
-    (end_beat - start_beat).max(1.0 / 960.0)
+    (moved_end - start).max(1.0 / 960.0)
+}
+
+fn keeps_seconds(view: &ViewProject, clip: &Clip) -> bool {
+    let source_id = clip.id.strip_prefix("playlist-copy-").unwrap_or(&clip.id);
+    let snapshot = &view.snapshot;
+    clip.kind == ResourceKind::Sample
+        && snapshot.sample_clips.iter().any(|spec| {
+            spec.id == source_id
+                && spec.duration_beats.is_none()
+                && matches!(
+                    spec.tempo_sync,
+                    None | Some(oxitone_core::wire::TempoSync::Off)
+                )
+                && !snapshot
+                    .samples
+                    .iter()
+                    .any(|s| s.id == spec.sample_id && s.musical_length_beats.is_some())
+        })
+}
+
+fn wire_beat(beat: f64) -> oxitone_core::Beat {
+    oxitone_core::Beat::from_f64(beat.max(0.0)).unwrap_or(oxitone_core::Beat::ZERO)
 }
 
 fn project_inner(
@@ -189,15 +182,12 @@ fn project_inner(
         .clip
         .as_ref()
         .and_then(|(id, _)| clips.iter().position(|c| &c.id == id));
-    let projected_len = if drag.mode != DragMode::Resize && drag.kind == ResourceKind::Sample {
-        match (view, drag.clip.as_ref()) {
-            (Some(v), Some((clip_id, _))) => {
-                sample_beat_length_at(v, clip_id, track, *start, drag.length)
-            }
-            _ => drag.length,
+    // Edge drags carry their own length; a move re-derives it from the tempo it lands on.
+    let projected_len = match (view, original) {
+        (Some(view), Some(index)) if matches!(drag.mode, DragMode::Move | DragMode::Copy) => {
+            length_at(view, &clips[index], track, *start)
         }
-    } else {
-        drag.length
+        _ => drag.length,
     };
     let mut live = original.map(|i| clips[i].clone()).unwrap_or_else(|| Clip {
         kind: drag.kind,

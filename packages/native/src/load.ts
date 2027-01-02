@@ -14,6 +14,7 @@ import type * as generated from "@oxitone/native-generated";
 
 export interface NativeBinding {
   resolveBeatDuration: typeof generated.resolveBeatDuration;
+  resolveTempoSpan: typeof generated.resolveTempoSpan;
   inspectSample: typeof generated.inspectSample;
   cacheSample: typeof generated.cacheSample;
   encodeOggVorbis: typeof generated.encodeOggVorbis;
