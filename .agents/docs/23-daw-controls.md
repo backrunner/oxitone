@@ -278,7 +278,7 @@ instance 身份跟踪，重排仍显示原插件；替换／删除后旧面板�
 外部插件使用同一入口：独立 `plugin-worker` 验证 `.oxp` 包（或传统 library/manifest）、hash 和既有签名策略，检查 metadata、
 包体/库、模块与 lockfile 读集：
 
-- **OXP 1.0 插件（`oxp-project` / `oxp-global`）**：若工程含 `oxitone.json`，分配时在同一 Document 事务中原子更新 `oxitone.json` 的 `plugins.dependencies`（保留已有 `targets` 锁并在需要时写入项目相对 `path`），用户 `.ts` 源码仅写入声明式配置（不污染二进制路径或 inline manifest），且包内 `ui/panel.json` 自动合并进 `pluginUis`；无 `oxitone.json` 的单文件 `.ts` 工程则回退写入 `.withOxpRegistration({ path, expectedOxpHash, expectedBinaryHash })`（项目本地包用 `import.meta.dirname` 相对路径，全局包保留绝对路径）。
+- **OXP 1.0 插件（`oxp-project` / `oxp-global`）**：若工程含 `oxitone.json`，分配时在同一 Document 事务中原子更新 `oxitone.json` 的 `plugins.dependencies`（保留已有 `targets` 锁和其他版本的声明，并在需要时写入项目相对 `path`，多版本规则见 [27](27-oxp-plugin-standard.md)），用户 `.ts` 源码仅写入声明式配置（不污染二进制路径或 inline manifest），且包内 `ui/panel.json` 自动合并进 `pluginUis`；无 `oxitone.json` 的单文件 `.ts` 工程则回退写入 `.withOxpRegistration({ path, expectedOxpHash, expectedBinaryHash })`（项目本地包用 `import.meta.dirname` 相对路径，全局包保留绝对路径）。
 - **传统 npm 插件**：新增注册写为项目本地 `.withPluginRegistration(...)`，库路径基于
   `import.meta.dirname` 与正常 node_modules 包路径，不写入 pnpm store 实际路径。
   已有注册保持不变，同 ID/version 不允许不同 hash 冲突。expected frame 只允许增加这份精确注册，

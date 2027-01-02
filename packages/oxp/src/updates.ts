@@ -20,6 +20,7 @@ import {
   type OxpOrigin,
   type OxpInventory,
 } from "./discovery.js";
+import { dependencyFor } from "./dependencies.js";
 import { currentTargetId, oxpError } from "./format.js";
 import { inspectOxp, openOxp, type OxpInspection } from "./package.js";
 import { loadProjectOxpManifest } from "./project-manifest.js";
@@ -205,7 +206,7 @@ async function manageInventory(
         item,
         plugins,
         registry,
-        config?.plugins?.dependencies?.[pm.pluginId],
+        dependencyFor(config, pm, item.origin),
       ));
       const local = await inspectOxp(item.path);
       if (revokedOxp(registry, pm.pluginId, pm.pluginVersion, local.oxpSha256)) {

@@ -151,7 +151,7 @@ GPUI Use disk / Keep draft 发送显示版本的 diskHash，磁盘再次变化�
 
 GPUI Plugins 用紧凑列表提供全部 52 个内置插件（7 音源 + 40 效果器 + 5 DAW 可视化分析插件）以及已发现的外部插件（包括项目内 `oxp-project`、全局 `oxp-global`、传统 npm `package` 与本地 `vst3`）；主视图只有名称、
 音源/效果器/可视化类型、All/Instruments/Effects/Visualizers 筛选和搜索，不显示参数参考表、统计徽章或卡片。
-OXP 插件通过 O(1) 读取 `oxp.json` 完成目录发现（不执行 `dlopen`），仅在 Verify/Assign 时在隔离 `plugin-worker` 子进程验证签名/SHA-256/ABI 1.0 descriptor；分配 OXP 插件时在同一事务中原子更新 `oxitone.json` 的 `plugins.dependencies`（带 `scope` 与 `sha256` 锁），`song.ts` 仅写入纯声明式配置而不污染二进制路径或 inline manifest，且包内 `ui/panel.json` 自动进入 `pluginUis`。
+OXP 插件通过 O(1) 读取 `oxp.json` 完成目录发现（不执行 `dlopen`），仅在 Verify/Assign 时在隔离 `plugin-worker` 子进程验证签名/SHA-256/ABI 1.0 descriptor；分配 OXP 插件时在同一事务中原子更新 `oxitone.json` 的 `plugins.dependencies`（带 `scope` 与 `sha256` 锁，同一插件的其他版本保持不变），`song.ts` 仅写入纯声明式配置而不污染二进制路径或 inline manifest，且包内 `ui/panel.json` 自动进入 `pluginUis`。
 5 个可视化插件（`kind: "visualizer"`）仅能在 DAW（Channel/Bus insert）通过 `Project.configure` 添加与存储源码调用，不进入 `@oxitone/core` 的 `effect(...)` 或 `effectPluginIds`，并在引擎中以零延迟零修改音频透传。
 Used in project 按需显示已接受工程的使用位置与编辑/面板入口；Details 按需显示包版本、
 插件版本、许可、平台诊断、验证结果及包管理操作。重复名称附 vendor/version 以区分。

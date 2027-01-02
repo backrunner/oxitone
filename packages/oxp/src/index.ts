@@ -104,6 +104,14 @@ export {
   resolveProjectOxpDependencies,
   type ResolvedOxpDependency,
 } from "./resolver.js";
+export {
+  declaredDependencies,
+  dependencyFor,
+  isPinned,
+  pluginReferences,
+  withDependency,
+  type PluginReference,
+} from "./dependencies.js";
 export { oxpPackageName, parseOxpPackageSpec } from "./npm/profile.js";
 export { packOxpNpm, publishOxpNpm, type OxpPublishOptions, type OxpPublishMode } from "./npm/publish.js";
 export { downloadOxpNpm } from "./npm/download.js";

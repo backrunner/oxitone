@@ -25,13 +25,20 @@ impl PluginInfo {
 pub type Catalog = BTreeMap<(String, String), PluginInfo>;
 pub type Libraries = BTreeMap<(String, String), LibraryInfo>;
 
+/// A project that uses several versions of a plugin shows which one each slot holds.
 pub fn display_name(catalog: &Catalog, id: &str, version: &str) -> String {
-    catalog
+    let name = catalog
         .get(&(id.into(), version.into()))
         .and_then(|info| info.library.as_ref())
         .and_then(|library| library.display_name.clone())
         .filter(|name| !name.is_empty())
-        .unwrap_or_else(|| crate::mixer::model::plugin_name(id))
+        .unwrap_or_else(|| crate::mixer::model::plugin_name(id));
+    // Every version of a VST3 is the same bundle, identified by its digest.
+    if !id.starts_with("vst3.") && catalog.keys().any(|(other, v)| other == id && v != version) {
+        format!("{name} {version}")
+    } else {
+        name
+    }
 }
 
 pub fn collect(
@@ -81,3 +88,7 @@ pub fn collect_instances(
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/plugin/catalog.rs"]
+mod tests;

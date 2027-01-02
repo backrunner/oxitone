@@ -67,20 +67,34 @@ impl Engine {
             })
     }
 
-    fn has_foreign_plugin_id(&self, plugin_id: &str, domain: PluginDomain) -> bool {
-        if !self.plugins.contains_id(plugin_id) {
-            return false;
+    /// Whether an ID/version cannot be registered by `domain`.
+    ///
+    /// One plugin format owns an ID. A built-in only holds its exact version, so a project can keep
+    /// an earlier published build next to the current one. Callers handle their own repeats first.
+    fn is_reserved(&self, plugin_id: &str, plugin_version: &str, domain: PluginDomain) -> bool {
+        if self
+            .plugins
+            .lookup_descriptor(plugin_id, plugin_version)
+            .is_some()
+        {
+            return true;
         }
-        let owned_by_dynamic = domain == PluginDomain::Dynamic
-            && self.dynamic_plugins.keys().any(|(id, _)| id == plugin_id);
-        let owned_by_native = domain == PluginDomain::Native
-            && self.native_plugins.keys().any(|(id, _)| id == plugin_id);
+        let in_dynamic = self.dynamic_plugins.keys().any(|(id, _)| id == plugin_id);
+        let in_native = self.native_plugins.keys().any(|(id, _)| id == plugin_id);
         #[cfg(target_os = "macos")]
-        let owned_by_vst3 =
-            domain == PluginDomain::Vst3 && self.vst3_plugins.keys().any(|(id, _)| id == plugin_id);
-        #[cfg(not(target_os = "macos"))]
-        let owned_by_vst3 = false;
-        !(owned_by_dynamic || owned_by_native || owned_by_vst3)
+        let in_vst3 = self.vst3_plugins.keys().any(|(id, _)| id == plugin_id);
+        match domain {
+            #[cfg(target_os = "macos")]
+            PluginDomain::Dynamic => in_native || in_vst3,
+            #[cfg(target_os = "macos")]
+            PluginDomain::Native => in_dynamic || in_vst3,
+            #[cfg(target_os = "macos")]
+            PluginDomain::Vst3 => in_dynamic || in_native,
+            #[cfg(not(target_os = "macos"))]
+            PluginDomain::Dynamic => in_native,
+            #[cfg(not(target_os = "macos"))]
+            PluginDomain::Native => in_dynamic,
+        }
     }
 
     pub(crate) fn register_c_plugin_inner(
@@ -100,10 +114,10 @@ impl Engine {
             }
             return Ok(existing.registration.clone());
         }
-        if self.has_foreign_plugin_id(&key.0, PluginDomain::Dynamic) {
+        if self.is_reserved(&key.0, &key.1, PluginDomain::Dynamic) {
             return Err(OxitoneError::new(
                 codes::PLUGIN_MANIFEST_MISMATCH,
-                "plugin ID is reserved by a built-in or foreign plugin",
+                "plugin ID/version is reserved by a built-in or foreign plugin",
             ));
         }
         self.plugins.register(loaded.clone())?;
@@ -177,10 +191,10 @@ impl Engine {
                 "native plugin ID/version already registered with a different factory",
             ));
         }
-        if self.has_foreign_plugin_id(&key.0, PluginDomain::Native) {
+        if self.is_reserved(&key.0, &key.1, PluginDomain::Native) {
             return Err(OxitoneError::new(
                 codes::PLUGIN_MANIFEST_MISMATCH,
-                "plugin ID is reserved by a built-in or foreign plugin",
+                "plugin ID/version is reserved by a built-in or foreign plugin",
             ));
         }
         self.plugins.register(plugin.clone())?;
@@ -207,7 +221,7 @@ impl Engine {
         if let Some(existing) = self.vst3_plugins.get(&key) {
             return Ok(existing.registration.clone());
         }
-        if self.has_foreign_plugin_id(&key.0, PluginDomain::Vst3) {
+        if self.is_reserved(&key.0, &key.1, PluginDomain::Vst3) {
             return Err(OxitoneError::new(
                 codes::PLUGIN_MANIFEST_MISMATCH,
                 "plugin ID is already reserved",

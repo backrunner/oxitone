@@ -15,7 +15,24 @@ use serde::Deserialize;
 pub(super) struct Plugins {
     directories: Vec<String>,
     resolve_global: Option<bool>,
-    dependencies: BTreeMap<String, Dependency>,
+    dependencies: BTreeMap<String, Declaration>,
+}
+
+/// One plugin may be declared at several versions.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Declaration {
+    One(Box<Dependency>),
+    Many(Vec<Dependency>),
+}
+
+impl Declaration {
+    fn versions(&self) -> &[Dependency] {
+        match self {
+            Self::One(dep) => std::slice::from_ref(dep),
+            Self::Many(deps) => deps,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -146,24 +163,24 @@ fn matches(item: &DiscoveredOxp, dep: &Dependency) -> Result<bool, OxitoneError>
     Ok(true)
 }
 
+fn declared_package(root: &Path, id: &str, path: &str) -> Result<DiscoveredOxp, OxitoneError> {
+    let path = project_path(root, path)?;
+    let (format, manifest) = OxpPackage::read_manifest_fast(&path)?;
+    if manifest.plugin.manifest.plugin_id != id {
+        return Err(invalid("OXP path declares a different ID"));
+    }
+    Ok(DiscoveredOxp {
+        path,
+        format,
+        manifest,
+        origin: PluginOrigin::Project,
+    })
+}
+
+/// Every declared version first, then the other installed ones. Repeated versions are left to
+/// the generator, which keeps the first.
 pub(super) fn for_typegen(root: &Path) -> Result<Vec<DiscoveredOxp>, OxitoneError> {
     let (mut items, config) = discover_plugins(root, false)?;
-    for (id, dep) in &config.dependencies {
-        if let Some(path) = &dep.path {
-            let path = project_path(root, path)?;
-            let (format, manifest) = OxpPackage::read_manifest_fast(&path)?;
-            if manifest.plugin.manifest.plugin_id != *id {
-                return Err(invalid("OXP path declares a different ID"));
-            }
-            items.retain(|i| i.manifest.plugin.manifest.plugin_id != *id);
-            items.push(DiscoveredOxp {
-                path,
-                format,
-                manifest,
-                origin: PluginOrigin::Project,
-            });
-        }
-    }
     items.retain(compatible);
     items.sort_by(|a, b| {
         let version = |i: &DiscoveredOxp| {
@@ -173,26 +190,32 @@ pub(super) fn for_typegen(root: &Path) -> Result<Vec<DiscoveredOxp>, OxitoneErro
             .cmp(&(b.origin == PluginOrigin::Global))
             .then_with(|| version(b).cmp_precedence(&version(a)))
     });
-    let mut selected = BTreeMap::new();
-    for item in items {
-        let id = &item.manifest.plugin.manifest.plugin_id;
-        if selected.contains_key(id) {
-            continue;
-        }
-        if let Some(dep) = config.dependencies.get(id) {
-            if !matches(&item, dep)? {
-                continue;
+    let mut selected = Vec::new();
+    for (id, declaration) in &config.dependencies {
+        for dep in declaration.versions() {
+            let declared = match &dep.path {
+                Some(path) => vec![declared_package(root, id, path)?],
+                None => items
+                    .iter()
+                    .filter(|i| i.manifest.plugin.manifest.plugin_id == *id)
+                    .cloned()
+                    .collect(),
+            };
+            let mut found = None;
+            for item in declared {
+                if compatible(&item) && matches(&item, dep)? {
+                    found = Some(item);
+                    break;
+                }
             }
-        }
-        selected.insert(id.clone(), item);
-    }
-    for id in config.dependencies.keys() {
-        if !selected.contains_key(id) {
-            return Err(OxitoneError::new(
-                codes::ASSET_UNAVAILABLE,
-                format!("unable to resolve OXP dependency {id}"),
-            ));
+            selected.push(found.ok_or_else(|| {
+                OxitoneError::new(
+                    codes::ASSET_UNAVAILABLE,
+                    format!("unable to resolve OXP dependency {id} {}", dep.version),
+                )
+            })?);
         }
     }
-    Ok(selected.into_values().collect())
+    selected.extend(items);
+    Ok(selected)
 }

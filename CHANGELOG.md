@@ -8,6 +8,9 @@ conventional commits (`type(scope): description`).
 
 ### Added
 
+- Use several versions of one plugin in the same project. Finished tracks keep the version they were
+  made with while others move to a new one. Declare a list of versions in `oxitone.json`, name one
+  in code with `instrumentPlugin("id@version")`, or assign it in the DAW.
 - Read the effective sample rate and, where applicable, PCM depth and dither
   or target bitrate in each export file report. The DAW shows the last
   master's settings alongside its pre-encode levels.
@@ -44,6 +47,10 @@ conventional commits (`type(scope): description`).
 - The VST3 workbench follows the project sample rate and block size. The export dialog
   remembers WAV and FLAC bit depths separately.
 - Generated mixes and separated stems use float32 WAV at their delivery rate.
+- `oxitone oxp install` keeps an installed version when it adds another one. Switching a slot to
+  another version of its plugin keeps the settings that version accepts.
+- Other versions of a built-in plugin can load from `.oxp` packages. The built-in version itself
+  still cannot be replaced.
 - The DAW has a new look in dark and light: rounded panels, clearer clips and track headers,
   a brighter playhead, and a redesigned mixer, title bar and welcome screen.
 - The plugin library shows cards with each device's icon and purpose. Arrow keys move

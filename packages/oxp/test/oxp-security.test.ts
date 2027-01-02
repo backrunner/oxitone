@@ -184,7 +184,7 @@ describe("OXP 1.0 security hardening, semver, containment & typegen deduplicatio
     }
   });
 
-  it("deduplicates multiple versions of the same pluginId in generateProjectPluginsDts", async () => {
+  it("emits one plain entry and one entry per version in generateProjectPluginsDts", async () => {
     const dir = await makeTemp("oxitone-oxp-dts-");
     const target = currentTargetId();
     const v1 = await packOxp({
@@ -201,7 +201,8 @@ describe("OXP 1.0 security hardening, semver, containment & typegen deduplicatio
     });
     const dts = generateProjectPluginsDts([v1.manifest, v2.manifest]);
     expect(dts.match(/"acme\.dup":/g)).toHaveLength(1);
-    expect(dts).toContain('"1.0.0"');
-    expect(dts).not.toContain('"2.0.0"');
+    expect(dts.match(/"acme\.dup@2\.0\.0":/g)).toHaveLength(1);
+    expect(dts.match(/version: "1\.0\.0"/g)).toHaveLength(1);
+    expect(generateProjectPluginsDts([v1.manifest, v1.manifest])).not.toContain('"2.0.0"');
   });
 });

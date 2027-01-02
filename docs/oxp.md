@@ -440,6 +440,33 @@ Projects declare `.oxp` dependencies in `oxitone.json` using a Node.js-style pro
   - `global`: resolves strictly from global directories (fails closed when `resolveGlobal: false`).
 - **Integrity & trust**: `sha256` locks the `.oxp` container/bundle digest; `targets[target].sha256` locks individual architecture binaries; `policy` is `"signed-only"` (default) or `"any"` for unsigned local development builds.
 
+### Several versions of one plugin
+
+A project can use different versions of the same plugin on different tracks. Finished tracks keep
+the version they were made with while new ones use the latest. Name the version in code:
+
+```ts
+const finished = project.addChannel({ name: "Pad", instrument: instrumentPlugin("acme.synth@1.0.0") });
+const fresh = project.addChannel({ name: "Lead", instrument: instrumentPlugin("acme.synth@2.0.0") });
+```
+
+Without a version, the helpers use `1.0.0`. List one dependency per version in `oxitone.json`:
+
+```json
+"acme.synth": [
+  { "version": "^1.0.0", "scope": "project", "sha256": "<64-hex>" },
+  { "version": "^2.0.0", "scope": "project", "sha256": "<64-hex>" }
+]
+```
+
+- `oxitone oxp install` adds a version beside the existing one. The second file is named
+  `<id>@<version>.oxp`.
+- An entry without a hash or path resolves every version the project uses within its range.
+- Assigning a version in the DAW changes that slot only. Parameters, state, mix and bypass carry over
+  when the new version accepts them. Plugin names show their version when a project mixes them.
+- `oxitone oxp typegen` writes types for each `"id@version"`.
+- A built-in plugin keeps its own version. Other versions of it can load from `.oxp` packages.
+
 ## Authoring, host decoupling, and `DAW <=> Code` sync
 
 ### Declarative authoring with typed helpers

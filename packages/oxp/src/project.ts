@@ -12,6 +12,7 @@ import {
   type RegisterOxpOptions,
   type SourceProjectConfig,
 } from "@oxitone/protocol";
+import type { PluginReference } from "./dependencies.js";
 import { loadProjectOxpManifest } from "./project-manifest.js";
 import {
   packOxp,
@@ -38,11 +39,13 @@ export interface ResolvedProjectOxp {
 /**
  * One-call project OXP resolver for standalone scripts and hosts:
  * reads `oxitone.json`, resolves all declared `plugins.dependencies`, and extracts
- * any bundled declarative UIs.
+ * any bundled declarative UIs. Pass `pluginReferences(project.snapshot())` to resolve the
+ * exact versions used by a project when a dependency only declares a range.
  */
 export async function resolveProjectOxp(
   projectRoot: string,
   configOverride?: SourceProjectConfig,
+  references?: readonly PluginReference[],
 ): Promise<ResolvedProjectOxp> {
   const absRoot = resolve(projectRoot);
   const config = configOverride ?? (await loadProjectOxpManifest(absRoot));
@@ -55,7 +58,7 @@ export async function resolveProjectOxp(
       pluginUis: [],
     };
   }
-  const dependencies = await resolveProjectOxpDependencies(absRoot, config);
+  const dependencies = await resolveProjectOxpDependencies(absRoot, config, undefined, references);
   const registerOptions = dependencies.map((dep) => dep.registerOptions);
   const pluginUis: PluginUiManifest[] = [];
   for (const dep of dependencies) {

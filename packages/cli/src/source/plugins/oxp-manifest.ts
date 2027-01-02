@@ -3,7 +3,7 @@ import { readFile, realpath, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import {
   openOxp,
-  matchesVersionRange,
+  pluginReferences,
   readOxpDeclarativeUi,
   readOxpManifestFast,
   resolveProjectOxpDependencies,
@@ -15,7 +15,6 @@ import {
   pluginUiManifestSchema,
   type EngineOptions,
   type PluginUiManifest,
-  type PluginManifest,
   type RegisterOxpOptions,
   type SourceProjectConfig,
 } from "@oxitone/protocol";
@@ -67,37 +66,16 @@ export interface ManifestOxpResolution {
   reads: SourceRead[];
 }
 
-type PluginReference = Pick<PluginManifest, "pluginId" | "pluginVersion">;
-interface AuthoredPlugins {
-  channels: readonly { instrument: PluginReference; effectChain?: readonly PluginReference[] | undefined }[];
-  mixerChannels: readonly { inserts?: readonly PluginReference[] | undefined }[];
-}
-
 /** Resolve declared `oxitone.json` `plugins.dependencies` and extract bundled declarative UIs. */
 export async function resolveManifestOxpPlugins(
   projectRoot: string,
   files?: ReadonlyMap<string, string>,
-  snapshot?: AuthoredPlugins,
+  snapshot?: Parameters<typeof pluginReferences>[0],
 ): Promise<ManifestOxpResolution> {
   const { config, reads } = await readManifestConfig(projectRoot, files);
   if (!config?.plugins) return { oxpPlugins: [], pluginUis: [], reads };
-  // An authored instance references an exact version even when its dependency accepts a range.
-  // Only narrow the fresh in-memory copy. Never widen the declaration or change the user's lock.
-  const dependencies = config.plugins.dependencies;
-  if (snapshot && dependencies) {
-    const narrow = ({ pluginId, pluginVersion }: PluginReference) => {
-      const dep = dependencies[pluginId];
-      if (dep && !dep.sha256 && !dep.path && matchesVersionRange(pluginVersion, dep.version)) {
-        dependencies[pluginId] = { ...dep, version: pluginVersion };
-      }
-    };
-    for (const channel of snapshot.channels) {
-      narrow(channel.instrument);
-      channel.effectChain?.forEach(narrow);
-    }
-    for (const bus of snapshot.mixerChannels) bus.inserts?.forEach(narrow);
-  }
-  const resolved = await resolveProjectOxpDependencies(projectRoot, config);
+  const references = snapshot && pluginReferences(snapshot);
+  const resolved = await resolveProjectOxpDependencies(projectRoot, config, undefined, references);
   const oxpPlugins: RegisterOxpOptions[] = [];
   const pluginUis: PluginUiManifest[] = [];
   for (const dep of resolved) {

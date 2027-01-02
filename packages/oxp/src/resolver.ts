@@ -16,6 +16,7 @@ import {
   type DiscoveredOxp,
   type OxpOrigin,
 } from "./discovery.js";
+import { declaredDependencies, isPinned, type PluginReference } from "./dependencies.js";
 import { compareUtf8, currentTargetId, oxpError } from "./format.js";
 import { loadProjectOxpManifest } from "./project-manifest.js";
 import { inspectOxp, openOxp } from "./package.js";
@@ -160,23 +161,52 @@ export async function resolveOxpDependency(
   );
 }
 
-/** Resolve all `plugins.dependencies` declared in `oxitone.json`. */
+/**
+ * Resolve all `plugins.dependencies` declared in `oxitone.json`.
+ *
+ * A pinned entry selects one build. An open range selects every matching version in
+ * `references` that no pin covers, or the highest match when the project uses none.
+ */
 export async function resolveProjectOxpDependencies(
   projectRoot: string,
   config?: SourceProjectConfig,
   hostVersion = OXP_HOST_VERSION,
+  references: readonly PluginReference[] = [],
 ): Promise<ResolvedOxpDependency[]> {
   config ??= await loadProjectOxpManifest(projectRoot);
-  const deps = config?.plugins?.dependencies;
-  if (!deps) return [];
-  const entries = Object.entries(deps).sort(([a], [b]) => compareUtf8(a, b));
-  const resolved: ResolvedOxpDependency[] = [];
+  const ids = Object.keys(config?.plugins?.dependencies ?? {}).sort(compareUtf8);
   let items: DiscoveredOxp[] | undefined;
-  const scopes = new Set(entries.filter(([, dep]) => !dep.path).map(([, dep]) => dep.scope ?? "auto"));
+  const scopes = new Set(
+    ids
+      .flatMap((id) => declaredDependencies(config, id))
+      .filter((dep) => !dep.path)
+      .map((dep) => dep.scope ?? "auto"),
+  );
   const scope = scopes.size === 1 ? [...scopes][0] : "auto";
   const inventory = async () => (items ??= (await scanOxpPlugins(projectRoot, config, scope)).plugins);
-  for (const [pluginId, spec] of entries) {
-    resolved.push(await resolveFromInventory(pluginId, spec, projectRoot, config, hostVersion, inventory));
+  const resolved: ResolvedOxpDependency[] = [];
+  for (const pluginId of ids) {
+    const versions = new Map<string, ResolvedOxpDependency>();
+    const add = async (dep: ProjectPluginDependency) => {
+      const next = await resolveFromInventory(pluginId, dep, projectRoot, config, hostVersion, inventory);
+      const previous = versions.get(next.pluginVersion);
+      if (previous && previous.oxpSha256 !== next.oxpSha256)
+        throw oxpError(`plugins.dependencies declares two different builds of ${pluginId}@${next.pluginVersion}`);
+      if (!previous) versions.set(next.pluginVersion, next);
+    };
+    const declared = declaredDependencies(config, pluginId);
+    for (const dep of declared.filter(isPinned)) await add(dep);
+    for (const dep of declared) {
+      if (isPinned(dep)) continue;
+      const used = references.filter(
+        (r) => r.pluginId === pluginId && matchesVersionRange(r.pluginVersion, dep.version),
+      );
+      // An instance references an exact version even when its dependency accepts a range.
+      for (const { pluginVersion } of used)
+        if (!versions.has(pluginVersion)) await add({ ...dep, version: pluginVersion });
+      if (!used.length) await add(dep);
+    }
+    resolved.push(...versions.values());
   }
   return resolved;
 }

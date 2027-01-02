@@ -31,4 +31,4 @@ pub use targets::{
     current_host_targets, current_target_id, default_binary_filename, default_binary_format,
     is_valid_target_id, select_target, target_library_extension, KNOWN_TARGETS,
 };
-pub use typegen::generate_plugin_dts;
+pub use typegen::{generate_plugin_dts, generate_project_dts};

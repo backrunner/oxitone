@@ -139,8 +139,9 @@ it("supports a manual dry run, protects exact authored references, and keeps uns
   await writeFile(join(project, "oxitone.json"), JSON.stringify(locked));
   const catalog = await discoverOxpCatalogPlugins(project);
   const newer = catalog.plugins.find((p) => p.entry.pluginVersion === "1.2.0");
-  expect(newer?.entry.availability).toBe("unsupported");
-  expect(newer?.oxpRegistration).toBeUndefined();
+  // The lock belongs to 1.0.0. Another installed version can be added next to it.
+  expect(newer?.entry.availability).toBe("available");
+  expect(newer?.oxpRegistration).toEqual({ path: expect.stringContaining("@1.2.0.oxp") });
   expect(newer?.entry.sha256).toBeUndefined();
   expect((await resolveManifestOxpPlugins(project)).oxpPlugins[0]?.path).toBe(pinned.outputPath);
 });

@@ -124,7 +124,15 @@ impl PluginRegistry {
 
     /// Whether any version of `plugin_id` is registered.
     pub fn contains_id(&self, plugin_id: &str) -> bool {
-        self.plugins.keys().any(|(id, _)| id == plugin_id)
+        self.versions(plugin_id).next().is_some()
+    }
+
+    /// Registered versions of `plugin_id`. Several may be in use at once.
+    pub fn versions<'a>(&'a self, plugin_id: &'a str) -> impl Iterator<Item = &'a str> + 'a {
+        self.plugins
+            .keys()
+            .filter(move |(id, _)| id == plugin_id)
+            .map(|(_, version)| version.as_str())
     }
 
     pub fn has_configured_factories(&self) -> bool {

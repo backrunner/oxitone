@@ -122,7 +122,9 @@ try {
 - one-pole smoothing 的 wire 拼写统一为 `one-pole`（与 TS/manifest schema 一致）；
   Rust 与 TS 均只接受 `one-pole`，旧内部拼写 `onePole` 已删除，fixtures 同步使用公开拼写。
 - 每个 engine 有独立注册表。相同 ID/version 且相同文件 hash 重复注册幂等；
-  同 ID/version 的不同二进制报错。内置插件 ID 不允许被动态库覆盖。
+  同 ID/version 的不同二进制报错。同一 ID 的不同版本可以在一个 engine 中并存，每个实例按
+  `pluginId@pluginVersion` 精确选择。内置插件只保留自己的确切版本，不允许被动态库覆盖；同 ID 的其他版本可以注册。
+  快照引用未注册的版本时，错误列出该 ID 已注册的版本。
 - compile 和 renderWav 使用该 engine 的注册表；后者仍按传入 snapshot 独立编译。
   `Project.compile()` 创建新 engine；使用第三方插件时，通过上述 facade 显式注册。
 - descriptor 字符串被复制为宿主拥有的数据。实例持有动态库引用，先调用

@@ -21,10 +21,14 @@ fn resolve<'a>(
     registry
         .instance_descriptor(plugin_id, plugin_version, instance_id)
         .ok_or_else(|| {
-            let message = if registry.contains_id(plugin_id) {
-                format!("plugin {plugin_id:?} has no registered version {plugin_version:?}")
-            } else {
+            let versions: Vec<_> = registry.versions(plugin_id).collect();
+            let message = if versions.is_empty() {
                 format!("unknown plugin {plugin_id:?}")
+            } else {
+                format!(
+                    "plugin {plugin_id:?} has no registered version {plugin_version:?} (registered: {})",
+                    versions.join(", ")
+                )
             };
             OxitoneError::with_path(codes::INVALID_PROJECT, message, path)
         })

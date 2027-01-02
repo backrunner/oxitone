@@ -6,7 +6,7 @@ use std::process::ExitCode;
 
 use super::oxp_discovery::{compatible, discover_plugins, for_typegen};
 use oxitone_core::{codes, OxitoneError};
-use oxitone_oxp::{convert_oxp, generate_plugin_dts, inspect_oxp, PluginOrigin};
+use oxitone_oxp::{convert_oxp, generate_project_dts, inspect_oxp, PluginOrigin};
 use serde_json::json;
 
 pub use super::oxp_args::{parse_args, OxpSubcommand};
@@ -102,15 +102,13 @@ pub fn run(sub: OxpSubcommand) -> Result<ExitCode, OxitoneError> {
             out_path,
         } => {
             let discovered = for_typegen(&project_root)?;
-            let mut unique_ids = BTreeSet::new();
-            let mut combined = String::new();
-            for item in &discovered {
-                let pm = &item.manifest.plugin.manifest;
-                if unique_ids.insert(pm.plugin_id.clone()) {
-                    combined.push_str(&generate_plugin_dts(pm, &item.manifest.plugin.display_name));
-                    combined.push('\n');
-                }
-            }
+            let plugins: Vec<_> = discovered
+                .iter()
+                .map(|item| &item.manifest.plugin)
+                .map(|plugin| (&plugin.manifest, plugin.display_name.as_str()))
+                .collect();
+            let unique_ids: BTreeSet<_> = plugins.iter().map(|(pm, _)| &pm.plugin_id).collect();
+            let combined = generate_project_dts(&plugins);
             let out_file = out_path.unwrap_or_else(|| project_root.join(".oxitone/plugins.d.ts"));
             if let Some(parent) = out_file.parent() {
                 fs::create_dir_all(parent).map_err(|err| {

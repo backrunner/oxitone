@@ -20,7 +20,7 @@ export class ProjectPackages {
       this.searches.add(path);
       this.remember(path);
     }
-    for (const dep of Object.values(config?.plugins?.dependencies ?? {})) {
+    for (const dep of Object.values(config?.plugins?.dependencies ?? {}).flat()) {
       if (!dep.path || dep.scope === "global") continue;
       const path = posix.normalize(dep.path).replace(/\/$/, "");
       if (!path.endsWith(".oxp")) continue;

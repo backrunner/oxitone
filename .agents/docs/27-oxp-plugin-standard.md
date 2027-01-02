@@ -153,6 +153,24 @@
   - `global`：仅解析全局目录（当 `plugins.resolveGlobal === false` 时拒绝回退全局，且不允许声明项目相对 `path`）。
 - **完整性与策略**：若声明了 `sha256` 或 `targets[target].sha256`，宿主在解析和加载前双重校验；`plugins.policy` 为 `"signed-only"`（默认）或 `"any"`；`plugins.loadBuiltins` 默认 `true`，设为 `false` 时宿主、CLI 与 GPUI Preview 均以零内嵌插件模式启动并允许 `oxitone.*.oxp` 接管全部第一方插件。
 
+### 5.0 同一插件的多个版本
+
+`dependencies[id]` 可以是一个声明，也可以是 1…32 个声明的数组，每个版本一项：
+
+```json
+"example.drums": [
+  { "version": "^1.0.0", "scope": "project", "sha256": "<64-hex>" },
+  { "version": "^2.0.0", "scope": "project", "sha256": "<64-hex>" }
+]
+```
+
+- 版本由每个实例决定。源码用 `instrumentPlugin("example.drums@1.0.0")`，快照保存 `pluginVersion`。升级一条轨道不改变其他轨道。
+- 带 `path`、`sha256` 或 `targets` 的声明锁定一个构建，只解析一次。开放范围解析为工程实际引用、且未被锁定项覆盖的每个版本；没有引用时取最高版本。同一版本解析到两个不同构建时返回 `PluginManifestMismatch`。
+- DAW 分配插件时只增加或替换该版本的锁。编辑后不再使用的版本，其锁在同一事务中移除，Undo 一并恢复。在同一插槽切换版本时保留新版本仍接受的参数、资源、状态、mix 和 bypass；VST3 不适用。
+- `oxitone oxp install` 遇到同 ID 的另一版本时写入 `<id>@<version>.oxp` 并追加锁，不覆盖现有文件。
+- 类型生成同时输出 `"id"`（存在 1.0.0 时指向它，否则为首个声明版本）和每个 `"id@version"`。
+- 工程混用版本时，DAW 在插件名称后显示版本号。
+
 ### 5.1 宿主兼容与自动发现
 
 - `pluginVersion` 标识插件版本。`minHostVersion` 必填且包含下界，`maxHostVersionExclusive` 可选且排除上界。两者按 SemVer 比较，忽略构建元数据，拒绝空区间。宿主使用与引擎同步发布的 Oxitone 版本。ABI major、目标架构、二进制格式和入口符号单独校验。

@@ -39,13 +39,13 @@ impl LoadedPlugins {
         let mut loaded = Self::default();
         let mut libraries = Libraries::new();
         for options in native {
-            if (load_builtins && options.manifest.plugin_id.starts_with("oxitone."))
-                || registry
-                    .lookup_descriptor(
-                        &options.manifest.plugin_id,
-                        &options.manifest.plugin_version,
-                    )
-                    .is_some()
+            // A built-in holds only its own version. Earlier builds may be used next to it.
+            if registry
+                .lookup_descriptor(
+                    &options.manifest.plugin_id,
+                    &options.manifest.plugin_version,
+                )
+                .is_some()
             {
                 return Err(wire::invalid("duplicate or reserved plugin ID/version"));
             }
@@ -79,12 +79,6 @@ impl LoadedPlugins {
             }
             let manifest = pkg.manifest();
             let pm = &manifest.plugin.manifest;
-            if load_builtins && pm.plugin_id.starts_with("oxitone.") {
-                return Err(OxitoneError::new(
-                    codes::PLUGIN_MANIFEST_MISMATCH,
-                    "OXP plugin ID uses reserved oxitone. namespace",
-                ));
-            }
             let mat = pkg.materialize_target(options.target.as_deref(), None)?;
             let art = manifest.targets.get(&mat.target).ok_or_else(|| {
                 OxitoneError::new(

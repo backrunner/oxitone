@@ -43,6 +43,13 @@ export const projectPluginDependencySchema = z
   .strict();
 export type ProjectPluginDependency = z.infer<typeof projectPluginDependencySchema>;
 
+/** One plugin may be declared at several versions, so finished parts keep the build they were made with. */
+export const projectPluginDeclarationSchema = z.union([
+  projectPluginDependencySchema,
+  z.array(projectPluginDependencySchema).min(1).max(32),
+]);
+export type ProjectPluginDeclaration = z.infer<typeof projectPluginDeclarationSchema>;
+
 /** Project-level plugin resolution & policy manifest inside `oxitone.json`. */
 export const projectPluginsConfigSchema = z
   .object({
@@ -50,7 +57,7 @@ export const projectPluginsConfigSchema = z
     loadBuiltins: z.boolean().optional(),
     resolveGlobal: z.boolean().optional(),
     directories: z.array(relativePathSchema).max(32).optional(),
-    dependencies: z.record(pluginIdSchema, projectPluginDependencySchema).optional(),
+    dependencies: z.record(pluginIdSchema, projectPluginDeclarationSchema).optional(),
   })
   .strict();
 export type ProjectPluginsConfig = z.infer<typeof projectPluginsConfigSchema>;

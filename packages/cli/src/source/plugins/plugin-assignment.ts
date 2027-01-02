@@ -1,5 +1,5 @@
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
-import { resolveProjectPluginDirs } from "@oxitone/oxp";
+import { declaredDependencies, pluginReferences, resolveProjectPluginDirs, withDependency } from "@oxitone/oxp";
 import {
   ErrorCode,
   OxitoneError,
@@ -28,6 +28,7 @@ import {
   mergePluginUis,
   resolveManifestOxpPlugins,
 } from "./oxp-discovery.js";
+import { carriedSettings, pluginInSlot } from "./version-switch.js";
 import { resolveVst3Host } from "@oxitone/vst3";
 
 export interface PluginAssignment {
@@ -79,7 +80,7 @@ export async function preparePluginAssignment(
   const config = {
     pluginId: definition.pluginId,
     pluginVersion: definition.pluginVersion,
-    parameters: {},
+    ...carriedSettings(pluginInSlot(owner, kind, slot), definition),
     ...(selected.vst3Info?.configuration ? { state: selected.vst3Info.configuration } : {}),
   };
   const edit: ProjectEdit =
@@ -107,9 +108,11 @@ export async function preparePluginAssignment(
     if (manifestPath && files.has(manifestPath)) {
       const currentManifest = sourceProjectConfigSchema.parse(JSON.parse(files.get(manifestPath)!));
       const scope = definition.source === "oxp-global" ? "global" : "project";
-      const existingDep = currentManifest.plugins?.dependencies?.[definition.pluginId];
-      const sameHash = existingDep?.sha256?.toLowerCase() === definition.sha256.toLowerCase();
-      let customPath = sameHash ? existingDep?.path : undefined;
+      const sha256 = definition.sha256.toLowerCase();
+      const existingDep = declaredDependencies(currentManifest, definition.pluginId).find(
+        (dep) => dep.sha256?.toLowerCase() === sha256,
+      );
+      let customPath = existingDep?.path;
       if (scope === "project" && projectRoot && !customPath) {
         const canonicalOxp = canonicalPathSync(definition.oxpPath);
         const searchDirs = resolveProjectPluginDirs(projectRoot, currentManifest).map((d) => canonicalPathSync(d));
@@ -125,18 +128,13 @@ export async function preparePluginAssignment(
         scope,
         ...(customPath ? { path: customPath } : {}),
         sha256: definition.sha256,
-        ...(sameHash && existingDep?.targets ? { targets: existingDep.targets } : {}),
+        ...(existingDep?.targets ? { targets: existingDep.targets } : {}),
       };
-      const nextManifest = {
-        ...currentManifest,
-        plugins: {
-          ...currentManifest.plugins,
-          dependencies: {
-            ...currentManifest.plugins?.dependencies,
-            [definition.pluginId]: nextDep,
-          },
-        },
-      };
+      // Other parts may still play another version, so its lock stays until nothing uses it.
+      const nextManifest = withDependency(currentManifest, definition, nextDep, {
+        before: pluginReferences(before.frame.snapshot),
+        after: pluginReferences(project.snapshot()),
+      });
       const updated = new Map(files);
       updated.set(manifestPath, `${JSON.stringify(nextManifest, null, 2)}\n`);
       workingFiles = updated;

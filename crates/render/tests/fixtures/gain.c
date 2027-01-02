@@ -11,6 +11,13 @@
 #ifndef FIXTURE_ABI
 #define FIXTURE_ABI 1
 #endif
+/* A later release of the same plugin can sound different. */
+#ifndef FIXTURE_VERSION
+#define FIXTURE_VERSION "1.0.0"
+#endif
+#ifndef FIXTURE_SCALE
+#define FIXTURE_SCALE 1.0f
+#endif
 #ifndef FIXTURE_FAULT
 #define FIXTURE_FAULT 0
 #endif
@@ -57,7 +64,7 @@ static uint32_t process(void *instance, const OxiProcessContextV1 *ctx) {
         for (uint32_t c = 0; c < ctx->output_count; c++) {
             float input = ctx->input_count ? ctx->inputs[c][f] : g->voice;
             float side = ctx->sidechain_count ? ctx->sidechain[c][f] : 0;
-            ctx->outputs[c][f] = FIXTURE_FAULT == 2 ? NAN : (input + side) * g->gain;
+            ctx->outputs[c][f] = FIXTURE_FAULT == 2 ? NAN : (input + side) * g->gain * FIXTURE_SCALE;
         }
     }
     return 0;
@@ -67,7 +74,7 @@ static const OxiParamSpecV1 parameters[] = {
     {"gain", "Gain", OXI_NORMALIZED, 0, 2, 1, OXI_SMOOTH_NONE, OXI_AUDIO_RATE, 1, OXI_MAP_LINEAR}
 };
 static const OxiPluginDescriptorV1 descriptor = {
-    1, 0, sizeof(OxiPluginDescriptorV1), "fixture.gain", "1.0.0", FIXTURE_KIND,
+    1, 0, sizeof(OxiPluginDescriptorV1), "fixture.gain", FIXTURE_VERSION, FIXTURE_KIND,
     FIXTURE_KIND == OXI_INSTRUMENT ? OXI_NONE : FIXTURE_LAYOUT,
     FIXTURE_LAYOUT, OXI_SIDECHAIN | OXI_REPORTS_TAIL, parameters, 1,
     NULL, 0, NULL,

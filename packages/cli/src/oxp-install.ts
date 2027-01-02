@@ -4,8 +4,16 @@ import { basename, join, resolve } from "node:path";
 import { installFromRegistry } from "./oxp/registry-install.js";
 import { installNpm } from "./oxp/npm.js";
 import process from "node:process";
-import { checkOxpHost, inspectOxp, loadProjectOxpManifest, resolveGlobalPluginDirs } from "@oxitone/oxp";
-import { ErrorCode, OxitoneError, type ProjectPluginDependency, type SourceProjectConfig } from "@oxitone/protocol";
+import {
+  checkOxpHost,
+  dependencyFor,
+  inspectOxp,
+  loadProjectOxpManifest,
+  readOxpManifestFast,
+  resolveGlobalPluginDirs,
+  withDependency,
+} from "@oxitone/oxp";
+import { ErrorCode, OxitoneError, type ProjectPluginDependency } from "@oxitone/protocol";
 
 async function isSameRealPath(a: string, b: string): Promise<boolean> {
   try {
@@ -28,6 +36,21 @@ function safeInstallFileName(sourcePath: string, pluginId: string): string {
     return base;
   }
   return `${pluginId}.oxp`;
+}
+
+/** A file holding another version stays, because projects and finished parts may be locked to it. */
+async function installPath(
+  destDir: string,
+  sourcePath: string,
+  plugin: { pluginId: string; pluginVersion: string },
+): Promise<string> {
+  const path = join(destDir, safeInstallFileName(sourcePath, plugin.pluginId));
+  if (await isSameRealPath(sourcePath, path)) return path;
+  const occupant = await readOxpManifestFast(path).catch(() => undefined);
+  const other = occupant?.manifest.plugin;
+  return other?.pluginId === plugin.pluginId && other.pluginVersion !== plugin.pluginVersion
+    ? join(destDir, `${plugin.pluginId}@${plugin.pluginVersion}.oxp`)
+    : path;
 }
 
 function mergeTargetLocks(
@@ -88,8 +111,10 @@ async function installFile(
   await mkdir(destDir, { recursive: true });
   if (!(await lstat(destDir)).isDirectory())
     throw new OxitoneError(ErrorCode.PluginInstallFailed, "Refusing a linked installation directory");
-  const fileName = safeInstallFileName(sourcePath, inspected.manifest.plugin.pluginId);
-  const destPath = join(destDir, fileName);
+  const plugin = inspected.manifest.plugin;
+  const destPath = immutable
+    ? join(destDir, safeInstallFileName(sourcePath, plugin.pluginId))
+    : await installPath(destDir, sourcePath, plugin);
 
   const manifestPath = join(projectRoot, "oxitone.json");
   const suffix = process.pid + "." + randomBytes(8).toString("hex");
@@ -100,18 +125,14 @@ async function installFile(
   let published = false;
   try {
     if (existing) {
-      const pluginId = inspected.manifest.plugin.pluginId;
-      const targets = mergeTargetLocks(existing.plugins?.dependencies?.[pluginId], inspected);
+      const targets = mergeTargetLocks(dependencyFor(existing, plugin, "project"), inspected);
       const nextDep: ProjectPluginDependency = {
-        version: `^${inspected.manifest.plugin.pluginVersion}`,
+        version: `^${plugin.pluginVersion}`,
         scope: "project",
         sha256: inspected.oxpSha256,
         ...(targets ? { targets } : {}),
       };
-      const next: SourceProjectConfig = {
-        ...existing,
-        plugins: { ...existing.plugins, dependencies: { ...existing.plugins?.dependencies, [pluginId]: nextDep } },
-      };
+      const next = withDependency(existing, plugin, nextDep);
       await writeFile(manifestTemp, JSON.stringify(next, null, 2) + "\n", { flag: "wx" });
     }
     if (!(await isSameRealPath(sourcePath, destPath))) {
@@ -132,10 +153,7 @@ async function installFile(
         }
       } else {
         if (destination) {
-          if (
-            destination.isSymbolicLink() ||
-            (await inspectOxp(destPath)).manifest.plugin.pluginId !== inspected.manifest.plugin.pluginId
-          )
+          if (destination.isSymbolicLink() || (await inspectOxp(destPath)).manifest.plugin.pluginId !== plugin.pluginId)
             throw new OxitoneError(ErrorCode.PluginTaskConflict, "OXP destination belongs to another package");
           await rename(destPath, previous);
           moved = true;
@@ -165,8 +183,8 @@ async function installFile(
       {
         installed: destPath,
         scope: globalInstall ? "global" : "project",
-        pluginId: inspected.manifest.plugin.pluginId,
-        pluginVersion: inspected.manifest.plugin.pluginVersion,
+        pluginId: plugin.pluginId,
+        pluginVersion: plugin.pluginVersion,
         format: inspected.format,
         oxpSha256: inspected.oxpSha256,
       },

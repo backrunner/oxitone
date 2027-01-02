@@ -3,7 +3,7 @@ import {
   checkOxpHost,
   automaticOxpAllowed,
   compareInstalledOxp,
-  currentTargetId,
+  dependencyFor,
   matchesVersionRange,
   openOxp,
   scanOxpPlugins,
@@ -20,6 +20,7 @@ import { catalogRegistry, readSettings } from "../../oxp/settings.js";
 import type { SourceRead } from "../files/read-set.js";
 import { sourceHash } from "../syntax/program.js";
 import { canonicalPath, readManifestConfig } from "./oxp-manifest.js";
+import { lockedBinary, locksAnotherVersion, matchesLock } from "./oxp-locks.js";
 import type { DiscoveredPlugin } from "./plugin-discovery.js";
 
 export {
@@ -62,25 +63,21 @@ export async function discoverOxpCatalogPlugins(
       diagnostic = error instanceof Error ? error.message : String(error);
     }
     const kind: PluginCatalogEntry["kind"] = pm.audioPassthrough ? "visualizer" : pm.kind;
-    const rawLocked = config?.plugins?.dependencies?.[pm.pluginId];
-    const depScope = rawLocked?.scope ?? "auto";
+    const declared = dependencyFor(config, pm, item.origin);
+    const depScope = declared?.scope ?? "auto";
     const scopeMatches =
       depScope === "auto" ||
       (depScope === "project" && item.origin === "project") ||
       (depScope === "global" && item.origin === "global");
     let lockedDep =
-      rawLocked && scopeMatches && matchesVersionRange(pm.pluginVersion, rawLocked.version) ? rawLocked : undefined;
-    const expectedBinaryHash = selectedTarget
-      ? (lockedDep?.targets?.[selectedTarget.target]?.sha256 ?? lockedDep?.targets?.[currentTargetId()]?.sha256)
-      : undefined;
+      declared && scopeMatches && matchesVersionRange(pm.pluginVersion, declared.version) ? declared : undefined;
     if (supported && lockedDep) {
       try {
-        const mismatch =
-          (lockedDep.sha256 && (await openOxp(oxpPath)).oxpSha256 !== lockedDep.sha256.toLowerCase()) ||
-          (expectedBinaryHash && expectedBinaryHash.toLowerCase() !== selectedTarget?.artifact.sha256);
-        if (mismatch) {
-          supported = false;
-          diagnostic = "The project pins a different OXP build";
+        if (!(await matchesLock(item, lockedDep))) {
+          if (!(await locksAnotherVersion(item, lockedDep, inventory.plugins))) {
+            supported = false;
+            diagnostic = "The project pins a different OXP build";
+          }
           lockedDep = undefined;
         }
       } catch (error) {
@@ -88,10 +85,11 @@ export async function discoverOxpCatalogPlugins(
         diagnostic = error instanceof Error ? error.message : String(error);
       }
     }
+    const expectedBinaryHash = selectedTarget && lockedBinary(lockedDep, selectedTarget.target);
     let registryStatus: PluginCatalogEntry["registryStatus"];
     const cache = caches[sources.findIndex((s) => includesPlugin(s, pm.pluginId))];
     if (cache?.registry) {
-      const update = compareInstalledOxp(item, inventory.plugins, cache.registry, rawLocked);
+      const update = compareInstalledOxp(item, inventory.plugins, cache.registry, declared);
       registryStatus = {
         status:
           update.status === "available" && !automaticOxpAllowed(cache.registry, pm.pluginId, cache.allowedVerified)
