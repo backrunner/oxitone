@@ -33,6 +33,9 @@ conventional commits (`type(scope): description`).
 
 ### Changed
 
+- Errors in the DAW take one row below the title bar. **Show all** opens longer messages.
+- The Code panel no longer has a strip along the bottom. **Show error** is now in the error message
+  below the title bar and opens Code if it is closed. Delete a module with the bin button beside **+**.
 - FLAC now keeps the render sample rate, including rates above 96 kHz, for both
   masters and stems. Choose an explicit render rate for players with a lower
   limit. The new streaming encoder changes FLAC file hashes. WAV and FLAC

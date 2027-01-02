@@ -110,8 +110,12 @@ impl Smoke {
                         LOCAL
                     );
                 }
+                let bin = s.code.delete_bounds.get();
+                if bin.is_empty() {
+                    return;
+                }
+                press(bin.center(), window, cx);
                 view.update(cx, |s, cx| {
-                    s.review_module_deletion(cx);
                     assert!(s.reviewing_module_deletion() && s.document.pending.is_none());
                     if self.stage == 6 {
                         s.cancel_module_deletion(cx);
@@ -162,4 +166,19 @@ fn submit(view: &Entity<Preview>, request: DocumentOperation, cx: &mut App) {
         assert!(s.document.pending.is_some());
         cx.notify();
     });
+}
+
+fn press(position: Point<Pixels>, window: &mut Window, cx: &mut App) {
+    let down = PlatformInput::MouseDown(MouseDownEvent {
+        position,
+        click_count: 1,
+        ..Default::default()
+    });
+    let up = PlatformInput::MouseUp(MouseUpEvent {
+        position,
+        click_count: 1,
+        ..Default::default()
+    });
+    window.dispatch_event(down, cx);
+    window.dispatch_event(up, cx);
 }

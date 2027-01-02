@@ -18,9 +18,15 @@ impl DocumentDiagnostic {
 
 impl Preview {
     pub(super) fn code_diagnostic(&self) -> Option<&DocumentDiagnostic> {
+        let revision = self.document.view.as_ref()?.revision;
+        self.draft_error()
+            .filter(|_| self.code.seen == Some(revision))
+    }
+
+    /// The draft's own error, which stays available while the Code panel is closed.
+    fn draft_error(&self) -> Option<&DocumentDiagnostic> {
         let doc = self.document.view.as_ref()?;
         if doc.status != "invalid"
-            || self.code.seen != Some(doc.revision)
             || self.code.dirty
             || self.code.next_file.is_some()
             || self.code.request.is_some()
@@ -31,9 +37,28 @@ impl Preview {
         doc.diagnostic.as_ref()
     }
 
+    /// Whether `message` is the draft error and points at a line in the source.
+    pub(crate) fn locates_code_error(&self, message: &str) -> bool {
+        self.document
+            .view
+            .as_ref()
+            .zip(self.draft_error())
+            .is_some_and(|(doc, error)| {
+                error.location.is_some() && error.display_message(&doc.project_root) == message
+            })
+    }
+
+    /// Open Code, at the line of the error when there is one.
     pub(crate) fn show_code_error(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.document.view.is_none() || self.close.open {
+            return;
+        }
+        self.document.show_code = true;
+        self.code.focus_pending = true;
+        self.sync_code(window, cx);
+        cx.notify();
         self.refresh_code_dirty(cx);
-        if !self.code_open() || self.close.open || self.document.pending.is_some() {
+        if self.document.pending.is_some() {
             return;
         }
         let Some(location) = self.code_diagnostic().and_then(|d| d.location.clone()) else {

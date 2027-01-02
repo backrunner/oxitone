@@ -1,9 +1,9 @@
 pub(crate) mod actions;
+mod deletion;
 mod diagnostic;
 pub(crate) mod editor;
 pub(crate) mod panel;
 mod position;
-mod source_bar;
 mod state;
 pub(crate) mod sync;
 mod tabs;

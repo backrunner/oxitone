@@ -32,8 +32,6 @@ pub struct PatternSite {
     pub handle: String,
     pub pattern_id: String,
     pub file_name: String,
-    pub expression: String,
-    pub label: String,
     pub scope: String,
     pub references: usize,
     pub placements: Vec<String>,

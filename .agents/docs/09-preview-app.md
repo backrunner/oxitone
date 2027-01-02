@@ -101,7 +101,7 @@ diagnostic、status、transport、query、shutdown；所有帧含 protocolVersio
 - revision 单调递增；viewer 忽略乱序或重复 revision。
 - snapshot 与独立 pluginUis 内容 hash 不变时不发送新版本（runner 负责 diff）。
   仅 UI 变动时 viewer 复用相同音乐源的 graph/telemetry/音频实例，只发布新呈现；详细校验与回退见 `11-plugin-ui.md`。
-- 编译/校验失败：保持当前可播放图（引擎既有语义），viewer 在标题栏下显示结构化诊断卡片：按稳定错误码给出可读标题（`ui_notice::diagnostic_title`），正文默认最多三行可展开，错误码与 JSON path 以等宽 chip 保留，并可复制完整诊断。
+- 编译/校验失败：保持当前可播放图（引擎既有语义），viewer 在标题栏下显示一行诊断横幅：按稳定错误码给出可读标题（`ui::notice::diagnostic_title`），后接正文首行与等宽错误码 chip，并可复制完整诊断。多行、过长或带 JSON path 的诊断提供 **Show all**，展开为含完整正文与 path 的卡片。
 - 换图在 block 边界完成；正在播放时换图不中断 transport，seek/loop 状态保留。
 
 ## 视图
@@ -291,6 +291,9 @@ Engine 1.4 的乐器辅助输出也进入 Mixer 的 Routing/Signal Flow 和目�
   文件树展开时只保留入口和当前页签；收起且工程超过 12 个文件时，使用 All files… 打开搜索。
   树宽可拖动。面板不足 480 px 时文件树以可收起的抽屉显示。**+** 在当前源模块所在目录
   新建文件，查看配置时使用入口目录。切换文件或新建前先提交尚未同步的本地输入。
+  打开非入口模块时，**+** 旁显示删除按钮，在标题栏下方确认后删除，可撤销。编辑器底部不设状态条：
+  文件名见页签，构建错误见窗口标题栏下的诊断横幅。错误带源码位置时横幅提供 **Show error**，
+  Code 已关闭时先打开，再切换到对应文件并定位光标。
   同时停靠 Browser 和 Code 时，按可用空间收窄两侧，保留至少 516 px 的编排及底部工作区。
   分隔条拖动和命中测试使用本帧显示宽度，窗口变宽后恢复偏好。没有合法图时允许编辑器占满剩余空间修复源码。
   钢琴卷帘编辑工具可用宽度小于 616 px 时使用 Clip / Shared / Part 短标签，保留范围提示、网格和独立副本操作。

@@ -65,7 +65,10 @@ impl Render for Preview {
             .child(crate::app::pointer_capture::view(cx))
             .child(self.header(window, cx));
         if let Some(diagnostic) = self.active_diagnostic() {
-            root = root.child(crate::app::diagnostic_banner::view(self, diagnostic, cx));
+            let width = f32::from(window.viewport_size().width);
+            root = root.child(crate::app::diagnostic_banner::view(
+                self, diagnostic, width, cx,
+            ));
         }
         if self.project.is_some() {
             let widths = super::layout::WorkspaceWidths::new(

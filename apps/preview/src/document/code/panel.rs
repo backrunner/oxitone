@@ -70,6 +70,7 @@ pub fn view(this: &mut Preview, width: f32, cx: &mut Context<Preview>) -> impl I
                 .tooltip(move |_, cx| crate::ui::controls::tip(t, "New TypeScript module", cx))
                 .on_click(cx.listener(|this, _, _, cx| this.create_code_module(cx))),
         )
+        .children(super::deletion::button(this, cx))
         .child(
             div()
                 .flex()
@@ -144,6 +145,8 @@ pub fn view(this: &mut Preview, width: f32, cx: &mut Context<Preview>) -> impl I
                 ),
             ),
         );
+    } else if let Some(notice) = super::deletion::notice(this, cx) {
+        panel = panel.child(div().p_2().flex_shrink_0().child(notice));
     }
     let editor = match &this.code.input {
         Some(input) => div().flex_1().min_w_0().h_full().child(
@@ -160,7 +163,5 @@ pub fn view(this: &mut Preview, width: f32, cx: &mut Context<Preview>) -> impl I
                 .child("Waiting for project source…"),
         ),
     };
-    panel
-        .child(super::tree::body(this, width, editor, cx))
-        .child(super::source_bar::view(this, cx))
+    panel.child(super::tree::body(this, width, editor, cx))
 }

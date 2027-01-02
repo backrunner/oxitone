@@ -131,10 +131,7 @@ pub(super) fn message(this: &Preview, status: Source, cx: &Context<Preview>) -> 
                             .on_click(cx.listener(|this, _, w, cx| {
                                 this.document.export.open = false;
                                 this.document.export.finish_path_edit();
-                                this.document.show_code = true;
-                                this.code.focus_pending = true;
                                 this.show_code_error(w, cx);
-                                cx.notify();
                             })),
                     )
                 },

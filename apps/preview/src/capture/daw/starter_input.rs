@@ -60,7 +60,11 @@ pub(super) fn locate_error(view: &Entity<Preview>, window: &mut Window, cx: &mut
         s.select_code_file(module.path.clone(), cx);
         s.sync_code(window, cx);
         assert_ne!(s.code.file.as_ref(), Some(&entry));
+        s.toggle_code(window, cx);
+        assert!(!s.code_open());
+        assert!(s.locates_code_error(&s.active_diagnostic().unwrap().message));
         s.show_code_error(window, cx);
+        assert!(s.code_open());
         assert_eq!(s.code.file.as_ref(), Some(&entry));
         assert_eq!(s.code.input.as_ref().unwrap().read(cx).cursor(), caret);
         assert!(s.code_focused(window, cx));

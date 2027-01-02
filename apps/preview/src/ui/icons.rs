@@ -42,6 +42,7 @@ pub enum Icon {
     Metronome,
     Alert,
     Copy,
+    Trash,
 }
 pub fn icon(kind: Icon, color: u32) -> impl IntoElement {
     canvas(
@@ -224,6 +225,12 @@ pub fn icon(kind: Icon, color: u32) -> impl IntoElement {
                         (9., 10.),
                         (11., 6.),
                     ],
+                ],
+                Icon::Trash => &[
+                    &[(3., 4.5), (13., 4.5)],
+                    &[(6., 4.5), (6., 2.), (10., 2.), (10., 4.5)],
+                    &[(4.5, 4.5), (5., 14.), (11., 14.), (11.5, 4.5)],
+                    &[(8., 7.5), (8., 11.)],
                 ],
                 Icon::Check => &[&[(3., 8.), (6., 11.), (13., 4.)]],
                 Icon::Curve => &[&[

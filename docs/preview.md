@@ -82,8 +82,8 @@ command to switch templates. For the steps below, keep **Four notes** selected.
    from `part-1.ts` and import it from `"./part-1.js"` in `song.ts`.
 4. Press **⌘S** to save all files together. You can close Code while it syncs.
    If the draft fails to build, the last valid arrangement stays visible.
-   For syntax errors, click **Show error** in Code to jump to the line
-   that needs attention. Fix it and press **⌘S** again.
+   For syntax errors, click **Show error** in the message below the title bar
+   to jump to the line that needs attention. Fix it and press **⌘S** again.
 
 Files saved in a folder by an external editor update the DAW. Newly created
 TypeScript modules inside the declared source roots appear in Code too. If
@@ -462,13 +462,14 @@ musical edits leave package files intact.
   files inside collapsed folders too. Type parts of a path in any order (for
   example, `beat synth`), then use ↑/↓ and Enter to open a match. In a narrow
   panel, the folder button opens a drawer. Use **+** to create a `part-N.ts`
-  module beside the active source file. Switch tabs or close the
+  module beside the active source file, and the bin button to delete the open module.
+  Undo brings a deleted module back. Switch tabs or close the
   panel while typing and your latest edits still reach the draft. **⌘S** saves after
   validation. If both sides change the same file, choose **Keep mine** or **Use DAW version**.
 - The footer shows the document state and native load; click either to open the session
   card with revisions, sample rate, output latency, xruns and plugin faults. Errors appear
-  below the titlebar with a plain-language title, the message, the stable code and JSON
-  path, and a copy button.
+  in one row below the titlebar with a plain-language title, the message, the stable code and
+  a copy button. **Show all** opens longer messages and the JSON path.
 
 | Shortcut                      | Action                                           |
 | ----------------------------- | ------------------------------------------------ |

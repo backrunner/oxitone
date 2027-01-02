@@ -11,6 +11,7 @@ use std::collections::{HashMap, VecDeque};
 pub struct CodeEditor {
     pub(crate) tree: super::tree::Files,
     pub add_bounds: std::rc::Rc<std::cell::Cell<Bounds<Pixels>>>,
+    pub delete_bounds: std::rc::Rc<std::cell::Cell<Bounds<Pixels>>>,
     pub input: Option<Entity<EditorState>>,
     pub file: Option<String>,
     pub(super) sync: FileSync,
@@ -36,6 +37,7 @@ impl Default for CodeEditor {
         Self {
             tree: Default::default(),
             add_bounds: Default::default(),
+            delete_bounds: Default::default(),
             input: None,
             file: None,
             sync: FileSync::default(),
