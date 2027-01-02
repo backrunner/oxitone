@@ -28,7 +28,7 @@ mod types;
 mod vorbis;
 #[cfg(feature = "ogg-encode")]
 pub use encode::encode_ogg_vorbis;
-pub use import::cache_sample;
+pub use import::{cache_sample, cache_transposed_sample};
 pub use inspect::{inspect_sample, read_sample, sample_info};
 #[cfg(feature = "ogg-encode")]
 pub use vorbis::VorbisWriter;

@@ -95,10 +95,34 @@ conventional commits (`type(scope): description`).
 - Track stems keep automation clips that sit on other tracks. They used to render without them, so
   some stems change.
 - Audio dropped on a track without a channel gets one. It used to be silent.
+- Import FL Studio tempo automation at the tempo FL plays it:
+  - Tempo clips use their MIN and MAX knobs and FL's 10 to 522 BPM control. A clip that plays at
+    120 BPM in FL used to import at 141 BPM. Ramps stay linear in BPM.
+  - Every tempo clip in the song is imported. Only the first automation channel was used before.
+  - Songs driven by tempo clips start at the control's initial tempo instead of wherever the knob
+    was when the project was saved.
+- Import FL Studio automation curves for every target with their real shape. Clips with more than
+  two points no longer turn into steps, curve modes and tension apply to the right segment and
+  bend the right way, vertical jumps stay vertical, and MIN, MAX and trimmed starts are respected.
+- Import FL Studio volumes at the level FL plays them. Volume automation was 4 dB too loud on mixer
+  tracks at the default fader position and up to 6 dB on channels. Mixer faders below 0 dB came in
+  too quiet, and channels at their default volume 3 dB too loud.
+- Start trimmed FL Studio audio clips at the right place in the recording. They used to skip several
+  times too much, often past the end, and played the wrong part or nothing.
+- Import time-stretched and pitch-shifted FL Studio audio clips. They used to play at their original
+  speed and pitch. Stretching follows tempo automation, and Resample mode changes the pitch with the
+  speed. Clips stretched beyond 25–400% play at a changed pitch, with a warning.
+- Import FL Studio mixer sends at the level FL plays them, including send automation. A send at 75%
+  used to be 3.5 dB too loud. Sends boosted above 0 dB stop at 0 dB, with a warning.
+- Import FL Studio root notes, which used to be ignored. Samplers get the root key, and the notes of
+  synths are transposed to match. Many synth basses and leads came in one or two octaves off, and
+  tuned samples a few semitones off.
+- Import FL Studio 25 projects that failed with "unsupported FLP playlist items chunk length", and
+  read their send levels. Silent default sends used to come in at full volume.
 - Compile sample clips that start off the beat when their length or trimmed start comes from seconds.
   At an uneven tempo they could fail with "beat arithmetic overflowed". `beatsForSeconds` had the
   same problem.
-- Keep the speed of a split stretched clip when its left edge is dragged back to the start
+- Keep the speed of a split or imported stretched clip when its left edge is dragged back to the start
   of the sample.
 - Dragging the left edge of a clip in the DAW keeps its right edge in place.
 - Remove the DC offset and most of the aliasing of the wavetable `asymmetric` warp. The

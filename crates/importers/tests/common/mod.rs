@@ -1,6 +1,11 @@
 //! Clean-room synthetic FLP, WAV, and ZIP loop package builders matching real FL Studio 20–26
 //! binary layouts (zero copyrighted files).
 
+#[allow(dead_code)]
+pub mod clips_flp;
+#[allow(dead_code)]
+pub mod listen;
+
 use std::io::Write;
 
 use crc32fast::Hasher as Crc32;
@@ -212,13 +217,13 @@ pub fn make_full_synthetic_flp(sample_ref_path: &str, with_playlist: bool) -> Ve
     wrap_flp(96, &dt)
 }
 
-fn make_insert_flags(flags: u32) -> [u8; 12] {
+pub fn make_insert_flags(flags: u32) -> [u8; 12] {
     let mut b = [0u8; 12];
     b[4..8].copy_from_slice(&flags.to_le_bytes());
     b
 }
 
-fn make_ev227(ch_idx: u16, param_id: u32) -> [u8; 20] {
+pub fn make_ev227(ch_idx: u16, param_id: u32) -> [u8; 20] {
     let mut b = [0u8; 20];
     b[2..4].copy_from_slice(&ch_idx.to_le_bytes());
     b[8..12].copy_from_slice(&param_id.to_le_bytes());
@@ -242,7 +247,7 @@ fn make_peq2_params() -> Vec<u8> {
     vals.iter().flat_map(|v| v.to_le_bytes()).collect()
 }
 
-fn push_note(buf: &mut Vec<u8>, pos: u32, rack: u16, dur: u32, key: u16, vel: u8) {
+pub fn push_note(buf: &mut Vec<u8>, pos: u32, rack: u16, dur: u32, key: u16, vel: u8) {
     buf.extend_from_slice(&pos.to_le_bytes());
     buf.extend_from_slice(&0u16.to_le_bytes());
     buf.extend_from_slice(&rack.to_le_bytes());
@@ -283,16 +288,16 @@ fn make_auto_curve(v0: f64, v1: f64) -> Vec<u8> {
     b.extend_from_slice(&4u32.to_le_bytes());
     b.extend_from_slice(&3u32.to_le_bytes());
     b.extend_from_slice(&2u32.to_le_bytes());
-    // Point 0 at beat 0 with gentle positive tension
+    // Point 0 at beat 0
     b.extend_from_slice(&0.0f64.to_le_bytes());
     b.extend_from_slice(&v0.to_le_bytes());
-    b.extend_from_slice(&0.25f32.to_le_bytes());
-    b.extend_from_slice(&0u32.to_le_bytes());
-    // Point 1 at +4 beats (with real FL terminal flag 0x0200_0000)
+    b.extend_from_slice(&0.0f32.to_le_bytes());
+    b.extend_from_slice(&[0, 0, 0, 0]);
+    // Point 1 at +4 beats, reached with gentle positive tension (curve mode, 0, 0, tension sign)
     b.extend_from_slice(&4.0f64.to_le_bytes());
     b.extend_from_slice(&v1.to_le_bytes());
-    b.extend_from_slice(&0.0f32.to_le_bytes());
-    b.extend_from_slice(&(2u32 << 24).to_le_bytes());
+    b.extend_from_slice(&0.25f32.to_le_bytes());
+    b.extend_from_slice(&[0, 0, 0, 1]);
     b.extend_from_slice(&[0u8; 112]);
     b
 }

@@ -8,7 +8,7 @@ use oxitone_core::wire::SampleFormat;
 use super::identifiers::{ts_string, IdentifierScope};
 use super::ts_effects::{format_vst3_config_expr, format_vst3_register_stmt};
 use super::ts_instruments::format_instrument_expr;
-use crate::ir::timing::format_f64_ts;
+use crate::ir::timing::{format_beat_ts, format_f64_ts};
 use crate::mapper::MappedProject;
 
 /// Generated `src/channels.ts` source and identifier lookup tables.
@@ -128,9 +128,14 @@ pub fn render_channels_ts(
     for sample in &mapped.snapshot.samples {
         let var = &sample_vars[&sample.id];
         let fmt = sample_format_str(sample.format);
+        let musical_length = sample
+            .musical_length_beats
+            .map_or_else(String::new, |beats| {
+                format!("    musicalLengthBeats: {},\n", format_beat_ts(beats))
+            });
         let _ = writeln!(
             out,
-            "  const {var} = project.addSample({{\n    assetUri: {},\n    sha256: {},\n    format: {},\n    sampleRate: {},\n    channels: {},\n    frames: {},\n  }});",
+            "  const {var} = project.addSample({{\n    assetUri: {},\n    sha256: {},\n    format: {},\n    sampleRate: {},\n    channels: {},\n    frames: {},\n{musical_length}  }});",
             ts_string(&sample.asset_uri),
             ts_string(&sample.sha256),
             ts_string(fmt),

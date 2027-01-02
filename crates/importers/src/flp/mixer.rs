@@ -6,33 +6,32 @@ use std::collections::BTreeMap;
 use super::event_ids::{
     INSERT_FLAG_ENABLED, INSERT_FLAG_FX_ENABLED, MIXER_HI_BASE_FL20, MIXER_HI_BASE_FL25,
     MIXER_HI_END_FL20, MIXER_LO_FX_ENABLED, MIXER_LO_FX_MIX, MIXER_LO_PAN, MIXER_LO_SEND_BASE,
-    MIXER_LO_SEND_END, MIXER_LO_STEREO_SEP, MIXER_LO_VOLUME,
+    MIXER_LO_SEND_BASE_FL25, MIXER_LO_SEND_END, MIXER_LO_SEND_END_FL25, MIXER_LO_STEREO_SEP,
+    MIXER_LO_VOLUME,
 };
 use super::raw::RawFlpMixerInsert;
+use crate::ir::FaderLaw;
 
 pub const INIT_EVENT_RECORD_SIZE: usize = 12;
+
+/// Raw value of a volume control at 0 dB.
+const UNITY_VOLUME: f64 = 12_800.0;
+/// Top of a mixer fader or send knob, as a position relative to 0 dB.
+pub const MIXER_FADER_TOP: f64 = 1.25;
+/// Level of FL's volume controls. Matches FL 26 renders within 0.01 dB between -31 and +5.6 dB,
+/// and the -5.2 dB FL shows for a channel at its default volume.
+pub const FL_FADER: FaderLaw = FaderLaw { taper: 11.0 };
 
 /// Convert an FL Studio mixer fader raw integer (`0..=16000`, `12800` = 0 dB unity)
 /// into Oxitone linear bus gain (`0.0..=2.0`).
 pub fn fl_mixer_volume_to_linear(raw: i32) -> f64 {
-    if raw <= 0 {
-        return 0.0;
-    }
-    let norm = (raw as f64 / 12_800.0).clamp(0.0, 1.25);
-    if norm <= 1.0 {
-        norm.powi(3).clamp(0.0, 2.0)
-    } else {
-        let over = (norm - 1.0) / 0.25;
-        10f64.powf((over * 5.6) / 20.0).clamp(0.0, 2.0)
-    }
+    FL_FADER.gain((f64::from(raw) / UNITY_VOLUME).clamp(0.0, MIXER_FADER_TOP))
 }
 
-/// Convert an FL Channel Rack volume (`0..=12800`, default `10000` ~= -5.2 dB) into Oxitone linear gain (`0.0..=2.0`).
+/// Convert an FL Channel Rack volume (`0..=12800`, default `10000` ~= -5.2 dB) into Oxitone linear
+/// gain (`0.0..=2.0`).
 pub fn fl_channel_volume_to_linear(raw: u32) -> f64 {
-    if raw == 0 {
-        return 0.0;
-    }
-    (raw as f64 / 12_800.0).clamp(0.0, 2.0)
+    FL_FADER.gain((f64::from(raw) / UNITY_VOLUME).clamp(0.0, MIXER_FADER_TOP))
 }
 
 /// Convert an FL Channel Rack pan (`0..=12800`, center `6400`) to Oxitone bipolar pan (`-1.0..=1.0`).
@@ -45,12 +44,22 @@ pub fn fl_mixer_pan_to_bipolar(raw: i32) -> f64 {
     (raw as f64 / 6_400.0).clamp(-1.0, 1.0)
 }
 
-/// Convert an FL Mixer send knob raw integer (`0..=16000`, `12800` = 100% unity) into Oxitone send ratio (`0.0..=1.0`).
-pub fn fl_send_level_to_ratio(raw: i32) -> f64 {
-    if raw <= 0 {
-        return 0.0;
-    }
-    (raw as f64 / 12_800.0).clamp(0.0, 1.0)
+/// Convert an FL Mixer send knob raw integer (`0..=16000`, `12800` = 100% unity) into a linear
+/// send gain. The knob follows the fader curve; Oxitone sends stop at unity.
+pub fn fl_send_level_to_gain(raw: i32) -> f64 {
+    fl_mixer_volume_to_linear(raw)
+}
+
+/// Destination insert when the low half of a packed mixer parameter ID is a send level.
+pub fn decode_send_destination(lo: u16) -> Option<usize> {
+    let base = if (MIXER_LO_SEND_BASE..MIXER_LO_SEND_END).contains(&lo) {
+        MIXER_LO_SEND_BASE
+    } else if (MIXER_LO_SEND_BASE_FL25..MIXER_LO_SEND_END_FL25).contains(&lo) {
+        MIXER_LO_SEND_BASE_FL25
+    } else {
+        return None;
+    };
+    Some(usize::from(lo - base))
 }
 
 /// Decode `EV_INSERT_ROUTING` (235) byte array (`bytes[dest] != 0` indicates active route to `dest`).
@@ -124,11 +133,10 @@ pub fn apply_init_events(bytes: &[u8], inserts: &mut BTreeMap<usize, RawFlpMixer
             MIXER_LO_STEREO_SEP if fx_slot == 0 => {
                 insert.raw_stereo_sep = value;
             }
-            send_lo
-                if fx_slot == 0 && (MIXER_LO_SEND_BASE..MIXER_LO_SEND_END).contains(&send_lo) =>
-            {
-                let dest = usize::from(send_lo - MIXER_LO_SEND_BASE);
-                insert.send_levels.insert(dest, value);
+            _ if fx_slot == 0 => {
+                if let Some(dest) = decode_send_destination(lo) {
+                    insert.send_levels.insert(dest, value);
+                }
             }
             _ => {}
         }

@@ -122,7 +122,7 @@ pub fn render_arrangement_ts(
                 let _ = writeln!(out, "  {var}.pattern(patterns.{pat_var}).at({pos});");
             }
         }
-        for (idx, clip_id) in track.sample_clip_ids.iter().enumerate() {
+        for clip_id in &track.sample_clip_ids {
             let Some(clip) = smp_clips_by_id.get(clip_id.as_str()).copied() else {
                 continue;
             };
@@ -133,6 +133,9 @@ pub fn render_arrangement_ts(
             let mut opts = Vec::new();
             if let Some(dur) = clip.duration_beats {
                 opts.push(format!("durationBeats: {}", format_beat_ts(dur)));
+            }
+            if let Some(offset) = clip.source_offset_beats {
+                opts.push(format!("sourceOffsetBeats: {}", format_beat_ts(offset)));
             }
             if let Some(gain) = clip.gain {
                 if (gain - 1.0).abs() > 1e-6 {
@@ -162,19 +165,10 @@ pub fn render_arrangement_ts(
             } else {
                 format!(", {{ {} }}", opts.join(", "))
             };
-            if let Some(off) = clip.source_offset_beats {
-                let svar = format!("{var}Audio{}", idx + 1);
-                let _ = writeln!(
-                    out,
-                    "  const {svar} = {var}.sample(samples.{smp_var}).at({pos}{opts_arg});"
-                );
-                let _ = writeln!(out, "  {svar}.sourceOffsetBeats = {};", format_beat_ts(off));
-            } else {
-                let _ = writeln!(
-                    out,
-                    "  {var}.sample(samples.{smp_var}).at({pos}{opts_arg});"
-                );
-            }
+            let _ = writeln!(
+                out,
+                "  {var}.sample(samples.{smp_var}).at({pos}{opts_arg});"
+            );
         }
     }
 

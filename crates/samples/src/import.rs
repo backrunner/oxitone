@@ -10,10 +10,20 @@ use crate::inspect::{read_sample, sample_info, validate_path};
 
 /// Publish normalized PCM under its WAV content hash, leaving the source untouched.
 pub fn cache_sample(request: &CacheSampleRequest) -> Result<CachedSampleInfo, OxitoneError> {
+    cache_transposed_sample(request, 1.0)
+}
+
+/// Like [`cache_sample`], with the declared sample rate scaled by `ratio`: the same frames play
+/// `ratio` times faster and higher.
+pub fn cache_transposed_sample(
+    request: &CacheSampleRequest,
+    ratio: f64,
+) -> Result<CachedSampleInfo, OxitoneError> {
     check_protocol_version(&request.protocol_version)?;
     validate_path(&request.path, "path")?;
     validate_path(&request.cache_dir, "cacheDir")?;
-    let decoded = read_sample(Path::new(&request.path))?;
+    let mut decoded = read_sample(Path::new(&request.path))?;
+    decoded.sample_rate = (f64::from(decoded.sample_rate) * ratio).round() as u32;
     let info = sample_info(&decoded);
     let header = super::cache_wav::header(&decoded).map_err(|mut error| {
         error.path = Some(request.path.clone());

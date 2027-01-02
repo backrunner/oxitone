@@ -2,10 +2,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use oxitone_core::wire::{PatternClipSpec, SampleClipSpec, TrackSpec};
+use oxitone_core::wire::{PatternClipSpec, SampleClipSpec, TempoSync, TrackSpec};
 use oxitone_core::Beat;
 
 use super::patterns::MappedPatterns;
+use super::sample_timing::SampleTiming;
 use super::samples::ImportedSampleTable;
 use crate::diagnostics::DiagnosticCollector;
 use crate::ir::ImportedProject;
@@ -17,6 +18,8 @@ pub struct MappedPlaylist {
     pub pattern_clips: Vec<PatternClipSpec>,
     pub sample_clips: Vec<SampleClipSpec>,
     pub track_ids: BTreeMap<usize, String>,
+    /// Start, length and pitch of each sample clip, in `sample_clips` order.
+    pub sample_timings: Vec<SampleTiming>,
 }
 
 /// Convert IR playlist tracks and clips into Oxitone `TrackSpec`, `PatternClipSpec`, and `SampleClipSpec`.
@@ -30,6 +33,7 @@ pub fn map_playlist(
     let mut tracks = Vec::new();
     let mut pattern_clips = Vec::new();
     let mut sample_clips = Vec::new();
+    let mut sample_timings = Vec::new();
     let mut track_ids = BTreeMap::new();
     let mut next_pat_clip = 1usize;
     let mut next_smp_clip = 1usize;
@@ -121,18 +125,22 @@ pub fn map_playlist(
             let clip_id = format!("scl_{next_smp_clip:04}");
             next_smp_clip += 1;
             smp_clip_ids.push(clip_id.clone());
+            sample_timings.push(SampleTiming {
+                trim_seconds: clip.source_offset_seconds.filter(|s| *s > 0.0),
+                stretch: clip.stretch,
+            });
             sample_clips.push(SampleClipSpec {
                 id: clip_id,
                 sample_id: sample_id.clone(),
                 track_id: track_id.clone(),
                 start_beat: clip.start_beat,
                 duration_beats: clip.duration_beats.filter(|d| d.numerator() > 0),
-                source_offset_beats: clip.source_offset_beats.filter(|o| o.numerator() > 0),
+                source_offset_beats: None,
                 gain: Some(clip.gain.clamp(0.0, 2.0)),
                 pan: Some(clip.pan.clamp(-1.0, 1.0)),
                 rate: None,
                 loop_spec: None,
-                tempo_sync: Some(clip.tempo_sync),
+                tempo_sync: Some(TempoSync::Off),
                 stretch_algorithm: None,
                 enabled: if clip.enabled { None } else { Some(false) },
             });
@@ -217,6 +225,7 @@ pub fn map_playlist(
         pattern_clips,
         sample_clips,
         track_ids,
+        sample_timings,
     }
 }
 

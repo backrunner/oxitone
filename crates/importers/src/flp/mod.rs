@@ -9,8 +9,11 @@ pub mod parser;
 mod parser_state;
 pub mod raw;
 pub mod reader;
+pub mod stretch;
 pub mod to_ir;
 mod to_ir_arrangement;
+mod to_ir_automation;
+mod to_ir_patterns;
 pub mod wrapper;
 
 use std::collections::BTreeMap;

@@ -1,16 +1,16 @@
-//! FL Studio automation clip envelope (`EV_AUTOMATION_CHANNELS` 234) and remote-control link
-//! (`EV_AUTOMATION_LINK` 227) decoding and target resolution.
+//! FL Studio automation clip envelope (`EV_AUTOMATION_CHANNELS` 234), initial control values
+//! (`EV_INIT_CONTROLS` 216) and remote-control link (`EV_AUTOMATION_LINK` 227) decoding.
 
 use super::event_ids::{
-    GLOBAL_HI_BASE, GLOBAL_LO_MASTER_VOL, GLOBAL_LO_TEMPO, MIXER_LO_PAN, MIXER_LO_SEND_BASE,
-    MIXER_LO_SEND_END, MIXER_LO_VOLUME,
+    GLOBAL_HI_BASE, GLOBAL_LO_MASTER_VOL, GLOBAL_LO_TEMPO, MIXER_LO_PAN, MIXER_LO_VOLUME,
 };
-use super::mixer::decode_mixer_hi;
+use super::mixer::{decode_mixer_hi, decode_send_destination};
 use super::raw::{RawFlpAutomationData, RawFlpAutomationLink, RawFlpAutomationPoint};
 use crate::ir::{ImportedAutomationTarget, ImportedCurveMode};
 
 pub const AUTO_POINT_SIZE: usize = 24;
 pub const AUTO_LINK_RECORD_SIZE: usize = 20;
+const INIT_CONTROL_RECORD_SIZE: usize = 12;
 
 // Canonical packed 32-bit target IDs inside `EV_AUTOMATION_LINK` (227) `[..][param_id: u32][..]`.
 pub const LINK_TARGET_TEMPO: u32 = ((GLOBAL_HI_BASE as u32) << 16) | (GLOBAL_LO_TEMPO as u32);
@@ -33,15 +33,16 @@ pub const fn pack_mixer_param(hi_base: u16, insert_index: usize, fx_slot: usize,
 /// Real FL Studio `ev 234` layout:
 /// - 21-byte header: `[version: u32][64: u32][flags: u8][u32][u32][point_count: u32 @ offset 17]`
 /// - `point_count` records of 24 bytes each starting at offset 21:
-///   `[0..8] delta_beats: f64`, `[8..16] value: f64`, `[16..20] tension: f32`, `[20..24] flags: u32`
-///   where curve mode sits in byte 23 (`(flags >> 24) & 0xFF`) or byte 20 if high byte is zero.
+///   `[0..8] delta_beats: f64`, `[8..16] value: f64`, `[16..20] tension: f32`, `[20] curve mode`,
+///   `[23] tension sign` (`0` on the first point, then `1` / `2` / `0xFF` for positive / zero /
+///   negative). Mode and tension describe the segment that ends at the point.
 /// - Followed by a 112-byte envelope footer (LFO/channel metadata).
 pub fn decode_automation_data(bytes: &[u8]) -> Option<RawFlpAutomationData> {
     if bytes.len() < 21 + AUTO_POINT_SIZE {
         return None;
     }
-    let (header_len, point_count, min_value, max_value) = parse_header(bytes)?;
-    let body = bytes.get(header_len..)?;
+    let point_count = parse_point_count(bytes)?;
+    let body = bytes.get(21..)?;
     let max_points = body.len() / AUTO_POINT_SIZE;
     let count = (point_count as usize).min(max_points);
     if count == 0 {
@@ -57,7 +58,6 @@ pub fn decode_automation_data(bytes: &[u8]) -> Option<RawFlpAutomationData> {
             rec[8], rec[9], rec[10], rec[11], rec[12], rec[13], rec[14], rec[15],
         ]);
         let tension = f32::from_le_bytes([rec[16], rec[17], rec[18], rec[19]]);
-        let flags = u32::from_le_bytes([rec[20], rec[21], rec[22], rec[23]]);
         if !delta.is_finite() || !value.is_finite() {
             continue;
         }
@@ -68,14 +68,6 @@ pub fn decode_automation_data(bytes: &[u8]) -> Option<RawFlpAutomationData> {
         } else {
             break;
         }
-        // Real FL stores the segment curve mode in bits 24..31 (`rec[23]`); fall back to low byte
-        // if bits 24..31 are 0 and low byte carries a mode code.
-        let hi_mode = ((flags >> 24) & 0xFF) as u8;
-        let mode = if hi_mode != 0 {
-            hi_mode
-        } else {
-            (flags & 0xFF) as u8
-        };
         points.push(RawFlpAutomationPoint {
             beat_offset: acc_beats,
             value: value.clamp(0.0, 1.0),
@@ -84,20 +76,16 @@ pub fn decode_automation_data(bytes: &[u8]) -> Option<RawFlpAutomationData> {
             } else {
                 0.0
             },
-            mode,
+            mode: rec[20],
         });
     }
     if points.is_empty() {
         return None;
     }
-    Some(RawFlpAutomationData {
-        points,
-        min_value,
-        max_value,
-    })
+    Some(RawFlpAutomationData { points })
 }
 
-fn parse_header(bytes: &[u8]) -> Option<(usize, u32, f64, f64)> {
+fn parse_point_count(bytes: &[u8]) -> Option<u32> {
     // Real FL Studio 9..26 `ev 234` 21-byte header:
     // `[version: u32][64: u32][u8][u32][u32][point_count: u32 @ offset 17]`
     if bytes.len() >= 21 + AUTO_POINT_SIZE {
@@ -113,11 +101,25 @@ fn parse_header(bytes: &[u8]) -> Option<(usize, u32, f64, f64)> {
                 && v0.is_finite()
                 && (-1.0..=2.0).contains(&v0)
             {
-                return Some((21, count21, 0.0, 1.0));
+                return Some(count21);
             }
         }
     }
     None
+}
+
+/// Read the tempo FL resets to when the song starts from `EV_INIT_CONTROLS` (216): 12-byte records
+/// `[position: u32][param_id: u32][value: u32]`, with the tempo in thousandths of a BPM.
+pub fn decode_initial_tempo(bytes: &[u8]) -> Option<f64> {
+    bytes
+        .chunks_exact(INIT_CONTROL_RECORD_SIZE)
+        .find_map(|rec| {
+            let position = u32::from_le_bytes([rec[0], rec[1], rec[2], rec[3]]);
+            let param_id = u32::from_le_bytes([rec[4], rec[5], rec[6], rec[7]]);
+            let value = u32::from_le_bytes([rec[8], rec[9], rec[10], rec[11]]);
+            (position == 0 && param_id == LINK_TARGET_TEMPO && value > 0)
+                .then(|| f64::from(value) / 1000.0)
+        })
 }
 
 /// Decode a single `EV_AUTOMATION_LINK` (227) 20-byte remote-control record:
@@ -140,8 +142,7 @@ pub fn decode_automation_links(bytes: &[u8]) -> Vec<RawFlpAutomationLink> {
 /// (Stairs/Wave/Pulse/DoubleCurve) downgraded to linear/smooth/tension.
 pub fn map_curve_mode(mode: u8, tension: f32) -> (ImportedCurveMode, bool) {
     match mode {
-        // Real FL `ev 234` flags: 0 = single curve, 1 = double curve, 2 = hold (or default end marker),
-        // 10 = smooth. Note: on the last point FL writes 0x0200_0000 as a hold/terminal flag.
+        // 0 = single curve, 1 = double curve, 2 = hold, 10 = smooth.
         2 => (ImportedCurveMode::Step, false),
         10 => (ImportedCurveMode::Smooth, false),
         0 | 7 | 11 => {
@@ -179,15 +180,17 @@ pub fn resolve_link_target(link: &RawFlpAutomationLink) -> ImportedAutomationTar
             return match lo {
                 MIXER_LO_VOLUME => ImportedAutomationTarget::MixerLevel(insert_idx),
                 MIXER_LO_PAN => ImportedAutomationTarget::MixerBalance(insert_idx),
-                send_lo if (MIXER_LO_SEND_BASE..MIXER_LO_SEND_END).contains(&send_lo) => {
-                    ImportedAutomationTarget::MixerSend {
+                other => decode_send_destination(other).map_or_else(
+                    || {
+                        ImportedAutomationTarget::Unresolved(format!(
+                            "flp.mixer[{insert_idx}].param(0x{other:04x})"
+                        ))
+                    },
+                    |target_bus| ImportedAutomationTarget::MixerSend {
                         source_bus: insert_idx,
-                        target_bus: usize::from(send_lo - MIXER_LO_SEND_BASE),
-                    }
-                }
-                other => ImportedAutomationTarget::Unresolved(format!(
-                    "flp.mixer[{insert_idx}].param(0x{other:04x})"
-                )),
+                        target_bus,
+                    },
+                ),
             };
         }
         return ImportedAutomationTarget::Unresolved(format!(

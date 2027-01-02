@@ -1,11 +1,13 @@
 //! Format-agnostic intermediate representation (IR) shared by all DAW project importers.
 
+pub mod fader;
 pub mod timing;
+
+pub use fader::FaderLaw;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use oxitone_core::wire::TempoSync;
 use oxitone_core::Beat;
 
 /// Normalized representation of an imported DAW project before Oxitone mapping.
@@ -78,8 +80,8 @@ pub struct ImportedMixerBus {
 #[derive(Debug, Clone)]
 pub struct ImportedSend {
     pub target_bus_index: usize,
-    /// Linear send gain in `0..=1`. Ignored when `sidechain` is true (mapped to detector gain 1.0).
-    pub ratio: f64,
+    /// Linear send gain. Ignored when `sidechain` is true (mapped to detector gain 1.0).
+    pub gain: f64,
     pub sidechain: bool,
     pub pre_fader: bool,
 }
@@ -113,6 +115,7 @@ pub struct ImportedChannel {
     pub raw_plugin_state: Option<Vec<u8>>,
     pub external_plugin: Option<ImportedExternalPlugin>,
     pub sample_path: Option<String>,
+    /// MIDI key at which the channel sounds untransposed; a higher one sounds lower.
     pub root_key: u8,
     pub level: f64,
     pub pan: f64,
@@ -162,11 +165,31 @@ pub struct ImportedSampleClip {
     pub channel_source_index: usize,
     pub start_beat: Beat,
     pub duration_beats: Option<Beat>,
-    pub source_offset_beats: Option<Beat>,
+    /// Content trimmed off the front, in seconds of the unstretched recording.
+    pub source_offset_seconds: Option<f64>,
+    /// Absent when the recording plays at its own speed and pitch.
+    pub stretch: Option<ImportedStretch>,
     pub gain: f64,
     pub pan: f64,
-    pub tempo_sync: TempoSync,
     pub enabled: bool,
+}
+
+/// How long a whole recording lasts when a clip plays it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ContentLength {
+    /// A musical length that follows the tempo.
+    Beats(f64),
+    /// A multiple of the recording's own duration.
+    Native(f64),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ImportedStretch {
+    pub length: ContentLength,
+    /// Transposition that leaves the length alone.
+    pub pitch_cents: i32,
+    /// The pitch follows the speed, like tape.
+    pub resample: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -197,6 +220,7 @@ pub enum ImportedCurveMode {
 pub struct ImportedAutomationPoint {
     pub beat: Beat,
     pub value: f64,
+    /// Shape of the segment that starts at this point.
     pub mode: ImportedCurveMode,
 }
 
@@ -206,8 +230,12 @@ pub struct ImportedAutomationLane {
     pub name: String,
     pub target: ImportedAutomationTarget,
     pub points: Vec<ImportedAutomationPoint>,
+    /// Lane output at point values 0 and 1: BPM for [`ImportedAutomationTarget::ProjectTempo`], a
+    /// fader position when `fader` is set, otherwise a 0..1 fraction of the target's range.
+    /// `min_value` may exceed `max_value`.
     pub min_value: f64,
     pub max_value: f64,
+    pub fader: Option<FaderLaw>,
 }
 
 #[derive(Debug, Clone)]

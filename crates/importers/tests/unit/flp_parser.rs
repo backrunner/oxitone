@@ -50,11 +50,12 @@ fn make_real_ev234(points: &[(f64, f64, f32, u8)]) -> Vec<u8> {
     b.extend_from_slice(&4u32.to_le_bytes());
     b.extend_from_slice(&3u32.to_le_bytes());
     b.extend_from_slice(&(points.len() as u32).to_le_bytes()); // count @ offset 17
-    for &(delta, val, tension, mode) in points {
+    for (index, &(delta, val, tension, mode)) in points.iter().enumerate() {
         b.extend_from_slice(&delta.to_le_bytes());
         b.extend_from_slice(&val.to_le_bytes());
         b.extend_from_slice(&tension.to_le_bytes());
-        b.extend_from_slice(&(u32::from(mode) << 24).to_le_bytes());
+        let tension_sign = if index == 0 { 0 } else { 2 };
+        b.extend_from_slice(&[mode, 0, 0, tension_sign]);
     }
     b.extend_from_slice(&[0u8; 112]); // FL 112-byte envelope footer
     b
@@ -91,7 +92,7 @@ fn parses_fl20_channels_notes_mixer_fx_layers_and_automation() {
     push_data(
         &mut dt,
         EV_AUTOMATION_CHANNELS,
-        &make_real_ev234(&[(0.0, 0.4, 0.0, 0), (4.0, 0.6, 0.0, 2)]),
+        &make_real_ev234(&[(0.0, 0.4, 0.0, 0), (4.0, 0.6, 0.0, 0), (1.0, 0.2, 0.0, 2)]),
     );
 
     // Channel 2: Layer controlling Channel 0
@@ -167,7 +168,12 @@ fn parses_fl20_channels_notes_mixer_fx_layers_and_automation() {
     assert_eq!(parsed.mixer_inserts[&1].routed_to, vec![0]);
     assert_eq!(parsed.slide_note_count, 1);
     assert_eq!(parsed.patterns[&1].notes.len(), 1);
-    assert_eq!(parsed.automation_clips[&1].points.len(), 2);
+    let modes: Vec<u8> = parsed.automation_clips[&1]
+        .points
+        .iter()
+        .map(|point| point.mode)
+        .collect();
+    assert_eq!(modes, [0, 0, 2]);
     assert_eq!(parsed.automation_links.len(), 2);
 }
 

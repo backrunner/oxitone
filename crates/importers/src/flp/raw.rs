@@ -2,6 +2,8 @@
 
 use std::collections::BTreeMap;
 
+use super::stretch::RawFlpStretch;
+
 /// Raw FLP project assembled directly from the `FLhd` + `FLdt` event stream.
 #[derive(Debug, Clone)]
 pub struct RawFlpProject {
@@ -9,7 +11,10 @@ pub struct RawFlpProject {
     pub version: Option<String>,
     pub version_tuple: Option<(u32, u32)>,
     pub title: Option<String>,
+    /// Tempo knob position when the project was saved.
     pub bpm: f64,
+    /// Tempo FL resets to when the song starts, if the control was initialized.
+    pub initial_bpm: Option<f64>,
     pub bar_steps: Option<u8>,
     pub steps_per_beat: Option<u8>,
     pub time_sig_num: Option<u8>,
@@ -32,6 +37,7 @@ impl RawFlpProject {
             version_tuple: None,
             title: None,
             bpm: 130.0,
+            initial_bpm: None,
             bar_steps: None,
             steps_per_beat: None,
             time_sig_num: None,
@@ -77,6 +83,11 @@ pub struct RawFlpChannel {
     pub raw_volume: u32,
     /// Raw pan (`0..=12800`, center `6400`).
     pub raw_pan: u32,
+    /// MIN and MAX knobs of an automation clip (`0..=12800` each); they share the event that
+    /// carries pan and volume on other channels.
+    pub automation_range: Option<(u32, u32)>,
+    pub stretch: RawFlpStretch,
+    /// Key at which the channel sounds untransposed (default C5, 60).
     pub root_key: u8,
     pub mixer_insert: usize,
     /// Child channel indices for FL Layer channels (`EV_LAYER_CHILD` = 94).
@@ -96,6 +107,8 @@ impl RawFlpChannel {
             enabled: true,
             raw_volume: 10_000,
             raw_pan: 6_400,
+            automation_range: None,
+            stretch: RawFlpStretch::default(),
             root_key: 60,
             mixer_insert: 0,
             layer_children: Vec::new(),
@@ -221,7 +234,12 @@ pub struct RawFlpPlaylistItem {
     /// Set for legacy FL 9 pattern block rows (`pattern_base == 0 && item_index == 0x6000`).
     pub legacy_pattern_index: Option<usize>,
     pub muted: bool,
+    /// Trimmed-off start of a pattern clip.
     pub start_offset_ticks: Option<u32>,
+    /// Trimmed-off start of a channel clip: beats for automation, milliseconds for audio.
+    pub channel_offset: Option<f64>,
+    /// Stretch of this clip on top of its channel's; 1 before FL 25.
+    pub stretch_factor: f64,
 }
 
 #[derive(Debug, Clone)]
@@ -255,6 +273,7 @@ impl RawFlpArrangement {
 pub struct RawFlpAutomationPoint {
     pub beat_offset: f64,
     pub value: f64,
+    /// Tension and curve mode of the segment that ends at this point.
     pub tension: f32,
     pub mode: u8,
 }
@@ -262,8 +281,6 @@ pub struct RawFlpAutomationPoint {
 #[derive(Debug, Clone)]
 pub struct RawFlpAutomationData {
     pub points: Vec<RawFlpAutomationPoint>,
-    pub min_value: f64,
-    pub max_value: f64,
 }
 
 #[derive(Debug, Clone)]

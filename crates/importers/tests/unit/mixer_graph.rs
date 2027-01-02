@@ -36,13 +36,13 @@ fn sidechain_maps_to_unity_detector_gain_and_cycles_are_broken() {
             sends: vec![
                 ImportedSend {
                     target_bus_index: 0,
-                    ratio: 1.0,
+                    gain: 1.0,
                     sidechain: false,
                     pre_fader: false,
                 },
                 ImportedSend {
                     target_bus_index: 2,
-                    ratio: 0.0,
+                    gain: 0.0,
                     sidechain: true,
                     pre_fader: false,
                 },
@@ -60,14 +60,14 @@ fn sidechain_maps_to_unity_detector_gain_and_cycles_are_broken() {
             sends: vec![
                 ImportedSend {
                     target_bus_index: 0,
-                    ratio: 1.0,
+                    gain: 1.0,
                     sidechain: false,
                     pre_fader: false,
                 },
                 // Deliberate feedback loop back to Kick (1)
                 ImportedSend {
                     target_bus_index: 1,
-                    ratio: 0.5,
+                    gain: 0.5,
                     sidechain: false,
                     pre_fader: false,
                 },
@@ -163,7 +163,7 @@ fn extreme_3xosc_detune_and_unrouted_mixer_send_automation_do_not_panic_or_break
         has_explicit_routing: true,
         sends: vec![ImportedSend {
             target_bus_index: 0,
-            ratio: 1.0,
+            gain: 1.0,
             sidechain: false,
             pre_fader: false,
         }],
@@ -183,6 +183,7 @@ fn extreme_3xosc_detune_and_unrouted_mixer_send_automation_do_not_panic_or_break
         }],
         min_value: 0.0,
         max_value: 1.0,
+        fader: None,
     });
     project.automation_lanes.push(ImportedAutomationLane {
         source_channel_index: 1,
@@ -198,6 +199,7 @@ fn extreme_3xosc_detune_and_unrouted_mixer_send_automation_do_not_panic_or_break
         }],
         min_value: 0.0,
         max_value: 1.0,
+        fader: None,
     });
     project.tracks.push(ImportedTrack {
         source_index: 0,

@@ -2,7 +2,7 @@
 
 use oxitone_core::OxitoneError;
 
-use super::automation::decode_automation_links;
+use super::automation::{decode_automation_links, decode_initial_tempo};
 use super::event_ids::*;
 use super::mixer::{apply_init_events, reconcile_fx_slot_states};
 use super::parser_state::{FlpParserState, NameContext};
@@ -11,6 +11,7 @@ use super::reader::{
     decode_ascii_string, decode_events, decode_flp_text, parse_container, parse_fl_version,
     EventValue,
 };
+use super::stretch::decode_channel_stretch;
 
 /// Parse raw `.flp` bytes into a [`RawFlpProject`].
 pub fn parse_flp_bytes(bytes: &[u8]) -> Result<RawFlpProject, OxitoneError> {
@@ -116,13 +117,22 @@ pub fn parse_flp_bytes(bytes: &[u8]) -> Result<RawFlpProject, OxitoneError> {
                 if let Some(ch) = state.cur_channel_mut() {
                     ch.raw_pan = u32::from_le_bytes([data[0], data[1], data[2], data[3]]);
                     ch.raw_volume = u32::from_le_bytes([data[4], data[5], data[6], data[7]]);
+                    if ch.chan_type == CHAN_TYPE_AUTOMATION {
+                        ch.automation_range = Some((ch.raw_pan, ch.raw_volume));
+                    }
                 }
             }
-            (EV_CHAN_PARAMS, EventValue::Data(data)) if data.len() >= 12 => {
+            (EV_CHAN_SAMPLER_PARAMS, EventValue::Data(data)) => {
                 if let Some(ch) = state.cur_channel_mut() {
-                    if data[8] <= 127 {
-                        ch.root_key = data[8];
-                    }
+                    ch.stretch = decode_channel_stretch(data).unwrap_or_default();
+                }
+            }
+            (EV_INIT_CONTROLS, EventValue::Data(data)) if state.current_channel.is_none() => {
+                state.project.initial_bpm = decode_initial_tempo(data);
+            }
+            (EV_CHAN_ROOT_NOTE, EventValue::Dword(note @ 0..=127)) => {
+                if let Some(ch) = state.cur_channel_mut() {
+                    ch.root_key = note as u8;
                 }
             }
 

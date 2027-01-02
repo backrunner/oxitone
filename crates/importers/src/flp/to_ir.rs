@@ -1,18 +1,20 @@
 //! Normalize [`RawFlpProject`] into format-agnostic [`ImportedProject`] IR with diagnostics.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use oxitone_core::{Beat, OxitoneError};
 
-use super::automation::{map_curve_mode, resolve_link_target};
 use super::event_ids::*;
 use super::mixer::{
     fl_channel_pan_to_bipolar, fl_channel_volume_to_linear, fl_mixer_pan_to_bipolar,
-    fl_mixer_volume_to_linear, fl_send_level_to_ratio,
+    fl_mixer_volume_to_linear, fl_send_level_to_gain,
 };
 use super::raw::RawFlpProject;
-use super::to_ir_arrangement::{build_arrangement, build_patterns, select_arrangement};
+use super::stretch::report_unsupported_stretch;
+use super::to_ir_arrangement::{build_arrangement, select_arrangement};
+use super::to_ir_automation::{automated_sends, build_automation_lanes, starting_bpm};
+use super::to_ir_patterns::build_patterns;
 use super::wrapper::parse_fruity_wrapper;
 use crate::diagnostics::DiagnosticCollector;
 use crate::ir::*;
@@ -25,7 +27,6 @@ pub fn raw_to_ir(
     source_base_dir: Option<PathBuf>,
     diagnostics: &mut DiagnosticCollector,
 ) -> Result<ImportedProject, OxitoneError> {
-    let bpm = normalize_bpm(raw.bpm, diagnostics);
     let time_signature = normalize_time_signature(raw, diagnostics);
     let steps_per_beat = raw.steps_per_beat.unwrap_or(4).max(1);
     let beats_per_bar = u64::from(time_signature.0) * 4 / u64::from(time_signature.1);
@@ -52,8 +53,8 @@ pub fn raw_to_ir(
         );
     }
 
+    report_unsupported_stretch(raw, diagnostics);
     let channels = build_channels(raw);
-    let mixer_buses = build_mixer_buses(raw);
     let patterns = build_patterns(raw, steps_per_beat, default_bar_beats, diagnostics)?;
     let automation_lanes = build_automation_lanes(raw, diagnostics)?;
     let selected_arr = select_arrangement(raw, arrangement_selector, diagnostics);
@@ -61,6 +62,8 @@ pub fn raw_to_ir(
         Some(arr) => build_arrangement(arr, raw, default_bar_beats, diagnostics)?,
         None => (Vec::new(), Vec::new()),
     };
+    let mixer_buses = build_mixer_buses(raw, &automated_sends(&automation_lanes, &tracks));
+    let bpm = normalize_bpm(starting_bpm(raw, &automation_lanes, &tracks), diagnostics);
 
     Ok(ImportedProject {
         source_format: "flp".to_string(),
@@ -147,7 +150,7 @@ fn build_channels(raw: &RawFlpProject) -> Vec<ImportedChannel> {
                 raw_plugin_state: ch.plugin_state.clone(),
                 external_plugin,
                 sample_path: ch.sample_path.clone(),
-                root_key: ch.root_key.min(127),
+                root_key: ch.root_key,
                 level: fl_channel_volume_to_linear(ch.raw_volume),
                 pan: fl_channel_pan_to_bipolar(ch.raw_pan),
                 mute: !ch.enabled,
@@ -157,7 +160,10 @@ fn build_channels(raw: &RawFlpProject) -> Vec<ImportedChannel> {
         .collect()
 }
 
-fn build_mixer_buses(raw: &RawFlpProject) -> Vec<ImportedMixerBus> {
+fn build_mixer_buses(
+    raw: &RawFlpProject,
+    automated_sends: &BTreeSet<(usize, usize)>,
+) -> Vec<ImportedMixerBus> {
     raw.mixer_inserts
         .values()
         .map(|ins| {
@@ -166,10 +172,12 @@ fn build_mixer_buses(raw: &RawFlpProject) -> Vec<ImportedMixerBus> {
                 .iter()
                 .map(|&dest| {
                     let raw_send = ins.send_levels.get(&dest).copied().unwrap_or(12_800);
-                    let sidechain = dest != 0 && raw_send == 0;
+                    // A send at zero feeds only sidechain inputs, unless a clip turns it up.
+                    let sidechain =
+                        dest != 0 && raw_send == 0 && !automated_sends.contains(&(ins.index, dest));
                     ImportedSend {
                         target_bus_index: dest,
-                        ratio: fl_send_level_to_ratio(raw_send),
+                        gain: fl_send_level_to_gain(raw_send),
                         sidechain,
                         pre_fader: false,
                     }
@@ -218,65 +226,4 @@ fn extract_external_plugin(
         return None;
     }
     parse_fruity_wrapper(state?)
-}
-
-fn build_automation_lanes(
-    raw: &RawFlpProject,
-    diagnostics: &mut DiagnosticCollector,
-) -> Result<Vec<ImportedAutomationLane>, OxitoneError> {
-    let mut lanes = Vec::new();
-    for (&ch_idx, data) in &raw.automation_clips {
-        let name = raw
-            .channels
-            .get(&ch_idx)
-            .map(|c| c.resolved_name())
-            .unwrap_or_else(|| format!("Automation {}", ch_idx + 1));
-        let target = raw
-            .automation_links
-            .iter()
-            .find(|l| l.channel_index == ch_idx)
-            .map(resolve_link_target)
-            .unwrap_or_else(|| {
-                ImportedAutomationTarget::Unresolved(format!("channel[{ch_idx}] (unlinked)"))
-            });
-        let mut points = Vec::with_capacity(data.points.len());
-        let mut approx_count = 0usize;
-        let last_idx = data.points.len().saturating_sub(1);
-        for (idx, pt) in data.points.iter().enumerate() {
-            // FL Studio marks the final envelope node with `mode == 2` as a terminal marker;
-            // keep non-terminal segments faithfully mapped and treat the terminal node as linear.
-            let mode_byte = if idx == last_idx && pt.mode == 2 {
-                0
-            } else {
-                pt.mode
-            };
-            let (mode, approx) = map_curve_mode(mode_byte, pt.tension);
-            if approx {
-                approx_count += 1;
-            }
-            points.push(ImportedAutomationPoint {
-                beat: Beat::from_f64(pt.beat_offset.max(0.0))?,
-                value: pt.value.clamp(0.0, 1.0),
-                mode,
-            });
-        }
-        if approx_count > 0 {
-            diagnostics.info(
-                "FLP_AUTOMATION_APPROXIMATED",
-                format!(
-                    "automation clip {name:?} contained {approx_count} specialized FL curve segment(s) approximated cleanly"
-                ),
-                Some(format!("channels[{ch_idx}]")),
-            );
-        }
-        lanes.push(ImportedAutomationLane {
-            source_channel_index: ch_idx,
-            name,
-            target,
-            points,
-            min_value: data.min_value,
-            max_value: data.max_value,
-        });
-    }
-    Ok(lanes)
 }

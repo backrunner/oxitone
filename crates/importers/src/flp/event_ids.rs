@@ -33,6 +33,8 @@ pub const EV_NEW_ARRANGEMENT: u8 = 99;
 pub const EV_MIX_SLICE_EXT: u8 = 104;
 
 // --- DWord events (128..=191) ---
+/// Key at which a channel sounds untransposed, written when it is not C5 (60).
+pub const EV_CHAN_ROOT_NOTE: u8 = 135;
 pub const EV_TIME_MARKER_TIME: u8 = 148;
 pub const EV_FINE_TEMPO: u8 = 156;
 pub const EV_TIME_MARKER_NUM: u8 = 158;
@@ -52,7 +54,10 @@ pub const EV_INSERT_NAME: u8 = 204;
 pub const EV_TIME_MARKER_NAME: u8 = 205;
 pub const EV_NEW_PLUGIN: u8 = 212;
 pub const EV_PLUGIN_PARAMS: u8 = 213;
-pub const EV_CHAN_PARAMS: u8 = 216;
+/// Sampler settings of a channel, including its time stretching.
+pub const EV_CHAN_SAMPLER_PARAMS: u8 = 215;
+/// Initial values of automated controls, written once before the first channel.
+pub const EV_INIT_CONTROLS: u8 = 216;
 pub const EV_BASIC_CHAN_PARAMS: u8 = 219;
 pub const EV_AUTOMATION_DATA: u8 = 223;
 pub const EV_PATTERN_NOTES: u8 = 224;
@@ -95,6 +100,9 @@ pub const MIXER_LO_FX_ENABLED: u16 = 0x1F00;
 pub const MIXER_LO_FX_MIX: u16 = 0x1F01;
 pub const MIXER_LO_SEND_BASE: u16 = 0x1F40;
 pub const MIXER_LO_SEND_END: u16 = 0x1FC0;
+/// Send levels moved here in FL 25 (`base + destination insert`).
+pub const MIXER_LO_SEND_BASE_FL25: u16 = 0x2000;
+pub const MIXER_LO_SEND_END_FL25: u16 = 0x2200;
 pub const MIXER_LO_VOLUME: u16 = 0x1FC0;
 pub const MIXER_LO_PAN: u16 = 0x1FC1;
 pub const MIXER_LO_STEREO_SEP: u16 = 0x1FC2;

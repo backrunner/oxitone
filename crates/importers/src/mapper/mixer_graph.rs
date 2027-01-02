@@ -1,13 +1,14 @@
-//! Mixer bus pruning, send/sidechain mapping, OXP/VST3 FX chain mapping, and DAG cycle breaking.
+//! Mixer bus pruning, send/sidechain mapping and OXP/VST3 FX chain mapping.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use oxitone_core::wire::{EffectRef, MixerChannelSpec, SendSpec};
 
+use super::mixer_cycles::break_mixer_cycles;
 use super::plugins::map_mixer_effect_slot;
 pub use super::plugins::TsMixerInsert;
 use crate::diagnostics::DiagnosticCollector;
-use crate::ir::{ImportedEffectSlot, ImportedMixerBus, ImportedProject};
+use crate::ir::{ImportedEffectSlot, ImportedMixerBus, ImportedProject, ImportedSend};
 use crate::options::ImportOptions;
 
 pub const MASTER_ID: &str = "mix_master";
@@ -66,7 +67,7 @@ pub fn map_mixer(
                 master_send_ratio = Some(0.0);
                 for send in &src.sends {
                     if send.target_bus_index == 0 {
-                        master_send_ratio = Some(send.ratio.clamp(0.0, 1.0));
+                        master_send_ratio = Some(send_ratio(send, &bus_id, diagnostics));
                         continue;
                     }
                     if send.target_bus_index == idx {
@@ -83,7 +84,7 @@ pub fn map_mixer(
                     let ratio = if send.sidechain {
                         1.0
                     } else {
-                        send.ratio.clamp(0.0, 1.0)
+                        send_ratio(send, &bus_id, diagnostics)
                     };
                     sends.push(SendSpec {
                         destination_id: dest_id.clone(),
@@ -198,7 +199,7 @@ fn compute_active_buses(
         let has_nonzero_nonmaster_send = bus
             .sends
             .iter()
-            .any(|s| s.target_bus_index != 0 && !s.sidechain && s.ratio > 0.0);
+            .any(|s| s.target_bus_index != 0 && !s.sidechain && s.gain > 0.0);
         let non_default = bus.name.is_some()
             || (bus.level - 1.0).abs() > 1e-4
             || bus.balance.abs() > 1e-4
@@ -218,7 +219,7 @@ fn compute_active_buses(
             if let Some(bus) = raw_by_idx.get(&idx) {
                 for send in &bus.sends {
                     if !send.sidechain
-                        && send.ratio > 0.0
+                        && send.gain > 0.0
                         && !active.contains(&send.target_bus_index)
                     {
                         added.push(send.target_bus_index);
@@ -237,64 +238,20 @@ fn compute_active_buses(
     active
 }
 
-/// Deterministically break any send/sidechain cycles so the resulting mixer graph is a valid DAG.
-pub fn break_mixer_cycles(buses: &mut [MixerChannelSpec], diagnostics: &mut DiagnosticCollector) {
-    let mut adj: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for bus in buses.iter() {
-        adj.insert(
-            bus.id.clone(),
-            bus.sends.iter().map(|s| s.destination_id.clone()).collect(),
+/// Oxitone sends cannot boost; a louder source send stops at unity.
+fn send_ratio(send: &ImportedSend, bus_id: &str, diagnostics: &mut DiagnosticCollector) -> f64 {
+    if send.gain > 1.0 {
+        diagnostics.warn(
+            "IMPORT_SEND_CLAMPED",
+            format!(
+                "send from {bus_id} to mixer track {} is {:+.1} dB; Oxitone sends stop at 0 dB",
+                send.target_bus_index,
+                20.0 * send.gain.log10()
+            ),
+            Some(format!("mixer.{bus_id}")),
         );
     }
-
-    let mut state: BTreeMap<String, u8> = BTreeMap::new();
-    let mut to_remove: BTreeSet<(String, String)> = BTreeSet::new();
-    let keys: Vec<String> = adj.keys().cloned().collect();
-    for node in keys {
-        if state.get(&node).copied().unwrap_or(0) == 0 {
-            dfs_break(&node, &adj, &mut state, &mut to_remove);
-        }
-    }
-
-    if !to_remove.is_empty() {
-        for bus in buses.iter_mut() {
-            bus.sends.retain(|send| {
-                let drop = to_remove.contains(&(bus.id.clone(), send.destination_id.clone()));
-                if drop {
-                    diagnostics.warn(
-                        "IMPORT_MIXER_CYCLE_BROKEN",
-                        format!(
-                            "removed cyclic mixer send {} -> {} to satisfy Oxitone DAG requirement",
-                            bus.id, send.destination_id
-                        ),
-                        Some(format!("mixer.{}", bus.id)),
-                    );
-                }
-                !drop
-            });
-        }
-    }
-}
-
-fn dfs_break(
-    node: &str,
-    adj: &BTreeMap<String, Vec<String>>,
-    state: &mut BTreeMap<String, u8>,
-    to_remove: &mut BTreeSet<(String, String)>,
-) {
-    state.insert(node.to_string(), 1);
-    if let Some(neighbors) = adj.get(node) {
-        for next in neighbors {
-            match state.get(next).copied().unwrap_or(0) {
-                1 => {
-                    to_remove.insert((node.to_string(), next.clone()));
-                }
-                0 => dfs_break(next, adj, state, to_remove),
-                _ => {}
-            }
-        }
-    }
-    state.insert(node.to_string(), 2);
+    send.gain.clamp(0.0, 1.0)
 }
 
 #[cfg(test)]

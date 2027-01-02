@@ -148,3 +148,15 @@ fn rejects_nonfinite_pcm_before_creating_cache() {
     );
     assert!(!Path::new(&fixture.request.cache_dir).exists());
 }
+
+#[test]
+fn a_transposed_copy_keeps_the_frames_and_scales_the_rate() {
+    let bytes = build_wav(1, 48_000, 24, false, &[0.25; 480], None);
+    let fixture = Fixture::new(&bytes);
+    let original = cache_sample(&fixture.request).unwrap();
+    let fifth = cache_transposed_sample(&fixture.request, 1.5).unwrap();
+    assert_eq!((fifth.sample_rate, fifth.frames), (72_000, 480));
+    assert_ne!(fifth.sha256, original.sha256);
+    assert_eq!(fifth.provenance.source_sha256, sha256_hex(&bytes));
+    assert_eq!(fifth.provenance.source_sample_rate, 48_000);
+}
