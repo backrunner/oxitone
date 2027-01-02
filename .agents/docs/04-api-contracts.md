@@ -549,6 +549,7 @@ export interface SampleClipSpec {
   trackId: EntityId;
   startBeat: Beat;
   durationBeats?: Beat;
+  sourceOffsetBeats?: Beat; // 存在时（含 0）片段是窗口，stretch/repitch 不按 durationBeats 缩放
   gain?: number;
   pan?: number;
   rate?: number;

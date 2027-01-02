@@ -15,6 +15,11 @@ import type { Sample } from "./sample.js";
 
 export interface SampleClipOptions {
   durationBeats?: number;
+  /**
+   * Beats skipped at the start of the sample. When set, even to 0, a `stretch` or `repitch` clip is
+   * a window into content that keeps its musical length instead of fitting it to `durationBeats`.
+   */
+  sourceOffsetBeats?: number;
   gain?: number;
   pan?: number;
   rate?: number;
@@ -36,6 +41,7 @@ export class SampleClip {
     options: SampleClipOptions = {},
   ) {
     if (options.durationBeats !== undefined) this.ensurePositive(options.durationBeats, "sampleClip.durationBeats");
+    if (options.sourceOffsetBeats !== undefined) this.ensureOffset(options.sourceOffsetBeats);
     if (options.loop !== undefined && options.loop.count !== undefined && options.loop.lastBeat !== undefined) {
       throw new OxitoneError(ErrorCode.InvalidProject, "loop count and lastBeat are mutually exclusive", {
         details: { path: "sampleClip.loop" },
@@ -65,6 +71,9 @@ export class SampleClip {
               },
             }),
         ...(options.durationBeats === undefined ? {} : { durationBeats: beatToWire(options.durationBeats) }),
+        ...(options.sourceOffsetBeats === undefined
+          ? {}
+          : { sourceOffsetBeats: beatToWire(options.sourceOffsetBeats) }),
       },
       "sampleClip",
     );
@@ -115,9 +124,7 @@ export class SampleClip {
     return b === undefined ? 0 : Number(b.numerator) / Number(b.denominator);
   }
   set sourceOffsetBeats(value: number) {
-    if (!Number.isFinite(value) || value < 0) {
-      throw new OxitoneError(ErrorCode.InvalidProject, "sample clip sourceOffsetBeats must be finite and >= 0");
-    }
+    this.ensureOffset(value);
     if (value === 0) {
       const next = { ...this.spec };
       delete next.sourceOffsetBeats;
@@ -193,6 +200,11 @@ export class SampleClip {
 
   toSpec(): SampleClipSpec {
     return structuredClone(this.spec);
+  }
+  private ensureOffset(value: number): void {
+    if (!Number.isFinite(value) || value < 0) {
+      throw new OxitoneError(ErrorCode.InvalidProject, "sample clip sourceOffsetBeats must be finite and >= 0");
+    }
   }
   private ensurePositive(value: number, path: string): void {
     if (!Number.isFinite(value) || value <= 0)

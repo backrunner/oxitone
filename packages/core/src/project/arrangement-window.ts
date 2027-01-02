@@ -43,8 +43,11 @@ export function applyTrimStart(project: Project, edit: Extract<ArrangementSingle
       throw new OxitoneError(ErrorCode.InvalidProject, "trimStart cannot precede sample source start");
     }
     const localDuration = toTrackDuration(project, clip.track, newLocalStart, edit.durationBeats);
+    const windowed = clip.toSpec().sourceOffsetBeats !== undefined;
     clip.relocate(clip.track, newLocalStart);
     clip.sourceOffsetBeats = Math.max(0, nextOffset);
+    // Back at the source start, a window must not turn into a clip fitted to its duration.
+    if (windowed) clip.markWindowed();
     clip.fitBeats(localDuration);
     return;
   }

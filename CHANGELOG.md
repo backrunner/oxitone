@@ -16,6 +16,8 @@ conventional commits (`type(scope): description`).
   to save CPU.
 - Bounce a track in place from its header in the DAW. One click renders the track, adds the audio on
   the same bus and switches the original off. Undo reverses it in one step.
+- Pass `sourceOffsetBeats` when placing a sample clip. Setting it, even to 0, keeps the musical length
+  of a stretched sample while `durationBeats` only cuts it.
 - `project.tempoSpan(startBeat, endBeat)` returns the elapsed seconds and BPM range between two
   beats, including tempo automation.
 - Read the effective sample rate and, where applicable, PCM depth and dither
@@ -96,6 +98,8 @@ conventional commits (`type(scope): description`).
 - Compile sample clips that start off the beat when their length or trimmed start comes from seconds.
   At an uneven tempo they could fail with "beat arithmetic overflowed". `beatsForSeconds` had the
   same problem.
+- Keep the speed of a split stretched clip when its left edge is dragged back to the start
+  of the sample.
 - Dragging the left edge of a clip in the DAW keeps its right edge in place.
 - Remove the DC offset and most of the aliasing of the wavetable `asymmetric` warp. The
   offset sat as little as 2 dB below the note and thumped on attack and release. Patches
