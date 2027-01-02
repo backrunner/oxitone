@@ -164,7 +164,7 @@ fn estimate_end(snapshot: &ProjectSnapshot, tempo: &CompiledTempoMap) -> Result<
         let duration = resolve_duration(clip, sample, &clock)?;
         end = end.max(
             clock
-                .project_beat(clip.start_beat.checked_add(Beat::from_f64(duration)?)?)
+                .project_beat(clip.start_beat.nearest_add(Beat::from_f64(duration)?)?)
                 .to_f64(),
         );
     }

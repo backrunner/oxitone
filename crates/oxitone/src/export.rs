@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use oxitone_core::beat::Beat;
 use oxitone_core::wire::{self, check_snapshot_version, ProjectSnapshot};
 use oxitone_core::{codes, OxitoneError};
-pub use oxitone_graph::compile::TempoSpan;
+pub use oxitone_graph::compile::{ProjectClock, TempoSpan};
 use oxitone_render::midi::{export_midi, MidiExportError, MidiExportOptions, MidiExportResult};
 use oxitone_render::{
     render_audio, RenderOptions, RenderPoint, RenderReport, SampleStore, StemMode,
@@ -44,6 +44,12 @@ pub fn resolve_tempo_span(
 ) -> Result<TempoSpan, OxitoneError> {
     check_snapshot_version(snapshot)?;
     oxitone_graph::compile::resolve_tempo_span(snapshot, start_beat, end_beat)
+}
+
+/// The effective clock of `snapshot`, baked once for many queries.
+pub fn project_clock(snapshot: &ProjectSnapshot) -> Result<ProjectClock, OxitoneError> {
+    check_snapshot_version(snapshot)?;
+    ProjectClock::new(snapshot)
 }
 
 fn finite_db(value: f64) -> f64 {

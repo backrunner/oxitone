@@ -10,7 +10,7 @@ use oxitone_transport::{
     TempoCurveSource,
 };
 
-use super::clock::active_playlist_tempo_clips;
+use super::clock::{active_playlist_tempo_clips, effective_tempo_table};
 
 /// Elapsed time and tempo over a closed Project beat span.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -71,7 +71,58 @@ pub fn resolve_beat_duration(
             "durationSeconds",
         ));
     }
-    end.checked_sub(start)
+    beats_between(start, end)
+}
+
+/// A short span can round to an end just before its start.
+fn beats_between(start: Beat, end: Beat) -> Result<Beat, OxitoneError> {
+    if end.to_f64() <= start.to_f64() {
+        return Ok(Beat::ZERO);
+    }
+    end.nearest_sub(start)
+}
+
+/// The Project's effective clock, baked once for many queries.
+pub struct ProjectClock(CompiledTempoMap);
+
+impl ProjectClock {
+    pub fn new(snapshot: &ProjectSnapshot) -> Result<Self, OxitoneError> {
+        let table = effective_tempo_table(snapshot, snapshot.sample_rate, snapshot.seed, 0.0)?;
+        TempoMap::compile(&table, snapshot.sample_rate).map(Self)
+    }
+
+    /// Beats that pass in `seconds` from `start`.
+    pub fn beats_for(&self, start: Beat, seconds: f64) -> Result<Beat, OxitoneError> {
+        let end = self.0.beat_to_seconds(start) + non_negative(seconds)?;
+        beats_between(start, self.0.seconds_to_beat(end))
+    }
+
+    /// The `sourceOffsetBeats` that skips `seconds` of native-speed content in a clip at `start`.
+    /// It spans the beats before the clip, or the first beats of the Project when the skip is
+    /// longer than the time before it (see `clips.rs`).
+    pub fn source_offset(&self, start: Beat, seconds: f64) -> Result<Beat, OxitoneError> {
+        let origin = self.0.beat_to_seconds(start) - non_negative(seconds)?;
+        if origin < 0.0 {
+            return Ok(self.0.seconds_to_beat(seconds));
+        }
+        beats_between(self.0.seconds_to_beat(origin), start)
+    }
+
+    /// Lowest and highest tempo between two beats.
+    pub fn bpm_range(&self, start: f64, end: f64) -> (f64, f64) {
+        self.0.bpm_range(start, end)
+    }
+}
+
+fn non_negative(seconds: f64) -> Result<f64, OxitoneError> {
+    if seconds.is_finite() && seconds >= 0.0 {
+        return Ok(seconds);
+    }
+    Err(OxitoneError::with_path(
+        codes::INVALID_PROJECT,
+        "durations must be finite and non-negative",
+        "seconds",
+    ))
 }
 
 /// Elapsed seconds and tempo range between two Project beats.

@@ -26,7 +26,7 @@ mod clock;
 mod clock_query;
 mod content_clock;
 pub use clock::{content_end, effective_tempo_table};
-pub use clock_query::{resolve_beat_duration, resolve_tempo_span, TempoSpan};
+pub use clock_query::{resolve_beat_duration, resolve_tempo_span, ProjectClock, TempoSpan};
 mod value;
 
 use std::collections::BTreeMap;

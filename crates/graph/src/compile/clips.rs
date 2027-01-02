@@ -124,13 +124,13 @@ pub(crate) fn plan_sample_clip(
         duration.to_f64()
     };
     let start_frame = clock.frame(clip.start_beat);
-    let end_beat = clip.start_beat.checked_add(duration)?;
+    let end_beat = clip.start_beat.nearest_add(duration)?;
     let end_frame = clock.frame(end_beat);
     let source_offset_beats = clip.source_offset_beats.unwrap_or(Beat::ZERO);
     let (origin_frame, source_offset_frames) = if source_offset_beats == Beat::ZERO {
         (start_frame, 0)
     } else if !oxitone_transport::beat_cmp(clip.start_beat, source_offset_beats).is_lt() {
-        let origin_beat = clip.start_beat.checked_sub(source_offset_beats)?;
+        let origin_beat = clip.start_beat.nearest_sub(source_offset_beats)?;
         let origin = clock.frame(origin_beat);
         (origin, start_frame.saturating_sub(origin))
     } else {

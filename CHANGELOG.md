@@ -93,6 +93,9 @@ conventional commits (`type(scope): description`).
 - Track stems keep automation clips that sit on other tracks. They used to render without them, so
   some stems change.
 - Audio dropped on a track without a channel gets one. It used to be silent.
+- Compile sample clips that start off the beat when their length or trimmed start comes from seconds.
+  At an uneven tempo they could fail with "beat arithmetic overflowed". `beatsForSeconds` had the
+  same problem.
 - Dragging the left edge of a clip in the DAW keeps its right edge in place.
 - Remove the DC offset and most of the aliasing of the wavetable `asymmetric` warp. The
   offset sat as little as 2 dB below the note and thumped on attack and release. Patches

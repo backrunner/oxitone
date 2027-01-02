@@ -101,6 +101,19 @@ impl Beat {
         Beat::checked(a.0 * b.0, a.1 * b.1)
     }
 
+    /// The sum, rounded to the nearest beat when the exact one does not fit the wire range. Beats
+    /// derived from seconds use most of the denominator already.
+    pub fn nearest_add(self, other: Beat) -> Result<Beat, OxitoneError> {
+        self.checked_add(other)
+            .or_else(|_| Beat::from_f64(self.to_f64() + other.to_f64()))
+    }
+
+    /// The difference, rounded like [`Beat::nearest_add`]. `other` must not be later than `self`.
+    pub fn nearest_sub(self, other: Beat) -> Result<Beat, OxitoneError> {
+        self.checked_sub(other)
+            .or_else(|_| Beat::from_f64(self.to_f64() - other.to_f64()))
+    }
+
     fn as_pair(&self) -> (i128, i128) {
         (self.numerator as i128, self.denominator as i128)
     }

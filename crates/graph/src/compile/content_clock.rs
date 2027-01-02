@@ -19,7 +19,7 @@ impl ContentClock for TrackClock<'_> {
         Ok(self.duration_beats(start, seconds))
     }
     fn seconds_for(&self, start: Beat, beats: f64) -> Result<f64, OxitoneError> {
-        let end = start.checked_add(Beat::from_f64(beats)?)?;
+        let end = start.nearest_add(Beat::from_f64(beats)?)?;
         Ok(self.seconds(end) - self.seconds(start))
     }
 }

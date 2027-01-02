@@ -16,6 +16,20 @@ fn arithmetic_stays_reduced() {
 }
 
 #[test]
+fn nearest_arithmetic_rounds_what_does_not_fit() {
+    let third = Beat::new(1, 3).unwrap();
+    let fine = Beat::new(4_294_967_291, 4_294_967_290).unwrap();
+    assert!(fine.checked_add(third).is_err() && fine.checked_sub(third).is_err());
+    let sum = fine.nearest_add(third).unwrap().to_f64();
+    assert!((sum - fine.to_f64() - third.to_f64()).abs() < 1e-15);
+    let difference = fine.nearest_sub(third).unwrap().to_f64();
+    assert!((difference - fine.to_f64() + third.to_f64()).abs() < 1e-15);
+    // Sums that fit stay exact, and time never runs backwards.
+    assert_eq!(third.nearest_add(third).unwrap(), Beat::new(2, 3).unwrap());
+    assert!(third.nearest_sub(fine).is_err());
+}
+
+#[test]
 fn f64_round_trip() {
     for (num, den) in [(0, 1), (1, 2), (1, 3), (15, 4), (1, 25)] {
         let b = Beat::new(num, den).unwrap();

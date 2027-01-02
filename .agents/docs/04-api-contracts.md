@@ -383,7 +383,9 @@ segment 时提前报 `TempoMapComplexity`。查询完成后再调用 fit helper 
 Native facade `resolveBeatDuration(snapshot, startBeat, durationSeconds): number` 使用
 版本化 ProjectSnapshot 与 `{startBeat: BeatWire, durationSeconds}` query JSON，返回
 `{protocolVersion, durationBeats: BeatWire}`。复用 Rust 时钟及 tempo source validator；
-版本校验先于查询解析，不要求图完整或资源可读。
+版本校验先于查询解析，不要求图完整或资源可读。起点不在整拍时，结果取最接近的可表示有理拍。
+Rust 侧批量查询使用 `oxitone::project_clock(snapshot)`，返回只烘焙一次的 `ProjectClock`
+（`beats_for`、`source_offset`、`bpm_range`）。
 
 `project.tempoSpan(startBeat, endBeat)` 返回 `{startSeconds, endSeconds, startBpm, minBpm, maxBpm}`，
 即两拍之间的有效时间与 BPM 范围；`endBeat < startBeat` 报 `InvalidProject`。Native facade 为

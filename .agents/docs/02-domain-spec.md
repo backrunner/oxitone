@@ -186,6 +186,7 @@ SampleClip 的内容长度在秒域，编排在 beat 域；`tempoSync` 定义全
 - `off`（默认）：内容按原始速率播放，tempo 变化不影响声音；clip 的 beat 长度只决定编排范围，内容超出则截断（截断出口应用 1.5 ms 微淡出防咔哒声）、不足则静音或按 `loop` 重复。
 - `stretch`：内容经联合立体声相位锁定（joint L/R + `hop_s = W/4` + frame-0 平直 unity 前缀）WSOLA 保调 time-stretch，使 `musicalLengthBeats`（或显式 `durationBeats`）精确填满 clip 的 beat 长度；tempo 变化时 beat 域编排不变，秒域自适应，音高不变。拉伸算法版本化为 `stretchAlgorithm`，默认 `wsola-v1`。
 - `repitch`：用 playback rate 跟随 tempo（变速变调，tape 式）；有效 rate = tempo 因子 × clip 的 `rate` 参数，`rate` automation 在其上叠乘。
+- 由秒得到的长度与偏移（native 速度的采样长度、`ProjectClock` 查询）与片段起点相加减时，精确值超出 BeatWire 范围就取最接近的可表示有理拍，不报错。用户写入的 beat 仍精确运算。
 - 全曲 `tempo` 支持全局 `AutomationLane` 与 FL Studio Hold 语义的 Playlist `AutomationClip`：首个有效 clip 之前使用 `tempoMap`，clip 区间内按 clip 本地时间求值，相邻 clip 间隙与末段之后保持前一 clip 结束 BPM；音频轨上有效且重叠的 tempo `AutomationClip` 以 `TempoAutomationConflict` 拒绝。
 
 ### 长度设置与 bar 对齐
