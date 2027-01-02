@@ -345,7 +345,8 @@ pub fn resolve_beat_duration(
     end.checked_sub(start)
 }
 
-pub(super) fn content_end(
+/// The last beat reached by enabled clips, automation and markers.
+pub fn content_end(
     snapshot: &ProjectSnapshot,
     tempo: &CompiledTempoMap,
 ) -> Result<Beat, OxitoneError> {

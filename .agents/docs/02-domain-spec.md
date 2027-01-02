@@ -46,7 +46,8 @@ Track 是编排容器，不直接产生声音，允许 Pattern、Sample、Automa
 
 TS Track 已暴露 `enabled`（默认 true）、`mute`/`solo`（默认 false）和 `midiChannel`（可选的 1..16 整数）；setter
 先校验再增加 revision。disabled Track 保留编排数据，但不参与音频调度和 MIDI note track
-分配。Track M/S 独立于共享 Channel，过滤本 Track 的所有 placements，保持时间线长度；
+分配。只被 disabled Track 使用、且不在跨轨 MIDI 路由中的 Channel 不运行乐器和 inserts，直到收到第一个音符（如钢琴窗试听）
+后恢复；mute 的 Track 继续运行，以便随时取消静音。Track M/S 独立于共享 Channel，过滤本 Track 的所有 placements，保持时间线长度；
 优先级及播放/导出策略见 [23](23-daw-controls.md)。`use(channel)` 只接受同 Project 的 Channel 对象。Track `tempo` 支持 20..999
 静态 BPM，赋 undefined 恢复 Project 时钟。局部拍位以项目时间零点为锚点，先按
 `seconds = localBeat * 60 / trackTempo` 换算，再用 Rust 有效时钟逆变换为 Project beat。

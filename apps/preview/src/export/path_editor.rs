@@ -9,7 +9,6 @@ use gpui_component::{
     input::{Input, InputEvent, InputState},
     Sizable,
 };
-use oxitone_render::StemMode;
 use std::{ops::Range, path::Path};
 
 pub(super) struct PathEditor {
@@ -77,7 +76,7 @@ impl Preview {
         let input = cx.new(|cx| {
             let mut input = InputState::new(window, cx).placeholder("Output path");
             input.set_value(original.clone(), window, cx);
-            input.set_selected_range(selection(&original, state.stems != StemMode::None), cx);
+            input.set_selected_range(selection(&original, !state.single_file()), cx);
             input
         });
         let subscription = cx.subscribe_in(

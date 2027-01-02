@@ -50,6 +50,18 @@ export const renderFormatTargetSchema = z.object({
 });
 export type RenderFormatTarget = z.infer<typeof renderFormatTargetSchema>;
 
+/** Where a single-track mixdown takes its signal: ahead of every bus, or through the full mix path. */
+export const trackTapSchema = z.enum(["mixer-input", "master"]);
+export type TrackTap = z.infer<typeof trackTapSchema>;
+
+/** Render one track alone into a single file. */
+export const trackMixdownSchema = z.strictObject({
+  id: entityIdSchema,
+  /** Defaults to `mixer-input`, which can be placed back on the same bus. */
+  tap: trackTapSchema.optional(),
+});
+export type TrackMixdown = z.infer<typeof trackMixdownSchema>;
+
 export const renderOptionsSchema = z.object({
   path: z.string().min(1),
   /** Keep an existing master or stem directory by publishing the next numbered take. */
@@ -64,6 +76,8 @@ export const renderOptionsSchema = z.object({
   bitDepth: bitDepthSchema.optional(),
   dither: ditherSchema.optional(),
   stems: z.enum(["none", "mixer-channels", "tracks"]).optional(),
+  /** Mix down this track only. Cannot be combined with `stems`. */
+  track: trackMixdownSchema.optional(),
   includeMetronome: z.boolean().optional(),
   format: audioExportFormatSchema.optional(),
   formats: z.array(renderFormatTargetSchema).min(1).optional(),

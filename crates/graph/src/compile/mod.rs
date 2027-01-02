@@ -22,7 +22,7 @@ mod placement;
 pub use placement::{lane_has_edge, lane_has_edge_in_range, LanePlacement};
 mod clips;
 mod clock;
-pub use clock::{effective_tempo_table, resolve_beat_duration};
+pub use clock::{content_end, effective_tempo_table, resolve_beat_duration};
 mod value;
 
 use std::collections::BTreeMap;

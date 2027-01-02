@@ -1,4 +1,4 @@
-//! Track-to-channel membership map for track-stem export.
+//! Track-to-channel membership: which channels a track plays, and which ones nothing can play.
 
 use std::collections::BTreeMap;
 
@@ -34,4 +34,20 @@ pub(super) fn collect_channel_tracks(snapshot: &ProjectSnapshot) -> BTreeMap<Str
         }
     }
     channel_tracks
+}
+
+/// A channel rests when it belongs to tracks and every one of them is turned off. Muted tracks stay
+/// ready, because unmuting is a performance gesture. Channels outside any track are left alone.
+pub(super) fn only_disabled_tracks(
+    snapshot: &ProjectSnapshot,
+    tracks: Option<&Vec<String>>,
+) -> bool {
+    tracks.is_some_and(|ids| {
+        ids.iter().all(|id| {
+            snapshot
+                .tracks
+                .iter()
+                .any(|track| track.id == *id && track.enabled == Some(false))
+        })
+    })
 }

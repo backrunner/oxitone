@@ -116,6 +116,9 @@ TPDF、目标码率或 VBR。若 FLAC 帧头无法单独表示当前时钟，导
 当导出报告的 `flacStreamableSubset` 为 `false`，在 `Last export` 提示播放器支持有限。
 多文件导出同时列出文件总数。`Before encoding` 显示送入
 编码器的主文件峰值、真峰值和综合响度。检查成品电平时用 `pnpm check:delivery` 解码复测。
+Playlist 轨道头悬停时显示 `Mix down track to a file` 按钮，打开同一弹窗的单轨模式：用 Track 与
+`Signal`（`Before mixer` / `Through master`）替代主混音/分轨选择，默认文件名为 `<工程>-<轨道>`。单轨选择不改变
+下一次工程导出的设置。信号语义见 [06](06-format-and-export.md#单轨混缩)。
 输入期间数字／Space／字母不会触发播放或编排快捷键。独立 Preview 没有文档连接时保持只读。
 
 原生导出回归先执行 `pnpm build:preview --debug`。设置
@@ -124,6 +127,7 @@ TPDF、目标码率或 VBR。若 FLAC 帧头无法单独表示当前时钟，导
 使用临时工程、模拟设备和临时输出目录，走 Export Audio 动作与后台渲染。
 对 96 kHz 请求核对主文件、报告中的目标格式与实际采样率，保存弹窗截图。
 另设 `OXITONE_PREVIEW_CAPTURE_EXPORT=flac-custom` 在 96001 Hz 临时工程核对原时钟和兼容提示。
+设为 `track` 时从轨道头按钮打开单轨混缩，核对单文件报告和弹窗截图。
 
 标题栏 Pattern 切换、独立 Patterns 管理浮窗及 Browser 左侧停靠只改变当前视图。
 Browser 资源拖入 Playlist 仍走原有源码事务。节拍器使用独立的本机运行时命令，
@@ -178,7 +182,7 @@ Sample Folders 是惰性目录树，默认列出工程根目录，可用 + 添�
 每目录扫描最多 8192 项、可见树最多 4096 项、深度最多 24 层；读取失败直接显示错误。
 上下/Home/End 选择，左右展开/收起，⌘R 刷新选择的目录。外部目录仅在本次窗口会话保存。
 
-文件及工程内 sample 均可拖到 Arrangement lane 或插件面板的明确采样槽；空白轨道区域新建音频轨。
+文件及工程内 sample 均可拖到 Arrangement lane 或插件面板的明确采样槽；空白轨道区域新建音频轨及其 Channel。
 Node Document 以 `sampleDrop` 接受文件地址，Rust 负责解码，资源复制为 `assets/samples/<hash>.wav`，
 源码只写 `.useSample({sample, destination})`，不写原文件绝对路径、执行 ID 或 GUI 请求信息。
 导入文件上限 256 MiB，拒绝文件/资源目录符号链接，文件变化、无效目标或 compile 失败不提交草稿。

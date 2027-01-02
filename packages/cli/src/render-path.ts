@@ -41,7 +41,11 @@ export async function renderInput(source?: string): Promise<string> {
 }
 
 /** Only select the base name here. Rust publishes the next free take after encoding. */
-export async function renderDestination(input: string, format: AudioExportFormat, stems: boolean): Promise<string> {
+export async function renderDestination(
+  input: string,
+  format: AudioExportFormat,
+  take: { stems?: boolean; suffix?: string } = {},
+): Promise<string> {
   let { dir, name } = parse(input);
   if ((await stat(input)).isDirectory()) {
     dir = input;
@@ -52,5 +56,5 @@ export async function renderDestination(input: string, format: AudioExportFormat
   } else if (!isOxi(input) && isSourceEntry(input)) {
     dir = (await resolveSourceProject(input)).projectRoot;
   }
-  return join(dir, name + (stems ? "-stems" : "." + format));
+  return join(dir, name + (take.stems ? "-stems" : (take.suffix ?? "") + "." + format));
 }

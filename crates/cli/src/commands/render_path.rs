@@ -2,7 +2,14 @@
 use oxitone::wire::AudioExportFormat;
 use std::path::{Path, PathBuf};
 
-pub(super) fn destination(input: &Path, format: AudioExportFormat, stems: bool) -> PathBuf {
+/// What the default name says about the render, before its extension.
+pub(super) enum Take<'a> {
+    Master,
+    Stems,
+    Track(&'a str),
+}
+
+pub(super) fn destination(input: &Path, format: AudioExportFormat, take: Take) -> PathBuf {
     let (dir, name) = if input.is_dir() {
         (input, "song")
     } else {
@@ -13,17 +20,18 @@ pub(super) fn destination(input: &Path, format: AudioExportFormat, stems: bool) 
         };
         (input.parent().unwrap_or(Path::new(".")), name)
     };
-    let extension = if stems {
-        "-stems"
-    } else {
-        match format {
-            AudioExportFormat::Wav => ".wav",
-            AudioExportFormat::Mp3 => ".mp3",
-            AudioExportFormat::Ogg => ".ogg",
-            AudioExportFormat::Flac => ".flac",
-            AudioExportFormat::M4a => ".m4a",
-            AudioExportFormat::Aac => ".aac",
-        }
+    let suffix = match take {
+        Take::Stems => return dir.join(format!("{name}-stems")),
+        Take::Track(wanted) => super::render_track::file_suffix(wanted),
+        Take::Master => String::new(),
     };
-    dir.join(format!("{name}{extension}"))
+    let extension = match format {
+        AudioExportFormat::Wav => "wav",
+        AudioExportFormat::Mp3 => "mp3",
+        AudioExportFormat::Ogg => "ogg",
+        AudioExportFormat::Flac => "flac",
+        AudioExportFormat::M4a => "m4a",
+        AudioExportFormat::Aac => "aac",
+    };
+    dir.join(format!("{name}{suffix}.{extension}"))
 }

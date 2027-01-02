@@ -26,7 +26,12 @@ impl RenderGraph {
                     pool.for_each(count, &|i| {
                         // SAFETY: each channel index `0..count` runs at most once.
                         let channel = unsafe { disjoint.get_mut(i) };
-                        channel.process_instrument::<E>(frames, sample_rate, position)
+                        match channel.awake() {
+                            Some(channel) => {
+                                channel.process_instrument::<E>(frames, sample_rate, position)
+                            }
+                            None => Ok(()),
+                        }
                     })?;
                 }
                 observer.instruments(0, &self.channels, frames);
@@ -36,17 +41,20 @@ impl RenderGraph {
                     pool.for_each(count, &|i| {
                         // SAFETY: each channel index `0..count` runs at most once.
                         let channel = unsafe { disjoint.get_mut(i) };
+                        if channel.dormant {
+                            return Ok(());
+                        }
                         let audible = !(channel.mute || (any_solo && !channel.solo));
                         channel.process_chain::<E>(frames, sample_rate, audible, position)
                     })?;
                 }
             } else {
-                for channel in &mut self.channels {
+                for channel in self.channels.iter_mut().filter_map(ChannelNode::awake) {
                     channel.process_instrument::<E>(frames, self.sample_rate, position)?;
                 }
                 observer.instruments(0, &self.channels, frames);
                 self.mix_sample_clips(frames, cur, observer);
-                for channel in &mut self.channels {
+                for channel in self.channels.iter_mut().filter(|c| !c.dormant) {
                     let audible = !(channel.mute || (any_solo && !channel.solo));
                     channel.process_chain::<E>(frames, self.sample_rate, audible, position)?;
                 }
@@ -168,7 +176,7 @@ impl RenderGraph {
                 }
             }
         }
-        for channel in &mut self.channels {
+        for channel in self.channels.iter_mut().filter(|c| !c.dormant) {
             if let Some((dl, bl, br)) = &mut channel.clip_delay {
                 dl.process_add(
                     &bl[..frames],

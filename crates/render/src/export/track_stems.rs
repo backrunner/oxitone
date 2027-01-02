@@ -5,9 +5,9 @@ use oxitone_core::OxitoneError;
 use oxitone_graph::PluginRegistry;
 
 use crate::assets::SampleStore;
+use crate::export::isolate::isolate_track;
 use crate::export::targets::{
-    build_stem_format_targets, io_err, isolate_track_snapshot, sanitize, OutputPaths,
-    ResolvedTarget,
+    build_stem_format_targets, io_err, sanitize, OutputPaths, ResolvedTarget,
 };
 use crate::render_audio::render_pass;
 use crate::render_wav::{RenderOptions, RenderReport, StemMode};
@@ -43,7 +43,7 @@ pub(crate) fn render_track_stems(
     let tempo_table =
         oxitone_graph::compile::effective_tempo_table(snapshot, sample_rate, seed, tail_seconds)?;
     for track in tracks {
-        let isolated = isolate_track_snapshot(snapshot, &tempo_table, &track.id);
+        let isolated = isolate_track(snapshot, &tempo_table, &track.id, options.respect_solo);
         let safe = sanitize(&track.id);
         pass.formats = build_stem_format_targets(&options.path, &safe, targets, &mut used);
         let mut stem = render_pass(&isolated, registry, samples, &pass, Some(&track.id))?;

@@ -190,6 +190,7 @@ impl Engine {
             Some(wire::StemMode::Tracks) => StemMode::Tracks,
             Some(wire::StemMode::None) | None => StemMode::None,
         };
+        render_options.track = options.track.clone();
         render_options.include_metronome = options.include_metronome.unwrap_or(false);
         render_options.format = options.format;
         render_options.formats = options.formats.clone().unwrap_or_default();

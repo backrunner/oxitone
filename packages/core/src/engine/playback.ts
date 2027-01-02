@@ -4,6 +4,7 @@ import {
   type AudioInspection,
   type CompileOptions,
   type EngineOptions,
+  type EntityId,
   type InspectAudioOptions,
   type MidiExportOptions,
   type MidiExportReport,
@@ -17,6 +18,7 @@ import {
   type RegisteredVst3,
   type RenderOptions,
   type RenderReport,
+  type TrackTap,
 } from "@oxitone/protocol";
 import {
   compile as nativeCompile,
@@ -32,6 +34,9 @@ import type { BarBeatPosition } from "../timing/time-signature.js";
 
 /** Native session lifecycle, separate from project authoring state. */
 export type ProjectCompileOptions = EngineOptions & CompileOptions;
+
+/** Render options for one track. `tap` defaults to `mixer-input`. */
+export type MixdownTrackOptions = Omit<RenderOptions, "stems" | "track"> & { tap?: TrackTap };
 
 export abstract class ProjectPlayback {
   private activeSession?: Session;
@@ -179,6 +184,18 @@ export abstract class ProjectPlayback {
       this.pluginState.vst3,
       this.pluginState.oxp,
     );
+  }
+
+  /**
+   * Render one track alone to an audio file, including its own instruments, inserts, level and pan.
+   * The default `mixer-input` tap stops ahead of the buses: play the file through a channel on the
+   * same bus, then disable the track to stop paying for it. `master` includes buses and the limiter.
+   * The range defaults to the whole project, so the file lines up at bar 1.
+   */
+  async mixdownTrack(track: EntityId | { readonly id: EntityId }, options: MixdownTrackOptions): Promise<RenderReport> {
+    const { tap, ...render } = options;
+    const id = typeof track === "string" ? track : track.id;
+    return this.renderAudio({ ...render, track: { id, ...(tap && { tap }) } });
   }
 
   /** Capture offline audio and events with the project's registered plugins and assets. */

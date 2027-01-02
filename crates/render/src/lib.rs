@@ -63,7 +63,7 @@ pub use params::{
 pub use render_audio::render_audio;
 pub use render_wav::{
     render_wav, BitDepth, DitherMode, OutputPolicy, RenderFileReport, RenderOptions, RenderPoint,
-    RenderReport, StemMode,
+    RenderReport, StemMode, TrackMixdown, TrackTap,
 };
 pub use transport::{Transport, TransportState};
 

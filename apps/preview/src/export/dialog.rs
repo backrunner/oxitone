@@ -2,13 +2,14 @@
 use crate::{
     app::preview::{alpha, Preview},
     export::controls::{codec_row, field_label, rate_row},
-    export::state::format_label,
+    export::state::{format_label, ExportUi},
     ui::icons::Icon,
+    ui::theme::Theme,
     ui::tokens::font,
 };
 use gpui::{prelude::*, *};
 use oxitone_core::wire::{AudioExportFormat, ResampleQuality};
-use oxitone_render::{BitDepth, DitherMode, RenderReport, StemMode};
+use oxitone_render::{BitDepth, DitherMode, RenderFileReport, RenderReport, StemMode};
 
 const FORMATS: [AudioExportFormat; 6] = [
     AudioExportFormat::Wav,
@@ -36,7 +37,11 @@ pub fn view(this: &mut Preview, cx: &mut Context<Preview>) -> impl IntoElement {
             div()
                 .text_size(px(font::TITLE))
                 .font_weight(FontWeight::SEMIBOLD)
-                .child("Export Audio"),
+                .child(if exp.track.is_some() {
+                    "Mix Down Track"
+                } else {
+                    "Export Audio"
+                }),
         )
         .child(
             t.icon_button("export-close", Icon::Close, "Close")
@@ -118,27 +123,10 @@ pub fn view(this: &mut Preview, cx: &mut Context<Preview>) -> impl IntoElement {
         );
     }
 
-    let mut stems_row = div()
-        .flex()
-        .items_center()
-        .gap_2()
-        .child(field_label(t, "Export"));
-    for (st, lbl) in [
-        (StemMode::None, "Master"),
-        (StemMode::Tracks, "Tracks"),
-        (StemMode::MixerChannels, "Mixer buses"),
-    ] {
-        stems_row = stems_row.child(
-            t.tool(format!("export-stems-{lbl}"), lbl, exp.stems == st)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if !this.document.export.running {
-                        this.document.export.commit_path_edit(cx);
-                        this.document.export.set_stems(st);
-                        cx.notify();
-                    }
-                })),
-        );
-    }
+    let content = match &exp.track {
+        Some(track) => super::track::rows(exp, track, t, cx),
+        None => stems_row(exp, t, cx),
+    };
 
     let mut body = div()
         .p_4()
@@ -149,7 +137,7 @@ pub fn view(this: &mut Preview, cx: &mut Context<Preview>) -> impl IntoElement {
         .child(rate_row(this, cx))
         .child(codec_controls)
         .child(resample_row)
-        .child(stems_row)
+        .child(content)
         .child(super::output::view(this, cx));
     if let Some(err) = &exp.error {
         body = body.child(
@@ -177,15 +165,18 @@ pub fn view(this: &mut Preview, cx: &mut Context<Preview>) -> impl IntoElement {
         .justify_end()
         .items_center()
         .gap_2()
-        .when_some(rate_notice(exp.format, exp.sample_rate), |row, notice| {
-            row.child(
-                div()
-                    .flex_1()
-                    .text_size(px(font::SMALL))
-                    .text_color(rgb(t.muted))
-                    .child(notice),
-            )
-        })
+        .when_some(
+            clip_notice(exp).or_else(|| rate_notice(exp.format, exp.sample_rate)),
+            |row, notice| {
+                row.child(
+                    div()
+                        .flex_1()
+                        .text_size(px(font::SMALL))
+                        .text_color(rgb(t.muted))
+                        .child(notice),
+                )
+            },
+        )
         .child(
             t.button("export-cancel", "Close")
                 .on_click(cx.listener(|this, _, window, cx| {
@@ -209,6 +200,14 @@ pub fn view(this: &mut Preview, cx: &mut Context<Preview>) -> impl IntoElement {
     overlay.child(dialog.child(body).child(footer))
 }
 
+/// Ahead of the limiter a peak can pass full scale. Only a float WAV keeps it.
+fn clip_notice(exp: &ExportUi) -> Option<String> {
+    let file = main_file(exp.report.as_ref()?)?;
+    let float = file.bit_depth == Some(BitDepth::Float32);
+    (exp.track.is_some() && !float && file.true_peak_dbfs > 0.)
+        .then(|| "Peaks above 0 dBFS. Use 32-bit float WAV to keep them.".into())
+}
+
 fn rate_notice(format: AudioExportFormat, render_rate: u32) -> Option<String> {
     if format == AudioExportFormat::Flac
         && !oxitone_render::export::flac_rate_fits_frame_header(render_rate)
@@ -219,8 +218,42 @@ fn rate_notice(format: AudioExportFormat, render_rate: u32) -> Option<String> {
     (output != render_rate).then(|| format!("{} output · {output} Hz", format_label(format)))
 }
 
+fn stems_row(exp: &ExportUi, t: Theme, cx: &mut Context<Preview>) -> Div {
+    let mut row = div()
+        .flex()
+        .items_center()
+        .gap_2()
+        .child(field_label(t, "Export"));
+    for (st, lbl) in [
+        (StemMode::None, "Master"),
+        (StemMode::Tracks, "Tracks"),
+        (StemMode::MixerChannels, "Mixer buses"),
+    ] {
+        row = row.child(
+            t.tool(format!("export-stems-{lbl}"), lbl, exp.stems == st)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if !this.document.export.running {
+                        this.document.export.commit_path_edit(cx);
+                        this.document.export.set_stems(st);
+                        cx.notify();
+                    }
+                })),
+        );
+    }
+    row
+}
+
+/// The master, or the only file when one Track was mixed down.
+pub(super) fn main_file(report: &RenderReport) -> Option<&RenderFileReport> {
+    let master = report.files.iter().find(|file| file.stem.is_none());
+    master.or(match &report.files[..] {
+        [only] => Some(only),
+        _ => None,
+    })
+}
+
 fn report_labels(report: &RenderReport) -> Option<(String, String)> {
-    let master = report.files.iter().find(|file| file.stem.is_none())?;
+    let master = main_file(report)?;
     let format = format_label(master.format);
     let rate = master.sample_rate;
     let count = report.files.len();

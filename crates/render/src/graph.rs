@@ -36,12 +36,14 @@ mod channels;
 pub(crate) mod observe;
 use observe::Observer;
 mod initialize;
+mod master;
 mod position;
-/// Compiled, playable/renderable graph. `process_block` is RT-safe: every
-/// buffer was preallocated at compile; no allocation, no locks, no I/O.
 mod process;
 mod segment;
+mod track;
 
+/// Compiled, playable/renderable graph. `process_block` is RT-safe: every
+/// buffer was preallocated at compile; no allocation, no locks, no I/O.
 pub struct RenderGraph {
     pub(crate) controls: crate::plugin_controls::ControlGraph,
     isolated: bool,
@@ -75,6 +77,10 @@ pub struct RenderGraph {
     pub(crate) eval_ctx: EvalContext,
     faulted: bool,
     graph_latency: u64,
+    /// Alignment delay shared by every channel path, in frames.
+    channel_latency: u64,
+    /// Offline track mixdown: output these channels and skip the mixer.
+    tap: Option<Vec<usize>>,
     master_l: Vec<f32>,
     master_r: Vec<f32>,
     limited_l: Vec<f32>,

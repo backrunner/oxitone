@@ -379,6 +379,7 @@ Ring 至少能容纳一个设备 slice。重采样或 slice 不是 blockSize 整
 - 音频线程启动时设置 FTZ/DAZ；所有滤波器、混响和 delay 必须 denormal-safe，denormal 语料进入 DSP benchmark。
 - Voice pool 在 prepare 阶段预分配并有编译期上限；超限按 quietest-then-oldest 策略 steal，steal 过程不分配内存。
 - 每 block 更新一次 atomic `engineLoad`（block 渲染耗时 / deadline 的 EMA）；控制线程采样上抛，接近预算时先产生 `PerformanceWarning` 诊断，让调用方有机会降级（减 voice/效果），而不是等到 xrun。
+- 休眠 Channel：构图时，若引用某 Channel 的所有 Track 均为 `enabled: false` 且没有 MIDI 路由进出，该 Channel 标记为休眠，跳过乐器与 inserts，输出静音。第一个到达的音符在该 block 开始时永久唤醒它，不分配内存。延迟补偿仍计入其 latency，启停 Track 不改变其余轨道的对齐。
 - 并行图执行（`RtPool`）：在无跨轨 MIDI 路由且轨道数 `>= 4`（或含隔离插件且 `>= 2`）、或 Mixer 存在同层多 bus 的 DAG 层时，使用预热的无锁、零分配 fork-join 线程池并行执行彼此独立的 Channel instrument/chain 与同层 Mixer bus 本地处理，所有汇总（bus 输入累加、send/aux 路由、Master 求和）仍按编译期固定 ID 顺序串行完成，确保与单线程逐 bit 一致。工作线程数按性能核上限配置（macOS `hw.perflevel0.physicalcpu - 1`，避免 E-core 尾延迟），启动时开启 FTZ/DAZ 并加入设备 Audio Workgroup；若池已被并发图占用或处于 `wasm32` 目标，无锁退回串行执行。
 - 每批在同一个原子字中记录获邀和已加入的 helper。只有领取成功后才能读取本批任务和借用指针。调用线程做完可领取的工作后原子撤销剩余邀请，等待所有已加入者退出，确保汇总时可以看见其 PCM 写入。迟到的 helper 可以加入后续批次，不能继续使用上一批的指针。异常展开也要等待已加入者并清理借用。每个 helper 每批至多报告一次错误，使用启动阶段预分配的有界队列。
 

@@ -11,6 +11,9 @@ conventional commits (`type(scope): description`).
 - Use several versions of one plugin in the same project. Finished tracks keep the version they were
   made with while others move to a new one. Declare a list of versions in `oxitone.json`, name one
   in code with `instrumentPlugin("id@version")`, or assign it in the DAW.
+- Mix one track down to an audio file with `project.mixdownTrack()`, `oxitone render --track`, or the
+  export arrow on a track header in the DAW. Play the file on the same bus and switch the track off
+  to save CPU.
 - Read the effective sample rate and, where applicable, PCM depth and dither
   or target bitrate in each export file report. The DAW shows the last
   master's settings alongside its pre-encode levels.
@@ -47,6 +50,8 @@ conventional commits (`type(scope): description`).
 - The VST3 workbench follows the project sample rate and block size. The export dialog
   remembers WAV and FLAC bit depths separately.
 - Generated mixes and separated stems use float32 WAV at their delivery rate.
+- A channel whose tracks are all switched off no longer runs its instrument and effects. Muted
+  tracks keep running.
 - `oxitone oxp install` keeps an installed version when it adds another one. Switching a slot to
   another version of its plugin keeps the settings that version accepts.
 - Other versions of a built-in plugin can load from `.oxp` packages. The built-in version itself
@@ -62,6 +67,9 @@ conventional commits (`type(scope): description`).
 
 ### Fixed
 
+- Track stems keep automation clips that sit on other tracks. They used to render without them, so
+  some stems change.
+- Audio dropped on a track without a channel gets one. It used to be silent.
 - Remove the DC offset and most of the aliasing of the wavetable `asymmetric` warp. The
   offset sat as little as 2 dB below the note and thumped on attack and release. Patches
   that use this warp sound cleaner and sit centred; their renders change.

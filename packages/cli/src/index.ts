@@ -7,6 +7,7 @@ import { createEngine, dispose, exportMidi, registerOxp, renderAudio } from "@ox
 import { engineOptionsSchema, OxitoneError } from "@oxitone/protocol";
 import { loadInput } from "./input.js";
 import { parseRenderArgs } from "./render-command.js";
+import { resolveRenderTrack } from "./render-track.js";
 import { assertSourceProjectCompatibility, cliPackageVersion } from "./source/files/project-compatibility.js";
 import { resolveManifestOxpPlugins } from "./source/plugins/oxp-discovery.js";
 import { maybeNotifyUpdateAvailable } from "./upgrade/notifier.js";
@@ -132,7 +133,9 @@ async function main(argv: string[]): Promise<void> {
     try {
       for (const oxp of manifestOxp.oxpPlugins) registerOxp(engine, oxp);
       options.assetBaseDir = project.assetBaseDir;
-      console.log(JSON.stringify(renderAudio(engine, project.snapshot, options), null, 2));
+      console.log(
+        JSON.stringify(renderAudio(engine, project.snapshot, resolveRenderTrack(project.snapshot, options)), null, 2),
+      );
     } finally {
       dispose(engine);
     }

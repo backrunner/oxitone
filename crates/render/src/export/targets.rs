@@ -1,10 +1,10 @@
-//! Target path resolution and track-stem project isolation for multi-format export.
+//! Target path resolution for multi-format export.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use oxitone_core::error::{codes, OxitoneError};
-use oxitone_core::wire::{AudioExportFormat, ProjectSnapshot, RenderFormatTarget};
+use oxitone_core::wire::{AudioExportFormat, RenderFormatTarget};
 
 use crate::export::format_extension;
 use crate::render_wav::{BitDepth, DitherMode, RenderOptions};
@@ -135,37 +135,4 @@ pub(crate) fn build_stem_format_targets(
             }
         })
         .collect()
-}
-
-pub(crate) fn isolate_track_snapshot(
-    snapshot: &ProjectSnapshot,
-    tempo_table: &[oxitone_core::wire::TempoSegment],
-    track_id: &str,
-) -> ProjectSnapshot {
-    let mut isolated = snapshot.clone();
-    freeze_tempo(&mut isolated, tempo_table.to_vec());
-    for other in &mut isolated.tracks {
-        other.enabled = Some(other.id == track_id);
-    }
-    isolated
-}
-
-/// Preserve the original performance clock when changing which clips feed the graph.
-pub(crate) fn freeze_tempo(
-    isolated: &mut ProjectSnapshot,
-    tempo_table: Vec<oxitone_core::wire::TempoSegment>,
-) {
-    let removed_tempo_ids: Vec<String> = isolated
-        .automation
-        .iter()
-        .filter(|l| l.target.entity_id == isolated.id && l.target.parameter_id == "tempo")
-        .map(|l| l.id.clone())
-        .collect();
-    isolated.tempo_map = tempo_table;
-    isolated
-        .automation
-        .retain(|lane| lane.target.entity_id != isolated.id || lane.target.parameter_id != "tempo");
-    if let Some(clips) = &mut isolated.automation_clips {
-        clips.retain(|c| !removed_tempo_ids.contains(&c.lane_id));
-    }
 }

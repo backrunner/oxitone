@@ -24,7 +24,7 @@ export type {
 export { savePreset, loadPreset } from "#preset-files";
 export type { LoadedPreset } from "./presets/files.js";
 export type { Marker, ProjectOptions } from "./project/project.js";
-export type { ProjectCompileOptions } from "./engine/playback.js";
+export type { MixdownTrackOptions, ProjectCompileOptions } from "./engine/playback.js";
 export { Session } from "./engine/session.js";
 export type { TransportPosition, LoopRegion } from "./engine/session.js";
 export { Track, SampleClipDraft } from "./arrangement/track.js";
@@ -161,6 +161,8 @@ export type {
   RenderFormatTarget,
   RenderFileReport,
   RenderOptions,
+  TrackMixdown,
+  TrackTap,
   InspectAudioOptions,
   AudioAnalysis,
   AudioInspection,

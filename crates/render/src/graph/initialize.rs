@@ -81,6 +81,8 @@ impl RenderGraph {
             eval_ctx: EvalContext::default(),
             faulted: false,
             graph_latency,
+            channel_latency: channel_latency_max,
+            tap: None,
             master_l: vec![0.0; block_size],
             master_r: vec![0.0; block_size],
             limited_l: vec![0.0; block_size],

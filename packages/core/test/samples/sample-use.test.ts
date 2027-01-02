@@ -21,6 +21,18 @@ it("places imported audio on existing or new tracks and keeps resources immutabl
     { tempoSync: "off" },
   ]);
 });
+it("gives a Track without Channels one of its own, so the audio is audible", () => {
+  const p = new Project();
+  p.addTrack("Lead").use(p.addChannel({ name: "Lead" }));
+  p.useSample({ sample, destination: { kind: "arrangement", track: 0, startBeat: 0 } });
+  expect(p.channels).toHaveLength(1);
+  p.useSample({ sample: 0, destination: { kind: "arrangement", startBeat: 0, name: "Lead mixdown" } });
+  expect(p.channels.map((c) => c.name)).toEqual(["Lead", "Lead mixdown"]);
+  expect(p.tracks[1]!.channelIds).toEqual([p.channels[1]!.id]);
+  // A second clip on the same Track reuses it.
+  p.useSample({ sample: 0, destination: { kind: "arrangement", track: 1, startBeat: 8 } });
+  expect(p.channels).toHaveLength(2);
+});
 it("replaces one resource while retaining instance identity, controls and automation", () => {
   const p = new Project();
   const old = p.importSampleRef({ ...sample, id: "old" });

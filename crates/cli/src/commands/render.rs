@@ -4,10 +4,13 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 use oxitone::wire::{
-    AudioExportFormat, BitDepth, Dither, RenderOptions, ResampleQuality, StemMode,
+    AudioExportFormat, BitDepth, Dither, RenderOptions, ResampleQuality, StemMode, TrackMixdown,
+    TrackTap,
 };
 use oxitone::{Engine, LoadedProject};
 use oxitone_core::{codes, OxitoneError};
+
+use super::render_path::{destination, Take};
 
 #[derive(Debug)]
 pub struct RenderCommandArgs {
@@ -22,7 +25,8 @@ pub(crate) fn render_usage() -> &'static str {
   --format wav|flac|mp3|ogg|m4a|aac   --sample-rate Hz   --bit-depth 16|24|float32
   --dither tpdf|none   --bitrate-kbps N   --quality N   --compression-level N
   --resample-quality 64-sinc|256-sinc|512-sinc (default 256-sinc)   --tail-seconds N
-  --stems none|mixer-channels|tracks   --metronome"
+  --stems none|mixer-channels|tracks   --metronome
+  --track name|id   Mix down one track   --tap mixer-input|master (default mixer-input)"
 }
 
 pub fn parse_args(args: &[String]) -> Result<RenderCommandArgs, String> {
@@ -57,6 +61,7 @@ pub fn parse_args(args: &[String]) -> Result<RenderCommandArgs, String> {
         bit_depth: None,
         dither: None,
         stems: None,
+        track: None,
         include_metronome: None,
         format: inferred,
         formats: None,
@@ -66,6 +71,8 @@ pub fn parse_args(args: &[String]) -> Result<RenderCommandArgs, String> {
         resample_quality: None,
     };
 
+    let mut track: Option<&str> = None;
+    let mut tap = None;
     while i < args.len() {
         let flag = args[i].as_str();
         match flag {
@@ -141,6 +148,19 @@ pub fn parse_args(args: &[String]) -> Result<RenderCommandArgs, String> {
                     }
                 });
             }
+            "--track" => {
+                i += 1;
+                track = Some(take_val(args, i, flag)?);
+            }
+            "--tap" => {
+                i += 1;
+                let v = take_val(args, i, flag)?;
+                tap = Some(match v {
+                    "mixer-input" => TrackTap::MixerInput,
+                    "master" => TrackTap::Master,
+                    _ => return Err(format!("Invalid --tap {v:?}; expected mixer-input|master")),
+                });
+            }
             "--tail-seconds" => {
                 i += 1;
                 options.tail_seconds = Some(parse_f64(take_val(args, i, flag)?, flag)?);
@@ -159,6 +179,17 @@ pub fn parse_args(args: &[String]) -> Result<RenderCommandArgs, String> {
     }
 
     let stems = !matches!(options.stems, None | Some(StemMode::None));
+    if track.is_some() && stems {
+        return Err("--track writes one file and cannot be combined with --stems".into());
+    }
+    if tap.is_some() && track.is_none() {
+        return Err("--tap needs --track".into());
+    }
+    // A name is resolved to its ID once the project is loaded.
+    options.track = track.map(|wanted| TrackMixdown {
+        id: wanted.to_owned(),
+        tap,
+    });
     if let Some(path) = output {
         if path.is_empty()
             || (!stems && Path::new(path).extension().is_some() && inferred.is_none())
@@ -166,10 +197,14 @@ pub fn parse_args(args: &[String]) -> Result<RenderCommandArgs, String> {
             return Err(format!("Choose a supported audio extension for {path:?}"));
         }
     } else {
-        options.path = super::render_path::destination(
+        options.path = destination(
             &input,
             options.format.unwrap_or(AudioExportFormat::Wav),
-            stems,
+            match track {
+                _ if stems => Take::Stems,
+                Some(wanted) => Take::Track(wanted),
+                None => Take::Master,
+            },
         )
         .display()
         .to_string();
@@ -188,6 +223,9 @@ pub fn load_project_input(input: &Path) -> Result<LoadedProject, OxitoneError> {
 pub fn run(mut args: RenderCommandArgs) -> Result<(), OxitoneError> {
     let loaded = load_project_input(&args.input)?;
     args.options.asset_base_dir = Some(loaded.asset_base_dir.display().to_string());
+    if let Some(track) = &mut args.options.track {
+        track.id = super::render_track::find(&loaded.snapshot.tracks, &track.id)?;
+    }
     let engine = Engine::new(None)?;
     let report = engine.render_audio_wire(&loaded.snapshot, &args.options)?;
     let text = serde_json::to_string_pretty(&report).map_err(|err| {

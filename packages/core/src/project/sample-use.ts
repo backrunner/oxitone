@@ -51,19 +51,17 @@ function applySample(project: Project, edit: SampleUse): void {
     throw new OxitoneError(ErrorCode.EditNotRepresentable, "Sample placement requires a Track following project tempo");
   if (typeof edit.sample !== "number") Sample.fromSpec({ ...edit.sample, id: "smp_preflight" });
   else required(project.samples[edit.sample]);
-  if (project.revisionBigInt > 0xffff_ffff_ffff_ffffn - 4n)
+  if (project.revisionBigInt > 0xffff_ffff_ffff_ffffn - 5n)
     throw new OxitoneError(ErrorCode.InvalidProject, "project revision exhausted");
   const sample =
     typeof edit.sample === "number"
       ? required(project.samples[edit.sample])
       : project.importSampleRef({ ...edit.sample, id: "smp_import" });
   if (target.kind === "arrangement") {
-    project.createSampleClip(
-      track ?? project.addTrack(target.name ?? "Audio"),
-      sample,
-      project.beatsToBarBeat(target.startBeat),
-      { tempoSync: "off" },
-    );
+    const destination = track ?? project.addTrack(target.name ?? "Audio");
+    // Audio plays through its Track's Channels. Without one the clip would be silent.
+    if (destination.channelIds.length === 0) destination.use(project.addChannel({ name: destination.name ?? "Audio" }));
+    project.createSampleClip(destination, sample, project.beatsToBarBeat(target.startBeat), { tempoSync: "off" });
   } else {
     const { owner, instance, config } = plugin!;
     if (target.resource === "state.sampleId" && config.pluginId === "oxitone.slicer") {

@@ -4,6 +4,7 @@ import { lstat } from "node:fs/promises";
 import { exportMidi, renderAudio } from "@oxitone/native";
 import { ErrorCode, OxitoneError, type PreviewSnapshotFrame, type RenderOptions } from "@oxitone/protocol";
 import type { PreviewRunner } from "./preview/runner.js";
+import { resolveRenderTrack } from "./render-track.js";
 import { withProjectEngine } from "./source/document/project-validate.js";
 import { assertSourceProjectCompatibility } from "./source/files/project-compatibility.js";
 import { resolveSourceProject } from "./source/files/project-config.js";
@@ -62,7 +63,10 @@ export async function exportSource(input: string, output: RenderOptions | { midi
   const report = withProjectEngine(frame, (engine) =>
     "midi" in output
       ? exportMidi(engine, frame.snapshot, { path: output.midi })
-      : renderAudio(engine, frame.snapshot, { ...output, assetBaseDir: frame.assetBaseDir }),
+      : renderAudio(engine, frame.snapshot, {
+          ...resolveRenderTrack(frame.snapshot, output),
+          assetBaseDir: frame.assetBaseDir,
+        }),
   );
   console.log(JSON.stringify(report, null, 2));
 }

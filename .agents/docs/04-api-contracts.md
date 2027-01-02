@@ -354,7 +354,7 @@ clip.fitBars(2);
 `Project.useSample({ sample, destination })` 是可序列化的资源放置/替换操作：`sample` 为当前
 builder 顺序的 sample index 或不带 id 的 `SampleRef`。`destination` 为 `{kind:'arrangement',
 track?, name?, startBeat}` 或 `{kind:'plugin', owner:'channel'|'bus', index, slot?, resource}`。
-省略 track 时创建新音频轨；省略 slot 指 Channel instrument。插件资源替换保留 instance 身份、
+省略 track 时创建新音频轨；目标轨没有 Channel 时新建同名 Channel 并绑定，否则片段不发声；省略 slot 指 Channel instrument。插件资源替换保留 instance 身份、
 参数、host mix/bypass 和 automation。整个操作在隔离快照中预检后才改变原工程，不做文件 I/O。
 无目标为 `EditTargetMissing`；不支持的插件资源、VST3 host resource、显式 Slicer 切片替换或
 局部 Track tempo 为 `EditNotRepresentable`。文件拖入由 Document Service 解码、复制并构造此操作。
@@ -864,6 +864,7 @@ export interface RenderOptions {
   bitDepth?: 16 | 24 | "float32"; // default 'float32'
   dither?: "tpdf" | "none"; // 仅 16/24-bit 有效，default 'tpdf'
   stems?: "none" | "mixer-channels" | "tracks"; // default 'none'; 非 none 时 path 是输出目录
+  track?: { id: EntityId; tap?: "mixer-input" | "master" }; // 单轨混缩，写一个文件；tap 默认 'mixer-input'
   includeMetronome?: boolean; // default false
   format?: AudioExportFormat; // default 'wav'
   formats?: RenderFormatTarget[]; // 单遍同时导出多格式目标
@@ -916,6 +917,9 @@ export interface MidiExportReport {
   diagnostics: MidiDiagnostics;
 }
 ```
+
+`Project.mixdownTrack(track | id, options)` 是 `renderAudio({ ...options, track })` 的简写，`options.tap`
+选择取样点，不接受 `stems`。信号、区间和错误语义见 [06](06-format-and-export.md#单轨混缩)。
 
 建议 `@oxitone/core` 暴露：
 

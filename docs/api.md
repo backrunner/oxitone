@@ -282,6 +282,45 @@ AAC uses a long-term average. The average computed from file size can differ.
 MP3 VBR and Vorbis omit this field. MP3 CBR includes timing information for
 gapless playback even when a separate, larger metadata frame is needed.
 
+### Mixing down one track
+
+Render a finished track to audio to save CPU in a large project:
+
+```ts
+const report = await project.mixdownTrack(bass, { path: "bounces/bass.wav" });
+```
+
+The file holds the track's instruments, channel effects, level and pan, before any bus. It covers
+the whole project, so it lines up when placed at bar 1. Other tracks' automation clips still apply.
+The track renders even if it is switched off, muted or another track is soloed.
+
+To replace the track, play the file through a channel on the same bus and switch the track off:
+
+```ts
+import { importSample } from "@oxitone/samples";
+
+const sample = project.addSample(importSample("bounces/bass.wav"));
+const audio = project.addChannel({ name: "Bass audio", mixerChannelId: bus.id });
+project.addTrack("Bass audio").use(audio).sample(sample).at({ bar: 1 });
+bass.enabled = false;
+```
+
+A channel whose tracks are all switched off stops running its instrument and effects. Muted tracks
+keep running. Switch the track back on to edit it again.
+
+Keep the default 32-bit float for this. The signal is ahead of the limiter, so peaks can pass
+0 dBFS and would clip in integer or compressed formats. A track that feeds several buses is summed
+into one file, which cannot rebuild that routing. Effects keyed from other tracks, such as sidechain
+ducking on a bus, keep working in the project and are not part of the file.
+
+Pass `tap: "master"` to hear the track through its buses, sends, the master chain and the limiter.
+From the CLI, use a track name or ID:
+
+```sh
+oxitone render src/song.ts --track Bass
+oxitone render src/song.ts bass.flac --track Bass --tap master
+```
+
 ### Ogg Vorbis export
 
 ```ts

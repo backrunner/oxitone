@@ -3,6 +3,7 @@ use crate::{
     app::preview::{alpha, Preview},
     document::project_edit::ProjectEdit,
     document::wire::DocumentOperation,
+    export::track::{display_name, header_button},
     ui::{theme::mix, tokens::font},
 };
 use gpui::{prelude::*, *};
@@ -181,12 +182,7 @@ pub fn view(
                                 .text_size(px(font::BODY))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(rgb(if enabled { theme.text } else { theme.muted }))
-                                .child(
-                                    track
-                                        .name
-                                        .clone()
-                                        .unwrap_or_else(|| format!("Track {}", index + 1)),
-                                ),
+                                .child(display_name(track, index)),
                         )
                         .when(this.document_ready(), |d| {
                             let remove_id = track.id.clone();
@@ -213,19 +209,25 @@ pub fn view(
                             )
                         }),
                 )
-                .child(div().flex().items_center().gap_2().child(controls).when(
-                    !channels.is_empty(),
-                    |d| {
-                        d.child(
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .child(controls)
+                        .child(
                             div()
+                                .flex_1()
                                 .min_w_0()
                                 .truncate()
                                 .text_size(px(font::CAPTION))
                                 .text_color(rgb(theme.muted))
                                 .child(channels.join(", ")),
                         )
-                    },
-                )),
+                        .when(this.project.is_some(), |d| {
+                            d.child(header_button(this, track, index, cx))
+                        }),
+                ),
         )
         .child(
             div().h_full().py(px(8.)).pr(px(6.)).flex_shrink_0().child(

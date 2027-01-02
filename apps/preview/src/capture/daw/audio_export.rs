@@ -21,7 +21,9 @@ pub(super) struct Smoke {
 
 impl Smoke {
     pub(super) fn complete(&self) -> bool {
-        self.done || std::env::var_os("OXITONE_PREVIEW_CAPTURE_EXPORT").is_none()
+        self.done
+            || super::track_export::requested()
+            || std::env::var_os("OXITONE_PREVIEW_CAPTURE_EXPORT").is_none()
     }
 
     pub(super) fn step(&mut self, view: &Entity<Preview>, window: &mut Window, cx: &mut App) {

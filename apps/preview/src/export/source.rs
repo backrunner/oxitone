@@ -1,5 +1,6 @@
 //! The last playable graph can outlive a bad or still-building draft.
 //! It stays audible for editing, but must not become a new export.
+use super::track::ExportTrack;
 use crate::{
     app::preview::Preview,
     ui::{loading, tokens::font},
@@ -58,9 +59,18 @@ impl Preview {
     }
 
     pub(crate) fn open_export(&mut self, cx: &mut Context<Self>) {
+        self.begin_export(None, cx);
+    }
+
+    pub(crate) fn open_track_export(&mut self, track: ExportTrack, cx: &mut Context<Self>) {
+        self.begin_export(Some(track), cx);
+    }
+
+    fn begin_export(&mut self, track: Option<ExportTrack>, cx: &mut Context<Self>) {
         if self.document.export.open || self.document.export.running {
             return;
         }
+        self.document.export.track = track;
         self.submit_export_source(cx);
         self.document.export.open = true;
         self.document.export.waiting_for_source = true;

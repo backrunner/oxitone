@@ -9,7 +9,9 @@ use oxitone_graph::PluginRegistry;
 use crate::assets::SampleStore;
 use crate::render_audio::render_audio;
 use crate::transport::RangePoint;
-pub use oxitone_core::wire::{BitDepth, Dither as DitherMode, OutputPolicy};
+pub use oxitone_core::wire::{
+    BitDepth, Dither as DitherMode, OutputPolicy, TrackMixdown, TrackTap,
+};
 
 /// Render range endpoint (`bar`/`beat`/timecode/`marker`, 四选一).
 pub type RenderPoint = RangePoint;
@@ -39,6 +41,8 @@ pub struct RenderOptions {
     pub bit_depth: BitDepth,
     pub dither: DitherMode,
     pub stems: StemMode,
+    /// Write one track alone. Needs `stems: None`.
+    pub track: Option<TrackMixdown>,
     pub include_metronome: bool,
     /// Click level when `include_metronome` is set (default 0.5).
     pub metronome_level: Option<f32>,
@@ -75,6 +79,7 @@ impl RenderOptions {
             bit_depth: BitDepth::default(),
             dither: DitherMode::default(),
             stems: StemMode::None,
+            track: None,
             include_metronome: false,
             metronome_level: None,
             master_limiter: true,

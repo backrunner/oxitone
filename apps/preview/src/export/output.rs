@@ -10,9 +10,9 @@ use std::path::PathBuf;
 
 fn saved_path(exp: &ExportUi) -> Option<PathBuf> {
     let report = exp.report.as_ref()?;
-    let master = report.files.iter().find(|file| file.stem.is_none())?;
-    let mut path = PathBuf::from(&master.path);
-    if report.files.len() > 1 || exp.stems != oxitone_render::StemMode::None {
+    let main = super::dialog::main_file(report)?;
+    let mut path = PathBuf::from(&main.path);
+    if report.files.len() > 1 || !exp.single_file() {
         path.pop();
     }
     Some(path)

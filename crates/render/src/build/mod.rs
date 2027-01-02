@@ -28,7 +28,7 @@ use crate::metronome::Metronome;
 use instrument::create_instrument;
 use limiter::build_master_limiter;
 use plugins::{create_insert, preprocess_mixer_channel, seed_insert_macro_initials};
-use tracks::collect_channel_tracks;
+use tracks::{collect_channel_tracks, only_disabled_tracks};
 
 /// Master protection limiter plugin (03-audio-runtime-spec.md §数值精度:
 /// 默认启用的最终 limiter/clip 保护节点).
@@ -197,6 +197,7 @@ impl RenderGraph {
                 first_block: true,
                 note_shift: [0; 128],
                 note_active: [false; 128],
+                dormant: false,
             });
         }
         // Uniform channel-path PDC: every channel is delayed so all paths
@@ -216,6 +217,11 @@ impl RenderGraph {
         }
 
         let channel_tracks = collect_channel_tracks(snapshot);
+        if plan.midi_routing.is_none() {
+            for channel in &mut channels {
+                channel.dormant = only_disabled_tracks(snapshot, channel_tracks.get(&channel.id));
+            }
+        }
 
         // Mixer with beat-unit preprocessing.
         let mut mixer_beat_params = Vec::new();

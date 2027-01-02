@@ -125,7 +125,7 @@ pub fn inspect_audio(
                     snapshot.seed,
                     options.tail_seconds,
                 )?;
-                crate::export::targets::freeze_tempo(variant, table);
+                crate::export::isolate::freeze_tempo(variant, table);
             }
             Ok(())
         };

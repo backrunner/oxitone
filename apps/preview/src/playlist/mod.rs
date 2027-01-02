@@ -10,6 +10,7 @@ pub(crate) mod clips;
 pub(crate) mod edit;
 mod empty;
 pub(crate) mod group;
+pub(crate) mod header_action;
 pub(crate) mod keys;
 pub(crate) mod lane;
 pub(crate) mod overview;

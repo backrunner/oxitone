@@ -14,6 +14,7 @@ pub(crate) mod starter;
 pub(super) mod starter_input;
 pub(crate) mod studio;
 pub(crate) mod title_transport;
+mod track_export;
 pub(crate) mod transport;
 pub(crate) mod view_menu;
 pub(crate) mod windows;

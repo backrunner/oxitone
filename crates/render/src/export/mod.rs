@@ -9,6 +9,7 @@ mod aac_settings;
 pub mod atomic;
 #[cfg(not(target_family = "wasm"))]
 mod flac_sink;
+pub(crate) mod isolate;
 #[cfg(not(target_family = "wasm"))]
 mod mp3_comment;
 #[cfg(not(target_family = "wasm"))]
@@ -21,8 +22,10 @@ pub(crate) mod numbered;
 mod ogg_sink;
 pub mod rate_adapter;
 pub mod targets;
+pub(crate) mod track_mixdown;
 pub(crate) mod track_stems;
 mod wav_sink;
+pub(crate) mod write;
 
 use std::path::Path;
 

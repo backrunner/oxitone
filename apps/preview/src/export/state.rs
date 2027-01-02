@@ -2,6 +2,7 @@
 use crate::engine::model::ViewProject;
 use oxitone_core::wire::{
     AllowPlugins, AudioExportFormat, RegisterOxpOptions, RegisterPluginOptions, ResampleQuality,
+    TrackTap,
 };
 pub use oxitone_render::export::format_extension;
 use oxitone_render::{BitDepth, DitherMode, OutputPolicy, RenderOptions, RenderReport, StemMode};
@@ -31,6 +32,9 @@ pub struct ExportUi {
     pub compression_level: u8,
     pub resample_quality: ResampleQuality,
     pub stems: StemMode,
+    /// One Track instead of the project. Its choices do not disturb the ones above.
+    pub(super) track: Option<super::track::ExportTrack>,
+    pub(super) tap: TrackTap,
     pub include_metronome: bool,
     pub output_path: String,
     pub(super) replace_target: Option<PathBuf>,
@@ -56,6 +60,8 @@ impl Default for ExportUi {
             compression_level: 5,
             resample_quality: ResampleQuality::default(),
             stems: StemMode::None,
+            track: None,
+            tap: TrackTap::default(),
             include_metronome: false,
             output_path: "export.wav".into(),
             replace_target: None,
@@ -87,13 +93,14 @@ impl ExportUi {
         self.finish_path_edit();
         if let Some(p) = project {
             self.sample_rate = p.snapshot.sample_rate;
+            self.refresh_track(p);
             let path = super::destination::default_path(
                 archive,
                 &p.export_source.asset_base_dir,
                 p.snapshot.name.as_deref(),
-                (self.stems == StemMode::None).then(|| format_extension(self.format)),
+                self.single_file().then(|| format_extension(self.format)),
             );
-            self.output_path = path.to_string_lossy().into_owned();
+            self.output_path = self.track_path(path).to_string_lossy().into_owned();
         }
     }
 
@@ -122,7 +129,7 @@ impl ExportUi {
         self.error = None;
         self.report = None;
         self.replace_target = None;
-        if self.stems == StemMode::None {
+        if self.single_file() {
             self.output_path = Path::new(&self.output_path)
                 .with_extension(format_extension(format))
                 .display()
@@ -161,7 +168,7 @@ impl ExportUi {
 
     pub fn to_render_options(&self) -> RenderOptions {
         let mut opts = RenderOptions::new(PathBuf::from(self.output_path.trim()));
-        if self.stems == StemMode::None
+        if self.single_file()
             && opts.path.file_name().is_some()
             && opts.path.extension().is_none()
             && !self.output_path.trim().ends_with(std::path::MAIN_SEPARATOR)
@@ -172,17 +179,19 @@ impl ExportUi {
         {
             opts.path.set_extension(format_extension(self.format));
         }
-        opts.if_exists =
-            if self.replace_target.as_ref() == Some(&opts.path) && self.stems == StemMode::None {
-                OutputPolicy::Replace
-            } else {
-                OutputPolicy::Number
-            };
+        opts.if_exists = if self.replace_target.as_ref() == Some(&opts.path) && self.single_file() {
+            OutputPolicy::Replace
+        } else {
+            OutputPolicy::Number
+        };
         opts.sample_rate = Some(self.sample_rate);
         opts.bit_depth = self.bit_depth();
         opts.dither = self.dither;
-        opts.stems = self.stems;
-        opts.include_metronome = self.include_metronome;
+        opts.track = self.mixdown();
+        if opts.track.is_none() {
+            opts.stems = self.stems;
+            opts.include_metronome = self.include_metronome;
+        }
         opts.format = Some(self.format);
         opts.resample_quality =
             (self.resample_quality != ResampleQuality::default()).then_some(self.resample_quality);

@@ -49,7 +49,7 @@ const commandUsage = new Map([
   ["unpack", "unpack <song.oxi> [-o directory]\n  Extract without executing code. Only run trusted projects."],
   [
     "render",
-    "render [entry.ts|song.oxi|snapshot.json|portable-dir] [audio]\n  Default: offline WAV. Omit input in a trusted project to use its entry.\n  Existing default outputs are kept. Name an output explicitly to replace it.\n  --format wav|flac|mp3|ogg|m4a|aac   --sample-rate Hz   --bit-depth 16|24|float32\n  --dither tpdf|none   --bitrate-kbps N   --quality N   --compression-level N\n  --resample-quality 64-sinc|256-sinc|512-sinc (default 256-sinc)   --tail-seconds N\n  --stems none|mixer-channels|tracks   --metronome",
+    "render [entry.ts|song.oxi|snapshot.json|portable-dir] [audio]\n  Default: offline WAV. Omit input in a trusted project to use its entry.\n  Existing default outputs are kept. Name an output explicitly to replace it.\n  --format wav|flac|mp3|ogg|m4a|aac   --sample-rate Hz   --bit-depth 16|24|float32\n  --dither tpdf|none   --bitrate-kbps N   --quality N   --compression-level N\n  --resample-quality 64-sinc|256-sinc|512-sinc (default 256-sinc)   --tail-seconds N\n  --stems none|mixer-channels|tracks   --metronome\n  --track name|id   Mix down one track   --tap mixer-input|master (default mixer-input)",
   ],
   ["export-midi", "export-midi <entry.ts|song.oxi|snapshot.json|portable-dir> <output.mid>"],
   ["build", "build <directory|entry.ts> [-o project.mjs] [--watch]"],

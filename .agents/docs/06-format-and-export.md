@@ -210,7 +210,8 @@ prepare 资源查找。缓存导入后可删除源文件，保存/移动/恢复�
 `renderWav` 默认 32-bit float little-endian WAV，支持 16-bit PCM 和 24-bit PCM。写入 RIFF/WAVE header、fmt、data；文件大小超过 RIFF 限制时返回 `WavTooLarge`，Phase 1 不隐式切 RF64。render options 中的 start/end 用 bar/beat/timecode/marker 之一，不能混用；`tailSeconds` 明确是否渲染效果尾音。
 
 - **Dither**：bit depth 降低只在导出边界发生。16/24-bit 导出默认加 1 LSB TPDF dither（`dither: 'none'` 可关闭）；32-bit float 不加 dither。dither 使用项目 seed 驱动的 versioned PRNG，保证相同快照导出字节一致。
-- **Stem 导出**：`stems: 'mixer-channels'|'tracks'` 时 `path` 是输出目录，master 文件始终附带。Mixer stems 使用同一 RenderGraph、seed 和 transport 区间，在各 bus 送入 Master 前、完成 PDC 后 tap；包含该 bus 实例直接送往 Master 的辅助输出，其余输出计入最终送入 Master 的目标 bus。求和重建的是这些 bus 对 Master 入口的贡献，不包含 Master inserts/fader 和最终 limiter；不能与经过非线性 Master 处理的文件直接逐样本相加比较。Track stems 分别关闭其他 Track 后通过完整图导出，保留辅助输入输出、侧链和效果路由；非线性/跨 Track 处理不承诺分轨求和等于总混音。
+- **Stem 导出**：`stems: 'mixer-channels'|'tracks'` 时 `path` 是输出目录，master 文件始终附带。Mixer stems 使用同一 RenderGraph、seed 和 transport 区间，在各 bus 送入 Master 前、完成 PDC 后 tap；包含该 bus 实例直接送往 Master 的辅助输出，其余输出计入最终送入 Master 的目标 bus。求和重建的是这些 bus 对 Master 入口的贡献，不包含 Master inserts/fader 和最终 limiter；不能与经过非线性 Master 处理的文件直接逐样本相加比较。Track stems 分别关闭其他 Track 的 Pattern 与音频片段后通过完整图导出，保留辅助输入输出、侧链、效果路由，以及放在其他 Track 上的自动化片段；目标 Track 不使用的 Channel 不参与该轨渲染；非线性/跨 Track 处理不承诺分轨求和等于总混音。
+- **单轨混缩**：见下方 [单轨混缩](#单轨混缩)。
 - 单目标和多目标分轨同样继承每个目标的位深、压缩与 dither 选项。各轨以稳定 ID
   区分噪声序列，重复导出可复现。Master 与全部分轨路径在一次导出内统一分配，
   文件名大小写、清洗后重名、同格式多目标及已有编号之间的冲突按序消解。
@@ -226,6 +227,25 @@ prepare 资源查找。缓存导入后可删除源文件，保存/移动/恢复�
   绝对门限和相对门限（第一轮均值减 10 LU）。不对末尾不足 100 ms 的部分补零。预览按
   保留历史计算，切换采样率时清空计量状态。导出和检查按完整文件计算。计量不改变送给编码器的 PCM。
 - Metronome 默认不进导出，`includeMetronome: true` 时混入 master 与所有 stem。
+
+### 单轨混缩
+
+`track: { id, tap }` 把一个 Track 渲染成一个文件，用于在大型工程中以音频替换已完成的轨道。
+
+- `tap: "mixer-input"`（默认）：取 Channel inserts、fader、pan 之后、进入任何 bus 之前的信号，扣除 Channel
+  延迟，`graphLatencyFrames` 为 0。Track 送往多个 bus（含辅助输出）时求和为一个文件。把文件放在同一 bus 的
+  Channel 上从第 1 小节播放，再关闭原 Track，总混音在浮点误差内保持不变。多 bus 路由无法用单个文件还原。
+- `tap: "master"`：经过 bus、send、Master inserts/fader 和 limiter。延迟照常报告，不裁剪。
+- 区间默认覆盖整个工程，不只是该 Track 的内容，使文件与工程对齐。`start`/`end`/`tailSeconds` 与普通导出相同。
+- 显式点名的 Track 忽略自身的 enabled/mute/solo，以及 `respectSolo` 下其他 Track 的 solo。Channel 与 bus 的
+  静音照常生效。其他 Track 上的自动化片段继续作用，其 Pattern 与音频片段不发声。侧链和 Master 处理只听到该 Track，
+  因此依赖其他轨触发的 ducking 不会写入文件。
+- 文件报告的 `stem` 是 Track ID。位深默认 32-bit float。`mixer-input` 位于 limiter 之前，峰值可能超过 0 dBFS，
+  整数或有损格式会削波，DAW 在导出后提示改用 32-bit float WAV。
+- 与 `stems` 同时使用、未知 ID、`mixer-input` 加节拍器分别在 `$.stems`、`$.track.id`、`$.includeMetronome` 返回
+  `InvalidProject`，不写文件。
+- CLI：`oxitone render … --track <名称|ID> [--tap mixer-input|master]`。ID 优先，名称必须唯一，重名时列出候选 ID。
+  省略输出时文件名为 `<工程>-<轨道>.wav`，沿用编号规则。
 
 ## Ogg Vorbis 导出
 

@@ -61,6 +61,9 @@ pub struct ChannelNode {
     /// the shift of their note-on so durations survive swing).
     pub note_shift: [i64; 128],
     pub note_active: [bool; 128],
+    /// Nothing can play this channel, so its instrument and inserts are not processed and its
+    /// outputs stay silent. The first note wakes it for the lifetime of the graph.
+    pub(crate) dormant: bool,
 }
 
 impl ChannelNode {
@@ -75,6 +78,12 @@ impl ChannelNode {
         for insert in &mut self.inserts {
             insert.stage_initial();
         }
+    }
+
+    /// The channel when it has to run this segment. A note ends its rest. RT-safe.
+    pub(crate) fn awake(&mut self) -> Option<&mut Self> {
+        self.dormant &= self.notes.is_empty();
+        (!self.dormant).then_some(self)
     }
 
     /// Phase 1: run the instrument into `dry_l`/`dry_r` (overwrite).

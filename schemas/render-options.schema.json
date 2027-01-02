@@ -261,6 +261,28 @@
         "tracks"
       ]
     },
+    "track": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "tap": {
+          "type": "string",
+          "enum": [
+            "mixer-input",
+            "master"
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
     "includeMetronome": {
       "type": "boolean"
     },

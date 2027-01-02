@@ -97,6 +97,28 @@ pub enum StemMode {
     Tracks,
 }
 
+/// Where a single-track mixdown takes its signal.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TrackTap {
+    /// After the track's channel inserts, fader and pan, ahead of every bus. Play the file on the
+    /// same bus and it sounds like the track did.
+    #[default]
+    #[serde(rename = "mixer-input")]
+    MixerInput,
+    /// Through buses, sends, the master chain and the limiter.
+    #[serde(rename = "master")]
+    Master,
+}
+
+/// Render one track alone into a single file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TrackMixdown {
+    pub id: EntityId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tap: Option<TrackTap>,
+}
+
 /// Supported offline audio export container/codec formats.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -175,6 +197,8 @@ pub struct RenderOptions {
     pub dither: Option<Dither>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stems: Option<StemMode>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub track: Option<TrackMixdown>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub include_metronome: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

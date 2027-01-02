@@ -1,11 +1,24 @@
 //! An .oxi workspace is temporary. Write user exports beside the document instead.
 use crate::app::preview::Preview;
 use gpui::Context;
-use oxitone_render::{OutputPolicy, StemMode};
+use oxitone_render::OutputPolicy;
 use std::{
     env,
     path::{Component, Path, PathBuf},
 };
+
+/// Keep readable names while dropping characters that could change the folder.
+pub(super) fn safe_name(name: &str) -> String {
+    name.chars()
+        .map(|c| {
+            if c.is_alphanumeric() || matches!(c, '-' | '_' | ' ' | '.') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect()
+}
 
 pub(super) fn default_path(
     archive: Option<&Path>,
@@ -20,16 +33,7 @@ pub(super) fn default_path(
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .unwrap_or("mix");
-    let safe: String = stem
-        .chars()
-        .map(|c| {
-            if c.is_alphanumeric() || matches!(c, '-' | '_' | ' ' | '.') {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect();
+    let safe = safe_name(stem);
     let base = archive
         .and_then(Path::parent)
         .unwrap_or_else(|| Path::new(assets));
@@ -137,8 +141,8 @@ impl Preview {
                         // Replacement only follows an explicit save-panel confirmation
                         // for this exact file. A derived extension is a different target.
                         state.replace_target =
-                            (state.stems == StemMode::None && path.is_file()).then(|| path.clone());
-                        if state.stems == StemMode::None && path.extension().is_none() {
+                            (state.single_file() && path.is_file()).then(|| path.clone());
+                        if state.single_file() && path.extension().is_none() {
                             path.set_extension(super::state::format_extension(state.format));
                         }
                         state.output_path = path.to_string_lossy().into_owned();

@@ -1,4 +1,5 @@
-use super::{rate_notice, report_labels};
+use super::{clip_notice, rate_notice, report_labels};
+use crate::export::{state::ExportUi, track::ExportTrack};
 use oxitone_core::wire::AudioExportFormat;
 use oxitone_render::{BitDepth, DitherMode, RenderFileReport, RenderReport};
 
@@ -30,6 +31,11 @@ fn labels_refer_to_the_rendered_master_and_the_pre_encode_levels() {
         levels,
         "Before encoding · Peak -1.8 dBFS · True peak -1.2 dBTP · -9.9 LUFS"
     );
+
+    // A single-track mixdown names its track and still reports its levels.
+    report.files[0].stem = Some("bass".into());
+    assert_eq!(report_labels(&report).unwrap(), (label, levels.clone()));
+    report.files[0].stem = None;
 
     report.files.insert(
         0,
@@ -70,6 +76,41 @@ fn labels_refer_to_the_rendered_master_and_the_pre_encode_levels() {
         .unwrap()
         .0
         .ends_with("96001 Hz · 24-bit · TPDF · Limited player support"));
+}
+
+#[test]
+fn a_hot_track_suggests_the_format_that_keeps_its_peaks() {
+    let mut ui = ExportUi::default();
+    ui.track = Some(ExportTrack {
+        id: "trk_bass".into(),
+        name: "Bass".into(),
+    });
+    let file = |depth, peak| RenderReport {
+        files: vec![RenderFileReport {
+            path: "bass.wav".into(),
+            format: AudioExportFormat::Wav,
+            sample_rate: 48_000,
+            bit_depth: depth,
+            dither: None,
+            flac_streamable_subset: None,
+            target_bitrate_kbps: None,
+            stem: Some("trk_bass".into()),
+            duration_seconds: 1.0,
+            peak_dbfs: peak,
+            true_peak_dbfs: peak,
+            integrated_lufs: -9.9,
+        }],
+        graph_latency_frames: 0,
+    };
+    for (depth, peak, warned) in [
+        (Some(BitDepth::Pcm24), 4.3, true),
+        (None, 4.3, true),
+        (Some(BitDepth::Pcm24), -0.1, false),
+        (Some(BitDepth::Float32), 4.3, false),
+    ] {
+        ui.report = Some(file(depth, peak));
+        assert_eq!(clip_notice(&ui).is_some(), warned, "{depth:?} at {peak}");
+    }
 }
 
 #[test]

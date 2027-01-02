@@ -117,6 +117,10 @@ song. Click the destination to rename it. Press Enter to accept the new name or 
 to restore the old one. Repeat exports keep earlier takes and use names like
 `Night-2.wav`. Click the folder icon to reveal the saved file in Finder.
 
+To render one track to a file, hover its header in the Playlist and click the export arrow beside
+**M** and **S**. **Before mixer** writes the track ahead of its bus. **Through master** includes buses,
+sends and the limiter. See [Mixing down one track](api.md#mixing-down-one-track) for the details.
+
 - Pack a directory containing `oxitone.json`. For a loose TypeScript entry, open it in
   the DAW and save a copy to collect the entry, local imports, drafts and used samples.
 - Omit `-o` to add or remove `.oxi` beside the input. Pack and unpack require a new target.
