@@ -14,6 +14,8 @@ conventional commits (`type(scope): description`).
 - Mix one track down to an audio file with `project.mixdownTrack()`, `oxitone render --track`, or the
   export arrow on a track header in the DAW. Play the file on the same bus and switch the track off
   to save CPU.
+- Bounce a track in place from its header in the DAW. One click renders the track, adds the audio on
+  the same bus and switches the original off. Undo reverses it in one step.
 - Read the effective sample rate and, where applicable, PCM depth and dither
   or target bitrate in each export file report. The DAW shows the last
   master's settings alongside its pre-encode levels.

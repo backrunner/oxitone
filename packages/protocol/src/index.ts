@@ -225,6 +225,7 @@ export * from "./document/vst3-workbench.js";
 export * from "./document/audio-import.js";
 export * from "./document/generated-import.js";
 export * from "./document/sample-use.js";
+export * from "./document/track-bounce.js";
 export * from "./plugins/generator.js";
 export * from "./plugins/vst3-preset.js";
 export { multisamplerStateSchema, multisamplerOptionsSchema } from "./authoring/instruments/multisampler.js";

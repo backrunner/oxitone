@@ -224,6 +224,9 @@ pub fn view(
                                 .text_color(rgb(theme.muted))
                                 .child(channels.join(", ")),
                         )
+                        .when(enabled && this.document_ready(), |d| {
+                            d.child(super::bounce::header_button(this, track, cx))
+                        })
                         .when(this.project.is_some(), |d| {
                             d.child(header_button(this, track, index, cx))
                         }),

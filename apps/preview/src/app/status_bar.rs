@@ -22,6 +22,8 @@ impl Preview {
             }
         } else if view.is_some_and(|v| v.saving) || self.close.saving() {
             ("Saving", t.gold)
+        } else if self.document.pending.is_some() && self.document.playlist.bounce.is_some() {
+            ("Bouncing track", t.gold)
         } else if self.document.pending.is_some()
             || view.is_some_and(|v| v.saving || v.status != "ready")
         {

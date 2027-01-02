@@ -247,6 +247,24 @@ prepare 资源查找。缓存导入后可删除源文件，保存/移动/恢复�
 - CLI：`oxitone render … --track <名称|ID> [--tap mixer-input|master]`。ID 优先，名称必须唯一，重名时列出候选 ID。
   省略输出时文件名为 `<工程>-<轨道>.wav`，沿用编号规则。
 
+### 原地混缩
+
+DAW 的 `bounceTrack` 请求把一个 Track 换成它自己的混缩，是一次 Document 事务，对应一步 Undo。
+
+- Document Service 用已接受的 revision 离线渲染 `mixer-input`、32-bit float 的全工程文件，冻结为
+  `assets/samples/<hash>.wav`，再追加一条 `.bounceTrack({ track, sample })`。临时文件在成功或失败后都删除；
+  Undo 保留不可变缓存文件。渲染期间文档服务不处理其他请求。
+- 新建名为 `<轨道> (bounced)` 的 Channel 和 Track，追加在末尾，接到原 Track 的 bus。音频从第 1 小节开始，
+  `tempoSync: "off"`。原 Track 的 mute/solo 复制到新 Track，发声 Channel 有 solo 时新 Channel 也设为 solo。
+  最后关闭原 Track，其内容保留，可随时重新打开。
+- 关闭的 Track 不再播放自己的自动化片段。控制 bus、tempo、其他 Track 或共用 Channel 的片段移到新 Track 的同一位置。
+  只控制该 Track 自己的 Channel、插件或采样片段的自动化已写入音频，留在原 Track。
+- 下列情况在渲染前拒绝，返回 `EditNotRepresentable`：发声 Channel 到达多个 bus（含辅助输出）、没有 Channel、
+  Track 已关闭。渲染结果为静音时同样拒绝。未知 index 返回 `EditTargetMissing`。失败不改变草稿。
+- 侧链只进入 Mixer inserts，位于取样点之后，因此替换前后的 ducking 不变，新 Track 也继续触发原 bus 的侧链。
+- 之后修改 tempo 不移动已写入的音频；工程末尾之后的 Channel 效果尾音不包含在内。
+  原 Channel 仍被其他启用的 Track 使用时继续运行，不节省该 Channel 的 CPU。
+
 ## Ogg Vorbis 导出
 
 `encodeOggVorbis({ path, output, quality?, startFrame?, frames? })`（`@oxitone/native`，

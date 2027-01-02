@@ -45,6 +45,7 @@ impl Preview {
         self.document.playlist.pending_selection.clear();
         self.document.plugin.clear_pending();
         self.document.playlist.pending = None;
+        self.document.playlist.bounce = None;
         self.document.pending_notes = None;
         self.document.pending_note_source.clear();
         self.document.pending_note_pattern = None;
@@ -53,6 +54,7 @@ impl Preview {
     pub fn settle_presentation(&mut self) {
         if self.document_ready() && !self.presentation_active() {
             self.restore_playlist_selection();
+            self.reveal_bounce();
             if let Some((revision, index)) = self.document.new_pattern.take() {
                 let id = self
                     .document

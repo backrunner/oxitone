@@ -1,4 +1,5 @@
 mod audio_export;
+mod bounce;
 pub(crate) mod code;
 mod code_conflicts;
 pub(crate) mod configuration;

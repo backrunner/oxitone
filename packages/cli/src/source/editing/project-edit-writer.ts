@@ -79,7 +79,7 @@ export type ProjectEditRegistration =
 export function appendProjectEdit(
   before: ProjectEvaluation,
   files: ReadonlyMap<string, string>,
-  method: "arrange" | "configure" | "importAudio" | "importGenerated" | "useSample",
+  method: "arrange" | "bounceTrack" | "configure" | "importAudio" | "importGenerated" | "useSample",
   edit: unknown,
   registration?: ProjectEditRegistration,
 ): {

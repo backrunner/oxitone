@@ -119,6 +119,9 @@ TPDF、目标码率或 VBR。若 FLAC 帧头无法单独表示当前时钟，导
 Playlist 轨道头悬停时显示 `Mix down track to a file` 按钮，打开同一弹窗的单轨模式：用 Track 与
 `Signal`（`Before mixer` / `Through master`）替代主混音/分轨选择，默认文件名为 `<工程>-<轨道>`。单轨选择不改变
 下一次工程导出的设置。信号语义见 [06](06-format-and-export.md#单轨混缩)。
+同处的 `Bounce in place` 把 Track 换成它的混缩音频并关闭原 Track，不打开弹窗，一步 Undo 还原。仅在 Track 启用且
+文档可编辑时显示。渲染期间状态栏显示 `Bouncing track`，完成后滚动到新 Track；无法替换时显示原因，不改变工程。
+规则见 [06](06-format-and-export.md#原地混缩)。
 输入期间数字／Space／字母不会触发播放或编排快捷键。独立 Preview 没有文档连接时保持只读。
 
 原生导出回归先执行 `pnpm build:preview --debug`。设置
@@ -128,6 +131,7 @@ Playlist 轨道头悬停时显示 `Mix down track to a file` 按钮，打开同�
 对 96 kHz 请求核对主文件、报告中的目标格式与实际采样率，保存弹窗截图。
 另设 `OXITONE_PREVIEW_CAPTURE_EXPORT=flac-custom` 在 96001 Hz 临时工程核对原时钟和兼容提示。
 设为 `track` 时从轨道头按钮打开单轨混缩，核对单文件报告和弹窗截图。
+原地混缩改用 `OXITONE_PREVIEW_CAPTURE_BOUNCE=1`：点击轨道头按钮，核对新 Track 与已关闭的原 Track，保存并重新打开工程。
 
 标题栏 Pattern 切换、独立 Patterns 管理浮窗及 Browser 左侧停靠只改变当前视图。
 Browser 资源拖入 Playlist 仍走原有源码事务。节拍器使用独立的本机运行时命令，

@@ -13,6 +13,9 @@ pub enum DocumentOperation {
     SampleDrop {
         drop: crate::browser::sample_drop::SampleDrop,
     },
+    BounceTrack {
+        track: usize,
+    },
     Vst3 {
         command: crate::vst3::model::Command,
     },

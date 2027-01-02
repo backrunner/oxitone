@@ -16,6 +16,7 @@ pub(super) struct Extended {
     vst3: crate::capture::plugins::vst3::Smoke,
     export: super::audio_export::Smoke,
     track_export: super::track_export::Smoke,
+    bounce: super::bounce::Smoke,
 }
 
 impl Extended {
@@ -31,6 +32,7 @@ impl Extended {
             && self.vst3.complete()
             && self.export.complete()
             && self.track_export.complete()
+            && self.bounce.complete()
     }
 
     pub(super) fn step(
@@ -91,6 +93,7 @@ impl Extended {
         if self.review.complete() {
             self.export.step(view, window, cx);
             self.track_export.step(view, window, cx);
+            self.bounce.step(view, window, cx);
         }
     }
 }

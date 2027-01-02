@@ -112,6 +112,9 @@ export class DocumentDispatcher {
       case "sampleDrop":
         await this.document.sampleDrop(revision, operation.drop);
         break;
+      case "bounceTrack":
+        await this.document.bounceTrack(revision, operation.track);
+        break;
       case "vst3":
         await this.document.vst3Command(revision, operation.command);
         break;

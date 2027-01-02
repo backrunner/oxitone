@@ -120,6 +120,7 @@ to restore the old one. Repeat exports keep earlier takes and use names like
 To render one track to a file, hover its header in the Playlist and click the export arrow beside
 **M** and **S**. **Before mixer** writes the track ahead of its bus. **Through master** includes buses,
 sends and the limiter. See [Mixing down one track](api.md#mixing-down-one-track) for the details.
+To replace the track with its audio, see [Bouncing a track in place](#bouncing-a-track-in-place).
 
 - Pack a directory containing `oxitone.json`. For a loose TypeScript entry, open it in
   the DAW and save a copy to collect the entry, local imports, drafts and used samples.
@@ -497,6 +498,23 @@ viewer. Musical graph swaps keep transport position/loop settings and rebuild vo
 they do not promise seamless preservation of sustained voices. Mixer meters remain
 display-only; DAW piano/source edits use the bounded document transaction path. Large-project virtualization, signed npm bundles
 and physical-device endurance are tracked separately from the current preview.
+
+### Bouncing a track in place
+
+To save CPU in a large project, hover a finished track's header and click the waveform button,
+**Bounce in place**. Oxitone renders the track, puts the audio on a new track at the bottom that
+feeds the same bus, and switches the original off. The mix sounds the same, including sidechain
+ducking, and the original's instruments and effects stop running. Undo reverses it in one step.
+
+To change the part later, switch the original back on with its colored header strip, then delete
+the bounced track. Move any automation clips you still need off the bounced track first.
+
+- Automation clips that control a bus, the tempo or another track move to the bounced track, because
+  a switched-off track doesn't play its automation.
+- A track that feeds several buses can't be bounced in place. Export it to a file instead.
+- If another track that is still on uses the same channel, that channel keeps running.
+- The audio keeps its timing if you change the tempo later. Bounce again after a tempo change.
+- Channel effect tails stop at the end of the project.
 
 ## Generator plugins
 

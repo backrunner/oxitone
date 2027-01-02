@@ -152,6 +152,7 @@ pub struct PlaylistUi {
     pub drag: Option<Drag>,
     pub drag_group: Vec<crate::playlist::actions::Clip>,
     pub pending: Option<Drag>,
+    pub bounce: Option<crate::playlist::bounce::Bounce>,
     pub controls: Rc<RefCell<HashMap<String, Bounds<Pixels>>>>,
     pub rows: Rc<RefCell<HashMap<String, Bounds<Pixels>>>>,
     pub viewport: Rc<Cell<Bounds<Pixels>>>,

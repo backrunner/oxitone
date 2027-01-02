@@ -308,6 +308,10 @@ bass.enabled = false;
 A channel whose tracks are all switched off stops running its instrument and effects. Muted tracks
 keep running. Switch the track back on to edit it again.
 
+A switched-off track also stops playing its own automation clips. If one of them controls a bus, the
+tempo or another track, move it to a track that stays on. **Bounce in place** in the DAW does all of
+this for you. See [Bouncing a track in place](preview.md#bouncing-a-track-in-place).
+
 Keep the default 32-bit float for this. The signal is ahead of the limiter, so peaks can pass
 0 dBFS and would clip in integer or compressed formats. A track that feeds several buses is summed
 into one file, which cannot rebuild that routing. Effects keyed from other tracks, such as sidechain

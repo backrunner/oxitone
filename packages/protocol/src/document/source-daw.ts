@@ -162,6 +162,8 @@ export const documentRequestSchema = z.object({
     }),
     z.object({ kind: z.literal("arrangement"), edit: arrangementEditSchema }),
     z.object({ kind: z.literal("sampleDrop"), drop: sampleDropSchema }),
+    /** Render one track ahead of the mixer and put the file in its place. */
+    z.object({ kind: z.literal("bounceTrack"), track: z.number().int().nonnegative() }),
     z.object({
       kind: z.literal("notes"),
       site: handle,

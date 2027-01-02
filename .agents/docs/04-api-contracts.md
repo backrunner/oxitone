@@ -359,6 +359,11 @@ track?, name?, startBeat}` 或 `{kind:'plugin', owner:'channel'|'bus', index, sl
 无目标为 `EditTargetMissing`；不支持的插件资源、VST3 host resource、显式 Slicer 切片替换或
 局部 Track tempo 为 `EditNotRepresentable`。文件拖入由 Document Service 解码、复制并构造此操作。
 
+`Project.bounceTrack({ track, sample })` 是可序列化的原地混缩操作：`track` 为当前 builder 顺序的 track index，
+`sample` 为不带 id 的 `SampleRef`，须指向该 Track 全工程区间的 `mixer-input` 混缩。替换规则见
+[06](06-format-and-export.md#原地混缩)。整个操作在隔离快照中预检后才改变原工程，不渲染、不读文件。
+Document 请求 `{ kind: "bounceTrack", track }` 只携带 track index，由 Document Service 渲染、冻结资源并构造此操作。
+
 `Project.arrange({action:'batch', edits})` 一次应用 1..4096 个非嵌套操作；所有 clip index
 指向批次开始前的 builder 顺序，任一子操作失败则原工程、revision 和 ID 分配不变。
 `paste` 以 resource/track builder index、目标 startBeat、去掉身份/归属字段的 clip `settings`

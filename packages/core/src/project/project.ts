@@ -34,6 +34,7 @@ import { configure } from "./edit.js";
 import { importAudio } from "./audio-import.js";
 import { importGenerated } from "./generated-import.js";
 import { useSample } from "./sample-use.js";
+import { bounceTrack } from "./track-bounce.js";
 import { detachBusReferences, detachChannelReferences } from "./remove.js";
 
 export type { Marker } from "./timeline.js";
@@ -145,6 +146,14 @@ export class Project extends ProjectTimeline {
   /** Place audio or attach it to one plugin resource; preserve existing instance identity. */
   useSample(edit: import("@oxitone/protocol").SampleUse): this {
     useSample(this, edit);
+    return this;
+  }
+  /**
+   * Replace a track with its own `mixer-input` mixdown: the file plays from bar 1 on the same bus,
+   * and the original is switched off. Automation clips that control anything else move along.
+   */
+  bounceTrack(edit: import("@oxitone/protocol").TrackBounce): this {
+    bounceTrack(this, edit);
     return this;
   }
 

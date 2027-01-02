@@ -1312,6 +1312,16 @@
         "kind": "saveCopy",
         "path": "/music/Take 2.oxi"
       }
+    },
+    {
+      "documentProtocolVersion": "2.0",
+      "sessionId": "00000000-0000-4000-8000-000000000000",
+      "requestId": "stream/gpui-00000000-0000-4000-8000-000000000000/75",
+      "baseRevision": 7,
+      "operation": {
+        "kind": "bounceTrack",
+        "track": 1
+      }
     }
   ]
 }

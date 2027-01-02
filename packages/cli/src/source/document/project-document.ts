@@ -5,6 +5,7 @@ import { writeParameterAutomation } from "../editing/parameter-automation-writer
 import { preparePluginAssignment, type PluginAssignment } from "../plugins/plugin-assignment.js";
 import { prepareVst3AudioImport } from "../plugins/vst3-audio-import.js";
 import { prepareSampleDrop } from "../editing/sample-drop-writer.js";
+import { prepareTrackBounce } from "../editing/track-bounce-writer.js";
 import { controlVst3Instance } from "../plugins/vst3-instance-control.js";
 import type { Vst3Runtime } from "../../preview/vst3-client.js";
 import { writeVst3Configuration } from "../editing/vst3-configuration-writer.js";
@@ -631,6 +632,18 @@ export class ProjectDocument {
     const before = this.ready(revision),
       generation = this.generation;
     const candidate = await prepareSampleDrop(before, this.files, this.options.projectRoot!, drop, () => {
+      this.check(generation);
+      this.ready(revision);
+    });
+    return this.transact(before, candidate.files, (evaluated) =>
+      assertArrangement(before.frame.snapshot, candidate.expected, evaluated),
+    );
+  }
+  /** Render a track ahead of its bus and put the file in its place, as one undoable edit. */
+  async bounceTrack(revision: number, track: number): Promise<DocumentView> {
+    const before = this.ready(revision),
+      generation = this.generation;
+    const candidate = await prepareTrackBounce(before, this.files, this.options.projectRoot!, track, () => {
       this.check(generation);
       this.ready(revision);
     });

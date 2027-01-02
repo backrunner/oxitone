@@ -24,6 +24,7 @@ impl Preview {
                     self.document.plugin.clear_pending();
                     self.document.pending_notes = None;
                     self.document.playlist.pending = None;
+                    self.document.playlist.bounce = None;
                     self.document.pending_note_source.clear();
                     self.document.presentation_revision = None;
                     self.document.mixer.pending = None;

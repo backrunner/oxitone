@@ -174,6 +174,8 @@ export default project;
   const exported = process.env.OXITONE_PREVIEW_CAPTURE_EXPORT;
   if (exported && !result.stderr.includes(`Audio export smoke passed for ${exported} at `))
     throw new Error(result.stderr);
+  const bounced = process.env.OXITONE_PREVIEW_CAPTURE_BOUNCE;
+  if (bounced && !result.stderr.includes("Bounce smoke passed")) throw new Error(result.stderr);
   await checkCodeFiles?.();
   await checkPluginFiles?.();
   if (process.env.OXITONE_PREVIEW_CAPTURE_SAMPLES && !result.stderr.includes("Sample browser smoke passed:"))
@@ -198,6 +200,12 @@ export default project;
         snapshot.sampleRate !== 96000)
     )
       throw new Error("The corrected export draft did not survive Save and reopen");
+    if (bounced) {
+      const original = snapshot?.tracks.find((track) => track.name === "Shared phrase");
+      const audio = snapshot?.tracks.find((track) => track.name === "Shared phrase (bounced)");
+      if (original?.enabled !== false || audio?.sampleClipIds.length !== 1 || snapshot.samples.length !== 1)
+        throw new Error("The bounced track did not survive Save and reopen");
+    }
     if (process.env.OXITONE_PREVIEW_CAPTURE_INSERTS === "1") {
       const chain = snapshot?.channels.find((channel) => channel.name === "Keys")?.effectChain;
       const automation = snapshot?.automation.find(

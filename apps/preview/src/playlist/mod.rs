@@ -1,5 +1,6 @@
 pub(crate) mod actions;
 pub(crate) mod arrangement;
+pub(crate) mod bounce;
 pub(crate) mod brush;
 pub(crate) mod cache;
 pub(crate) mod channel_header;
